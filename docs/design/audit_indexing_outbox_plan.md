@@ -139,8 +139,7 @@ call `audit_outbox.relay()` or poll).
 
 ## 7. Open questions
 
-1. `_line_written` payload key vs a `line_written` column (needs v472, a detection arm and a
-   reset-dev run). Chosen: the key; revisit if the table gets other flags.
+1. Resolved in review: a `line_written` column (v472), see section 8.
 2. Beat interval stays 60 s; lower it if operators want a shorter worst case when a process dies.
 
 ## 8. As built (differences from sections 3 and 5)
@@ -150,6 +149,7 @@ call `audit_outbox.relay()` or poll).
   the drainer calls the relay. `AuditLogger` holds an `async_recorder` hook that
   `audit_spool.install()` sets (API lifespan only: workers do not install it, because a spool pool in every prefork child overruns the connection budget, so a worker indexes synchronously with the fallback file; the pool is 1 + 1 per API process and counted in `test_db_connection_budget.py`);
   a process that never installs it indexes synchronously.
+* The `_line_written` payload key became the column `audit_outbox.line_written BOOLEAN NOT NULL DEFAULT false` (migration v472, detection arm, consistency test): delivery state belongs in a typed column, and `payload` stays exactly the document the sink receives. `deliver_many(items, line_written=ids)` takes the ids whose line `log()` already wrote.
 * Setting `AUDIT_LOG_ASYNC_INDEXING` (default true) switches the spool; the unit suite forces it
   false because the spool opens the stack's real database.
 * Commits: plan, bulk delivery, spool, then docs/CHANGELOG/live test.

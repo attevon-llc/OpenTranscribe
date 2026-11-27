@@ -69,7 +69,7 @@ WHERE id IN (
     LIMIT :limit
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, event_uuid, event_type, payload, attempts
+RETURNING id, event_uuid, event_type, payload, attempts, line_written
 """
 
 _STUCK_SQL = """
@@ -97,6 +97,7 @@ class _Claimed:
     event_type: str
     payload: dict[str, Any]
     attempts: int
+    line_written: bool
 
 
 def stage(db: Session, **log_kwargs: Any) -> str | None:
@@ -192,6 +193,7 @@ def _claim(
                 event_type=str(r.event_type),
                 payload=dict(r.payload),
                 attempts=int(r.attempts),
+                line_written=bool(r.line_written),
             )
             for r in rows
         ),
@@ -269,7 +271,10 @@ def relay(
     failed: list[tuple[int, int, str]] = []
     rejected: list[tuple[int, str]] = []
     try:
-        results = audit_logger.deliver_many([(row.event_uuid, row.payload) for row in claimed])
+        results = audit_logger.deliver_many(
+            [(row.event_uuid, row.payload) for row in claimed],
+            line_written={row.event_uuid for row in claimed if row.line_written},
+        )
     except AuditSinkUnavailableError as error:
         # The whole request failed: every row was tried once, and a down sink is asked once
         # per pass, not once per row.

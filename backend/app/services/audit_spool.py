@@ -30,7 +30,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
 
-from app.auth.audit import LINE_WRITTEN_KEY
 from app.auth.audit import audit_logger
 from app.core.config import settings
 from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
@@ -89,16 +88,15 @@ def spool_session() -> Session:
 def spool_values(event: dict[str, Any]) -> dict[str, Any]:
     """The ``audit_outbox`` column values for ``event``.
 
-    The payload is the event document as it will be indexed, made JSON-safe, plus
-    :data:`LINE_WRITTEN_KEY`: ``log`` writes the audit line at once, and the relay must not
-    write it a second time.
+    The payload is the event document as it will be indexed, made JSON-safe. ``line_written``
+    is True: ``log`` writes the audit line at once, and the relay must not write it again.
     """
     payload = json.loads(json.dumps(event, default=str))
-    payload[LINE_WRITTEN_KEY] = True
     return {
         "event_uuid": uuid7(),
         "event_type": str(payload["event_type"])[:100],
         "payload": payload,
+        "line_written": True,
     }
 
 

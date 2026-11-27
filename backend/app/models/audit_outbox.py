@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger
+from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
 from sqlalchemy import DateTime
 from sqlalchemy import Index
@@ -65,6 +66,12 @@ class AuditOutbox(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     last_error: Mapped[str | None] = mapped_column(String(LAST_ERROR_MAX_LENGTH), nullable=True)
+    #: True when ``log()`` already wrote this event's audit line (an outcome row); the relay then
+    #: writes none. False for a governance row staged in a transaction: its line is written
+    #: after delivery, once the change has committed (v472).
+    line_written: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

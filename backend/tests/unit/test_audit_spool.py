@@ -28,11 +28,12 @@ def _event() -> dict:
     }
 
 
-def test_the_row_carries_the_event_unchanged_plus_the_line_written_flag():
+def test_the_row_carries_the_event_unchanged_and_says_its_line_is_written():
     values = audit_spool.spool_values(_event())
 
     assert values["event_type"] == "auth.logout"
-    assert values["payload"] == {**_event(), "_line_written": True}
+    assert values["payload"] == _event(), "the payload is exactly the document the sink gets"
+    assert values["line_written"] is True
     assert str(values["event_uuid"]), "a fresh uuid names the sink document"
 
 

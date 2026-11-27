@@ -97,13 +97,12 @@ def test_the_line_is_written_once_per_sent_event_and_not_for_a_resend(sink, writ
 
 
 def test_an_event_whose_line_was_already_written_is_not_written_again(sink, writer, caplog):
-    event = {**_event(1), "_line_written": True}
-
     with caplog.at_level(logging.INFO, logger="audit"):
-        writer.deliver_many([("a", event)])
+        writer.deliver_many([("a", _event(1)), ("b", _event(2))], line_written={"a"})
 
-    assert not [r for r in caplog.records if r.name == "audit"]
-    assert "_line_written" not in sink.docs[("audit-logs-2026.11", "a")], "never reaches the sink"
+    lines = [r.getMessage() for r in caplog.records if r.name == "audit"]
+    assert len(lines) == 1 and '"user_id": 2' in lines[0], "only the event whose line is not out"
+    assert set(sink.docs) == {("audit-logs-2026.11", "a"), ("audit-logs-2026.11", "b")}
 
 
 def test_with_indexing_off_everything_counts_as_sent_and_only_the_line_is_written(

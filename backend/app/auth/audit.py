@@ -12,6 +12,7 @@ import logging
 import os
 import uuid
 from collections.abc import Callable
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
@@ -45,10 +46,6 @@ _AUDIT_WRITE_TIMEOUT_SECONDS = 2
 #: The relay's client is off the request thread, so it may wait for one bulk answer: a batch of
 #: ``AUDIT_OUTBOX_BATCH_SIZE`` documents is one request, and a timeout would resend all of them.
 _AUDIT_BULK_TIMEOUT_SECONDS = 10
-
-#: Reserved payload key of an outbox row whose audit line ``log()`` already wrote. The relay
-#: strips it, so neither the indexed document nor the line ever carries it.
-LINE_WRITTEN_KEY = "_line_written"
 
 #: Item statuses of a bulk answer that mean "try this event again later".
 _RETRYABLE_ITEM_STATUSES = frozenset({429, 500, 502, 503, 504})
@@ -497,7 +494,11 @@ class AuditLogger:
         else:
             self._logger.info(self._format_json(event))
 
-    def deliver_many(self, items: list[tuple[str, dict[str, Any]]]) -> dict[str, DeliveryResult]:
+    def deliver_many(
+        self,
+        items: list[tuple[str, dict[str, Any]]],
+        line_written: Collection[str] = (),
+    ) -> dict[str, DeliveryResult]:
         """Deliver outbox events to the sink in one bulk request; raise when the sink is down.
 
         ``items`` is ``(event_id, event)`` in delivery order. The OpenSearch document id is
@@ -507,8 +508,9 @@ class AuditLogger:
         resend after a month boundary finds the same index. Nothing goes to the fallback file:
         the outbox row is the durable copy until the row is marked sent.
 
-        The audit line is written once, for each event this call put in the index, unless the
-        event carries :data:`LINE_WRITTEN_KEY` (``log()`` wrote it when it spooled the event).
+        The audit line is written once, for each event this call put in the index, unless its id
+        is in ``line_written`` (``log()`` wrote it when it spooled the event; the row's
+        ``line_written`` column).
 
         Returns:
             ``event_id -> DeliveryResult``: ``sent`` (this call wrote it), ``exists`` (the
@@ -519,17 +521,14 @@ class AuditLogger:
         Raises:
             AuditSinkUnavailableError: no client, or the whole request failed; retry all later.
         """
-        docs = {
-            event_id: {k: v for k, v in event.items() if k != LINE_WRITTEN_KEY}
-            for event_id, event in items
-        }
+        docs = dict(items)
         if not settings.AUDIT_LOG_TO_OPENSEARCH:
             results = {event_id: DeliveryResult("sent") for event_id in docs}
         else:
             results = self._bulk_create(docs)
         for event_id, event in items:
-            if results[event_id].outcome == "sent" and not event.get(LINE_WRITTEN_KEY):
-                self._write_line(docs[event_id])
+            if results[event_id].outcome == "sent" and event_id not in line_written:
+                self._write_line(event)
         return results
 
     def _bulk_create(self, docs: dict[str, dict[str, Any]]) -> dict[str, DeliveryResult]:

@@ -60,9 +60,11 @@ WORKDIR /app
 # Copy package files
 COPY package.json package-lock.json ./
 
-# Install dependencies
+# Install dependencies. --ignore-scripts: no dependency lifecycle script runs in the build (npm's
+# worm-style supply-chain attacks live there); nothing in the lockfile needs one, and `npm run build`
+# still runs the project's own prebuild/postbuild. Enforced by test_npm_install_ignores_scripts.py.
 # Cache mount: downloads persist between builds, never committed to the image.
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
 
 # Create static directories for fonts and the self-compiled ffmpeg.wasm core
 RUN mkdir -p static/fonts static/ffmpeg

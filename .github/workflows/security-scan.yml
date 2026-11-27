@@ -363,7 +363,7 @@ jobs:
       - name: npm audit (frontend)
         working-directory: frontend
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm audit --json > "$GITHUB_WORKSPACE/npm-audit.json" || echo "::warning::npm audit found advisories (non-blocking; see the dependency-audit artifact)"
           jq -e '.metadata.vulnerabilities' "$GITHUB_WORKSPACE/npm-audit.json" > /dev/null \
             || { echo "::error::npm audit produced no usable report (the tool crashed; this is not a finding)"; exit 1; }

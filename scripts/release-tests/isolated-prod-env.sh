@@ -133,7 +133,7 @@ prepare_tree() {
             && cp -a "$REPO_ROOT/frontend/static/fonts" "$tree/frontend/static/fonts" \
             || { err "could not copy frontend fonts"; return 1; }
     else
-        (cd "$tree/frontend" && npm ci --silent >/dev/null 2>&1 && npm run --silent setup-fonts >/dev/null 2>&1) \
+        (cd "$tree/frontend" && npm ci --ignore-scripts --silent >/dev/null 2>&1 && npm run --silent setup-fonts >/dev/null 2>&1) \
             || { err "no fonts in $REPO_ROOT and npm run setup-fonts failed"; return 1; }
     fi
     local env="$tree/.env"

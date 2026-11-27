@@ -279,4 +279,4 @@ jobs:
         # deploy-docs.yml does NOT fire on tag pushes, so this is the only thing
         # that catches a duplicate blog slug or an undefined author/tag before a
         # release goes out.
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build

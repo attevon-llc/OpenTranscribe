@@ -477,16 +477,10 @@ nvidia_gpu_offer_available() {
 # FORCE_CPU_MODE in .env, written by the installer's --cpu; a non-empty
 # OPENTRANSCRIBE_FORCE_CPU in the calling shell forces CPU for this one invocation.
 force_cpu_mode_requested() {
-    if [ -n "${OPENTRANSCRIBE_FORCE_CPU:-}" ]; then
-        return 0
-    fi
-    if [ -f .env ]; then
-        local value
-        value=$(read_env_value FORCE_CPU_MODE | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
-        [ "$value" = "true" ]
-        return
-    fi
-    return 1
+    local persisted
+    [ -z "${OPENTRANSCRIBE_FORCE_CPU:-}" ] || return 0
+    persisted=$(read_env_value FORCE_CPU_MODE | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+    [ "$persisted" = "true" ]
 }
 
 # ===== deployment pins =====
@@ -785,22 +779,24 @@ compose_overlay_gpu() {
     local deployment_mode="$1"
     local docker_runtime
     docker_runtime=$(detect_nvidia_runtime)
+    # Without the NVIDIA runtime there is no GPU overlay to add and nothing to explain.
+    [ "$docker_runtime" = "nvidia" ] || return 0
+
     if [ "$deployment_mode" = "lite" ]; then
-        if [ "$docker_runtime" = "nvidia" ]; then
-            echo -e "${BLUE}🧮 Lite deployment — skipping GPU overlay despite nvidia runtime being available${NC}" >&2
-        fi
-    elif force_cpu_mode_requested; then
-        if [ "$docker_runtime" = "nvidia" ]; then
-            echo -e "${BLUE}🧮 CPU-only mode requested — skipping the GPU overlay although the NVIDIA runtime is present${NC}" >&2
-        fi
-    elif [ "$docker_runtime" = "nvidia" ]; then
-        if is_blackwell_gpu && [ -f docker-compose.blackwell.yml ]; then
-            printf ' -f %s' docker-compose.blackwell.yml
-            echo -e "${BLUE}Blackwell GPU overlay enabled (SM_12x detected)${NC}" >&2
-        elif [ -f docker-compose.gpu.yml ]; then
-            printf ' -f %s' docker-compose.gpu.yml
-            echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
-        fi
+        echo -e "${BLUE}🧮 Lite deployment — skipping GPU overlay despite nvidia runtime being available${NC}" >&2
+        return 0
+    fi
+    if force_cpu_mode_requested; then
+        echo -e "${BLUE}🧮 CPU-only mode requested — skipping the GPU overlay although the NVIDIA runtime is present${NC}" >&2
+        return 0
+    fi
+
+    if is_blackwell_gpu && [ -f docker-compose.blackwell.yml ]; then
+        printf ' -f %s' docker-compose.blackwell.yml
+        echo -e "${BLUE}Blackwell GPU overlay enabled (SM_12x detected)${NC}" >&2
+    elif [ -f docker-compose.gpu.yml ]; then
+        printf ' -f %s' docker-compose.gpu.yml
+        echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
     fi
     return 0
 }
@@ -2401,12 +2397,13 @@ cmd_update_full() {
     # The dispatcher passes the subcommand itself as $1.
     shift || true
     # The override is a per-run flag only: a value left in the environment must not turn verification off.
-    RELEASE_ALLOW_UNSIGNED=0
+    # Exported because scripts/lib/release-verify.sh, sourced above, is what reads it.
+    export RELEASE_ALLOW_UNSIGNED=0
     unset OPENTRANSCRIBE_ALLOW_UNSIGNED
     local arg allow_downgrade=false
     for arg in "$@"; do
         case "$arg" in
-            --allow-unsigned) RELEASE_ALLOW_UNSIGNED=1 ;;
+            --allow-unsigned) export RELEASE_ALLOW_UNSIGNED=1 ;;
             --allow-downgrade) allow_downgrade=true ;;
             *)
                 echo -e "${RED}❌ Unknown option for update-full: ${arg}${NC}"

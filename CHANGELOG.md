@@ -284,6 +284,7 @@ first. Items marked **Action** can stop an existing install until you adjust a s
 - The API server believes `X-Forwarded-For` and `X-Forwarded-Proto` only from `RATE_LIMIT_TRUSTED_PROXIES` (uvicorn's `--forwarded-allow-ips` was every private range), so a LAN host that reaches the API port can no longer set its own recorded address or escape rate limits. uvicorn now runs with `--no-proxy-headers` and the app resolves both itself, so PKI header mode and trusted-header sign-in judge the proxy that sent the identity headers, not the forwarded end user (which refused DN-only PKI logins arriving through a trusted nginx).
 - Audit records for admin settings, chat projects and conversations, takedowns, quarantines, authentication-setting changes and verification resends name the client, not the reverse proxy: they resolve the address through the same trusted-proxy rule as rate limits and sign-in.
 - Managed editions: deleting an account now hands organization content to an administrator, so code that creates organizations must call `set_owner`.
+- LDAP sign-in fails closed. A directory login that hits any unexpected error (including a search filter that names a placeholder other than `{username}`) is now logged on the server and refused with the usual 401, instead of surfacing as a 500. The typed username is escaped and inserted as data only, and braces in the filter template are parsed by a fixed rule rather than Python's string formatting.
 
 ## [0.6.1] - 2026-11-03
 

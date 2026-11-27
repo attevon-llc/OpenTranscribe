@@ -1,10 +1,11 @@
-"""Read-only questions to the directory about accounts that already exist.
+"""Read-only directory probes for the directory-sync sweep and the group-mapping test.
 
-Used by the periodic directory sync and the admin group-mapping test: open one
-service-account session, then ask per account whether it is present, disabled, no
-longer entitled, or gone. A failure to ASK is never reported as an answer: it raises
-:class:`LdapDirectoryUnavailableError`, whose text carries only the error type (the
-ldap3 message can quote the directory URL and bind DN and goes to the log instead).
+A probe answers "what does the directory say about this account now" without logging
+anyone in. The answer drives deprovisioning, so the one rule is: **failing to ask is never
+a verdict**. Any problem reaching or querying the directory raises
+:class:`LdapDirectoryUnavailableError` (never ``absent``, ``disabled`` or ``not_entitled``).
+Its text is only ``LDAP <what> (<ExceptionType>)``; the full cause, which may quote the
+directory URL and bind DN, goes to the server log.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from ldap3 import Connection
 from ldap3.core.exceptions import LDAPException
 
 from app.auth.ldap_auth import LdapConfig
@@ -35,43 +35,36 @@ DIRECTORY_ABSENT = "absent"
 DIRECTORY_DISABLED = "disabled"
 DIRECTORY_NOT_ENTITLED = "not_entitled"
 
-#: Active Directory ``userAccountControl`` flag ACCOUNTDISABLE.
+#: ACCOUNTDISABLE in Active Directory's ``userAccountControl`` bit field.
 AD_UF_ACCOUNT_DISABLE = 0x0002
-_ACCOUNT_CONTROL_ATTR = "userAccountControl"
 
 
 class LdapDirectoryUnavailableError(Exception):
-    """The directory could not be asked; says nothing about any account."""
+    """The directory could not be asked; this says nothing about the account."""
 
 
 @dataclass(frozen=True)
 class LdapProbe:
-    """What the directory says about one account."""
+    """The directory's current verdict on one account."""
 
     status: str
     groups: tuple[str, ...] = ()
     is_admin: bool = False
 
 
-def _unavailable(what: str, exc: BaseException) -> LdapDirectoryUnavailableError:
-    """Log the full cause and build the opaque error that replaces it."""
-    logger.error("LDAP %s: %s: %s", what, type(exc).__name__, exc, exc_info=exc)
-    return LdapDirectoryUnavailableError(f"LDAP {what} ({type(exc).__name__})")
+def _unavailable(what: str, cause: BaseException) -> LdapDirectoryUnavailableError:
+    """The opaque error for ``cause``, after logging the full cause once."""
+    logger.error("LDAP %s: %s: %s", what, type(cause).__name__, cause, exc_info=cause)
+    return LdapDirectoryUnavailableError(f"LDAP {what} ({type(cause).__name__})")
 
 
 @contextmanager
-def ldap_directory_session(cfg: LdapConfig) -> Iterator[Connection]:
-    """Yield a bound service-account connection, closed however the body exits.
-
-    Args:
-        cfg: Resolved LDAP configuration.
-
-    Yields:
-        The bound connection.
+def ldap_directory_session(cfg: LdapConfig) -> Iterator[Any]:
+    """Yield a bound service-account connection, closed on exit.
 
     Raises:
-        LdapDirectoryUnavailableError: The server could not be reached or the service
-            account could not bind.
+        LdapDirectoryUnavailableError: the server could not be built or reached, or the
+            service account could not bind.
     """
     try:
         server = _get_ldap_server(cfg)
@@ -88,36 +81,31 @@ def ldap_directory_session(cfg: LdapConfig) -> Iterator[Connection]:
         _close_connection(conn, "directory-sync")
 
 
-def _account_disabled(user_entry: Any) -> bool:
-    """Whether AD's ACCOUNTDISABLE bit is set; a missing or unreadable value is not."""
-    if _ACCOUNT_CONTROL_ATTR not in user_entry:
+def _is_ad_disabled(entry: Any) -> bool:
+    """Whether the entry carries the Active Directory ACCOUNTDISABLE flag."""
+    if "userAccountControl" not in entry:
         return False
-    raw = user_entry[_ACCOUNT_CONTROL_ATTR].value
-    if raw is None:
+    value = entry["userAccountControl"].value
+    if value is None:
         return False
     try:
-        flags = int(raw)
+        return bool(int(value) & AD_UF_ACCOUNT_DISABLE)
     except (TypeError, ValueError):
-        logger.debug("Ignoring an unreadable userAccountControl value %r", raw)
+        logger.debug("Ignoring an unparseable userAccountControl value %r", value)
         return False
-    return bool(flags & AD_UF_ACCOUNT_DISABLE)
 
 
 def probe_ldap_user(cfg: LdapConfig, bind_conn: Any, ldap_uid: str, email: str = "") -> LdapProbe:
-    """Ask the directory about one stored account without authenticating as it.
+    """Ask the directory about one stored LDAP account.
 
     Args:
-        cfg: Resolved LDAP configuration.
-        bind_conn: A bound service connection (see :func:`ldap_directory_session`).
-        ldap_uid: The account's stored ``ldap_uid``.
-        email: The account's stored email, used for the email fallback search.
-
-    Returns:
-        ``present`` (with groups and admin signal), ``absent``, ``disabled`` or
-        ``not_entitled``.
+        cfg: The login configuration.
+        bind_conn: A bound connection from :func:`ldap_directory_session`.
+        ldap_uid: The stored directory username.
+        email: The stored email, used as the lookup when set.
 
     Raises:
-        LdapDirectoryUnavailableError: The search or the group check failed.
+        LdapDirectoryUnavailableError: the search or the group check failed.
     """
     try:
         entry = _search_ldap_user(
@@ -125,13 +113,13 @@ def probe_ldap_user(cfg: LdapConfig, bind_conn: Any, ldap_uid: str, email: str =
             bind_conn,
             email or ldap_uid,
             ldap_uid.split("@", 1)[0],
-            extra_attributes=[_ACCOUNT_CONTROL_ATTR],
+            extra_attributes=["userAccountControl"],
         )
     except LDAPException as exc:
         raise _unavailable("search failed", exc) from exc
     if entry is None:
         return LdapProbe(DIRECTORY_ABSENT)
-    if _account_disabled(entry):
+    if _is_ad_disabled(entry):
         return LdapProbe(DIRECTORY_DISABLED)
 
     groups = _get_user_groups(cfg, entry)

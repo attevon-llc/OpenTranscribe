@@ -253,6 +253,17 @@ else
         "see scripts/security-scan.sh — it can self-install"
 fi
 
+# ── Image signing ──────────────────────────────────────────────────────────
+# Early notice: `publish` re-checks this as a blocking gate before it pushes anything.
+# shellcheck source=scripts/lib/image-signing.sh
+source "$REPO_ROOT/scripts/lib/image-signing.sh"
+if imgsign_preflight; then
+    record image-signing-ready pass
+else
+    record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
+        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...  (releasing.md, Release signing key)"
+fi
+
 # ── Release-test secrets ───────────────────────────────────────────────────
 # Without a HuggingFace token the PyAnnote model cannot download and BOTH
 # scenarios fail at their first transcription — hours in.

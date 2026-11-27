@@ -10,6 +10,7 @@ local directory as both the release assets and the raw files.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -20,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._fake_cosign import install_fake_cosign
+from tests.unit._fake_cosign import read_cosign_calls
 from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
@@ -52,6 +55,19 @@ def new_key(tmp: Path, name: str) -> tuple[Path, Path]:
     priv.chmod(0o600)
     assert _sh(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)]).returncode == 0
     return priv, pub
+
+
+def cosign_key(tmp: Path, name: str) -> tuple[Path, Path]:
+    """A stand-in cosign key file backed by a real throwaway P-256 key, and its public PEM.
+
+    The fake cosign (`_fake_cosign_bin.py`) prints this key's public half for `public-key` and really
+    signs with it for `sign-blob`, so the signatures can still be checked with openssl.
+    """
+    real, pub = new_key(tmp, name)
+    key = tmp / f"{name}.cosign.key"
+    key.write_text(f"fake-cosign-key:openssl:{real}\n")
+    key.chmod(0o600)
+    return key, pub
 
 
 def sign(priv: Path, data: Path, out: Path) -> None:
@@ -112,16 +128,15 @@ class Server:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content)
 
-    def publish(self, tag: str, entries: dict[str, str], keys: list[Path]) -> Path:
-        """Write the sums for ``entries`` (path -> content) and sign with each key (sig, sig2)."""
+    def publish(self, tag: str, entries: dict[str, str], key: Path) -> Path:
+        """Write the sums for ``entries`` (path -> content) and sign them with ``key`` (one signature)."""
         sums = self.root / "assets" / "release-artifacts.sums"
         lines = [f"# opentranscribe-release-sums v1 {tag}"]
         lines += [f"{sha(c.encode())}  {p}" for p, c in entries.items()]
         sums.write_text("\n".join(lines) + "\n")
         for stale in self.root.glob("assets/release-artifacts.sums.sig*"):
             stale.unlink()
-        for key, suffix in zip(keys, [".sig", ".sig2"], strict=False):
-            sign(key, sums, self.root / "assets" / f"release-artifacts.sums{suffix}")
+        sign(key, sums, self.root / "assets" / "release-artifacts.sums.sig")
         return sums
 
 
@@ -169,7 +184,7 @@ def world(tmp_path: Path):
 
 def test_valid_signature_verifies_and_matching_file_is_accepted(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     staged = tmp / "staged"
     staged.write_text(entries["docker-compose.yml"])
     proc = run_lib(
@@ -185,7 +200,7 @@ def test_valid_signature_verifies_and_matching_file_is_accepted(world):
 
 def test_tampered_artifact_and_unlisted_path_are_refused(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     evil = tmp / "evil"
     evil.write_text("services: {evil: 1}\n")
     proc = run_lib(
@@ -202,7 +217,7 @@ def test_tampered_artifact_and_unlisted_path_are_refused(world):
 def test_signature_from_an_unlisted_key_is_rejected(world):
     tmp, srv, key1, pub1, entries = world
     other, _ = new_key(tmp, "attacker")
-    srv.publish(TAG, entries, [other])
+    srv.publish(TAG, entries, other)
     proc = run_lib(tmp, srv, [pub1], f"release_signing_begin {TAG}")
     assert proc.returncode != 0
     assert "INVALID" in proc.stderr
@@ -210,7 +225,7 @@ def test_signature_from_an_unlisted_key_is_rejected(world):
 
 def test_modified_sums_after_signing_is_rejected(world):
     tmp, srv, key1, pub1, entries = world
-    sums = srv.publish(TAG, entries, [key1])
+    sums = srv.publish(TAG, entries, key1)
     sums.write_text(sums.read_text().replace(sha(b"services: {}\n"), sha(b"evil\n")))
     proc = run_lib(tmp, srv, [pub1], f"release_signing_begin {TAG}")
     assert proc.returncode != 0 and "INVALID" in proc.stderr
@@ -226,7 +241,7 @@ def test_unpublished_metadata_fails_closed_and_names_the_per_run_flag(world):
 
 def test_published_sums_without_a_signature_are_refused_even_with_the_override(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     (srv.root / "assets" / "release-artifacts.sums.sig").unlink()
     proc = run_lib(
         tmp, srv, [pub1], f"release_signing_begin {TAG}", env={"RELEASE_ALLOW_UNSIGNED": "1"}
@@ -236,14 +251,14 @@ def test_published_sums_without_a_signature_are_refused_even_with_the_override(w
 
 def test_sums_signed_for_another_release_are_not_replayable(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish("v1.0.0", entries, [key1])
+    srv.publish("v1.0.0", entries, key1)
     proc = run_lib(tmp, srv, [pub1], f"release_signing_begin {TAG}")
     assert proc.returncode != 0 and "does not describe" in proc.stderr
 
 
 def test_empty_keyring_fails_closed_for_a_signed_release(world):
     tmp, srv, key1, _pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     proc = run_lib(tmp, srv, [], f"release_signing_begin {TAG}")
     assert proc.returncode != 0 and "embeds no release signing key" in proc.stderr
 
@@ -264,7 +279,7 @@ def test_override_covers_only_a_ref_with_no_signed_metadata(world):
 def test_override_never_masks_an_invalid_signature_or_an_unreachable_server(world):
     tmp, srv, key1, pub1, entries = world
     other, _ = new_key(tmp, "attacker")
-    srv.publish(TAG, entries, [other])  # signed, but by a key the keyring does not hold
+    srv.publish(TAG, entries, other)  # signed, but by a key the keyring does not hold
     proc = run_lib(
         tmp, srv, [pub1], f"release_signing_begin {TAG}", env={"RELEASE_ALLOW_UNSIGNED": "1"}
     )
@@ -278,7 +293,7 @@ def test_override_never_masks_an_invalid_signature_or_an_unreachable_server(worl
 
 def test_a_signed_release_is_verified_even_when_the_override_is_set(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     proc = run_lib(
         tmp,
         srv,
@@ -321,18 +336,36 @@ def test_enforcement_fails_closed_when_verification_was_never_started(world):
     assert "was not initialised" in proc.stderr
 
 
-def test_two_key_rotation_window(world):
-    """Release signed by both keys verifies under an old keyring (key 1 only) and a new one (key 2 only)."""
+def test_rotation_window_every_keyring_key_verifies_and_a_removed_key_does_not(world):
+    """One signature by ONE key: an install verifies it while that key is in its keyring.
+
+    The old key signs release N (installs holding only the old key accept it, and receive the keyring
+    with both keys); release N+1 is signed by the new key and verifies once the new key is embedded.
+    A keyring that no longer holds the signing key refuses it.
+    """
     tmp, srv, key1, pub1, entries = world
     key2, pub2 = new_key(tmp, "k2")
-    srv.publish(TAG, entries, [key1, key2])
-    for ring in ([pub1], [pub2], [pub1, pub2]):
+    srv.publish(TAG, entries, key1)
+    for ring in ([pub1], [pub1, pub2], [pub2, pub1]):
         proc = run_lib(tmp, srv, ring, f"release_signing_begin {TAG}")
         assert proc.returncode == 0, proc.stdout + proc.stderr
-    # After the window: a release signed ONLY by key 2 no longer verifies on an old (key 1) keyring.
-    srv.publish(TAG, entries, [key2])
+    assert run_lib(tmp, srv, [pub2], f"release_signing_begin {TAG}").returncode != 0
+    srv.publish(TAG, entries, key2)
     assert run_lib(tmp, srv, [pub1], f"release_signing_begin {TAG}").returncode != 0
-    assert run_lib(tmp, srv, [pub2], f"release_signing_begin {TAG}").returncode == 0
+    assert run_lib(tmp, srv, [pub1, pub2], f"release_signing_begin {TAG}").returncode == 0
+
+
+def test_a_second_signature_asset_is_not_read(world):
+    """Only `release-artifacts.sums.sig` counts: a rotation never needs a second asset."""
+    tmp, srv, key1, pub1, entries = world
+    key2, pub2 = new_key(tmp, "k2")
+    srv.publish(TAG, entries, key1)
+    sign(
+        key2,
+        srv.root / "assets" / "release-artifacts.sums",
+        srv.root / "assets" / "release-artifacts.sums.sig2",
+    )
+    assert run_lib(tmp, srv, [pub2], f"release_signing_begin {TAG}").returncode != 0
 
 
 def test_installer_embeds_the_library_verbatim():
@@ -372,7 +405,7 @@ def run_update(tmp: Path, srv: Server, pubs: list[Path], mode_env: dict[str, str
 
 def test_update_full_installs_only_files_matching_the_signed_hashes(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     proc, install = run_update(tmp, srv, [pub1])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert (install / "docker-compose.yml").read_text() == entries["docker-compose.yml"]
@@ -380,7 +413,7 @@ def test_update_full_installs_only_files_matching_the_signed_hashes(world):
 
 def test_update_full_refuses_a_tampered_artifact_and_keeps_the_old_file(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     srv.put_file(
         "docker-compose.yml", "services: {evil: 1}\n"
     )  # served bytes differ from the signed hash
@@ -406,7 +439,7 @@ def test_update_full_refuses_a_manifest_path_missing_from_the_signed_list(world)
     signed = {k: v for k, v in entries.items()}
     signed["release-manifest.txt"] = entries["release-manifest.txt"]
     del signed["docker-compose.yml"]  # signed list lacks a required path
-    srv.publish(TAG, signed, [key1])
+    srv.publish(TAG, signed, key1)
     proc, install = run_update(tmp, srv, [pub1])
     assert proc.returncode != 0
     assert not (install / "extra.sh").exists() and not (install / "docker-compose.yml").exists()
@@ -439,7 +472,7 @@ def run_installer(tmp: Path, srv: Server, pubs: list[Path]):
 
 def test_installer_installs_signed_files_and_refuses_tampered_ones(world):
     tmp, srv, key1, pub1, entries = world
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     proc, install = run_installer(tmp, srv, [pub1])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert (install / "docker-compose.yml").read_text() == entries["docker-compose.yml"]
@@ -469,7 +502,7 @@ def test_one_bad_file_leaves_every_live_file_untouched(world):
     }
     for path, content in entries.items():
         srv.put_file(path, content)
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     srv.put_file("b.yml", "tampered b\n")
     install = tmp / "install"
     install.mkdir()
@@ -494,7 +527,7 @@ def test_an_optional_file_with_a_wrong_hash_is_fatal_not_skipped(world):
     }
     for path, content in entries.items():
         srv.put_file(path, content)
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     srv.put_file("extra.yml", "tampered\n")
     proc, install = run_update(tmp, srv, [pub1])
     assert proc.returncode != 0 and not (install / "a.yml").exists()
@@ -509,7 +542,7 @@ def test_a_good_release_replaces_everything_together_and_marks_exec(world):
     }
     for path, content in entries.items():
         srv.put_file(path, content)
-    srv.publish(TAG, entries, [key1])
+    srv.publish(TAG, entries, key1)
     proc, install = run_update(tmp, srv, [pub1])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert (install / "release-manifest.txt").read_text() == entries["release-manifest.txt"]
@@ -682,6 +715,15 @@ def scratch_repo(tmp_path: Path):
     (repo / "scripts" / "lib" / "release-verify.sh").write_text(library)
     for name in ("signing-lib.sh", "signing-keys.sh", "sign-artifacts.sh"):
         shutil.copy(RELEASE_DIR / name, repo / "scripts" / "release" / name)
+    for name in ("image-signing.sh", "cosign.pin"):
+        shutil.copy(REPO_ROOT / "scripts" / "lib" / name, repo / "scripts" / "lib" / name)
+    fake_env = install_fake_cosign(
+        tmp_path / "fake-bin",
+        tmp_path,
+        repo / "scripts" / "lib" / "cosign.pin",
+        tmp_path / "unused.pub",
+    )
+    (tmp_path / "fake-cosign-env.json").write_text(json.dumps(fake_env))
     marker = extract_release_verify_block(INSTALLER).splitlines()
     (repo / "setup-opentranscribe.sh").write_text(f"#!/bin/bash\n{marker[0]}\n{marker[-1]}\n")
     # empty keyring, like the shipped tree
@@ -707,13 +749,21 @@ def scratch_repo(tmp_path: Path):
 
 
 def tool(repo: Path, name: str, *args: str, env: dict[str, str] | None = None):
+    """Run a release script in the scratch repo with the fake cosign first on PATH."""
+    fake_env = json.loads((repo.parent / "fake-cosign-env.json").read_text())
     full = {
-        "PATH": os.environ["PATH"],
+        "PATH": f"{repo.parent / 'fake-bin'}:{os.environ['PATH']}",
         "HOME": str(repo.parent),
         "TMPDIR": str(repo.parent),
+        **fake_env,
         **(env or {}),
     }
     return _sh([str(repo / "scripts" / "release" / name), *args], env=full)
+
+
+def signing_env(key: Path, **extra: str) -> dict[str, str]:
+    """The one private-key variable pair, for images and for the release file list."""
+    return {"COSIGN_KEY": str(key), "COSIGN_PASSWORD": "pw", **extra}
 
 
 def test_sign_artifacts_requires_a_key_and_a_keyring(scratch_repo, tmp_path):
@@ -722,7 +772,8 @@ def test_sign_artifacts_requires_a_key_and_a_keyring(scratch_repo, tmp_path):
     _, pub = new_key(tmp_path, "k")
     assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
     proc = tool(scratch_repo, "sign-artifacts.sh", TAG)
-    assert proc.returncode == 3 and "RELEASE_SIGNING_KEY_FILE is not set" in proc.stderr
+    assert proc.returncode == 3 and "COSIGN_KEY is not set" in proc.stderr
+    assert "RELEASE_SIGNING" not in proc.stderr  # one variable pair, no second name for the key
 
 
 def test_dry_run_needs_no_key_and_writes_nothing(scratch_repo, tmp_path):
@@ -736,23 +787,31 @@ def test_dry_run_needs_no_key_and_writes_nothing(scratch_repo, tmp_path):
     assert not (scratch_repo / ".release").exists()
 
 
-def test_sign_artifacts_signs_what_the_verifier_accepts(scratch_repo, tmp_path):
-    key, pub = new_key(tmp_path, "k")
+def test_sign_artifacts_signs_with_cosign_and_the_verifier_accepts_it(scratch_repo, tmp_path):
+    key, pub = cosign_key(tmp_path, "k")
     assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
     out = tmp_path / "out"
-    proc = tool(
-        scratch_repo,
-        "sign-artifacts.sh",
-        TAG,
-        "--out",
-        str(out),
-        env={"RELEASE_SIGNING_KEY_FILE": str(key)},
-    )
+    proc = tool(scratch_repo, "sign-artifacts.sh", TAG, "--out", str(out), env=signing_env(key))
     assert proc.returncode == 0, proc.stderr
     sums = (out / "release-artifacts.sums").read_text().splitlines()
     assert sums[0] == f"# opentranscribe-release-sums v1 {TAG}"
     assert f"{sha(b'services: {}' + b'\n')}  docker-compose.yml" in sums
     assert not any("maybe.yml" in line for line in sums)  # optional and absent at the tag
+    assert [p.name for p in out.iterdir()] == [
+        "release-artifacts.sums",
+        "release-artifacts.sums.sig",
+    ]
+    # Every cosign call is the pinned cosign with the default signing config (Rekor): the key, a
+    # bundle (cosign v3 refuses --output-signature alone), no signing-config override, no tlog opt-out.
+    calls = read_cosign_calls(tmp_path / "cosign.log")
+    blob = [c for c in calls if c[0] == "sign-blob"]
+    assert len(blob) == 1
+    assert blob[0][blob[0].index("--key") + 1] == str(key)
+    assert "--bundle" in blob[0] and "--yes" in blob[0]
+    assert not [
+        a for a in blob[0] if "signing-config" in a or "tlog" in a or "output-signature" in a
+    ]
+    assert all(c[0] in {"version", "public-key", "sign-blob"} for c in calls), calls
     # An independent check through the shipped verifier, against the scratch repo's own keyring.
     check = _sh(
         [
@@ -764,54 +823,77 @@ def test_sign_artifacts_signs_what_the_verifier_accepts(scratch_repo, tmp_path):
         ],
     )
     assert "VERIFIED" in check.stdout, check.stderr
-
-
-def test_sign_artifacts_signs_with_the_second_key_during_rotation(scratch_repo, tmp_path):
-    key1, pub1 = new_key(tmp_path, "k1")
-    key2, pub2 = new_key(tmp_path, "k2")
-    for pub in (pub1, pub2):
-        assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
-    out = tmp_path / "out"
-    proc = tool(
-        scratch_repo,
-        "sign-artifacts.sh",
-        TAG,
-        "--out",
-        str(out),
-        env={"RELEASE_SIGNING_KEY_FILE": str(key1), "RELEASE_SIGNING_KEY_FILE_2": str(key2)},
+    verify = _sh(
+        [
+            "openssl",
+            "dgst",
+            "-sha256",
+            "-verify",
+            str(pub),
+            "-signature",
+            str(out / "release-artifacts.sums.sig"),
+            str(out / "release-artifacts.sums"),
+        ]
     )
-    assert proc.returncode == 0, proc.stderr
-    assert (out / "release-artifacts.sums.sig2").is_file()
+    assert verify.stdout.strip() == "Verified OK"
 
 
-@pytest.mark.parametrize("problem", ["world_readable", "not_in_keyring", "inside_repo"])
-def test_sign_artifacts_refuses_an_unsafe_or_unlisted_key(scratch_repo, tmp_path, problem):
-    key, pub = new_key(tmp_path, "k")
-    other, _ = new_key(tmp_path, "other")
-    assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
-    use = key
-    if problem == "world_readable":
-        key.chmod(0o644)
-    elif problem == "not_in_keyring":
-        use = other
-    else:
-        use = scratch_repo / "leaked.key"
-        shutil.copy(key, use)
-        use.chmod(0o600)
+def test_the_signing_key_may_be_any_key_of_the_keyring_during_a_rotation(scratch_repo, tmp_path):
+    """Publish signs with the one key in COSIGN_KEY; it need not be cosign.pub, only be in the keyring."""
+    old_key, old_pub = cosign_key(tmp_path, "old")
+    new_key_file, new_pub = cosign_key(tmp_path, "new")
+    for pub in (old_pub, new_pub):
+        assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
+    for name, key in (("old", old_key), ("new", new_key_file)):
+        out = tmp_path / f"out-{name}"
+        proc = tool(scratch_repo, "sign-artifacts.sh", TAG, "--out", str(out), env=signing_env(key))
+        assert proc.returncode == 0, proc.stderr
+        assert (out / "release-artifacts.sums.sig").is_file()
+        assert not (out / "release-artifacts.sums.sig2").exists()
+
+
+def test_the_cosign_that_signs_the_release_must_be_the_pinned_one(scratch_repo, tmp_path):
+    key, pub = cosign_key(tmp_path, "k")
+    tool(scratch_repo, "signing-keys.sh", "add-public", str(pub))
     proc = tool(
         scratch_repo,
         "sign-artifacts.sh",
         TAG,
         "--out",
         str(tmp_path / "o"),
-        env={"RELEASE_SIGNING_KEY_FILE": str(use)},
+        env=signing_env(key, FAKE_COSIGN_VERSION="v2.2.0"),
     )
+    assert proc.returncode == 3 and "pinned release" in proc.stderr
+    assert not [c for c in read_cosign_calls(tmp_path / "cosign.log") if c[0] == "sign-blob"]
+
+
+@pytest.mark.parametrize(
+    "problem", ["world_readable", "not_in_keyring", "inside_repo", "no_password"]
+)
+def test_sign_artifacts_refuses_an_unsafe_or_unlisted_key(scratch_repo, tmp_path, problem):
+    key, pub = cosign_key(tmp_path, "k")
+    other, _ = cosign_key(tmp_path, "other")
+    assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
+    use, env = key, signing_env(key)
+    if problem == "world_readable":
+        key.chmod(0o644)
+    elif problem == "not_in_keyring":
+        use = other
+    elif problem == "inside_repo":
+        use = scratch_repo / "leaked.key"
+        shutil.copy(key, use)
+        use.chmod(0o600)
+    env = signing_env(use)
+    if problem == "no_password":
+        del env["COSIGN_PASSWORD"]
+    proc = tool(scratch_repo, "sign-artifacts.sh", TAG, "--out", str(tmp_path / "o"), env=env)
     assert proc.returncode == 3, proc.stderr
     assert not (tmp_path / "o" / "release-artifacts.sums.sig").exists()
+    assert not [c for c in read_cosign_calls(tmp_path / "cosign.log") if c[0] == "sign-blob"]
 
 
 def test_sign_artifacts_fails_when_a_required_path_is_missing_at_the_tag(scratch_repo, tmp_path):
-    key, pub = new_key(tmp_path, "k")
+    key, pub = cosign_key(tmp_path, "k")
     tool(scratch_repo, "signing-keys.sh", "add-public", str(pub))
     (scratch_repo / "release-manifest.txt").write_text("docker-compose.yml\nnot-there.sh\n")
     env = {
@@ -830,7 +912,7 @@ def test_sign_artifacts_fails_when_a_required_path_is_missing_at_the_tag(scratch
         "v9.9.10",
         "--out",
         str(tmp_path / "o"),
-        env={"RELEASE_SIGNING_KEY_FILE": str(key)},
+        env=signing_env(key),
     )
     assert proc.returncode == 1 and "not-there.sh" in proc.stderr
 
@@ -855,29 +937,6 @@ def test_keyring_tool_keeps_installer_in_step_and_check_flags_drift(scratch_repo
     fp = tool(scratch_repo, "signing-keys.sh", "list").stdout.strip()
     assert tool(scratch_repo, "signing-keys.sh", "remove", fp).returncode == 0
     assert tool(scratch_repo, "signing-keys.sh", "list").stdout.strip() == ""
-
-
-def test_generate_writes_a_private_key_only_outside_the_repo(scratch_repo, tmp_path):
-    outside = tmp_path / "secrets"
-    passfile = tmp_path / "pass"
-    passfile.write_text("correct horse\n")
-    proc = tool(
-        scratch_repo,
-        "signing-keys.sh",
-        "generate",
-        str(outside),
-        "--passphrase-file",
-        str(passfile),
-    )
-    assert proc.returncode == 0, proc.stderr
-    keys = list(outside.glob("*.key"))
-    assert len(keys) == 1 and stat.S_IMODE(keys[0].stat().st_mode) == 0o600
-    assert b"ENCRYPTED" in keys[0].read_bytes()
-    assert (
-        tool(scratch_repo, "signing-keys.sh", "generate", str(scratch_repo / "keys")).returncode
-        == 2
-    )
-    assert not (scratch_repo / "keys").exists()
 
 
 def test_the_repo_ships_no_private_key_and_a_manifest_entry_for_the_verifier():
@@ -929,7 +988,7 @@ def test_finish_signs_and_attaches_the_signature_assets(tmp_path):
 
 
 def test_finish_fails_closed_without_a_usable_key(tmp_path):
-    proc, log = run_finish_block(tmp_path, "echo 'RELEASE_SIGNING_KEY_FILE is not set' >&2; exit 3")
+    proc, log = run_finish_block(tmp_path, "echo 'COSIGN_KEY is not set' >&2; exit 3")
     assert proc.returncode == 1
     assert "record release-signing-key-configured fail" in log
     assert "record release-artifacts-signed not-measured" in log
@@ -940,53 +999,6 @@ def test_finish_fails_when_signing_itself_fails(tmp_path):
     proc, log = run_finish_block(tmp_path, "exit 1")
     assert proc.returncode == 1
     assert "record release-artifacts-signed fail" in log
-
-
-def test_a_cosign_key_file_signs_through_cosign_and_verifies_with_openssl(scratch_repo, tmp_path):
-    """Wiring for the shared owner key: cosign keyed signatures are DER ECDSA/SHA-256 (base64 on disk).
-
-    A stub ``cosign`` stands in for the binary (none is installed in the unit env), so this pins our
-    calls and the base64 decoding, not cosign's own behaviour: a real-cosign check is a pending wave step.
-    """
-    real_key, pub = new_key(tmp_path, "shared")
-    cosign_key = tmp_path / "cosign.key"
-    cosign_key.write_text(f"-----BEGIN ENCRYPTED SIGSTORE PRIVATE KEY-----\n{real_key}\n")
-    cosign_key.chmod(0o600)
-    bindir = tmp_path / "cbin"
-    bindir.mkdir()
-    stub = bindir / "cosign"
-    stub.write_text(
-        "#!/bin/bash\n"
-        'real="$(sed -n 2p "$3")"\n'  # args: <verb> --key <file> ...
-        'if [ "$1" = public-key ]; then openssl pkey -in "$real" -pubout; exit; fi\n'
-        'while [ $# -gt 0 ]; do case "$1" in --output-signature) out="$2"; shift ;; --yes|--key) [ "$1" = --key ] && shift ;; *) f="$1" ;; esac; shift; done\n'
-        'openssl dgst -sha256 -sign "$real" "$f" | base64 > "$out"\n'
-    )
-    stub.chmod(0o755)
-    assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
-    out = tmp_path / "out"
-    proc = tool(
-        scratch_repo,
-        "sign-artifacts.sh",
-        TAG,
-        "--out",
-        str(out),
-        env={"RELEASE_SIGNING_KEY_FILE": str(cosign_key), "PATH": f"{bindir}:{os.environ['PATH']}"},
-    )
-    assert proc.returncode == 0, proc.stderr
-    verify = _sh(
-        [
-            "openssl",
-            "dgst",
-            "-sha256",
-            "-verify",
-            str(pub),
-            "-signature",
-            str(out / "release-artifacts.sums.sig"),
-            str(out / "release-artifacts.sums"),
-        ]
-    )
-    assert verify.stdout.strip() == "Verified OK"
 
 
 # --- security/keys is the single source of the embedded keyring -----------------------------------
@@ -1044,6 +1056,30 @@ def test_add_public_writes_security_keys_and_the_embedded_keyring_follows(scratc
     fp = _fingerprints(pub2.read_text())[0]
     assert tool(scratch_repo, "signing-keys.sh", "remove", fp).returncode == 0
     assert [p.name for p in (scratch_repo / "security" / "keys").glob("*.pub")] == ["cosign.pub"]
+    assert tool(scratch_repo, "signing-keys.sh", "check").returncode == 0
+
+
+def test_a_finished_rotation_leaves_the_new_key_as_cosign_pub(scratch_repo, tmp_path):
+    """Retiring the old key (cosign.pub) renames the survivor, so `cosign.pub` stays the file to verify with."""
+    _, old_pub = new_key(tmp_path, "old")
+    _, new_pub = new_key(tmp_path, "new")
+    for pub in (old_pub, new_pub):
+        assert tool(scratch_repo, "signing-keys.sh", "add-public", str(pub)).returncode == 0
+    keys = scratch_repo / "security" / "keys"
+    # Image verification reads the very same directory the embedded update keyring is generated from.
+    listed = _sh(
+        ["bash", "-c", "source scripts/lib/image-signing.sh; imgsign_keyring_files"],
+        cwd=scratch_repo,
+    ).stdout.splitlines()
+    assert sorted(listed) == sorted(str(p) for p in keys.glob("*.pub")) and len(listed) == 2
+    assert (
+        tool(
+            scratch_repo, "signing-keys.sh", "remove", _fingerprints(old_pub.read_text())[0]
+        ).returncode
+        == 0
+    )
+    assert [p.name for p in keys.glob("*.pub")] == ["cosign.pub"]
+    assert _fingerprints((keys / "cosign.pub").read_text()) == _fingerprints(new_pub.read_text())
     assert tool(scratch_repo, "signing-keys.sh", "check").returncode == 0
 
 

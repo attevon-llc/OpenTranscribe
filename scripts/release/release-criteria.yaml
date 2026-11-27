@@ -134,6 +134,13 @@ stages:
         description: trivy / grype / syft are installed (the scan stage skips whatever is missing)
         severity: warn
 
+      - id: image-signing-ready
+        description: >-
+          The pinned cosign is installed, COSIGN_KEY and COSIGN_PASSWORD are available, and the
+          private key is one whose public half is committed in security/keys/. Early notice only: `publish`
+          re-checks it as a blocking gate before pushing anything.
+        severity: warn
+
       - id: release-test-secrets
         description: HUGGINGFACE_TOKEN present, or rehearsal Scenario D is not-measured and A/B die at their first transcription
         severity: warn
@@ -537,6 +544,13 @@ stages:
         description: The multi-arch buildx builder exists and no node reports an error
         severity: blocking
 
+      - id: image-signing-ready
+        description: >-
+          Signing is possible BEFORE any push: the pinned cosign is installed, COSIGN_KEY and
+          COSIGN_PASSWORD are available, and the private key is one whose public half is
+          committed in security/keys/. A missing key publishes nothing (fail closed).
+        severity: blocking
+
       - id: built-legs-match-ledger
         description: >-
           Every declared leg is present in the build stage's record and its local image ID
@@ -571,6 +585,19 @@ stages:
         description: Check (c) — two-platform indexes have equal layer counts and a size ratio inside the purpose bound
         severity: blocking
 
+      - id: images-signed
+        description: >-
+          Each published vX.Y.Z index was signed with the release key by DIGEST (recursive, so
+          every platform manifest too). The images are already on the registry when this runs, so a
+          failure means "published but unsigned": fix the key and re-run publish.
+        severity: blocking
+
+      - id: sbom-attested
+        description: >-
+          Each leg's CycloneDX SBOM (the scan stage's file) was attached to the leg digest as a
+          signed attestation. warn: the signature is the guarantee, the attestation is additive.
+        severity: warn
+
   # ─── Smoke. Runs the PUBLISHED images. ──────────────────────────────────
   smoke:
     description: Prove the published images are the capability and architecture they claim
@@ -578,6 +605,17 @@ stages:
       - id: live-stack-stopped
         description: No opentranscribe compose-project containers running — the Hub install smoke binds the stock ports
         severity: blocking
+
+      - id: published-signatures-verify
+        description: >-
+          `cosign verify --key <a key in security/keys/>` accepts every published repo:vX.Y.Z.
+          Needs only the public keys and the pinned cosign; a missing cosign is COULD NOT CHECK.
+        severity: blocking
+
+      - id: sbom-attestations-verify
+        description: >-
+          `cosign verify-attestation --type cyclonedx` accepts every published leg tag
+        severity: warn
 
       - id: capability-probe-ran
         description: The torch.version.cuda probe actually executed in every image checked
@@ -653,6 +691,12 @@ stages:
         description: :latest and :vX.Y.Z resolve to the same non-empty digest per repo
         severity: blocking
 
+      - id: latest-signature-verifies
+        description: >-
+          `cosign verify --key <a key in security/keys/>` accepts every repo:latest after the copy.
+          A signature belongs to a digest, so the digest copy keeps it valid; this proves it.
+        severity: blocking
+
   # ─── Finish. Publishes the GitHub Release. ──────────────────────────────
   finish:
     description: Publish the GitHub Release, which is what the installer resolves as "latest"
@@ -714,8 +758,8 @@ stages:
 
       - id: release-signing-key-configured
         description: >-
-          RELEASE_SIGNING_KEY_FILE names a usable signing key: mode 0600 or tighter, outside the
-          checkout, ECDSA P-256, public half in the embedded keyring. Supplied by the owner at
+          COSIGN_KEY names a usable signing key (the same one that signs the images): mode 0600 or
+          tighter, outside the checkout, ECDSA P-256, public half in the embedded keyring. Supplied by the owner at
           publish time and never stored in the repo; without it the stage fails closed (an
           unsigned release would fail every verified install).
         severity: blocking

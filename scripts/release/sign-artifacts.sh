@@ -4,13 +4,17 @@
 #
 # Usage: sign-artifacts.sh <version> [--dry-run] [--out DIR]
 #
-# Key supply (never in the repo, never on argv): RELEASE_SIGNING_KEY_FILE (PEM, ECDSA P-256) with an
-# optional RELEASE_SIGNING_PASSPHRASE_FILE; RELEASE_SIGNING_KEY_FILE_2 / RELEASE_SIGNING_PASSPHRASE_FILE_2
-# for the second key of a rotation window. The key must be mode 0600 or tighter, outside the checkout,
-# and its public half must be in the keyring embedded in scripts/lib/release-verify.sh.
+# Key supply (never in the repo, never on argv): COSIGN_KEY (path to the encrypted cosign private key)
+# and COSIGN_PASSWORD, the same pair that signs the container images. The key must be mode 0600 or
+# tighter, outside the checkout, and its public half must be in security/keys/ and so in the keyring
+# embedded in scripts/lib/release-verify.sh. During a key rotation sign with the key that the OLDER
+# installs already trust; the next release is signed with the new one (releasing.md, "Rotating the key").
 #
 # --dry-run builds and prints the sums and checks the keyring, needs no key, signs nothing, writes
 # nothing.
+#
+# cosign signs with its default signing config, so the signature is also recorded in the public Sigstore
+# transparency log (Rekor); the installer still verifies the detached signature locally with openssl.
 #
 # Stdout: one produced file path per line. Exit: 0 signed (or dry-run ok) | 1 signing failed |
 # 2 misuse | 3 precondition unmet (no key configured, or the key is unusable).
@@ -51,32 +55,18 @@ if [[ "$DRY_RUN" == true ]]; then
     exit 0
 fi
 
-key1="${RELEASE_SIGNING_KEY_FILE:-}"
-if [[ -z "$key1" ]]; then
-    echo "RELEASE_SIGNING_KEY_FILE is not set: the release cannot be signed (see releasing.md, 'Signing key')" >&2
-    exit 3
-fi
-signing_check_private_key "$key1" "${RELEASE_SIGNING_PASSPHRASE_FILE:-}" || exit 3
-key2="${RELEASE_SIGNING_KEY_FILE_2:-}"
-if [[ -n "$key2" ]]; then
-    signing_check_private_key "$key2" "${RELEASE_SIGNING_PASSPHRASE_FILE_2:-}" || exit 3
-fi
+signing_check_private_key || exit 3
 
 mkdir -p "$OUT"
 sums="$OUT/release-artifacts.sums"
 signing_build_sums "$VERSION" "$sums" || exit 1
-signing_sign "$sums" "$key1" "${RELEASE_SIGNING_PASSPHRASE_FILE:-}" "$sums.sig" || { echo "signing with key 1 failed" >&2; exit 1; }
+signing_sign "$sums" "$sums.sig" || { echo "signing the release file list failed" >&2; exit 1; }
 produced=("$sums" "$sums.sig")
-if [[ -n "$key2" ]]; then
-    signing_sign "$sums" "$key2" "${RELEASE_SIGNING_PASSPHRASE_FILE_2:-}" "$sums.sig2" || { echo "signing with key 2 failed" >&2; exit 1; }
-    produced+=("$sums.sig2")
-fi
 
 # Round trip through the shipped verifier: what the installer will do must accept what we produce.
 rt="$(mktemp -d "${TMPDIR:-/tmp}/ot-signing-rt.XXXXXX")"
 release_signing_split_keyring "$rt" >/dev/null
 cp "$sums.sig" "$rt/sums.sig"
-[[ -f "$sums.sig2" ]] && cp "$sums.sig2" "$rt/sums.sig2"
 if ! release_signing_any_signature_valid "$rt" "$sums"; then
     rm -rf "$rt"
     echo "the produced signature does not verify against the embedded keyring" >&2

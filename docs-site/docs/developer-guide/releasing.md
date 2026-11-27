@@ -133,9 +133,9 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 | `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security-reports/`. Trivy/Grype against the **locally built** images, plus `scripts/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
 | `rehearse` | Cold-cache model download, then fresh-install, upgrade and lite-mode scenarios; **needs the live stack stopped** (it can stop and restore it for you, with approval) | no |
 | `tag` | Refuses unless the ledger's `test`/`build`/`scan`/`rehearse` steps are `done` or `overridden` **at HEAD, or at an ancestor with only evidence-neutral paths changed since** (`artifacts-match-tagged-commit`; the per-stage neutral set is `evidence_neutral_paths` in `release-criteria.yaml`: CHANGELOG, `docs/**` and root `*.md` for all four, plus `docs-site/**` and `.release/**` for `test`/`rehearse` only because the docs image bakes `docs-site/` in; every stale stage named; `--force-tag "reason"` overrides). A commit that touched only `backend/tests/**` on top of those keeps `build`/`scan`/`rehearse` evidence only when every leg's local image ID still equals the one `build` recorded (`legs.tsv`) and `scripts/release-tests/**` is byte-identical; the reuse is written to `steps/<stage>.reuse` and `test` always re-runs. Then `shipped-python-equals-tested`: the host-arch backend leg's `pip freeze --all` and `/app` files (the git-tracked files `backend/.dockerignore` lets in) must equal the tested fingerprint, else exit 1 naming the first differing path (`steps/tag.parity`; missing record = not measured). Then annotated tag + push; cuts `release/<major>.<minor>` from the tag, or on a patch fast-forwards it to the tag (plain push, never forced; a branch that has diverged is refused with exit 1) | **yes** |
-| `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only | **yes** |
-| `smoke` | Install from Docker Hub; verify each image's capability (CUDA vs CPU) and architecture; **needs the live stack stopped** (stops and restores it with the same approval as `rehearse`) | no |
-| `promote` | Move `:latest` **by digest** — refuses to move it backwards on a backport | **yes** |
+| `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only. Refuses before any push (exit 3) unless it can [sign](#signing-the-published-images); then signs each index by digest and attaches each leg's SBOM as an attestation | **yes** |
+| `smoke` | Install from Docker Hub; first `cosign verify` every published index against the committed public key; verify each image's capability (CUDA vs CPU) and architecture; **needs the live stack stopped** (stops and restores it with the same approval as `rehearse`) | no |
+| `promote` | Move `:latest` **by digest** — refuses to move it backwards on a backport, or onto an index that does not verify; then verifies `:latest` | **yes** |
 | `finish` | GitHub release + assets | **yes** |
 
 ### Ordering rules that must not be reordered
@@ -642,63 +642,142 @@ manifest for an architecture string, which a *degraded but present* arm64 leg pa
    point is that a CUDA image and a CPU image have no reason to be the same size, which is
    why "arm64 is 8.4× smaller" went unnoticed for as long as it did.
 
-## Signing key (owner step)
+## Signing the published images
+
+Published images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/)
+using a key the project owner holds (keyed signing; signing from a CI workflow identity is a later
+step). Design, the measured behaviour of the pinned cosign and every flag's source:
+`docs/design/container_image_signing_plan.md`. What users do with the result:
+[Verify our container images](../operations/verify-images.md). The key itself, and the one
+rotation procedure, are in [Release signing key](#release-signing-key) below.
+
+How it fits the stages:
+
+- **Signing is by digest, and the digest is the one that was checked.** `publish` reads each
+  `vX.Y.Z` index digest once, right after `imagetools create`, runs its structure checks against
+  `repo@sha256:...`, and signs that same digest with `cosign sign --recursive` (so every platform
+  image in the index is signed too). The helper (`scripts/lib/image-signing.sh`) refuses a tag
+  reference.
+- **`:latest` is never re-signed.** `promote` resolves `:vX.Y.Z` once, verifies `repo@digest`,
+  copies that digest to `:latest`, then asserts `:latest` resolves to it and verifies `:latest`
+  (`latest-signature-verifies`). A signature belongs to the digest, so the copy keeps it. Never
+  re-tag, re-assemble or rebuild an index after it is signed.
+- **Fail closed.** `publish` checks signing readiness before it pushes anything
+  (`image-signing-ready`, exit 3): the pinned cosign, `COSIGN_KEY` (mode 0600, outside the
+  checkout), `COSIGN_PASSWORD` (always required, nothing prompts), a public key committed in
+  `security/keys/`, and the private key must derive one of the committed public keys. No key,
+  nothing is published. `preflight` runs the same check as an early warning.
+- **`smoke` verifies** every published index with `cosign verify --key <each key of security/keys>`
+  (`published-signatures-verify`, blocking) before it runs any image, plus each leg's SBOM
+  attestation (`sbom-attestations-verify`, warn).
+- **SBOM attestation** (`sbom-attested`, warn): each leg's CycloneDX SBOM from the scan stage is
+  attached to the leg digest with `cosign attest --type cyclonedx`. It is warn-level until one real
+  release has shown how Docker Hub and Rekor handle the size; if Rekor rejects an envelope, attest
+  SBOMs with a signing config that has no Rekor and keep the image signatures as they are.
+- **Public transparency log.** Nothing overrides cosign's default (public-good) signing config:
+  `cosign sign --key` uploads the signature to Rekor and users verify with plain
+  `cosign verify --key`. The entry holds the digest, the signature, the public key and the time; a key
+  carries no identity and there is no OIDC step, so nothing about a person is uploaded. Entries are
+  permanent. Sources: the cosign 3 [signing](https://docs.sigstore.dev/cosign/signing/signing_with_containers/)
+  and [verifying](https://docs.sigstore.dev/cosign/verifying/verify/) pages, `cosign sign --help`
+  for v3.1.6 ("sign a container image and upload to the transparency log: cosign sign --key
+  cosign.key <IMAGE DIGEST>"), and the Rekor `hashedrekord` entry type
+  ([types](https://github.com/sigstore/rekor/blob/main/types.md): hash, signature, public key).
+  `publish` therefore needs network access to rekor.sigstore.dev; signing is its last step and is
+  safe to re-run if the log is unreachable.
+- `scripts/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
+  pushed and refuses to start without a key; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>` tags
+  need none.
+
+### Updating the pinned cosign
+
+1. Read the new release's `cosign_checksums.txt` from the
+   [cosign releases](https://github.com/sigstore/cosign/releases).
+2. With the currently pinned cosign, verify the new binary as the
+   [installation page](https://docs.sigstore.dev/cosign/system_config/installation/) shows:
+   `cosign verify-blob cosign-linux-amd64 --bundle cosign-linux-amd64.sigstore.json
+   --certificate-identity keyless@projectsigstore.iam.gserviceaccount.com
+   --certificate-oidc-issuer https://accounts.google.com` must print `Verified OK`.
+3. Update the version and four SHA-256 values in `scripts/lib/cosign.pin`, re-run
+   `scripts/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
+   next release. Flags changed between cosign majors (v3 made a signing config the default), so a
+   bump is a reviewed change; the flag list in `backend/tests/unit/_cosign_v3_1_6_flags.json` is
+   regenerated from `cosign <command> --help` of the new version.
+
+## Release signing key
+
+**One cosign key pair signs everything.** Every release signs the container images (and their SBOM
+attestations) and the update file list with the same key, through the same pinned cosign
+(`scripts/lib/cosign.pin`, installed by `scripts/install-cosign.sh`) and the same default signing
+config, so both signatures are also recorded in the public Rekor log. The private key is held by the
+owner, never stored in the repository, and supplied as **one variable pair**:
+
+```bash
+export COSIGN_KEY=~/secure-dir/cosign.key     # path, mode 0600, outside every checkout
+read -rs COSIGN_PASSWORD && export COSIGN_PASSWORD
+```
+
+`security/keys/*.pub` is the keyring for both: the images are verified against every key in it
+(`scripts/lib/image-signing.sh`), and the keyring embedded in `scripts/lib/release-verify.sh` and in
+`setup-opentranscribe.sh` is generated from it. `scripts/release/signing-keys.sh` is the one tool that
+edits it (`add-public`, `remove`, `list`, `sync`, `check`).
 
 Every release publishes `release-artifacts.sums` (SHA-256 of each file in `release-manifest.txt`, taken from
 git at the tag) and its signature as assets of the GitHub Release. The installer and `update-full` verify
 them with the public key embedded in the scripts and refuse to install otherwise (fail closed). The
-private key is held by the owner, never stored in the repository, and supplied at `finish` time. Design and
-tool choice: `docs/design/update_signing_plan.md`.
+updater verifies the detached ECDSA P-256 signature locally with OpenSSL (`openssl dgst -sha256 -verify`,
+FIPS-approved, no download of a verifier); the same signature is also in Rekor, which `cosign sign-blob`
+uploads it to, so it is publicly auditable but the updater does not depend on the log. Design and tool
+choice: `docs/design/update_signing_plan.md`.
 
-**One key pair signs both the images and the updates.** The image-signing work uses a cosign key pair
-(`cosign generate-key-pair`; ECDSA P-256) whose public half is committed at `security/keys/cosign.pub`. That
-directory is the single source of truth for the update keyring too: `scripts/lib/release-verify.sh` and the
-verbatim copy in `setup-opentranscribe.sh` are generated from `security/keys/*.pub`.
-
-**One-time setup:**
+**One-time setup (owner):**
 
 ```bash
-# 1. The cosign key pair (private key outside the checkout). If the image-signing step already made it,
-#    security/keys/cosign.pub exists: skip to step 2.
-cosign generate-key-pair                       # writes cosign.key and cosign.pub; keep cosign.key OUT of the repo
-./scripts/release/signing-keys.sh add-public cosign.pub     # copies it to security/keys/cosign.pub and syncs
-# 2. Regenerate the embedded keyring from security/keys/*.pub, then commit security/keys, the library and the installer.
-./scripts/release/signing-keys.sh sync
+scripts/install-cosign.sh                       # the pinned cosign (checksum-verified)
+cd ~/secure-dir && cosign generate-key-pair     # writes cosign.key (encrypted) and cosign.pub
+cd <checkout> && ./scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub   # security/keys/cosign.pub + sync
 ./scripts/release/signing-keys.sh check
 ```
 
-`signing-keys.sh generate <dir outside the repo>` makes an openssl-format P-256 key instead, for an owner
-who does not use cosign. Back up the private key and its password offline. The `verify` stage fails
-(`signing-keyring-ready`) while the keyring is empty or differs from `security/keys`, so this cannot be
-forgotten, and `test_release_signing_verify.py` fails on the same drift.
+Commit `security/keys`, `scripts/lib/release-verify.sh` and `setup-opentranscribe.sh` together. Keep
+`cosign.key` and its password in **different** places in the password manager (a key stored with its
+password protects nothing), and make an offline backup of both. Losing the key means every later release
+is signed by a new key and users must be told; leaking it means a revocation notice and a new key.
+`*.key` is git-ignored; never commit it. The `verify` stage fails (`signing-keyring-ready`) while the
+keyring is empty or differs from `security/keys`, and `test_release_signing_verify.py` fails on the same
+drift.
 
-**Signing at release time** (`finish` calls `scripts/release/sign-artifacts.sh`):
+**Each release:**
 
 ```bash
-export RELEASE_SIGNING_KEY_FILE=/path/outside/the/repo/cosign.key    # mode 0600
-export COSIGN_PASSWORD=...                                            # a cosign key; cosign must be on PATH
-./scripts/release.sh finish 0.7.0 --yes
+./scripts/release.sh publish vX.Y.Z --yes     # signs the images after the indexes are assembled
+./scripts/release.sh finish X.Y.Z --yes       # signs release-artifacts.sums with the same key
+unset COSIGN_PASSWORD
 ```
 
-For an openssl-format key use `RELEASE_SIGNING_PASSPHRASE_FILE` (a file, never argv; keep it on different
-media from the key, or leave it unset to be prompted, which happens twice: once when the key is checked and
-once when it signs). Without a usable key (unset, group/world-readable, inside the repo, not in the keyring)
-`finish` fails before `gh release create` with `release-signing-key-configured`.
-`sign-artifacts.sh <version> --dry-run` checks the keyring and builds the hashes without a key. cosign signs
-with `sign-blob`, which by default also records the signature in the public Sigstore transparency log; the
-file list is public, so that is harmless, and the pending wave check runs the real cosign once.
+`release.sh run` passes the environment through. If `publish` fails after the push with
+`images-signed` failed, the images are on Docker Hub **unsigned**: fix the key and re-run `publish`
+(pushing the same legs again is idempotent), and do not `promote`. Without a usable key (unset,
+group/world-readable, inside the checkout, not in `security/keys`) `finish` fails before
+`gh release create` with `release-signing-key-configured`. `sign-artifacts.sh <version> --dry-run`
+checks the keyring and builds the hashes without a key.
 
-**Rotating the key (two-key window).**
+**Rotating the key (one procedure for images and updates).** Publish always signs with the one key in
+`COSIGN_KEY`; verification accepts every key in `security/keys/*.pub`, so a rotation is a window in which
+both keys are trusted.
 
-1. Add the new public key (`signing-keys.sh add-public <new.pub>`; it becomes `security/keys/release-<id>.pub`
-   next to `cosign.pub`). Release N then has both keys in the keyring.
-2. Sign release N with both: also export `RELEASE_SIGNING_KEY_FILE_2`. `finish` attaches
-   `release-artifacts.sums.sig` (key 1) and `.sig2` (key 2); an install holding either key verifies it.
-3. After users have updated through release N, remove the old key with
-   `signing-keys.sh remove <old fingerprint>` (`signing-keys.sh list` prints fingerprints) and sign with the
-   new key only.
-4. If a key is compromised, ship the next release signed by the surviving key with the bad key removed.
-   Installs that never update keep trusting the old keyring: an inherent limit of embedded keys.
+1. Generate the new pair and add it: `signing-keys.sh add-public <new.pub>` (it becomes
+   `security/keys/release-<id>.pub` next to `cosign.pub`), commit the three generated files.
+2. Release N ships the keyring with **both** keys and is still signed with the **old** key, so installs
+   that hold only the old key accept it, and from then on trust both.
+3. Release N+1 and later are signed with the new key (`COSIGN_KEY` points at the new file). Images of
+   release N keep verifying through the old key while it stays in the keyring.
+4. After users have updated through release N, close the window: `signing-keys.sh remove <old
+   fingerprint>` (`list` prints fingerprints). The surviving key is renamed `cosign.pub`.
+5. If the key is compromised, ship the next release signed by the surviving or a fresh key with the bad
+   key removed. Installs that never update keep trusting the old keyring: an inherent limit of embedded
+   keys. The Rekor entries show when each signature was made, so signatures dated before the
+   compromise stay distinguishable.
 
 **The override.** Releases older than v0.7.0, and branches, publish no signed metadata; installing them needs
 the per-run flag `--allow-unsigned` (installer and `update-full`). It only covers a ref with no signed

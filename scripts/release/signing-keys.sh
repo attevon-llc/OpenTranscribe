@@ -1,21 +1,24 @@
 #!/bin/bash
-# Release signing key tooling (docs/design/update_signing_plan.md, developer-guide/releasing.md).
+# THE one tool for the release signing keyring (docs/design/update_signing_plan.md,
+# developer-guide/releasing.md, "Release signing key").
 #
-# The public keys live in security/keys/*.pub (ECDSA P-256 PEM; cosign.pub, the cosign key pair that also
-# signs the container images, is the primary one). That directory is the single source of truth: the
-# keyring embedded in scripts/lib/release-verify.sh and the verbatim copy of that library in
-# setup-opentranscribe.sh are GENERATED from it by `sync`, and `check` fails when they differ.
+# The public keys live in security/keys/*.pub (ECDSA P-256 PEM from `cosign generate-key-pair`; the
+# first is cosign.pub). That directory is the keyring for BOTH signing paths and the single source of
+# truth: the container images are verified against every key in it (scripts/lib/image-signing.sh), and
+# the keyring embedded in scripts/lib/release-verify.sh and the verbatim copy of that library in
+# setup-opentranscribe.sh are GENERATED from it by `sync`; `check` fails when they differ.
+#
+# Rotation: `add-public <new.pub>` opens the window (both keys verify), releases keep being signed by
+# the one key in COSIGN_KEY, `remove <old fingerprint>` closes it. See releasing.md.
 #
 # Usage:
-#   signing-keys.sh generate <dir> [--passphrase-file FILE]   new ECDSA P-256 key under <dir>, OUTSIDE the repo
-#   signing-keys.sh add-public <pubkey.pem>                    copy a public key into security/keys/, then sync
-#   signing-keys.sh remove <fingerprint>                       delete a key's file (end of a rotation window), then sync
-#   signing-keys.sh list                                       fingerprints of the embedded keys
-#   signing-keys.sh sync                                       regenerate the embedded keyring and the installer copy
-#   signing-keys.sh check                                      keyring non-empty, all P-256, equal to security/keys, installer identical
+#   signing-keys.sh add-public <pubkey.pem>   copy a public key into security/keys/, then sync
+#   signing-keys.sh remove <fingerprint>      delete a key's file (end of a rotation window), then sync
+#   signing-keys.sh list                      fingerprints of the embedded keys
+#   signing-keys.sh sync                      regenerate the embedded keyring and the installer copy
+#   signing-keys.sh check                     keyring non-empty, all P-256, equal to security/keys, installer identical
 #
-# The private key is only ever written by `generate`, to a 0600 file in a directory you name; this tool
-# never prints it and never writes it into the repo. Exit: 0 ok | 1 check failed | 2 misuse.
+# This tool never handles a private key. Exit: 0 ok | 1 check failed | 2 misuse.
 
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -98,7 +101,7 @@ cmd_add_public() {
         return 1
     fi
     mkdir -p "$KEYS_DIR"
-    # The first key is the shared cosign key pair's public half; a rotation key gets its own file.
+    # The first key is cosign.pub; a rotation key gets its own file until the old one is removed.
     target="$KEYS_DIR/cosign.pub"
     [[ ! -e "$target" ]] || target="$KEYS_DIR/release-${fp:0:12}.pub"
     openssl pkey -pubin -in "$pub" -out "$target" || return 1
@@ -114,37 +117,15 @@ cmd_remove() {
         return 1
     fi
     rm -f "$file"
+    # The surviving key of a finished rotation takes the primary name, so `cosign.pub` stays the
+    # file users are told to verify with.
+    local left=()
+    mapfile -t left < <(key_files)
+    if [[ ! -e "$KEYS_DIR/cosign.pub" && ${#left[@]} -eq 1 ]]; then
+        mv "${left[0]}" "$KEYS_DIR/cosign.pub"
+    fi
     cmd_sync || return $?
     echo "removed $want"
-}
-
-cmd_generate() {
-    local dir="${1:?generate needs a target directory}" pass="" stamp key pub real root common passout=() passin=()
-    shift
-    if [[ "${1:-}" == --passphrase-file ]]; then pass="${2:?--passphrase-file needs a file}"; fi
-    real="$(realpath -m "$dir")"
-    root="$(realpath "$REPO_ROOT")"
-    common="$(signing_main_checkout)"
-    [[ -n "$common" ]] || { echo "cannot resolve the repository root" >&2; return 2; }
-    case "$real" in "$root" | "$root"/* | "$common" | "$common"/*)
-        echo "refusing to create a private key inside the repository: $real" >&2
-        return 2 ;;
-    esac
-    mkdir -p "$real"
-    stamp="$(date -u +%Y%m%d)"
-    key="$real/release-signing-$stamp.key"
-    pub="$real/release-signing-$stamp.pub.pem"
-    [[ ! -e "$key" ]] || { echo "$key already exists; not overwriting" >&2; return 2; }
-    [[ -n "$pass" ]] && passout=(-passout "file:$pass") && passin=(-passin "file:$pass")
-    umask 077
-    # Encrypted PKCS#8 (AES-256). Without --passphrase-file, openssl prompts on the terminal.
-    openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -v2 aes-256-cbc "${passout[@]}" -out "$key" || return 1
-    chmod 600 "$key"
-    openssl pkey -in "$key" "${passin[@]}" -pubout -out "$pub" || return 1
-    echo "private key: $key   (keep it offline; back it up; never commit it)"
-    echo "public key:  $pub"
-    echo "fingerprint: $(signing_fingerprint "$pub")"
-    echo "next: scripts/release/signing-keys.sh add-public $pub"
 }
 
 cmd_check() {
@@ -178,7 +159,6 @@ cmd_check() {
 }
 
 case "${1:-}" in
-    generate) shift; cmd_generate "$@" ;;
     add-public) shift; cmd_add_public "$@" ;;
     remove) shift; cmd_remove "$@" ;;
     list) cmd_list ;;

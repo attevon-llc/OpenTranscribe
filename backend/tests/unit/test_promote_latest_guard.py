@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._fake_cosign import install_signing_support
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RELEASE_DIR = REPO_ROOT / "scripts" / "release"
 PROMOTE_SH = RELEASE_DIR / "90-promote.sh"
@@ -67,6 +69,8 @@ stages:
         severity: blocking
       - id: latest-digest-matches-version
         severity: blocking
+      - id: latest-signature-verifies
+        severity: blocking
 """
 
 _END = "<<<RECORD-END>>>"
@@ -91,7 +95,10 @@ case "$1" in
       imagetools)
         case "$3" in
           create) exit 0 ;;
-          inspect) echo 'sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef'; exit 0 ;;
+          inspect)
+            [ -n "${{FAKE_DOCKER_INSPECT_FAILS:-}}" ] && exit 1
+            echo 'sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef'
+            exit 0 ;;
         esac
         ;;
     esac
@@ -150,10 +157,16 @@ def _scaffold(tmp_path: Path, tags: list[str], repos_tsv: str) -> Path:
 
 
 def _run_promote(
-    repo: Path, version: str, tmp_path: Path, published_refs: str
+    repo: Path,
+    version: str,
+    tmp_path: Path,
+    published_refs: str,
+    extra_env: dict[str, str] | None = None,
+    with_cosign: bool = True,
 ) -> tuple[subprocess.CompletedProcess, list[list[str]]]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
+    signing_env = install_signing_support(repo, bin_dir, with_cosign=with_cosign)
     fake_docker = bin_dir / "docker"
     fake_docker.write_text(_FAKE_DOCKER)
     fake_docker.chmod(0o755)
@@ -168,6 +181,8 @@ def _run_promote(
         "DOCKERHUB_USERNAME": DOCKERHUB_USERNAME,
         "FAKE_DOCKER_LOG": str(docker_log),
         "FAKE_DOCKER_PUBLISHED_REFS": published_refs,
+        **signing_env,
+        **(extra_env or {}),
     }
     proc = subprocess.run(
         [str(repo / "scripts" / "release" / "90-promote.sh"), version],

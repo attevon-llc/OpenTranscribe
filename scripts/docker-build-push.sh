@@ -10,6 +10,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/scan-report-dir.sh"
 # shellcheck source=scripts/lib/builder-select.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/builder-select.sh"
+# shellcheck source=scripts/lib/image-signing.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/image-signing.sh"
+# shellcheck source=scripts/lib/docker-build-push-usage.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/docker-build-push-usage.sh"
 
 # Configuration
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
@@ -849,6 +853,41 @@ build_docs() {
     printf '%s\n' "${tag_args[@]}" | grep -v '^--tag$' | sed 's/^/  - /'
 }
 
+# Sign what push mode just published, by registry digest (never by tag), once per distinct
+# digest. blackwell publishes only a mutable :blackwell tag plus a leg tag, no :vX.Y.Z index.
+# Args: the built component names. Exits 1 if any signature could not be made: the images are
+# already on the registry at that point, so say so.
+sign_pushed_images() {
+    if [ "${DRY_RUN}" = "true" ]; then
+        print_warning "DRY_RUN=true - nothing was pushed, so nothing is signed"
+        return 0
+    fi
+    local component repo tags=() tag failed=()
+    for component in "$@"; do
+        case "${component}" in
+            backend) repo="${REPO_BACKEND}" ;;
+            lite) repo="${REPO_BACKEND_LITE}" ;;
+            frontend) repo="${REPO_FRONTEND}" ;;
+            docs) repo="${REPO_DOCS}" ;;
+            blackwell) tags+=("${REPO_BACKEND}:blackwell"); continue ;;
+            *) continue ;;
+        esac
+        tags+=("${repo}:${VERSION_FULL}")
+        if [ "${PUSH_LATEST}" = "true" ]; then
+            tags+=("${repo}:latest")
+        fi
+    done
+    for tag in "${tags[@]}"; do
+        print_info "Signing ${tag}"
+        imgsign_sign_tag "${tag}" || failed+=("${tag}")
+    done
+    if [ ${#failed[@]} -gt 0 ]; then
+        print_error "Signing failed for: ${failed[*]} (these images are already pushed and UNSIGNED)"
+        exit 1
+    fi
+    print_success "Signed ${#tags[@]} tag(s) by digest; verify with: cosign verify --key <a public key in security/keys/> <image>:<tag>"
+}
+
 # Turn the per-component status files into ONE verdict.
 #
 # Three outcomes, because there are three things that can happen (issue #681):
@@ -1150,105 +1189,6 @@ cleanup_old_tags() {
 }
 
 # Function to show usage
-show_usage() {
-    cat << EOF
-Usage: $0 [OPTION]
-
-Build and push Docker images to Docker Hub
-
-Options:
-    backend        Build and push only the full/CUDA backend image (amd64-only for now)
-    lite           Build and push only the lite/CPU backend image (amd64 + arm64)
-    frontend       Build and push only frontend image
-    docs           Build and push only docs image (nginx:alpine + Docusaurus static)
-    blackwell      Build and push Blackwell backend image (arm64, GPU-generation-gated,
-                   never included by all/auto — see build_backend_blackwell)
-    all            Build and push backend, lite, frontend, and docs (default)
-    auto           Auto-detect changes and build only changed components
-    scan           Security scan only (pull latest images, scan, push reports)
-    cleanup        Delete old partial version tags (vX, vX.X) from Docker Hub
-    list-platforms Print component<TAB>capability<TAB>platforms and exit (no Docker needed)
-    help           Show this help message
-
-Tag grammar (issue #680): capability lives in the REPOSITORY (backend=CUDA,
-backend-lite=CPU), restated in the tag as a leg — vX.Y.Z-<cap>-<arch> — with
-vX.Y.Z itself assembled as a multi-arch INDEX from that repo's own legs only.
-:latest is a digest-copy of the index, never an independent build.
-
-Environment Variables:
-    VERSION                   Semantic version (e.g., v1.2.3) - overrides VERSION file
-    DOCKERHUB_USERNAME        Docker Hub username (default: davidamacey)
-    PLATFORMS                 Explicit OVERRIDE of the per-component platform table
-                               (see \`$0 list-platforms\`) — unset by default, so each
-                               component builds only its declared platforms.
-    USE_REMOTE_BUILDER        Use remote ARM64 builder for faster builds (default: false)
-    REMOTE_BUILDER_NAME       Remote builder name (default: opentranscribe-multiarch)
-    NO_CACHE                  Build without cache (default: false)
-    BUILD_CACHE_REGISTRY      Share a BuildKit layer cache through the registry as
-                               <repo>:buildcache-<arch-scope> (default: false). Opt-in:
-                               the build and publish stages run on DIFFERENT builders, so
-                               each has its own cache and publish repeats build's work.
-                               --cache-to is push-mode only; BUILD_MODE=local publishes
-                               nothing and only READS the cache.
-    SKIP_SECURITY_SCAN        Skip security scanning (default: false)
-    FAIL_ON_SECURITY_ISSUES   Fail build if security issues found (default: false)
-    FAIL_ON_CRITICAL          Fail scan if CRITICAL vulnerabilities found (default: false)
-
-Examples:
-    $0              # Build and push both images with security scanning
-    $0 backend      # Build and push only backend
-    $0 auto         # Auto-detect and build changed components
-    $0 scan         # Security scan only (no build, pulls latest images)
-
-    # Specify version (creates tags: latest, v1.2.3)
-    VERSION=v1.2.3 $0 all
-
-    # Version from VERSION file (recommended for releases)
-    echo "v1.2.3" > VERSION
-    $0 all
-
-    # Use remote ARM64 builder for 10-20x faster builds
-    USE_REMOTE_BUILDER=true $0 all
-
-    # Build without cache (fresh build)
-    NO_CACHE=true $0 frontend
-
-    # Build only for current platform (faster)
-    PLATFORMS=linux/amd64 $0 backend
-
-    # Skip security scanning for faster builds
-    SKIP_SECURITY_SCAN=true $0 all
-
-    # Fail build if security issues found (recommended for CI)
-    FAIL_ON_SECURITY_ISSUES=true FAIL_ON_CRITICAL=true $0 all
-
-Versioning:
-    The script supports semantic versioning via VERSION file or environment variable:
-    - Creates tags: latest, vX.Y.Z (full version only)
-    - Version can be specified as v1.2.3 or 1.2.3 (v prefix added automatically)
-    - Environment variable VERSION overrides VERSION file
-    - If neither exists, defaults to v0.0.0 with a warning
-    - Use 'cleanup' command to remove old partial version tags (vX, vX.X)
-
-Remote Builder Setup:
-    For dramatically faster ARM64 builds, set up a remote builder:
-    1. Run: ./scripts/setup-remote-builder.sh setup
-    2. Follow the interactive prompts to configure your Mac Studio
-    3. Use: USE_REMOTE_BUILDER=true $0
-
-    This uses native ARM64 compilation instead of QEMU emulation (10-20x faster!)
-
-Security Scanning:
-    After building, images are automatically scanned with:
-    - Hadolint: Dockerfile linting
-    - Dockle: CIS best practices
-    - Trivy: Vulnerability scanning
-    - Grype: Additional vulnerability scanning
-    - Syft: SBOM generation
-    Reports: ./security-reports/ (push-mode release semver only), else ./.security-reports-local/
-EOF
-}
-
 # Main script
 main() {
     # list-platforms needs no Docker, no version, and no login — it just prints
@@ -1318,6 +1258,22 @@ main() {
         print_warning "No VERSION file or VERSION env var found, using default: ${SEMVER}"
         print_warning "Create a VERSION file or set VERSION environment variable for production builds"
         print_info ""
+    fi
+
+    # Keyed cosign signing of what push mode publishes (scripts/lib/image-signing.sh). The key is
+    # checked BEFORE the build: a push that cannot be signed must not start. DRY_RUN needs no key;
+    # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
+    # not come through here (it builds in local mode and signs in 80-publish.sh).
+    SIGN_PUSHED_IMAGES=false
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|blackwell|all|auto)$ ]] \
+        && [[ ! "${SEMVER}" =~ ^dev- ]]; then
+        SIGN_PUSHED_IMAGES=true
+        IMGSIGN_DRY_RUN="${DRY_RUN}"
+        if ! imgsign_preflight; then
+            print_error "Cannot sign the images, refusing to push: ${IMGSIGN_PROBLEMS[*]}"
+            print_info "Install the pinned cosign: scripts/install-cosign.sh; export COSIGN_KEY=<path> COSIGN_PASSWORD=..."
+            exit 1
+        fi
     fi
 
     # Cache control - set NO_CACHE=true to force rebuild without cache
@@ -1430,6 +1386,10 @@ main() {
             exit 1
             ;;
     esac
+
+    if [ "${SIGN_PUSHED_IMAGES}" = "true" ]; then
+        sign_pushed_images "${BUILT_COMPONENTS[@]}"
+    fi
 
     # Run parallel security scans on all built components
     if [ ${#BUILT_COMPONENTS[@]} -gt 0 ]; then

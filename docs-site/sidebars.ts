@@ -125,6 +125,7 @@ const sidebars: SidebarsConfig = {
         'operations/scaling-and-sizing',
         'operations/prompt-engineering',
         'operations/security-hardening',
+        'operations/verify-images',
         'operations/audit-integrity',
         'operations/support-access',
         'operations/gdpr-erasure',

@@ -85,13 +85,18 @@ Tool choice, rotation and the rollout order: `docs/design/update_signing_plan.md
 - The installer carries a VERBATIM copy of the library between its `release-verify` markers. Edit the library,
   run `signing-keys.sh sync`; `signing-keys.sh check` (the `verify` stage's `signing-keyring-ready`) and
   `test_release_signing_verify.py` fail on a difference.
-- `security/keys/*.pub` (primary `cosign.pub`, shared with the image-signing key pair) is the single source of
-  the embedded keyring: edit it with `signing-keys.sh add-public|remove`, regenerate with `sync`; the unit test
-  and `check` fail on drift. The keyring is EMPTY until a key is committed there; an empty keyring fails every
+- `security/keys/*.pub` (primary `cosign.pub`) is the ONE keyring for the update signature AND the image
+  signatures, and `signing-keys.sh` the one tool for it: edit with `add-public|remove`, regenerate with `sync`;
+  the unit test and `check` fail on drift. There is no second key format and no second signature asset: one
+  key signs at a time, every key in the keyring verifies (a rotation is a window, releasing.md, "Rotating the key"). The keyring is EMPTY until a key is committed there; an empty keyring fails every
   verified install closed by design.
-- The private key is only ever a path (`RELEASE_SIGNING_KEY_FILE`): 0600, outside the checkout and the main
-  checkout of a worktree, public half in the keyring. `sign-artifacts.sh` exits 3 for "no usable key" and
-  `finish` turns that into `release-signing-key-configured` fail, never a skip.
+- The private key is only ever a path, the ONE variable pair of both signing paths (`COSIGN_KEY` +
+  `COSIGN_PASSWORD`): 0600, outside the checkout and the main checkout of a worktree, public half in the
+  keyring. `signing-lib.sh` reuses `imgsign_preflight` for those checks and signs through
+  `imgsign_sign_blob`, so the update signature uses the same pinned cosign and default (Rekor) signing config
+  as the images; cosign v3 needs `--bundle` for `sign-blob` and the DER signature is read from the bundle.
+  `sign-artifacts.sh` exits 3 for "no usable key" and `finish` turns that into
+  `release-signing-key-configured` fail, never a skip. The updater still verifies with openssl.
 - Rehearsals install an unreleased branch, so `65-rehearse.sh` exports `OPENTRANSCRIBE_ALLOW_UNSIGNED=<its branch>`
   (honoured for exactly that ref; a scenario script run directly needs it set too). `finish` ends with
   `verify-install-paths.sh --ref <tag>` (`signed-install-verified`); that gate's default (latest) mode runs with
@@ -123,6 +128,33 @@ attestations (check (a) already falls back to the config blob). **Unverified unt
 publish:** a real `docker push` of a loaded arm64 image from this daemon. `remote-builder-available`
 is still checked although publish no longer uses the builder. A rebuild between `scan`/`rehearse`
 and `publish` re-records new IDs, so publish cannot detect that those were not re-run.
+
+### Image signing (keyed cosign) is wired through `scripts/lib/image-signing.sh`
+
+Plan, measured cosign behaviour and cited docs: `docs/design/container_image_signing_plan.md`;
+operator steps: releasing.md, "Signing the published images" and "Release signing key". Rules a change must keep:
+
+- **Digest, never tag.** `imgsign_sign_ref` / `imgsign_attest_sbom` refuse anything but
+  `repo@sha256:<64 hex>`; `--recursive` signs the platform images inside an index. `:latest` is a
+  digest copy (`90-promote.sh`), so it verifies without a new signature; never re-tag, rebuild or
+  re-assemble after `publish` has signed.
+- **Fail closed, before any push.** `80-publish.sh` runs `imgsign_preflight` right after the builder
+  check (`image-signing-ready`, exit 3). It sets `IMGSIGN_DRY_RUN=false` on purpose: the stage
+  always pushes, so a dry-run variable in the environment must never turn signing off. The
+  stage scripts `85-smoke.sh` and `90-promote.sh` do the same.
+- **Rekor is on.** Nothing passes `--signing-config` or `--insecure-ignore-tlog`: keyed signatures go to the
+  public log (digest, signature, public key; no identity) and users verify with plain `cosign verify --key`.
+- **Verification needs no secret**: pinned cosign + every committed `security/keys/*.pub` (any one may
+  verify). A missing cosign or key is `not-measured` (blocking), never a pass. `publish` reads each index
+  digest ONCE after assembling and checks and signs that `repo@digest`; `promote` resolves `:vX.Y.Z` once,
+  verifies and copies that digest, then verifies `:latest`.
+- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/install-cosign.sh`; `imgsign_*` refuse any other
+  `GitVersion`. v3 flags differ from v2 and from the main-branch docs (`--no-signing-config` does not
+  exist in v3.1.6), so check a bump against `cosign <cmd> --help` of the new binary.
+- Tests: `backend/tests/unit/test_image_signing.py` (fake `cosign`, `tests/unit/_fake_cosign_bin.py`, accepts only the
+  flags of v3.1.6 listed in `_cosign_v3_1_6_flags.json` and exits 1 on any other;
+  the extracted `sign-published-images` and `verify-published-signatures` blocks; the real
+  `80-publish.sh` with no key). Not covered: a real signature on Docker Hub (first real publish).
 
 ### `80-publish.sh`'s manifest gate: two document shapes, three exit codes
 

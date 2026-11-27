@@ -1,60 +1,48 @@
 <script context="module" lang="ts">
-  /** The manager's three views of the library. */
   export type TagFilterId = 'all' | 'unused' | 'colliding';
 </script>
 
 <script lang="ts">
-  /**
-   * View tabs (all / unused / colliding) and the ownership picker.
-   *
-   * The picker's values are the strings `GET /tags?scope=` accepts. The
-   * collisions endpoint takes no scope, so the picker is disabled in that view
-   * rather than appearing to filter something it cannot.
-   */
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import type { TagScope } from '$lib/types/tag';
 
   export let filter: TagFilterId = 'all';
-  /** Rows currently shown; null hides the badge (loading or error). */
+  /** Rows in the current view; shown on the active tab only, and not at all while null. */
   export let count: number | null = null;
   export let scope: TagScope = 'all';
 
   const dispatch = createEventDispatcher<{ change: TagFilterId; scopeChange: TagScope }>();
 
-  const FILTERS: { id: TagFilterId; key: string }[] = [
-    { id: 'all', key: 'tags.manager.filter.all' },
-    { id: 'unused', key: 'tags.manager.filter.unused' },
-    { id: 'colliding', key: 'tags.manager.filter.collisions' },
-  ];
+  const SCOPE_SELECT_ID = 'tag-scope-select';
+  const FILTER_IDS: readonly TagFilterId[] = ['all', 'unused', 'colliding'];
+  const SCOPES: readonly TagScope[] = ['all', 'mine', 'system', 'shared_with_me'];
 
-  const SCOPES: { value: TagScope; key: string }[] = [
-    { value: 'all', key: 'tags.manager.scope.all' },
-    { value: 'mine', key: 'tags.manager.scope.mine' },
-    { value: 'system', key: 'tags.manager.scope.system' },
-    { value: 'shared_with_me', key: 'tags.manager.scope.shared_with_me' },
-  ];
-
-  const selectId = 'tag-scope-select';
-
-  $: tabs = FILTERS.map(
-    ({ id, key }): TabItem => ({
-      id,
-      label: $t(key),
-      badge: id === filter ? count : null,
-    })
+  $: tabLabels = {
+    all: $t('tags.manager.filter.all'),
+    unused: $t('tags.manager.filter.unused'),
+    colliding: $t('tags.manager.filter.collisions'),
+  };
+  $: scopeLabels = {
+    all: $t('tags.manager.scope.all'),
+    mine: $t('tags.manager.scope.mine'),
+    system: $t('tags.manager.scope.system'),
+    shared_with_me: $t('tags.manager.scope.shared_with_me'),
+  };
+  $: tabs = FILTER_IDS.map(
+    (id): TabItem => ({ id, label: tabLabels[id], badge: id === filter ? count : null })
   );
 
-  function handleTabChange(event: CustomEvent<string>) {
-    const next = FILTERS.find(({ id }) => id === event.detail);
-    if (next) dispatch('change', next.id);
+  function onTabChange(event: CustomEvent<string>) {
+    const id = FILTER_IDS.find((candidate) => candidate === event.detail);
+    if (id) dispatch('change', id);
   }
 
-  function handleScopeChange(event: Event) {
+  function onScopeChange(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
-    const next = SCOPES.find((candidate) => candidate.value === value);
-    if (next) dispatch('scopeChange', next.value);
+    const next = SCOPES.find((candidate) => candidate === value);
+    if (next) dispatch('scopeChange', next);
   }
 </script>
 
@@ -64,20 +52,20 @@
       {tabs}
       activeId={filter}
       ariaLabel={$t('tags.manager.filterLabel')}
-      on:change={handleTabChange}
+      on:change={onTabChange}
     />
   </div>
   <div class="scope-picker">
-    <label for={selectId}>{$t('tags.manager.scopeLabel')}</label>
+    <label for={SCOPE_SELECT_ID}>{$t('tags.manager.scopeLabel')}</label>
     <select
-      id={selectId}
+      id={SCOPE_SELECT_ID}
       class="scope-select"
       value={scope}
       disabled={filter === 'colliding'}
-      on:change={handleScopeChange}
+      on:change={onScopeChange}
     >
-      {#each SCOPES as option (option.value)}
-        <option value={option.value}>{$t(option.key)}</option>
+      {#each SCOPES as option (option)}
+        <option value={option}>{scopeLabels[option]}</option>
       {/each}
     </select>
   </div>
@@ -92,7 +80,7 @@
   }
 
   .filter-tabs {
-    flex: 1 1 auto;
+    flex: 1;
     min-width: 0;
     overflow-x: auto;
   }
@@ -103,7 +91,7 @@
 
   .scope-picker {
     display: flex;
-    flex: 0 0 auto;
+    flex-shrink: 0;
     align-items: center;
     gap: var(--space-2);
   }
@@ -114,7 +102,7 @@
     white-space: nowrap;
   }
 
-  /* The global field rule already gives it the same height as the inputs above. */
+  /* The global field rule sizes the height; only the width is ours. */
   .scope-select {
     width: auto;
   }
@@ -126,7 +114,7 @@
     }
 
     .scope-picker {
-      justify-content: flex-end;
+      align-self: flex-end;
     }
   }
 </style>

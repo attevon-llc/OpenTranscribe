@@ -123,6 +123,33 @@ run a one-shot `migrate` service first, and the backend only starts once it has
 finished (see [How migrations run](#how-migrations-run)). When it is finished, the
 script prints the version that is actually running.
 
+### Signed downloads (from v0.7.0)
+
+`update-full` (and the installer) download your compose files and scripts from the release tag. From v0.7.0
+each release carries a signed list of the SHA-256 of every one of those files, and the script refuses to
+use a file that does not match. The signature is checked with a public key built into
+`opentranscribe.sh` / `setup-opentranscribe.sh` (needs `openssl`, present on Linux and macOS), so a
+tampered mirror, a rewritten tag or a stolen repository token cannot change what runs on your host
+without the release signing key.
+
+If verification fails, `update-full` stops before it changes anything, with one of: no signed metadata
+for the ref, signature invalid, a file whose hash differs, or a file missing from the signed list. Do not
+work around an *invalid* signature or a hash mismatch; report it.
+
+Releases older than v0.7.0 and branch installs have no signature. To install or move to one anyway, accept
+the risk explicitly:
+
+```bash
+./opentranscribe.sh update-full --allow-unsigned          # existing install
+OPENTRANSCRIBE_ALLOW_UNSIGNED=true bash setup-opentranscribe.sh   # installer (one-liner: put the variable before bash)
+```
+
+The override is never remembered; each run asks again. What this does not cover: the first download of
+`setup-opentranscribe.sh` itself (protected only by HTTPS to GitHub), and the very first upgrade from a
+version before 0.7.0, whose `opentranscribe.sh` cannot verify anything. After that one upgrade, every
+`update-full` verifies. Air-gapped mirrors can point `OPENTRANSCRIBE_RELEASE_ASSET_BASE` at a copy of the
+release's `release-artifacts.sums*` files; the signature is still checked against the built-in key.
+
 ### Manual Upgrade
 
 ```bash

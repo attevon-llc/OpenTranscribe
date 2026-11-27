@@ -727,6 +727,15 @@ AUDIT_OUTBOX_RETRY_MAX_SECONDS = 3600
 AUDIT_OUTBOX_STUCK_AFTER_SECONDS = 900
 AUDIT_OUTBOX_SENT_RETENTION_DAYS = 7
 
+# Outcome events (``audit_logger.log``) are written to the outbox on a small pool of their own
+# (services/audit_spool.py), never the request's: a request thread holding a pooled connection
+# must not wait for a second one from the same pool. The write is one INSERT, so both bounds are
+# short; past either, ``log()`` falls back to indexing synchronously.
+AUDIT_SPOOL_POOL_SIZE = 2
+AUDIT_SPOOL_MAX_OVERFLOW = 3
+AUDIT_SPOOL_TIMEOUT_SECONDS = 2
+AUDIT_SPOOL_STATEMENT_TIMEOUT_MS = 2000
+
 # Opt-in voiceprint retention (tasks/voiceprint_retention.py). 0 = off; an operator sets e.g. 24.
 PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY = "privacy.voiceprint_retention_months"
 DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS = 0

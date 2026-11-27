@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
@@ -22,6 +23,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
+from app.core.metrics import audit_spool_total
 
 # Re-exported for the existing `from app.auth.audit import request_id_var` callers.
 # This is now the SAME object the middleware sets — it used to be a second
@@ -112,6 +114,11 @@ class AuditLogger:
         self._logger = logging.getLogger("audit")
         self._opensearch_client: OpenSearch | None = None
         self._drain_client: OpenSearch | None = None
+        # Commits an event to the audit outbox and returns True, or returns False when it could
+        # not. ``services/audit_spool.install`` sets it (``app.auth`` sits below ``app.services``
+        # and cannot import it); until it is set, in a script or a bare import, ``log`` indexes
+        # synchronously, which is correct, just slower.
+        self.async_recorder: Callable[[dict[str, Any]], bool] | None = None
         # Indices this process has already seen exist (or created). Keyed by the
         # monthly index name, so a new month is checked exactly once.
         self._known_indices: set[str] = set()
@@ -391,7 +398,25 @@ class AuditLogger:
             return
         self._write_line(event)
         if settings.AUDIT_LOG_TO_OPENSEARCH:
-            self._index_to_opensearch(event)
+            self._record_in_sink(event)
+
+    def _record_in_sink(self, event: dict[str, Any]) -> None:
+        """Get ``event`` to OpenSearch without making the request wait for it.
+
+        With ``AUDIT_LOG_ASYNC_INDEXING`` the event is committed to the audit outbox first
+        (``async_recorder``, installed by ``services/audit_spool``: one INSERT on a pool of its
+        own) and indexed by the relay in
+        the background, so a slow or down OpenSearch costs the request nothing and loses
+        nothing. When the outbox write fails (PostgreSQL down, spool pool exhausted) or the
+        setting is off, the event is indexed here, with the fallback file behind it.
+        """
+        recorder = self.async_recorder if settings.AUDIT_LOG_ASYNC_INDEXING else None
+        if recorder is not None:
+            spooled = recorder(event)
+            audit_spool_total.labels(result="spooled" if spooled else "degraded").inc()
+            if spooled:
+                return
+        self._index_to_opensearch(event)
 
     def build_event(
         self,

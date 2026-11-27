@@ -13,10 +13,15 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
 from app.core.queues import UtilityPriority
+from app.services import audit_spool
 
 logger = logging.getLogger(__name__)
 
 TASK_NAME = "audit.outbox_relay"
+
+# Every worker loads this module, so every worker records the events its tasks emit through
+# the outbox too (the API does the same at startup).
+audit_spool.install()
 
 
 @celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.OPERATIONAL)

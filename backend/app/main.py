@@ -124,6 +124,10 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting application...")
     _validate_production_secrets()
 
+    from app.services import audit_spool
+
+    audit_spool.install()  # audit events are recorded in PostgreSQL, indexed off the request
+
     # See app.core.celery: nltk >= 3.10.4 reads a group/world-writable data tree as absent.
     from app.utils.nltk_offline import ensure_nltk_data_private
 

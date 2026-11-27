@@ -79,7 +79,7 @@ Push mode signs the pushed digests with cosign and refuses to start without `COS
 the encrypted private key) and `COSIGN_PASSWORD`; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>`
 tags need neither. Install the pinned cosign with `scripts/install-cosign.sh`. Never sign by tag;
 `scripts/lib/image-signing.sh` refuses it. Owner steps: `docs-site/docs/developer-guide/releasing.md`
-("Signing the published images").
+("Release signing key").
 
 ## Don't publish by hand for a release
 

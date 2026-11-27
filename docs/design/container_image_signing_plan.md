@@ -13,12 +13,12 @@ Cosign is the documented tool; nothing is hand-rolled. Pages read (cosign v3.1.6
 - Signing containers: <https://docs.sigstore.dev/cosign/signing/signing_with_containers/>
   and `cosign sign --help` (v3.1.6): "sign the image by its digest (@sha256:...) rather than by
   tag", `--recursive` ("if a multi-arch image is specified, additionally sign each discrete
-  image"), `--key`, `--yes`, `--signing-config`.
+  image"), `--key`, `--yes`.
 - Self-managed keys: <https://docs.sigstore.dev/cosign/key_management/signing_with_self-managed_keys/>
   (`cosign generate-key-pair`, `COSIGN_PASSWORD`, `cosign.key` / `cosign.pub`).
 - Verify: <https://docs.sigstore.dev/cosign/verifying/verify/> and
   <https://github.com/sigstore/cosign/blob/main/doc/cosign_verify.md>
-  (`cosign verify --key cosign.pub <image>`, `--insecure-ignore-tlog`).
+  (`cosign verify --key cosign.pub <image>`).
 - Attestations: <https://docs.sigstore.dev/cosign/verifying/attestation/> and
   <https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md>
   (`cosign attest --predicate <file> --type cyclonedx --key ...`, `cosign verify-attestation`).
@@ -35,16 +35,20 @@ Measured with the real v3.1.6 binary against a local in-memory OCI registry (scr
 3. Verifying `repo:vX.Y.Z` (a tag) resolves the tag to a digest and checks the signature
    payload against it. A second tag (`:latest`) pointing at the SAME index bytes verifies with no
    new signature. A signature made with another key is refused; an unsigned tag is refused.
-4. In v3 the default signing config contacts Sigstore services. A keyed signature with
-   `--tlog-upload=false` is refused ("not supported with --signing-config"). The working
-   documented route is `--signing-config <file with no services>`, produced by
-   `cosign signing-config create` (an empty config, no Fulcio, no Rekor). Keyed signing then
-   needs only the registry. `--no-signing-config`, shown on the main-branch docs page, does not
-   exist in v3.1.6 (`unknown flag`), so the plan pins the version and the empty config.
-5. Because nothing is written to a transparency log, `cosign verify` needs
-   `--insecure-ignore-tlog` (it failed with "0 < 1 log entries" without it). Trust is anchored in
-   the committed public key alone; that is the cost of not publishing to the public log and is
-   stated on the user-facing page.
+4. DECISION (owner, 2026-11-27, revising the first draft of this plan): keyed signatures go to the
+   PUBLIC Rekor log through cosign v3's default signing config; no `--signing-config` is passed
+   and the empty config this plan first measured is gone. `cosign sign --help` (v3.1.6) lists
+   "sign a container image and upload to the transparency log: cosign sign --key cosign.key
+   <IMAGE DIGEST>" as the plain example. `--tlog-upload=false` is deprecated since cosign 3.0.3 and
+   refused beside a signing config, and an empty config forces every user to pass
+   `--insecure-ignore-tlog`, loses a trusted signing time and any public detection of a stolen key.
+   Privacy: a Rekor `hashedrekord` entry holds the artifact hash, the signature and the PUBLIC key
+   (<https://github.com/sigstore/rekor/blob/main/types.md>); with `--key` there is no Fulcio
+   certificate and no OIDC identity, so nothing about a person is uploaded. Entries are permanent.
+5. Users verify with plain `cosign verify --key cosign.pub <image>`; cosign checks the log entry.
+   Cost: `publish` needs rekor.sigstore.dev (signing is its last step and safe to re-run), and one
+   unknown to measure on the first real publish is Rekor's size limit for the SBOM attestation
+   envelope (`sbom-attested` is warn-level for that reason).
 6. `cosign attest --type cyclonedx --predicate sbom.json` on a leg digest, then
    `cosign verify-attestation --type cyclonedx --key cosign.pub`, works with the same key.
 7. `cosign public-key --key cosign.key` prints the public key, so the publish stage can prove the
@@ -98,8 +102,9 @@ the stage, before any push where possible.
 
 ## Key layout (shared with lane `update-signing`)
 
-- Public key (committed, the only key file in the repo): `security/keys/cosign.pub`.
-- Empty signing config (committed, public): `security/keys/signing-config.json`.
+- Public keys (committed): `security/keys/*.pub`, the first is `cosign.pub`; every one verifies, so a
+  rotation is a window (releasing.md, "Release signing key"). The same keyring and the same
+  `COSIGN_KEY` / `COSIGN_PASSWORD` pair also sign the update file list.
 - Private key: never in the repo (`*.key` is git-ignored). The owner exports
   `COSIGN_KEY=/path/to/cosign.key` and `COSIGN_PASSWORD` for the publish shell only.
 - Pin: `scripts/lib/cosign.pin` (version and SHA-256 per OS/arch).

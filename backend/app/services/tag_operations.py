@@ -1,31 +1,28 @@
-"""Destructive tag operations: impact preview, rename, merge, delete, cleanup, promote.
+"""Changing the tag vocabulary: merge, rename, delete, promote and clean up.
 
-Callers pass internal ids already authorized by the endpoint layer
-(``tags._common._writable_tag_ids``); nothing here re-checks permissions.
-
-Every mutation locks the tag rows it touches in ascending id order (so two
-opposite merges cannot deadlock), commits once on success, and then calls
-:func:`on_tags_changed` with the files whose tags changed: the reindex task
-reads rows back from its own session, so it must run after the commit.
+Every operation receives internal ids the route has already authorized and ends by telling
+the rest of the system through ``on_tags_changed``. The shared step is :func:`_fold`, which
+moves everything one tag owns onto another and removes the first; merge, rename-onto-a-name
+and promote are all folds. Rows are locked in id order so two operations cannot deadlock.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
+from typing import cast
 from uuid import UUID
 
+from sqlalchemy import ColumnElement
+from sqlalchemy import CursorResult
 from sqlalchemy import and_
 from sqlalchemy import case
 from sqlalchemy import delete
 from sqlalchemy import distinct
-from sqlalchemy import exists
 from sqlalchemy import func
-from sqlalchemy import not_
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,6 +38,7 @@ from app.services.tag_scope import accessible_file_ids_subquery
 from app.services.tag_scope import is_system_tag
 from app.services.tag_scope import system_tag
 from app.services.tag_scope import tenant_key
+from app.services.tag_service import TAG_NAME_REQUIRED
 from app.services.tag_service import InvalidTagNameError
 from app.services.tag_service import clean_tag_name
 from app.services.tag_service import lookup_existing_tag
@@ -53,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "TAG_NOT_FOUND",
+    "TAG_TENANT_MISMATCH",
     "TagImpactEntry",
     "TagImpactReport",
     "TagMutationOutcome",
@@ -69,25 +68,24 @@ __all__ = [
     "touches_system_tag",
 ]
 
-#: The only message a :class:`TagNotFoundError` carries; it is also the 404 detail.
 TAG_NOT_FOUND = "Tag not found"
+TAG_TENANT_MISMATCH = "Tags from different tenants cannot be merged"
 
-
-class TagTenantMismatchError(OpenTranscribeError):
-    """A merge would fold a tag into a tag of another tenant."""
+# Higher outranks lower; an unknown or missing origin counts as a person's.
+_ORIGIN_RANK = {TAG_SOURCE_AUTO_AI: 0, TAG_SOURCE_AI_ACCEPTED: 1, TAG_SOURCE_MANUAL: 2}
 
 
 class TagNotFoundError(OpenTranscribeError):
-    """A referenced tag does not exist (any more).
+    """A requested tag no longer exists."""
 
-    Always raised with :data:`TAG_NOT_FOUND`, so a row that vanished mid-request
-    reads exactly like an unknown uuid and no internal id reaches a response.
-    """
+
+class TagTenantMismatchError(OpenTranscribeError):
+    """Tags of different tenants cannot be folded into one another."""
 
 
 @dataclass(frozen=True)
 class TagImpactEntry:
-    """File counts for one tag."""
+    """One tag's reach: files the caller can open, and files overall."""
 
     uuid: UUID
     name: str
@@ -97,7 +95,7 @@ class TagImpactEntry:
 
 @dataclass(frozen=True)
 class TagImpactReport:
-    """File counts for a set of tags; the totals count each file once."""
+    """What an operation would touch; the totals count a file on several tags once."""
 
     tags: list[TagImpactEntry] = field(default_factory=list)
     accessible_file_count: int = 0
@@ -106,7 +104,7 @@ class TagImpactReport:
 
 @dataclass
 class TagMutationOutcome:
-    """Result of a mutation, serialized as ``schemas.tag.TagMutationResult``."""
+    """The result of an operation, shaped for ``TagMutationResult``."""
 
     impact: TagImpactReport
     tag: Tag | None = None
@@ -115,191 +113,214 @@ class TagMutationOutcome:
     deleted_uuids: list[UUID] = field(default_factory=list)
 
 
-# Least to most human. NULL (legacy) and unknown origins rank as manual.
-_ORIGIN_RANK = {TAG_SOURCE_AUTO_AI: 0, TAG_SOURCE_AI_ACCEPTED: 1, TAG_SOURCE_MANUAL: 2}
-
-
-def _origin_rank(origin: str | None) -> int:
-    return _ORIGIN_RANK.get(origin or TAG_SOURCE_MANUAL, _ORIGIN_RANK[TAG_SOURCE_MANUAL])
+# --- small rules ---------------------------------------------------------------------------
 
 
 def _promote_origin(keep: str | None, other: str | None) -> str | None:
-    """The more human of two association origins, preferring ``keep`` on a tie.
+    """The origin a folded association should carry: whichever is more human.
 
-    A NULL ``other`` that outranks ``keep`` is written as ``"manual"``, which
-    repairs the legacy row; two NULLs stay NULL.
+    Ties keep ``keep``. An unrecorded (legacy) origin counts as manual and, when it wins,
+    is recorded as manual.
     """
-    if _origin_rank(other) > _origin_rank(keep):
-        return other if other is not None else TAG_SOURCE_MANUAL
+    rank_keep = _ORIGIN_RANK.get(keep or "", 2)
+    rank_other = _ORIGIN_RANK.get(other or "", 2)
+    if rank_other > rank_keep:
+        return other or TAG_SOURCE_MANUAL
     return keep
 
 
-def _better_confidence(a: float | None, b: float | None) -> float | None:
-    """The higher of two confidences; a missing value loses to any number."""
-    if a is None:
-        return b
-    if b is None:
-        return a
-    return max(a, b)
+def _better_confidence(first: float | None, second: float | None) -> float | None:
+    """The larger confidence; a missing one loses to a number."""
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return max(first, second)
+
+
+def touches_system_tag(tags: Iterable[Tag]) -> bool:
+    """Whether any of the tags is part of the shared vocabulary."""
+    return any(is_system_tag(tag) for tag in tags)
 
 
 def lock_tags(db: Session, tag_ids: Iterable[int]) -> dict[int, Tag]:
-    """Lock the given tag rows with one ``SELECT ... ORDER BY tag.id ... FOR UPDATE``.
+    """Lock the tag rows in id order and return them by id; vanished ids are absent.
 
-    Returns:
-        The rows found, by id. A missing id is simply absent.
+    Pending changes are flushed first and loaded instances are refreshed, so what comes back
+    is what is stored, including the caller's own unflushed edits.
     """
     ids = sorted({int(i) for i in tag_ids})
     if not ids:
         return {}
-    # Sessions do not autoflush: write pending changes first so the refresh
-    # below re-reads them instead of discarding them.
     db.flush()
-    rows = (
-        db.query(Tag)
-        .filter(Tag.id.in_(ids))
+    rows = db.scalars(
+        select(Tag)
+        .where(Tag.id.in_(ids))
         .order_by(Tag.id)
         .with_for_update()
-        .populate_existing()
-        .all()
+        .execution_options(populate_existing=True)
     )
     return {tag.id: tag for tag in rows}
 
 
-def touches_system_tag(tags: Iterable[Any]) -> bool:
-    """Whether any of ``tags`` is a system tag (its change reaches every account)."""
-    return any(is_system_tag(tag) for tag in tags)
+def _locked_or_raise(db: Session, tag_ids: list[int]) -> list[Tag]:
+    """The tags for sorted ``tag_ids``, locked; raises when any has vanished."""
+    locked = lock_tags(db, tag_ids)
+    missing = [i for i in tag_ids if i not in locked]
+    if missing:
+        raise TagNotFoundError(TAG_NOT_FOUND)
+    return [locked[i] for i in tag_ids]
 
 
-def _require_all(locked: dict[int, Tag], ids: Iterable[int]) -> list[Tag]:
-    try:
-        return [locked[i] for i in ids]
-    except KeyError:
-        raise TagNotFoundError(TAG_NOT_FOUND) from None
-
-
-def _file_ids_of(db: Session, tag_ids: Sequence[int]) -> list[int]:
-    rows = (
-        db.query(FileTag.media_file_id)
-        .filter(FileTag.tag_id.in_(tag_ids), FileTag.media_file_id.is_not(None))
+def _files_of(db: Session, tag_ids: Iterable[int]) -> list[int]:
+    """Distinct files carrying any of the tags, in association order."""
+    ids = list(tag_ids)
+    if not ids:
+        return []
+    rows = db.scalars(
+        select(FileTag.media_file_id)
+        .where(FileTag.tag_id.in_(ids), FileTag.media_file_id.is_not(None))
         .order_by(FileTag.id)
-        .all()
     )
-    return list(dict.fromkeys(int(fid) for (fid,) in rows))
+    return list(dict.fromkeys(int(fid) for fid in rows if fid is not None))
+
+
+def _strip_stored_names(db: Session, tags: list[Tag], replacement: str | None) -> None:
+    """Rewrite watch-source names per tenant for tags that are about to disappear."""
+    by_tenant: dict[tuple[str] | tuple[str, int], set[str]] = {}
+    for tag in tags:
+        by_tenant.setdefault(tenant_key(tag), set()).add(stored_normalized_name(tag))
+    for key, forms in by_tenant.items():
+        rewrite_stored_tag_names(db, forms, replacement, tenant=key)
+
+
+# --- impact --------------------------------------------------------------------------------
 
 
 def preview_tag_impact(
     db: Session,
-    tag_ids: Sequence[int],
+    tag_ids: Iterable[int],
     *,
     user_id: int,
     organization_id: int | None = None,
     association_source: str | None = None,
 ) -> TagImpactReport:
-    """Count the files a set of tags is on, before an operation changes them.
+    """How many files each tag, and all of them together, would touch.
 
     Args:
         db: Session.
-        tag_ids: Tags in the order their entries should be reported; unknown
-            ids are skipped.
-        user_id: The caller, for the accessible counts.
-        organization_id: The request tenant; None is personal scope, not unscoped.
-        association_source: Count only associations of this origin.
-
-    Returns:
-        Per-tag accessible and deployment-wide counts, plus union totals.
+        tag_ids: Tags to measure; the report follows this order (repeats included).
+        user_id: The caller, whose accessible files are counted separately.
+        organization_id: The request tenant (None = personal workspace).
+        association_source: Count only associations with this origin.
     """
-    if not tag_ids:
+    ordered = [int(i) for i in tag_ids]
+    if not ordered:
         return TagImpactReport()
-    unique_ids = sorted({int(i) for i in tag_ids})
-    accessible = select(accessible_file_ids_subquery(db, user_id, organization_id))
-    file_id = FileTag.media_file_id
-    accessible_file = case((file_id.in_(accessible), file_id))
-    conditions: list[Any] = [FileTag.tag_id.in_(unique_ids), file_id.is_not(None)]
-    if association_source is not None:
-        conditions.append(FileTag.source == association_source)
-
-    per_tag = {
-        int(tag_id): (int(open_count), int(total))
-        for tag_id, open_count, total in db.query(
-            FileTag.tag_id, func.count(distinct(accessible_file)), func.count(distinct(file_id))
-        )
-        .filter(*conditions)
-        .group_by(FileTag.tag_id)
-    }
-    open_union, total_union = (
-        db.query(func.count(distinct(accessible_file)), func.count(distinct(file_id)))
-        .filter(*conditions)
-        .one()
+    distinct_ids = sorted(set(ordered))
+    openable = select(accessible_file_ids_subquery(db, user_id, organization_id))
+    reachable = func.count(
+        distinct(case((FileTag.media_file_id.in_(openable), FileTag.media_file_id)))
     )
-    tags = {tag.id: tag for tag in db.query(Tag).filter(Tag.id.in_(unique_ids))}
-    entries = []
-    for tag_id in tag_ids:
-        tag = tags.get(int(tag_id))
-        if tag is None:
-            continue
-        open_count, total = per_tag.get(tag.id, (0, 0))
-        entries.append(TagImpactEntry(tag.uuid, tag.name, open_count, total))
-    return TagImpactReport(entries, int(open_union), int(total_union))
+    overall = func.count(distinct(FileTag.media_file_id))
+
+    counted: list[ColumnElement[bool]] = [FileTag.media_file_id.is_not(None)]
+    if association_source is not None:
+        counted.append(FileTag.source == association_source)
+
+    per_tag = db.execute(
+        select(Tag.id, Tag.uuid, Tag.name, reachable, overall)
+        .select_from(Tag)
+        .outerjoin(FileTag, and_(FileTag.tag_id == Tag.id, *counted))
+        .where(Tag.id.in_(distinct_ids))
+        .group_by(Tag.id)
+    ).all()
+    totals = db.execute(
+        select(reachable, overall).where(FileTag.tag_id.in_(distinct_ids), *counted)
+    ).one()
+
+    by_id = {row[0]: row for row in per_tag}
+    entries = [
+        TagImpactEntry(by_id[i][1], by_id[i][2], int(by_id[i][3]), int(by_id[i][4]))
+        for i in ordered
+        if i in by_id
+    ]
+    return TagImpactReport(entries, int(totals[0]), int(totals[1]))
+
+
+# --- folding -------------------------------------------------------------------------------
 
 
 def _move_associations(db: Session, survivor: Tag, doomed_ids: list[int]) -> list[int]:
-    """Repoint the doomed tags' associations to the survivor; return the files touched.
+    """Point the doomed tags' file associations at the survivor.
 
-    A file that ends up carrying the survivor twice keeps one row, carrying the
-    more human origin and the higher confidence. The duplicates are deleted and
-    flushed before anything is repointed, so ``UNIQUE(media_file_id, tag_id)``
-    never sees both rows of a pair.
+    A file that would carry the survivor twice keeps one association, with the more human
+    origin and the higher confidence.
+
+    Returns:
+        The affected file ids, in association order.
+
+    Raises:
+        HoldRefusedError: A file is under a hold; nothing has been changed.
     """
-    links = db.query(FileTag).filter(FileTag.tag_id.in_(doomed_ids)).order_by(FileTag.id).all()
+    links = list(
+        db.scalars(select(FileTag).where(FileTag.tag_id.in_(doomed_ids)).order_by(FileTag.id))
+    )
     affected = list(
         dict.fromkeys(int(link.media_file_id) for link in links if link.media_file_id is not None)
     )
-    # A held file's tags are preserved as they were (legal-hold freeze): a fold that would
-    # re-point one is refused before anything moves.
     assert_content_mutable(db, affected)
-    keeper: dict[int, FileTag] = {
-        int(link.media_file_id): link
-        for link in db.query(FileTag).filter(
-            FileTag.tag_id == survivor.id, FileTag.media_file_id.in_(affected)
-        )
-        if link.media_file_id is not None
-    }
-    collapsed: list[FileTag] = []
+
+    keepers: dict[int, FileTag] = {}
+    if affected:
+        for own in db.scalars(
+            select(FileTag).where(
+                FileTag.tag_id == survivor.id, FileTag.media_file_id.in_(affected)
+            )
+        ):
+            if own.media_file_id is not None:
+                keepers[int(own.media_file_id)] = own
+    _repoint(db, survivor, links, keepers)
+    return affected
+
+
+def _repoint(db: Session, survivor: Tag, links: list[FileTag], keepers: dict[int, FileTag]) -> None:
+    """Merge duplicates into their keeper, delete them, then move the rest.
+
+    The duplicates go first so the unique (file, tag) pair never holds two rows.
+    """
+    redundant: list[FileTag] = []
     moving: list[FileTag] = []
     for link in links:
-        kept = keeper.get(link.media_file_id) if link.media_file_id is not None else None
-        if kept is None:
+        file_id = link.media_file_id
+        keeper = keepers.get(int(file_id)) if file_id is not None else None
+        if keeper is None:
             moving.append(link)
-            if link.media_file_id is not None:
-                keeper[int(link.media_file_id)] = link
+            if file_id is not None:
+                keepers[int(file_id)] = link
             continue
-        kept.source = _promote_origin(kept.source, link.source)
-        kept.ai_confidence = _better_confidence(kept.ai_confidence, link.ai_confidence)
-        collapsed.append(link)
-    for link in collapsed:
+        keeper.source = _promote_origin(keeper.source, link.source)
+        keeper.ai_confidence = _better_confidence(keeper.ai_confidence, link.ai_confidence)
+        redundant.append(link)
+    for link in redundant:
         db.delete(link)
     db.flush()
     for link in moving:
         link.tag_id = survivor.id
     db.flush()
-    return affected
 
 
-def _move_share_grants(db: Session, survivor: Tag, doomed_ids: list[int]) -> None:
-    """Hand the doomed tags' grants to the survivor, one per grantee.
-
-    Nothing moves onto a system tag: every account already sees it. Grants left
-    behind are removed with their tag by the foreign key cascade.
-    """
+def _move_grants(db: Session, survivor: Tag, doomed_ids: list[int]) -> None:
+    """Carry share grants over to the survivor, skipping grantees it already has."""
     if is_system_tag(survivor):
-        return
+        return  # a system tag is visible to everyone; the doomed grants go with their tags
     held = {
         (grant.target_user_id, grant.target_group_id)
-        for grant in db.query(TagShare).filter(TagShare.tag_id == survivor.id)
+        for grant in db.scalars(select(TagShare).where(TagShare.tag_id == survivor.id))
     }
-    grants = db.query(TagShare).filter(TagShare.tag_id.in_(doomed_ids)).order_by(TagShare.id)
-    for grant in grants:
+    for grant in db.scalars(
+        select(TagShare).where(TagShare.tag_id.in_(doomed_ids)).order_by(TagShare.id)
+    ):
         grantee = (grant.target_user_id, grant.target_group_id)
         if grantee in held:
             continue
@@ -311,23 +332,19 @@ def _move_share_grants(db: Session, survivor: Tag, doomed_ids: list[int]) -> Non
 
 
 def _fold(db: Session, survivor: Tag, doomed: list[Tag]) -> list[int]:
-    """Fold ``doomed`` into ``survivor``: associations, grants, stored names, rows.
+    """Move everything the doomed tags own onto the survivor, then delete them.
 
-    Flushes but never commits (merge and promote own the transaction).
+    Flushes, never commits.
 
     Returns:
-        The files whose tag set changed.
+        The files whose tags changed.
     """
     doomed_ids = [tag.id for tag in doomed]
     affected = _move_associations(db, survivor, doomed_ids)
-    _move_share_grants(db, survivor, doomed_ids)
+    _move_grants(db, survivor, doomed_ids)
     if survivor.source == TAG_SOURCE_AUTO_AI:
         survivor.source = TAG_SOURCE_AI_ACCEPTED
-    by_tenant: dict[tuple[Any, ...], set[str]] = {}
-    for tag in doomed:
-        by_tenant.setdefault(tenant_key(tag), set()).add(stored_normalized_name(tag))
-    for tenant, names in by_tenant.items():
-        rewrite_stored_tag_names(db, names, survivor.name, tenant=tenant)
+    _strip_stored_names(db, doomed, survivor.name)
     for tag in doomed:
         db.delete(tag)
     db.flush()
@@ -337,30 +354,28 @@ def _fold(db: Session, survivor: Tag, doomed: list[Tag]) -> list[int]:
 def merge_tags(
     db: Session,
     target_id: int,
-    source_ids: Sequence[int],
+    source_ids: Iterable[int],
     *,
     user_id: int,
     organization_id: int | None = None,
 ) -> TagMutationOutcome:
-    """Fold the source tags into the target tag.
+    """Fold the source tags into the target and commit.
 
     Raises:
-        TagNotFoundError: The target or a source no longer exists (so the second
-            of two opposite merges fails instead of destroying the first's survivor).
-        TagTenantMismatchError: A source belongs to another tenant than the
-            target. Folding into a system tag is always allowed.
-        HoldRefusedError: A source tag is on a file under a legal hold.
+        TagNotFoundError: The target or a source has vanished.
+        TagTenantMismatchError: A source belongs to another tenant than a non-system target.
+        HoldRefusedError: A file to move is under a hold.
     """
-    locked = lock_tags(db, [target_id, *source_ids])
+    sources = sorted({int(i) for i in source_ids} - {target_id})
+    locked = lock_tags(db, [target_id, *sources])
     target = locked.get(target_id)
-    if target is None:
+    doomed = [locked[i] for i in sources if i in locked]
+    if target is None or len(doomed) != len(sources):
         raise TagNotFoundError(TAG_NOT_FOUND)
-    doomed_ids = sorted({int(i) for i in source_ids} - {target_id})
-    doomed = _require_all(locked, doomed_ids)
     if not is_system_tag(target) and any(tenant_key(t) != tenant_key(target) for t in doomed):
-        raise TagTenantMismatchError("Tags from different tenants cannot be merged")
+        raise TagTenantMismatchError(TAG_TENANT_MISMATCH)
 
-    impact = preview_tag_impact(db, doomed_ids, user_id=user_id, organization_id=organization_id)
+    impact = preview_tag_impact(db, sources, user_id=user_id, organization_id=organization_id)
     if not doomed:
         return TagMutationOutcome(impact=impact, tag=target)
 
@@ -372,17 +387,15 @@ def merge_tags(
     return TagMutationOutcome(impact=impact, tag=target, merged=True, deleted_uuids=deleted_uuids)
 
 
-def _rename_collision(
-    db: Session, tag: Tag, normalized: str, cleaned: str, user_id: int
-) -> Tag | None:
-    """The row the new name already belongs to, looked up in the renamed tag's tenant."""
+def _collision(db: Session, tag: Tag, cleaned: str, normalized: str, user_id: int) -> Tag | None:
+    """Another tag in the renamed tag's own tenant that already answers to the new name."""
     if is_system_tag(tag):
-        return (
-            db.query(Tag)
-            .filter(system_tag(), Tag.normalized_name == normalized, Tag.id != tag.id)
+        return db.scalars(
+            select(Tag)
+            .where(system_tag(), Tag.normalized_name == normalized, Tag.id != tag.id)
             .order_by(Tag.id)
-            .first()
-        )
+            .limit(1)
+        ).first()
     owner = tag.user_id if tag.user_id is not None else user_id
     return lookup_existing_tag(db, normalized, cleaned, owner, tag.organization_id)
 
@@ -396,26 +409,24 @@ def rename_tag(
     user_id: int,
     organization_id: int | None = None,
 ) -> TagMutationOutcome:
-    """Rename a tag; onto another tag's name, hold for confirmation or merge.
+    """Rename a tag, or fold it into the tag that already has the new name.
 
-    Without ``confirm_merge`` a collision changes nothing and returns
-    ``requires_confirmation`` with the colliding tag. With it, the renamed tag
-    is merged into that one. A new spelling of the tag's own name is a plain rename.
+    When the name belongs to another tag nothing changes unless ``confirm_merge``; the
+    outcome then has ``requires_confirmation`` set and names that tag.
 
     Raises:
-        InvalidTagNameError: The new name is empty once normalized.
-        TagNotFoundError: The tag no longer exists.
-        HoldRefusedError: A confirmed merge would re-point a held file's tag.
+        InvalidTagNameError: The new name is empty once cleaned.
+        TagNotFoundError: The tag has vanished.
     """
     cleaned = clean_tag_name(new_name)
     normalized = normalize_tag_name(cleaned)
     if not normalized:
-        raise InvalidTagNameError("Tag name is required")
+        raise InvalidTagNameError(TAG_NAME_REQUIRED)
     tag = lock_tags(db, [tag_id]).get(tag_id)
     if tag is None:
         raise TagNotFoundError(TAG_NOT_FOUND)
 
-    existing = _rename_collision(db, tag, normalized, cleaned, user_id)
+    existing = _collision(db, tag, cleaned, normalized, user_id)
     if existing is not None and existing.id != tag.id:
         if confirm_merge:
             return merge_tags(
@@ -425,12 +436,12 @@ def rename_tag(
         return TagMutationOutcome(impact=impact, tag=existing, requires_confirmation=True)
 
     impact = preview_tag_impact(db, [tag.id], user_id=user_id, organization_id=organization_id)
-    affected = _file_ids_of(db, [tag.id])
-    old_form = stored_normalized_name(tag)
+    affected = _files_of(db, [tag.id])
     was_system = is_system_tag(tag)
+    previous = stored_normalized_name(tag)
     tag.name = cleaned
     tag.normalized_name = normalized
-    rewrite_stored_tag_names(db, {old_form}, cleaned, tenant=tenant_key(tag))
+    rewrite_stored_tag_names(db, {previous}, cleaned, tenant=tenant_key(tag))
     db.flush()
     db.commit()
     on_tags_changed(db, affected, user_id=user_id, system_scope=was_system)
@@ -439,36 +450,27 @@ def rename_tag(
 
 def delete_tags(
     db: Session,
-    tag_ids: Sequence[int],
+    tag_ids: Iterable[int],
     *,
     user_id: int,
     organization_id: int | None = None,
 ) -> TagMutationOutcome:
-    """Delete tags, their associations and (by cascade) their share grants.
-
-    The impact is measured before anything is removed. Stored watch-source
-    names of each tag's tenant are stripped.
+    """Delete tags together with their file associations and share grants.
 
     Raises:
-        TagNotFoundError: Any of the tags no longer exists.
-        HoldRefusedError: A tag is on a file under a legal hold.
+        TagNotFoundError: A tag has vanished.
+        HoldRefusedError: A file losing a tag is under a hold.
     """
-    if not tag_ids:
-        return TagMutationOutcome(impact=TagImpactReport())
     ids = sorted({int(i) for i in tag_ids})
-    tags = _require_all(lock_tags(db, ids), ids)
+    if not ids:
+        return TagMutationOutcome(impact=TagImpactReport())
+    tags = _locked_or_raise(db, ids)
     impact = preview_tag_impact(db, ids, user_id=user_id, organization_id=organization_id)
-    affected = _file_ids_of(db, ids)
-    # Deleting a tag a held file carries would change that file's preserved record.
+    affected = _files_of(db, ids)
     assert_content_mutable(db, affected)
     deleted_uuids = [tag.uuid for tag in tags]
     system_scope = touches_system_tag(tags)
-
-    by_tenant: dict[tuple[Any, ...], set[str]] = {}
-    for tag in tags:
-        by_tenant.setdefault(tenant_key(tag), set()).add(stored_normalized_name(tag))
-    for tenant, names in by_tenant.items():
-        rewrite_stored_tag_names(db, names, None, tenant=tenant)
+    _strip_stored_names(db, tags, None)
     db.execute(delete(FileTag).where(FileTag.tag_id.in_(ids)))
     for tag in tags:
         db.delete(tag)
@@ -484,75 +486,96 @@ def cleanup_unreferenced_tags(
     organization_id: int | None = None,
     all_users: bool = False,
 ) -> int:
-    """Delete tags no file carries anywhere. System tags are always kept.
+    """Delete tags no file carries, anywhere; system tags are always kept.
 
-    "Unreferenced" is deployment-wide: a tag on a file the caller can no longer
-    open still has a user and survives.
+    Unreferenced is measured deployment-wide, not against the caller's accessible files: a
+    tag on a file its owner can no longer see still counts as used. Watch-source names are
+    left alone.
 
     Args:
         db: Session.
         acting_user_id: The caller.
-        organization_id: The request tenant (None = personal).
-        all_users: Sweep every account's tags, not only the caller's own in
-            the request tenant.
+        organization_id: The request tenant, which scopes the default sweep.
+        all_users: Sweep every account's tags instead of the caller's own in this tenant.
 
     Returns:
-        The number of tags the delete statement removed.
+        The number of tags deleted.
     """
-    conditions: list[Any] = [
-        ~exists().where(FileTag.tag_id == Tag.id),
-        not_(system_tag()),
-    ]
+    used = select(FileTag.id).where(FileTag.tag_id == Tag.id).exists()
+    statement = delete(Tag).where(~used, ~system_tag())
     if not all_users:
-        conditions.append(Tag.user_id == acting_user_id)
-        conditions.append(
+        tenant = (
             Tag.organization_id == organization_id
             if organization_id is not None
             else Tag.organization_id.is_(None)
         )
-    result = db.execute(
-        delete(Tag).where(*conditions).execution_options(synchronize_session="fetch")
+        statement = statement.where(Tag.user_id == acting_user_id, tenant)
+    result = cast(
+        "CursorResult[Any]",
+        db.execute(statement, execution_options={"synchronize_session": "fetch"}),
     )
-    deleted = int(getattr(result, "rowcount", 0) or 0)
+    deleted = result.rowcount or 0
     if not deleted:
         return 0
     db.commit()
-    logger.info(f"Removed {deleted} unreferenced tags (all_users={all_users})")
+    logger.info("Deleted %d unused tags (all_users=%s)", deleted, all_users)
     on_tags_changed(db, user_id=acting_user_id, system_scope=all_users)
-    return deleted
+    return int(deleted)
 
 
-def _same_tenant_as(key: tuple[Any, ...]) -> Any:
-    """SQL predicate for the non-system tenant named by a ``tenant_key``."""
-    if key[0] == "org":
-        return Tag.organization_id == key[1]
-    return and_(Tag.user_id == key[1], Tag.organization_id.is_(None))
+# --- promotion -----------------------------------------------------------------------------
+
+
+def _same_form_ids(
+    db: Session,
+    form: str,
+    *,
+    keep: int,
+    origin: tuple[int | None, int | None] | None,
+) -> list[int]:
+    """Other tags with this normalized name, optionally only those of the origin tenant."""
+    query = select(Tag.id).where(Tag.normalized_name == form, Tag.id != keep)
+    if origin is not None:
+        origin_org, origin_user = origin
+        if origin_org is not None:
+            query = query.where(Tag.organization_id == origin_org)
+        else:
+            query = query.where(Tag.organization_id.is_(None), Tag.user_id == origin_user)
+    return list(db.scalars(query.order_by(Tag.id)))
+
+
+def _lowest_system_tag(db: Session, form: str, *, exclude: int) -> Tag | None:
+    return db.scalars(
+        select(Tag)
+        .where(system_tag(), Tag.normalized_name == form, Tag.id != exclude)
+        .order_by(Tag.id)
+        .limit(1)
+    ).first()
 
 
 def promote_tags_to_shared(
     db: Session,
-    tag_ids: Sequence[int],
+    tag_ids: Iterable[int],
     *,
     user_id: int,
     organization_id: int | None = None,
     fold_across_tenants: bool = True,
 ) -> TagMutationOutcome:
-    """Move tags into the system vocabulary, folding same-named rows into each.
+    """Publish tags to the shared vocabulary, folding same-named tags into the published one.
 
-    Requested tags are processed in ascending id order. A tag whose normalized
-    name already has a system row (or was promoted earlier in this call) is
-    folded into it; otherwise it becomes the system row and every other tag of
-    that name is folded into it, restricted to the tag's own tenant unless
-    ``fold_across_tenants``. The whole call commits once, or not at all.
+    A tag whose name already exists in the shared vocabulary is folded into that one. Otherwise
+    the tag itself loses its owner and organization and the same-named tags are folded into
+    it, across every tenant or, when ``fold_across_tenants`` is False, only its own.
+    One commit at the end; a failure earlier changes nothing.
 
     Raises:
-        TagNotFoundError: A requested tag (or a chosen survivor) no longer exists.
-        HoldRefusedError: A fold would re-point a tag on a file under a legal hold.
+        TagNotFoundError: A tag has vanished.
+        HoldRefusedError: A file to move is under a hold.
     """
-    if not tag_ids:
-        return TagMutationOutcome(impact=TagImpactReport())
     ids = sorted({int(i) for i in tag_ids})
-    requested = _require_all(lock_tags(db, ids), ids)
+    if not ids:
+        return TagMutationOutcome(impact=TagImpactReport())
+    requested = _locked_or_raise(db, ids)
     pending = [tag for tag in requested if not is_system_tag(tag)]
     if not pending:
         impact = preview_tag_impact(db, ids, user_id=user_id, organization_id=organization_id)
@@ -568,33 +591,27 @@ def promote_tags_to_shared(
         if tag.id in folded:
             continue
         form = stored_normalized_name(tag)
-        survivor = survivors.get(form) or (
-            db.query(Tag)
-            .filter(system_tag(), Tag.normalized_name == form, Tag.id != tag.id)
-            .order_by(Tag.id)
-            .first()
-        )
+        survivor = survivors.get(form) or _lowest_system_tag(db, form, exclude=tag.id)
         if survivor is not None:
             doomed_ids = [tag.id]
         else:
-            origin = tenant_key(tag)
-            affected.extend(_file_ids_of(db, [tag.id]))
+            origin = (tag.organization_id, tag.user_id)
+            affected.extend(_files_of(db, [tag.id]))
             tag.user_id = None
             tag.organization_id = None
             survivor = tag
-            same_name = db.query(Tag.id).filter(Tag.normalized_name == form, Tag.id != tag.id)
-            if not fold_across_tenants:
-                same_name = same_name.filter(_same_tenant_as(origin))
-            doomed_ids = sorted(int(row_id) for (row_id,) in same_name)
+            doomed_ids = _same_form_ids(
+                db, form, keep=tag.id, origin=None if fold_across_tenants else origin
+            )
         survivors[form] = survivor
         if not doomed_ids:
             continue
-        locked = lock_tags(db, [survivor.id, *doomed_ids])
-        if survivor.id not in locked:
+        group = lock_tags(db, [survivor.id, *doomed_ids])
+        if survivor.id not in group:
             raise TagNotFoundError(TAG_NOT_FOUND)
-        doomed = [locked[i] for i in doomed_ids if i in locked]
-        folded.update((row.id, row.uuid) for row in doomed)
-        affected.extend(_fold(db, survivor, doomed))
+        doomed = [group[i] for i in doomed_ids if i in group]
+        folded.update({d.id: d.uuid for d in doomed})
+        affected.extend(_fold(db, group[survivor.id], doomed))
 
     db.flush()
     db.commit()

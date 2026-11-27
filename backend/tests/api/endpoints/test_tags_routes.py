@@ -34,6 +34,10 @@ def _exists(db, tag_id: int) -> bool:
     return db.query(Tag).filter(Tag.id == tag_id).first() is not None
 
 
+def _create(client, headers, name: str):
+    return client.post("/api/tags", headers=headers, json={"name": name})
+
+
 def _listed(client, headers, stem: str, **params) -> dict[str, dict]:
     response = client.get("/api/tags", headers=headers, params=params)
     assert response.status_code == 200, response.text
@@ -80,9 +84,9 @@ def test_every_tag_route_needs_a_signed_in_user(client, method, path, kwargs):
 
 @pytest.mark.parametrize("blank", ["", "   ", "-", "__"])
 def test_create_with_a_blank_name_is_a_422(client, user_token_headers, blank):
-    response = client.post("/api/tags", headers=user_token_headers, json={"name": blank})
-    assert response.status_code == 422
-    assert response.json() == {"detail": "Tag name is required"}
+    response = _create(client, user_token_headers, blank)
+
+    assert (response.status_code, response.json()) == (422, {"detail": "Tag name is required"})
 
 
 def test_create_resolves_variants_onto_one_row_and_a_near_match_onto_another(
@@ -92,7 +96,7 @@ def test_create_resolves_variants_onto_one_row_and_a_near_match_onto_another(
     stem = word("cr")
 
     def create(name: str) -> dict:
-        response = client.post("/api/tags", headers=user_token_headers, json={"name": name})
+        response = _create(client, user_token_headers, name)
         assert response.status_code == 200, response.text
         body: dict = response.json()
         return body
@@ -114,10 +118,12 @@ def test_create_resolves_variants_onto_one_row_and_a_near_match_onto_another(
 
 def test_create_clamps_an_over_long_name(client, user_token_headers, db_session, normal_user):
     long_name = word("Long") + "-" + "y" * 80
-    response = client.post("/api/tags", headers=user_token_headers, json={"name": long_name})
+    response = _create(client, user_token_headers, long_name)
+
     assert response.status_code == 200, response.text
-    assert response.json()["name"] == long_name[:50]
-    row = db_session.query(Tag).filter(Tag.uuid == uuid.UUID(response.json()["uuid"])).one()
+    created = response.json()
+    assert created["name"] == long_name[:50]
+    row = db_session.query(Tag).filter(Tag.uuid == uuid.UUID(created["uuid"])).one()
     assert (row.name, row.user_id, row.organization_id) == (long_name[:50], normal_user.id, None)
 
 
@@ -125,8 +131,8 @@ def test_two_users_creating_one_name_in_personal_scope_get_two_rows(
     client, user_token_headers, other_user_auth_headers
 ):
     name = word("Twin")
-    mine = client.post("/api/tags", headers=user_token_headers, json={"name": name})
-    theirs = client.post("/api/tags", headers=other_user_auth_headers, json={"name": name})
+    mine = _create(client, user_token_headers, name)
+    theirs = _create(client, other_user_auth_headers, name)
     assert (mine.status_code, theirs.status_code) == (200, 200)
     assert mine.json()["uuid"] != theirs.json()["uuid"]
 
@@ -271,8 +277,7 @@ def test_rename_route_plain_held_and_confirmed(
 
     held = client.patch(url, headers=user_token_headers, json={"name": target.name.upper()})
     assert held.status_code == 200
-    assert held.json()["requires_confirmation"] is True
-    assert held.json()["merged"] is False
+    assert (held.json()["requires_confirmation"], held.json()["merged"]) == (True, False)
     assert held.json()["tag"]["uuid"] == str(target.uuid)
     assert held.json()["impact"]["accessible_file_count"] == 1
     assert held.json()["impact"]["total_file_count"] == 1

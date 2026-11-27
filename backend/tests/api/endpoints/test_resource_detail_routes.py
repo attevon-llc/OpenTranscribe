@@ -21,10 +21,11 @@ import uuid as uuid_pkg
 
 import pytest
 from fastapi import status
+from fixtures.tag_world import attach
+from fixtures.tag_world import make_tag
 
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from tests.user_owned_rows import make_media_file
 
@@ -67,17 +68,8 @@ def _make_speaker(db_session, user, media_file, *, name: str, display_name: str 
 
 
 def _make_tag(db_session, owner_id: int | None) -> Tag:
-    name = f"pytest-tag-{uuid_pkg.uuid4().hex[:8]}"
-    tag = Tag(name=name, user_id=owner_id, normalized_name=name, source="manual")
-    db_session.add(tag)
-    db_session.commit()
-    db_session.refresh(tag)
+    tag: Tag = make_tag(db_session, f"pytest-tag-{uuid_pkg.uuid4().hex[:8]}", user_id=owner_id)
     return tag
-
-
-def _attach(db_session, tag: Tag, media_file) -> None:
-    db_session.add(FileTag(tag_id=tag.id, media_file_id=media_file.id, source="manual"))
-    db_session.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -423,7 +415,7 @@ def test_tag_files_lists_the_accessible_files_carrying_the_tag(
     tag = _make_tag(db_session, int(normal_user.id))
     tagged = make_media_file(db_session, int(normal_user.id))
     make_media_file(db_session, int(normal_user.id))  # untagged, must not appear
-    _attach(db_session, tag, tagged)
+    attach(db_session, tagged, tag)
 
     response = client.get(f"{TAGS}/{tag.uuid}/files", headers=user_token_headers)
 
@@ -445,7 +437,7 @@ def test_tag_files_reports_the_true_total_above_the_limit(
     """
     tag = _make_tag(db_session, int(normal_user.id))
     for _ in range(3):
-        _attach(db_session, tag, make_media_file(db_session, int(normal_user.id)))
+        attach(db_session, make_media_file(db_session, int(normal_user.id)), tag)
 
     response = client.get(
         f"{TAGS}/{tag.uuid}/files", headers=user_token_headers, params={"limit": 2}
@@ -469,8 +461,8 @@ def test_tag_files_hides_another_users_files_carrying_a_shared_system_tag(
     system_tag = _make_tag(db_session, None)
     mine = make_media_file(db_session, int(normal_user.id))
     theirs = make_media_file(db_session, int(other_user.id))
-    _attach(db_session, system_tag, mine)
-    _attach(db_session, system_tag, theirs)
+    attach(db_session, mine, system_tag)
+    attach(db_session, theirs, system_tag)
 
     response = client.get(f"{TAGS}/{system_tag.uuid}/files", headers=user_token_headers)
 
@@ -489,7 +481,7 @@ def test_tag_files_on_an_invisible_tag_is_404(
     ``backend/app/api/CLAUDE.md`` on the three tag scopes.
     """
     tag = _make_tag(db_session, int(normal_user.id))
-    _attach(db_session, tag, make_media_file(db_session, int(normal_user.id)))
+    attach(db_session, make_media_file(db_session, int(normal_user.id)), tag)
 
     response = client.get(f"{TAGS}/{tag.uuid}/files", headers=other_user_auth_headers)
 

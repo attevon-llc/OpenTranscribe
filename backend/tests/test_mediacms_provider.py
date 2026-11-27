@@ -457,6 +457,37 @@ class TestLoginAndGetInfo:
         assert call_kwargs.kwargs["data"]["password"] == "secret"
         assert call_kwargs.kwargs["allow_redirects"] is False
 
+    @pytest.mark.parametrize(
+        ("page_url", "encoded"),
+        [
+            ("https://m.example.com/view?m=a%26b%23c%2Fd%20e", "a%26b%23c%2Fd%20e"),
+            ("https://m.example.com/api/v1/media/a%26b%23c%2Fd%20e", "a%26b%23c%2Fd%20e"),
+        ],
+    )
+    def test_the_token_is_percent_encoded_in_the_media_info_url(
+        self, provider, _clear_mediacms_env, monkeypatch, page_url, encoded
+    ):
+        """A token holding ``&``, ``#``, ``/`` or a space must stay one path segment."""
+        login_resp, info_resp = self._mock_login_success(
+            "https://m.example.com", "x", {"title": "Test Video"}
+        )
+        mock_session = MagicMock()
+        mock_session.post.return_value = login_resp
+        mock_session.get.return_value = info_resp
+        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+
+        with (
+            patch.object(provider, "_configured_base_url", return_value="https://m.example.com"),
+            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
+        ):
+            token, _, _, _ = provider._login_and_get_info(
+                page_url, username="alice", password="secret"
+            )
+
+        assert token == "a&b#c/d e"
+        requested = mock_session.get.call_args.args[0]
+        assert requested.endswith(f"/api/v1/media/{encoded}"), requested
+
     def test_falls_back_to_stored_credentials(self, provider, _clear_mediacms_env, monkeypatch):
         """When no credentials provided, falls back to stored."""
         login_resp, info_resp = self._mock_login_success(

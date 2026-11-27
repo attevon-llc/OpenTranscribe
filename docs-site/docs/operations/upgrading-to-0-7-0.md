@@ -692,6 +692,36 @@ next time you save it. Nothing is rewritten in the background.
 version: it answers as an unreadable stored secret. Re-enter that credential after the
 rollback. Secrets you did not save under 0.7.0 are unaffected.
 
+## OpenSearch moves from 3.4.0 to 3.10.1
+
+**Check this if...** you run your own compose files, pin the OpenSearch image yourself, or run
+an external OpenSearch cluster.
+
+The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `3.4.0`). This is
+an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
+by the new version, and the transcript, speaker and voiceprint indices keep working without a
+reindex. `./opentranscribe.sh update` pulls the new image and restarts the container; nothing
+else is needed.
+
+- **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
+  going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.
+  The speaker and voiceprint indices are **not** rebuildable from the database, so use the
+  backup that exports them (`./opentranscribe.sh backup`, or `./opentr.sh backup` from a clone;
+  see [Backup & Restore](./backup-restore.md)).
+- **Reindex is a fallback, not a step.** If search results look wrong after the upgrade (for
+  example, neural search answers with keyword-only results), run **Settings > Data & Storage >
+  Search & Indexing > Reindex**, or `POST /api/search/reindex` as an administrator. The backend
+  re-checks the embedding model and the search pipelines every time it starts.
+- **Cluster settings are unchanged.** The compose file still sets the ML Commons options for CPU
+  inference and model registration. 3.10 tightens the ML Commons connector address checks
+  (link-local and cloud metadata addresses are always refused). The app registers no remote
+  connectors, so it is unaffected; if you registered your own, read the
+  [OpenSearch breaking changes](https://docs.opensearch.org/latest/breaking-changes/) page.
+- **Your own cluster:** OpenSearch 3.4.0 or newer still satisfies the application, and the
+  client library is unchanged (`opensearch-py` 3.x supports every 3.x server).
+- **Single node only:** the shipped deployment restarts once. Do not mix 3.4 and 3.10 nodes in
+  one cluster.
+
 ## Smaller changes
 
 - The video and audio player is Video.js 10 (Plyr is gone); the frontend builds on SvelteKit 3.

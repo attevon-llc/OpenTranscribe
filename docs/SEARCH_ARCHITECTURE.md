@@ -39,7 +39,7 @@ In v0.4.0 the BM25 leg uses `fuzziness: AUTO` (typo tolerance), `type: cross_fie
 
 **2. Semantic Search (Neural/Vector)**
 
-Meaning-based search using a sentence-transformer model (`all-MiniLM-L6-v2` by default, 384 dimensions). In v0.4.0, embedding generation is handled entirely **server-side** by OpenSearch ML Commons — neither the backend nor the client generates embeddings. The model is registered and deployed within the OpenSearch 3.4.0 cluster. Queries are sent as text; OpenSearch generates the vector internally.
+Meaning-based search using a sentence-transformer model (`all-MiniLM-L6-v2` by default, 384 dimensions). In v0.4.0, embedding generation is handled entirely **server-side** by OpenSearch ML Commons — neither the backend nor the client generates embeddings. The model is registered and deployed within the OpenSearch 3.10.1 cluster. Queries are sent as text; OpenSearch generates the vector internally.
 
 For example, searching "compensation discussion" can match a segment about "salary negotiations" even though those exact words don't appear.
 

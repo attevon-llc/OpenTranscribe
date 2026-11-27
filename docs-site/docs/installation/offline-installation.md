@@ -58,7 +58,7 @@ docker pull davidamacey/opentranscribe-docs:latest
 docker pull postgres:17.12-alpine
 docker pull redis:8.2.11-alpine3.22
 docker pull docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
-docker pull opensearchproject/opensearch:3.4.0
+docker pull opensearchproject/opensearch:3.10.1
 
 # Save images to tarball
 docker save -o opentranscribe-images.tar \
@@ -68,7 +68,7 @@ docker save -o opentranscribe-images.tar \
   postgres:17.12-alpine \
   redis:8.2.11-alpine3.22 \
   docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7 \
-  opensearchproject/opensearch:3.4.0
+  opensearchproject/opensearch:3.10.1
 ```
 
 :::note[The object store image changed in 0.6.0]

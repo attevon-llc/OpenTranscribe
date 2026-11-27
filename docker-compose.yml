@@ -135,7 +135,7 @@ services:
 
   opensearch:
     container_name: opentranscribe-opensearch
-    image: opensearchproject/opensearch:3.4.0
+    image: opensearchproject/opensearch:3.10.1
     restart: always
     security_opt:
       - no-new-privileges:true

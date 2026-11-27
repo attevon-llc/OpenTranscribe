@@ -47,7 +47,7 @@ OpenTranscribe uses a **distributed microservices architecture** orchestrated wi
 | **PostgreSQL** | `opentranscribe-postgres` | Relational data (users, transcripts, speakers) | PostgreSQL 17 |
 | **MinIO** | `opentranscribe-minio` | S3-compatible object storage for media files | MinIO |
 | **Redis** | `opentranscribe-redis` | Celery broker, caching, pub/sub | Redis 8 |
-| **OpenSearch** | `opentranscribe-opensearch` | Full-text search, vector/neural search, ML Commons embeddings | OpenSearch 3.4.0 |
+| **OpenSearch** | `opentranscribe-opensearch` | Full-text search, vector/neural search, ML Commons embeddings | OpenSearch 3.10.1 |
 | **Flower** | `opentranscribe-flower` | Celery task monitoring dashboard | Flower |
 
 ## Task Queue Architecture

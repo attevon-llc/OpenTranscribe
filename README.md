@@ -93,7 +93,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 ### 🔍 **Powerful Search & Discovery**
 - **Hybrid Search**: Combine keyword and semantic search capabilities
 - **OpenSearch Neural Search**: Native neural search engine for advanced vector-based semantic search
-- **Full-Text Indexing**: Fast content search with OpenSearch 3.4.0 (Apache Lucene 10); summaries are indexed and searched as their own source alongside title, transcript and speaker
+- **Full-Text Indexing**: Fast content search with OpenSearch 3.10.1 (Apache Lucene 10); summaries are indexed and searched as their own source alongside title, transcript and speaker
 - **Advanced Filtering**: Filter by speaker, date, tags, duration, and more with searchable dropdowns
 - **Tag Management**: A full tag surface beside Collections — create, rename, merge and delete with an impact preview, search and sort a large library, and see every file a tag touches. Names resolve normalized-exact (`Q3 Review` = `q3-review`), so one word never becomes three near-duplicates
 - **Tag Sharing**: Give a tag to specific people or groups so they use your word instead of coining their own, or publish it to the whole deployment — which folds identically-named tags into it. Tags also travel with shared media automatically, computed from the file rather than copied
@@ -296,7 +296,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **PostgreSQL** - Reliable relational database with JSONB support for flexible schemas
 - **MinIO** - S3-compatible object storage (default, self-hosted)
 - **Native AWS S3 Backend** - Optional `STORAGE_BACKEND=s3` targets a real S3 (or S3-compatible) endpoint directly, with SigV4 signing and IAM-role credentials (no static keys required) for AWS-native deployments
-- **OpenSearch 3.4.0** - Full-text and neural search engine with Apache Lucene 10
+- **OpenSearch 3.10.1** - Full-text and neural search engine with Apache Lucene 10
   - Native neural search for advanced semantic capabilities
   - Upstream's 3.x release notes report large vector-search, query and aggregation latency gains (OpenSearch's figures, not measured by this project)
 - **Docker** - Containerized deployment with multi-stage builds

@@ -79,7 +79,7 @@ flowchart TB
 ### Data Layer
 - **PostgreSQL**: Relational data with Alembic-only migrations (no SQL bootstrap file)
 - **MinIO**: S3-compatible object storage with private buckets and optional AES-256-GCM encryption at rest
-- **OpenSearch 3.4.0**: Full-text and vector search with alias-based speaker indices
+- **OpenSearch 3.10.1**: Full-text and vector search with alias-based speaker indices
 - **Redis**: Task queue broker and caching singleton
 
 ## Transcription Pipeline

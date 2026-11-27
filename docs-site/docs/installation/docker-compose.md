@@ -329,7 +329,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 - Media files, audio, waveforms
 - Host ports: 5178 (API, `MINIO_PORT`), 5179 (Console, `MINIO_CONSOLE_PORT`), both loopback only
 
-**opensearch** (OpenSearch 3.4.0)
+**opensearch** (OpenSearch 3.10.1)
 - Full-text search
 - Vector search for semantic search (neural search with ML Commons)
 - Alias-based speaker indices for zero-downtime upgrades

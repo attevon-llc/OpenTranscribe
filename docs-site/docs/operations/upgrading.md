@@ -570,7 +570,7 @@ What did **not** change:
 
 ### Other Major Upgrade Considerations
 
-- **OpenSearch version changes**: May require reindexing all data
+- **OpenSearch version changes**: a minor upgrade inside 3.x opens the existing indices as they are (see [Upgrading to 0.7.0](./upgrading-to-0-7-0.md#opensearch-moves-from-340-to-3101)); a major version may require reindexing all data
 - **Model format changes**: New AI models download automatically on first use
 - **Authentication changes**: Review auth settings after upgrading, especially for LDAP/Keycloak configurations
 - **Configuration changes**: Compare your `.env` with `.env.example` to identify new required variables

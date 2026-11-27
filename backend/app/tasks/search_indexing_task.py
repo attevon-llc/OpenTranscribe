@@ -58,11 +58,11 @@ def resolve_chunk_speaker_name(speaker: Any, *, voiceprint_names: bool) -> str:
 
 
 def extract_file_index_metadata(db: Any, media_file: Any, file_id: int) -> dict[str, Any]:
-    """Collect the per-file fields every search document of a file carries.
+    """Gather the file-level fields stamped on every search document of one file.
 
-    Reads relationships, so the session that loaded ``media_file`` must still
-    be open. Tag names come through the ``file_tags`` association rows: the
-    model has no direct ``tags`` relationship.
+    Relationships are read here, so the session that loaded ``media_file`` has to
+    stay open. Tag names come from the ``file_tags`` association rows, since the
+    model exposes no direct ``tags`` relationship.
 
     Args:
         db: The open session that owns ``media_file``.

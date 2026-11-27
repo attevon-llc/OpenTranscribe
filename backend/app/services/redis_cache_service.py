@@ -15,6 +15,7 @@ Cache key conventions:
     cache:collections:{user_id}     - Collection list for a user
 """
 
+import itertools
 import json
 import logging
 import time
@@ -153,17 +154,17 @@ class RedisCacheService:
             logger.debug(f"Cache SET error for {key}: {e}", exc_info=True)
 
     def delete_pattern(self, pattern: str) -> int:
-        """Delete every key matching a Redis glob pattern.
+        """Remove all keys that match a Redis glob pattern.
 
-        A pattern without glob characters names one key and is deleted
-        directly. Otherwise keys are walked with ``SCAN``: ``KEYS`` would block
-        the instance, which also carries the Celery broker.
+        A pattern with no glob characters is a single key name and is deleted
+        directly. Anything else is walked with ``SCAN``, because ``KEYS`` would
+        block the instance that also carries the Celery broker.
 
         Args:
             pattern: A key name or a Redis glob pattern.
 
         Returns:
-            The number of keys deleted; 0 when Redis is unavailable or errors.
+            The number of keys removed; 0 when Redis is unavailable or errors.
         """
         client = self.redis
         if client is None:
@@ -171,16 +172,10 @@ class RedisCacheService:
         try:
             if not any(ch in pattern for ch in "*?["):
                 return int(client.delete(pattern))
-            deleted = 0
-            batch: list[Any] = []
-            for key in client.scan_iter(match=pattern, count=_SCAN_BATCH):
-                batch.append(key)
-                if len(batch) >= _SCAN_BATCH:
-                    deleted += int(client.delete(*batch))
-                    batch = []
-            if batch:
-                deleted += int(client.delete(*batch))
-            return deleted
+            matches = client.scan_iter(match=pattern, count=_SCAN_BATCH)
+            return sum(
+                int(client.delete(*chunk)) for chunk in itertools.batched(matches, _SCAN_BATCH)
+            )
         except (RedisError, OSError) as e:
             # Some transports raise builtin OSError subclasses, not RedisError;
             # any failure here must leave the caller's write intact.

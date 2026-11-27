@@ -82,10 +82,10 @@ class AutoLabelService:
 
     @staticmethod
     def are_names_similar(a: str, b: str, threshold: float = FUZZY_MATCH_THRESHOLD) -> bool:
-        """Check if two names are similar using SequenceMatcher.
+        """Report whether two names are close enough under SequenceMatcher.
 
-        The comparison itself lives in ``tag_service.names_are_similar``; this
-        only forwards to it.
+        The comparison itself is ``tag_service.names_are_similar``; this method
+        just forwards to it.
         """
         return names_are_similar(a, b, threshold)
 
@@ -481,13 +481,13 @@ class AutoLabelService:
             raise
 
     def _add_tag_to_file(self, media_file: MediaFile, tag: Tag, confidence: float) -> bool:
-        """Add a tag to a file if not already present.
+        """Attach ``tag`` to the file unless the link already exists.
 
         Returns:
-            True only if this call wrote a new file-tag row. The caller gathers
-            the ids of files that got one and runs ``on_tags_changed`` once for
-            the whole batch; running it per tag repeated a global cache
-            invalidation and a reindex enqueue for the same file.
+            True only when this call wrote a new file-tag row. The caller collects
+            the ids of files that got one and runs ``on_tags_changed`` once for the
+            whole batch; running it per tag repeated a global cache invalidation and
+            a reindex enqueue for the same file.
         """
         existing = (
             self.db.query(FileTag)

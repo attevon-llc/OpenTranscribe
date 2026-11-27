@@ -473,8 +473,8 @@ def run_migrations() -> None:
             logger.info("Empty database detected, running full migration...")
             command.upgrade(config, "head")
 
-        # Post-migration repair: apply any idempotent schema changes from v230
-        # that may have been skipped due to a branch merge ordering issue.
+        # Post-migration repair: re-apply the idempotent v230 schema changes in case
+        # a branch merge ordering issue caused them to be skipped.
         _repair_skipped_v230(config)
 
         _retry_object_key_indexes()

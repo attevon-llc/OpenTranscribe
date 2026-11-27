@@ -208,7 +208,7 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
 
     client = get_opensearch_client()
     if not client:
-        logger.warning("OpenSearch client not available, skipping tag index update")
+        logger.warning("OpenSearch is unavailable; skipping the tag index update")
         return {"status": "skipped", "reason": "no_opensearch"}
 
     names_by_file: dict[int, list[str]] = {}

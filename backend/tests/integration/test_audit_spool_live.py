@@ -60,6 +60,9 @@ def writer(monkeypatch) -> Iterator[AuditLogger]:
     monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
     monkeypatch.setattr("app.auth.audit._audit_index_name", lambda at=None: index)
     monkeypatch.setattr(logger, "_get_drain_client", lambda: client)
+    # The relay delivers through the module singleton it imported, not through this fixture's
+    # writer: without this the writer's client (and the test's Down() stand-in) is never reached.
+    monkeypatch.setattr(audit_outbox, "audit_logger", logger)
     quiet = audit_spool.Drainer(lambda: audit_outbox.RelayResult())
     monkeypatch.setattr(audit_spool, "_drainer", quiet)
     logger.async_recorder = audit_spool.spool_event

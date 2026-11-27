@@ -143,6 +143,27 @@ def _reverify_history(db, speaker: Speaker) -> list[SpeakerIdentityEvent]:
     return rows
 
 
+def _remove_other_voices(db, speaker: Speaker) -> None:
+    """Delete every other speaker linked to ``speaker``'s profile: the earlier voice the v449
+    evidence rested on. Asserts what it did, because the five tests below read a wrong count
+    (``(2, 2, 0)`` for ``(2, 1, 1)``) when this delete does not leave the profile with one voice,
+    and that is a database fact worth naming rather than a count to puzzle over."""
+    result = db.execute(
+        text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
+        {"p": speaker.profile_id, "i": speaker.id},
+    )
+    assert result.rowcount == 1, (
+        f"expected to remove exactly the one carrier speaker of profile {speaker.profile_id}, "
+        f"removed {result.rowcount}"
+    )
+    left = (
+        db.execute(text("SELECT id FROM speaker WHERE profile_id = :p"), {"p": speaker.profile_id})
+        .scalars()
+        .all()
+    )
+    assert left == [speaker.id], f"profile {speaker.profile_id} still has voices {left}"
+
+
 def _mine(normal_user) -> ReverifyScope:
     return ReverifyScope(user_id=normal_user.id)
 
@@ -184,10 +205,7 @@ def test_a_stamp_whose_evidence_is_gone_is_reported_and_a_dry_run_writes_nothing
     _stamp(db_session, holds)
     _stamp(db_session, lost)
     # The voice the evidence rested on is gone (deleted with its file, merged away, ...).
-    db_session.execute(
-        text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
-        {"p": lost.profile_id, "i": lost.id},
-    )
+    _remove_other_voices(db_session, lost)
 
     report = reverify_identity_sources(db_session, scope=_mine(normal_user), reindex=_queue(queued))
 
@@ -211,10 +229,7 @@ def test_apply_clears_only_the_unfounded_stamp_and_keeps_the_name(
     lost = _auto_accept(db_session, normal_user, _profile(db_session, normal_user, "Dana"))
     _stamp(db_session, holds)
     _stamp(db_session, lost)
-    db_session.execute(
-        text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
-        {"p": lost.profile_id, "i": lost.id},
-    )
+    _remove_other_voices(db_session, lost)
 
     report = reverify_identity_sources(
         db_session, scope=_mine(normal_user), apply=True, reindex=_queue(queued)
@@ -290,10 +305,7 @@ def test_the_scope_keeps_another_users_stamps_out(db_session, normal_user, other
     theirs = _auto_accept(db_session, other_user, _profile(db_session, other_user, "Alice"))
     for speaker in (mine, theirs):
         _stamp(db_session, speaker)
-        db_session.execute(
-            text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
-            {"p": speaker.profile_id, "i": speaker.id},
-        )
+        _remove_other_voices(db_session, speaker)
 
     report = reverify_identity_sources(
         db_session, scope=_mine(normal_user), apply=True, reindex=lambda _files: []
@@ -315,10 +327,7 @@ def test_an_organization_scope_follows_the_files_tenant_not_the_speaker_row(
     db_session.flush()
     speaker = _auto_accept(db_session, normal_user, _profile(db_session, normal_user, "Alice"))
     speaker.media_file.organization_id = org_a.id
-    db_session.execute(
-        text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
-        {"p": speaker.profile_id, "i": speaker.id},
-    )
+    _remove_other_voices(db_session, speaker)
     _stamp(db_session, speaker)
     db_session.flush()
     assert (
@@ -376,10 +385,7 @@ def test_a_reindex_that_could_not_be_queued_is_reported_with_its_file(
 ):
     speaker = _auto_accept(db_session, normal_user, _profile(db_session, normal_user, "Alice"))
     _stamp(db_session, speaker)
-    db_session.execute(
-        text("DELETE FROM speaker WHERE profile_id = :p AND id <> :i"),
-        {"p": speaker.profile_id, "i": speaker.id},
-    )
+    _remove_other_voices(db_session, speaker)
 
     report = reverify_identity_sources(
         db_session,

@@ -40,7 +40,7 @@ repos:
   # `files:` pattern gets both. Do NOT "unify" them by deleting a config — that reformats a
   # thousand files to settle a question nobody asked.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: v0.17.5
     hooks:
       - id: ruff
         args: [--fix, --show-fixes]
@@ -96,7 +96,7 @@ repos:
           - numpy==2.4.6
           - openai==3.55.1
           - opensearch-py==3.2.0
-          - packaging==26.3
+          - packaging==26.4
           - pillow==13.0.0
           - playwright==1.65.2
           - prometheus-client==0.26.0
@@ -308,7 +308,7 @@ repos:
         # so the app's runtime deps are NOT required.
         entry: bash -c 'cd backend && lint-imports --config pyproject.toml'
         language: python
-        additional_dependencies: ['import-linter==2.15']
+        additional_dependencies: ['import-linter==2.17']
         pass_filenames: false
         # pyproject.toml too: the ignore lists live there, and a commit that only edits them
         # would otherwise skip the hook and be seen first by CI.
@@ -402,7 +402,7 @@ repos:
         name: complexity and broad-except ratchet (baselined, ignores noqa)
         entry: python scripts/guards/check_ruff_ratchet.py
         language: python
-        additional_dependencies: ['ruff==0.17.3']
+        additional_dependencies: ['ruff==0.17.5']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # Runs vulture itself and refuses any version but the one pinned in

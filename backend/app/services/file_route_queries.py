@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import urllib3
-from minio.error import S3Error
+from minio.error import MinioException
 from sqlalchemy import func
 from sqlalchemy import text
 from sqlalchemy.orm import Query
@@ -112,7 +112,7 @@ def is_unfinished_upload(db: Session, db_file: MediaFile) -> bool:
         return True
     try:
         return object_exists_and_size(str(db_file.storage_path)) is None
-    except (S3Error, urllib3.exceptions.HTTPError, OSError):
+    except (MinioException, urllib3.exceptions.HTTPError, OSError):
         _logger.warning("Could not confirm upload state for %s; trashing", db_file.uuid)
         return False
 

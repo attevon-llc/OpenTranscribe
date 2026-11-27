@@ -344,6 +344,12 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     if problem:
         pytest.exit(problem, returncode=EXIT_CODE)
 
+    from tests import organization_residue
+
+    residue = organization_residue.run_preflight()
+    if residue:
+        pytest.exit(residue, returncode=organization_residue.EXIT_CODE)
+
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     marker = config.stash.get(_LIVE_RUN_MARKER, None)

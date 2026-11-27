@@ -161,8 +161,7 @@ and `trash_service` / `takedown_service` rewrite it in place through
 `availability_stamp.restamp` (update_by_query, `refresh=True`, value read from the row); a
 failure converges via `search.availability_reconcile` (dispatched on failure, once per boot, and
 by beat every 15 minutes; the unscoped run stamps every trashed and quarantined file, which is
-what stamps takedowns older than the field). Mapping: additive step 4 on the chunks index,
-`indices.ensure_field_mapping` on transcripts/speaker indices at startup, no reindex. Never
+what stamps takedowns older than the field). Mapping: `indices.ensure_availability_mapping` on every index at startup and in `stamp_files` BEFORE the first write (a write to an unmapped field maps it as `text` for good; see its docstring), no reindex. Never
 reintroduce a Postgres-resolved `must_not terms file_uuid` list for either state: it grows until
 it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
 (`unavailable_among`) stays as the belt for result lists while the stamp converges.

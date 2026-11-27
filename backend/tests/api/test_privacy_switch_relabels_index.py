@@ -133,7 +133,10 @@ def test_the_instance_switch_queues_every_voice_named_file(
     )
 
     assert resp.status_code == status.HTTP_200_OK, resp.text
-    assert sorted(queued["reindex"]) == sorted([first.id, second.id])
+    # The instance scope is every voice-named file in the database, including any a shared
+    # development database already holds: both of this test's files, each queued exactly once.
+    assert {first.id, second.id} <= set(queued["reindex"])
+    assert len(queued["reindex"]) == len(set(queued["reindex"]))
 
 
 def test_an_instance_write_that_changes_nothing_queues_nothing(

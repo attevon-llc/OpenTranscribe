@@ -157,11 +157,13 @@ ctranslate2==4.8.4
 # Dependabot PR #949 proposed 0.23.2; caught before it reached a built image.
 # Lift together with the transformers pin (dependabot.yml).
 #
-# av capped below 19: PyAV 19 removed av.open(metadata_errors=...), which
-# faster-whisper 1.2.1's decode_audio (the newest release) still passes, so every
-# transcription fails with "Unable to load audio content" (caught by
-# tests/unit/test_audio_stream_choice.py). Lift once faster-whisper drops it.
-av==19.0.2
+# av held at 18.1.0, below 19: PyAV 19 removed the `metadata_errors` argument of
+# av.open() (PyAV 19.0.0 changelog, "Removals"), and faster-whisper 1.2.1's
+# decode_audio (the newest release) still passes it, so every transcription fails
+# with "Unable to load audio content". Enforced by
+# tests/unit/test_av_hold_matches_faster_whisper.py; lift (here, in
+# requirements-ci.txt and .github/dependabot.yml) once faster-whisper drops it.
+av==18.1.0
 tokenizers==0.22.2
 tqdm==4.70.1
 
@@ -405,6 +407,7 @@ msal==1.39.0
 cuda-pathfinder==1.8.4     # via cuda-bindings
 botocore==1.44.6          # via boto3 — drifted 1.43.74 (venv) vs 1.43.75 (image), 2026-08-20
 annotated-doc==0.0.6       # via fastapi — drifted 0.0.5 (venv) vs 0.0.6 (image), 2026-11-12
+packaging==26.4            # via many; the dev pin and the mypy hook mirror it, so prod pins the same release (2026-11-27)
 markdown-it-py==4.3.0      # via rich — drifted 4.2.0 (venv) vs 4.3.0 (image), 2026-11-12
 pyannote-database==6.2.0   # via pyannote.audio — drifted 6.1.1 (venv) vs 6.2.0 (image), 2026-11-12
 threadpoolctl==3.8.0       # via scikit-learn — drifted 3.7.0 (venv) vs 3.8.0 (image), 2026-11-12

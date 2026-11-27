@@ -103,6 +103,20 @@ NAME_PREFIXES: dict[str, list[str]] = {
 }
 
 
+#: Organizations a test COMMITTED (the code under test runs in another session or process, so a
+#: rolled-back savepoint is not an option). One active ``organization`` row flips a
+#: ``TENANCY_MODE=auto`` deployment to multi-tenant and every single-tenant admin route then
+#: answers 403, so a leftover one is the most expensive residue there is. Keyed by the column the
+#: prefix applies to; the same name-prefix + 8-hex-uniquifier shape as every other resource.
+#: ``e2e-delres-`` is the deletion-residue seed's old per-file organization (name);
+#: ``tenancy-`` the tenancy-mode fixtures' (name); ``org_erw_`` and ``org_lr_`` the erasure-receipt
+#: and legal-acceptance fixtures' IdP-style ids (``external_org_id``).
+ORGANIZATION_PREFIXES: dict[str, list[str]] = {
+    'name': ['e2e-delres-', 'tenancy-'],
+    'external_org_id': ['org_erw_', 'org_lr_'],
+}
+
+
 _HEX8_SHAPE = re.compile(r'[0-9a-f]{8}')
 
 
@@ -115,6 +129,14 @@ LEGACY_NAME_SHAPES: dict[str, list[re.Pattern[str]]] = {
     # rename creates a speaker profile the test never deleted. Seen on the v060 stack.
     'speaker_profile': [re.compile(r'E2E Propagated [0-9a-f]{8}')],
 }
+
+
+def organization_matches_shape(name: str | None, external_org_id: str | None) -> bool:
+    """True when the name or the external id carries a registered organization shape."""
+    return any(
+        value and _name_matches_shape(value, ORGANIZATION_PREFIXES[column])
+        for column, value in (('name', name), ('external_org_id', external_org_id))
+    )
 
 
 def _name_matches_shape(name: str, prefixes: list[str], resource: str | None = None) -> bool:

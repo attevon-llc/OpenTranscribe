@@ -12,6 +12,7 @@ from cleanup_test_data.shapes import (
     NAME_PREFIX_SPECS,
     NAME_PREFIXES,
     _name_matches_shape,
+    organization_matches_shape,
 )
 
 # ---------------------------------------------------------------------------------------------
@@ -21,7 +22,7 @@ from cleanup_test_data.shapes import (
 
 class Candidate(NamedTuple):
     resource: str  # "media_file" | "collection" | "tag" | "watch_source" | "speaker_profile"
-    #                 | "chat_conversation"
+    #                 | "chat_conversation" | "organization"
     uuid: str
     label: str  # filename / name / title, for reporting
     owner_email: str | None
@@ -127,3 +128,26 @@ def find_named_resources(conn: Any, cutoff: int) -> dict[str, list[Candidate]]:
         ]
         results[resource] = matches
     return results
+
+
+def find_test_organizations(conn: Any, cutoff: int) -> list[Candidate]:
+    """Organizations whose name or external id carries a registered test shape.
+
+    An organization has no owner and no delete route in this edition, so these are removed by
+    ``organizations.delete_organizations`` after every row that references them has gone.
+    """
+    rows = conn.execute(
+        text(
+            """
+            SELECT o.uuid, o.name, o.external_org_id
+            FROM organization o
+            WHERE o.created_at < to_timestamp(:cutoff)
+            """
+        ),
+        {'cutoff': cutoff},
+    ).fetchall()
+    return [
+        Candidate('organization', str(row.uuid), row.name or row.external_org_id or '', None)
+        for row in rows
+        if organization_matches_shape(row.name, row.external_org_id)
+    ]

@@ -24,7 +24,9 @@ from cleanup_test_data.finders import (
     find_media_by_filename,
     find_media_by_tier_a_owner,
     find_named_resources,
+    find_test_organizations,
 )
+from cleanup_test_data.organizations import delete_organizations
 from cleanup_test_data.owners import (
     _delete_candidates,
     _delete_owners,
@@ -79,6 +81,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _sweep_organizations(
+    engine: Any,
+    organizations: list[Candidate],
+    cutoff: int,
+    effective_execute: bool,
+    report: dict[str, Any],
+) -> int:
+    print(f'\norganization: {len(organizations)} Tier A candidate(s)')
+    report['resources']['organization'] = {'count': len(organizations), 'deleted': 0}
+    for cand in organizations:
+        verb = 'DELETE' if effective_execute else 'WOULD DELETE'
+        print(f'  {verb}  {cand.label}')
+    exit_code = 0
+    if effective_execute and organizations:
+        deleted, failed = delete_organizations(engine, organizations, cutoff)
+        report['resources']['organization']['deleted'] = deleted
+        print(f'  Deleted {deleted}/{len(organizations)}')
+        exit_code = 1 if failed else 0
+    return exit_code
+
+
 def _sweep_records(args: argparse.Namespace, cutoff: int, report: dict[str, Any]) -> int:
     effective_execute = args.execute or args.execute_unambiguous
     backend_url = _backend_url()
@@ -101,6 +124,7 @@ def _sweep_records(args: argparse.Namespace, cutoff: int, report: dict[str, Any]
         media_candidates = deduped_media
 
         named = find_named_resources(conn, cutoff)
+        organizations = find_test_organizations(conn, cutoff)
         deletable_owners = find_deletable_test_owners(
             conn, cutoff, owner_patterns(cleanup_users, include_tier_b=bool(args.execute))
         )
@@ -148,6 +172,12 @@ def _sweep_records(args: argparse.Namespace, cutoff: int, report: dict[str, Any]
             print(f'  Deleted {deleted}/{len(candidates)}')
 
     api.logout()
+
+    # Organizations last among the records: everything that references one (collections, tags,
+    # profiles, ...) was deleted above, and there is no API route to delete an organization.
+    exit_code = max(
+        exit_code, _sweep_organizations(engine, organizations, cutoff, effective_execute, report)
+    )
 
     # User/LLM-config plane: delegate to cleanup-test-users.py (one implementation, no
     # second copy of ORPHAN_PATTERNS logic). Run LAST — media/collection/tag/watch/

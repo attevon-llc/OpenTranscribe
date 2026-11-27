@@ -148,23 +148,43 @@ def test_baselined_file_passes_and_growth_fails(tmp_path: Path) -> None:
     assert _run(root, _baseline(tmp_path, ("backend/app/big.py", 1199))) == 1
 
 
-def _allowlist(tmp_path: Path, key: str, value: int) -> Path:
+_INSTALLER = "single-file-installer: user-downloaded installer kept as one self-contained file"
+_CAPPED = "intentional-parallel: two entry points that must stay byte-for-byte aligned"
+
+
+def _allowlist(tmp_path: Path, key: str, value: int, reason: str = _INSTALLER) -> Path:
     path = tmp_path / "allowlist.txt"
-    reason = "single-file-installer: user-downloaded installer kept as one self-contained file"
     path.write_text(f"{key}\t{value}\t{reason}\n", "utf-8")
     return path
 
 
 @pytest.mark.unit
-def test_allowlisted_file_passes_and_growth_or_staleness_fails(tmp_path: Path) -> None:
+def test_an_uncapped_installer_passes_at_any_size_but_a_stale_entry_fails(tmp_path: Path) -> None:
+    """Owner decision 2026-11-27 (be5e5b4c3): the ``single-file-installer`` class has no line cap,
+    so the recorded value is informational in both directions; the entry still goes stale once
+    the file drops below the cap, because nothing else would ever remove it."""
     root = _make_repo(tmp_path, {"setup.sh": 1200})
     base = _baseline(tmp_path)
     assert _run(root, base) == 1  # must fire without the allowlist
     assert _run(root, base, "--allowlist", str(_allowlist(tmp_path, "setup.sh", 1200))) == 0
-    assert _run(root, base, "--allowlist", str(_allowlist(tmp_path, "setup.sh", 1199))) == 1
+    assert _run(root, base, "--allowlist", str(_allowlist(tmp_path, "setup.sh", 1199))) == 0
     (tmp_path / "s").mkdir()
     small = _make_repo(tmp_path / "s", {"setup.sh": 10})
     assert _run(small, base, "--allowlist", str(_allowlist(tmp_path, "setup.sh", 1200))) == 1
+
+
+@pytest.mark.unit
+def test_a_capped_allowlist_class_fails_on_growth_and_on_staleness(tmp_path: Path) -> None:
+    root = _make_repo(tmp_path, {"setup.sh": 1200})
+    base = _baseline(tmp_path)
+    allow = _allowlist(tmp_path, "setup.sh", 1200, _CAPPED)
+    assert _run(root, base, "--allowlist", str(allow)) == 0
+    assert (
+        _run(root, base, "--allowlist", str(_allowlist(tmp_path, "setup.sh", 1199, _CAPPED))) == 1
+    )
+    (tmp_path / "s").mkdir()
+    small = _make_repo(tmp_path / "s", {"setup.sh": 10})
+    assert _run(small, base, "--allowlist", str(allow)) == 1
 
 
 @pytest.mark.unit

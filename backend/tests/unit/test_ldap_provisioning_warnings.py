@@ -13,10 +13,13 @@ import logging
 import uuid as uuid_pkg
 from typing import Any
 from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import pytest
 
+from app.auth import account_linking
 from app.auth import ldap_auth
+from app.core.exceptions import AuthenticationError
 from app.models.user import User
 from app.services import idp_group_mapping_service
 
@@ -92,11 +95,15 @@ class TestSyncDispatchWarnings:
     """Pending wave run: these need the database."""
 
     def test_a_login_that_changes_the_email_warns(self, db_session, caplog, monkeypatch):
+        """The only email change a uid-matched account can take is one the linking guard
+        corroborates (``emails_agree``: the same mailbox, re-cased or re-spaced); a different
+        address is refused before any rewrite (next test)."""
         uid = f"p3-warn-{uuid_pkg.uuid4().hex[:10]}"
+        stored, asserted = f"{uid}@example.com", f"{uid}@Example.COM"
         _no_group_mapping(monkeypatch)
         db_session.add(
             User(
-                email=f"{uid}-old@example.com",
+                email=stored,
                 hashed_password="x",
                 is_active=True,
                 is_superuser=False,
@@ -108,10 +115,44 @@ class TestSyncDispatchWarnings:
         db_session.commit()
 
         with caplog.at_level(logging.WARNING, logger="app.auth"):
-            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, f"{uid}-new@example.com"))
+            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, asserted))
 
         (message,) = _security_warnings(caplog)
-        assert f"{uid}-old@example.com" in message and f"{uid}-new@example.com" in message
+        assert stored in message and asserted in message
+
+    def test_a_login_asserting_a_different_address_is_refused_before_any_rewrite(
+        self, db_session, caplog, monkeypatch
+    ):
+        uid = f"p3-refuse-{uuid_pkg.uuid4().hex[:10]}"
+        stored = f"{uid}-old@example.com"
+        _no_group_mapping(monkeypatch)
+        db_session.add(
+            User(
+                email=stored,
+                hashed_password="x",
+                is_active=True,
+                is_superuser=False,
+                role="user",
+                auth_type="ldap",
+                ldap_uid=uid,
+            )
+        )
+        db_session.commit()
+
+        with (
+            caplog.at_level(logging.WARNING, logger="app.auth"),
+            patch.object(account_linking.audit_logger, "log") as audit,
+            pytest.raises(AuthenticationError),
+        ):
+            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, f"{uid}-new@example.com"))
+
+        details = audit.call_args.kwargs["details"]
+        assert details["reason"] == "provider_id_email_mismatch"
+        assert details["stored_email"] == stored
+        assert details["asserted_email"] == f"{uid}-new@example.com"
+        assert not any("changes the email" in m for m in _security_warnings(caplog))
+        db_session.expire_all()
+        assert db_session.query(User).filter(User.ldap_uid == uid).one().email == stored
 
     def test_a_local_account_converted_to_ldap_warns(self, db_session, caplog, monkeypatch):
         uid = f"p3-conv-{uuid_pkg.uuid4().hex[:10]}"

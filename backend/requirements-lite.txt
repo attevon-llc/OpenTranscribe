@@ -209,6 +209,8 @@ httpcore2==2.16.2
 httpx2==2.16.2
 multidict==6.9.1
 narwhals==2.29.0  # transitive (plotly/altair family); pinned so the variant resolves the same as requirements.txt
+annotated-doc==0.0.6  # via fastapi; pinned so the variant resolves the same as requirements.txt
+pyannote-database==6.2.0  # via pyannote.audio; pinned so the variant resolves the same as requirements.txt
 proto-plus==1.29.0
 wcwidth==0.9.4
 # Tracks torch (see requirements.txt); +cpu for the same reason torch is pinned +cpu above.

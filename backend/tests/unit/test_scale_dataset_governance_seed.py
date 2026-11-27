@@ -212,14 +212,17 @@ def test_holds_use_both_authorities_and_perf3_is_an_org_admin(db_session):
     ).scalar_one()
     cited = conn.execute(
         text(
-            "SELECT count(*) FROM chat_message c WHERE c.citations IS NOT NULL AND EXISTS ("
+            "SELECT count(*) FROM chat_message c WHERE c.content LIKE 'loadtest message %' "
+            "AND c.citations IS NOT NULL AND EXISTS ("
             "SELECT 1 FROM media_file m WHERE m.uuid::text = c.citations->0->>'file_uuid')"
         )
     ).scalar_one()
 
     assert set(holds) == {"organization", "platform"}, holds
     assert admin == "org:admin"
-    assert cited == 4  # the assistant rows (even g) of 9 messages
+    # The assistant rows (even g) of 9 messages; only the seed's own (a shared development
+    # database holds chat messages of other shapes).
+    assert cited == 4
 
 
 def test_the_app_can_insert_after_the_seed_in_every_seeded_table(db_session):

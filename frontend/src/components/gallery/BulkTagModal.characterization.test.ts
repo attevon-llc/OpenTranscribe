@@ -52,8 +52,7 @@ describe('the selection tags follow the files while open', () => {
     await waitFor(() => expect(document.body.textContent).toContain('fresh'));
 
     slow.resolve([carried('stale')]);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.body.textContent).not.toContain('stale');
     expect(document.body.textContent).toContain('fresh');
   });

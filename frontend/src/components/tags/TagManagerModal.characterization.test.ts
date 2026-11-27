@@ -92,8 +92,7 @@ describe('superseded responses are dropped', () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
 
     slow.resolve([standup, planning]);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(rows().map((row) => row.querySelector('.row-name')?.textContent)).toEqual(['retro']);
   });
 
@@ -107,8 +106,7 @@ describe('superseded responses are dropped', () => {
 
     await fireEvent.click(rowNamed('retro'));
     slow.resolve(impact);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(confirmButton()).toBeNull();
   });
 });

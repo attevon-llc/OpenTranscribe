@@ -8,12 +8,10 @@ trashed files in the totals (they still hold storage) and say how much of it is 
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_media_file
 
-from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.services import trash_service
@@ -30,19 +28,8 @@ def no_trash_setting(db_session):
 
 
 def _file(db, owner, size: int) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"stats_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=size,
-        status=FileStatus.COMPLETED,
-    )
-    db.add(media_file)
-    db.commit()
-    return media_file
+    row: MediaFile = add_media_file(db, owner, prefix="stats", file_size=size)
+    return row
 
 
 def test_the_trash_window_defaults_to_30_days(client, admin_token_headers, no_trash_setting):

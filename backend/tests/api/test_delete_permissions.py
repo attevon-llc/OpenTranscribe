@@ -13,66 +13,33 @@ report a per-file ``FORBIDDEN`` result instead of aborting the batch.
 
 from __future__ import annotations
 
-import uuid
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_media_file
+from fixtures.media_rows import add_organization
 
-from app.core.enums import FileStatus
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
-from app.models.sharing import CollectionShare
 
 BULK = "/api/files/management/bulk-action"
 
 
 def _org(db_session) -> Organization:
-    org = Organization(name=f"delete-perm-{uuid.uuid4().hex[:8]}")
-    db_session.add(org)
-    db_session.commit()
-    db_session.refresh(org)
+    org: Organization = add_organization(db_session, "delete-perm")
     return org
 
 
 def _file(db_session, owner, organization_id: int | None = None) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"delete_perm_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=FileStatus.COMPLETED,
+    row: MediaFile = add_media_file(
+        db_session, owner, prefix="delete_perm", organization_id=organization_id
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 def _share(db_session, media_file, owner, grantee, *, permission: str) -> None:
-    collection = Collection(
-        user_id=owner.id,
-        organization_id=media_file.organization_id,
-        name=f"shared-{uuid.uuid4().hex[:8]}",
-    )
-    db_session.add(collection)
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=grantee.id,
-            permission=permission,
-        )
-    )
-    db_session.commit()
+    add_collection_share(db_session, owner, media_file, grantee, permission=permission)
 
 
 def _live(db_session, media_file) -> bool:

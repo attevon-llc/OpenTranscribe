@@ -11,10 +11,10 @@ from __future__ import annotations
 import io
 import os
 import tempfile
-import uuid
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 
@@ -63,23 +63,16 @@ def storage(monkeypatch):
 
 
 def _make_file(db_session, owner) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        filename="wave_tmp.wav",
+    row: MediaFile = add_media_file(
+        db_session,
+        owner,
+        prefix="wave_tmp",
         title="wave_tmp",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
         file_size=len(_PAYLOAD),
-        status="completed",
         duration=5.0,
         is_public=False,
-        user_id=owner.id,
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 @pytest.mark.parametrize("suffix", ["waveform", "waveform/peaks"])

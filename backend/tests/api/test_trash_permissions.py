@@ -16,13 +16,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_media_file
+from fixtures.media_rows import add_organization
 
-from app.core.enums import FileStatus
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
-from app.models.sharing import CollectionShare
 from app.services import trash_service
 
 TRASH = "/api/files/trash"
@@ -39,49 +38,17 @@ def _no_external_destroy(monkeypatch):
 
 
 def _org(db) -> Organization:
-    org = Organization(name=f"trash-perm-{uuid.uuid4().hex[:8]}")
-    db.add(org)
-    db.commit()
+    org: Organization = add_organization(db, "trash-perm")
     return org
 
 
 def _file(db, owner, organization_id=None) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"trash_perm_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=FileStatus.COMPLETED,
-    )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    return media_file
+    row: MediaFile = add_media_file(db, owner, prefix="trash_perm", organization_id=organization_id)
+    return row
 
 
 def _share(db, media_file, owner, grantee, permission="editor") -> None:
-    collection = Collection(
-        user_id=owner.id,
-        organization_id=media_file.organization_id,
-        name=f"shared-{uuid.uuid4().hex[:8]}",
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=grantee.id,
-            permission=permission,
-        )
-    )
-    db.commit()
+    add_collection_share(db, owner, media_file, grantee, permission=permission)
 
 
 def _trashed(db, owner, organization_id=None) -> MediaFile:

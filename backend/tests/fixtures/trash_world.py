@@ -6,7 +6,6 @@ Registered in ``conftest.pytest_plugins`` so the ``destroyed`` fixture is visibl
 from __future__ import annotations
 
 import contextlib
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -18,6 +17,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services import trash_purge
 from app.services import trash_service
+from fixtures.media_rows import add_media_file
 
 
 @pytest.fixture
@@ -48,21 +48,15 @@ def destroyed(monkeypatch, db_session):
 
 
 def make_file(db, owner, *, status=FileStatus.COMPLETED, completed_days_ago=0) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"purge_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
+    row: MediaFile = add_media_file(
+        db,
+        owner,
+        prefix="purge",
         file_size=4096,
         status=status,
         completed_at=datetime.now(UTC) - timedelta(days=completed_days_ago),
     )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    return media_file
+    return row
 
 
 def trash(db, owner, media_file, *, overdue=False) -> None:

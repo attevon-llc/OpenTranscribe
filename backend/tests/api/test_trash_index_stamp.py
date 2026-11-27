@@ -11,11 +11,12 @@ The stamp is recorded here, not sent: its OpenSearch bodies are pinned in
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 import pytest
+from fixtures.media_rows import add_media_file
 
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services import trash_service
 from app.services.search import availability_stamp
@@ -39,19 +40,10 @@ def recorded(monkeypatch) -> dict[str, list[Any]]:
 
 
 def _file(db, owner) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"stamp_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1,
+    row: MediaFile = add_media_file(
+        db, owner, prefix="stamp", file_size=1, status=FileStatus.PENDING
     )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    return media_file
+    return row
 
 
 def test_a_trash_stamps_the_files_trashed(normal_user, db_session, recorded):

@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import ast
 import pathlib
-import uuid
 from collections import Counter
 
 import pytest
+from fixtures.media_rows import add_media_file
 from fixtures.tag_recorders import share_file
 
 from app.core.enums import FileStatus
@@ -32,10 +32,6 @@ from app.services.video_processing_service import VideoProcessingService
 API_ENDPOINTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
 
 
-def _suffix() -> str:
-    return uuid.uuid4().hex[:8]
-
-
 def _make_file(
     db_session,
     owner,
@@ -44,20 +40,9 @@ def _make_file(
     status: FileStatus = FileStatus.COMPLETED,
     active_task_id: str | None = None,
 ) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"mutation_perm_{_suffix()}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=status,
-        active_task_id=active_task_id,
+    media_file: MediaFile = add_media_file(
+        db_session, owner, prefix="mutation_perm", status=status, active_task_id=active_task_id
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
 
     if with_segment:
         segment = TranscriptSegment(

@@ -9,11 +9,11 @@ routes reach it. The destroy itself is ``tests/api/test_trash_purge.py``.
 
 from __future__ import annotations
 
-import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -45,21 +45,10 @@ def external_destroy(monkeypatch):
 
 
 def _file(db, owner, *, organization_id=None, status=FileStatus.COMPLETED) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"trash_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=2048,
-        status=status,
+    row: MediaFile = add_media_file(
+        db, owner, prefix="trash", organization_id=organization_id, file_size=2048, status=status
     )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    return media_file
+    return row
 
 
 def _row_or_none(db: Session, media_file: MediaFile) -> MediaFile | None:

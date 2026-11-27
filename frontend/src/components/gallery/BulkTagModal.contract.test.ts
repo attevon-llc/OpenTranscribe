@@ -5,30 +5,31 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const api = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  createTag: vi.fn(),
-  bulkTagFiles: vi.fn(),
-  listTagsOnFiles: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => api);
+vi.mock('$lib/api/tags');
 
 import BulkTagModal from './BulkTagModal.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+
+const api = looseApiMock(tagsModule);
 import type { BulkTagActionResult, BulkTagOutcome } from '$lib/types/tag';
 
 const T = 'gallery.bulk.tagModal';
 
 const files = ['f1', 'f2', 'f3'];
 
-function results(outcomes: BulkTagOutcome[]): BulkTagActionResult[] {
-  return outcomes.map((outcome, i) => ({
-    file_uuid: `f${i + 1}`,
-    success: outcome !== 'failed',
+const outcomeRow = (outcome: BulkTagOutcome, index: number): BulkTagActionResult => {
+  const failed = outcome === 'failed';
+  return {
+    file_uuid: `f${index + 1}`,
+    success: !failed,
     message: outcome,
-    error: outcome === 'failed' ? 'E' : null,
+    error: failed ? 'E' : null,
     outcome,
-  }));
-}
+  };
+};
+
+const results = (outcomes: BulkTagOutcome[]) => outcomes.map(outcomeRow);
 
 function deferred<V>() {
   let resolve!: (value: V) => void;
@@ -55,12 +56,12 @@ async function open(
   props: Record<string, unknown> = {},
   events: Record<string, (event: CustomEvent) => void> = {}
 ) {
-  const view = render(BulkTagModal, {
+  const modal = render(BulkTagModal, {
     props: { isOpen: true, action: 'add_tag', fileUuids: files, ...props },
     events,
   });
-  await waitFor(() => expect(api.listTags).toHaveBeenCalled());
-  return view;
+  await waitFor(() => expect(api.listTags.mock.calls.length).toBeGreaterThan(0));
+  return modal;
 }
 
 async function submitAdd(name: string) {

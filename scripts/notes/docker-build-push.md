@@ -172,3 +172,9 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `scripts/release/40-build.sh`'s baked-version check runs against. It also runs
   `push-security-reports.sh` when `PUSH_SECURITY_REPORTS=true`, which **git-commits and pushes**
   `security-reports/` to whatever branch is checked out.
+- **Push mode signs what it pushes** (keyed cosign, `scripts/lib/image-signing.sh`). Before building,
+  `main()` runs `imgsign_preflight` and exits 1 without a usable `COSIGN_KEY` / `COSIGN_PASSWORD`;
+  after the build `sign_pushed_images` signs the registry digest of each `:vX.Y.Z` (and `:latest`,
+  once per distinct digest). `DRY_RUN=true` needs no key (prints the commands), `BUILD_MODE=local`
+  pushes nothing so signs nothing, and `dev-<sha>` tags are never signed. The release flow is
+  different: it builds in local mode and signs in `80-publish.sh` after assembling the indexes.

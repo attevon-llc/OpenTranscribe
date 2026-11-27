@@ -73,6 +73,14 @@ PLATFORMS=linux/amd64 ./scripts/docker-build-push.sh lite   # skip the arm64 leg
 Other knobs: `PUSH_LATEST=false` (the release flow's default — `:latest` moves later by digest in
 `scripts/release/90-promote.sh`), `DRY_RUN=true`, `NO_CACHE=true`, `FAIL_ON_SECURITY_ISSUES=true`.
 
+## Signing
+
+Push mode signs the pushed digests with cosign and refuses to start without `COSIGN_KEY` (path to
+the encrypted private key) and `COSIGN_PASSWORD`; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>`
+tags need neither. Install the pinned cosign with `scripts/install-cosign.sh`. Never sign by tag;
+`scripts/lib/image-signing.sh` refuses it. Owner steps: `docs-site/docs/developer-guide/releasing.md`
+("Signing the published images").
+
 ## Don't publish by hand for a release
 
 `./scripts/release.sh run <version>` owns build → scan → rehearse → publish → smoke → promote.

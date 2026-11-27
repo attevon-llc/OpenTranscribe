@@ -133,9 +133,9 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 | `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security-reports/`. Trivy/Grype against the **locally built** images, plus `scripts/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
 | `rehearse` | Cold-cache model download, then fresh-install, upgrade and lite-mode scenarios; **needs the live stack stopped** (it can stop and restore it for you, with approval) | no |
 | `tag` | Refuses unless the ledger's `test`/`build`/`scan`/`rehearse` steps are `done` or `overridden` **at HEAD, or at an ancestor with only evidence-neutral paths changed since** (`artifacts-match-tagged-commit`; the per-stage neutral set is `evidence_neutral_paths` in `release-criteria.yaml`: CHANGELOG, `docs/**` and root `*.md` for all four, plus `docs-site/**` and `.release/**` for `test`/`rehearse` only because the docs image bakes `docs-site/` in; every stale stage named; `--force-tag "reason"` overrides). A commit that touched only `backend/tests/**` on top of those keeps `build`/`scan`/`rehearse` evidence only when every leg's local image ID still equals the one `build` recorded (`legs.tsv`) and `scripts/release-tests/**` is byte-identical; the reuse is written to `steps/<stage>.reuse` and `test` always re-runs. Then `shipped-python-equals-tested`: the host-arch backend leg's `pip freeze --all` and `/app` files (the git-tracked files `backend/.dockerignore` lets in) must equal the tested fingerprint, else exit 1 naming the first differing path (`steps/tag.parity`; missing record = not measured). Then annotated tag + push; cuts `release/<major>.<minor>` from the tag, or on a patch fast-forwards it to the tag (plain push, never forced; a branch that has diverged is refused with exit 1) | **yes** |
-| `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only | **yes** |
-| `smoke` | Install from Docker Hub; verify each image's capability (CUDA vs CPU) and architecture; **needs the live stack stopped** (stops and restores it with the same approval as `rehearse`) | no |
-| `promote` | Move `:latest` **by digest** — refuses to move it backwards on a backport | **yes** |
+| `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only. Refuses before any push (exit 3) unless it can [sign](#signing-the-published-images); then signs each index by digest and attaches each leg's SBOM as an attestation | **yes** |
+| `smoke` | Install from Docker Hub; first `cosign verify` every published index against the committed public key; verify each image's capability (CUDA vs CPU) and architecture; **needs the live stack stopped** (stops and restores it with the same approval as `rehearse`) | no |
+| `promote` | Move `:latest` **by digest** — refuses to move it backwards on a backport, or onto an index that does not verify; then verifies `:latest` | **yes** |
 | `finish` | GitHub release + assets | **yes** |
 
 ### Ordering rules that must not be reordered
@@ -641,6 +641,79 @@ manifest for an architecture string, which a *degraded but present* arm64 leg pa
    1.25 (lite/frontend/docs) or 2.00 (full). Never compared across capabilities — the whole
    point is that a CUDA image and a CPU image have no reason to be the same size, which is
    why "arm64 is 8.4× smaller" went unnoticed for as long as it did.
+
+## Signing the published images
+
+Published images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/)
+using a key the project owner holds (keyed signing; signing from a CI workflow identity is a later
+step). Design, the measured behaviour of the pinned cosign and every flag's source:
+`docs/design/container_image_signing_plan.md`. What users do with the result:
+[Verify our container images](../operations/verify-images.md).
+
+How it fits the stages:
+
+- **Signing is by digest.** `publish` reads each `vX.Y.Z` index digest back from the registry and
+  runs `cosign sign --recursive` on `repo@sha256:...` (so every platform image in the index is
+  signed too). The helper (`scripts/lib/image-signing.sh`) refuses a tag reference.
+- **`:latest` is never re-signed.** `promote` copies the index by digest, and a signature belongs
+  to the digest, so `:latest` verifies as it is. `promote` verifies `:vX.Y.Z` before the copy and
+  `:latest` after it (`latest-signature-verifies`). Never re-tag, re-assemble or rebuild an
+  index after it is signed.
+- **Fail closed.** `publish` checks signing readiness before it pushes anything
+  (`image-signing-ready`, exit 3): the pinned cosign, `COSIGN_KEY`, `COSIGN_PASSWORD` (or a
+  terminal to prompt on), `security/keys/cosign.pub` committed, and the private key must derive that
+  public key. No key, nothing is published. `preflight` runs the same check as an early warning.
+- **`smoke` verifies** every published index with `cosign verify --key security/keys/cosign.pub`
+  (`published-signatures-verify`, blocking) before it runs any image, plus each leg's SBOM
+  attestation (`sbom-attestations-verify`, warn).
+- **SBOM attestation** (`sbom-attested`, warn): each leg's CycloneDX SBOM from the scan stage is
+  attached to the leg digest with `cosign attest --type cyclonedx`. It is warn-level until one real
+  release has shown how Docker Hub handles the size.
+- No transparency log is used: an empty signing config (`security/keys/signing-config.json`) keeps
+  cosign from contacting Sigstore, and verification passes `--insecure-ignore-tlog=true`.
+- `scripts/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
+  pushed and refuses to start without a key; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>` tags
+  need none.
+
+### Owner steps (once)
+
+1. Install the pinned cosign (checksum-verified against `scripts/lib/cosign.pin`):
+   `scripts/install-cosign.sh`.
+2. Generate the key pair **on a trusted machine, outside the repository**:
+   `cd ~/secure-dir && cosign generate-key-pair` (prompts for a password; writes `cosign.key`,
+   encrypted, and `cosign.pub`).
+3. Store `cosign.key` **and** its password in the password manager, and make an **offline backup**
+   of both (a second location that is not the build host). Losing the key means every later
+   release is signed by a new key and users must be told; leaking it means a revocation notice
+   and a new key. `*.key` is git-ignored here; never commit it.
+4. Commit only the public key, as `security/keys/cosign.pub`, in its own `feat(release)` commit.
+
+### Owner steps (each release)
+
+```bash
+export COSIGN_KEY=~/secure-dir/cosign.key     # path to the encrypted private key
+read -rs COSIGN_PASSWORD && export COSIGN_PASSWORD
+./scripts/release.sh publish vX.Y.Z --yes      # signs after the indexes are assembled
+unset COSIGN_PASSWORD
+```
+
+`release.sh run` passes the environment through. If `publish` fails after the push with
+`images-signed` failed, the images are on Docker Hub **unsigned**: fix the key and re-run `publish`
+(pushing the same legs again is idempotent), and do not `promote`.
+
+### Updating the pinned cosign
+
+1. Read the new release's `cosign_checksums.txt` from the
+   [cosign releases](https://github.com/sigstore/cosign/releases).
+2. With the currently pinned cosign, verify the new binary as the
+   [installation page](https://docs.sigstore.dev/cosign/system_config/installation/) shows:
+   `cosign verify-blob cosign-linux-amd64 --bundle cosign-linux-amd64.sigstore.json
+   --certificate-identity keyless@projectsigstore.iam.gserviceaccount.com
+   --certificate-oidc-issuer https://accounts.google.com` must print `Verified OK`.
+3. Update the version and four SHA-256 values in `scripts/lib/cosign.pin`, re-run
+   `scripts/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
+   next release. Flags changed between cosign majors (v3 made a signing config the default), so a
+   bump is a reviewed change.
 
 ## Before you start
 

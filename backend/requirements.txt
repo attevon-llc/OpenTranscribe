@@ -454,6 +454,9 @@ wrapt==2.5.2               # via Deprecated, smart-open — drifted 2.3.0 (venv)
 # had that the venv had never heard of. cloudpickle is pinned in its own right rather
 # than left to arrive with joblib, so a later joblib bump cannot silently move it.
 joblib==1.6.0              # via nltk, scikit-learn — drifted 1.5.3 (venv) vs 1.6.0 (image), 2026-08-31
+ml-dtypes==0.7.0          # via onnx, onnx-ir, onnxscript, onnxslim — drifted 0.6.0 (venv) vs 0.7.0 (image), 2026-11-27
+optuna==5.1.0             # via pyannote-pipeline — drifted 5.0.0 (venv) vs 5.1.0 (image), 2026-11-27
+pyyaml==6.0.4             # via huggingface_hub, transformers, omegaconf and others — drifted 6.0.3 (venv) vs 6.0.4 (image), 2026-11-27
 cloudpickle==3.1.3         # via joblib — image-only (venv's joblib 1.5.3 did not require it), 2026-08-31
 
 # Transitive pins - the second drift sweep, 2026-10-28

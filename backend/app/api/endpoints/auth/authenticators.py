@@ -16,7 +16,6 @@ from app.auth.email_verification import assert_email_verified_for_local_login
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_auth import sync_ldap_user_to_db
 from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.utils import mask_identifier
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import AUTH_TYPE_PKI
@@ -67,28 +66,29 @@ def _authenticate_testing_user(db: Session, username: str, password: str) -> str
 
 
 def _authenticate_ldap_user(db: Session, username: str, password: str) -> tuple[str, dict]:
-    """Verify a password against the directory and provision the matching account.
+    """Verify a login against the directory and return the account it maps to.
 
     Args:
-        db: Database session
-        username: Username to authenticate
-        password: Password to verify
+        db: Request session.
+        username: The typed login name.
+        password: The typed password.
 
     Returns:
-        Tuple of (user_uuid_string, user_data_dict)
+        ``(user uuid, token user data)`` for the provisioned or refreshed account.
 
     Raises:
-        HTTPException: If authentication fails
+        HTTPException: 401 when LDAP is disabled or the directory refuses the login,
+            400 when the matching account is inactive.
     """
-    # Check DB config first, fall back to .env
+    # Resolved here, not at import, so the stored setting is read on every login.
     from app.core.auth_settings import get_auth_settings
 
-    auth_settings = get_auth_settings(db)
-    if not auth_settings.ldap_enabled:
+    bearer = {"WWW-Authenticate": "Bearer"}
+    if not get_auth_settings(db).ldap_enabled:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="LDAP authentication is not enabled",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=bearer,
         )
 
     ldap_user = ldap_authenticate(username, password, db=db)
@@ -97,30 +97,19 @@ def _authenticate_ldap_user(db: Session, username: str, password: str) -> tuple[
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=bearer,
         )
 
     logger.info("Directory login accepted for %s", username)
     user = sync_ldap_user_to_db(db, ldap_user)
     if not user.is_active:
-        logger.warning("Directory login for %s matched a deactivated account", username)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user account",
-        )
-
+        logger.warning("Directory login for %s refused: the account is inactive", username)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user account")
     return str(user.uuid), _build_user_data(user)
 
 
 def _build_user_data(user: User) -> dict:
-    """Build user data dictionary from User object.
-
-    Args:
-        user: User model object
-
-    Returns:
-        Dictionary with user data for token generation
-    """
+    """The user fields a login hands to token creation."""
     return {
         "uuid": str(user.uuid),
         "email": user.email,
@@ -274,81 +263,48 @@ def _local_auth_permitted(db: Session, user: User | None) -> bool:
 def _authenticate_production_user(
     db: Session, username: str, password: str
 ) -> tuple[str, dict, str]:
-    """Authenticate user in production environment.
+    """Authenticate a production login against the local password and/or the directory.
 
-    Sources are tried in this order:
-    1. Try local authentication (database password) — includes users with allow_local_fallback
-    2. Otherwise, or when that fails, ask the LDAP directory (only when LDAP is enabled)
-
-    Args:
-        db: Database session
-        username: Username to authenticate
-        password: Password to verify
+    An account that may use a local password is tried locally first, then the directory.
+    Any other account (or no account yet) is tried against the directory first; a stored
+    account that the directory refuses gets one local attempt under its stored email.
 
     Returns:
-        Tuple of (user_uuid_string, user_data_dict, actual_auth_method)
-        actual_auth_method is "local", "ldap", etc. — describes how the user
-        actually authenticated (may differ from user.auth_type for fallback logins).
+        ``(user uuid, token user data, method)`` with method ``"local"`` or ``"ldap"``.
 
     Raises:
-        HTTPException: If authentication fails
+        HTTPException: the uniform 401 when every applicable source refuses.
     """
-    local_user = get_user_by_email_or_ldap_uid(db, username)
-
-    # Determine if user can use local (password) authentication
-    can_use_local_auth = local_user and (
-        local_user.auth_type == AUTH_TYPE_LOCAL
-        or getattr(local_user, "allow_local_fallback", False)
+    account = get_user_by_email_or_ldap_uid(db, username)
+    local_first = (
+        account is not None
+        and (account.auth_type == AUTH_TYPE_LOCAL or account.allow_local_fallback)
+        and _local_auth_permitted(db, account)
     )
 
-    # Deployment-level identity-source policy. There was NO such check: /token
-    # always accepted a local password, so an LDAP- or OIDC-owned deployment could
-    # not actually turn local authentication off — the intended auth method was
-    # advisory only. LDAP is unaffected because it authenticates below, through
-    # the same form.
-    #
-    # An active super_admin is always exempt. That is the documented break-glass
-    # account (docs/AUTH_DEPLOYMENT_GUIDE.md): auth configuration is super_admin
-    # -gated, so without the exemption a deployment that disabled local auth while
-    # its IdP was misconfigured would have no way back in.
-    if can_use_local_auth and not _local_auth_permitted(db, local_user):
-        logger.info(
-            "Local password authentication is disabled for %s; deferring to the "
-            "configured identity provider",
-            mask_identifier(username),
-        )
-        can_use_local_auth = False
+    if local_first:
+        local_result = _authenticate_local_user(db, username, password)
+        if local_result:
+            return local_result[0], local_result[1], "local"
+        logger.info("Local password check missed for %s; trying the directory", username)
+        user_uuid, user_data = _authenticate_ldap_user(db, username, password)
+        return user_uuid, user_data, "ldap"
 
-    # If user can use local auth, try it first
-    if can_use_local_auth:
-        result = _authenticate_local_user(db, username, password)
-        if result:
-            return result[0], result[1], AUTH_TYPE_LOCAL
-        # Local auth failed, try LDAP as fallback
-        logger.info("Local password rejected for %s; asking the directory", username)
-        uuid_str, data = _authenticate_ldap_user(db, username, password)
-        return uuid_str, data, "ldap"
-
-    # No usable local password: the directory decides.
     try:
-        uuid_str, data = _authenticate_ldap_user(db, username, password)
-        return uuid_str, data, "ldap"
+        user_uuid, user_data = _authenticate_ldap_user(db, username, password)
+        return user_uuid, user_data, "ldap"
     except (HTTPException, DomainError):
-        # LDAP failed, try local auth as fallback if user exists
-        if not local_user:
+        if account is None:
             raise
-
-        logger.info("Directory refused %s; trying the stored local password", username)
-        result = _authenticate_local_user(db, str(local_user.email), password)
-        if result:
-            return result[0], result[1], AUTH_TYPE_LOCAL
-
-        # Same answer as every other refusal, so the response does not say which source failed.
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from None
+        logger.info("Directory refused %s; trying the stored account's local password", username)
+        fallback = _authenticate_local_user(db, str(account.email), password)
+        if not fallback:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect username or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from None
+        return fallback[0], fallback[1], "local"
 
 
 def _get_user_role(db: Session, user_uuid_str: str, user_data: dict | None = None) -> str:

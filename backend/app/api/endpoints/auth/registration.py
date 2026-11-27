@@ -24,6 +24,7 @@ from app.auth.approval import initial_approval_status
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.password_history import add_password_to_history
+from app.auth.roles import ROLE_USER
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.security import get_password_hash
@@ -136,7 +137,7 @@ def register(
         email=user_in.email,
         full_name=user_in.full_name,
         hashed_password=password_hash,
-        role="user",
+        role=ROLE_USER,
         auth_type=AUTH_TYPE_LOCAL,
         is_active=True,
         is_superuser=False,
@@ -182,9 +183,7 @@ def register(
         },
     )
 
-    logger.info(
-        f"New local user registered: {str(db_user.email)} (auth_type={db_user.auth_type}, role={db_user.role})"
-    )
+    logger.info("Registered local account %s with role %s", db_user.email, db_user.role)
     return db_user
 
 

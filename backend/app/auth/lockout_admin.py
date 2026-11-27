@@ -139,9 +139,8 @@ def erase_identifier(identifier: str) -> int:
         erasure records that as an error instead of reporting the address gone.
     """
     key = _lockout_key(_normalize_identifier(identifier))
-    removed = 0
     store = _get_store()
-    removed += int(store.delete(key) or 0)
+    removed = int(store.delete(key) or 0)
     fallback = lockout_store._in_memory_store
     if fallback is not None and store is not fallback:
         removed += int(fallback.delete(key) or 0)

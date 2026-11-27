@@ -96,6 +96,20 @@ def test_erase_clears_redis_and_the_in_memory_fallback(monkeypatch) -> None:
     assert fallback.get(lockout._lockout_key(ALICE)) is None
 
 
+def test_erase_with_redis_and_no_fallback_store_reports_one(monkeypatch) -> None:
+    redis, _fallback = _redis_with_fallback(monkeypatch)
+    _put(redis, ALICE, None)
+    monkeypatch.setattr(lockout_store, "_in_memory_store", None)
+    assert lockout_admin.erase_identifier(ALICE) == 1
+
+
+def test_erase_does_not_count_an_empty_fallback(monkeypatch) -> None:
+    redis, fallback = _redis_with_fallback(monkeypatch)
+    _put(redis, ALICE, None)
+    assert lockout_admin.erase_identifier(ALICE) == 1
+    assert fallback.get(lockout._lockout_key(ALICE)) is None
+
+
 def test_erase_with_only_a_fallback_copy_removes_it(monkeypatch) -> None:
     redis, fallback = _redis_with_fallback(monkeypatch)
     _put(fallback, ALICE, None)

@@ -1,5 +1,8 @@
 """Outcome audit events are durable in PostgreSQL before ``log`` returns, whatever OpenSearch does.
 
+Every relay pass is scoped to this test's own row (``only=``): the suite may run against a stack
+whose outbox holds other pending events, and those must never be delivered into a throwaway index.
+
 Real PostgreSQL (the spool's own engine, no savepoint harness: the row must be committed and
 visible to another connection) and a real OpenSearch with a throwaway index. Rows the test
 wrote are deleted afterwards.
@@ -57,9 +60,8 @@ def writer(monkeypatch) -> Iterator[AuditLogger]:
     monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
     monkeypatch.setattr("app.auth.audit._audit_index_name", lambda at=None: index)
     monkeypatch.setattr(logger, "_get_drain_client", lambda: client)
-    monkeypatch.setattr(
-        audit_spool, "_drainer", audit_spool.Drainer(lambda: audit_outbox.RelayResult())
-    )
+    quiet = audit_spool.Drainer(lambda: audit_outbox.RelayResult())
+    monkeypatch.setattr(audit_spool, "_drainer", quiet)
     logger.async_recorder = audit_spool.spool_event
     try:
         yield logger
@@ -68,6 +70,7 @@ def writer(monkeypatch) -> Iterator[AuditLogger]:
             conn.execute(
                 text("DELETE FROM audit_outbox WHERE payload->>'username' = :m"), {"m": MARKER}
             )
+        quiet.close()
         client.indices.delete(index=index, ignore=[404], request_timeout=60)
 
 
@@ -82,6 +85,11 @@ def _rows() -> list:
                 {"m": MARKER},
             )
         )
+
+
+def _mine() -> list[str]:
+    """The uuids of this test's own rows: the only rows any relay pass here may touch."""
+    return [r.u for r in _rows()]
 
 
 def _log(writer: AuditLogger) -> None:
@@ -107,7 +115,8 @@ def test_a_down_opensearch_loses_nothing_and_the_relay_indexes_it_once(writer, m
     real_client = writer._get_drain_client()
     monkeypatch.setattr(writer, "_get_drain_client", lambda: Down())
     _log(writer)
-    outcome = audit_outbox.relay(session_factory=audit_spool.spool_session)
+    mine = _mine()
+    outcome = audit_outbox.relay(only=mine, session_factory=audit_spool.spool_session)
     assert outcome.retrying >= 1 and [r.status for r in _rows()] == ["pending"]
 
     monkeypatch.setattr(writer, "_get_drain_client", lambda: real_client)
@@ -116,8 +125,9 @@ def test_a_down_opensearch_loses_nothing_and_the_relay_indexes_it_once(writer, m
             text("UPDATE audit_outbox SET next_attempt_at = now() WHERE payload->>'username' = :m"),
             {"m": MARKER},
         )
-    audit_outbox.relay(session_factory=audit_spool.spool_session)
-    audit_outbox.relay(session_factory=audit_spool.spool_session)
+    audit_outbox.relay(only=mine, session_factory=audit_spool.spool_session)
+    resent = audit_outbox.relay(only=mine, session_factory=audit_spool.spool_session)
+    assert resent.claimed == 0, "a sent row is not claimed again"
 
     (row,) = _rows()
     assert row.status == "sent"

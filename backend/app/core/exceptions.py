@@ -236,7 +236,20 @@ class DirectoryUnavailableError(ServiceUnavailableError):
 
     Distinct so the login can leave the attempt out of the lockout count: nothing is known
     about the credentials, and counting an outage would lock out users who retry through it.
+    The one exception is ``local_password_refused``: a local password WAS checked and
+    refused, so that guess counts toward the account's lockout even though the answer stays
+    the same 503 (a different answer for an existing local account would reveal it).
     """
+
+    def __init__(
+        self,
+        detail: str | dict[str, Any] | list[Any],
+        *,
+        headers: Mapping[str, str] | None = None,
+        local_password_refused: bool = False,
+    ) -> None:
+        super().__init__(detail, headers=headers)
+        self.local_password_refused = local_password_refused
 
 
 _BY_STATUS: dict[int, type[DomainError]] = {

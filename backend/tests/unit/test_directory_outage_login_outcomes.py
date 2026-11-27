@@ -125,50 +125,162 @@ def test_a_fallback_account_with_a_wrong_local_password_and_the_directory_down_i
         _login()
 
 
-def test_a_local_account_with_a_wrong_password_is_401_whatever_the_directory_does(
+def test_a_local_account_with_a_wrong_password_gets_the_same_503_and_is_marked_for_counting(
     monkeypatch, directory
 ):
-    """Its password was checked and refused; the directory was only a second chance, and a
-    503 here would let a local account be guessed at without ever counting an attempt."""
+    """A 401 here next to a 503 for an unknown name is an account-enumeration oracle (OWASP
+    Authentication Cheat Sheet, "Authentication and Error Messages"). The guess is flagged
+    so the login endpoint still counts it toward that account's lockout."""
     _use_account(monkeypatch, _account(AUTH_TYPE_LOCAL), local_ok=False)
 
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(DirectoryUnavailableError) as raised:
         _login()
 
-    assert raised.value.status_code == 401
-    assert not isinstance(raised.value, DirectoryUnavailableError)
+    assert raised.value.local_password_refused is True
+
+
+def _outage_for(monkeypatch, account: Any, *, local_ok: bool = False) -> DirectoryUnavailableError:
+    _use_account(monkeypatch, account, local_ok=local_ok)
+    with pytest.raises(DirectoryUnavailableError) as raised:
+        _login()
+    return raised.value
+
+
+def test_unknown_name_and_local_wrong_password_are_indistinguishable_in_an_outage(
+    monkeypatch, directory
+):
+    unknown = _outage_for(monkeypatch, None)
+    local = _outage_for(monkeypatch, _account(AUTH_TYPE_LOCAL))
+    fallback = _outage_for(monkeypatch, _account(AUTH_TYPE_LDAP, allow_local_fallback=True))
+    directory_only = _outage_for(monkeypatch, _account(AUTH_TYPE_LDAP))
+
+    for other in (local, fallback, directory_only):
+        assert other.status_code == unknown.status_code == 503
+        assert other.detail == unknown.detail
+        assert other.headers == unknown.headers
+        assert str(other) == str(unknown)
+
+
+def test_only_a_local_password_that_was_checked_is_marked_for_counting(monkeypatch, directory):
+    assert _outage_for(monkeypatch, None).local_password_refused is False
+    assert _outage_for(monkeypatch, _account(AUTH_TYPE_LDAP)).local_password_refused is False
+    assert _outage_for(monkeypatch, _account(AUTH_TYPE_LOCAL)).local_password_refused is True
+    fallback = _account(AUTH_TYPE_LDAP, allow_local_fallback=True)
+    assert _outage_for(monkeypatch, fallback).local_password_refused is True
+
+
+def test_a_login_that_ran_no_local_hash_pays_for_the_same_hashes(monkeypatch, directory):
+    """A refused local login hashes twice (raw-SQL path, then the ORM fallback); an unknown
+    name or a directory-only account would answer faster by exactly that, so it burns them."""
+    burned: list[int] = []
+    monkeypatch.setattr(authenticators, "burn_password_verification", lambda: burned.append(1))
+
+    _outage_for(monkeypatch, None)
+    _outage_for(monkeypatch, _account(AUTH_TYPE_LDAP))
+    assert len(burned) == 2 * authenticators._LOCAL_MISS_HASH_COUNT
+
+    burned.clear()
+    _outage_for(monkeypatch, _account(AUTH_TYPE_LOCAL))
+    assert burned == []
+
+
+def test_a_local_account_with_the_correct_password_still_signs_in_during_the_outage(
+    monkeypatch, directory
+):
+    _use_account(monkeypatch, _account(AUTH_TYPE_LOCAL), local_ok=True)
+
+    assert _login() == (*LOCAL_RESULT, AUTH_TYPE_LOCAL)
+
+
+class _Endpoint:
+    """The login endpoint with ``_perform_authentication`` raising a chosen outage."""
+
+    def __init__(self, monkeypatch, *, local_password_refused: bool, locked: bool = False):
+        self.recorded: list[tuple[Any, ...]] = []
+        self.audited: list[dict[str, Any]] = []
+        outage = DirectoryUnavailableError(
+            SIGN_IN_UNAVAILABLE_DETAIL,
+            headers=retry_after_headers(),
+            local_password_refused=local_password_refused,
+        )
+
+        def _unavailable(db: Any, username: str, password: str) -> Any:
+            raise outage
+
+        def _record(identifier: str, success: bool, exempt_from_lockout: bool = False) -> Any:
+            self.recorded.append((identifier, success, exempt_from_lockout))
+            return locked, None
+
+        account = SimpleNamespace(
+            email="alice@test.example", allow_local_fallback=False, role="user"
+        )
+        monkeypatch.setattr(login_module, "_perform_authentication", _unavailable)
+        monkeypatch.setattr(login_module, "check_and_record_attempt", _record)
+        monkeypatch.setattr(
+            login_module,
+            "get_auth_settings",
+            lambda db: SimpleNamespace(account_lockout_threshold=3),
+        )
+        monkeypatch.setattr(login_module, "_resolve_lockout_account", lambda *a: account)
+        monkeypatch.setattr(
+            login_module, "get_lockout_info", lambda identifier: {"failed_attempts": 1}
+        )
+        monkeypatch.setattr(
+            login_module.audit_logger, "log_login_failure", lambda **kw: self.audited.append(kw)
+        )
+        monkeypatch.setattr(login_module.audit_logger, "log_account_lockout", lambda **kw: None)
+
+    def call(self) -> DirectoryUnavailableError:
+        request = Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/auth/token",
+                "headers": [],
+                "client": ("203.0.113.9", 4321),
+            }
+        )
+        endpoint = inspect.unwrap(login_module.login_for_access_token)
+        form = SimpleNamespace(username="alice", password="pw")
+        with pytest.raises(DirectoryUnavailableError) as raised:
+            endpoint(request, None, form, DB)
+        return raised.value
 
 
 def test_the_login_endpoint_audits_the_outage_and_records_no_attempt(monkeypatch):
-    recorded: list[Any] = []
-    audited: list[dict[str, Any]] = []
+    endpoint = _Endpoint(monkeypatch, local_password_refused=False)
 
-    def _unavailable(db: Any, username: str, password: str) -> Any:
-        raise DirectoryUnavailableError(SIGN_IN_UNAVAILABLE_DETAIL, headers=retry_after_headers())
+    raised = endpoint.call()
 
-    monkeypatch.setattr(login_module, "_perform_authentication", _unavailable)
-    monkeypatch.setattr(
-        login_module, "check_and_record_attempt", lambda *a, **k: recorded.append(a)
+    assert raised.status_code == 503
+    assert endpoint.recorded == []
+    assert [a["error_code"] for a in endpoint.audited] == ["DIRECTORY_UNAVAILABLE"]
+    assert endpoint.audited[0]["auth_method"] == AUTH_TYPE_LDAP
+
+
+def test_a_refused_local_password_counts_toward_lockout_and_answers_the_same_503(monkeypatch):
+    uncounted = _Endpoint(monkeypatch, local_password_refused=False).call()
+    endpoint = _Endpoint(monkeypatch, local_password_refused=True)
+
+    counted = endpoint.call()
+
+    assert endpoint.recorded == [("alice@test.example", False, False)]
+    assert (counted.status_code, counted.detail, counted.headers) == (
+        uncounted.status_code,
+        uncounted.detail,
+        uncounted.headers,
     )
-    monkeypatch.setattr(
-        login_module.audit_logger, "log_login_failure", lambda **kw: audited.append(kw)
-    )
-    request = Request(
-        {
-            "type": "http",
-            "method": "POST",
-            "path": "/api/auth/token",
-            "headers": [],
-            "client": ("203.0.113.9", 4321),
-        }
-    )
-    endpoint = inspect.unwrap(login_module.login_for_access_token)
-    form = SimpleNamespace(username="alice", password="pw")
+    assert [a["error_code"] for a in endpoint.audited] == [
+        "DIRECTORY_UNAVAILABLE",
+        "INVALID_CREDENTIALS",
+    ]
 
-    with pytest.raises(DirectoryUnavailableError) as raised:
-        endpoint(request, None, form, DB)
 
-    assert raised.value.status_code == 503
-    assert recorded == []
-    assert [a["error_code"] for a in audited] == ["DIRECTORY_UNAVAILABLE"]
-    assert audited[0]["auth_method"] == AUTH_TYPE_LDAP
+def test_an_already_locked_local_account_still_answers_503_not_401(monkeypatch):
+    """A 401 for a locked account only, next to a 503 for everything else, would reveal it."""
+    endpoint = _Endpoint(monkeypatch, local_password_refused=True, locked=True)
+
+    raised = endpoint.call()
+
+    assert raised.status_code == 503
+    assert endpoint.recorded == [("alice@test.example", False, False)]

@@ -26,6 +26,7 @@ from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.exceptions import DirectoryUnavailableError
 from app.core.exceptions import DomainError
 from app.core.security import authenticate_user
+from app.core.security import burn_password_verification
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.services.user_lookup import get_user_by_email_or_ldap_uid
@@ -275,6 +276,44 @@ def _local_auth_permitted(db: Session, user: User | None) -> bool:
     return bool(auth_settings.local_enabled)
 
 
+#: Password hashes a refused local login costs: the raw-SQL check, then the ORM fallback
+#: (``_authenticate_local_user`` runs both when the first answers "no").
+_LOCAL_MISS_HASH_COUNT = 2
+
+
+def _directory_outage(
+    account: User | None, *, local_checked: bool, cause: DirectoryUnavailableError
+) -> DirectoryUnavailableError:
+    """The one answer to a login the directory could not settle.
+
+    The answer must not depend on whether a local account exists (OWASP Authentication
+    Cheat Sheet, "Authentication and Error Messages"; ASVS V2.2): a 401 for a local account
+    next to a 503 for an unknown name would let a caller enumerate accounts during an
+    outage. So every unsettled login is the same 503. What differs stays server-side:
+    ``local_password_refused`` makes the login endpoint count the guess toward that
+    account's lockout (an outage must not open a free guessing window), and a login that
+    ran no local hash pays for one anyway so the response time is comparable.
+
+    Args:
+        account: The stored account the name resolved to, or ``None``.
+        local_checked: A local password check ran and refused. It only hashes (and only
+            counts) for an account that can hold a local password.
+        cause: The outage as the directory layer raised it.
+    """
+    holds_local_password = account is not None and (
+        account.auth_type == AUTH_TYPE_LOCAL or bool(account.allow_local_fallback)
+    )
+    if local_checked and holds_local_password:
+        return DirectoryUnavailableError(
+            SIGN_IN_UNAVAILABLE_DETAIL,
+            headers=retry_after_headers(),
+            local_password_refused=True,
+        )
+    for _ in range(_LOCAL_MISS_HASH_COUNT):
+        burn_password_verification()
+    return cause
+
+
 def _authenticate_production_user(
     db: Session, username: str, password: str
 ) -> tuple[str, dict, str]:
@@ -290,8 +329,8 @@ def _authenticate_production_user(
     Raises:
         HTTPException: the uniform 401 when every applicable source refuses.
         DirectoryUnavailableError: the directory could not answer and no local password
-            settled the login. A purely local account never sees it: its password was
-            checked and refused, and the directory was only a second chance.
+            settled the login. Unknown names, directory accounts and local accounts all get
+            this same error (see ``_directory_outage``).
     """
     account = get_user_by_email_or_ldap_uid(db, username)
     local_first = (
@@ -307,10 +346,8 @@ def _authenticate_production_user(
         logger.info("Local password check missed for %s; trying the directory", username)
         try:
             user_uuid, user_data = _authenticate_ldap_user(db, username, password)
-        except DirectoryUnavailableError:
-            if account.auth_type == AUTH_TYPE_LOCAL:
-                raise _credentials_refused() from None
-            raise
+        except DirectoryUnavailableError as outage:
+            raise _directory_outage(account, local_checked=True, cause=outage) from None
         return user_uuid, user_data, AUTH_TYPE_LDAP
 
     try:
@@ -318,12 +355,14 @@ def _authenticate_production_user(
         return user_uuid, user_data, AUTH_TYPE_LDAP
     except (HTTPException, DomainError) as refusal:
         if account is None:
+            if isinstance(refusal, DirectoryUnavailableError):
+                raise _directory_outage(None, local_checked=False, cause=refusal) from None
             raise
         logger.info("Directory refused %s; trying the stored account's local password", username)
         fallback = _authenticate_local_user(db, str(account.email), password)
         if not fallback:
             if isinstance(refusal, DirectoryUnavailableError):
-                raise
+                raise _directory_outage(account, local_checked=True, cause=refusal) from None
             raise _credentials_refused() from None
         return fallback[0], fallback[1], AUTH_TYPE_LOCAL
 

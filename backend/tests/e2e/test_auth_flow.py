@@ -95,9 +95,10 @@ class TestLoginFlow:
         trips the progressive per-account lockout (threshold 5) and poisons every later
         test in the suite. Not a nonexistent account either: with a directory configured
         but unable to answer, an unknown name is correctly a 503 ("sign-in unavailable"),
-        because the directory might hold it. A local account's refused password is a
-        credential outcome whatever the directory's state, so this test does not depend
-        on the deployment's saved LDAP settings.
+        because the directory might hold it. A local account's refused password gets the
+        same 503 in that state (anything else would reveal the account exists), so the
+        assertion below accepts either uniform message and does not depend on the
+        deployment's saved LDAP settings.
         """
         login_page.fill("#email", second_user["email"])
         login_page.fill("#password", "wrongpassword")
@@ -114,8 +115,12 @@ class TestLoginFlow:
         # test ERRORED under parallel load instead of failing, non-deterministically.
         # Its final `or login_page.url.endswith("/login")` could not fail either:
         # a rejected login stays on /login by definition.
+        # With a directory configured but unable to answer, a refused local password answers
+        # the same 503 as an unknown name (a 401 would reveal the account exists), so the
+        # page shows one of the two uniform messages, never a cause.
         expect(login_page.get_by_role("alert")).to_contain_text(
-            "Incorrect username or password", timeout=15000
+            re.compile("Incorrect username or password|Sign-in is temporarily unavailable"),
+            timeout=15000,
         )
         assert login_page.url.endswith("/login"), "a rejected login must not navigate away"
 

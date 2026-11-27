@@ -103,3 +103,36 @@ def test_an_unexpected_directory_error_is_a_503_without_the_cause(client, monkey
     assert response.json() == UNAVAILABLE
     assert "secret internal detail" not in response.text
     assert attempts == []
+
+
+def test_a_local_accounts_wrong_password_in_an_outage_is_the_same_503_and_counts(
+    client, monkeypatch, ldap_login, normal_user
+):
+    """A 401 here next to the 503 for an unknown name told a caller the account exists."""
+    _directory, attempts = ldap_login
+    monkeypatch.setattr(LdapConfig, "from_db", classmethod(lambda cls, db: _broken_cfg()))
+
+    unknown = _post(client, f"nobody_{uuid_pkg.uuid4().hex[:8]}")
+    attempts.clear()
+    local = _post(client, str(normal_user.email))
+
+    assert local.status_code == unknown.status_code == 503
+    assert local.json() == unknown.json() == UNAVAILABLE
+    assert local.headers["retry-after"] == unknown.headers["retry-after"]
+    assert attempts == [(str(normal_user.email), False)]
+
+
+def test_a_local_accounts_correct_password_still_signs_in_during_the_outage(
+    client, monkeypatch, ldap_login, normal_user
+):
+    _directory, attempts = ldap_login
+    monkeypatch.setattr(LdapConfig, "from_db", classmethod(lambda cls, db: _broken_cfg()))
+
+    response = client.post(
+        "/api/auth/token",
+        data={"username": str(normal_user.email), "password": "password123"},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+    assert response.status_code == 200
+    assert attempts == [(str(normal_user.email), True)]

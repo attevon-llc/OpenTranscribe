@@ -198,6 +198,39 @@ def _refuse_unresolved_attempt(
     )
 
 
+def _count_local_miss_during_outage(
+    db: Session, username: str, client_ip: str, user_agent: str
+) -> None:
+    """Count a refused local password toward its account's lockout during a directory outage.
+
+    The response is a 503 either way (see ``authenticators._directory_outage``), so the
+    count is the only place the guess shows: without it an outage is a free guessing
+    window against every local account. An account already locked answers the same 503.
+    The lockout exemption of a break-glass super admin applies as on any other failure.
+
+    A failure here is logged and swallowed: the caller answers 503 whatever happens, and
+    a store that cannot answer cannot sign anyone in either.
+    """
+    try:
+        auth_settings = get_auth_settings(db)
+        try:
+            account = _resolve_lockout_account(db, username, "")
+        except AccountLookupError:
+            account = None
+        _handle_lockout_check(
+            username,
+            canonical_identifier(username, str(account.email) if account is not None else None),
+            False,
+            client_ip,
+            user_agent,
+            auth_settings,
+            exempt_from_lockout=_is_exempt_from_lockout(account),
+            auth_method=AUTH_TYPE_LOCAL,
+        )
+    except Exception:
+        logger.warning("Could not count a refused local password during an outage", exc_info=True)
+
+
 def _is_exempt_from_lockout(user: User | None) -> bool:
     """Whether this login attempt targets a lockout-exempt account.
 
@@ -579,9 +612,11 @@ def login_for_access_token(
             auth_method=actual_auth_method,
         )
 
-    except DirectoryUnavailableError:
+    except DirectoryUnavailableError as outage:
         # The directory could not answer, so nothing is known about the credentials: no
         # lockout attempt is recorded (the user retries through the outage), only the audit.
+        # The exception is a local password that was checked and refused: that guess is
+        # counted, and the answer stays this same 503 whether or not it was.
         client_ip, user_agent = _get_client_info(request)
         audit_logger.log_login_failure(
             username=username,
@@ -590,6 +625,8 @@ def login_for_access_token(
             error_code="DIRECTORY_UNAVAILABLE",
             auth_method=AUTH_TYPE_LDAP,
         )
+        if outage.local_password_refused:
+            _count_local_miss_during_outage(db, username, client_ip, user_agent)
         raise
     except (HTTPException, DomainError):
         raise

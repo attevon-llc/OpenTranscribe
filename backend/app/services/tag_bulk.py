@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.constants import TAG_SOURCE_MANUAL
 from app.core.exceptions import AccessDeniedError
+from app.db.savepoint import isolated
 from app.models.media import MediaFile
 from app.models.sharing import TagShare
 from app.models.tag import FileTag
@@ -194,9 +195,13 @@ def apply_tag_to_file(
 
     name = tag.name
     try:
-        with db.begin_nested():
-            result = _change(db, file_id, tag, name, add)
+
+        def change() -> BulkTagResult:
+            outcome = _change(db, file_id, tag, name, add)
             db.flush()
+            return outcome
+
+        result = isolated(db, change)
     except Exception as exc:
         logger.exception("Tag change failed for file %s", file_id)
         return _failed(f"Tag change failed ({type(exc).__name__})", MUTATION_ERROR)

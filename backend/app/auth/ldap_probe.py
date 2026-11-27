@@ -35,6 +35,9 @@ DIRECTORY_PRESENT = "present"
 DIRECTORY_ABSENT = "absent"
 DIRECTORY_DISABLED = "disabled"
 DIRECTORY_NOT_ENTITLED = "not_entitled"
+#: The directory is reachable but answered an error while checking this account's groups.
+#: Like a failure to ask, it is never grounds to act on the account.
+DIRECTORY_UNDETERMINED = "undetermined"
 
 #: ACCOUNTDISABLE in Active Directory's ``userAccountControl`` bit field.
 AD_UF_ACCOUNT_DISABLE = 0x0002
@@ -103,8 +106,14 @@ def probe_ldap_user(cfg: LdapConfig, bind_conn: Any, ldap_uid: str, email: str =
         ldap_uid: The stored directory username.
         email: The stored email, used as the lookup when set.
 
+    Returns:
+        The verdict. ``DIRECTORY_UNDETERMINED`` when the server answered an error result
+        while the groups were checked (for example a nested group search it refused): the
+        caller must leave the account as it is.
+
     Raises:
-        LdapDirectoryUnavailableError: the search or the group check failed.
+        LdapDirectoryUnavailableError: the search or the group check could not be sent or
+            answered at all.
     """
     try:
         entry = _search_ldap_user(
@@ -124,16 +133,18 @@ def probe_ldap_user(cfg: LdapConfig, bind_conn: Any, ldap_uid: str, email: str =
     groups = _get_user_groups(cfg, entry)
     try:
         entitled = _check_group_access(cfg, bind_conn, entry.entry_dn, groups, ldap_uid)
+        if not entitled:
+            return LdapProbe(DIRECTORY_NOT_ENTITLED)
+        is_admin = _is_ldap_admin(
+            cfg,
+            _directory_username(cfg, entry, ldap_uid),
+            groups,
+            bind_conn=bind_conn,
+            user_dn=entry.entry_dn,
+        )
+    except LdapDirectoryUnavailableError as exc:
+        logger.error("LDAP group check for %s gave no verdict: %s", ldap_uid, exc)
+        return LdapProbe(DIRECTORY_UNDETERMINED)
     except LDAPException as exc:
         raise _unavailable("group check failed", exc) from exc
-    if not entitled:
-        return LdapProbe(DIRECTORY_NOT_ENTITLED)
-
-    is_admin = _is_ldap_admin(
-        cfg,
-        _directory_username(cfg, entry, ldap_uid),
-        groups,
-        bind_conn=bind_conn,
-        user_dn=entry.entry_dn,
-    )
     return LdapProbe(DIRECTORY_PRESENT, tuple(groups), is_admin)

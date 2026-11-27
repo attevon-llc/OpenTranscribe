@@ -73,6 +73,9 @@ class FakeDirectory:
     bind_errors: dict[str, Exception] = field(default_factory=dict)
     start_tls_result: bool = True
     server_error: Exception | None = None
+    #: ``(search_base, search_filter)`` -> the result description the server answers with, as
+    #: ``conn.result["description"]`` (ldap3 does not raise for these by default).
+    search_errors: dict[tuple[str, str], str] = field(default_factory=dict)
     rejected_attribute: str | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
     #: Keyword options each ``Connection`` was built with, beyond user/password/auto_bind.
@@ -122,6 +125,7 @@ class _Connection:
         #: Like ldap3's ``Connection.closed``: what ``unbind`` leaves true, whether or not a bind happened.
         self.closed = False
         self.entries: list[Any] = []
+        self.result: dict[str, Any] = {"result": 0, "description": "success"}
         directory.connections.append(self)
         directory.calls.append(("connection", user, auto_bind))
         directory.connection_options.append(options)
@@ -152,6 +156,8 @@ class _Connection:
         if isinstance(answer, Exception):
             raise answer
         self.entries = list(answer)
+        description = self._dir.search_errors.get((search_base, search_filter), "success")
+        self.result = {"result": 0 if description == "success" else 1, "description": description}
         return bool(self.entries)
 
     def unbind(self) -> None:

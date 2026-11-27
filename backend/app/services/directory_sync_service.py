@@ -57,6 +57,7 @@ from app.auth.ldap_probe import DIRECTORY_ABSENT
 from app.auth.ldap_probe import DIRECTORY_DISABLED
 from app.auth.ldap_probe import DIRECTORY_NOT_ENTITLED
 from app.auth.ldap_probe import DIRECTORY_PRESENT
+from app.auth.ldap_probe import DIRECTORY_UNDETERMINED
 from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import ldap_directory_session
@@ -314,7 +315,9 @@ def sweep_ldap(db: Session, cfg: SweepConfig) -> dict[str, Any]:
 
     Never raises for a directory problem: an unreachable directory produces
     ``status="directory_unavailable"`` with zero changes, because "I could not ask"
-    is not evidence that anyone was offboarded.
+    is not evidence that anyone was offboarded. An account whose group check the
+    directory answered with an error is left unchanged and the run is reported as
+    ``status="degraded"``.
 
     Args:
         db: Session owning the transaction.
@@ -330,6 +333,7 @@ def sweep_ldap(db: Session, cfg: SweepConfig) -> dict[str, Any]:
     reconciliations: list[dict[str, Any]] = []
     checked = 0
     disabled = 0
+    undetermined = 0
     capped = False
     status = "ok"
     error: str | None = None
@@ -339,7 +343,16 @@ def sweep_ldap(db: Session, cfg: SweepConfig) -> dict[str, Any]:
             checked += 1
             reason = ACTIONABLE_STATUSES.get(probe.status)
             if reason is None:
-                if probe.status == DIRECTORY_PRESENT:
+                if probe.status == DIRECTORY_UNDETERMINED:
+                    # The directory could not say whether this account is still entitled.
+                    # Neither "gone" nor "fine": leave it as it is and flag the run.
+                    undetermined += 1
+                    logger.warning(
+                        "Directory sync could not determine the group entitlement of %s; "
+                        "left unchanged",
+                        user.email,
+                    )
+                elif probe.status == DIRECTORY_PRESENT:
                     reconciled = _reconcile(db, user, probe, dry_run=cfg.dry_run)
                     if reconciled is not None:
                         reconciliations.append(reconciled)
@@ -382,6 +395,10 @@ def sweep_ldap(db: Session, cfg: SweepConfig) -> dict[str, Any]:
         status = "directory_unavailable"
         error = str(e)
         logger.error("Directory sync aborted — directory could not be consulted: %s", e)
+
+    if undetermined and status == "ok":
+        status = "degraded"
+        error = f"{undetermined} account(s) could not be checked and were left unchanged"
 
     return {
         "status": status,

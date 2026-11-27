@@ -258,6 +258,7 @@ def _ldap_claims_for(db: Session, username: str) -> tuple[list[str], bool]:
     """Ask the directory for one user's groups, reusing the auth bind and search."""
     from app.auth.ldap_auth import LdapConfig
     from app.auth.ldap_probe import DIRECTORY_ABSENT
+    from app.auth.ldap_probe import DIRECTORY_UNDETERMINED
     from app.auth.ldap_probe import LdapDirectoryUnavailableError
     from app.auth.ldap_probe import ldap_directory_session
     from app.auth.ldap_probe import probe_ldap_user
@@ -273,6 +274,11 @@ def _ldap_claims_for(db: Session, username: str) -> tuple[list[str], bool]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Directory could not be consulted: {exc}",
         ) from exc
+    if probe.status == DIRECTORY_UNDETERMINED:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Directory could not be consulted: the group check gave no answer",
+        )
     if probe.status == DIRECTORY_ABSENT:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found in the directory"

@@ -42,7 +42,7 @@ class DirectorySyncResultModel(BaseModel):
     (per-account detail lists) that this summary panel doesn't render.
     """
 
-    status: str | None = None  # ok | directory_unavailable
+    status: str | None = None  # ok | degraded | directory_unavailable
     error: str | None = None
     dry_run: bool | None = None
     candidates: int | None = None

@@ -218,6 +218,10 @@
                 reconciled: lastResult.reconciled ?? 0,
               })}
             </Badge>
+          {:else if lastResult.status === 'degraded'}
+            <Badge variant="warning" size="md" class="status-badge" title={lastResult.error || null}>
+              {$t('settings.directorySync.lastRunDegraded')}
+            </Badge>
           {:else}
             <Badge variant="error" size="md" class="status-badge" title={lastResult.error || null}>
               {$t('settings.directorySync.lastRunFailed')}

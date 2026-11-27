@@ -36,9 +36,6 @@ cd "$REPO_ROOT" || exit 2
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 REMOTE_CTX="${REMOTE_ARM64_CONTEXT:-remote-arm64}"
-HUB="${DOCKERHUB_USERNAME:-davidamacey}"
-IMG_FULL="${HUB}/opentranscribe-backend:${VERSION}"
-IMG_LITE="${HUB}/opentranscribe-backend-lite:${VERSION}"
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
 : "${VERSION:?85-smoke.sh needs a version}"
 
@@ -65,11 +62,21 @@ probe_ran=0;    probe_unrunnable=()
 cap_checked=0;  cap_mismatch=()
 diar_checked=0; diar_wrong=()
 
+# --- BEGIN smoke-capability-probe ---
 # Run capability checks inside an image (optionally over a remote docker
 # context) and assert torch.version.cuda's emptiness matches this component's
 # declared capability.
 assert_cuda_capability() {
     local label="$1" img="$2" ctx="$3" expect_nonempty="$4"
+
+    # `img` is the `repo@sha256:...` the signature check below verified, never a tag. A repo
+    # whose digest could not be read or did not verify has no entry, and is not executed.
+    if [[ -z "$img" ]]; then
+        echo -e "${RED}FAIL  ${label}: no verified digest to run — this is 'not verified', not 'CPU-only'${NC}" >&2
+        probe_unrunnable+=("$label")
+        fail=1
+        return 1
+    fi
 
     local ctx_args=()
     [[ -n "$ctx" ]] && ctx_args=(--context "$ctx")
@@ -181,12 +188,18 @@ assert_cuda_capability() {
         fail=1
     fi
 }
+# --- END smoke-capability-probe ---
 
 # ── Published signatures ───────────────────────────────────────────────────
-# Verified BEFORE any published image is pulled and run below: a tag that does not verify against
-# the committed public keys must not be executed. Needs only the pinned cosign and
+# Verified BEFORE any published image is pulled and run below: an image that does not verify
+# against the committed public keys must not be executed. Needs only the pinned cosign and
 # security/keys/*.pub, no secret. Same helper `promote` uses for :latest.
+#
+# The tag is resolved to its index digest once; that digest is what is verified and what the
+# probes below pull and run (smoke_verified_ref), so a tag that moves after the check cannot
+# change which image was executed.
 # --- BEGIN verify-published-signatures ---
+declare -A smoke_verified_ref=()
 sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
 sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
 sig_checked=0; sig_bad=(); att_checked=0; att_bad=()
@@ -196,10 +209,17 @@ if ! imgsign_verify_ready; then
     record sbom-attestations-verify not-measured "${IMGSIGN_PROBLEMS[*]}"
     fail=1
 else
-    while IFS=$'\t' read -r _sig_component sig_img; do
+    while IFS=$'\t' read -r sig_component sig_img; do
         [[ -n "$sig_img" ]] || continue
         sig_checked=$((sig_checked + 1))
-        imgsign_verify_ref "${sig_img}:${VERSION}" || sig_bad+=("${sig_img}:${VERSION}")
+        sig_digest="$(imgsign_digest_of "${sig_img}:${VERSION}")"
+        if [[ ! "$sig_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            sig_bad+=("${sig_img}:${VERSION} (registry digest unreadable)")
+        elif imgsign_verify_ref "${sig_img}@${sig_digest}"; then
+            smoke_verified_ref["$sig_component"]="${sig_img}@${sig_digest}"
+        else
+            sig_bad+=("${sig_img}@${sig_digest}")
+        fi
     done <<< "$sig_repos_tsv"
     while IFS=$'\t' read -r _att_component att_ref; do
         [[ -n "$att_ref" ]] || continue
@@ -228,15 +248,15 @@ fi
 # --- END verify-published-signatures ---
 
 echo -e "${BLUE}amd64: full/CUDA image capability${NC}" >&2
-assert_cuda_capability "full-amd64" "$IMG_FULL" "" "true"
+assert_cuda_capability "full-amd64" "${smoke_verified_ref[backend]:-}" "" "true"
 
 echo -e "${BLUE}amd64: lite/CPU image capability${NC}" >&2
-assert_cuda_capability "lite-amd64" "$IMG_LITE" "" "false"
+assert_cuda_capability "lite-amd64" "${smoke_verified_ref[lite]:-}" "" "false"
 
 if docker context inspect "$REMOTE_CTX" >/dev/null 2>&1; then
     echo -e "${BLUE}arm64: lite/CPU image capability (over ${REMOTE_CTX})${NC}" >&2
     arm_rc=0
-    assert_cuda_capability "lite-arm64" "$IMG_LITE" "$REMOTE_CTX" "false" || arm_rc=$?
+    assert_cuda_capability "lite-arm64" "${smoke_verified_ref[lite]:-}" "$REMOTE_CTX" "false" || arm_rc=$?
     if (( arm_rc == 0 )); then
         record lite-arm64-checked pass "probed over ${REMOTE_CTX}"
     else
@@ -253,7 +273,7 @@ else
     echo -e "${YELLOW}SKIP  no '${REMOTE_CTX}' docker context — lite arm64 unverified${NC}" >&2
 fi
 # full/CUDA has no arm64 leg for v0.5.0 (see backend/Dockerfile.prod) — nothing
-# to check there yet; do NOT probe IMG_FULL over $REMOTE_CTX.
+# to check there yet; do NOT probe the full image over $REMOTE_CTX.
 
 # ── amd64: the documented one-liner, against Docker Hub ────────────────────
 # Filter by compose project label, not a name prefix -- see 10-preflight.sh's

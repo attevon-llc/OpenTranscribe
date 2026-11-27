@@ -1782,6 +1782,7 @@
   "settings.directorySync.lastRunNever": "Jamais",
   "settings.directorySync.lastRunOk": "Désactivés : {{disabled}}, réconciliés : {{reconciled}}",
   "settings.directorySync.lastRunFailed": "Échoué",
+  "settings.directorySync.lastRunDegraded": "Partiel — certains comptes n'ont pas pu être vérifiés",
   "settings.directorySync.cappedWarning": "Plafond par passage atteint — certains comptes ont été laissés pour le prochain passage",
   "settings.directorySync.nextDueSection": "Prochain passage",
   "settings.directorySync.due": "Dû maintenant",

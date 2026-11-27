@@ -15,7 +15,6 @@ that guard, so a database overload still propagates and the login layer answers 
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import re
 from dataclasses import dataclass
@@ -142,14 +141,37 @@ class LdapConfig:
         """
         stored = auth_settings_module.get_auth_settings(db)
         env = cls.from_env()
-        values: dict[str, Any] = {}
-        for field in dataclasses.fields(cls):
-            raw = stored.get(f"ldap_{field.name}")
-            values[field.name] = _coerce_setting(field.name, raw, getattr(env, field.name))
-        values["user_search_filter"] = resolve_ldap_search_filter(
-            values["user_search_filter"], values["username_attr"]
+
+        def read(key: str) -> Any:
+            name = key.removeprefix("ldap_")
+            return _coerce_setting(name, stored.get(key), getattr(env, name))
+
+        username_attr = read("ldap_username_attr")
+        return cls(
+            enabled=read("ldap_enabled"),
+            server=read("ldap_server"),
+            port=read("ldap_port"),
+            use_ssl=read("ldap_use_ssl"),
+            use_tls=read("ldap_use_tls"),
+            ca_cert_file=read("ldap_ca_cert_file"),
+            tls_server_name=read("ldap_tls_server_name"),
+            tls_skip_verify=read("ldap_tls_skip_verify"),
+            bind_dn=read("ldap_bind_dn"),
+            bind_password=read("ldap_bind_password"),
+            search_base=read("ldap_search_base"),
+            username_attr=username_attr,
+            email_attr=read("ldap_email_attr"),
+            name_attr=read("ldap_name_attr"),
+            group_attr=read("ldap_group_attr"),
+            user_search_filter=resolve_ldap_search_filter(
+                read("ldap_user_search_filter"), username_attr
+            ),
+            admin_users=read("ldap_admin_users"),
+            admin_groups=read("ldap_admin_groups"),
+            user_groups=read("ldap_user_groups"),
+            recursive_groups=read("ldap_recursive_groups"),
+            timeout=read("ldap_timeout"),
         )
-        return cls(**values)
 
 
 def _coerce_setting(name: str, raw: Any, env_value: Any) -> Any:

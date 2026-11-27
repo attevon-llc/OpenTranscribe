@@ -20,6 +20,8 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import ParseResult
 from urllib.parse import parse_qs
+from urllib.parse import quote
+from urllib.parse import unquote
 from urllib.parse import urljoin
 from urllib.parse import urlparse
 
@@ -55,13 +57,13 @@ def _path_segments(parsed: ParseResult) -> list[str]:
 
 
 def _media_token(parsed: ParseResult) -> str | None:
-    """The friendly token: the ``m`` query value, else the fourth ``/api/v1/media/<token>`` segment."""
+    """The decoded friendly token: the ``m`` query value, else the fourth ``/api/v1/media/<token>`` segment."""
     values = parse_qs(parsed.query).get("m")
     if values:
         return values[0]
     segments = _path_segments(parsed)
     if segments[:3] == _API_PREFIX and len(segments) > 3:
-        return segments[3]
+        return unquote(segments[3])
     return None
 
 
@@ -176,7 +178,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
                 raise UpstreamServiceError("MediaCMS login did not return an auth token")
 
             info_target = _pin_media_url(
-                f"{base_url}/api/v1/media/{token}", purpose="MediaCMS media info"
+                f"{base_url}/api/v1/media/{quote(token, safe='')}", purpose="MediaCMS media info"
             )
             with pinned_requests_session(info_target) as session:
                 info = session.get(

@@ -513,6 +513,7 @@
   "settings.directorySync.lastRunNever": "لم يتم أبدًا",
   "settings.directorySync.lastRunOk": "تم تعطيل {{disabled}}، وتمت مطابقة {{reconciled}}",
   "settings.directorySync.lastRunFailed": "فشل",
+  "settings.directorySync.lastRunDegraded": "جزئي — تعذّر فحص بعض الحسابات",
   "settings.directorySync.cappedWarning": "تم بلوغ الحد الأقصى لهذا التشغيل — تُركت بعض الحسابات للتشغيل التالي",
   "settings.directorySync.nextDueSection": "التشغيل التالي",
   "settings.directorySync.due": "مستحق الآن",

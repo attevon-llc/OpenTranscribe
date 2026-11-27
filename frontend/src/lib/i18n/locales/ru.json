@@ -511,6 +511,7 @@
   "settings.directorySync.lastRunNever": "Никогда",
   "settings.directorySync.lastRunOk": "Отключено: {{disabled}}, сверено: {{reconciled}}",
   "settings.directorySync.lastRunFailed": "Сбой",
+  "settings.directorySync.lastRunDegraded": "Частично — не удалось проверить некоторые учётные записи",
   "settings.directorySync.cappedWarning": "Достигнут лимит за запуск — часть учётных записей оставлена на следующий проход",
   "settings.directorySync.nextDueSection": "Следующий запуск",
   "settings.directorySync.due": "Пора запускать",

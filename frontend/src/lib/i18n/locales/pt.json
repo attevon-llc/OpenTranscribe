@@ -481,6 +481,7 @@
   "settings.directorySync.lastRunNever": "Nunca",
   "settings.directorySync.lastRunOk": "Desativadas: {{disabled}}, reconciliadas: {{reconciled}}",
   "settings.directorySync.lastRunFailed": "Falhou",
+  "settings.directorySync.lastRunDegraded": "Parcial — algumas contas não puderam ser verificadas",
   "settings.directorySync.cappedWarning": "Limite por execução atingido — algumas contas foram deixadas para a próxima execução",
   "settings.directorySync.nextDueSection": "Próxima execução",
   "settings.directorySync.due": "Devido agora",

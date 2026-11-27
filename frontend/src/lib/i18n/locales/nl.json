@@ -509,6 +509,7 @@
   "settings.directorySync.lastRunNever": "Nooit",
   "settings.directorySync.lastRunOk": "{{disabled}} uitgeschakeld, {{reconciled}} gereconcilieerd",
   "settings.directorySync.lastRunFailed": "Mislukt",
+  "settings.directorySync.lastRunDegraded": "Gedeeltelijk — sommige accounts konden niet worden gecontroleerd",
   "settings.directorySync.cappedWarning": "Limiet per run bereikt — sommige accounts zijn bewaard voor de volgende run",
   "settings.directorySync.nextDueSection": "Volgende uitvoering",
   "settings.directorySync.due": "Nu verschuldigd",

@@ -509,6 +509,7 @@
   "settings.directorySync.lastRunNever": "Never",
   "settings.directorySync.lastRunOk": "{{disabled}} disabled, {{reconciled}} reconciled",
   "settings.directorySync.lastRunFailed": "Failed",
+  "settings.directorySync.lastRunDegraded": "Partial — some accounts could not be checked",
   "settings.directorySync.cappedWarning": "Per-run cap reached — some accounts were left for the next pass",
   "settings.directorySync.nextDueSection": "Next run",
   "settings.directorySync.due": "Due now",

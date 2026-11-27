@@ -22,12 +22,13 @@ from app.models.user import User
 from app.services import media_download_service as mds
 from app.services import protected_media_providers
 from app.services.media_download_service import MediaDownloadService
+from app.services.protected_media_protocol import ProtectedMediaProvider
 from tests.helpers import stub_public_dns
 
 URL = "https://m.example.com/view?m=vid1"
 
 
-class _Provider(protected_media_providers.ProtectedMediaProvider):
+class _Provider(ProtectedMediaProvider):
     """A protected-media provider that records every call."""
 
     def __init__(self, claims: bool = True, result: Any = None, error: Exception | None = None):
@@ -87,7 +88,7 @@ def no_ytdlp(monkeypatch):
 
 
 def _registry(monkeypatch, providers: list) -> None:
-    monkeypatch.setattr(mds, "PROTECTED_MEDIA_PROVIDERS", providers)
+    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: providers)
 
 
 # ---------------------------------------------------------------- provider selection
@@ -117,13 +118,18 @@ def test_no_claiming_provider_means_none(monkeypatch, providers):
     assert MediaDownloadService()._get_protected_provider(URL) is None
 
 
-def test_the_service_keeps_the_registry_it_imported(monkeypatch):
-    """Current behaviour, see defect D-10: rebinding the registry module's list is not seen."""
-    imported = _Provider()
-    _registry(monkeypatch, [imported])
-    monkeypatch.setattr(protected_media_providers, "PROTECTED_MEDIA_PROVIDERS", [_Provider()])
-
-    assert MediaDownloadService()._get_protected_provider(URL) is imported
+def test_the_service_sees_a_registry_reload(monkeypatch):
+    first, second = _Provider(), _Provider()
+    loads = iter([[first], [second]])
+    monkeypatch.setattr(protected_media_providers, "_load_providers", lambda: next(loads))
+    reload_registry = protected_media_providers.get_protected_media_providers.cache_clear
+    reload_registry()
+    try:
+        assert MediaDownloadService()._get_protected_provider(URL) is first
+        reload_registry()
+        assert MediaDownloadService()._get_protected_provider(URL) is second
+    finally:
+        reload_registry()
 
 
 # ---------------------------------------------------------------- extract / download delegation

@@ -31,6 +31,7 @@ from app.auth.ldap_probe import DIRECTORY_ABSENT
 from app.auth.ldap_probe import DIRECTORY_DISABLED
 from app.auth.ldap_probe import DIRECTORY_NOT_ENTITLED
 from app.auth.ldap_probe import DIRECTORY_PRESENT
+from app.auth.ldap_probe import DIRECTORY_UNDETERMINED
 from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import probe_ldap_user
@@ -217,6 +218,47 @@ class TestDeprovisioning:
 # =============================================================================
 # Fail closed on ambiguity, not on error
 # =============================================================================
+
+
+class TestUndeterminedEntitlement:
+    def test_an_account_the_directory_could_not_check_is_left_active_and_the_run_is_degraded(
+        self, db, monkeypatch, revocations, audit
+    ):
+        """A failed nested-group search must never read as "no longer in the group"."""
+        unknown = FakeUser(1, "unknown@example.com")
+        gone = FakeUser(2, "gone@example.com")
+        wire(
+            monkeypatch,
+            [unknown, gone],
+            {"unknown@example.com": DIRECTORY_UNDETERMINED, "gone@example.com": DIRECTORY_ABSENT},
+        )
+
+        result = svc.sweep_ldap(db, ENFORCE)
+
+        assert unknown.is_active is True
+        assert gone.is_active is False
+        assert result["status"] == "degraded"
+        assert result["disabled"] == 1
+        assert result["checked"] == 2
+        assert "1 account(s)" in result["error"]
+        assert [e["email"] for e in result["actions"]] == ["gone@example.com"]
+        assert revocations == [("gone@example.com", "directory_sync:absent_from_directory")]
+
+    def test_an_undetermined_account_is_not_reconciled(self, db, monkeypatch, revocations, audit):
+        user = FakeUser(1, "u@example.com")
+        wire(monkeypatch, [user], {"u@example.com": DIRECTORY_UNDETERMINED})
+        reconciled: list[str] = []
+        monkeypatch.setattr(svc, "_reconcile", lambda *a, **k: reconciled.append("x"))
+
+        result = svc.sweep_ldap(db, ENFORCE)
+
+        assert reconciled == []
+        assert result["reconciled"] == 0
+
+    def test_a_clean_run_stays_ok(self, db, monkeypatch, revocations, audit):
+        wire(monkeypatch, [FakeUser(1, "u@example.com")], {})
+
+        assert svc.sweep_ldap(db, ENFORCE)["status"] == "ok"
 
 
 class TestDirectoryUnavailable:

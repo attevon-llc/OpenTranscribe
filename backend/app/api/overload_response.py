@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 SERVER_BUSY_CODE = "server_busy"
 SERVER_BUSY_DETAIL = "Server busy, try again shortly"
+SIGN_IN_UNAVAILABLE_DETAIL = "Sign-in is temporarily unavailable. Please try again shortly."
 
 
 def retry_after_headers() -> dict[str, str]:

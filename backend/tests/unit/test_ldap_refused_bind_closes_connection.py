@@ -21,6 +21,7 @@ from ldap3.core.exceptions import LDAPSocketReceiveError
 
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _close_connection
 from app.auth.ldap_directory import _connect_and_bind
 from app.auth.ldap_directory import _get_ldap_server
@@ -59,14 +60,12 @@ def _starttls_refused(d: FakeDirectory) -> None:
     [
         (_ldaps, _wrong_password),
         (_ldaps, _bind_rejected),
-        (_ldaps, _bind_times_out),
         (_starttls, _wrong_password),
         (_starttls, _starttls_refused),
     ],
     ids=[
         "ldaps-wrong-password",
         "ldaps-rejected",
-        "ldaps-timeout",
         "starttls-wrong-password",
         "starttls-refused",
     ],
@@ -79,6 +78,19 @@ def test_a_refused_bind_leaves_the_connection_closed(monkeypatch, cfg: Any, brea
     result = _connect_and_bind(config, _get_ldap_server(config), SERVICE_DN, SERVICE_CREDENTIAL)
 
     assert result is None
+    (conn,) = directory.connections
+    assert conn.closed is True
+    assert directory.unbinds() == [SERVICE_DN]
+
+
+def test_a_bind_that_times_out_is_unavailable_and_still_closes_the_connection(monkeypatch):
+    directory = install(monkeypatch)
+    _bind_times_out(directory)
+    config = _ldaps()
+
+    with pytest.raises(LdapDirectoryUnavailableError):
+        _connect_and_bind(config, _get_ldap_server(config), SERVICE_DN, SERVICE_CREDENTIAL)
+
     (conn,) = directory.connections
     assert conn.closed is True
     assert directory.unbinds() == [SERVICE_DN]

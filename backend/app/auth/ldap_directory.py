@@ -57,6 +57,15 @@ def _escape_ldap_filter(value: str) -> str:
     return str(escape_filter_chars(value))
 
 
+class LdapDirectoryUnavailableError(Exception):
+    """The directory could not be asked, or answered with a server error.
+
+    Says nothing about the account or its password, so a login must not count it as a failed
+    attempt and a directory sweep must not read it as "gone" or "not entitled". The message is
+    opaque; the full cause goes to the server log where it is raised.
+    """
+
+
 # --- TLS -------------------------------------------------------------------------------------
 
 
@@ -160,10 +169,13 @@ def _connect_and_bind(
     """Open a connection to ``server`` and bind as ``user``.
 
     Returns the bound connection (the caller closes it), or ``None`` when the bind was
-    refused: no TLS transport, StartTLS refused, the server did not answer within the
-    timeout, or bad credentials. Empty ``user``/``password`` make an anonymous bind. Any
-    other failure (for example the socket cannot be opened) propagates, after the
-    connection is closed.
+    refused: no TLS transport, StartTLS refused, or bad credentials. Empty
+    ``user``/``password`` make an anonymous bind.
+
+    Raises:
+        LdapDirectoryUnavailableError: the server did not answer within the timeout.
+        LDAPException: any other failure (for example the socket cannot be opened),
+            after the connection is closed.
     """
     problem = transport_problem(cfg, server)
     if problem is not None:
@@ -196,8 +208,9 @@ def _connect_and_bind(
                 )
                 return None
         bound = bool(conn.bind())
-    except LDAPSocketReceiveError:
+    except LDAPSocketReceiveError as exc:
         logger.error("The LDAP server did not answer within %s s; bind refused", cfg.timeout)
+        raise LdapDirectoryUnavailableError("LDAP server did not answer in time") from exc
     except LDAPBindError:
         pass
     finally:
@@ -345,15 +358,39 @@ def _is_member_of_groups(user_groups: list[str], required_groups: list[str]) -> 
     return any(group.strip().lower() in held for group in required_groups)
 
 
+def _require_search_answered(bind_conn: Connection, what: str) -> None:
+    """Raise unless the last search got a verdict the caller may act on.
+
+    ldap3 does not raise for a server-side error unless the connection asks it to
+    (``raise_exceptions``); it leaves the code in ``conn.result``. ``success`` and
+    ``noSuchObject`` are answers, anything else is "could not ask".
+
+    Raises:
+        LdapDirectoryUnavailableError: the server answered with an error result.
+    """
+    description = (getattr(bind_conn, "result", None) or {}).get("description", "success")
+    if description in ("success", "noSuchObject"):
+        return
+    logger.error("LDAP %s failed: the server answered %s", what, description)
+    raise LdapDirectoryUnavailableError(f"LDAP {what} failed")
+
+
 def _search_recursive_group_membership(
     bind_conn: Connection, user_dn: str, group_dns: list[str]
 ) -> bool:
     """Active Directory nested membership: is ``user_dn`` in any of ``group_dns``, transitively.
 
-    Uses the in-chain matching rule against each group entry. A group that does not exist, or
-    a search error, never counts as membership.
+    Uses the in-chain matching rule against each group entry. A group that does not exist
+    counts as no membership. A group the directory cannot answer for does not stop the
+    others from being checked, and a membership found anywhere still wins; but when no group
+    matched and any check failed, the answer is "could not ask", never "not a member".
+
+    Raises:
+        LdapDirectoryUnavailableError: the server answered a search with an error result.
+        LDAPException: the search could not be sent or answered (socket, TLS, timeout).
     """
     escaped_user = _escape_ldap_filter(user_dn)
+    failure: LDAPException | LdapDirectoryUnavailableError | None = None
     for group_dn in group_dns:
         try:
             bind_conn.search(
@@ -362,6 +399,7 @@ def _search_recursive_group_membership(
                 search_scope=BASE,
                 attributes=["distinguishedName"],
             )
+            _require_search_answered(bind_conn, "nested group search")
             if not bind_conn.entries:
                 continue
             bind_conn.search(
@@ -372,11 +410,16 @@ def _search_recursive_group_membership(
                 ),
                 search_scope=BASE,
             )
-            if bind_conn.entries:
-                logger.debug("User %s is a nested member of %s", user_dn, group_dn)
-                return True
-        except LDAPException as exc:
-            logger.debug("Nested group check against %s failed: %s", group_dn, exc)
+            _require_search_answered(bind_conn, "nested group search")
+        except (LDAPException, LdapDirectoryUnavailableError) as exc:
+            logger.warning("Nested group check against %s failed: %s", group_dn, exc)
+            failure = exc
+            continue
+        if bind_conn.entries:
+            logger.debug("User %s is a nested member of %s", user_dn, group_dn)
+            return True
+    if failure is not None:
+        raise failure
     return False
 
 
@@ -386,7 +429,8 @@ def _check_group_access(
     """Whether the user holds a group the deployment requires for sign-in.
 
     No requirement admits everyone with no directory call. A failing nested search
-    propagates (the directory-sync probe relies on that to report "could not ask").
+    propagates (see :func:`_search_recursive_group_membership`), so "could not ask" is never
+    reported as "not a member".
     """
     required = _parse_group_list(cfg.user_groups)
     if not required:

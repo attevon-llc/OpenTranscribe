@@ -177,7 +177,7 @@ def test_a_private_protected_url_is_refused_before_any_provider_is_asked(
             asked.append(url)
             return True
 
-    monkeypatch.setattr(mds, "PROTECTED_MEDIA_PROVIDERS", [_ClaimsEverything()])
+    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: [_ClaimsEverything()])
     before = media_file_count(db_session, normal_user.id)
 
     response = _post(

@@ -28,7 +28,7 @@ import requests
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.services.media_source_resolution import MediaSourceResolver
-from app.services.protected_media_providers import ProtectedMediaProvider
+from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
 from app.utils.url_validation import pinned_requests_session

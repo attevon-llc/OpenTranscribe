@@ -16,6 +16,7 @@ from ldap3.core.exceptions import LDAPException
 
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import _is_ldap_admin
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _check_group_access
 from app.auth.ldap_directory import _search_ldap_user
 from app.auth.ldap_directory import _search_recursive_group_membership
@@ -104,12 +105,38 @@ class TestRecursiveMembership:
 
         assert _search_recursive_group_membership(conn, USER_DN, [NESTED]) is False
 
-    def test_a_directory_error_on_one_group_is_not_membership(self):
+    def test_a_directory_error_on_the_only_group_is_not_an_answer(self):
         d = FakeDirectory()
         d.searches[("CN=Broken,DC=test", "(objectClass=*)")] = LDAPException("unwilling")
         conn = bound_service_connection(d)
 
-        assert _search_recursive_group_membership(conn, USER_DN, ["CN=Broken,DC=test"]) is False
+        with pytest.raises(LDAPException):
+            _search_recursive_group_membership(conn, USER_DN, ["CN=Broken,DC=test"])
+
+    def test_an_error_result_on_a_group_is_not_an_answer(self):
+        d = FakeDirectory()
+        d.search_errors[("CN=Broken,DC=test", "(objectClass=*)")] = "insufficientAccessRights"
+        conn = bound_service_connection(d)
+
+        with pytest.raises(LdapDirectoryUnavailableError):
+            _search_recursive_group_membership(conn, USER_DN, ["CN=Broken,DC=test"])
+
+    def test_a_group_that_does_not_exist_is_a_plain_no(self):
+        d = FakeDirectory()
+        d.search_errors[("CN=Gone,DC=test", "(objectClass=*)")] = "noSuchObject"
+        conn = bound_service_connection(d)
+
+        assert _search_recursive_group_membership(conn, USER_DN, ["CN=Gone,DC=test"]) is False
+
+    def test_an_error_on_one_group_and_no_match_on_the_next_is_not_an_answer(self):
+        d = _directory_with_nested_member()
+        d.searches[("CN=Broken,DC=test", "(objectClass=*)")] = LDAPException("unwilling")
+        conn = bound_service_connection(d)
+
+        with pytest.raises(LDAPException):
+            _search_recursive_group_membership(
+                conn, USER_DN, ["CN=Broken,DC=test", "CN=Other,DC=test"]
+            )
 
     def test_a_directory_error_on_one_group_still_checks_the_next(self):
         d = _directory_with_nested_member()

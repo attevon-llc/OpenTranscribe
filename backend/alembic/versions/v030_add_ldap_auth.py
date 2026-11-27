@@ -1,6 +1,7 @@
 """Add the columns directory (LDAP / Active Directory) sign-in needs on ``user``.
 
-* ``auth_type``: which method authenticates the account; existing rows stay ``local``.
+* ``auth_type``: which method authenticates the account; existing rows stay ``local``
+  (later revisions widen and constrain it).
 * ``ldap_uid``: the directory username (the value of the configured username attribute),
   unique when present, with a lookup index.
 

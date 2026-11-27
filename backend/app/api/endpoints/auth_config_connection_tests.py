@@ -155,6 +155,7 @@ def _test_ldap_connection(
         from app.auth.ldap_auth import LdapConfig
         from app.auth.ldap_auth import _resolve_login_config
         from app.auth.ldap_directory import LdapCaFileError
+        from app.auth.ldap_directory import LdapDirectoryUnavailableError
         from app.auth.ldap_directory import _close_connection
         from app.auth.ldap_directory import _connect_and_bind
         from app.auth.ldap_directory import _get_ldap_server
@@ -266,7 +267,7 @@ def _test_ldap_connection(
     except LdapCaFileError:
         logger.warning("LDAP connection test refused: the CA certificate file is unusable")
         return AuthMethodTestResponse(success=False, message=_LDAP_CA_FILE_UNUSABLE)
-    except LDAPException as e:
+    except (LDAPException, LdapDirectoryUnavailableError) as e:
         logger.warning(f"LDAP connection test failed: {e}")
         return AuthMethodTestResponse(success=False, message=_LDAP_TEST_FAILED)
     except Exception as e:

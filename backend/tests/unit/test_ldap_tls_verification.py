@@ -43,6 +43,7 @@ from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_directory import LdapCaFileError
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _connect_and_bind
 from app.auth.ldap_directory import _get_ldap_server
 from app.auth.ldap_probe import ldap_directory_session
@@ -361,11 +362,12 @@ def test_login_passes_the_server_name_through(monkeypatch):
     assert kwargs["tls"].server_name == "directory.example"
 
 
-def test_login_with_an_unusable_ca_file_is_refused_before_any_connection(monkeypatch, tmp_path):
+def test_login_with_an_unusable_ca_file_is_unavailable_before_any_connection(monkeypatch, tmp_path):
     _env_settings(monkeypatch, LDAP_CA_CERT_FILE=str(tmp_path / "missing.pem"))
     directory = _login_directory(monkeypatch)
 
-    assert ldap_authenticate("alice", "alice-pw") is None
+    with pytest.raises(LdapDirectoryUnavailableError):
+        ldap_authenticate("alice", "alice-pw")
 
     assert directory.connections == []
 

@@ -231,6 +231,14 @@ class ServiceUnavailableError(DomainError):
     status_code = 503
 
 
+class DirectoryUnavailableError(ServiceUnavailableError):
+    """The identity directory could not answer a sign-in (503).
+
+    Distinct so the login can leave the attempt out of the lockout count: nothing is known
+    about the credentials, and counting an outage would lock out users who retry through it.
+    """
+
+
 _BY_STATUS: dict[int, type[DomainError]] = {
     cls.status_code: cls
     for cls in (

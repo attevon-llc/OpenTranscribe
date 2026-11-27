@@ -2,74 +2,28 @@
 
 A provider claims URLs it understands, looks up their metadata and downloads them with the
 credentials the user supplied or stored. Providers live as modules in
-``app.services.protected_media_plugins`` and are discovered once, at import time, by
-:func:`_load_providers`. :func:`get_protected_media_auth_config` aggregates the host names and
-form fields the upload dialog needs; it never returns a credential.
-
-The ``ProtectedMediaProvider`` protocol is defined before the registry is built because the
-plugins import it from here while this module imports the plugins.
+``app.services.protected_media_plugins`` and are discovered on first use by
+:func:`get_protected_media_providers`, which caches the result until the admin reload clears it
+(``get_protected_media_providers.cache_clear()``). Nothing is discovered at import time, so
+importing a plugin before this module cannot leave the registry empty.
+:func:`get_protected_media_auth_config` aggregates the host names and form fields the upload
+dialog needs; it never returns a credential.
 """
 
 from __future__ import annotations
 
+import functools
 import importlib
 import inspect
 import logging
 import pkgutil
-from collections.abc import Callable
 from typing import Any
-from typing import Protocol
+
+from app.services.protected_media_protocol import ProtectedMediaProvider
 
 logger = logging.getLogger(__name__)
 
 _PLUGIN_PACKAGE = "app.services.protected_media_plugins"
-
-
-class ProtectedMediaProvider(Protocol):
-    """A media site that requires authentication to read or download."""
-
-    def can_handle(self, url: str, user_id: int | None = None) -> bool:
-        """Return True when this provider is responsible for ``url``."""
-        ...
-
-    def extract_info(
-        self,
-        url: str,
-        username: str | None = None,
-        password: str | None = None,
-        user_id: int | None = None,
-    ) -> dict[str, Any]:
-        """Look up metadata without downloading.
-
-        Returns:
-            A yt-dlp-like dictionary that always has ``id``, ``title`` and ``extractor``.
-        """
-        ...
-
-    def download(
-        self,
-        url: str,
-        output_path: str,
-        progress_callback: Callable[[int, str], None] | None = None,
-        username: str | None = None,
-        password: str | None = None,
-        user_id: int | None = None,
-    ) -> dict[str, Any]:
-        """Download the media into the ``output_path`` directory.
-
-        Returns:
-            ``{"file_path", "filename", "info"}``.
-        """
-        ...
-
-    def get_public_auth_config(self, user_id: int | None = None) -> dict[str, Any]:
-        """Describe the login form for this provider without exposing any secret.
-
-        Returns:
-            ``{"hosts": [...], "auth_type": str, "fields": [{"name", "label", "type"}, ...]}``,
-            or an empty dictionary when the provider has nothing to offer the user.
-        """
-        ...
 
 
 def _providers_from_module(module: Any) -> list[ProtectedMediaProvider]:
@@ -121,6 +75,19 @@ def _load_providers() -> list[ProtectedMediaProvider]:
     return providers
 
 
+@functools.cache
+def get_protected_media_providers() -> tuple[ProtectedMediaProvider, ...]:
+    """The registered providers, discovered on the first call and cached after that."""
+    return tuple(_load_providers())
+
+
+def __getattr__(name: str) -> Any:
+    """Serve ``PROTECTED_MEDIA_PROVIDERS`` lazily, so reading it never loads plugins at import."""
+    if name == "PROTECTED_MEDIA_PROVIDERS":
+        return get_protected_media_providers()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def get_protected_media_auth_config(user_id: int | None = None) -> list[dict[str, Any]]:
     """Collect the public login-form description of every registered provider.
 
@@ -134,7 +101,7 @@ def get_protected_media_auth_config(user_id: int | None = None) -> list[dict[str
         One description per contributing provider, in registry order.
     """
     configs: list[dict[str, Any]] = []
-    for provider in PROTECTED_MEDIA_PROVIDERS:
+    for provider in get_protected_media_providers():
         try:
             getter = getattr(provider, "get_public_auth_config", None)
             if not callable(getter):
@@ -152,6 +119,3 @@ def get_protected_media_auth_config(user_id: int | None = None) -> list[dict[str
                 exc_info=True,
             )
     return configs
-
-
-PROTECTED_MEDIA_PROVIDERS: list[ProtectedMediaProvider] = _load_providers()

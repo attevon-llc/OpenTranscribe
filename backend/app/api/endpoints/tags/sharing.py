@@ -199,7 +199,7 @@ def revoke_tag_share(
     share = get_share(db, tag_id, share_uuid)
     if share is None or not revoke_share(db, tag_id, share_uuid):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share not found")
-    on_tags_changed(db, None, user_id=current_user.id)
+    on_tags_changed(db, user_id=current_user.id)
 
     tag = get_tag(db, tag_id)
     _audit_tag_share(

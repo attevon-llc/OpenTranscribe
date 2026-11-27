@@ -12,11 +12,13 @@ import dataclasses
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from ldap3.core.exceptions import LDAPSocketReceiveError
 
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import ldap_directory_session
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
 from tests.fixtures.ldap_directory_fake import SERVICE_CREDENTIAL
@@ -79,10 +81,11 @@ class _SilentConnection:
         return True
 
 
-def test_a_directory_that_never_answers_is_refused_with_a_clear_log(monkeypatch, caplog):
+def test_a_directory_that_never_answers_is_unavailable_with_a_clear_log(monkeypatch, caplog):
     monkeypatch.setattr(ldap_directory, "Connection", _SilentConnection)
 
     with caplog.at_level("ERROR", logger="app.auth.ldap_directory"):
-        assert ldap_directory._connect_and_bind(_cfg(), _TLS_SERVER, "cn=a", "pw") is None
+        with pytest.raises(LdapDirectoryUnavailableError):
+            ldap_directory._connect_and_bind(_cfg(), _TLS_SERVER, "cn=a", "pw")
 
     assert "did not answer within 7 s" in caplog.text

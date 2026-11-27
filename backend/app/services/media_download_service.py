@@ -34,8 +34,8 @@ from app.services.media_download_metadata import MediaMetadataMixin
 from app.services.media_download_playlist import PlaylistMixin
 from app.services.media_download_thumbnails import _get_thumbnail_with_fallback
 from app.services.minio_service import upload_file_tuned
-from app.services.protected_media_providers import PROTECTED_MEDIA_PROVIDERS
-from app.services.protected_media_providers import ProtectedMediaProvider
+from app.services.protected_media_protocol import ProtectedMediaProvider
+from app.services.protected_media_providers import get_protected_media_providers
 from app.utils.url_validation import is_safe_url
 
 logger = logging.getLogger(__name__)
@@ -169,7 +169,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         Returns:
             The claiming provider, or None when no provider claims the URL.
         """
-        for candidate in PROTECTED_MEDIA_PROVIDERS:
+        for candidate in get_protected_media_providers():
             try:
                 claimed = candidate.can_handle(url, user_id=user_id)
             except Exception as exc:
@@ -645,7 +645,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             url,
             media_username=media_username,
             media_password=media_password,
-            user_id=user_id,
+            user_id=resolve_user_id,
         )
         video_id = video_info.get("id")
 
@@ -672,7 +672,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                     video_quality=video_quality,
                     audio_only=audio_only,
                     audio_quality=audio_quality,
-                    user_id=user_id,
+                    user_id=resolve_user_id,
                 )
 
             if progress_callback:

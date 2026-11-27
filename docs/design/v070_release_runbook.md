@@ -52,19 +52,35 @@ Each of `tag`, `publish`, `smoke` (stack stopped), `promote` and `finish` is a s
 Never chain them with `run --yes`. A red gate is investigated, never just re-run.
 
 ## Signed release and the merge order
-The installer and `update-full` verify a signed file list (`docs/design/update_signing_plan.md`). The
-installer is served from `master` and installs the newest published release, so `master` must receive the
-verifying installer only after a SIGNED release is the newest one: before that, every new `curl | bash`
-install fails closed (v0.6.1 publishes no signature). Enforced, not just ordered:
-1. Owner, once: `scripts/release/signing-keys.sh generate <dir outside the repo>`, then `add-public`, commit.
-   `verify` fails (`signing-keyring-ready`) while the keyring is empty.
-2. `finish` needs `RELEASE_SIGNING_KEY_FILE` (and its passphrase file); without a usable key it fails
-   closed before `gh release create` (`release-signing-key-configured`).
-3. `finish` then runs `verify-install-paths.sh --ref v0.7.0` against the published assets and records
-   `signed-install-verified` (blocking). Confirm the assets too:
-   `gh release view v0.7.0 --json assets --jq '.assets[].name'` lists `release-artifacts.sums` and `.sig`.
-4. Only then merge the PR. Its `install-paths` check runs the default mode (the real one-liner, no
-   override) and stays red until the signed release is `latest`, so an early merge is visible.
+One cosign key pair signs the container images and the update file list
+(`docs/design/update_signing_plan.md`, `docs/design/container_image_signing_plan.md`, releasing.md,
+"Release signing key"). The installer is served from `master` and installs the newest published
+release, so `master` must receive the verifying installer only after a SIGNED release is the newest one:
+before that, every new `curl | bash` install fails closed (v0.6.1 publishes no signature).
+
+**Owner, once (before `verify` can pass):**
+1. `scripts/install-cosign.sh` installs the pinned, checksum-verified cosign (v3 or later).
+2. `cd ~/secure-dir && cosign generate-key-pair` writes `cosign.key` (encrypted) and `cosign.pub`.
+   The key stays outside every checkout, mode 0600. Store the key and its password in different places.
+3. `scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub`, then `signing-keys.sh check`.
+   Commit `security/keys`, `scripts/lib/release-verify.sh` and `setup-opentranscribe.sh` together.
+   `verify` fails (`signing-keyring-ready`) while the keyring is empty or differs.
+
+**At `publish` and `finish`:** `export COSIGN_KEY=<path to cosign.key>` and
+`read -rs COSIGN_PASSWORD && export COSIGN_PASSWORD`, run the stages, then `unset COSIGN_PASSWORD`.
+- `preflight` and `publish` fail closed before any push without a usable key (`image-signing-ready`).
+  `publish` signs the index digest it checked; `smoke` verifies the signatures; `promote` copies that
+  digest to `:latest` and verifies it. Signatures go to the public Rekor log.
+- `finish` signs `release-artifacts.sums` with the same key before `gh release create`; without a usable
+  key it fails closed (`release-signing-key-configured`).
+- `finish` then runs `verify-install-paths.sh --ref v0.7.0` against the published assets and records
+  `signed-install-verified` (blocking). Confirm the assets too:
+  `gh release view v0.7.0 --json assets --jq '.assets[].name'` lists `release-artifacts.sums` and its signature.
+
+**Merge rule:** the PR `release/v0.7.0` -> `master` is merged ONLY after `finish` succeeded, as a merge
+commit. Its `install-paths` check runs the default mode (the real one-liner, no override) and stays red
+until the signed release is `latest`, so an early merge is visible. Then check
+`git merge-base --is-ancestor v0.7.0 origin/master`.
 
 ## Pull request
 The PR body lists one `Closes #N` per line (a comma list closes only the first issue). Verify issue state

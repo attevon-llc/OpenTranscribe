@@ -681,7 +681,7 @@ How it fits the stages:
   permanent. Sources: the cosign 3 [signing](https://docs.sigstore.dev/cosign/signing/signing_with_containers/)
   and [verifying](https://docs.sigstore.dev/cosign/verifying/verify/) pages, `cosign sign --help`
   for v3.1.6 ("sign a container image and upload to the transparency log: cosign sign --key
-  cosign.key <IMAGE DIGEST>"), and the Rekor `hashedrekord` entry type
+  cosign.key IMAGE-DIGEST"), and the Rekor `hashedrekord` entry type
   ([types](https://github.com/sigstore/rekor/blob/main/types.md): hash, signature, public key).
   `publish` therefore needs network access to rekor.sigstore.dev; signing is its last step and is
   safe to re-run if the log is unreachable.

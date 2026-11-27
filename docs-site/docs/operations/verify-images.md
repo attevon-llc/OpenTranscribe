@@ -104,6 +104,6 @@ Verification needs network access to fetch Sigstore's trusted root (cosign does 
 - A message that no signature matches the key: signed by a different key than the one you passed.
   Re-fetch the key from the tag's repository path (and try the other `*.pub` files there during a
   rotation); if it still fails, stop and report it at
-  <https://github.com/attevon-llc/OpenTranscribe/security/advisories/new>.
+  [the project's security advisories page](https://github.com/attevon-llc/OpenTranscribe/security/advisories/new).
 - Operators: how a release is signed and how the key is handled is in
   [Releasing](../developer-guide/releasing.md#signing-the-published-images).

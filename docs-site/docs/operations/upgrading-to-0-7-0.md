@@ -193,6 +193,12 @@ recorded in that table first and indexed into OpenSearch in the background, so a
 OpenSearch no longer slows requests. They appear in the audit viewer a moment after the
 request. `AUDIT_LOG_ASYNC_INDEXING=false` in `.env` goes back to indexing on the request.
 
+Migration `v472` adds one column to `audit_outbox` and runs by itself on upgrade; it does not
+rewrite the table, so there is nothing to do. **Action for monitoring:** load the new
+`AuditSpoolDegraded` alert (it ships in `monitoring/prometheus/rules/opentranscribe.yml`). It fires
+when an event could not be stored in the outbox and was indexed on the request instead, which
+points at PostgreSQL or its connection pool. See [Monitoring](./monitoring.md).
+
 ## Settings that moved into the admin UI
 
 Some settings moved from `.env` to the admin UI (**Settings**), so an administrator can change
@@ -633,6 +639,7 @@ come back empty; it now fails visibly and can be retried.
 | ASR local-model restart while the task broker is unreachable | `503` `worker_broker_unavailable` (was `409`) |
 | `POST /embedding-migration/start` when the migration lock cannot be read | `503`; an unreadable lock counts as held, so a second migration never starts |
 | An OpenSearch outage reached a speaker, voiceprint, cluster or index lookup | `503` with a fixed message (it never quotes the cluster's error text); was `500` |
+| An LDAP sign-in when the directory cannot answer (unreachable, timed out, service-account bind or StartTLS refused, unusable CA file or search filter) | `503` with `Retry-After`, audited as `DIRECTORY_UNAVAILABLE`. It does not count toward lockout. A wrong password, a missing user or required group stays `401` and counts. A monitor that expected `401` during a directory outage will now see `503`. Accounts that may sign in with a local password keep that fallback |
 | A sign-in through OpenID Connect whose ID token has no `sub` claim | Refused as an invalid token (the claim is now required); was an internal error |
 | A Microsoft 365 email source whose token request is refused | Reported as a failed send or connection test; was an unhandled error |
 
@@ -727,12 +734,54 @@ else is needed.
 - **Single node only:** the shipped deployment restarts once. Do not mix 3.4 and 3.10 nodes in
   one cluster.
 
+## Updates are signed and verified
+
+**Check this if...** you update with `./opentranscribe.sh update-full`, install with
+`setup-opentranscribe.sh`, or script either one.
+
+Each release now carries a signed list of every file the installer and `update-full` download.
+Both scripts check the signature with a public key built into the script, and they refuse any
+file that is missing from the list or differs from it. Nothing is installed unless every file
+passes, so a failed update leaves your install as it was. Details: [Upgrading](./upgrading.md).
+
+- **Older or unsigned releases need a flag.** Releases before 0.7.0 and branch installs have no
+  signed list. To move to one on purpose, add `--allow-unsigned` for that single run. It is never
+  accepted for an invalid signature or a changed file.
+- **No silent rollback.** `update-full` refuses a signed release older than the one you have
+  installed. To go back on purpose, add `--allow-downgrade`.
+- Restoring an older release also means restoring a backup taken before the upgrade. The search
+  engine and the database do not downgrade (see the OpenSearch section above).
+
+```bash
+./opentranscribe.sh update-full --allow-unsigned     # a release before 0.7.0, or a branch
+./opentranscribe.sh update-full --allow-downgrade    # an older signed release, deliberately
+```
+
+## Verify the container images (optional)
+
+Every published image is signed with cosign, and each signature is recorded in the public
+Rekor transparency log. The public key is `security/keys/cosign.pub` in the repository. You need
+cosign v3 or newer.
+
+```bash
+cosign verify --key cosign.pub davidamacey/opentranscribe-backend:v0.7.0
+```
+
+Pull by digest if you want the exact image you verified. The full steps, including the software
+bill of materials, are in [Verify our container images](./verify-images.md).
+
 ## Smaller changes
 
 - The video and audio player is Video.js 10 (Plyr is gone); the frontend builds on SvelteKit 3.
   Custom CSS that targeted `.plyr` selectors no longer applies.
 - `./opentr.sh backup` and `restore` accept `--fresh <name>` and then touch only that
   deployment; `remove`, `purge`, `health` and `build` refuse arguments they ignore.
+- Base images moved to PostgreSQL 17.12, Redis 8.2.11 and nginx 1.31.10 (minor updates inside
+  the same major versions). Backend and frontend dependencies were refreshed. Builds install npm
+  packages with `--ignore-scripts`.
+- The sign-in speed target in the load test is 800 ms at the 95th percentile.
+- LDAP: a username containing braces no longer breaks sign-in, and a failed nested-group lookup no
+  longer deactivates a user during directory sync.
 - Non-English interface languages are labelled machine-translated in Settings > Profile & Security.
 - **Managed editions:** deleting an account now hands the person's organization content to an
   administrator first. Code that creates organizations must call

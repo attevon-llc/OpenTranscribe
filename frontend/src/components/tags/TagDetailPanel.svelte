@@ -1,42 +1,29 @@
 <script context="module" lang="ts">
-  let instance = 0;
-
-  function nextId(prefix: string): string {
-    instance += 1;
-    return `${prefix}-${instance}`;
-  }
+  let instanceCount = 0;
 </script>
 
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  /**
-   * The tag manager's pane for one selected tag: rename (with the merge
-   * warning a rename onto an existing name triggers), facts, the files that
-   * carry it, and share / promote / delete.
-   *
-   * Every write control follows `tag.can_write`, the server's verdict for this
-   * caller; promote follows `canPromote` plus ownership. Nothing is applied
-   * here: the panel emits intent and the coordinator calls the API.
-   */
   import { createEventDispatcher, tick } from 'svelte';
+  import { resolve } from '$app/paths';
   import { t } from '$stores/locale';
-  import Badge from '$components/ui/Badge.svelte';
-  import Spinner from '$components/ui/Spinner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import { clampTagNameInput, normalizeTagName } from '$lib/utils/tagName';
   import type { TagImpact, TaggedFile } from '$lib/types/tag';
+  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import Badge from '$components/ui/Badge.svelte';
+  import Spinner from '$components/ui/Spinner.svelte';
   import { tagOriginKey, type TagListEntry } from './TagList.svelte';
 
   export let tag: TagListEntry;
   export let busy: 'rename' | 'delete' | 'promote' | null = null;
+  /** Whether the caller may publish a tag into the shared vocabulary. */
   export let canPromote = false;
   export let files: TaggedFile[] = [];
   export let fileTotal = 0;
   export let filesLoading = false;
   export let previewLoading = false;
   export let deletePreview: TagImpact | null = null;
-  /** Set when the last rename would merge into another tag; nothing has been applied. */
+  /** Set when a rename would fold this tag into an existing one and needs confirming. */
   export let renameMergeImpact: TagImpact | null = null;
 
   const dispatch = createEventDispatcher<{
@@ -50,42 +37,102 @@
     share: void;
   }>();
 
-  const fieldId = nextId('tag-rename');
-  const errorId = `${fieldId}-error`;
-
-  $: canMutate = tag.can_write;
-  $: canShare = tag.can_write && tag.ownership !== 'system';
-  $: showPromote = canPromote && tag.ownership === 'mine';
-  $: renaming = busy === 'rename';
-  $: moreFiles = Math.max(0, fileTotal - files.length);
+  instanceCount += 1;
+  const fieldId = `tag-rename-${instanceCount}`;
+  const errorId = `tag-rename-error-${instanceCount}`;
 
   let editing = false;
-  let draft = '';
-  let nameError: string | null = null;
-  /** The name the last `rename` carried: what a merge warning describes. */
+  let draft = tag.name;
+  let nameError = '';
+  /** The name the last rename request carried; the merge warning is about this one. */
   let submittedName: string | null = null;
+  let shownUuid = tag.uuid;
   let field: HTMLInputElement | undefined;
 
-  // The coordinator reuses this component across single selections, so typing
-  // for one tag must never survive into another and rename it.
-  let trackedUuid: string | null = null;
-  $: followTag(tag.uuid);
+  const confirmDialog = createConfirmDialog();
+  const { isOpen, title, message, confirmText, cancelText, variant } = confirmDialog;
 
+  $: canWrite = tag.can_write;
+  $: canShare = canWrite && tag.ownership !== 'system';
+  $: promotable = canPromote && tag.ownership === 'mine';
+  $: renaming = busy === 'rename';
+
+  function resetEditor() {
+    editing = false;
+    draft = tag.name;
+    nameError = '';
+    submittedName = null;
+  }
+
+  // A different tag starts a fresh editor; a refresh of the same one keeps what was typed.
+  function followTag(uuid: string) {
+    if (uuid === shownUuid) return;
+    shownUuid = uuid;
+    resetEditor();
+  }
+  $: followTag(tag.uuid);
   $: if (!editing) draft = tag.name;
 
-  // The parent owns the delete flow: a new preview opens the dialog, clearing it closes it.
-  // `openDelete` reads `tag` and `busy` itself, so only a new preview re-requests.
-  const confirmDialog = createConfirmDialog();
-  const {
-    isOpen: confirmOpen,
-    title: confirmTitle,
-    message: confirmMessage,
-    confirmText: confirmLabel,
-    cancelText: confirmCancelLabel,
-    variant: confirmVariant,
-  } = confirmDialog;
+  async function startEditing() {
+    draft = tag.name;
+    nameError = '';
+    editing = true;
+    await tick();
+    field?.focus();
+    field?.select();
+  }
 
-  function openDelete(preview: TagImpact) {
+  function cancelEditing() {
+    const warned = renameMergeImpact !== null;
+    resetEditor();
+    if (warned) dispatch('cancelRenameMerge');
+  }
+
+  function submitRename() {
+    if (renaming || renameMergeImpact) return;
+    const name = draft.trim();
+    if (name === '' || name === tag.name) {
+      editing = false;
+      return;
+    }
+    if (normalizeTagName(name) === '') {
+      nameError = $t('tags.nameRequired');
+      return;
+    }
+    submittedName = name;
+    dispatch('rename', { name });
+  }
+
+  function onInput(event: Event) {
+    draft = clampTagNameInput(event);
+    nameError = '';
+    if (renameMergeImpact) dispatch('cancelRenameMerge');
+  }
+
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitRename();
+    } else if (event.key === 'Escape') {
+      // The manager sits in a dialog that closes on Escape; this one only ends the edit.
+      event.preventDefault();
+      event.stopPropagation();
+      cancelEditing();
+    }
+  }
+
+  function confirmRenameMerge() {
+    if (submittedName !== null && !renaming) {
+      dispatch('confirmRenameMerge', { name: submittedName });
+    }
+  }
+
+  // Keyed on the preview alone: a fresh object with the same figures must reopen the dialog.
+  function syncDeleteDialog(preview: TagImpact | null) {
+    if (!preview) {
+      isOpen.set(false);
+      return;
+    }
     confirmDialog.request(
       $t('tags.manager.impact.title'),
       $t('tags.manager.impact.deleteMessage', {
@@ -93,7 +140,9 @@
         accessible: preview.accessible_file_count,
         total: preview.total_file_count,
       }),
-      handleConfirmDelete,
+      () => {
+        if (busy === null) dispatch('confirmDelete');
+      },
       {
         confirmText: $t('tags.manager.action.delete'),
         cancelText: $t('tags.manager.action.cancel'),
@@ -102,83 +151,7 @@
       }
     );
   }
-
-  $: if (deletePreview) {
-    openDelete(deletePreview);
-  } else {
-    confirmDialog.isOpen.set(false);
-  }
-
-  function followTag(uuid: string) {
-    if (trackedUuid !== null && uuid !== trackedUuid) resetEditor();
-    trackedUuid = uuid;
-  }
-
-  function resetEditor() {
-    editing = false;
-    draft = tag.name;
-    nameError = null;
-    submittedName = null;
-  }
-
-  async function startEditing() {
-    editing = true;
-    draft = tag.name;
-    nameError = null;
-    await tick();
-    field?.focus();
-    field?.select();
-  }
-
-  function cancelEditing() {
-    const warningUp = renameMergeImpact !== null;
-    resetEditor();
-    if (warningUp) dispatch('cancelRenameMerge');
-  }
-
-  function handleInput(event: Event) {
-    draft = clampTagNameInput(event);
-    nameError = null;
-    // The warning described the submitted name, not this new text.
-    if (renameMergeImpact) dispatch('cancelRenameMerge');
-  }
-
-  function submitRename() {
-    if (renaming || renameMergeImpact) return;
-    const name = draft.trim();
-    if (!name || name === tag.name) {
-      resetEditor();
-      return;
-    }
-    if (!normalizeTagName(name)) {
-      nameError = $t('tags.nameRequired');
-      return;
-    }
-    submittedName = name;
-    dispatch('rename', { name });
-  }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submitRename();
-    } else if (event.key === 'Escape') {
-      // Escape here leaves the editor, not the dialog around the manager.
-      event.preventDefault();
-      event.stopPropagation();
-      cancelEditing();
-    }
-  }
-
-  function confirmMerge() {
-    if (renaming || !submittedName) return;
-    dispatch('confirmRenameMerge', { name: submittedName });
-  }
-
-  function handleConfirmDelete() {
-    if (busy) return;
-    dispatch('confirmDelete');
-  }
+  $: syncDeleteDialog(deletePreview);
 </script>
 
 <div class="tag-detail">
@@ -188,15 +161,15 @@
         <label class="rename-label" for={fieldId}>{$t('tags.manager.detail.renameLabel')}</label>
         <div class="rename-row">
           <input
-            bind:this={field}
             id={fieldId}
             type="text"
             value={draft}
             disabled={renaming}
             aria-invalid={nameError ? 'true' : undefined}
             aria-describedby={nameError ? errorId : undefined}
-            on:input={handleInput}
-            on:keydown={handleKeydown}
+            bind:this={field}
+            on:input={onInput}
+            on:keydown={onKeydown}
           />
           <button
             type="button"
@@ -211,12 +184,12 @@
           </button>
         </div>
         {#if nameError}
-          <p id={errorId} class="field-error" role="alert">{nameError}</p>
+          <p class="field-error" id={errorId} role="alert">{nameError}</p>
         {/if}
       </div>
     {:else}
       <h2 class="tag-title">{tag.name}</h2>
-      {#if canMutate}
+      {#if canWrite}
         <button
           type="button"
           class="btn btn-secondary btn-sm"
@@ -236,28 +209,25 @@
       <p>{$t('tags.manager.detail.mergeOnRenameDescription')}</p>
       <div class="impact-counts">
         <span>
-          {$t('tags.manager.impact.accessible', {
-            count: renameMergeImpact.accessible_file_count,
-          })}
+          {$t('tags.manager.impact.accessible', { count: renameMergeImpact.accessible_file_count })}
         </span>
-        <span>
-          {$t('tags.manager.impact.total', { count: renameMergeImpact.total_file_count })}
-        </span>
+        <span>{$t('tags.manager.impact.total', { count: renameMergeImpact.total_file_count })}</span>
       </div>
       <p class="impact-note">
         {$t('tags.manager.impact.totalNote', { count: renameMergeImpact.total_file_count })}
       </p>
       <div class="warning-actions">
-        <button type="button" class="btn btn-danger" disabled={renaming} on:click={confirmMerge}>
+        <button
+          type="button"
+          class="btn btn-danger"
+          disabled={renaming}
+          on:click={confirmRenameMerge}
+        >
           {renaming
             ? $t('tags.manager.action.merging')
             : $t('tags.manager.detail.confirmMergeRename')}
         </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          on:click={() => dispatch('cancelRenameMerge')}
-        >
+        <button type="button" class="btn btn-secondary" on:click={() => dispatch('cancelRenameMerge')}>
           {$t('tags.manager.detail.keepEditing')}
         </button>
       </div>
@@ -297,7 +267,11 @@
       <ul class="touches-list">
         {#each files as file (file.uuid)}
           <li>
-            <a class="touches-link" href={resolve('/files/[id]', { id: file.uuid })} title={file.display_title}>
+            <a
+              class="touches-link"
+              href={resolve('/files/[id]', { id: file.uuid })}
+              title={file.display_title}
+            >
               <span class="touches-title">{file.display_title}</span>
               {#if file.formatted_duration}
                 <span class="touches-meta">{file.formatted_duration}</span>
@@ -306,8 +280,10 @@
           </li>
         {/each}
       </ul>
-      {#if moreFiles > 0}
-        <p class="muted">{$t('tags.manager.detail.moreFiles', { count: moreFiles })}</p>
+      {#if fileTotal > files.length}
+        <p class="muted">
+          {$t('tags.manager.detail.moreFiles', { count: fileTotal - files.length })}
+        </p>
       {/if}
     {/if}
   </section>
@@ -331,7 +307,7 @@
         {$t('tags.manager.share.button')}
       </button>
     {/if}
-    {#if showPromote}
+    {#if promotable}
       <button
         type="button"
         class="btn btn-secondary"
@@ -339,12 +315,10 @@
         disabled={busy !== null}
         on:click={() => dispatch('promote')}
       >
-        {busy === 'promote'
-          ? $t('tags.manager.action.promoting')
-          : $t('tags.manager.action.promote')}
+        {busy === 'promote' ? $t('tags.manager.action.promoting') : $t('tags.manager.action.promote')}
       </button>
     {/if}
-    {#if canMutate}
+    {#if canWrite}
       <button
         type="button"
         class="btn danger-outline"
@@ -359,12 +333,12 @@
 </div>
 
 <ConfirmationModal
-  bind:isOpen={$confirmOpen}
-  title={$confirmTitle}
-  message={$confirmMessage}
-  confirmText={$confirmLabel}
-  cancelText={$confirmCancelLabel}
-  variant={$confirmVariant}
+  bind:isOpen={$isOpen}
+  title={$title}
+  message={$message}
+  confirmText={$confirmText}
+  cancelText={$cancelText}
+  variant={$variant}
   on:confirm={confirmDialog.confirm}
   on:cancel={confirmDialog.cancel}
   on:close={confirmDialog.cancel}
@@ -394,8 +368,8 @@
   }
 
   .rename-editor {
+    flex: 1;
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--space-1);
   }
@@ -430,7 +404,7 @@
     padding: var(--space-3);
     border: 1px solid var(--warning-border);
     border-radius: var(--radius-lg);
-    background-color: var(--warning-bg);
+    background: var(--warning-bg);
   }
 
   .merge-warning h3,
@@ -526,14 +500,15 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-1-5) var(--space-2);
+    padding-block: var(--space-1-5);
+    padding-inline: var(--space-2);
     border-radius: var(--radius-md);
     color: var(--text-color);
     text-decoration: none;
   }
 
   .touches-link:hover {
-    background-color: var(--hover-color);
+    background: var(--hover-color);
   }
 
   .touches-link:focus-visible {
@@ -556,11 +531,11 @@
 
   .danger-outline {
     border: 1px solid var(--error-border);
-    background-color: transparent;
+    background: transparent;
     color: var(--error-text);
   }
 
   .danger-outline:hover:not(:disabled) {
-    background-color: rgba(var(--error-color-rgb), 0.08);
+    background: rgba(var(--error-color-rgb), 0.08);
   }
 </style>

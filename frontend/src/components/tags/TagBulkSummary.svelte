@@ -1,30 +1,17 @@
 <script context="module" lang="ts">
-  let instance = 0;
-
-  function nextId(prefix: string): string {
-    instance += 1;
-    return `${prefix}-${instance}`;
-  }
+  let instanceCount = 0;
 </script>
 
 <script lang="ts">
-  /**
-   * The tag manager's pane for two or more selected tags: pick a survivor and
-   * merge, promote, or delete.
-   *
-   * The server rejects the whole request at the first tag the caller may not
-   * write, so each action is offered only when the entire selection allows it.
-   */
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import Spinner from '$components/ui/Spinner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import type { TagImpact } from '$lib/types/tag';
+  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import Spinner from '$components/ui/Spinner.svelte';
   import { tagOriginKey, type TagListEntry } from './TagList.svelte';
 
   /** The selected tags, in list order. */
   export let tags: TagListEntry[] = [];
-  /** The backend's pick for the survivor of a cluster, when the selection came from one. */
   export let suggestedSurvivorUuid: string | null = null;
   export let busy: 'merge' | 'delete' | 'promote' | null = null;
   export let canPromote = false;
@@ -43,57 +30,53 @@
     clear: void;
   }>();
 
-  const radioName = nextId('tag-survivor');
+  instanceCount += 1;
+  const survivorGroup = `tag-survivor-${instanceCount}`;
 
+  let survivorUuid: string | null = null;
+  let seenSelection: string | null = null;
+  let deleteOpen = false;
+
+  $: locked = busy !== null;
   $: allWritable = tags.length > 0 && tags.every((tag) => tag.can_write);
   $: allPromotable =
     canPromote && tags.length > 0 && tags.every((tag) => (tag.ownership ?? 'mine') === 'mine');
-  $: locked = busy !== null;
-
-  $: ordered = [...tags].sort(
+  $: candidates = [...tags].sort(
     (a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name)
   );
 
-  let survivorUuid: string | null = null;
-
-  // Preselect only when the set of tags changes, so a refresh that merely
-  // updates the counts never overrides the user's explicit pick.
-  let selectionKey: string | null = null;
-  $: syncSurvivor(
-    tags
-      .map((tag) => tag.uuid)
-      .sort()
-      .join('|'),
-    ordered
-  );
-
+  // A pick is kept while only counts or order change; a different set of tags starts over.
+  $: selectionKey = tags
+    .map((tag) => tag.uuid)
+    .sort()
+    .join('|');
+  $: preselect(selectionKey);
   $: survivor = tags.find((tag) => tag.uuid === survivorUuid) ?? null;
 
-  function syncSurvivor(key: string, candidates: TagListEntry[]) {
-    if (key === selectionKey) return;
-    selectionKey = key;
-    survivorUuid = pickDefaultSurvivor(candidates, suggestedSurvivorUuid);
+  function preselect(key: string) {
+    if (key === seenSelection) return;
+    seenSelection = key;
+    const suggested = tags.find((tag) => tag.uuid === suggestedSurvivorUuid);
+    survivorUuid = (suggested ?? candidates[0])?.uuid ?? null;
   }
 
-  function pickDefaultSurvivor(candidates: TagListEntry[], suggested: string | null) {
-    if (suggested && candidates.some((tag) => tag.uuid === suggested)) return suggested;
-    return candidates[0]?.uuid ?? null;
+  $: deleteNames = tags.map((tag) => tag.name).join(', ');
+  $: deleteMessage = deletePreview
+    ? $t('tags.manager.impact.deleteMessage', {
+        name: deleteNames,
+        accessible: deletePreview.accessible_file_count,
+        total: deletePreview.total_file_count,
+      })
+    : '';
+
+  // Keyed on the preview alone: the modal closes itself on Cancel and Delete, so a later
+  // preview has to reopen it even when the coordinator never passed null in between.
+  function syncDeleteOpen(preview: TagImpact | null) {
+    deleteOpen = preview !== null;
   }
+  $: syncDeleteOpen(deletePreview);
 
-  // Owned here for the same reason as in TagDetailPanel: the modal closes
-  // itself, and each new preview must be able to open it again.
-  let deleteOpen: boolean;
-  $: deleteOpen = deletePreview !== null;
-
-  function previewMerge() {
-    if (survivorUuid) dispatch('previewMerge', { survivorUuid });
-  }
-
-  function confirmMerge() {
-    if (survivorUuid && !locked) dispatch('confirmMerge', { survivorUuid });
-  }
-
-  function handleConfirmDelete() {
+  function confirmDelete() {
     if (!locked) dispatch('confirmDelete');
   }
 </script>
@@ -115,21 +98,21 @@
     <fieldset class="survivor-picker">
       <legend>{$t('tags.manager.bulk.survivorLegend')}</legend>
       <p class="hint">{$t('tags.manager.bulk.survivorHint')}</p>
-      {#each ordered as tag (tag.uuid)}
-        <label class="survivor-option" class:is-chosen={tag.uuid === survivorUuid}>
+      {#each candidates as candidate (candidate.uuid)}
+        <label class="survivor-option" class:is-chosen={candidate.uuid === survivorUuid}>
           <input
             type="radio"
-            name={radioName}
-            value={tag.uuid}
+            name={survivorGroup}
+            value={candidate.uuid}
             bind:group={survivorUuid}
             disabled={locked}
           />
           <span class="option-body">
-            <span class="option-name">{tag.name}</span>
+            <span class="option-name">{candidate.name}</span>
             <span class="option-meta">
-              <span>{$t('tags.manager.usage', { count: tag.usage_count })}</span>
+              <span>{$t('tags.manager.usage', { count: candidate.usage_count })}</span>
               <span aria-hidden="true">·</span>
-              <span>{$t(tagOriginKey(tag.source))}</span>
+              <span>{$t(tagOriginKey(candidate.source))}</span>
             </span>
           </span>
         </label>
@@ -143,7 +126,7 @@
         type="button"
         class="btn btn-primary"
         disabled={locked || tags.length < 2 || !survivorUuid}
-        on:click={previewMerge}
+        on:click={() => survivorUuid && dispatch('previewMerge', { survivorUuid })}
       >
         {$t('tags.manager.action.merge')}
       </button>
@@ -156,9 +139,7 @@
         disabled={locked}
         on:click={() => dispatch('promote')}
       >
-        {busy === 'promote'
-          ? $t('tags.manager.action.promoting')
-          : $t('tags.manager.action.promote')}
+        {busy === 'promote' ? $t('tags.manager.action.promoting') : $t('tags.manager.action.promote')}
       </button>
     {/if}
     {#if allWritable}
@@ -187,20 +168,16 @@
         <p>{$t('tags.manager.bulk.mergeInto', { name: survivor.name })}</p>
       {/if}
       <div class="impact-counts">
-        <span>
-          {$t('tags.manager.impact.accessible', { count: mergePreview.accessible_file_count })}
-        </span>
+        <span>{$t('tags.manager.impact.accessible', { count: mergePreview.accessible_file_count })}</span>
         <span>{$t('tags.manager.impact.total', { count: mergePreview.total_file_count })}</span>
       </div>
-      <p class="hint">
-        {$t('tags.manager.impact.totalNote', { count: mergePreview.total_file_count })}
-      </p>
+      <p class="hint">{$t('tags.manager.impact.totalNote', { count: mergePreview.total_file_count })}</p>
       <div class="actions">
         <button
           type="button"
           class="btn btn-danger"
           disabled={locked || !survivorUuid}
-          on:click={confirmMerge}
+          on:click={() => survivorUuid && dispatch('confirmMerge', { survivorUuid })}
         >
           {busy === 'merge' ? $t('tags.manager.action.merging') : $t('tags.manager.action.merge')}
         </button>
@@ -219,20 +196,14 @@
 
 <ConfirmationModal
   bind:isOpen={deleteOpen}
+  variant="danger"
   title={$t('tags.manager.impact.title')}
-  message={deletePreview
-    ? $t('tags.manager.impact.deleteMessage', {
-        name: tags.map((tag) => tag.name).join(', '),
-        accessible: deletePreview.accessible_file_count,
-        total: deletePreview.total_file_count,
-      })
-    : ''}
+  message={deleteMessage}
   confirmText={busy === 'delete'
     ? $t('tags.manager.action.deleting')
     : $t('tags.manager.action.delete')}
   cancelText={$t('tags.manager.action.cancel')}
-  variant="danger"
-  on:confirm={handleConfirmDelete}
+  on:confirm={confirmDelete}
   on:cancel={() => dispatch('cancelDelete')}
   on:close={() => dispatch('cancelDelete')}
 />
@@ -292,12 +263,12 @@
   }
 
   .survivor-option:hover {
-    background-color: var(--hover-color);
+    background: var(--hover-color);
   }
 
   .survivor-option.is-chosen {
     border-color: rgba(var(--primary-color-rgb), 0.4);
-    background-color: rgba(var(--primary-color-rgb), 0.08);
+    background: rgba(var(--primary-color-rgb), 0.08);
   }
 
   .option-body {
@@ -341,7 +312,7 @@
     padding: var(--space-3);
     border: 1px solid var(--warning-border);
     border-radius: var(--radius-lg);
-    background-color: var(--warning-bg);
+    background: var(--warning-bg);
   }
 
   .merge-preview h3,
@@ -364,11 +335,11 @@
 
   .danger-outline {
     border: 1px solid var(--error-border);
-    background-color: transparent;
+    background: transparent;
     color: var(--error-text);
   }
 
   .danger-outline:hover:not(:disabled) {
-    background-color: rgba(var(--error-color-rgb), 0.08);
+    background: rgba(var(--error-color-rgb), 0.08);
   }
 </style>

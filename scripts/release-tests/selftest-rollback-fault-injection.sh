@@ -56,7 +56,7 @@ platform_args=()
     platform_args=(--platform "$SELFTEST_PLATFORM")
 docker run -d --rm --name "$CONTAINER" --network none "${platform_args[@]}" \
     -e POSTGRES_PASSWORD=selftest -e POSTGRES_USER=postgres -e POSTGRES_DB=opentranscribe \
-    postgres:17.5-alpine >/dev/null
+    postgres:17.12-alpine >/dev/null
 
 # Wait for readiness — no host network, so every probe must run INSIDE the container.
 #

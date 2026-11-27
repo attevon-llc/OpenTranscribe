@@ -6,12 +6,12 @@
 
 # Code Quality & Formatting
 black==26.10.1
-ruff==0.17.3
+ruff==0.17.5
 mypy==2.4.1
-mypy-extensions==1.1.0
+mypy-extensions==1.2.0
 vulture==2.16  # Dead-code ratchet (scripts/guards/check_vulture.py); the hook pins the same version
 deptry==0.25.1  # Declared-vs-imported dependency check (backend/deptry.toml); the guard-deptry hook pins the same version
-import-linter==2.15  # Enforces the app ↛ cloud seam (forbidden contract in pyproject.toml)
+import-linter==2.17  # Enforces the app ↛ cloud seam (forbidden contract in pyproject.toml)
 
 # Testing — pytest + the plugins pyproject's addopts require. Pinned in
 # requirements-test.txt so a test-capable container image (backend/Dockerfile.test)
@@ -44,18 +44,18 @@ identify==2.6.19  # pre-commit dependency imported directly by tests; mirrored i
 # There is deliberately NO types-redis: redis ships inline types, and a stub package would win
 # over them under PEP 561 and hide redis's real signatures.
 types-passlib==1.7.7.20260211
-types-python-dateutil==2.9.0.20261029
-types-PyYAML==6.0.12.20260906
+types-python-dateutil==2.9.0.20261116
+types-PyYAML==6.0.12.20261113
 
 # Packages backend code imports directly that nothing else here pins exactly (they would
 # otherwise only arrive as transitive dependencies). They ship py.typed, so the mypy hook
 # installs the same versions; the parity test above compares those pins with this file.
 packaging==26.3
 pillow==13.0.0
-playwright==1.64.1
+playwright==1.65.2
 
 # Development Utilities
-ipython==9.17.1  # Enhanced Python shell
+ipython==9.18.1  # Enhanced Python shell
 ipdb==0.13.13  # IPython debugger
 
 # Dev-loop only change-aware selection (scripts/run-backend-tests.sh --affected). MIT licence,

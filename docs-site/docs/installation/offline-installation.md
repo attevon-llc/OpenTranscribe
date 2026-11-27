@@ -55,8 +55,8 @@ Then transfer everything to your **offline machine**.
 docker pull davidamacey/opentranscribe-backend:latest
 docker pull davidamacey/opentranscribe-frontend:latest
 docker pull davidamacey/opentranscribe-docs:latest
-docker pull postgres:17.5-alpine
-docker pull redis:8.2.2-alpine3.22
+docker pull postgres:17.12-alpine
+docker pull redis:8.2.11-alpine3.22
 docker pull docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
 docker pull opensearchproject/opensearch:3.4.0
 
@@ -65,8 +65,8 @@ docker save -o opentranscribe-images.tar \
   davidamacey/opentranscribe-backend:latest \
   davidamacey/opentranscribe-frontend:latest \
   davidamacey/opentranscribe-docs:latest \
-  postgres:17.5-alpine \
-  redis:8.2.2-alpine3.22 \
+  postgres:17.12-alpine \
+  redis:8.2.11-alpine3.22 \
   docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7 \
   opensearchproject/opensearch:3.4.0
 ```

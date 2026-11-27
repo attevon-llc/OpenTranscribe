@@ -118,7 +118,7 @@ def test_scan_finds_images() -> None:
     # Guards against the regex silently matching nothing (a vacuous pass).
     refs = {ref for _, _, _, ref in collect()}
     assert len(refs) > 10
-    assert "postgres:17.5-alpine" in refs
+    assert "postgres:17.12-alpine" in refs
 
 
 def test_exempt_classes_and_allowlist_are_not_stale() -> None:
@@ -150,7 +150,7 @@ def test_detector_flags_floating_refs(raw: str) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        "redis:8.2.2-alpine3.22",
+        "redis:8.2.11-alpine3.22",
         "vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130}",
         "x/y@sha256:" + "a" * 64,
         "registry:5000/x/y:1.2.3",

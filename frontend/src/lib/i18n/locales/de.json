@@ -4732,6 +4732,7 @@
   "auth.error.tooManyLoginAttempts": "Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.",
   "auth.error.tooManyLoginAttemptsWait": "Zu viele Anmeldeversuche. Versuchen Sie es in {{seconds}} s erneut.",
   "auth.error.serverError": "Serverfehler. Bitte versuchen Sie es später erneut.",
+  "auth.error.signInUnavailable": "Die Anmeldung ist vorübergehend nicht verfügbar. Bitte versuchen Sie es in Kürze erneut.",
   "auth.error.loginFailed": "Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "auth.error.networkUnreachable": "Verbindung zum Server nicht möglich. Bitte prüfen Sie Ihre Internetverbindung.",
   "auth.error.unexpected": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",

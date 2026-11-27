@@ -4793,6 +4793,7 @@
   "auth.error.tooManyLoginAttempts": "Troppi tentativi di accesso. Riprova più tardi.",
   "auth.error.tooManyLoginAttemptsWait": "Troppi tentativi di accesso. Riprova tra {{seconds}} s.",
   "auth.error.serverError": "Errore del server. Riprova più tardi.",
+  "auth.error.signInUnavailable": "L'accesso non è temporaneamente disponibile. Riprova a breve.",
   "auth.error.loginFailed": "Accesso non riuscito. Riprova.",
   "auth.error.networkUnreachable": "Impossibile connettersi al server. Controlla la tua connessione Internet.",
   "auth.error.unexpected": "Si è verificato un errore imprevisto. Riprova.",

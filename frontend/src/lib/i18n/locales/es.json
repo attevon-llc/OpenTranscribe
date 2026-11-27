@@ -4793,6 +4793,7 @@
   "auth.error.tooManyLoginAttempts": "Demasiados intentos de inicio de sesión. Inténtalo más tarde.",
   "auth.error.tooManyLoginAttemptsWait": "Demasiados intentos de inicio de sesión. Inténtelo de nuevo en {{seconds}} s.",
   "auth.error.serverError": "Error del servidor. Inténtalo más tarde.",
+  "auth.error.signInUnavailable": "El inicio de sesión no está disponible temporalmente. Inténtalo de nuevo en breve.",
   "auth.error.loginFailed": "Error al iniciar sesión. Inténtalo de nuevo.",
   "auth.error.networkUnreachable": "No se puede conectar con el servidor. Comprueba tu conexión a Internet.",
   "auth.error.unexpected": "Se ha producido un error inesperado. Inténtalo de nuevo.",

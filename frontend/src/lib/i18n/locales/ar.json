@@ -4976,6 +4976,7 @@
   "auth.error.tooManyLoginAttempts": "عدد محاولات تسجيل الدخول كبير جدًا. يُرجى المحاولة لاحقًا.",
   "auth.error.tooManyLoginAttemptsWait": "محاولات تسجيل دخول كثيرة جدًا. حاول مرة أخرى بعد {{seconds}} ث.",
   "auth.error.serverError": "خطأ في الخادم. يُرجى المحاولة لاحقًا.",
+  "auth.error.signInUnavailable": "تسجيل الدخول غير متاح مؤقتًا. يُرجى المحاولة مرة أخرى بعد قليل.",
   "auth.error.loginFailed": "فشل تسجيل الدخول. يُرجى المحاولة مرة أخرى.",
   "auth.error.networkUnreachable": "تعذّر الاتصال بالخادم. يُرجى التحقق من اتصالك بالإنترنت.",
   "auth.error.unexpected": "حدث خطأ غير متوقع. يُرجى المحاولة مرة أخرى.",

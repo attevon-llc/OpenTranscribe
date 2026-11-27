@@ -4732,6 +4732,7 @@
   "auth.error.tooManyLoginAttempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
   "auth.error.tooManyLoginAttemptsWait": "Te veel inlogpogingen. Probeer het over {{seconds}} s opnieuw.",
   "auth.error.serverError": "Serverfout. Probeer het later opnieuw.",
+  "auth.error.signInUnavailable": "Inloggen is tijdelijk niet beschikbaar. Probeer het zo meteen opnieuw.",
   "auth.error.loginFailed": "Inloggen mislukt. Probeer het opnieuw.",
   "auth.error.networkUnreachable": "Kan geen verbinding maken met de server. Controleer je internetverbinding.",
   "auth.error.unexpected": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",

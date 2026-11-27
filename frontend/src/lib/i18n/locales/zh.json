@@ -4671,6 +4671,7 @@
   "auth.error.tooManyLoginAttempts": "登录尝试次数过多。请稍后重试。",
   "auth.error.tooManyLoginAttemptsWait": "登录尝试次数过多。请在 {{seconds}} 秒后重试。",
   "auth.error.serverError": "服务器错误。请稍后重试。",
+  "auth.error.signInUnavailable": "登录暂时不可用。请稍后重试。",
   "auth.error.loginFailed": "登录失败。请重试。",
   "auth.error.networkUnreachable": "无法连接到服务器。请检查您的网络连接。",
   "auth.error.unexpected": "发生意外错误。请重试。",

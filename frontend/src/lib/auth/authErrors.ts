@@ -29,7 +29,7 @@ export function asAuthError(error: unknown): AuthRequestError {
 
 type AuthResponse = NonNullable<AuthRequestError['response']>;
 
-// Message for a server-answered login failure; `retryAfter` is only set for a 429.
+// Message for a server-answered login failure; `retryAfter` is only set for a 429 or 503.
 function loginResponseFailure(
   response: AuthResponse,
   translate: Translate
@@ -48,9 +48,15 @@ function loginResponseFailure(
           : translate('auth.error.tooManyLoginAttempts');
       return { message, retryAfter };
     }
+    case 503:
+      // The directory or the database could not answer; the server answers this the same
+      // for every name (account enumeration), so the page must not hint at a cause.
+      return {
+        message: translate('auth.error.signInUnavailable'),
+        retryAfter: retryAfterFromHeaders(response.headers),
+      };
     case 500:
     case 502:
-    case 503:
       return { message: translate('auth.error.serverError'), retryAfter: null };
     default:
       return {

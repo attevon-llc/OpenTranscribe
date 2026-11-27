@@ -307,7 +307,7 @@
 
   function handleLoginFailure(result: Awaited<ReturnType<typeof login>>) {
     console.error('Login.svelte: Login failed:', result.message);
-    if (result.status === 429) retryCountdown.start(result.retry_after);
+    if (result.status === 429 || result.status === 503) retryCountdown.start(result.retry_after);
     toastStore.error(result.message || $t('auth.loginFailed'));
 
     // Steer focus from the HTTP status, never from the message text.

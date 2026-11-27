@@ -4732,6 +4732,7 @@
   "auth.error.tooManyLoginAttempts": "Too many login attempts. Please try again later.",
   "auth.error.tooManyLoginAttemptsWait": "Too many login attempts. Try again in {{seconds}}s.",
   "auth.error.serverError": "Server error. Please try again later.",
+  "auth.error.signInUnavailable": "Sign-in is temporarily unavailable. Please try again shortly.",
   "auth.error.loginFailed": "Login failed. Please try again.",
   "auth.error.networkUnreachable": "Unable to connect to the server. Please check your internet connection.",
   "auth.error.unexpected": "An unexpected error occurred. Please try again.",

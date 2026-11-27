@@ -169,18 +169,20 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         Returns:
             The claiming provider, or None when no provider claims the URL.
         """
-        for provider in PROTECTED_MEDIA_PROVIDERS:
+        for candidate in PROTECTED_MEDIA_PROVIDERS:
             try:
-                if provider.can_handle(url, user_id=user_id):
-                    return provider
-            except Exception as exc:  # a faulty plugin must not block the other providers
+                claimed = candidate.can_handle(url, user_id=user_id)
+            except Exception as exc:
                 logger.warning(
-                    "Protected-media provider %s failed to check %s: %s",
-                    type(provider).__name__,
+                    "Ignoring protected-media provider %s for %s after an error: %s",
+                    type(candidate).__name__,
                     url,
                     exc,
                     exc_info=True,
                 )
+                continue
+            if claimed:
+                return candidate
         return None
 
     def is_valid_media_url(self, url: str) -> bool:
@@ -643,7 +645,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             url,
             media_username=media_username,
             media_password=media_password,
-            user_id=resolve_user_id,
+            user_id=user_id,
         )
         video_id = video_info.get("id")
 
@@ -670,7 +672,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                     video_quality=video_quality,
                     audio_only=audio_only,
                     audio_quality=audio_quality,
-                    user_id=resolve_user_id,
+                    user_id=user_id,
                 )
 
             if progress_callback:

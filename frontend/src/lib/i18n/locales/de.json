@@ -1746,6 +1746,7 @@
   "settings.directorySync.lastRunNever": "Nie",
   "settings.directorySync.lastRunOk": "{{disabled}} deaktiviert, {{reconciled}} abgeglichen",
   "settings.directorySync.lastRunFailed": "Fehlgeschlagen",
+  "settings.directorySync.lastRunDegraded": "Teilweise — einige Konten konnten nicht geprüft werden",
   "settings.directorySync.cappedWarning": "Obergrenze pro Durchlauf erreicht – einige Konten wurden für den nächsten Durchlauf übrig gelassen",
   "settings.directorySync.nextDueSection": "Nächster Durchlauf",
   "settings.directorySync.due": "Jetzt fällig",

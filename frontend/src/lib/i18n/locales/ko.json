@@ -508,6 +508,7 @@
   "settings.directorySync.lastRunNever": "없음",
   "settings.directorySync.lastRunOk": "{{disabled}}개 비활성화됨, {{reconciled}}개 조정됨",
   "settings.directorySync.lastRunFailed": "실패",
+  "settings.directorySync.lastRunDegraded": "부분 완료 — 일부 계정을 확인하지 못했습니다",
   "settings.directorySync.cappedWarning": "실행당 제한에 도달했습니다 — 일부 계정은 다음 실행으로 남겨졌습니다",
   "settings.directorySync.nextDueSection": "다음 실행",
   "settings.directorySync.due": "지금 실행 예정",

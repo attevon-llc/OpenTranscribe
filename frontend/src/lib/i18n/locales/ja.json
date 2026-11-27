@@ -479,6 +479,7 @@
   "settings.directorySync.lastRunNever": "未実行",
   "settings.directorySync.lastRunOk": "{{disabled}}件無効化、{{reconciled}}件調整",
   "settings.directorySync.lastRunFailed": "失敗",
+  "settings.directorySync.lastRunDegraded": "一部のみ — 確認できなかったアカウントがあります",
   "settings.directorySync.cappedWarning": "1回あたりの上限に達しました — 一部のアカウントは次回の実行に持ち越されました",
   "settings.directorySync.nextDueSection": "次回の実行",
   "settings.directorySync.due": "実行時刻です",

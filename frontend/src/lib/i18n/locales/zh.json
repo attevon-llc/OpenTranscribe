@@ -479,6 +479,7 @@
   "settings.directorySync.lastRunNever": "从未运行",
   "settings.directorySync.lastRunOk": "已禁用 {{disabled}} 个，已核对 {{reconciled}} 个",
   "settings.directorySync.lastRunFailed": "失败",
+  "settings.directorySync.lastRunDegraded": "部分完成 — 部分账户无法检查",
   "settings.directorySync.cappedWarning": "已达到单次运行上限——部分账户已留待下次运行处理",
   "settings.directorySync.nextDueSection": "下次运行",
   "settings.directorySync.due": "现在到期",

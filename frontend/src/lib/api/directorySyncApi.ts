@@ -11,7 +11,8 @@ import axiosInstance from '$lib/axios';
 const BASE = '/admin/directory-sync';
 
 interface DirectorySyncResult {
-  status?: string | null; // ok | directory_unavailable
+  // ok | degraded (some accounts could not be checked and were left unchanged) | directory_unavailable
+  status?: 'ok' | 'degraded' | 'directory_unavailable' | null;
   error?: string | null;
   dry_run?: boolean | null;
   candidates?: number | null;

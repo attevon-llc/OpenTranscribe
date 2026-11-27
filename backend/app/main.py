@@ -262,6 +262,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Shutting down application...")
 
     await _drain_websockets()
+    await asyncio.to_thread(audit_spool.shutdown)
 
     for task in [
         minio_task,

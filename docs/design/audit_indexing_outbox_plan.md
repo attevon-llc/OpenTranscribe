@@ -153,3 +153,13 @@ call `audit_outbox.relay()` or poll).
 * Setting `AUDIT_LOG_ASYNC_INDEXING` (default true) switches the spool; the unit suite forces it
   false because the spool opens the stack's real database.
 * Commits: plan, bulk delivery, spool, then docs/CHANGELOG/live test.
+* Bounded fallback (review S5): the spool engine sets libpq `connect_timeout` 2 s (a pool timeout
+  does not bound a new connect), pool wait 0.5 s, statement timeout 1 s. After a failed write the
+  spool is skipped for 5 s, so a down PostgreSQL costs one connect attempt per window and every
+  other event goes straight to the 2 s synchronous index write. Worst case for one event is
+  about 2 s + 2 s, once per window; "never worse than before" holds from the second event on.
+* The drainer waits with no timeout (the plan said 5 s); shutdown joins it for up to 5 s so a pass
+  in flight finishes instead of leaving rows leased. A forked child disposes the inherited
+  engine with `close=False` and builds its own.
+* The slow-OpenSearch live case of section 6 was dropped: the request never talks to OpenSearch
+  now, so the unit test that `log()` indexes nothing when the spool takes the event is the proof.

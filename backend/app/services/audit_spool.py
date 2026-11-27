@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -33,8 +34,11 @@ from sqlalchemy.orm import sessionmaker
 from app.auth.audit import audit_logger
 from app.core.config import settings
 from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
+from app.core.constants import AUDIT_SPOOL_BACKOFF_SECONDS
+from app.core.constants import AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
 from app.core.constants import AUDIT_SPOOL_MAX_OVERFLOW
 from app.core.constants import AUDIT_SPOOL_POOL_SIZE
+from app.core.constants import AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS
 from app.core.constants import AUDIT_SPOOL_STATEMENT_TIMEOUT_MS
 from app.core.constants import AUDIT_SPOOL_TIMEOUT_SECONDS
 from app.db.base import connect_args
@@ -48,13 +52,16 @@ logger = logging.getLogger(__name__)
 
 _engine_lock = threading.Lock()
 _engine: Engine | None = None
-_engine_pid: int | None = None
+#: ``time.monotonic()`` before which :func:`spool_event` does not try the database.
+_unavailable_until = 0.0
 
 
 def spool_engine_kwargs() -> dict[str, Any]:
     """``create_engine`` arguments of the spool's pool: small, and short on every wait."""
     return {
-        "connect_args": connect_args,
+        # libpq's connect_timeout: ``pool_timeout`` bounds only the wait for a free pool slot,
+        # not a new TCP connect, which would otherwise wait out the kernel's SYN retries.
+        "connect_args": {**connect_args, "connect_timeout": AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS},
         "pool_pre_ping": True,
         "pool_recycle": 3600,
         "pool_size": AUDIT_SPOOL_POOL_SIZE,
@@ -64,19 +71,31 @@ def spool_engine_kwargs() -> dict[str, Any]:
 
 
 def spool_engine() -> Engine:
-    """The spool's engine, built on first use in each process (a forked child gets its own).
-
-    No connection is opened here; the pool connects on first checkout.
-    """
-    global _engine, _engine_pid
-    pid = os.getpid()
+    """The spool's engine, built on first use. No connection is opened here; the pool connects
+    on first checkout. A forked child starts without it (:func:`reset_after_fork`)."""
+    global _engine
     with _engine_lock:
-        if _engine is None or _engine_pid != pid:
-            engine = create_engine(settings.DATABASE_URL, **spool_engine_kwargs())
-            install_idle_in_transaction_timeout(engine, settings.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS)
-            install_statement_timeout(engine, AUDIT_SPOOL_STATEMENT_TIMEOUT_MS)
-            _engine, _engine_pid = engine, pid
+        if _engine is None:
+            _engine = create_engine(settings.DATABASE_URL, **spool_engine_kwargs())
+            install_idle_in_transaction_timeout(_engine, settings.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS)
+            install_statement_timeout(_engine, AUDIT_SPOOL_STATEMENT_TIMEOUT_MS)
         return _engine
+
+
+def reset_after_fork() -> None:
+    """In a forked child: drop the parent's engine and drainer state.
+
+    SQLAlchemy ("Using Connection Pools with Multiprocessing or os.fork()"): a connection must
+    not be shared across processes, so the inherited engine is disposed with ``close=False``
+    (the parent still owns its sockets) and the child builds its own on first use.
+    """
+    global _engine, _engine_lock, _unavailable_until
+    _engine_lock = threading.Lock()
+    if _engine is not None:
+        _engine.dispose(close=False)
+    _engine = None
+    _unavailable_until = 0.0
+    _drainer.reset_after_fork()
 
 
 def spool_session() -> Session:
@@ -106,10 +125,14 @@ def spool_event(event: dict[str, Any]) -> bool:
     Never raises: the caller's request must not fail because the audit pool is unavailable;
     it indexes the event synchronously instead (and the metric counts that).
     """
+    global _unavailable_until
+    if time.monotonic() < _unavailable_until:
+        return False
     try:
         with spool_engine().begin() as connection:
             connection.execute(insert(AuditOutbox).values(**spool_values(event)))
     except (SQLAlchemyError, OSError):
+        _unavailable_until = time.monotonic() + AUDIT_SPOOL_BACKOFF_SECONDS
         logger.warning(
             "audit spool: could not record %s in the outbox; indexing it on the request instead",
             event.get("event_type"),
@@ -163,10 +186,17 @@ class Drainer:
         self._woken = threading.Event()
         self.thread = None
 
-    def close(self) -> None:
-        """Stop the thread (tests and orderly shutdown)."""
+    def close(self, join_timeout: float = 0) -> None:
+        """Stop after the pass in flight; wait up to ``join_timeout`` seconds for it to end.
+
+        A pass abandoned mid-flight leaves its rows leased until the lease lapses, so shutdown
+        waits briefly for it.
+        """
         self._closed = True
         self._woken.set()
+        thread = self.thread
+        if join_timeout and thread is not None and thread.is_alive():
+            thread.join(join_timeout)
 
     def _run(self, woken: threading.Event) -> None:
         while True:
@@ -178,6 +208,8 @@ class Drainer:
 
     def _drain(self) -> None:
         for _ in range(audit_outbox.MAX_PASSES_PER_RUN):
+            if self._closed:
+                return
             try:
                 result = self._relay_pass()
             except Exception:  # the thread must outlive any one failed pass
@@ -191,7 +223,12 @@ class Drainer:
 
 
 _drainer = Drainer(lambda: audit_outbox.relay(session_factory=spool_session))
-os.register_at_fork(after_in_child=_drainer.reset_after_fork)
+os.register_at_fork(after_in_child=reset_after_fork)
+
+
+def shutdown() -> None:
+    """Let the drainer finish the pass in flight (the API's lifespan end)."""
+    _drainer.close(join_timeout=AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS)
 
 
 def install() -> None:

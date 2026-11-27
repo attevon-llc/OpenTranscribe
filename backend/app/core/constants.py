@@ -734,8 +734,13 @@ AUDIT_OUTBOX_SENT_RETENTION_DAYS = 7
 # short; past either, ``log()`` falls back to indexing synchronously.
 AUDIT_SPOOL_POOL_SIZE = 1
 AUDIT_SPOOL_MAX_OVERFLOW = 1
-AUDIT_SPOOL_TIMEOUT_SECONDS = 2
-AUDIT_SPOOL_STATEMENT_TIMEOUT_MS = 2000
+AUDIT_SPOOL_TIMEOUT_SECONDS = 0.5
+AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS = 2
+AUDIT_SPOOL_STATEMENT_TIMEOUT_MS = 1000
+# After a failed write the spool is skipped for this long, so a down database costs one
+# connect attempt per window instead of one per event (the fallback is the 2 s index write).
+AUDIT_SPOOL_BACKOFF_SECONDS = 5
+AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS = 5
 
 # Opt-in voiceprint retention (tasks/voiceprint_retention.py). 0 = off; an operator sets e.g. 24.
 PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY = "privacy.voiceprint_retention_months"

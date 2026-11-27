@@ -20,6 +20,12 @@ from app.services import audit_spool
 from app.services.audit_outbox import RelayResult
 
 
+@pytest.fixture(autouse=True)
+def _spool_available(monkeypatch):
+    """Each test starts with the spool not in its post-failure backoff."""
+    monkeypatch.setattr(audit_spool, "_unavailable_until", 0.0)
+
+
 def _event() -> dict:
     return {
         "timestamp": "2026-11-05T10:00:00+00:00",
@@ -223,3 +229,92 @@ def test_a_wake_that_cannot_start_its_thread_does_not_fail_a_committed_event(mon
     monkeypatch.setattr(audit_spool, "_drainer", SimpleNamespace(wake=cannot_start))
 
     assert audit_spool.spool_event(_event()) is True, "the row is durable; the beat delivers it"
+
+
+def test_the_spool_engine_bounds_the_connect_and_the_pool_wait():
+    kwargs = audit_spool.spool_engine_kwargs()
+
+    assert (
+        kwargs["connect_args"]["connect_timeout"] == constants.AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
+    )
+    assert kwargs["pool_timeout"] == constants.AUDIT_SPOOL_TIMEOUT_SECONDS <= 1
+    from app.db.base import connect_args as request_connect_args
+
+    assert "connect_timeout" not in request_connect_args, "the request pool's args are not shared"
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+def test_after_a_failure_the_spool_is_skipped_for_a_while_not_retried_per_event(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(audit_spool.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(audit_spool, "_drainer", SimpleNamespace(wake=lambda: None))
+    opened: list[int] = []
+
+    def engine():
+        opened.append(1)
+        return _Engine(OperationalError("INSERT", {}, Exception("connection refused")))
+
+    monkeypatch.setattr(audit_spool, "spool_engine", engine)
+    monkeypatch.setattr(audit_spool, "_unavailable_until", 0.0)
+
+    assert audit_spool.spool_event(_event()) is False
+    for _ in range(20):
+        assert audit_spool.spool_event(_event()) is False
+    assert len(opened) == 1, "a down database costs one connect attempt per backoff window"
+
+    clock.now += constants.AUDIT_SPOOL_BACKOFF_SECONDS + 0.1
+    audit_spool.spool_event(_event())
+    assert len(opened) == 2, "and is tried again once the window has passed"
+
+
+def test_a_success_after_the_window_records_normally(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(audit_spool.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(audit_spool, "_drainer", SimpleNamespace(wake=lambda: None))
+    monkeypatch.setattr(audit_spool, "_unavailable_until", clock.now - 1)
+    monkeypatch.setattr(audit_spool, "spool_engine", lambda: _Engine())
+
+    assert audit_spool.spool_event(_event()) is True
+
+
+def test_a_forked_child_disposes_the_inherited_engine_without_closing_its_sockets(monkeypatch):
+    disposed: list[bool] = []
+    inherited = SimpleNamespace(dispose=lambda close=True: disposed.append(close))
+    old_lock = audit_spool._engine_lock
+    monkeypatch.setattr(audit_spool, "_engine", inherited)
+    monkeypatch.setattr(audit_spool, "_drainer", audit_spool.Drainer(lambda: RelayResult()))
+
+    audit_spool.reset_after_fork()
+
+    assert disposed == [False], "the parent still owns those connections"
+    assert audit_spool._engine is None
+    assert audit_spool._engine_lock is not old_lock
+
+
+def test_a_closed_drainer_finishes_its_pass_and_does_not_run_the_backlog(relay):
+    relay.claimed = constants.AUDIT_OUTBOX_BATCH_SIZE
+    relay.drainer.wake()
+    assert relay.entered.wait(5)
+
+    relay.drainer.close()
+    relay.release.set()
+
+    assert _until(lambda: not relay.drainer.thread.is_alive())
+    assert relay.passes == 1, "the pass in flight finished; the rest of the backlog is the beat's"
+
+
+def test_close_can_wait_for_the_pass_in_flight(relay):
+    relay.drainer.wake()
+    assert relay.entered.wait(5)
+    threading.Timer(0.1, relay.release.set).start()
+
+    relay.drainer.close(join_timeout=5)
+
+    assert not relay.drainer.thread.is_alive()

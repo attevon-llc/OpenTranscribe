@@ -95,7 +95,7 @@ tasks should stay thin and call in here.
   the file page pays no query when auditing is off) after the read or the content exists, never before a
   refusal. `AuditedResource.conversation` covers chat exports. **Governance events** (membership,
   visibility, hold place/release, a comment on a held file) go through
-  `stage_content_event` instead, BEFORE the commit: it stages the event as an `audit_outbox` row in
+  `stage_content_event` instead, BEFORE the commit (every OTHER event reaches the outbox through `audit_spool.spool_event`, one INSERT on the spool's own small pool, then `Drainer.wake()`; see `docs/design/audit_indexing_outbox_plan.md`): it stages the event as an `audit_outbox` row in
   the change's own transaction (`audit_outbox.py`, v459, issue #1329) and RAISES on failure, so the
   change and its record commit or roll back together. After the commit, call
   `audit_outbox.deliver_staged(db)` (never raises; a sink outage leaves the row pending for the

@@ -1242,6 +1242,7 @@ RATE_LIMIT_TRUSTED_PROXIES=        # proxy/load-balancer CIDRs allowed to set X-
 AUDIT_LOG_ENABLED=true
 AUDIT_LOG_FORMAT=json  # or: cef
 AUDIT_LOG_TO_OPENSEARCH=true   # default true
+AUDIT_LOG_ASYNC_INDEXING=true  # default true: record events in PostgreSQL, index them in the background
 AUDIT_LOG_RETENTION_DAYS=0     # 0 = keep forever; otherwise >= 365 (prunable Postgres audit tables only)
 
 # Login Banner

@@ -12,6 +12,7 @@ Run (needs the dev stack, ``./opentr.sh start dev``):
     DISPLAY=:11 pytest backend/tests/e2e/test_multi_tab_session_refresh.py -v --headed
 """
 
+import time
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -23,13 +24,42 @@ from playwright.sync_api import Page
 pytestmark = pytest.mark.auth
 
 REUSE_EVENT = "auth.token.reuse"
-#: Lets the audit index make the event searchable before it is queried.
-AUDIT_INDEX_SETTLE_MS = 2000
+#: The positive control: the refreshes this test causes are audited as these. Audit events reach
+#: the index a moment after the request (the outbox drainer), so an ABSENCE check is only
+#: meaningful once an event from the same window is searchable.
+REFRESH_EVENT = "auth.token.refresh"
+AUDIT_VISIBLE_SECONDS = 30
 
 
 def _signed_in(page: Page, base_url: str) -> bool:
     body = page.request.get(f"{base_url}/api/auth/session").json()
     return bool(body.get("authenticated"))
+
+
+def _audit_events(backend_url: str, admin_token: str, event_type: str, since: datetime) -> list:
+    response = requests.get(
+        f"{backend_url}/api/admin/audit-logs",
+        params={"event_type": event_type, "start_date": since.isoformat()},
+        headers={"Authorization": f"Bearer {admin_token}"},
+        timeout=30,
+    )
+    assert response.status_code == 200, response.text
+    audit = response.json()
+    assert "error" not in audit, audit
+    return list(audit["logs"])
+
+
+def _wait_for_audit_events(
+    backend_url: str, admin_token: str, event_type: str, since: datetime
+) -> list:
+    """The events of ``event_type`` since ``since``, polled until one is searchable or the
+    bound passes (then empty)."""
+    deadline = time.monotonic() + AUDIT_VISIBLE_SECONDS
+    while True:
+        events = _audit_events(backend_url, admin_token, event_type, since)
+        if events or time.monotonic() >= deadline:
+            return events
+        time.sleep(0.5)
 
 
 def test_two_tabs_restore_an_expired_session_without_refresh_reuse(
@@ -63,16 +93,9 @@ def test_two_tabs_restore_an_expired_session_without_refresh_reuse(
         assert _signed_in(first, base_url)
         assert _signed_in(second, base_url)
 
-        first.wait_for_timeout(AUDIT_INDEX_SETTLE_MS)
-        response = requests.get(
-            f"{backend_url}/api/admin/audit-logs",
-            params={"event_type": REUSE_EVENT, "start_date": since.isoformat()},
-            headers={"Authorization": f"Bearer {admin_token}"},
-            timeout=30,
-        )
-        assert response.status_code == 200, response.text
-        audit = response.json()
-        assert "error" not in audit, audit
-        assert audit["total"] == 0, audit["logs"]
+        refreshes = _wait_for_audit_events(backend_url, admin_token, REFRESH_EVENT, since)
+        assert refreshes, "no refresh event became searchable: the zero-reuse check proves nothing"
+        reuses = _audit_events(backend_url, admin_token, REUSE_EVENT, since)
+        assert reuses == [], reuses
     finally:
         second.close()

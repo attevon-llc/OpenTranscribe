@@ -6,8 +6,8 @@
   including after a crash between the sink write and the ``sent`` mark (``op_type=create``).
 * A rejected document stops being retried; stuck rows raise ``audit_outbox_stuck_events``.
 
-The sink is the real ``AuditLogger.deliver`` with an in-memory OpenSearch stand-in that honours
-``op_type=create`` the way OpenSearch does (409 on an existing id). Relay passes run on their own
+The sink is the real ``AuditLogger.deliver_many`` with an in-memory OpenSearch bulk stand-in that honours
+``create`` the way OpenSearch does (409 on an existing id). Relay passes run on their own
 sessions bound to the test's connection (``join_transaction_mode="create_savepoint"``), so their
 commits stay inside the test transaction and are rolled back with it. Every relay pass is scoped
 to the rows the test created (``only=``), so rows another test committed cannot interfere.
@@ -21,8 +21,6 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from opensearchpy.exceptions import ConflictError
-from opensearchpy.exceptions import RequestError
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -35,39 +33,17 @@ from app.services import audit_outbox
 from app.services import content_hold_service as holds
 from app.services.content_audit import AuditedResource
 from app.services.content_audit import stage_content_event
+from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
 
 REASON = "Preserve for the pending matter"
 
 
-class FakeOpenSearch:
-    """Index writes keyed by (index, id); ``create`` refuses an existing id with a 409."""
-
-    def __init__(self) -> None:
-        self.docs: dict[tuple[str, str], dict[str, Any]] = {}
-        self.writes = 0
-        self.failure: Exception | None = None
-        self.indices = SimpleNamespace(
-            exists=lambda index: True,
-            create=lambda **kw: None,
-            put_mapping=lambda **kw: None,
-        )
-
-    def index(self, *, index: str, body: dict, op_type: str | None = None, **kw: Any):
-        if self.failure is not None:
-            raise self.failure
-        doc_id = str(kw["id"])
-        self.writes += 1
-        if op_type == "create" and (index, doc_id) in self.docs:
-            raise ConflictError(409, "version_conflict_engine_exception", {})
-        self.docs[(index, doc_id)] = body
-
-
 @pytest.fixture
-def sink(monkeypatch) -> FakeOpenSearch:
-    fake = FakeOpenSearch()
+def sink(monkeypatch) -> FakeBulkOpenSearch:
+    fake = FakeBulkOpenSearch()
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
-    monkeypatch.setattr(audit_logger, "_get_opensearch_client", lambda: fake)
+    monkeypatch.setattr(audit_logger, "_get_drain_client", lambda: fake)
     return fake
 
 
@@ -152,7 +128,7 @@ def test_a_comment_on_a_held_file_and_its_annotation_event_commit_together(gov, 
     comment = _comment(gov, media_file)
     staged = holds.record_hold_annotation(gov.db, None, gov.alice, media_file, str(comment.uuid))
     assert staged is True
-    assert sink.writes == 0, "nothing reaches the sink before the commit"
+    assert sink.bulk_calls == 0, "nothing reaches the sink before the commit"
     gov.db.commit()
 
     (row,) = _annotation_events(gov.db, media_file)
@@ -231,12 +207,13 @@ def test_a_sink_outage_leaves_rows_pending_and_a_later_relay_sends_each_once(gov
 
     sink.failure = ConnectionError("opensearch is down")
     down = audit_outbox.relay(only=uuids, session_factory=factory)
-    assert (down.claimed, down.sent, down.retrying, down.deferred) == (2, 0, 1, 1)
+    assert (down.claimed, down.sent, down.retrying) == (2, 0, 2)
+    assert sink.bulk_calls == 1, "a down sink is asked once per pass, not once per row"
     rows = _rows(gov.db, uuids)
     first, second = rows[uuids[0]], rows[uuids[1]]
     assert first.status == second.status == "pending"
-    assert first.attempts == 1 and "opensearch is down" in first.last_error
-    assert second.attempts == 0, "the row after the failure was not attempted"
+    assert first.attempts == second.attempts == 1
+    assert "opensearch is down" in first.last_error
     assert first.backing_off and second.backing_off
 
     sink.failure = None
@@ -271,7 +248,7 @@ def test_a_resend_after_a_crash_before_the_sent_mark_does_not_duplicate(gov, sin
     resent = audit_outbox.relay(only=[event_uuid], session_factory=factory)
 
     assert (resent.sent, resent.already_in_sink) == (1, 1)
-    assert sink.writes == 2 and len(sink.docs) == 1, "the second write was refused, not added"
+    assert sink.bulk_calls == 2 and len(sink.docs) == 1, "the second write was refused, not added"
     assert _rows(gov.db, [event_uuid])[event_uuid].status == "sent"
 
 
@@ -296,12 +273,12 @@ def test_a_rejected_document_is_not_retried_and_counts_as_stuck(gov, sink, facto
     (event_uuid,) = _stage(gov.db, gov.alice, collection)
     gov.db.commit()
 
-    sink.failure = RequestError(400, "mapper_parsing_exception", {})
+    sink.item_status[event_uuid] = 400
     result = audit_outbox.relay(only=[event_uuid], session_factory=factory)
 
     assert result.rejected == 1
     row = _rows(gov.db, [event_uuid])[event_uuid]
-    assert row.status == "rejected" and "mapper_parsing_exception" in row.last_error
+    assert row.status == "rejected" and "HTTP 400" in row.last_error
     _make_due(gov.db, [event_uuid])
     assert audit_outbox.relay(only=[event_uuid], session_factory=factory).claimed == 0
     assert audit_outbox.count_stuck(gov.db) == before + 1

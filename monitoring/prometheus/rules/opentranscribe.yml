@@ -102,8 +102,18 @@ groups:
         labels:
           severity: high
         annotations:
-          summary: "Governance audit events are not reaching the audit log"
+          summary: "Audit events are not reaching the audit log"
           description: "{{ $value }} stuck. The cause is in audit_outbox.last_error."
+
+      # An audit event could not be recorded in the outbox, so the request indexed it itself
+      # (slower, and only the fallback file behind it): PostgreSQL or the audit pool is unhealthy.
+      - alert: AuditSpoolDegraded
+        expr: increase(audit_spool_total{result="degraded"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Audit events are being indexed on the request instead of the outbox"
+          description: "Events in the last 10 minutes. Check PostgreSQL and the API logs for audit spool warnings."
 
   - name: opentranscribe-service-level
     rules:

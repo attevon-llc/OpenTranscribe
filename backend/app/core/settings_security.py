@@ -137,6 +137,10 @@ class SecuritySettings(BaseSettings):
     AUDIT_LOG_ENABLED: bool = env_bool("AUDIT_LOG_ENABLED", True)
     AUDIT_LOG_FORMAT: str = os.getenv("AUDIT_LOG_FORMAT", "json")  # json or cef
     AUDIT_LOG_TO_OPENSEARCH: bool = env_bool("AUDIT_LOG_TO_OPENSEARCH", True)
+    # true: ``audit_logger.log`` records the event in the audit outbox (one PostgreSQL INSERT)
+    # and a background drainer indexes it, so a slow OpenSearch never slows a request. false:
+    # index synchronously on the request thread (the pre-0.7.0 behaviour).
+    AUDIT_LOG_ASYNC_INDEXING: bool = env_bool("AUDIT_LOG_ASYNC_INDEXING", True)
     # 0 = keep forever (the default). Anything else is the age, in days, after which the daily
     # sweep may delete rows from the prunable audit tables; values below
     # AUDIT_RETENTION_FLOOR_DAYS are rejected at startup (see validate_auth_settings).

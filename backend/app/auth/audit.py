@@ -11,6 +11,9 @@ import json
 import logging
 import os
 import uuid
+from collections.abc import Callable
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -21,6 +24,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
+from app.core.metrics import audit_spool_total
 
 # Re-exported for the existing `from app.auth.audit import request_id_var` callers.
 # This is now the SAME object the middleware sets — it used to be a second
@@ -39,18 +43,29 @@ if TYPE_CHECKING:
 #: that misses the deadline goes to the fallback file like any other failure.
 _AUDIT_WRITE_TIMEOUT_SECONDS = 2
 
+#: The relay's client is off the request thread, so it may wait for one bulk answer: a batch of
+#: ``AUDIT_OUTBOX_BATCH_SIZE`` documents is one request, and a timeout would resend all of them.
+_AUDIT_BULK_TIMEOUT_SECONDS = 10
+
+#: Item statuses of a bulk answer that mean "try this event again later".
+_RETRYABLE_ITEM_STATUSES = frozenset({429, 500, 502, 503, 504})
+
 
 def _audit_index_name(at: datetime | None = None) -> str:
     """The monthly index an event belongs in: the month of ``at`` (default: now)."""
     return f"audit-logs-{(at or datetime.now(UTC)).strftime('%Y.%m')}"
 
 
+@dataclass(frozen=True)
+class DeliveryResult:
+    """What the sink did with one event of a batch: sent, exists, rejected or retry."""
+
+    outcome: str
+    error: str | None = None
+
+
 class AuditSinkUnavailableError(RuntimeError):
     """The audit sink could not take an event now; a later attempt may succeed."""
-
-
-class AuditEventRejectedError(RuntimeError):
-    """The sink refused the event document itself (a field type clash): no retry can succeed."""
 
 
 #: Fields added for content governance (#1277). A pre-existing index gets them through
@@ -95,6 +110,12 @@ class AuditLogger:
         """Initialize the audit logger."""
         self._logger = logging.getLogger("audit")
         self._opensearch_client: OpenSearch | None = None
+        self._drain_client: OpenSearch | None = None
+        # Commits an event to the audit outbox and returns True, or returns False when it could
+        # not. ``services/audit_spool.install`` sets it (``app.auth`` sits below ``app.services``
+        # and cannot import it); until it is set, in a script or a bare import, ``log`` indexes
+        # synchronously, which is correct, just slower.
+        self.async_recorder: Callable[[dict[str, Any]], bool] | None = None
         # Indices this process has already seen exist (or created). Keyed by the
         # monthly index name, so a new month is checked exactly once.
         self._known_indices: set[str] = set()
@@ -107,29 +128,37 @@ class AuditLogger:
             self._logger.setLevel(logging.INFO)
             self._logger.propagate = False
 
-    def _get_opensearch_client(self) -> OpenSearch | None:
-        """Get or create OpenSearch client for audit indexing."""
-        if not settings.AUDIT_LOG_TO_OPENSEARCH:
+    def _build_client(self, timeout: int) -> OpenSearch | None:
+        """A client with no library retries and ``timeout`` seconds per request, or None."""
+        from opensearchpy import OpenSearch
+
+        from app.core.opensearch_auth import opensearch_connection_kwargs
+
+        try:
+            return OpenSearch(
+                **opensearch_connection_kwargs(
+                    timeout=timeout, max_retries=0, retry_on_timeout=False
+                )
+            )
+        except (OpenSearchException, OSError, ValueError) as e:
+            self._logger.warning(f"Failed to initialize OpenSearch client: {e}", exc_info=True)
             return None
 
+    def _get_opensearch_client(self) -> OpenSearch | None:
+        """The request-thread writer client (short timeout), created once."""
+        if not settings.AUDIT_LOG_TO_OPENSEARCH:
+            return None
         if self._opensearch_client is None:
-            from opensearchpy import OpenSearch
-
-            from app.core.opensearch_auth import opensearch_connection_kwargs
-
-            try:
-                self._opensearch_client = OpenSearch(
-                    **opensearch_connection_kwargs(
-                        timeout=_AUDIT_WRITE_TIMEOUT_SECONDS,
-                        max_retries=0,
-                        retry_on_timeout=False,
-                    )
-                )
-            except (OpenSearchException, OSError, ValueError) as e:
-                self._logger.warning(f"Failed to initialize OpenSearch client: {e}", exc_info=True)
-                return None
-
+            self._opensearch_client = self._build_client(_AUDIT_WRITE_TIMEOUT_SECONDS)
         return self._opensearch_client
+
+    def _get_drain_client(self) -> OpenSearch | None:
+        """The relay's bulk client (longer timeout, never used on a request), created once."""
+        if not settings.AUDIT_LOG_TO_OPENSEARCH:
+            return None
+        if self._drain_client is None:
+            self._drain_client = self._build_client(_AUDIT_BULK_TIMEOUT_SECONDS)
+        return self._drain_client
 
     def _format_json(self, event: dict) -> str:
         """Format event as JSON string."""
@@ -366,7 +395,25 @@ class AuditLogger:
             return
         self._write_line(event)
         if settings.AUDIT_LOG_TO_OPENSEARCH:
-            self._index_to_opensearch(event)
+            self._record_in_sink(event)
+
+    def _record_in_sink(self, event: dict[str, Any]) -> None:
+        """Get ``event`` to OpenSearch without making the request wait for it.
+
+        With ``AUDIT_LOG_ASYNC_INDEXING`` the event is committed to the audit outbox first
+        (``async_recorder``, installed by ``services/audit_spool``: one INSERT on a pool of its
+        own) and indexed by the relay in
+        the background, so a slow or down OpenSearch costs the request nothing and loses
+        nothing. When the outbox write fails (PostgreSQL down, spool pool exhausted) or the
+        setting is off, the event is indexed here, with the fallback file behind it.
+        """
+        recorder = self.async_recorder if settings.AUDIT_LOG_ASYNC_INDEXING else None
+        if recorder is not None:
+            spooled = recorder(event)
+            audit_spool_total.labels(result="spooled" if spooled else "degraded").inc()
+            if spooled:
+                return
+        self._index_to_opensearch(event)
 
     def build_event(
         self,
@@ -447,42 +494,83 @@ class AuditLogger:
         else:
             self._logger.info(self._format_json(event))
 
-    def deliver(self, event: dict[str, Any], event_id: str) -> bool:
-        """Deliver one outbox event to the sink, at most once per ``event_id``; raise on failure.
+    def deliver_many(
+        self,
+        items: list[tuple[str, dict[str, Any]]],
+        line_written: Collection[str] = (),
+    ) -> dict[str, DeliveryResult]:
+        """Deliver outbox events to the sink in one bulk request; raise when the sink is down.
 
-        The OpenSearch document id is ``event_id`` and the write is ``op_type=create``, so a
-        resend of an event the index already holds (the relay crashed after the write and
-        before marking the row sent) is answered 409 and indexes nothing. The index is the
-        month of the event's own timestamp, so a resend after a month boundary finds the same
-        index. Unlike :meth:`log`, nothing goes to the fallback file: the outbox row is the
-        durable copy until this returns.
+        ``items`` is ``(event_id, event)`` in delivery order. The OpenSearch document id is
+        ``event_id`` and the action is ``create``, so a resend of an event the index already
+        holds (the relay crashed after the write and before marking the row sent) comes back
+        409 and indexes nothing. The index is the month of the event's own timestamp, so a
+        resend after a month boundary finds the same index. Nothing goes to the fallback file:
+        the outbox row is the durable copy until the row is marked sent.
+
+        The audit line is written once, for each event this call put in the index, unless its id
+        is in ``line_written`` (``log()`` wrote it when it spooled the event; the row's
+        ``line_written`` column).
 
         Returns:
-            True when this call wrote the event; False when the index already held it.
+            ``event_id -> DeliveryResult``: ``sent`` (this call wrote it), ``exists`` (the
+            index already held it), ``rejected`` (the sink refused the document; retrying
+            cannot succeed) or ``retry`` (the sink answered that item with a busy or server
+            error).
 
         Raises:
-            AuditEventRejectedError: the sink refused the document; retrying cannot succeed.
-            AuditSinkUnavailableError: no client, or the write failed; retry later.
+            AuditSinkUnavailableError: no client, or the whole request failed; retry all later.
         """
-        if settings.AUDIT_LOG_TO_OPENSEARCH:
-            client = self._get_opensearch_client()
-            if client is None:
-                raise AuditSinkUnavailableError("OpenSearch audit client unavailable")
-            index_name = _audit_index_name(_event_time(event))
-            try:
+        docs = dict(items)
+        if not settings.AUDIT_LOG_TO_OPENSEARCH:
+            results = {event_id: DeliveryResult("sent") for event_id in docs}
+        else:
+            results = self._bulk_create(docs)
+        for event_id, event in items:
+            if results[event_id].outcome == "sent" and event_id not in line_written:
+                self._write_line(event)
+        return results
+
+    def _bulk_create(self, docs: dict[str, dict[str, Any]]) -> dict[str, DeliveryResult]:
+        from opensearchpy import helpers
+
+        client = self._get_drain_client()
+        if client is None:
+            raise AuditSinkUnavailableError("OpenSearch audit client unavailable")
+        indices = {event_id: _audit_index_name(_event_time(doc)) for event_id, doc in docs.items()}
+        try:
+            for index_name in set(indices.values()):
                 self._ensure_index(client, index_name)
-                client.index(index=index_name, id=event_id, body=event, op_type="create")
-            except Exception as e:
-                status = getattr(e, "status_code", None)
-                if status == 409:
-                    return False
-                self._known_indices.discard(index_name)
-                if status == 400:
-                    raise AuditEventRejectedError(f"{type(e).__name__}: {e}") from e
-                raise AuditSinkUnavailableError(f"{type(e).__name__}: {e}") from e
-        # After the index write, so a sink outage does not repeat the line on every retry.
-        self._write_line(event)
-        return True
+            actions = [
+                {"_op_type": "create", "_index": indices[event_id], "_id": event_id, "_source": doc}
+                for event_id, doc in docs.items()
+            ]
+            answers = list(
+                helpers.streaming_bulk(
+                    client,
+                    actions,
+                    chunk_size=len(actions),
+                    raise_on_error=False,
+                    raise_on_exception=True,
+                    max_retries=0,
+                )
+            )
+        except Exception as e:
+            self._known_indices.difference_update(indices.values())
+            raise AuditSinkUnavailableError(f"{type(e).__name__}: {e}") from e
+        results: dict[str, DeliveryResult] = {}
+        for ok, answer in answers:
+            (item,) = answer.values()
+            status = int(item.get("status", 0))
+            if ok:
+                results[str(item["_id"])] = DeliveryResult("sent")
+            elif status == 409:
+                results[str(item["_id"])] = DeliveryResult("exists")
+            else:
+                error = f"HTTP {status}: {item.get('error')}"
+                kind = "retry" if status in _RETRYABLE_ITEM_STATUSES else "rejected"
+                results[str(item["_id"])] = DeliveryResult(kind, error[:500])
+        return results
 
     def log_login_success(
         self,

@@ -401,6 +401,8 @@ The migration chain progresses through these versions:
 | `v468` | Organization owner |
 | `v469` | `media_file` audio streams (see [Upgrading to 0.7.0](./upgrading-to-0-7-0.md)) |
 | `v470` | `media_file.requested_source_language` (see [Upgrading to 0.7.0](./upgrading-to-0-7-0.md)) |
+| `v471` | `owner_since` on the tables an organization content transfer re-owns |
+| `v472` | `audit_outbox.line_written` (a flag on each outbox row; see [Upgrading to 0.7.0](./upgrading-to-0-7-0.md)) |
 
 What `v397` to `v449` mean for an existing install, including the few that change data, is
 spelled out in [Upgrading to 0.6.0](./upgrading-to-0-6-0.md). For the later releases, see

@@ -203,6 +203,9 @@ if os.environ["SKIP_OPENSEARCH"] == "False":
 # in unit tests: savepoint rollback cannot undo OpenSearch writes, so leaving it
 # on would pollute the live dev audit index with thousands of test login events.
 os.environ.setdefault("AUDIT_LOG_TO_OPENSEARCH", "false")
+# Tests that switch indexing on exercise the synchronous writer with a stand-in client; the
+# outbox spool opens its own database engine (the live one), so it is opt-in per test.
+os.environ.setdefault("AUDIT_LOG_ASYNC_INDEXING", "false")
 
 # Set paths to use temporary directories for testing (must be set before importing config)
 os.environ["DATA_DIR"] = _test_data_dir

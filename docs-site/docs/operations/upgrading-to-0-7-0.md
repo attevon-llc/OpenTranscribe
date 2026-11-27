@@ -186,7 +186,12 @@ Two things you may notice:
 - If the database cannot store the event, the change itself fails too, instead of succeeding
   without a record.
 - Add an alert on `audit_outbox_stuck_events > 0` (see
-  [Monitoring](./monitoring.md#governance-audit-outbox)). The backend has no new setting.
+  [Monitoring](./monitoring.md#governance-audit-outbox)).
+
+All other audit events (failed sign-ins, lockouts, MFA, administrative actions) are now also
+recorded in that table first and indexed into OpenSearch in the background, so a slow
+OpenSearch no longer slows requests. They appear in the audit viewer a moment after the
+request. `AUDIT_LOG_ASYNC_INDEXING=false` in `.env` goes back to indexing on the request.
 
 ## Settings that moved into the admin UI
 

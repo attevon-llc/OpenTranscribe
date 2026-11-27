@@ -714,18 +714,33 @@ MIN_LEGAL_ACCEPTANCE_RETENTION_DAYS = 365
 # accepted). Enforced at startup in config and again inside the audit_prune() SQL function.
 AUDIT_RETENTION_FLOOR_DAYS = 365
 
-# Governance audit outbox (v459, services/audit_outbox.py, issue #1329). A relay pass claims at
+# Audit outbox (v459, services/audit_outbox.py, issue #1329). A relay pass claims at
 # most BATCH rows; a claim is a lease that lapses after LEASE seconds (a relay that died mid-pass
 # releases its rows that way). A failed delivery is retried after BASE * 2^(attempts - 1)
 # seconds, capped at MAX. A pending row older than STUCK_AFTER (or a rejected one) is "stuck":
 # the relay logs it at ERROR and the audit_outbox_stuck_events gauge counts it. Sent rows are
 # deleted after SENT_RETENTION_DAYS (the sink holds them).
 AUDIT_OUTBOX_BATCH_SIZE = 100
-AUDIT_OUTBOX_LEASE_SECONDS = 300
+AUDIT_OUTBOX_LEASE_SECONDS = 120
 AUDIT_OUTBOX_RETRY_BASE_SECONDS = 30
-AUDIT_OUTBOX_RETRY_MAX_SECONDS = 3600
+AUDIT_OUTBOX_RETRY_MAX_SECONDS = 300
 AUDIT_OUTBOX_STUCK_AFTER_SECONDS = 900
 AUDIT_OUTBOX_SENT_RETENTION_DAYS = 7
+
+# Outcome events (``audit_logger.log``) are written to the outbox on a small pool of their own
+# (services/audit_spool.py; one per API process, counted by test_db_connection_budget), never
+# the request's: a request thread holding a pooled connection
+# must not wait for a second one from the same pool. The write is one INSERT, so both bounds are
+# short; past either, ``log()`` falls back to indexing synchronously.
+AUDIT_SPOOL_POOL_SIZE = 1
+AUDIT_SPOOL_MAX_OVERFLOW = 1
+AUDIT_SPOOL_TIMEOUT_SECONDS = 0.5
+AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS = 2
+AUDIT_SPOOL_STATEMENT_TIMEOUT_MS = 1000
+# After a failed write the spool is skipped for this long, so a down database costs one
+# connect attempt per window instead of one per event (the fallback is the 2 s index write).
+AUDIT_SPOOL_BACKOFF_SECONDS = 5
+AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS = 5
 
 # Opt-in voiceprint retention (tasks/voiceprint_retention.py). 0 = off; an operator sets e.g. 24.
 PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY = "privacy.voiceprint_retention_months"

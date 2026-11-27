@@ -125,6 +125,7 @@ search_indexing_files_awaiting_reindex: Gauge
 task_rows_superseded_total: Counter
 task_rows_superseded_active: Gauge
 audit_outbox_stuck_events: Gauge
+audit_spool_total: Counter
 diarization_runs_total: Counter
 
 
@@ -166,6 +167,7 @@ def _register() -> None:
     global task_rows_superseded_total
     global task_rows_superseded_active
     global audit_outbox_stuck_events
+    global audit_spool_total
     global search_indexing_files_awaiting_reindex
     global diarization_runs_total
 
@@ -422,9 +424,18 @@ def _register() -> None:
     # is correct on the API process.
     audit_outbox_stuck_events = Gauge(
         "audit_outbox_stuck_events",
-        "Governance audit events committed to audit_outbox that the audit sink has not received "
+        "Audit events committed to audit_outbox that the audit sink has not received "
         "within 15 minutes, or that it rejected. Should be zero; alert if it stays above zero.",
         multiprocess_mode="mostrecent",
+    )
+
+    audit_spool_total = Counter(
+        "audit_spool_total",
+        "Outcome audit events by how they were recorded: result=spooled (committed to the audit "
+        "outbox, indexed in the background) or degraded (the outbox write failed, so the event "
+        "was indexed on the request thread instead). A rising degraded count means PostgreSQL "
+        "or the audit pool is unhealthy.",
+        ["result"],
     )
 
     # Diarization runs by the engine that served them (issue #1184). Incremented in the GPU

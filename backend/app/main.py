@@ -116,6 +116,12 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     configure_api_threadpool()
 
+    from app.services import audit_spool
+
+    # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
+    # the unit suite turns the spool off with AUDIT_LOG_ASYNC_INDEXING, not by skipping this.
+    audit_spool.install()
+
     if testing_mode():
         logger.info("Test mode: skipping startup tasks")
         yield
@@ -256,6 +262,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Shutting down application...")
 
     await _drain_websockets()
+    await asyncio.to_thread(audit_spool.shutdown)
 
     for task in [
         minio_task,

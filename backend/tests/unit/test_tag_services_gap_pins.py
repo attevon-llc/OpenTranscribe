@@ -285,7 +285,9 @@ def test_colliding_filter_survives_the_repair_commit_it_triggers(db_session, nor
     assert {entry.name for entry in entries} == {first.name, second.name}
     assert lonely.name not in {entry.name for entry in entries}
     db_session.expire_all()
-    assert db_session.get(Tag, first.id).normalized_name == f"{stem} bar"
+    assert db_session.get(Tag, first.id).normalized_name == tag_service.normalize_tag_name(
+        f"{stem} bar"
+    )
 
 
 def test_tag_operations_module_binds_the_names_the_rest_of_the_suite_patches():

@@ -1,0 +1,137 @@
+"""The SECURITY warnings LDAP provisioning writes when it rewrites an existing account.
+
+An email change taken from the directory, and a local account switched to directory
+authentication, are both account-takeover-relevant events, so each leaves a WARNING starting
+with ``SECURITY:`` naming what changed. The refresh and the conversion are exercised on a
+transient ``User`` (no database); the dispatch from ``sync_ldap_user_to_db`` is in
+``TestSyncDispatchWarnings`` and needs a database.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid as uuid_pkg
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from app.auth import ldap_auth
+from app.models.user import User
+from app.services import idp_group_mapping_service
+
+
+def _data(uid: str, email: str) -> ldap_auth.LdapUserData:
+    return ldap_auth.LdapUserData(
+        username=uid, email=email, full_name="Jane", is_admin=False, groups=[]
+    )
+
+
+def _user(**fields: Any) -> User:
+    base: dict[str, Any] = {
+        "email": "old@example.com",
+        "full_name": "Stored",
+        "auth_type": "ldap",
+        "ldap_uid": "jdoe",
+        "role": "user",
+        "is_superuser": False,
+    }
+    base.update(fields)
+    return User(**base)
+
+
+def _security_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and r.getMessage().startswith("SECURITY:")
+    ]
+
+
+@pytest.mark.parametrize("path", ["update", "convert"])
+def test_an_email_change_is_a_security_warning_naming_both_addresses(path, caplog):
+    user = _user(auth_type="local" if path == "convert" else "ldap")
+    func = (
+        ldap_auth._convert_local_user_to_ldap if path == "convert" else ldap_auth._update_ldap_user
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.auth"):
+        func(MagicMock(), user, "jdoe", "new@example.com", _data("jdoe", "new@example.com"))
+
+    (message,) = _security_warnings(caplog)
+    assert "old@example.com" in message and "new@example.com" in message
+    assert "jdoe" in message
+    assert user.email == "new@example.com"
+
+
+@pytest.mark.parametrize("path", ["update", "convert"])
+def test_an_unchanged_or_empty_email_is_not_a_warning_and_never_clears_the_stored_one(path, caplog):
+    user = _user(auth_type="local" if path == "convert" else "ldap")
+    func = (
+        ldap_auth._convert_local_user_to_ldap if path == "convert" else ldap_auth._update_ldap_user
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.auth"):
+        func(MagicMock(), user, "jdoe", "", _data("jdoe", ""))
+        func(MagicMock(), user, "jdoe", "old@example.com", _data("jdoe", "old@example.com"))
+
+    assert _security_warnings(caplog) == []
+    assert user.email == "old@example.com"
+
+
+def _no_group_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neutralise group mapping wherever the module under test might look it up."""
+    for target in (idp_group_mapping_service, ldap_auth):
+        monkeypatch.setattr(
+            target, "resolve_grants", lambda *a, **k: MagicMock(grants_admin=False), raising=False
+        )
+        monkeypatch.setattr(target, "reconcile_user", lambda *a, **k: None, raising=False)
+
+
+class TestSyncDispatchWarnings:
+    """Pending wave run: these need the database."""
+
+    def test_a_login_that_changes_the_email_warns(self, db_session, caplog, monkeypatch):
+        uid = f"p3-warn-{uuid_pkg.uuid4().hex[:10]}"
+        _no_group_mapping(monkeypatch)
+        db_session.add(
+            User(
+                email=f"{uid}-old@example.com",
+                hashed_password="x",
+                is_active=True,
+                is_superuser=False,
+                role="user",
+                auth_type="ldap",
+                ldap_uid=uid,
+            )
+        )
+        db_session.commit()
+
+        with caplog.at_level(logging.WARNING, logger="app.auth"):
+            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, f"{uid}-new@example.com"))
+
+        (message,) = _security_warnings(caplog)
+        assert f"{uid}-old@example.com" in message and f"{uid}-new@example.com" in message
+
+    def test_a_local_account_converted_to_ldap_warns(self, db_session, caplog, monkeypatch):
+        uid = f"p3-conv-{uuid_pkg.uuid4().hex[:10]}"
+        email = f"{uid}@example.com"
+        _no_group_mapping(monkeypatch)
+        db_session.add(
+            User(
+                email=email,
+                hashed_password="x",
+                is_active=True,
+                is_superuser=False,
+                role="user",
+                auth_type="local",
+                ldap_uid=uid,
+            )
+        )
+        db_session.commit()
+
+        with caplog.at_level(logging.WARNING, logger="app.auth"):
+            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, email))
+
+        (message,) = _security_warnings(caplog)
+        assert email in message

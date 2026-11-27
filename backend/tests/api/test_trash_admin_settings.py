@@ -28,7 +28,7 @@ def no_trash_setting(db_session):
 
 
 def _file(db, owner, size: int) -> MediaFile:
-    row: MediaFile = add_media_file(db, owner, prefix="stats", file_size=size)
+    row: MediaFile = add_media_file(db, owner.id, prefix="stats", file_size=size)
     return row
 
 

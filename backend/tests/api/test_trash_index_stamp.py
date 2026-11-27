@@ -41,7 +41,7 @@ def recorded(monkeypatch) -> dict[str, list[Any]]:
 
 def _file(db, owner) -> MediaFile:
     row: MediaFile = add_media_file(
-        db, owner, prefix="stamp", file_size=1, status=FileStatus.PENDING
+        db, owner.id, prefix="stamp", file_size=1, status=FileStatus.PENDING
     )
     return row
 

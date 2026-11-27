@@ -15,12 +15,14 @@ from datetime import timedelta
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services import hidden_media_service
@@ -29,46 +31,22 @@ _TITLE = "Quillbarrow standup"
 
 
 def _file(db_session, owner, **overrides) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    row = MediaFile(
-        uuid=file_uuid,
+    row: MediaFile = add_media_file(
+        db_session,
+        owner.id,
         filename=f"{_TITLE}.wav",
         title=_TITLE,
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
         file_size=4096,
-        status=overrides.pop("status", "completed"),
         is_public=False,
-        user_id=owner.id,
         upload_time=datetime.now(UTC),
         **overrides,
     )
-    db_session.add(row)
-    db_session.commit()
-    db_session.refresh(row)
     return row
 
 
 def _shared_with(db_session, owner, viewer, *files: MediaFile) -> Collection:
     """A personal collection of ``owner``'s holding ``files``, shared read-only with ``viewer``."""
-    collection = Collection(
-        uuid=uuid.uuid4(), name=f"Shared {uuid.uuid4().hex[:6]}", user_id=owner.id
-    )
-    db_session.add(collection)
-    db_session.commit()
-    for media_file in files:
-        db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            uuid=uuid.uuid4(),
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=viewer.id,
-            permission="viewer",
-        )
-    )
-    db_session.commit()
+    collection: Collection = add_collection_share(db_session, owner, list(files), viewer)
     return collection
 
 
@@ -318,8 +296,7 @@ def test_the_dashboard_lists_leave_out_a_hidden_file_but_the_counts_do_not(
 
     def _status():
         response = client.get("/api/my-files/status", headers=user_token_headers)
-        assert response.status_code == status.HTTP_200_OK, response.text
-        body = response.json()
+        body = ok_json(response)
         recent = {f["uuid"] for f in body["recent_files"]["files"]}
         problem = {f["uuid"] for f in body["problem_files"]["files"]}
         return recent, problem, body["status_counts"]["total"]
@@ -386,8 +363,7 @@ def test_a_tags_file_list_honours_the_hidden_mode(
         response = client.get(
             f"/api/tags/{tag.uuid}/files", headers=user_token_headers, params=params
         )
-        assert response.status_code == status.HTTP_200_OK, response.text
-        body = response.json()
+        body = ok_json(response)
         return {f["uuid"] for f in body["files"]}, body["total"]
 
     assert _files() == ({str(shown_file.uuid)}, 1)

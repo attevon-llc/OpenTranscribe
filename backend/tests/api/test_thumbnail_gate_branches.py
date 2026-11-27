@@ -38,7 +38,7 @@ def _org(db_session) -> Organization:
 def _file(db_session, owner, organization_id: int | None) -> MediaFile:
     row: MediaFile = add_media_file(
         db_session,
-        owner,
+        owner.id,
         prefix="thumb",
         organization_id=organization_id,
         is_public=False,

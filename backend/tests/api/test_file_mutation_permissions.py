@@ -41,7 +41,7 @@ def _make_file(
     active_task_id: str | None = None,
 ) -> MediaFile:
     media_file: MediaFile = add_media_file(
-        db_session, owner, prefix="mutation_perm", status=status, active_task_id=active_task_id
+        db_session, owner.id, prefix="mutation_perm", status=status, active_task_id=active_task_id
     )
 
     if with_segment:

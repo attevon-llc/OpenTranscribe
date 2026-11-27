@@ -8,13 +8,10 @@ path the permission service knows.
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
-from app.models.sharing import CollectionShare
 from fixtures.auth_read_commit import is_auth_read_commit
+from fixtures.media_rows import add_collection_share
 
 
 class ReindexRecorder:
@@ -73,19 +70,6 @@ def count_commits(monkeypatch, db) -> list[int]:
     return seen
 
 
-def share_file(db, owner, target, media_file, permission: str = "viewer") -> CollectionShare:
+def share_file(db, owner, target, media_file, permission: str = "viewer") -> None:
     """Give ``target`` ``permission`` on ``media_file`` via a one-file collection of ``owner``."""
-    collection = Collection(name=f"share-{uuid.uuid4().hex[:8]}", user_id=owner.id)
-    db.add(collection)
-    db.flush()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    grant = CollectionShare(
-        collection_id=collection.id,
-        shared_by_id=owner.id,
-        target_type="user",
-        target_user_id=target.id,
-        permission=permission,
-    )
-    db.add(grant)
-    db.commit()
-    return grant
+    add_collection_share(db, owner, media_file, target, permission=permission)

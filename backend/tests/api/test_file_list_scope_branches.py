@@ -27,7 +27,7 @@ def _auto_mode(monkeypatch):
 
 def _file(db_session, owner, organization_id: int | None = None, **extra) -> MediaFile:
     row: MediaFile = add_media_file(
-        db_session, owner, prefix="scope", organization_id=organization_id, **extra
+        db_session, owner.id, prefix="scope", organization_id=organization_id, **extra
     )
     return row
 

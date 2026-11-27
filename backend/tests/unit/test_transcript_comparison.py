@@ -16,6 +16,7 @@ import uuid as uuid_pkg
 
 import numpy as np
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
@@ -28,20 +29,10 @@ from app.utils.transcript_comparison import export_word_reference
 
 
 def _make_media_file(db_session, user_id: int) -> MediaFile:
-    fuuid = uuid_pkg.uuid4()
-    media_file = MediaFile(
-        uuid=fuuid,
-        filename=f"comparison-fixture-{fuuid.hex[:8]}.wav",
-        storage_path=f"media/comparison-fixture/{fuuid}.wav",
-        content_type="audio/wav",
-        file_size=1000,
-        user_id=user_id,
-        status="completed",
+    row: MediaFile = add_media_file(
+        db_session, user_id, prefix="comparison-fixture", file_size=1000
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 # ---------------------------------------------------------------------------

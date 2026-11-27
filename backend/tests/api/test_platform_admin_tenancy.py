@@ -46,7 +46,7 @@ def _org(db_session) -> Organization:
 
 def _file(db_session, owner, organization_id: int | None = None, **kwargs) -> MediaFile:
     row: MediaFile = add_media_file(
-        db_session, owner, prefix="padmin", organization_id=organization_id, **kwargs
+        db_session, owner.id, prefix="padmin", organization_id=organization_id, **kwargs
     )
     return row
 

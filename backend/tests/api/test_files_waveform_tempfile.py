@@ -65,7 +65,7 @@ def storage(monkeypatch):
 def _make_file(db_session, owner) -> MediaFile:
     row: MediaFile = add_media_file(
         db_session,
-        owner,
+        owner.id,
         prefix="wave_tmp",
         title="wave_tmp",
         file_size=len(_PAYLOAD),

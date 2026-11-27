@@ -43,7 +43,9 @@ def _org(db) -> Organization:
 
 
 def _file(db, owner, organization_id=None) -> MediaFile:
-    row: MediaFile = add_media_file(db, owner, prefix="trash_perm", organization_id=organization_id)
+    row: MediaFile = add_media_file(
+        db, owner.id, prefix="trash_perm", organization_id=organization_id
+    )
     return row
 
 

@@ -50,7 +50,7 @@ def destroyed(monkeypatch, db_session):
 def make_file(db, owner, *, status=FileStatus.COMPLETED, completed_days_ago=0) -> MediaFile:
     row: MediaFile = add_media_file(
         db,
-        owner,
+        owner.id,
         prefix="purge",
         file_size=4096,
         status=status,

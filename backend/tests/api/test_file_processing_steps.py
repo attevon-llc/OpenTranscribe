@@ -12,11 +12,9 @@ import uuid
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_collection_share
 
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
 from app.services.file_provenance import record_stage
 
 STEPS = ["transcription", "diarization", "voiceprints", "summary", "topics", "speaker_names"]
@@ -137,20 +135,7 @@ def test_a_viewer_the_file_is_shared_with_sees_the_same_rows(
 ):
     media_file = _make_file(db_session, normal_user)
     _record_a_run(db_session, media_file)
-    collection = Collection(user_id=normal_user.id, name=f"provenance-{uuid.uuid4().hex[:8]}")
-    db_session.add(collection)
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=normal_user.id,
-            target_type="user",
-            target_user_id=other_user.id,
-            permission="viewer",
-        )
-    )
-    db_session.commit()
+    add_collection_share(db_session, normal_user, media_file, other_user)
 
     steps = _detail_steps(client, other_user_auth_headers, media_file)
     assert steps["diarization"]["provider"] == "pyannote.ai"

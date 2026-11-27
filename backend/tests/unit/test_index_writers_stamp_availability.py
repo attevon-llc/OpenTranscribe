@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import ast
 import contextlib
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -27,7 +26,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fixtures.media_rows import add_media_file
 
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 
 APP = Path(__file__).resolve().parents[2] / "app"
@@ -194,22 +195,23 @@ def test_the_legacy_transcript_document_carries_the_stamp(monkeypatch):
 
 
 def _file(db, owner, *, trashed: bool) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"writer_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1,
-    )
+    trash_columns: dict[str, object] = {}
     if trashed:
-        media_file.deleted_at = datetime.now(UTC)
-        media_file.purge_after = datetime.now(UTC) + timedelta(days=30)
-        media_file.trash_origin = "user"
-    db.add(media_file)
-    db.flush()
-    return media_file
+        trash_columns = {
+            "deleted_at": datetime.now(UTC),
+            "purge_after": datetime.now(UTC) + timedelta(days=30),
+            "trash_origin": "user",
+        }
+    row: MediaFile = add_media_file(
+        db,
+        owner.id,
+        prefix="writer",
+        file_size=1,
+        status=FileStatus.PENDING,
+        commit=False,
+        **trash_columns,
+    )
+    return row
 
 
 def test_the_index_metadata_reads_the_trash_state_from_the_row(db_session, normal_user):

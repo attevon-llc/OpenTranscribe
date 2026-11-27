@@ -8,9 +8,9 @@ the queue). A refused task returns ``skipped`` with the code and does no work.
 from __future__ import annotations
 
 import contextlib
-import uuid
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.models.media import MediaFile
@@ -32,20 +32,14 @@ def refused_file(db_session, normal_user, monkeypatch):
 
     monkeypatch.setattr(session_utils, "session_scope", _scope)
     db_session.add(SystemSettings(key=LEGAL_PROCESSING_REQUIRED_KEYS_KEY, value=TERMS))
-    row = MediaFile(
-        uuid=str(uuid.uuid4()),
+    row: MediaFile = add_media_file(
+        db_session,
+        normal_user.id,
         filename="backstop.wav",
         title="backstop",
-        storage_path="media/test/backstop.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
         is_public=False,
         retry_count=0,
-        user_id=normal_user.id,
     )
-    db_session.add(row)
-    db_session.commit()
     return row
 
 

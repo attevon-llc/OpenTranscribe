@@ -22,6 +22,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.media import Task
@@ -30,18 +31,9 @@ from app.models.media import Task
 @pytest.fixture
 def transcribed_file(db_session, normal_user):
     """A completed file, as it exists when summarization is dispatched."""
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=normal_user.id,
-        filename="summary_terminus.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
+    media_file: MediaFile = add_media_file(
+        db_session, normal_user.id, filename="summary_terminus.wav"
     )
-    db_session.add(media_file)
-    db_session.commit()
     return media_file
 
 

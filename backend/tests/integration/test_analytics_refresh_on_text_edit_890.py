@@ -21,32 +21,19 @@ task runs, ``AnalyticsService.compute_and_save_analytics``, against the edited r
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_media_file
 
-from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.services.analytics_service import AnalyticsService
 
 
 def _make_file_with_segment(db_session, owner, *, text: str) -> tuple[MediaFile, TranscriptSegment]:
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"analytics890_{uuid.uuid4().hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=4096,
-        status=FileStatus.COMPLETED,
-        duration=30.0,
+    media_file: MediaFile = add_media_file(
+        db_session, owner.id, prefix="analytics890", file_size=4096, duration=30.0
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
 
     segment = TranscriptSegment(
         media_file_id=media_file.id,

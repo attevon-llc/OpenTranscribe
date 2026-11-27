@@ -46,7 +46,7 @@ def external_destroy(monkeypatch):
 
 def _file(db, owner, *, organization_id=None, status=FileStatus.COMPLETED) -> MediaFile:
     row: MediaFile = add_media_file(
-        db, owner, prefix="trash", organization_id=organization_id, file_size=2048, status=status
+        db, owner.id, prefix="trash", organization_id=organization_id, file_size=2048, status=status
     )
     return row
 

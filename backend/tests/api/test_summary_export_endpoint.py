@@ -21,10 +21,10 @@ file's header for why the exact subject-first phrasing matters to ``en_core_web_
 from __future__ import annotations
 
 import inspect
-import uuid
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_collection_share
 
 from app.api.endpoints.summarization import export_summary
 from app.models.media import MediaFile
@@ -264,29 +264,8 @@ def test_a_share_recipient_may_export_the_summary_they_can_read(
     """A share recipient with read access may export the summary they can already see —
     matches ``get_file_by_uuid_with_permission``'s default (no ``min_permission``), same as
     ``GET .../summary`` itself."""
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
     media_file = _make_file(db_session, other_user, {"bluf": "Shared recording summary."})
-    collection = Collection(
-        user_id=other_user.id,
-        name=f"shared-{uuid.uuid4().hex[:8]}",
-        description="summary export share test",
-    )
-    db_session.add(collection)
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=other_user.id,
-            target_type="user",
-            target_user_id=normal_user.id,
-            permission="viewer",
-        )
-    )
-    db_session.commit()
+    add_collection_share(db_session, other_user, media_file, normal_user)
 
     response = _export(client, user_token_headers, media_file)
 

@@ -71,7 +71,7 @@ def login_headers(client, user: User) -> dict[str, str]:
 
 
 def make_file(db, owner: User, organization_id: int | None) -> MediaFile:
-    row: MediaFile = add_media_file(db, owner, prefix="sa", organization_id=organization_id)
+    row: MediaFile = add_media_file(db, owner.id, prefix="sa", organization_id=organization_id)
     return row
 
 

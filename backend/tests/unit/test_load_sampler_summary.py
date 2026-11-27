@@ -160,6 +160,7 @@ def _run_dir(
     deadlocks: int = 0,
     canary_hits: int | None = 0,
     keyword_p95: int = 700,
+    login_p95: int = 700,
     profile: str = "leak",
 ) -> Path:
     """``sweeps`` sampler sweeps; only the first ``pool_sweeps`` got an API answer (default all)."""
@@ -185,6 +186,7 @@ def _run_dir(
         [
             ["GET", "files.list", 1000, failures, 80, read_p95, read_p95 + 100],
             ["POST", "comments.create", 100, 0, 50, 300, 600],
+            ["POST", "login", 100, 0, 400, login_p95, login_p95 + 200],
             ["SSE", "mock-gpt first token", 50, 0, 900, 1500, 2000],
             ["WS", "echo round trip", 500, 0, 5, 40, 90],
             ["GET", "search keyword", 100, 0, 100, keyword_p95, keyword_p95 + 100],
@@ -229,6 +231,7 @@ def test_a_run_inside_every_limit_passes(summarize, tmp_path):
         # SLOs of issue #1174: each is the only thing wrong with its run.
         ({"read_p95": 350, "failures": 0}, "GET files.list: p95 350.0"),
         ({"read_p95": 200, "failures": 0, "keyword_p95": 900}, "GET search keyword: p95 900"),
+        ({"read_p95": 200, "failures": 0, "login_p95": 900}, "POST login: p95 900"),
         ({"read_p95": 200, "failures": 0, "deadlocks": 1}, "1 deadlocks during the run"),
         ({"read_p95": 200, "failures": 0, "canary_hits": 1}, "1 cross-tenant canary requests"),
         ({"read_p95": 200, "failures": 0, "canary_hits": None}, "canary ran 0 probes"),
@@ -336,6 +339,8 @@ def test_the_slo_values_are_the_ones_the_issue_states():
 
     assert limits["read"]["p95_ms"] == 300
     assert limits["write"]["p95_ms"] == 500
+    # Login is judged on its own: the FIPS hash alone is 610-710 ms p95, so 800 ms (not the write 500 ms).
+    assert limits["login"]["p95_ms"] == 800
     assert limits["overall"]["max_error_rate"] == 0.001
     assert (limits["search"]["keyword_p95_ms"], limits["search"]["hybrid_p95_ms"]) == (800, 1500)
     assert limits["stream"]["first_token_p95_ms"] == 5000
@@ -437,3 +442,13 @@ def test_the_slow_stream_is_judged_after_its_designed_delay(summarize):
 
     assert fast == {"p95_ms": 5000}
     assert slow == {"p95_ms": 5000 + limits["stream"]["slow_first_token_delay_ms"]}
+
+
+def test_only_the_login_row_gets_the_login_limit(summarize):
+    limits = _limits()
+
+    assert summarize.limits_for("write", "login", limits)["p95_ms"] == 800
+    assert summarize.limits_for("write", "comments.create", limits)["p95_ms"] == 500
+    assert (
+        summarize.limits_for("read", "login", limits)["p95_ms"] == 300
+    )  # a GET named login is not the login

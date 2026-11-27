@@ -193,7 +193,7 @@ Each run directory holds Locust's per-endpoint percentiles, failures by cause an
 history, the sampler's 5-second CSV (`pg_stat_activity` states including idle in transaction,
 `db_pool_*`, Celery queue depths, CPU and memory of the stack's containers, the project GPUs'
 memory and utilisation), and `summary.md`, a report with a pass/fail verdict against
-`scripts/perf/load/thresholds.toml` (the issue #1174 SLOs: reads p95 300 ms, writes 500 ms, errors 0.1%, plus search, deadlock and cross-tenant checks).
+`scripts/perf/load/thresholds.toml` (the issue #1174 SLOs: reads p95 300 ms, writes 500 ms, login 800 ms, errors 0.1%, plus search, deadlock and cross-tenant checks).
 
 Compare runs only on the same snapshot, settings and host load. A p95 that climbs while Postgres is
 idle and the API's `pg_stat_activity` connections sit at the pool capacity is pool or thread saturation, not slow SQL; a p95

@@ -59,7 +59,7 @@ OpenTranscribe backend is built with modern Python technologies:
 - **Redis** - Task broker and caching (shared singleton via `app/core/redis.py`)
 - **PostgreSQL** - Primary database
 - **MinIO** - S3-compatible object storage
-- **OpenSearch 3.4** - Full-text search, vector search, and neural search (ML Commons)
+- **OpenSearch 3.10** - Full-text search, vector search, and neural search (ML Commons)
 
 ### AI/ML Stack
 - **WhisperX** - Advanced speech recognition (default: `large-v3-turbo`, 40x realtime on A6000)

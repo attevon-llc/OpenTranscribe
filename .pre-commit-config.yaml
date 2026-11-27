@@ -209,7 +209,7 @@ repos:
         # parses as `((cd && test) || npm ci); build`: a failed `cd` runs `npm ci` in the WRONG
         # directory, and a failed `npm ci` still falls through to the build, reporting a
         # confusing build error instead of the install error that caused it.
-        entry: bash -c 'cd docs-site && { [ -d node_modules ] || npm ci; } && npm run build'
+        entry: bash -c 'cd docs-site && { [ -d node_modules ] || npm ci --ignore-scripts; } && npm run build'
         language: system
         files: ^docs-site/(docs|blog|src|static)/|^docs-site/(docusaurus\.config\.ts|sidebars\.ts|package\.json)$
         pass_filenames: false
@@ -382,7 +382,7 @@ repos:
       # Offline leg only (npm lockfile); the Python leg needs a resolver run and lives in CI.
       - id: license-gate-npm
         name: npm dependency licences stay within the permissive-only policy
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/check-licenses.py --npm-only'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/check-licenses.py --npm-only'
         language: system
         pass_filenames: false
         files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
@@ -452,7 +452,7 @@ repos:
       # CI runs both stages. `[ -d node_modules ] || npm ci` for the same reason as docs-build.
       - id: guard-eslint-ratchet
         name: frontend lint warnings ratchet (baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_eslint_ratchet.py'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_eslint_ratchet.py'
         language: system
         pass_filenames: false
         files: ^(frontend/(src/|eslint\.config\.js$|package\.json$)|scripts/guards/.*)
@@ -463,7 +463,7 @@ repos:
       # noUnusedLocals/noUnusedParameters (tsconfig.ratchets.json) covers .svelte files instead.
       - id: guard-svelte-unused
         name: unused locals in .svelte files ratchet (baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_svelte_unused.py'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_svelte_unused.py'
         language: system
         pass_filenames: false
         files: ^(frontend/(src/|tsconfig[^/]*\.json$|package\.json$)|scripts/guards/.*)
@@ -475,7 +475,7 @@ repos:
       # a content hash of the frontend tree), so the pair costs one run, not two.
       - id: guard-nuia
         name: noUncheckedIndexedAccess errors ratchet (baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_nuia_ratchet.py'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_nuia_ratchet.py'
         language: system
         pass_filenames: false
         files: ^(frontend/(src/|tsconfig[^/]*\.json$|package\.json$)|scripts/guards/.*)
@@ -495,7 +495,7 @@ repos:
       # frontend/src; --min-tokens and the scan set live in the script. Seconds, not minutes.
       - id: guard-duplicates
         name: duplicated code ratchet (baselined)
-        entry: bash -c '{ [ -x frontend/node_modules/.bin/jscpd ] || (cd frontend && npm ci); } && python3 scripts/guards/check_duplicates.py'
+        entry: bash -c '{ [ -x frontend/node_modules/.bin/jscpd ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_duplicates.py'
         language: system
         pass_filenames: false
         files: ^((backend/app|backend/tests|scripts)/.*\.py|frontend/src/|scripts/guards/.*|frontend/package\.json$)
@@ -506,7 +506,7 @@ repos:
       # loads the vite/vitest configs and takes tens of seconds, like the eslint ratchet.
       - id: guard-knip
         name: frontend dead code and import cycles ratchet (knip, madge; baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_knip.py'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py'
         language: system
         pass_filenames: false
         files: ^(frontend/(src/|scripts/|package\.json$|knip\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
@@ -518,7 +518,7 @@ repos:
       # `svelte-kit sync` writes the tsconfig the program extends (node_modules/$app).
       - id: eslint-typed
         name: frontend type-aware lint (typescript-eslint projectService)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && cd frontend && npx --no-install svelte-kit sync >/dev/null 2>&1 && npm run --silent lint:types'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && cd frontend && npx --no-install svelte-kit sync >/dev/null 2>&1 && npm run --silent lint:types'
         language: system
         pass_filenames: false
         files: ^frontend/(src/.*\.(ts|js|svelte)|eslint(\.typed)?\.config\.js|tsconfig[^/]*\.json|package\.json)$
@@ -530,13 +530,13 @@ repos:
       # config, baseline or dependency change, which no staged-file run would notice.
       - id: guard-stylelint-staged
         name: frontend CSS lint ratchet, staged files (stylelint, baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_stylelint_ratchet.py "$@"' --
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_stylelint_ratchet.py "$@"' --
         language: system
         files: ^frontend/src/.*\.(css|svelte)$
         stages: [pre-commit]
       - id: guard-stylelint
         name: frontend CSS lint ratchet, whole tree (stylelint, baselined)
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci); } && python3 scripts/guards/check_stylelint_ratchet.py'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_stylelint_ratchet.py'
         language: system
         pass_filenames: false
         files: ^(frontend/(src/.*\.(css|svelte)|stylelint\.config\.mjs|package\.json)$|scripts/guards/(check_stylelint_ratchet\.py|_baseline\.py|baselines/stylelint\.txt)$)

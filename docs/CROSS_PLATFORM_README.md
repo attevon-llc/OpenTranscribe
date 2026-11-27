@@ -184,7 +184,7 @@ The system automatically detects and configures:
 │  ├─ PostgreSQL (Database)                                       │
 │  ├─ Redis (Task Queue + Cache)                                  │
 │  ├─ MinIO (Object Storage)                                      │
-│  ├─ OpenSearch 3.4.0 (Full-text + Neural Search, ML Commons)   │
+│  ├─ OpenSearch 3.10.1 (Full-text + Neural Search, ML Commons)   │
 │  ├─ Flower (Celery monitoring)                                  │
 │  ├─ Docs (embedded documentation, proxied at /docs/)           │
 │  └─ NGINX (optional reverse proxy, required for PKI mTLS)      │

@@ -23,7 +23,7 @@ Point it at a throwaway cluster, never the shared dev one::
 
     docker run -d --rm --name kwlat-os --cpus 2 -e discovery.type=single-node \\
         -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true \\
-        -p 127.0.0.1:55691:9200 opensearchproject/opensearch:3.4.0
+        -p 127.0.0.1:55691:9200 opensearchproject/opensearch:3.10.1
     OPENSEARCH_PORT=55691 pytest tests/integration/test_keyword_search_latency_opensearch.py \\
         -m integration -o addopts= -p no:xdist -s
 """

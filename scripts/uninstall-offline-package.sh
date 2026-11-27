@@ -267,7 +267,7 @@ remove_images() {
     echo "  - postgres:17.12-alpine"
     echo "  - redis:8.2.11-alpine3.22"
     echo "  - docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7"
-    echo "  - opensearchproject/opensearch:3.4.0"
+    echo "  - opensearchproject/opensearch:3.10.1"
     echo ""
     echo "Note: Removing images will require re-loading them if you reinstall"
     echo ""
@@ -289,7 +289,7 @@ remove_images() {
         "postgres:17.12-alpine"
         "redis:8.2.11-alpine3.22"
         "docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7"
-        "opensearchproject/opensearch:3.4.0"
+        "opensearchproject/opensearch:3.10.1"
     )
 
     for image in "${images[@]}"; do

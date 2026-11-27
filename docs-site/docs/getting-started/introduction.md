@@ -51,7 +51,7 @@ OpenTranscribe combines state-of-the-art AI models with a modern web interface t
 
 ### Search & Discovery
 - Hybrid search combining BM25 keyword and neural semantic search via OpenSearch ML Commons
-- OpenSearch 3.4.0 with ML Commons native neural search and RRF merging
+- OpenSearch 3.10.1 with ML Commons native neural search and RRF merging
 - Advanced filtering by speaker, date, tags, duration
 - Collections for organizing related media with group sharing
 - Interactive waveform visualization with click-to-seek

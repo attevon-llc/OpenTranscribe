@@ -20,8 +20,11 @@ WORKDIR /app
 
 # Install dependencies first (layer caching)
 COPY package*.json ./
+# --ignore-scripts: no dependency lifecycle script runs in the build (supply-chain hardening; the
+# lockfile's only install scripts are a core-js banner and @swc/core's binding check, and the
+# build is verified without them). Enforced by test_npm_install_ignores_scripts.py.
 # Cache mount: downloads persist between builds, never committed to the image.
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
 
 # Copy source and build with /docs/ base URL.
 #

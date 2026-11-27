@@ -21,7 +21,7 @@ COPY --chown=node:node package.json package-lock.json ./
 # `su-exec node` (not a USER line) keeps the image ending as root, which the entrypoint needs to repair
 # reused volumes before it drops privileges; su-exec does not set HOME, so npm gets it explicitly.
 RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
-    HOME=/home/node su-exec node:node npm ci \
+    HOME=/home/node su-exec node:node npm ci --ignore-scripts \
     && su-exec node:node mkdir -p .svelte-kit
 
 # Create static directory for fonts

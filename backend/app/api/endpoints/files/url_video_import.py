@@ -47,9 +47,9 @@ def _extract_video_info(
     try:
         video_info = media_service.extract_video_info(
             normalized_url,
+            user_id=user_id,
             media_username=media_username,
             media_password=media_password,
-            user_id=user_id,
         )
         video_id = video_info.get("id")
         video_title = video_info.get("title", "Media Video")

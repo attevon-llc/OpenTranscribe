@@ -1,25 +1,17 @@
-/**
- * Tag wire shapes, mirroring `backend/app/schemas/tag.py` (the bulk-action
- * envelope lives in `backend/app/api/endpoints/files/management.py`).
- *
- * Field names and literal unions are the JSON contract; keep them snake_case and
- * edit them by hand alongside the Pydantic models, since nothing generates them.
+/*
+ * Hand-written mirror of `backend/app/schemas/tag.py` (tags have no generated client types).
+ * Field names stay snake_case: they are the wire format.
  */
 
-/** How a tag relates to the caller, computed by the server per request. */
 type TagOwnership = 'mine' | 'system' | 'shared_with_me';
 
 export interface Tag {
   uuid: string;
   name: string;
-  /** Origin of the tag: `manual`, `auto_ai`, `ai_accepted`, or null for built-in rows. */
   source?: string | null;
+  /** Who the tag belongs to; absent on payloads that predate the field (treated as `mine`). */
   ownership?: TagOwnership;
-  /**
-   * The server's verdict on whether it would accept this caller's rename, merge,
-   * delete, impact preview and sharing of the tag. Every write control in the UI
-   * keys off this; never re-derive it from the role or the ownership label.
-   */
+  /** The server's verdict on whether the caller may rename or delete this tag. */
   can_write: boolean;
 }
 
@@ -28,11 +20,8 @@ export interface TagWithCount extends Tag {
 }
 
 /**
- * Client mirror of the server's deployment-scope check for system tags, used
- * only to decide whether to offer promote. Any admin may write system tags in a
- * single-tenant deployment; in a multi-tenant one only a super admin may. An
- * unknown tenancy is treated as multi-tenant so a plain admin is never offered a
- * write the server would refuse.
+ * Shared-vocabulary (system) tags are writable by a super administrator, and by an
+ * administrator only on a single-tenant install. An unknown tenancy counts as multi-tenant.
  */
 export function canWriteSystemTags(
   role: string | undefined,
@@ -42,10 +31,10 @@ export function canWriteSystemTags(
   return role === 'admin' && tenancyMode === 'single';
 }
 
-/** The values `GET /tags?scope=` accepts. */
+/** The tag manager's ownership filter: every ownership value, or all of them. */
 export type TagScope = 'all' | TagOwnership;
 
-/** A tag carried by part of a file selection (`GET /tags/for-files`). */
+/** A tag on a file selection, with how many of the selected files carry it. */
 export interface TagOnSelection extends Tag {
   file_count: number;
   selection_size: number;
@@ -58,7 +47,6 @@ export interface TagShareTarget {
   shared_by?: string | null;
 }
 
-/** Exactly one of the two targets is set. */
 export interface TagShareCreate {
   target_user_uuid?: string;
   target_group_uuid?: string;
@@ -73,7 +61,6 @@ export interface TaggedFile {
 
 export interface TagFileList {
   files: TaggedFile[];
-  /** Every accessible file carrying the tag, which may exceed `files.length`. */
   total: number;
 }
 
@@ -88,13 +75,12 @@ interface TagClusterMember extends Tag {
   suggested_survivor: boolean;
 }
 
-/** A near match of a cluster, never one of its members. */
 interface TagClusterSuggestion extends Tag {
   usage_count: number;
   similarity: number;
 }
 
-/** Tags that normalize to the same name. */
+/** Tags whose names normalize to the same key, plus near misses worth folding in. */
 export interface TagCollisionCluster {
   normalized_name: string;
   members: TagClusterMember[];
@@ -109,7 +95,7 @@ interface TagImpactEntry {
   total_file_count: number;
 }
 
-/** What a mutation would touch: the files the caller sees, and all of them. */
+/** What a delete or merge would touch: files the caller can see, and files in total. */
 export interface TagImpact {
   tags: TagImpactEntry[];
   accessible_file_count: number;
@@ -128,7 +114,6 @@ export interface TagMergeRequest {
 export interface TagMutationResult {
   tag: Tag | null;
   merged: boolean;
-  /** A rename onto another tag's name: nothing was applied, `impact` describes the merge. */
   requires_confirmation: boolean;
   deleted_uuids: string[];
   impact: TagImpact;

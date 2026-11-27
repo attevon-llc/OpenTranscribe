@@ -115,6 +115,17 @@ def test_every_e2e_pytest_phase_records_skip_reasons_and_a_junit_report():
     assert not missing_xml, f"pytest phases that write no junit report: {missing_xml}"
 
 
+def test_every_e2e_pytest_phase_keeps_its_failure_traces_in_its_own_output_dir():
+    """pytest-playwright deletes ``--output`` at session start: a shared one loses phase 1's traces."""
+    invocations = _pytest_invocations(E2E_RUNNER)
+    outputs = [re.search(r'--output "([^"]+)"', i) for i in invocations]
+    assert all(outputs), f"pytest phases with the shared default output dir: {invocations}"
+    dirs = [m.group(1) for m in outputs if m]
+    assert len(set(dirs)) == len(dirs), f"phases sharing an output dir: {dirs}"
+    # Before the caller's own args, so an explicit --output still wins (pytest keeps the last).
+    assert all(i.index("--output") < i.index('"${ARGS[@]}"') for i in invocations), invocations
+
+
 def test_skip_reasons_is_actually_rs():
     """Guard the guard: ``SKIP_REASONS`` satisfying the check above must really be ``-rs``."""
     source = E2E_RUNNER.read_text(encoding="utf-8")

@@ -19,6 +19,7 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import text
 
 from app.auth.audit_events import AuditEventType
 from app.auth.roles import ROLE_SUPER_ADMIN
@@ -47,6 +48,19 @@ def _user(db_session, *, last_login_at, role="user", is_active=True):
     db_session.commit()
     db_session.refresh(user)
     return user
+
+
+@pytest.fixture(autouse=True)
+def _no_other_account_is_idle(request):
+    """The sweep scans the whole ``user`` table, so every account a shared database already
+    holds counts as a candidate. A development database keeps accounts from old test runs whose
+    last login aged past 90 days (a calendar time bomb: the same assertions read 0-2 until the
+    day they read 7-9). Give every existing account a login of right now, inside the test's own
+    rolled-back transaction, so each assertion counts only the rows this test creates."""
+    uses_production_txn = "production_txn_session" in request.fixturenames
+    db = request.getfixturevalue("production_txn_session" if uses_production_txn else "db_session")
+    db.execute(text('UPDATE "user" SET last_login_at = now() WHERE last_login_at IS NOT NULL'))
+    db.commit()
 
 
 @pytest.fixture

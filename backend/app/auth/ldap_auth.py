@@ -341,6 +341,14 @@ def ldap_authenticate(
 # --- provisioning ----------------------------------------------------------------------------
 
 
+def _account_by_ldap_uid(db: Session, ldap_uid: str) -> User | None:
+    return db.query(User).filter(User.ldap_uid == ldap_uid).first()
+
+
+def _account_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(User.email == email).first()
+
+
 def _apply_directory_profile(user: User, username: str, email: str, full_name: str) -> None:
     """Copy the directory's email and display name onto the account (never blanking either)."""
     if email and email != user.email:
@@ -366,7 +374,7 @@ def _create_ldap_user(
         ValueError: the insert conflicted but no row can be found afterwards.
     """
     role = ROLE_ADMIN if is_admin else ROLE_USER
-    user = User(
+    account = User(
         email=email,
         full_name=ldap_data["full_name"] or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
@@ -377,23 +385,20 @@ def _create_ldap_user(
         is_superuser=role_implies_superuser(role),
         approval_status=initial_approval_status(db),
     )
-    db.add(user)
+    db.add(account)
     logger.info("Creating LDAP user %s with role %s", username, role)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         logger.info("LDAP user %s was created concurrently; using that account", username)
-        existing = (
-            db.query(User).filter(User.ldap_uid == username).first()
-            or db.query(User).filter(User.email == email).first()
-        )
+        existing = _account_by_ldap_uid(db, username) or _account_by_email(db, email)
         if existing is None:
             raise ValueError(
                 f"LDAP user {username} conflicted on insert but no row was found"
             ) from None
         return existing
-    return user
+    return account
 
 
 def _update_ldap_user(
@@ -433,10 +438,10 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
     email = ldap_data["email"]
     groups = ldap_data["groups"] or []
 
-    user = db.query(User).filter(User.ldap_uid == username).first()
-    if user is not None:
+    account = _account_by_ldap_uid(db, username)
+    if account is not None:
         account_linking.assert_provider_id_link_permitted(
-            user,
+            account,
             provider=AUTH_TYPE_LDAP,
             source_identifier=username,
             asserted_email=email,
@@ -444,10 +449,10 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
             failure_headers=_LOGIN_REFUSAL_HEADERS,
         )
     else:
-        user = db.query(User).filter(User.email == email).first()
-        if user is not None:
+        account = _account_by_email(db, email)
+        if account is not None:
             account_linking.assert_email_link_permitted(
-                user,
+                account,
                 provider=AUTH_TYPE_LDAP,
                 source_identifier=username,
                 email_verified=LDAP_ASSERTS_EMAIL_VERIFIED,
@@ -458,24 +463,24 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
     grants = idp_group_mapping_service.resolve_grants(db, MAPPING_SOURCE_LDAP, groups)
     effective_admin = bool(ldap_data["is_admin"]) or bool(grants.grants_admin)
 
-    if user is None:
-        user = _create_ldap_user(db, username, email, ldap_data, is_admin=effective_admin)
-    elif user.auth_type == AUTH_TYPE_LOCAL:
+    if account is None:
+        account = _create_ldap_user(db, username, email, ldap_data, is_admin=effective_admin)
+    elif account.auth_type == AUTH_TYPE_LOCAL:
         logger.warning(
             "SECURITY: converting local account %s to LDAP sign-in; its local password is cleared",
-            user.email,
+            account.email,
         )
-        user = _convert_local_user_to_ldap(db, user, username, email, ldap_data)
+        account = _convert_local_user_to_ldap(db, account, username, email, ldap_data)
     else:
-        user = _update_ldap_user(db, user, username, email, ldap_data)
+        account = _update_ldap_user(db, account, username, email, ldap_data)
 
     idp_group_mapping_service.reconcile_user(
         db,
-        user,
+        account,
         MAPPING_SOURCE_LDAP,
         groups,
         legacy_admin=bool(ldap_data["is_admin"]),
         reason="idp_login",
     )
-    db.refresh(user)
-    return user
+    db.refresh(account)
+    return account

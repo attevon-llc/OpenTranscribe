@@ -390,12 +390,7 @@ def merge_tags(
 def _collision(db: Session, tag: Tag, cleaned: str, normalized: str, user_id: int) -> Tag | None:
     """Another tag in the renamed tag's own tenant that already answers to the new name."""
     if is_system_tag(tag):
-        return db.scalars(
-            select(Tag)
-            .where(system_tag(), Tag.normalized_name == normalized, Tag.id != tag.id)
-            .order_by(Tag.id)
-            .limit(1)
-        ).first()
+        return _lowest_system_tag(db, normalized, exclude=tag.id)
     owner = tag.user_id if tag.user_id is not None else user_id
     return lookup_existing_tag(db, normalized, cleaned, owner, tag.organization_id)
 
@@ -545,6 +540,7 @@ def _same_form_ids(
 
 
 def _lowest_system_tag(db: Session, form: str, *, exclude: int) -> Tag | None:
+    """The shared tag with this normalized name that has the lowest id, other than ``exclude``."""
     return db.scalars(
         select(Tag)
         .where(system_tag(), Tag.normalized_name == form, Tag.id != exclude)

@@ -1,6 +1,6 @@
 # Audit indexing off the request thread (outbox for every audit event)
 
-**Status:** implemented on `lane/audit-outbox-1127` (v0.7.0). **Finding:** load test "audit M8".
+**Status:** implemented on `lane/audit-outbox-1127` (v0.7.0). Where this text and the code differ, the code wins; differences found while building are listed in section 8. **Finding:** load test "audit M8".
 
 ## 1. Problem
 
@@ -142,3 +142,14 @@ call `audit_outbox.relay()` or poll).
 1. `_line_written` payload key vs a `line_written` column (needs v472, a detection arm and a
    reset-dev run). Chosen: the key; revisit if the table gets other flags.
 2. Beat interval stays 60 s; lower it if operators want a shorter worst case when a process dies.
+
+## 8. As built (differences from sections 3 and 5)
+
+* The spool, its engine and the drainer are one module, `app/services/audit_spool.py`, not
+  `app/auth/audit_spool.py`: the layer contract forbids `app.auth` importing `app.services`, and
+  the drainer calls the relay. `AuditLogger` holds an `async_recorder` hook that
+  `audit_spool.install()` sets (API lifespan, and the relay task module every worker loads);
+  a process that never installs it indexes synchronously.
+* Setting `AUDIT_LOG_ASYNC_INDEXING` (default true) switches the spool; the unit suite forces it
+  false because the spool opens the stack's real database.
+* Commits: plan, bulk delivery, spool, then docs/CHANGELOG/live test.

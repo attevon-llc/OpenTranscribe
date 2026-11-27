@@ -310,6 +310,33 @@ assets=("${present_sboms[@]}" "${checksum_assets[@]}")
 [[ -f "${checksum_dir}/SHA256SUMS" ]] && assets+=("${checksum_dir}/SHA256SUMS")
 # --- END release-assets ---
 
+# --- BEGIN release-signing ---
+# Sign the file list the installer and `update-full` verify (docs/design/update_signing_plan.md). The
+# key is supplied by the owner through RELEASE_SIGNING_KEY_FILE; with none (or an unusable one) this
+# fails closed BEFORE `gh release create`, because an unsigned release would fail every verified install.
+# sign-artifacts.sh exits 3 for "no usable key" and 1 for a signing/verification failure.
+sign_rc=0
+sign_out="$("$SCRIPT_DIR/sign-artifacts.sh" "$VERSION")" || sign_rc=$?
+if (( sign_rc == 3 )); then
+    record release-signing-key-configured fail \
+        "RELEASE_SIGNING_KEY_FILE unset or unusable (see the message above)" \
+        "export RELEASE_SIGNING_KEY_FILE=<key outside the repo>; see releasing.md 'Signing key'"
+    record release-artifacts-signed not-measured "no usable signing key"
+    echo -e "${RED}cannot sign the release: no usable signing key${NC}" >&2
+    fail_out 1 '"export RELEASE_SIGNING_KEY_FILE=<key outside the repo>, then re-run finish"'
+fi
+record release-signing-key-configured pass
+if (( sign_rc != 0 )) || [[ -z "$sign_out" ]]; then
+    record release-artifacts-signed fail "sign-artifacts.sh failed (rc=${sign_rc})" \
+        "./scripts/release/sign-artifacts.sh $VERSION"
+    echo -e "${RED}signing the release artifacts failed${NC}" >&2
+    fail_out 1 "\"./scripts/release/sign-artifacts.sh $VERSION\""
+fi
+record release-artifacts-signed pass
+mapfile -t signing_assets <<< "$sign_out"
+assets+=("${signing_assets[@]}")
+# --- END release-signing ---
+
 # The documented hand-off of scan reports into tracked security-reports/ (left uncommitted for
 # scripts/push-security-reports.sh); nothing before this stage writes there.
 published_reports="$(release_assets_publish_reports "$scan_dir")"
@@ -373,6 +400,21 @@ if ! gh release create "$VERSION" \
     fail_out 1 "\"gh release view $VERSION\""
 fi
 record github-release-created pass
+
+# Prove what was just published, before anyone merges the installer to the default branch: run the
+# REAL installer path (release-manifest download + signature verification, no override) against the
+# live GitHub Release assets. A signing key that is not in the keyring, a missing .sig asset or a hash
+# that does not match fails here, not on the first user's install.
+echo -e "${YELLOW}Verifying the published release installs with its signature...${NC}" >&2
+if ./scripts/verify-install-paths.sh --ref "$VERSION" >&2; then
+    record signed-install-verified pass
+else
+    record signed-install-verified fail \
+        "the installer could not install the published $VERSION with its signature" \
+        "fix the signing assets, then ./scripts/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
+    echo -e "${RED}the published release does not verify: do not merge the release branch to the default branch${NC}" >&2
+    fail_out 1 "\"./scripts/verify-install-paths.sh --ref $VERSION\""
+fi
 
 echo -e "${GREEN}released $VERSION${NC}" >&2
 [[ ${#assets[@]} -gt 0 ]] && echo "  assets: ${assets[*]}" >&2

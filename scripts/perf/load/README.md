@@ -284,7 +284,7 @@ python3 scripts/perf/load/summarize.py "$RUN"                                   
 | `report.html`, `locust.log`, `sampler.log` | Locust's own report and both logs |
 
 The limits are in `thresholds.toml` and are the SLOs of issue #1174: page reads p95 300 ms,
-keyword search 800 ms, hybrid search 1.5 s, writes 500 ms, chat first token 5 s, errors 0.1%,
+keyword search 800 ms, hybrid search 1.5 s, writes 500 ms, login 800 ms, chat first token 5 s, errors 0.1%,
 no deadlock (`pg_stat_database.deadlocks`, last sample minus first), no cross-tenant canary
 hit (and the canary must have run), no connection idle in a transaction for over a second, the
 pool saturated in at most 5% of samples, at least 80% of sampler sweeps producing data, memory

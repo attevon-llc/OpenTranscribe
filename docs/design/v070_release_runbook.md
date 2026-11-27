@@ -13,9 +13,10 @@ owner's go. Companion: `v060_release_runbook.md` (the same flow for 0.6.0),
 - **Run everything from the main checkout, on this branch.** No release worktree, no file copying: the
   gitignored files `preflight` needs (`nginx/ssl/server.crt` + `server.key`,
   `scripts/release-tests/.env.test-secrets`, `.env`) live there.
-- Master is protected, so the bump commit lands via this branch. After `tag`, open the PR
-  `release/v0.7.0` -> `master` as a MERGE commit (never squash), then check
-  `git merge-base --is-ancestor v0.7.0 origin/master`.
+- Master is protected, so the bump commit lands via this branch. After `tag`, the PR
+  `release/v0.7.0` -> `master` may be OPENED (as a MERGE commit, never squash), but it is MERGED only after
+  `finish` has created the GitHub Release with its signature assets (see "Signed release and the merge
+  order" below). Then check `git merge-base --is-ancestor v0.7.0 origin/master`.
 - The image that is built, scanned and rehearsed must be the exact commit that is tagged: tag the branch
   head, never a later merge commit.
 
@@ -49,6 +50,21 @@ under QEMU.
 
 Each of `tag`, `publish`, `smoke` (stack stopped), `promote` and `finish` is a separate go from the owner.
 Never chain them with `run --yes`. A red gate is investigated, never just re-run.
+
+## Signed release and the merge order
+The installer and `update-full` verify a signed file list (`docs/design/update_signing_plan.md`). The
+installer is served from `master` and installs the newest published release, so `master` must receive the
+verifying installer only after a SIGNED release is the newest one: before that, every new `curl | bash`
+install fails closed (v0.6.1 publishes no signature). Enforced, not just ordered:
+1. Owner, once: `scripts/release/signing-keys.sh generate <dir outside the repo>`, then `add-public`, commit.
+   `verify` fails (`signing-keyring-ready`) while the keyring is empty.
+2. `finish` needs `RELEASE_SIGNING_KEY_FILE` (and its passphrase file); without a usable key it fails
+   closed before `gh release create` (`release-signing-key-configured`).
+3. `finish` then runs `verify-install-paths.sh --ref v0.7.0` against the published assets and records
+   `signed-install-verified` (blocking). Confirm the assets too:
+   `gh release view v0.7.0 --json assets --jq '.assets[].name'` lists `release-artifacts.sums` and `.sig`.
+4. Only then merge the PR. Its `install-paths` check runs the default mode (the real one-liner, no
+   override) and stays red until the signed release is `latest`, so an early merge is visible.
 
 ## Pull request
 The PR body lists one `Closes #N` per line (a comma list closes only the first issue). Verify issue state

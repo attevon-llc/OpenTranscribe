@@ -55,10 +55,12 @@ def _download(tmp_path: Path, body: str) -> subprocess.CompletedProcess[str]:
     (tmp_path / "keep.txt").write_text("working\n")
     script = "\n".join(
         [
-            "GREEN=; YELLOW=; RED=; NC=; MANIFEST_BORROWED=0",
+            "GREEN=; YELLOW=; RED=; NC=; MANIFEST_BORROWED=0; RELEASE_SIGNING_MODE=unsigned",
+            f"source {REPO_ROOT / 'scripts' / 'lib' / 'release-verify.sh'}",
             f'curl() {{ while [ "$1" != -o ]; do shift; done; printf %s "{body}" > "$2"; }}',
             extract_function(MANAGER, "update_download_artifact"),
-            'update_download_artifact keep.txt "" https://x main',
+            # Staged first; the live file is replaced only when the whole set is committed.
+            'update_download_artifact keep.txt "" https://x main && release_stage_commit',
         ]
     )
     return _bash(script, tmp_path)

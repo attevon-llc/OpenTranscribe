@@ -642,6 +642,76 @@ manifest for an architecture string, which a *degraded but present* arm64 leg pa
    point is that a CUDA image and a CPU image have no reason to be the same size, which is
    why "arm64 is 8.4× smaller" went unnoticed for as long as it did.
 
+## Signing key (owner step)
+
+Every release publishes `release-artifacts.sums` (SHA-256 of each file in `release-manifest.txt`, taken from
+git at the tag) and its signature as assets of the GitHub Release. The installer and `update-full` verify
+them with the public key embedded in the scripts and refuse to install otherwise (fail closed). The
+private key is held by the owner, never stored in the repository, and supplied at `finish` time. Design and
+tool choice: `docs/design/update_signing_plan.md`.
+
+**One key pair signs both the images and the updates.** The image-signing work uses a cosign key pair
+(`cosign generate-key-pair`; ECDSA P-256) whose public half is committed at `security/keys/cosign.pub`. That
+directory is the single source of truth for the update keyring too: `scripts/lib/release-verify.sh` and the
+verbatim copy in `setup-opentranscribe.sh` are generated from `security/keys/*.pub`.
+
+**One-time setup:**
+
+```bash
+# 1. The cosign key pair (private key outside the checkout). If the image-signing step already made it,
+#    security/keys/cosign.pub exists: skip to step 2.
+cosign generate-key-pair                       # writes cosign.key and cosign.pub; keep cosign.key OUT of the repo
+./scripts/release/signing-keys.sh add-public cosign.pub     # copies it to security/keys/cosign.pub and syncs
+# 2. Regenerate the embedded keyring from security/keys/*.pub, then commit security/keys, the library and the installer.
+./scripts/release/signing-keys.sh sync
+./scripts/release/signing-keys.sh check
+```
+
+`signing-keys.sh generate <dir outside the repo>` makes an openssl-format P-256 key instead, for an owner
+who does not use cosign. Back up the private key and its password offline. The `verify` stage fails
+(`signing-keyring-ready`) while the keyring is empty or differs from `security/keys`, so this cannot be
+forgotten, and `test_release_signing_verify.py` fails on the same drift.
+
+**Signing at release time** (`finish` calls `scripts/release/sign-artifacts.sh`):
+
+```bash
+export RELEASE_SIGNING_KEY_FILE=/path/outside/the/repo/cosign.key    # mode 0600
+export COSIGN_PASSWORD=...                                            # a cosign key; cosign must be on PATH
+./scripts/release.sh finish 0.7.0 --yes
+```
+
+For an openssl-format key use `RELEASE_SIGNING_PASSPHRASE_FILE` (a file, never argv; keep it on different
+media from the key, or leave it unset to be prompted, which happens twice: once when the key is checked and
+once when it signs). Without a usable key (unset, group/world-readable, inside the repo, not in the keyring)
+`finish` fails before `gh release create` with `release-signing-key-configured`.
+`sign-artifacts.sh <version> --dry-run` checks the keyring and builds the hashes without a key. cosign signs
+with `sign-blob`, which by default also records the signature in the public Sigstore transparency log; the
+file list is public, so that is harmless, and the pending wave check runs the real cosign once.
+
+**Rotating the key (two-key window).**
+
+1. Add the new public key (`signing-keys.sh add-public <new.pub>`; it becomes `security/keys/release-<id>.pub`
+   next to `cosign.pub`). Release N then has both keys in the keyring.
+2. Sign release N with both: also export `RELEASE_SIGNING_KEY_FILE_2`. `finish` attaches
+   `release-artifacts.sums.sig` (key 1) and `.sig2` (key 2); an install holding either key verifies it.
+3. After users have updated through release N, remove the old key with
+   `signing-keys.sh remove <old fingerprint>` (`signing-keys.sh list` prints fingerprints) and sign with the
+   new key only.
+4. If a key is compromised, ship the next release signed by the surviving key with the bad key removed.
+   Installs that never update keep trusting the old keyring: an inherent limit of embedded keys.
+
+**The override.** Releases older than v0.7.0, and branches, publish no signed metadata; installing them needs
+the per-run flag `--allow-unsigned` (installer and `update-full`). It only covers a ref with no signed
+metadata at all, never an invalid signature or a hash mismatch, and is not read from the environment.
+`rehearse` exports a variable naming exactly its own branch for the scenarios it runs (they install an
+unreleased branch); that is for the release harness only and is not an end-user setting.
+
+**Merge order is enforced.** The installer is served from the default branch and installs the newest
+published release. After `finish` creates the GitHub Release, it runs `verify-install-paths.sh --ref <tag>`
+against the real assets (criterion `signed-install-verified`, blocking). Merge the release branch to the
+default branch only after that passes: the PR's `install-paths` check runs the real one-liner with no
+override and stays red while `latest` has no signature. See `docs/design/v070_release_runbook.md`.
+
 ## Before you start
 
 Cutting a release is not the place to discover a regression. Run
@@ -688,6 +758,8 @@ matrix runs the release twice.
 | `scripts/release.sh` | The orchestrator — arg parsing, ledger, dispatch |
 | `scripts/release/NN-<stage>.sh` | One file per stage; each runnable on its own |
 | `scripts/release/release-criteria.yaml` | Gate definitions, read by the script **and** CI |
+| `scripts/release/sign-artifacts.sh`, `signing-keys.sh`, `signing-lib.sh` | Release signing: sign the file list, manage the embedded keyring |
+| `scripts/lib/release-verify.sh` | The verifier (sourced by `opentranscribe.sh`, embedded verbatim in `setup-opentranscribe.sh`) |
 | `scripts/release-tests/` | The four rehearsal scenarios + `lib/guardrails.sh` |
 | `scripts/release-tests/selftest-cleanup.sh` | Numbered cases over the harness's own destructive paths; prints a pass/fail tally — **run after any `guardrails.sh` change** |
 | `.claude/skills/release/SKILL.md` | The agent-facing interface |

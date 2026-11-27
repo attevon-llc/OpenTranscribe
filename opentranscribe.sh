@@ -45,6 +45,10 @@ fi
 # common.sh: without it the upgrade runs, unwarned.
 # shellcheck source=scripts/lib/stale-env-values.sh
 [ -f ./scripts/lib/stale-env-values.sh ] && . ./scripts/lib/stale-env-values.sh
+# Release signature verification for update-full. Unlike the two above this one is NOT optional:
+# update-full refuses (fail closed) when it is missing, see cmd_update_full.
+# shellcheck source=scripts/lib/release-verify.sh
+[ -f ./scripts/lib/release-verify.sh ] && . ./scripts/lib/release-verify.sh
 
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
 # `:=` is safe to run whether or not common.sh (above) already assigned it -- unlike a
@@ -1811,7 +1815,7 @@ function show_help {
     echo "                breached-password list (a few hours, needs internet); omit for the models."
     echo "  logs [svc]    View logs (all or specific service)"
     echo "  update        Pull latest Docker images and restart (run 'backup' first)"
-    echo "  update-full   Update images AND configuration files"
+    echo "  update-full   Update images AND configuration files (--allow-unsigned, --allow-downgrade)"
     echo "  clean         Remove all volumes and data (CAUTION)"
     echo "  backup        Backup the database (optional --encrypt)"
     echo "  restore       Restore the database from a backup file (see --help below)"
@@ -2210,7 +2214,9 @@ update_fetch_manifest() {
         rm -f release-manifest.txt.new
         fallback_branch=$(resolve_default_branch)
 
-        if [ -n "$fallback_branch" ] && [ "$fallback_branch" != "$branch" ] &&
+        # A signed release carries its own manifest in the signed list, so a missing one is a failure,
+        # never a reason to take an unsigned list from another branch.
+        if [ "${RELEASE_SIGNING_MODE:-}" = unsigned ] && [ -n "$fallback_branch" ] && [ "$fallback_branch" != "$branch" ] &&
             curl -fsSL "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${fallback_branch}/release-manifest.txt" \
                 -o release-manifest.txt.new; then
             MANIFEST_BORROWED=1
@@ -2225,12 +2231,18 @@ update_fetch_manifest() {
             exit 1
         fi
     fi
-    mv release-manifest.txt.new release-manifest.txt
+    if ! release_signing_check_staged release-manifest.txt.new release-manifest.txt; then
+        rm -f release-manifest.txt.new
+        exit 1
+    fi
+    # Stays staged: it replaces the live manifest together with the artifacts, never before them.
+    release_stage_add release-manifest.txt ""
 }
 
-# Download one manifest artifact ($1 path, $2 flags) from $3 (raw base URL). Echoes the result line and
-# returns 1 only for a REQUIRED artifact that failed. Download to .new first so a failed fetch never
-# truncates a working file.
+# Stage one manifest artifact ($1 path, $2 flags) from $3 (raw base URL) as <path>.new and verify it;
+# nothing live is replaced here (update_download_manifest_artifacts commits once every file passed).
+# Echoes the result line and returns 1 only for a REQUIRED artifact that failed or a file that failed
+# verification, including an optional one.
 update_download_artifact() {
     local artifact_path="$1" artifact_flags="$2" github_raw="$3" branch="$4"
     local artifact_dir
@@ -2238,13 +2250,23 @@ update_download_artifact() {
     [ "$artifact_dir" = "." ] || mkdir -p "$artifact_dir"
 
     # -s: an empty 200 body must not replace a working file (the installer checks the same).
-    if curl -fsSL "$github_raw/$artifact_path" -o "${artifact_path}.new" && [ -s "${artifact_path}.new" ]; then
-        mv "${artifact_path}.new" "$artifact_path"
-        case ",$artifact_flags," in *,exec,*) chmod +x "$artifact_path" ;; esac
+    # The signed list decides what exists: an unlisted path is never fetched, and a listed one whose
+    # bytes differ from the signed hash is a hard failure even when optional.
+    local signed=1
+    if release_signing_unlisted "$artifact_path"; then
+        signed=0
+    fi
+    if [ "$signed" -eq 1 ] && curl -fsSL "$github_raw/$artifact_path" -o "${artifact_path}.new" && [ -s "${artifact_path}.new" ]; then
+        if ! release_signing_check_staged "${artifact_path}.new" "$artifact_path"; then
+            rm -f "${artifact_path}.new"
+            return 1
+        fi
+        release_stage_add "$artifact_path" "$artifact_flags"
         echo -e "  ${GREEN}✓${NC} $artifact_path"
         return 0
     fi
     rm -f "${artifact_path}.new"
+    [ "$signed" -eq 1 ] || echo -e "  ${YELLOW}ℹ${NC}  $artifact_path is not in the signed release file list"
     case ",$artifact_flags," in
         *,optional,*)
             echo -e "  ${YELLOW}⚠️${NC} $artifact_path (optional, not in this release)"
@@ -2261,8 +2283,9 @@ update_download_artifact() {
     return 0
 }
 
-# Walk release-manifest.txt and download every non-`preserve` artifact. Exits 1 when a required one
-# failed: a partial config set is worse than the old one.
+# Walk the staged release manifest and stage every non-`preserve` artifact, then install them all
+# together. Exits 1, with every staged file deleted and the previous install untouched, when any
+# required one failed or any file failed verification: a partial config set is worse than the old one.
 update_download_manifest_artifacts() {
     local branch="$1" github_raw="$2"
     local update_failed=0 manifest_line artifact_path artifact_flags
@@ -2277,15 +2300,16 @@ update_download_manifest_artifacts() {
         case ",$artifact_flags," in *,preserve,*) continue ;; esac
 
         update_download_artifact "$artifact_path" "$artifact_flags" "$github_raw" "$branch" || update_failed=1
-    done < release-manifest.txt
+    done < release-manifest.txt.new
 
     if [ "$update_failed" -ne 0 ]; then
+        release_stage_discard
         echo ""
-        echo -e "${RED}❌ One or more required files failed to download.${NC}"
-        echo -e "${YELLOW}Not restarting: a partial config set is worse than the old one.${NC}"
-        echo -e "${YELLOW}Your previous docker-compose.yml is at docker-compose.yml.bak${NC}"
+        echo -e "${RED}❌ One or more required files failed to download or verify.${NC}"
+        echo -e "${YELLOW}Nothing was changed: the previous files are all still in place.${NC}"
         exit 1
     fi
+    release_stage_commit
 }
 
 # Report new .env keys rather than touching the user's .env. A release that
@@ -2344,7 +2368,53 @@ update_print_model_cache_note() {
     fi
 }
 
+# Establish RELEASE_SIGNING_MODE for ref $1: `verified` (signed file list fetched and checked) or, only
+# with --allow-unsigned and only for a ref that publishes no signed metadata, `unsigned`. Returns 1 when
+# the update must not proceed.
+update_require_signature() {
+    if ! declare -F release_signing_begin >/dev/null; then
+        echo -e "${RED}❌ scripts/lib/release-verify.sh is missing, so the release signature cannot be checked.${NC}"
+        echo -e "${YELLOW}   Re-run the installer to restore it.${NC}"
+        return 1
+    fi
+    release_signing_begin "$1"
+}
+
+# Refuse a signed release OLDER than the one last installed from signed metadata (recorded in
+# .opentranscribe-release), unless --allow-downgrade: a verified signature proves who signed a release,
+# not that it is the newest. $1 ref, $2 true when --allow-downgrade was given.
+update_refuse_signed_downgrade() {
+    local release='^v?[0-9]+\.[0-9]+\.[0-9]+$' last older
+    [ "${RELEASE_SIGNING_MODE:-}" = verified ] && [ "$2" != true ] && [ -f .opentranscribe-release ] || return 0
+    last=$(head -n 1 .opentranscribe-release)
+    [[ $last =~ $release && $1 =~ $release ]] || return 0
+    older=$(printf '%s\n%s\n' "${last#v}" "${1#v}" | sort -V | head -1)
+    if [ "$older" = "${1#v}" ] && [ "${1#v}" != "${last#v}" ]; then
+        echo -e "${RED}❌ Refusing to move config files from $last back to the older release $1.${NC}"
+        echo -e "${YELLOW}   A valid signature does not prove a release is the newest. If you really mean${NC}"
+        echo -e "${YELLOW}   to roll back: ./opentranscribe.sh update-full --allow-downgrade${NC}"
+        return 1
+    fi
+}
+
 cmd_update_full() {
+    # The dispatcher passes the subcommand itself as $1.
+    shift || true
+    # The override is a per-run flag only: a value left in the environment must not turn verification off.
+    RELEASE_ALLOW_UNSIGNED=0
+    unset OPENTRANSCRIBE_ALLOW_UNSIGNED
+    local arg allow_downgrade=false
+    for arg in "$@"; do
+        case "$arg" in
+            --allow-unsigned) RELEASE_ALLOW_UNSIGNED=1 ;;
+            --allow-downgrade) allow_downgrade=true ;;
+            *)
+                echo -e "${RED}❌ Unknown option for update-full: ${arg}${NC}"
+                echo "Usage: ./opentranscribe.sh update-full [--allow-unsigned] [--allow-downgrade]"
+                exit 2
+                ;;
+        esac
+    done
     check_environment
     echo -e "${YELLOW}📥 Full update: Updating configuration files and Docker images...${NC}"
     echo ""
@@ -2355,6 +2425,10 @@ cmd_update_full() {
     # URL-encode the branch name (replace / with %2F for feature branches)
     encoded_branch="${branch//\//%2F}"
     github_raw="https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${encoded_branch}"
+
+    # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
+    update_require_signature "$branch" || exit 1
+    update_refuse_signed_downgrade "$branch" "$allow_downgrade" || exit 1
 
     # Backup current opentranscribe.sh
     cp opentranscribe.sh opentranscribe.sh.bak 2>/dev/null || true
@@ -2367,6 +2441,7 @@ cmd_update_full() {
 
     update_fetch_manifest "$branch" "$github_raw"
     update_download_manifest_artifacts "$branch" "$github_raw"
+    [ "${RELEASE_SIGNING_MODE:-}" = verified ] && printf '%s\n' "$branch" > .opentranscribe-release
     update_report_env_drift
 
     echo ""
@@ -2569,19 +2644,14 @@ setup_ssl_check_prereqs() {
         exit 1
     fi
 
-    # Check if nginx/site.conf.template exists
+    # Check if nginx/site.conf.template exists. Not fetched here: update-full downloads it at the pinned
+    # release AND verifies it against the signed file list, while a bare curl would not (the template is
+    # rendered into the proxy config).
     if [ ! -f nginx/site.conf.template ]; then
-        echo -e "${YELLOW}⚠️  NGINX configuration template not found${NC}"
-        echo "   Downloading nginx/site.conf.template..."
-        mkdir -p nginx/ssl
-        # A REAL fetch, not a printed remedy: this pulled the nginx template from
-        # tip-of-development onto a pinned deployment, so an HTTPS install could get
-        # a proxy config written for a backend it is not running.
-        curl -fsSL "$(raw_url_for nginx/site.conf.template)" -o nginx/site.conf.template || {
-            echo -e "${RED}❌ Failed to download nginx configuration${NC}"
-            echo -e "${YELLOW}   Or run:  ./opentranscribe.sh update-full${NC}"
-            exit 1
-        }
+        echo -e "${RED}❌ NGINX configuration template not found${NC}"
+        echo "   Expected: nginx/site.conf.template"
+        echo -e "${YELLOW}   Restore it (verified against the signed release):  ./opentranscribe.sh update-full${NC}"
+        exit 1
     fi
 }
 

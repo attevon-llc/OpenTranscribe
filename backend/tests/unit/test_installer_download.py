@@ -11,6 +11,7 @@ from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
+from tests.unit._shell_extract import extract_release_verify_block
 from tests.unit._shell_extract import requires_install_scripts
 
 pytestmark = requires_install_scripts
@@ -55,6 +56,8 @@ def _curl_stub(bin_dir: Path, requested: Path, *, manifest_at: set[str]) -> None
         '  http*) url="$1"; shift ;;\n'
         "  *) shift ;;\n"
         "esac; done\n"
+        # No signed release metadata is published for these refs (the override test paths): 404, status on stdout.
+        'case "$url" in *release-artifacts.sums*) echo 404; exit 0 ;; esac\n'
         f'echo "$url" >> {requested}\n'
         # The repo API call feeds resolve_default_branch; it writes to stdout, not -o.
         'case "$url" in\n'
@@ -90,6 +93,7 @@ def _run_installer_download(tmp_path: Path, *, manifest_at: set[str], ref: str =
     snippet = (
         "set -uo pipefail\n"
         "RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        + extract_release_verify_block()
         + extract_function(INSTALLER, "resolve_default_branch")
         + "\n".join(
             extract_function(INSTALLER, n)
@@ -106,7 +110,11 @@ def _run_installer_download(tmp_path: Path, *, manifest_at: set[str], ref: str =
         capture_output=True,
         text=True,
         cwd=str(workdir),
-        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "OPENTRANSCRIBE_BRANCH": ref},
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "OPENTRANSCRIBE_BRANCH": ref,
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": ref,
+        },
     )
     return proc, workdir, requested.read_text().splitlines()
 

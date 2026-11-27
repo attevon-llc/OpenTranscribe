@@ -123,6 +123,45 @@ run a one-shot `migrate` service first, and the backend only starts once it has
 finished (see [How migrations run](#how-migrations-run)). When it is finished, the
 script prints the version that is actually running.
 
+### Signed downloads (from v0.7.0)
+
+`update-full` (and the installer) download your compose files and scripts from the release tag. From v0.7.0
+each release carries a signed list of the SHA-256 of every one of those files, and the script refuses to
+use a file that does not match. The signature is checked with a public key built into
+`opentranscribe.sh` / `setup-opentranscribe.sh` (needs `openssl`, present on Linux and macOS), so a
+tampered mirror, a rewritten tag or a stolen repository token cannot change the **deployment files and
+scripts** that run on your host without the release signing key.
+
+This covers those files only. The container images are pulled by tag and are protected by their own
+signatures, handled by the image-signing work (cosign, the same key pair); this page does not verify them.
+
+Every file is downloaded and checked first, and all of them are installed together only when every one
+passed. If anything fails (no signed metadata for the ref, an invalid or missing signature, a file whose
+hash differs, a file missing from the signed list, a server error), `update-full` stops with the previous
+files untouched. An *invalid* signature or a hash mismatch is never accepted, not even with the override
+below: do not work around it, report it.
+
+**Rollback protection.** A valid signature proves who signed a release, not that it is the newest. After a
+verified `update-full` the release is recorded in `.opentranscribe-release`, and a later `update-full`
+refuses a signed release older than that one unless you add `--allow-downgrade` (for a deliberate
+rollback, together with the database advice under [Rolling Back](#rolling-back)). A fresh install has no
+earlier version to compare with: someone who can change which release GitHub marks as latest could point
+the installer at an older, genuinely signed release. Pin the version you want with `--version`.
+
+Releases older than v0.7.0 and branch installs publish no signed metadata. To install or move to one
+anyway, accept the risk for that one run:
+
+```bash
+./opentranscribe.sh update-full --allow-unsigned          # existing install
+curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --version v0.6.1 --allow-unsigned
+```
+
+The override is a command-line flag only: it is never remembered and is not read from the environment, and
+it only covers a ref that publishes no signed metadata at all. What this does not cover: the first download
+of `setup-opentranscribe.sh` itself (protected only by HTTPS to GitHub), and the very first upgrade from a
+version before 0.7.0, whose `opentranscribe.sh` cannot verify anything. After that one upgrade, every
+`update-full` verifies.
+
 ### Manual Upgrade
 
 ```bash

@@ -105,7 +105,10 @@ def test_failed_artifact_delete_is_counted_and_logged(
 
 
 def test_soak_seed_reports_failed_downloads(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
+    scripts_on_path: None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
 ) -> None:
     soak = _load(_SCRIPTS / "soak_seed_audio.py", "soak_seed_audio_under_test")
 

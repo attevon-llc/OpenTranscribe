@@ -1,162 +1,148 @@
 <script lang="ts">
-  /**
-   * The file detail page's tag editor: the file's tags as removable chips, a
-   * free-text field, the most used library tags, the full library, and AI
-   * suggestions.
-   *
-   * The server decides which row a typed name becomes. Before asking it, the
-   * editor checks only whether the name already resolves to a library tag and,
-   * if not, whether it is a near match of one; a near match is put to the user
-   * as a question and never substituted silently. Nothing is optimistic: only
-   * the tag the server returned is appended.
-   */
   import { createEventDispatcher, onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
   import { addTagToFile, listTags, removeTagFromFile } from '$lib/api/tags';
-  import { getErrorCode, getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
+  import { getErrorCode, getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import {
-    clampTagNameInput,
     cleanTagName,
+    clampTagNameInput,
     findSimilarTagName,
     normalizeTagName,
   } from '$lib/utils/tagName';
   import type { Tag, TagWithCount } from '$lib/types/tag';
-  import AISuggestionsDropdown from './AISuggestionsDropdown.svelte';
-  import SearchableMultiSelect from './SearchableMultiSelect.svelte';
+  import AISuggestionsDropdown from '$components/AISuggestionsDropdown.svelte';
+  import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
 
-  type AISuggestion = { name: string; confidence: number; rationale?: string };
+  interface AiSuggestion {
+    name: string;
+    confidence: number;
+    rationale?: string;
+  }
 
-  /** The file uuid. */
+  /** A typed name that is close to an existing tag, waiting for the user's answer. */
+  interface NearMatch {
+    typed: string;
+    name: string;
+    suggestion: AiSuggestion | null;
+  }
+
   export let fileId = '';
   export let tags: Tag[] = [];
-  export let aiSuggestions: AISuggestion[] = [];
+  export let aiSuggestions: AiSuggestion[] = [];
 
   const dispatch = createEventDispatcher<{
     tagsUpdated: { tags: Tag[] };
-    aiSuggestionAccepted: { suggestion: AISuggestion };
+    aiSuggestionAccepted: { suggestion: AiSuggestion };
   }>();
 
-  const SUGGESTED_COUNT = 5;
+  const SUGGESTED_LIMIT = 5;
 
   let library: TagWithCount[] = [];
-  let input = '';
+  let inputText = '';
   let busy = false;
   let notice = '';
-  /** A typed name that resembles a library tag, waiting for the user's choice. */
-  let nearMatch: { typed: string; name: string; suggestion: AISuggestion | null } | null = null;
+  let nearMatch: NearMatch | null = null;
 
-  $: fileNames = new Set(tags.map((tag) => normalizeTagName(tag.name)));
-  $: fileUuids = new Set(tags.map((tag) => tag.uuid));
+  $: onFileNames = tags.map((tag) => normalizeTagName(tag.name));
+  $: onFileUuids = tags.map((tag) => tag.uuid);
   $: offeredAi = aiSuggestions.filter(
-    (suggestion) => !fileNames.has(normalizeTagName(suggestion.name))
+    (suggestion) => !onFileNames.includes(normalizeTagName(suggestion.name))
   );
-  $: offeredAiNames = new Set(offeredAi.map((suggestion) => normalizeTagName(suggestion.name)));
+  $: offeredAiNames = offeredAi.map((suggestion) => normalizeTagName(suggestion.name));
   $: offerable = library.filter((tag) => {
     const key = normalizeTagName(tag.name);
-    return !fileUuids.has(tag.uuid) && !fileNames.has(key) && !offeredAiNames.has(key);
+    return !onFileUuids.includes(tag.uuid) && !onFileNames.includes(key) && !offeredAiNames.includes(key);
   });
-  $: suggested = [...offerable]
-    .sort((a, b) => b.usage_count - a.usage_count)
-    .slice(0, SUGGESTED_COUNT);
-  $: dropdownOptions = offerable.map((tag) => ({
-    id: tag.uuid,
-    name: tag.name,
-    count: tag.usage_count,
-  }));
-  $: autoAppliedTags = tags.filter((tag) => tag.source === 'auto_ai').map((tag) => tag.name);
-  $: trimmedInput = input.trim();
+  // `sort` is stable, so tags with equal usage keep the order the server sent them in.
+  $: suggested = [...offerable].sort((a, b) => b.usage_count - a.usage_count).slice(0, SUGGESTED_LIMIT);
+  $: dropdownOptions = offerable.map((tag) => ({ id: tag.uuid, name: tag.name, count: tag.usage_count }));
+  $: autoAppliedTags = tags.flatMap((tag) => (tag.source === 'auto_ai' ? [tag.name] : []));
+  $: typedName = inputText.trim();
 
-  onMount(() => {
-    void loadLibrary();
-  });
-
-  async function loadLibrary() {
+  onMount(async () => {
     try {
-      const rows: (TagWithCount | null)[] = await listTags();
-      library = rows.filter((row): row is TagWithCount => !!row && !!row.uuid && !!row.name);
-    } catch (error: unknown) {
-      console.error('[TagsEditor] Failed to load tags:', error);
-      if (getErrorStatus(error) === 401) toastStore.error($t('tags.unauthorizedLogin'));
-      else if (getErrorCode(error) === 'ERR_NETWORK') toastStore.error($t('tags.networkError'));
+      const loaded = await listTags();
+      library = loaded.filter((tag) => tag && tag.uuid && tag.name);
+    } catch (err) {
+      console.error('Failed to load tags:', err);
+      if (getErrorStatus(err) === 401) toastStore.error($t('tags.unauthorizedLogin'));
+      else if (getErrorCode(err) === 'ERR_NETWORK') toastStore.error($t('tags.networkError'));
       else toastStore.error($t('tags.failedToLoad'));
     }
-  }
+  });
 
-  /** Sets the polite live region and mirrors it as an info toast; empty text shows nothing. */
   function announce(text: string) {
     notice = text;
     if (text) toastStore.info(text);
   }
 
-  function addToFile(tag: Tag) {
+  function attach(tag: Tag) {
     tags = [...tags, tag];
     dispatch('tagsUpdated', { tags });
   }
 
-  function rememberInLibrary(tag: Tag) {
-    if (!library.some((row) => row.uuid === tag.uuid)) {
-      library = [...library, { ...tag, usage_count: 0 }];
-    }
-  }
-
-  /** The server's `detail`, rendered as `getErrorMessage` renders it, ignoring axios' own text. */
-  function detailText(error: unknown): string {
-    const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data
+  /** The server's own `detail`, rendered the way `getErrorMessage` renders it, and nothing else. */
+  function serverDetail(err: unknown): string {
+    const detail = (err as { response?: { data?: { detail?: unknown } } } | null)?.response?.data
       ?.detail;
-    if (detail === undefined || detail === null) return '';
-    return getErrorMessage({ response: { data: { detail } } }, '');
+    return detail == null ? '' : getErrorMessage({ response: { data: { detail } } }, '');
   }
 
-  /** Attaches `name`; resolves true when the tag is (now or already) on the file. */
+  function failedToCreate(err: unknown) {
+    if (getErrorStatus(err) === 401) {
+      toastStore.error($t('tags.unauthorizedLogin'));
+      return;
+    }
+    const detail = serverDetail(err);
+    toastStore.error(
+      detail ? $t('tags.failedToCreateWithDetail', { detail }) : $t('tags.failedToCreate')
+    );
+  }
+
   async function apply(name: string, typed: string): Promise<boolean> {
     busy = true;
     try {
-      const tag: Tag | null = await addTagToFile(fileId, name);
-      if (!tag || !tag.uuid || !tag.name) throw new Error('tag response without uuid or name');
-      rememberInLibrary(tag);
-      if (tags.some((existing) => existing.uuid === tag.uuid)) {
-        announce($t('tags.alreadyOnFile', { name: tag.name }));
-      } else {
-        addToFile(tag);
-        announce(tag.name !== typed ? $t('tags.resolvedTo', { name: tag.name, typed }) : '');
+      const added = await addTagToFile(fileId, name);
+      if (!added?.uuid || !added.name) throw new Error('The server returned no tag');
+      if (!library.some((tag) => tag.uuid === added.uuid)) {
+        library = [...library, { ...added, usage_count: 0 }];
       }
-      input = '';
+      if (tags.some((tag) => tag.uuid === added.uuid)) {
+        announce($t('tags.alreadyOnFile', { name: added.name }));
+      } else {
+        attach(added);
+        announce(added.name !== typed ? $t('tags.resolvedTo', { name: added.name, typed }) : '');
+      }
+      inputText = '';
       return true;
-    } catch (error: unknown) {
-      console.error('[TagsEditor] Failed to add tag:', error);
-      const detail = detailText(error);
-      if (reportHoldRefusal(error)) return false;
-      if (getErrorStatus(error) === 401) toastStore.error($t('tags.unauthorizedLogin'));
-      else if (detail) toastStore.error($t('tags.failedToCreateWithDetail', { detail }));
-      else toastStore.error($t('tags.failedToCreate'));
+    } catch (err) {
+      console.error('Failed to add tag:', err);
+      if (!reportHoldRefusal(err)) failedToCreate(err);
       return false;
     } finally {
       busy = false;
     }
   }
 
-  /**
-   * Submits the typed name. Resolves true only when the name was applied now;
-   * a near-match question is not an application.
-   */
-  async function submitTyped(suggestion: AISuggestion | null = null): Promise<boolean> {
+  /** Returns whether the name was applied now (a near-match question defers it). */
+  async function submitTyped(suggestion: AiSuggestion | null = null): Promise<boolean> {
     if (busy) return false;
-    const cleaned = cleanTagName(input);
-    if (!normalizeTagName(cleaned)) {
+    const cleaned = cleanTagName(inputText);
+    const key = normalizeTagName(cleaned);
+    if (key === '') {
       toastStore.error($t('tags.nameRequired'));
       return false;
     }
     notice = '';
     nearMatch = null;
-    const key = normalizeTagName(cleaned);
     if (!library.some((tag) => normalizeTagName(tag.name) === key)) {
       const similar = findSimilarTagName(
         cleaned,
         library.map((tag) => tag.name)
       );
-      if (similar) {
+      if (similar !== null) {
         nearMatch = { typed: cleaned, name: similar, suggestion };
         return false;
       }
@@ -164,33 +150,26 @@
     return apply(cleaned, cleaned);
   }
 
-  async function resolveNearMatch(useExisting: boolean) {
-    if (!nearMatch || busy) return;
+  async function answerNearMatch(useExisting: boolean) {
+    if (busy || !nearMatch) return;
     const { typed, name, suggestion } = nearMatch;
-    const applied = await apply(useExisting ? name : typed, typed);
-    if (applied) {
-      nearMatch = null;
-      if (suggestion) dispatch('aiSuggestionAccepted', { suggestion });
-    }
-  }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    if (input.trim()) void submitTyped();
+    if (!(await apply(useExisting ? name : typed, typed))) return;
+    nearMatch = null;
+    if (suggestion) dispatch('aiSuggestionAccepted', { suggestion });
   }
 
   async function addExisting(uuid: string) {
-    const tag = library.find((row) => row.uuid === uuid);
-    if (!tag || busy) return;
+    const tag = library.find((candidate) => candidate.uuid === uuid);
+    if (busy || !tag) return;
     busy = true;
     try {
-      const added: Tag = await addTagToFile(fileId, tag.name);
-      if (!tags.some((existing) => existing.uuid === added.uuid)) addToFile(added);
-    } catch (error: unknown) {
-      console.error('[TagsEditor] Failed to add existing tag:', error);
-      if (!reportHoldRefusal(error)) toastStore.error(
-        getErrorStatus(error) === 401 ? $t('tags.unauthorizedLogin') : $t('tags.failedToAdd')
+      const added = await addTagToFile(fileId, tag.name);
+      if (!tags.some((tag) => tag.uuid === added.uuid)) attach(added);
+    } catch (err) {
+      console.error('Failed to add tag:', err);
+      if (reportHoldRefusal(err)) return;
+      toastStore.error(
+        getErrorStatus(err) === 401 ? $t('tags.unauthorizedLogin') : $t('tags.failedToAdd')
       );
     } finally {
       busy = false;
@@ -204,26 +183,32 @@
     busy = true;
     try {
       await removeTagFromFile(fileId, tag.name);
-      const remaining = tags.filter((existing) => existing.uuid !== tag.uuid);
+      const remaining = tags.filter((candidate) => candidate.uuid !== tag.uuid);
       if (remaining.length !== tags.length) {
         tags = remaining;
         dispatch('tagsUpdated', { tags });
       }
-    } catch (error: unknown) {
-      console.error('[TagsEditor] Failed to remove tag:', error);
-      if (reportHoldRefusal(error)) return;
-      if (getErrorStatus(error) === 401) toastStore.error($t('tags.unauthorizedLogin'));
-      else if (getErrorCode(error) === 'ERR_NETWORK') toastStore.error($t('tags.networkError'));
+    } catch (err) {
+      console.error('Failed to remove tag:', err);
+      if (reportHoldRefusal(err)) return;
+      if (getErrorStatus(err) === 401) toastStore.error($t('tags.unauthorizedLogin'));
+      else if (getErrorCode(err) === 'ERR_NETWORK') toastStore.error($t('tags.networkError'));
       else toastStore.error($t('tags.failedToRemove'));
     } finally {
       busy = false;
     }
   }
 
-  async function acceptAiSuggestion(event: CustomEvent<{ suggestion: AISuggestion }>) {
+  async function acceptAiSuggestion(event: CustomEvent<{ suggestion: AiSuggestion }>) {
     const { suggestion } = event.detail;
-    input = suggestion.name;
+    inputText = suggestion.name;
     if (await submitTyped(suggestion)) dispatch('aiSuggestionAccepted', { suggestion });
+  }
+
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (typedName !== '') void submitTyped();
   }
 </script>
 
@@ -237,13 +222,14 @@
           {#if tag.source === 'auto_ai'}
             <span class="ai-icon" title={$t('autoLabel.autoAppliedTag')}>
               <svg
+                xmlns="http://www.w3.org/2000/svg"
                 width="12"
                 height="12"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden="true"
               >
-                <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
+                <path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" />
               </svg>
             </span>
           {/if}
@@ -271,20 +257,20 @@
     <input
       type="text"
       class="tag-input"
-      value={input}
+      value={inputText}
       placeholder={$t('tags.addTagPlaceholder')}
       title={$t('tags.typeNewTagHint')}
       disabled={busy}
-      on:input={(event) => (input = clampTagNameInput(event))}
-      on:keydown={handleKeydown}
+      on:input={(event) => (inputText = clampTagNameInput(event))}
+      on:keydown={onKeydown}
     />
-    {#if trimmedInput}
+    {#if typedName !== ''}
       <button
         type="button"
         class="btn btn-primary btn-sm tag-add-button"
-        title={$t('tags.createAndAddHint', { tagName: trimmedInput })}
+        title={$t('tags.createAndAddHint', { tagName: typedName })}
         disabled={busy}
-        on:click={() => void submitTyped()}
+        on:click={() => submitTyped()}
       >
         {$t('tags.add')}
       </button>
@@ -299,7 +285,7 @@
           type="button"
           class="btn btn-secondary btn-sm"
           disabled={busy}
-          on:click={() => resolveNearMatch(true)}
+          on:click={() => answerNearMatch(true)}
         >
           {$t('tags.nearMatch.accept', { name: nearMatch.name })}
         </button>
@@ -307,7 +293,7 @@
           type="button"
           class="btn btn-secondary btn-sm"
           disabled={busy}
-          on:click={() => resolveNearMatch(false)}
+          on:click={() => answerNearMatch(false)}
         >
           {$t('tags.nearMatch.decline', { typed: nearMatch.typed })}
         </button>
@@ -362,7 +348,8 @@
     color: var(--text-color);
   }
 
-  .no-tags {
+  .no-tags,
+  .notice {
     margin: 0;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
@@ -383,19 +370,19 @@
     padding-inline: var(--space-2-5) var(--space-1);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-pill);
-    background-color: var(--surface-secondary);
+    background: var(--surface-secondary);
     font-size: var(--font-size-sm);
   }
 
   .tag.ai-tag {
     border-color: rgba(var(--primary-color-rgb), 0.35);
-    background-color: rgba(var(--primary-color-rgb), 0.08);
+    background: rgba(var(--primary-color-rgb), 0.08);
   }
 
-  /* The light tint washes out on the dark card, so the AI tint is stronger there. */
+  /* The light tint washes out on the dark card, so dark gets a stronger one. */
   :global([data-theme='dark']) .tag.ai-tag {
     border-color: rgba(var(--primary-color-rgb), 0.55);
-    background-color: rgba(var(--primary-color-rgb), 0.2);
+    background: rgba(var(--primary-color-rgb), 0.2);
   }
 
   .ai-icon {
@@ -411,7 +398,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 var(--space-1);
+    padding-block: 0;
+    padding-inline: var(--space-1);
     border: none;
     border-radius: var(--radius-round);
     background: transparent;
@@ -421,31 +409,35 @@
     box-shadow: none;
   }
 
-  .suggested-tag {
-    padding: var(--space-0-5) var(--space-2-5);
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-color);
-    color: var(--text-color);
-    font-size: var(--font-size-sm);
-    box-shadow: none;
-  }
-
-  .suggested-tag:focus-visible,
   .tag-remove:focus-visible {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: 1px;
   }
 
   .tag-remove:hover:not(:disabled) {
-    background-color: var(--hover-color);
+    background: var(--hover-color);
     color: var(--error-text);
   }
 
-  .notice {
-    margin: 0;
+  .suggested-tag {
+    padding-block: var(--space-0-5);
+    padding-inline: var(--space-2-5);
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-pill);
+    background: var(--surface-color);
+    color: var(--text-color);
     font-size: var(--font-size-sm);
-    color: var(--text-secondary);
+    box-shadow: none;
+  }
+
+  .suggested-tag:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 1px;
+  }
+
+  .suggested-tag:hover:not(:disabled) {
+    border-color: var(--primary-color);
+    background: var(--hover-color);
   }
 
   .input-row {
@@ -454,7 +446,7 @@
   }
 
   .tag-input {
-    flex: 1 1 auto;
+    flex: 1;
     min-width: 0;
   }
 
@@ -467,10 +459,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-2-5) var(--space-3);
+    padding-block: var(--space-2-5);
+    padding-inline: var(--space-3);
     border: 1px solid var(--warning-border);
     border-radius: var(--radius-lg);
-    background-color: var(--warning-bg);
+    background: var(--warning-bg);
     font-size: var(--font-size-sm);
   }
 
@@ -494,10 +487,5 @@
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
-  }
-
-  .suggested-tag:hover:not(:disabled) {
-    border-color: var(--primary-color);
-    background-color: var(--hover-color);
   }
 </style>

@@ -1,65 +1,56 @@
 <script context="module" lang="ts">
-  let instance = 0;
-
-  function nextId(prefix: string): string {
-    instance += 1;
-    return `${prefix}-${instance}`;
-  }
+  let instanceCount = 0;
 </script>
 
 <script lang="ts">
-  /**
-   * Adds or removes one tag across the gallery selection.
-   *
-   * `action` only seeds the direction each time the dialog opens; the Add /
-   * Remove tabs switch it from then on. The server decides which tag a typed
-   * name becomes, so the summary always names the tag actually applied, and a
-   * batch reports per-file outcomes: an unchanged file is a successful no-op,
-   * and one refused file never reads as a failed batch.
-   */
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import BaseModal from '$components/ui/BaseModal.svelte';
-  import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
-  import SearchableSelect from '$components/ui/SearchableSelect.svelte';
-  import MetadataChips, { type MetadataChip } from '$components/ui/MetadataChips.svelte';
-  import Spinner from '$components/ui/Spinner.svelte';
   import { bulkTagFiles, createTag, listTags, listTagsOnFiles } from '$lib/api/tags';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { normalizeTagName } from '$lib/utils/tagName';
-  import type { BulkTagAction, BulkTagActionResult, TagOnSelection } from '$lib/types/tag';
+  import type {
+    BulkTagAction,
+    BulkTagActionResult,
+    TagOnSelection,
+  } from '$lib/types/tag';
+  import BaseModal from '$components/ui/BaseModal.svelte';
+  import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
+  import Spinner from '$components/ui/Spinner.svelte';
+  import SearchableSelect from '$components/ui/SearchableSelect.svelte';
+  import MetadataChips, { type MetadataChip } from '$components/ui/MetadataChips.svelte';
 
   export let isOpen = false;
-  /** The direction the dialog opens in. */
+  /** The direction the dialog opens in; changing it while open does nothing. */
   export let action: BulkTagAction = 'add_tag';
   export let fileUuids: string[] = [];
-  /** Names the selection is already known to carry; merged with what the dialog loads. */
+  /** Names already on the selection, when the caller knows them. */
   export let presentTagNames: string[] = [];
 
-  interface Counts {
+  interface Tally {
     changed: number;
     unchanged: number;
     failed: number;
   }
 
-  interface Summary extends Counts {
+  interface Summary extends Tally {
     action: BulkTagAction;
     typed: string;
     name: string;
   }
 
   const dispatch = createEventDispatcher<{
-    applied: { action: BulkTagAction; name: string } & Counts;
+    applied: { action: BulkTagAction; name: string } & Tally;
     close: void;
   }>();
 
   const MAX_SUGGESTIONS = 25;
-  const formId = nextId('bulk-tag-form');
+  instanceCount += 1;
+  const formId = `bulk-tag-form-${instanceCount}`;
 
   let mode: BulkTagAction = action;
   let name = '';
   let busy = false;
-  let error: string | null = null;
+  let error = '';
   let summary: Summary | null = null;
   let libraryNames: string[] = [];
   let selectionTags: TagOnSelection[] = [];
@@ -67,10 +58,11 @@
   let selectionRequest = 0;
   let wasOpen = false;
 
-  $: handleOpenChange(isOpen);
-  // Keyed by content: the page hands over a fresh array on every gallery update.
-  $: selectionKey = isOpen ? fileUuids.join('\n') : '';
-  $: void loadSelectionTags(selectionKey);
+  // These run first: they write the state the derived values below read.
+  $: trackOpen(isOpen);
+  // Keyed on the content of the selection, so a new array holding the same files is not a change.
+  $: selectionKey = isOpen ? fileUuids.join('\u0000') : '';
+  $: void reloadSelectionTags(selectionKey);
 
   $: adding = mode === 'add_tag';
   $: single = fileUuids.length === 1;
@@ -78,7 +70,11 @@
   $: scoped = !adding && presentNames.length > 0;
   $: pool = scoped ? presentNames : libraryNames;
   $: canSubmit = name.trim() !== '' && fileUuids.length > 0 && !busy;
-
+  $: hint = adding
+    ? $t('gallery.bulk.tagModal.addHint')
+    : scoped
+      ? $t('gallery.bulk.tagModal.removeHintScoped')
+      : $t('gallery.bulk.tagModal.removeHintAll');
   $: tabs = [
     {
       id: 'add_tag',
@@ -93,7 +89,6 @@
       disabled: busy,
     },
   ] satisfies TabItem[];
-
   $: chips = selectionTags.map(
     (tag): MetadataChip => ({
       uuid: tag.uuid,
@@ -103,148 +98,140 @@
     })
   );
 
-  $: hint = adding
-    ? $t('gallery.bulk.tagModal.addHint')
-    : scoped
-      ? $t('gallery.bulk.tagModal.removeHintScoped')
-      : $t('gallery.bulk.tagModal.removeHintAll');
 
-  function handleOpenChange(open: boolean) {
-    if (open && !wasOpen) {
-      mode = action;
-      name = '';
-      error = null;
-      summary = null;
-      busy = false;
-      void loadLibraryNames();
-    }
+  function uniqueNames(names: string[]): string[] {
+    return Array.from(new Set(names.filter((candidate) => candidate.trim() !== '')));
+  }
+
+  // Only the closed-to-open transition starts a fresh session; `action` is read here, not tracked.
+  function trackOpen(open: boolean) {
+    if (open === wasOpen) return;
     wasOpen = open;
+    if (open) begin();
+  }
+
+  function begin() {
+    mode = action;
+    name = '';
+    error = '';
+    summary = null;
+    busy = false;
+    void loadLibraryNames();
   }
 
   async function loadLibraryNames() {
     try {
       libraryNames = (await listTags()).map((tag) => tag.name);
-    } catch (err: unknown) {
-      // The free-text field still works without suggestions.
-      console.error('[BulkTagModal] Failed to load tag names:', err);
+    } catch (err) {
+      console.error('Could not load the tag library:', err);
       libraryNames = [];
     }
   }
 
-  async function loadSelectionTags(key: string) {
+  async function reloadSelectionTags(key: string = selectionKey) {
     const request = ++selectionRequest;
     selectionTags = [];
-    if (!key) {
+    if (key === '') {
       selectionLoading = false;
       return;
     }
     selectionLoading = true;
     try {
-      const tags = await listTagsOnFiles(fileUuids);
-      if (request === selectionRequest) selectionTags = tags;
+      const loaded = await listTagsOnFiles(fileUuids);
+      if (request === selectionRequest) selectionTags = loaded;
     } catch {
-      // Non-fatal: no chips, and remove offers every tag.
+      // Without the chips the dialog still works; Remove falls back to the whole library.
     } finally {
       if (request === selectionRequest) selectionLoading = false;
     }
   }
 
-  function uniqueNames(names: string[]): string[] {
-    return [...new Set(names.filter((candidate) => candidate.trim() !== ''))];
-  }
-
-  /** Async because TagInput's `suggest` contract is (it also serves server-side lookups). */
-  function suggest(query: string): Promise<string[]> {
+  async function suggest(query: string): Promise<string[]> {
     const wanted = normalizeTagName(query);
-    return Promise.resolve(
-      pool
-        .filter((candidate) => !wanted || normalizeTagName(candidate).includes(wanted))
-        .slice(0, MAX_SUGGESTIONS)
-    );
+    return pool.filter((candidate) => normalizeTagName(candidate).includes(wanted)).slice(0, MAX_SUGGESTIONS);
   }
 
-  function tally(results: BulkTagActionResult[]): Counts {
-    const counts: Counts = { changed: 0, unchanged: 0, failed: 0 };
+  function tally(results: BulkTagActionResult[]): Tally {
+    const counts: Tally = { changed: 0, unchanged: 0, failed: 0 };
     for (const result of results) {
-      if (!result.success || result.outcome === 'failed') counts.failed++;
-      else if (result.outcome === 'added' || result.outcome === 'removed') counts.changed++;
-      else counts.unchanged++;
+      if (!result.success || result.outcome === 'failed') counts.failed += 1;
+      else if (result.outcome === 'added' || result.outcome === 'removed') counts.changed += 1;
+      else counts.unchanged += 1;
     }
     return counts;
   }
 
-  /** Removing never creates a tag, so the name is matched against the pool locally. */
-  function resolveRemoveName(typed: string): string {
+  async function resolveName(direction: BulkTagAction, typed: string): Promise<string> {
+    if (direction === 'add_tag') return (await createTag(typed)).name;
     const wanted = normalizeTagName(typed);
     return pool.find((candidate) => normalizeTagName(candidate) === wanted) ?? typed;
   }
 
-  function switchMode(event: CustomEvent<string>) {
-    if (busy) return;
-    const next: BulkTagAction = event.detail === 'remove_tag' ? 'remove_tag' : 'add_tag';
-    if (next === mode) return;
-    mode = next;
-    summary = null;
-    error = null;
+  function reportFailure(err: unknown) {
+    error = getErrorMessage(err, $t('gallery.bulk.tagModal.requestFailed'));
   }
 
   async function submit() {
+    if (!canSubmit) return;
     const typed = name.trim();
-    if (!typed || fileUuids.length === 0 || busy) return;
     const direction = mode;
-    error = null;
+    error = '';
     summary = null;
     busy = true;
     try {
-      const resolved =
-        direction === 'add_tag' ? (await createTag(typed)).name : resolveRemoveName(typed);
+      const resolved = await resolveName(direction, typed);
       const counts = tally(await bulkTagFiles(fileUuids, direction, resolved));
       summary = { action: direction, typed, name: resolved, ...counts };
       dispatch('applied', { action: direction, name: resolved, ...counts });
-    } catch (err: unknown) {
-      error = getErrorMessage(err, $t('gallery.bulk.tagModal.requestFailed'));
+    } catch (err) {
+      reportFailure(err);
     } finally {
       busy = false;
     }
   }
 
   async function removeChip(event: CustomEvent<MetadataChip>) {
-    const [onlyFile] = fileUuids;
-    if (busy || !single || onlyFile === undefined) return;
+    const [file] = fileUuids;
+    if (!single || busy || !file) return;
     const chip = event.detail;
     busy = true;
-    error = null;
+    error = '';
     try {
-      const counts = tally(await bulkTagFiles([onlyFile], 'remove_tag', chip.name));
-      await loadSelectionTags(selectionKey);
+      const counts = tally(await bulkTagFiles([file], 'remove_tag', chip.name));
+      await reloadSelectionTags();
       dispatch('applied', { action: 'remove_tag', name: chip.name, ...counts });
-    } catch (err: unknown) {
-      error = getErrorMessage(err, $t('gallery.bulk.tagModal.requestFailed'));
+    } catch (err) {
+      reportFailure(err);
     } finally {
       busy = false;
     }
+  }
+
+  function switchMode(event: CustomEvent<string>) {
+    const next: BulkTagAction = event.detail === 'remove_tag' ? 'remove_tag' : 'add_tag';
+    if (busy || next === mode) return;
+    mode = next;
+    summary = null;
+    error = '';
   }
 </script>
 
 <BaseModal
   {isOpen}
+  size="sm"
   title={adding
     ? $t('gallery.bulk.tagModal.addTitle', { count: fileUuids.length })
     : $t('gallery.bulk.tagModal.removeTitle', { count: fileUuids.length })}
-  size="sm"
   onClose={() => dispatch('close')}
 >
-  <form id={formId} class="bulk-tag-form" on:submit|preventDefault={submit}>
-    <Tabs
-      {tabs}
-      activeId={mode}
-      ariaLabel={$t('gallery.bulk.addOrEditTags')}
-      on:change={switchMode}
-    />
+  <form class="bulk-tag-form" id={formId} on:submit|preventDefault={submit}>
+    <Tabs {tabs} activeId={mode} ariaLabel={$t('gallery.bulk.addOrEditTags')} on:change={switchMode} />
 
     {#if selectionLoading}
-      <div class="selection-loading"><Spinner label={$t('common.loading')} size="small" /></div>
-    {:else if chips.length > 0}
+      <div class="selection-loading">
+        <Spinner size="small" label={$t('common.loading')} />
+      </div>
+    {:else if selectionTags.length > 0}
       <div class="current-tags">
         <span class="current-label">
           {single
@@ -269,7 +256,7 @@
       <SearchableSelect
         bind:value={name}
         fetchFn={suggest}
-        getLabel={(candidate) => candidate}
+        getLabel={(suggestion) => suggestion}
         minChars={0}
         debounceMs={120}
         emptyLabel={$t('gallery.bulk.tagModal.noSuggestions')}
@@ -279,6 +266,7 @@
         on:select={(event) => (name = event.detail)}
       />
     </label>
+
     <p class="hint">{hint}</p>
 
     {#if error}
@@ -289,28 +277,18 @@
       <section class="result" role="status" aria-live="polite">
         <h3>{$t('gallery.bulk.tagModal.resultTitle')}</h3>
         {#if summary.name !== summary.typed}
-          <p>
-            {$t('gallery.bulk.tagModal.resolved', { name: summary.name, typed: summary.typed })}
-          </p>
+          <p>{$t('gallery.bulk.tagModal.resolved', { name: summary.name, typed: summary.typed })}</p>
         {/if}
         {#if summary.action === 'add_tag'}
-          <p>
-            {$t('gallery.bulk.tagModal.addedCount', { count: summary.changed, name: summary.name })}
-          </p>
+          <p>{$t('gallery.bulk.tagModal.addedCount', { count: summary.changed, name: summary.name })}</p>
+          {#if summary.unchanged > 0}
+            <p>{$t('gallery.bulk.tagModal.alreadyPresentCount', { count: summary.unchanged })}</p>
+          {/if}
         {:else}
-          <p>
-            {$t('gallery.bulk.tagModal.removedCount', {
-              count: summary.changed,
-              name: summary.name,
-            })}
-          </p>
-        {/if}
-        {#if summary.unchanged > 0}
-          <p>
-            {summary.action === 'add_tag'
-              ? $t('gallery.bulk.tagModal.alreadyPresentCount', { count: summary.unchanged })
-              : $t('gallery.bulk.tagModal.notPresentCount', { count: summary.unchanged })}
-          </p>
+          <p>{$t('gallery.bulk.tagModal.removedCount', { count: summary.changed, name: summary.name })}</p>
+          {#if summary.unchanged > 0}
+            <p>{$t('gallery.bulk.tagModal.notPresentCount', { count: summary.unchanged })}</p>
+          {/if}
         {/if}
         {#if summary.failed > 0}
           <p class="failed">{$t('gallery.bulk.tagModal.failedCount', { count: summary.failed })}</p>
@@ -328,17 +306,14 @@
     >
       {summary ? $t('gallery.bulk.tagModal.done') : $t('gallery.bulk.tagModal.cancel')}
     </button>
-    <button
-      type="submit"
-      form={formId}
-      class="btn btn-primary btn-lg"
-      disabled={!canSubmit}
-    >
+    <button type="submit" form={formId} class="btn btn-primary btn-lg" disabled={!canSubmit}>
       {#if busy}
         <Spinner size="small" />
         {$t('gallery.bulk.tagModal.applying')}
+      {:else if adding}
+        {$t('gallery.bulk.tagModal.addSubmit')}
       {:else}
-        {adding ? $t('gallery.bulk.tagModal.addSubmit') : $t('gallery.bulk.tagModal.removeSubmit')}
+        {$t('gallery.bulk.tagModal.removeSubmit')}
       {/if}
     </button>
   </svelte:fragment>
@@ -372,6 +347,7 @@
 
   .selection-loading {
     display: flex;
+    align-items: center;
     justify-content: center;
   }
 
@@ -389,10 +365,11 @@
 
   .error {
     margin: 0;
-    padding: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
     border: 1px solid var(--error-border);
     border-radius: var(--radius-md);
-    background-color: var(--error-bg);
+    background: var(--error-bg);
     color: var(--error-text);
     font-size: var(--font-size-sm);
   }
@@ -404,7 +381,7 @@
     padding: var(--space-3);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    background-color: var(--surface-secondary);
+    background: var(--surface-secondary);
     font-size: var(--font-size-sm);
   }
 

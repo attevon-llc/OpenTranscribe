@@ -1,20 +1,9 @@
 <script lang="ts">
-  import { SvelteMap } from 'svelte/reactivity';
-  /**
-   * The tag manager: create, browse, select and change tags.
-   *
-   * A dialog BODY, not a dialog: `routes/+page.svelte` wraps it in
-   * `ui/BaseModal`. This is the only component of the manager that talks to
-   * the API; the list, the panes and the filter bar render props and emit
-   * intent. Nothing is optimistic: every mutation is followed by a reload.
-   */
   import { onMount } from 'svelte';
   import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
   import { user } from '$stores/auth';
   import { capabilities } from '$stores/capabilities';
-  import { getErrorMessage } from '$lib/utils/apiError';
-  import { clampTagNameInput } from '$lib/utils/tagName';
+  import { toastStore } from '$stores/toast';
   import {
     createTag,
     deleteTags,
@@ -26,370 +15,317 @@
     promoteTags,
     renameTag,
   } from '$lib/api/tags';
+  import { getErrorMessage } from '$lib/utils/apiError';
+  import { clampTagNameInput } from '$lib/utils/tagName';
   import {
     canWriteSystemTags,
     type TagCollisionCluster,
-    type TagImpact,
-    type TagScope,
     type TaggedFile,
+    type TagImpact,
+    type TagMutationResult,
+    type TagScope,
   } from '$lib/types/tag';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
-  import TagList, { type TagListEntry, type TagSelectDetail } from './TagList.svelte';
-  import TagFilterBar, { type TagFilterId } from './TagFilterBar.svelte';
-  import TagDetailPanel from './TagDetailPanel.svelte';
   import TagBulkSummary from './TagBulkSummary.svelte';
+  import TagDetailPanel from './TagDetailPanel.svelte';
+  import TagFilterBar, { type TagFilterId } from './TagFilterBar.svelte';
+  import TagList, { type TagListEntry, type TagSelectDetail } from './TagList.svelte';
   import TagShareModal from './TagShareModal.svelte';
+  import {
+    buildEntryIndex,
+    reduceSelection,
+    suggestedSurvivor,
+    visibleTags,
+    type TagSort,
+  } from './tagManagerModel';
 
-  type Busy = 'rename' | 'delete' | 'promote' | 'merge';
-  type SortKey = 'usage' | 'name';
+  type BusyKind = 'rename' | 'delete' | 'promote' | 'merge';
 
   let filter: TagFilterId = 'all';
   let scope: TagScope = 'all';
-
   let loading = true;
-  let loadError: string | null = null;
-  let flatTags: TagListEntry[] = [];
+  let loadError = '';
+  let flat: TagListEntry[] = [];
   let clusters: TagCollisionCluster[] = [];
-
   let search = '';
-  let sort: SortKey = 'usage';
-
-  let createName = '';
+  let sort: TagSort = 'usage';
+  let createText = '';
   let creating = false;
-
-  let selectedUuids: string[] = [];
-
+  let selected: string[] = [];
   let previewLoading = false;
   let deletePreview: TagImpact | null = null;
   let mergePreview: TagImpact | null = null;
   let renameMergeImpact: TagImpact | null = null;
-
-  let busy: Busy | null = null;
-  let pendingUuids: string[] = [];
-
+  let busy: BusyKind | null = null;
+  let pending: string[] = [];
   let files: TaggedFile[] = [];
   let fileTotal = 0;
   let filesLoading = false;
-
   let shareTarget: { uuid: string; name: string } | null = null;
 
-  // Counters that let a slower, superseded response be dropped on arrival.
+  // Each counter lets a slower, older response notice it has been superseded and drop itself.
   let loadRequest = 0;
   let previewRequest = 0;
   let filesRequest = 0;
 
+  $: index = buildEntryIndex(flat, clusters);
+  $: selectedEntries = index.filter((entry) => selected.includes(entry.uuid));
+  $: selectedUuids = selectedEntries.map((entry) => entry.uuid);
+  $: single = selectedEntries.length === 1 ? (selectedEntries[0] ?? null) : null;
+  $: visible = visibleTags(flat, search, sort);
+  $: clustering = clusters.length > 0;
+  $: settled = !loading && loadError === '';
+  $: showControls = settled && filter !== 'colliding';
+  $: libraryEmpty = settled && !clustering && flat.length === 0;
+  $: noMatch = settled && !clustering && flat.length > 0 && visible.length === 0;
+  $: count = !settled ? null : clustering ? clusters.length : visible.length;
+  $: survivorHint = suggestedSurvivor(clusters, selected);
   $: canPromote = canWriteSystemTags($user?.role, $capabilities.tenancyMode);
+  $: void loadFiles(single);
 
-  $: entryIndex = buildIndex(flatTags, clusters);
-  $: selectedSet = new Set(selectedUuids);
-  // List order, which is the order the summary shows them in.
-  $: selectedEntries = [...entryIndex.values()].filter((entry) => selectedSet.has(entry.uuid));
-  $: single = selectedEntries.length === 1 ? selectedEntries[0] : null;
-
-  $: query = search.trim().toLowerCase();
-  $: visibleTags = sortTags(
-    query ? flatTags.filter((tag) => tag.name.toLowerCase().includes(query)) : flatTags,
-    sort
-  );
-  $: clustered = clusters.length > 0;
-  $: showControls = !loading && !loadError && filter !== 'colliding';
-  $: libraryEmpty = !loading && !loadError && !clustered && flatTags.length === 0;
-  $: noMatch = !loading && !loadError && !clustered && flatTags.length > 0 && !visibleTags.length;
-  $: count = loading || loadError ? null : clustered ? clusters.length : visibleTags.length;
-
-  $: suggestedSurvivorUuid =
-    selectedUuids.length >= 2
-      ? (clusters.find(
-          (cluster) =>
-            cluster.suggested_survivor_uuid !== null &&
-            selectedSet.has(cluster.suggested_survivor_uuid)
-        )?.suggested_survivor_uuid ?? null)
-      : null;
-
-  $: void loadFiles(single?.uuid ?? null);
-
-  const EMPTY_COPY: Record<TagFilterId, { title: string; description: string }> = {
-    all: { title: 'tags.manager.empty.allTitle', description: 'tags.manager.empty.allDescription' },
-    unused: {
-      title: 'tags.manager.empty.unusedTitle',
-      description: 'tags.manager.empty.unusedDescription',
-    },
-    colliding: {
-      title: 'tags.manager.empty.collisionsTitle',
-      description: 'tags.manager.empty.collisionsDescription',
-    },
-  };
-
-  /** Every tag the view knows, by uuid, carrying what each pane gates on. */
-  function buildIndex(
-    tags: TagListEntry[],
-    groups: TagCollisionCluster[]
-  ): Map<string, TagListEntry> {
-    const index = new SvelteMap<string, TagListEntry>();
-    const add = (tag: TagListEntry) => {
-      if (index.has(tag.uuid)) return;
-      index.set(tag.uuid, {
-        uuid: tag.uuid,
-        name: tag.name,
-        source: tag.source,
-        usage_count: tag.usage_count,
-        ownership: tag.ownership,
-        can_write: tag.can_write,
-      });
-    };
-    tags.forEach(add);
-    for (const group of groups) {
-      group.members.forEach(add);
-      group.suggestions.forEach(add);
-    }
-    return index;
-  }
-
-  function sortTags(tags: TagListEntry[], key: SortKey): TagListEntry[] {
-    if (key === 'usage') return tags;
-    return [...tags].sort((a, b) => a.name.localeCompare(b.name));
-  }
+  onMount(() => {
+    void load();
+  });
 
   async function load() {
     const request = ++loadRequest;
     loading = true;
-    loadError = null;
+    loadError = '';
     try {
       if (filter === 'colliding') {
-        const result = await listTagCollisions();
+        const found = await listTagCollisions();
         if (request !== loadRequest) return;
-        clusters = result;
-        flatTags = [];
+        clusters = found;
+        flat = [];
       } else {
-        const result = await listTags({ unused: filter === 'unused' ? true : undefined, scope });
+        const found = await listTags({ unused: filter === 'unused' ? true : undefined, scope });
         if (request !== loadRequest) return;
-        flatTags = result;
+        flat = found;
         clusters = [];
       }
-    } catch (error: unknown) {
+    } catch (err) {
       if (request !== loadRequest) return;
-      flatTags = [];
+      flat = [];
       clusters = [];
-      loadError = getErrorMessage(error, $t('tags.manager.loadFailed'));
+      loadError = getErrorMessage(err, $t('tags.manager.loadFailed'));
     } finally {
       if (request === loadRequest) loading = false;
     }
   }
 
-  async function loadFiles(uuid: string | null) {
+  async function loadFiles(entry: TagListEntry | null) {
     const request = ++filesRequest;
     files = [];
     fileTotal = 0;
-    filesLoading = uuid !== null;
-    if (uuid === null) return;
+    filesLoading = entry !== null;
+    if (!entry) return;
     try {
-      const result = await listFilesForTag(uuid);
-      if (request !== filesRequest) return;
-      files = result.files;
-      fileTotal = result.total;
+      const found = await listFilesForTag(entry.uuid);
+      if (request === filesRequest) {
+        files = found.files;
+        fileTotal = found.total;
+      }
     } catch {
-      // Non-fatal: the pane says there are no files.
+      // The panel says there are no files; a failed side lookup is not worth a toast.
     } finally {
       if (request === filesRequest) filesLoading = false;
     }
   }
 
-  function clearPreviews() {
-    previewRequest++;
+  function dropPreviews() {
+    previewRequest += 1;
     previewLoading = false;
     deletePreview = null;
     mergePreview = null;
     renameMergeImpact = null;
   }
 
-  function setSelection(next: string[]) {
-    selectedUuids = next;
-    clearPreviews();
-  }
-
-  function handleSelect(event: CustomEvent<TagSelectDetail>) {
-    const { mode, uuids } = event.detail;
-    const current = new Set(selectedUuids);
-    if (mode === 'replace' || mode === 'range') {
-      setSelection([...uuids]);
-    } else if (mode === 'add') {
-      setSelection([...selectedUuids, ...uuids.filter((uuid) => !current.has(uuid))]);
-    } else if (mode === 'toggle') {
-      const flipped = new Set(uuids);
-      const kept = selectedUuids.filter((uuid) => !flipped.has(uuid));
-      setSelection([...kept, ...uuids.filter((uuid) => !current.has(uuid))]);
-    } else {
-      const everySelected = uuids.every((uuid) => current.has(uuid));
-      const group = new Set(uuids);
-      setSelection(
-        everySelected
-          ? selectedUuids.filter((uuid) => !group.has(uuid))
-          : [...selectedUuids, ...uuids.filter((uuid) => !current.has(uuid))]
-      );
-    }
-  }
-
-  function changeView(next: { filter?: TagFilterId; scope?: TagScope }) {
-    filter = next.filter ?? filter;
-    scope = next.scope ?? scope;
-    setSelection([]);
+  function resetView() {
+    selected = [];
+    dropPreviews();
     void load();
   }
 
-  async function showPreview(uuids: string[], apply: (impact: TagImpact) => void) {
-    clearPreviews();
+  function changeFilter(event: CustomEvent<TagFilterId>) {
+    filter = event.detail;
+    resetView();
+  }
+
+  function changeScope(event: CustomEvent<TagScope>) {
+    scope = event.detail;
+    resetView();
+  }
+
+  function select(event: CustomEvent<TagSelectDetail>) {
+    selected = reduceSelection(selected, event.detail);
+    dropPreviews();
+  }
+
+  function clearSelection() {
+    selected = [];
+    dropPreviews();
+  }
+
+  async function preview(uuids: string[], show: (impact: TagImpact) => void) {
+    if (uuids.length === 0) return;
+    dropPreviews();
     const request = previewRequest;
     previewLoading = true;
     try {
       const impact = await getTagImpact(uuids);
-      if (request === previewRequest) apply(impact);
-    } catch (error: unknown) {
+      if (request === previewRequest) show(impact);
+    } catch (err) {
       if (request === previewRequest) {
-        toastStore.error(getErrorMessage(error, $t('tags.manager.toast.previewFailed')));
+        toastStore.error(getErrorMessage(err, $t('tags.manager.toast.previewFailed')));
       }
     } finally {
       if (request === previewRequest) previewLoading = false;
     }
   }
 
-  function previewDelete() {
-    void showPreview([...selectedUuids], (impact) => (deletePreview = impact));
+  const previewDelete = () => preview(selectedUuids, (impact) => (deletePreview = impact));
+
+  function previewMerge(survivor: string) {
+    return preview(
+      selectedUuids.filter((uuid) => uuid !== survivor),
+      (impact) => (mergePreview = impact)
+    );
   }
 
-  function previewMerge(event: CustomEvent<{ survivorUuid: string }>) {
-    const sources = selectedUuids.filter((uuid) => uuid !== event.detail.survivorUuid);
-    if (sources.length === 0) return;
-    void showPreview(sources, (impact) => (mergePreview = impact));
-  }
-
-  /**
-   * One mutation at a time. `action` resolves to the success message, or to
-   * null when it applied nothing and the selection must stay as it is.
-   */
-  async function mutate(kind: Busy, affected: string[], action: () => Promise<string | null>) {
-    if (busy) return;
+  /** Runs one mutation at a time. `describe` returns the success toast, or null if nothing applied. */
+  async function mutate(
+    kind: BusyKind,
+    affected: string[],
+    action: () => Promise<TagMutationResult>,
+    describe: (result: TagMutationResult) => string | null
+  ) {
+    if (busy !== null) return;
     busy = kind;
-    pendingUuids = affected;
-    let applied = false;
+    pending = affected;
     try {
-      const message = await action();
-      if (message !== null) {
-        toastStore.success(message);
-        applied = true;
-      }
-    } catch (error: unknown) {
-      toastStore.error(getErrorMessage(error, $t('tags.manager.toast.actionFailed')));
+      const message = describe(await action());
+      if (message === null) return;
+      toastStore.success(message);
+      selected = [];
+      dropPreviews();
+      void load();
+    } catch (err) {
+      toastStore.error(getErrorMessage(err, $t('tags.manager.toast.actionFailed')));
     } finally {
       busy = null;
-      pendingUuids = [];
-    }
-    if (applied) {
-      setSelection([]);
-      await load();
+      pending = [];
     }
   }
 
-  function confirmDelete() {
-    const uuids = [...selectedUuids];
-    void mutate('delete', uuids, async () => {
-      await deleteTags(uuids);
-      return $t('tags.manager.toast.deleted');
-    });
+  const removeSelected = () =>
+    mutate(
+      'delete',
+      selectedUuids,
+      () => deleteTags(selectedUuids),
+      () => $t('tags.manager.toast.deleted')
+    );
+
+  const promoteSelected = () =>
+    mutate(
+      'promote',
+      selectedUuids,
+      () => promoteTags(selectedUuids),
+      () => $t('tags.manager.promote.done')
+    );
+
+  function mergeInto(survivor: string) {
+    const sources = selectedUuids.filter((uuid) => uuid !== survivor);
+    if (sources.length === 0) return Promise.resolve();
+    return mutate(
+      'merge',
+      selectedUuids,
+      () => mergeTags(survivor, sources),
+      () => $t('tags.manager.toast.merged')
+    );
   }
 
-  function confirmMerge(event: CustomEvent<{ survivorUuid: string }>) {
-    const survivor = event.detail.survivorUuid;
-    const all = [...selectedUuids];
-    const sources = all.filter((uuid) => uuid !== survivor);
-    if (sources.length === 0) return;
-    void mutate('merge', all, async () => {
-      await mergeTags(survivor, sources);
-      return $t('tags.manager.toast.merged');
-    });
-  }
-
-  function promote() {
-    const uuids = [...selectedUuids];
-    void mutate('promote', uuids, async () => {
-      await promoteTags(uuids);
-      return $t('tags.manager.promote.done');
-    });
-  }
-
-  function rename(name: string, confirmMergeName: boolean) {
-    if (!single) return;
-    const uuid = single.uuid;
-    void mutate('rename', [uuid], async () => {
-      const result = await renameTag(uuid, { name, confirm_merge: confirmMergeName });
-      if (result.requires_confirmation) {
-        renameMergeImpact = result.impact;
-        return null;
+  function renameSingle(name: string, confirmMerge: boolean) {
+    const target = single;
+    if (!target) return Promise.resolve();
+    return mutate(
+      'rename',
+      [target.uuid],
+      () => renameTag(target.uuid, { name, confirm_merge: confirmMerge }),
+      (result) => {
+        if (result.requires_confirmation) {
+          renameMergeImpact = result.impact;
+          return null;
+        }
+        renameMergeImpact = null;
+        return result.merged ? $t('tags.manager.toast.merged') : $t('tags.manager.toast.renamed');
       }
-      renameMergeImpact = null;
-      return $t(result.merged ? 'tags.manager.toast.merged' : 'tags.manager.toast.renamed');
-    });
+    );
   }
 
-  /** Uuids of every tag the caller can already see, to tell a resolved name from a new tag. */
-  async function knownTagUuids(): Promise<Set<string>> {
-    if (filter === 'all' && scope === 'all') return new Set(entryIndex.keys());
+  /** Uuids the user could already see, so a create that lands on one reads as "found". */
+  async function knownUuids(): Promise<string[]> {
+    const fromView = buildEntryIndex(flat, clusters).map((entry) => entry.uuid);
+    if (filter === 'all' && scope === 'all') return fromView;
     try {
-      return new Set((await listTags()).map((tag) => tag.uuid));
+      return (await listTags()).map((tag) => tag.uuid);
     } catch {
-      return new Set(entryIndex.keys());
+      return fromView;
     }
   }
 
-  async function handleCreate() {
-    const name = createName.trim();
-    if (!name || creating) return;
+  async function create() {
+    const name = createText.trim();
+    if (name === '' || creating) return;
     creating = true;
     try {
-      const known = await knownTagUuids();
-      const tag = await createTag(name);
-      const resolved = known.has(tag.uuid) || tag.name !== name;
+      const known = await knownUuids();
+      const created = await createTag(name);
+      const existing = known.includes(created.uuid) || created.name !== name;
       toastStore.success(
-        $t(resolved ? 'tags.manager.create.resolved' : 'tags.manager.create.created', {
-          name: tag.name,
-        })
+        existing
+          ? $t('tags.manager.create.resolved', { name: created.name })
+          : $t('tags.manager.create.created', { name: created.name })
       );
-      createName = '';
+      createText = '';
       await load();
-      // Only select what the view can show, or the detail pane would be blank.
-      if (buildIndex(flatTags, clusters).has(tag.uuid)) setSelection([tag.uuid]);
-    } catch (error: unknown) {
-      toastStore.error(getErrorMessage(error, $t('tags.manager.create.failed')));
+      if (buildEntryIndex(flat, clusters).some((entry) => entry.uuid === created.uuid)) {
+        selected = [created.uuid];
+        dropPreviews();
+      }
+    } catch (err) {
+      toastStore.error(getErrorMessage(err, $t('tags.manager.create.failed')));
     } finally {
       creating = false;
     }
   }
 
-  function handleCreateKeydown(event: KeyboardEvent) {
+  function onCreateKeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    void handleCreate();
+    void create();
   }
 
-  function handleSortChange(event: Event) {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    sort = value === 'name' ? 'name' : 'usage';
-  }
-
-  function openShare() {
+  function shareSingle() {
     if (single) shareTarget = { uuid: single.uuid, name: single.name };
   }
 
-  onMount(() => {
-    void load();
-  });
+  $: emptyCopy = {
+    all: [$t('tags.manager.empty.allTitle'), $t('tags.manager.empty.allDescription')],
+    unused: [$t('tags.manager.empty.unusedTitle'), $t('tags.manager.empty.unusedDescription')],
+    colliding: [
+      $t('tags.manager.empty.collisionsTitle'),
+      $t('tags.manager.empty.collisionsDescription'),
+    ],
+  }[filter];
 </script>
 
-<div class="tags-manager" class:has-selection={selectedEntries.length > 0}>
+<div class="tags-manager" class:has-selection={selected.length > 0}>
   <div class="create-row">
     <div class="field-with-icon">
       <svg
         class="field-icon"
+        xmlns="http://www.w3.org/2000/svg"
         width="16"
         height="16"
         viewBox="0 0 24 24"
@@ -407,20 +343,20 @@
       <input
         id="tags-manager-create"
         type="text"
-        value={createName}
+        value={createText}
         placeholder={$t('tags.manager.create.placeholder')}
         title={$t('tags.manager.create.tooltip')}
         disabled={creating}
-        on:input={(event) => (createName = clampTagNameInput(event))}
-        on:keydown={handleCreateKeydown}
+        on:input={(event) => (createText = clampTagNameInput(event))}
+        on:keydown={onCreateKeydown}
       />
     </div>
     <button
       type="button"
       class="btn btn-primary"
       title={$t('tags.manager.create.tooltip')}
-      disabled={creating || !createName.trim()}
-      on:click={handleCreate}
+      disabled={creating || createText.trim() === ''}
+      on:click={create}
     >
       {creating ? $t('tags.manager.create.creating') : $t('tags.manager.create.submit')}
     </button>
@@ -431,6 +367,7 @@
       <div class="field-with-icon">
         <svg
           class="field-icon"
+          xmlns="http://www.w3.org/2000/svg"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -451,7 +388,7 @@
           placeholder={$t('tags.manager.searchPlaceholder')}
           aria-label={$t('tags.manager.searchLabel')}
         />
-        {#if search}
+        {#if search !== ''}
           <button
             type="button"
             class="clear-search"
@@ -460,6 +397,7 @@
             on:click={() => (search = '')}
           >
             <svg
+              xmlns="http://www.w3.org/2000/svg"
               width="14"
               height="14"
               viewBox="0 0 24 24"
@@ -467,6 +405,7 @@
               stroke="currentColor"
               stroke-width="2"
               stroke-linecap="round"
+              stroke-linejoin="round"
               aria-hidden="true"
             >
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -477,7 +416,11 @@
       </div>
       <label class="sort-label">
         <span>{$t('tags.manager.sortLabel')}</span>
-        <select class="sort-select" value={sort} on:change={handleSortChange}>
+        <select
+          class="sort-select"
+          value={sort}
+          on:change={(event) => (sort = event.currentTarget.value === 'name' ? 'name' : 'usage')}
+        >
           <option value="usage">{$t('tags.manager.sort.usage')}</option>
           <option value="name">{$t('tags.manager.sort.name')}</option>
         </select>
@@ -485,13 +428,7 @@
     </div>
   {/if}
 
-  <TagFilterBar
-    {filter}
-    {count}
-    {scope}
-    on:change={(event) => changeView({ filter: event.detail })}
-    on:scopeChange={(event) => changeView({ scope: event.detail })}
-  />
+  <TagFilterBar {filter} {count} {scope} on:change={changeFilter} on:scopeChange={changeScope} />
 
   <div class="panes">
     <div class="list-pane">
@@ -500,20 +437,17 @@
       {:else if loadError}
         <div class="load-error" role="alert">
           <p>{loadError}</p>
-          <button type="button" class="btn btn-secondary" on:click={() => void load()}>
+          <button type="button" class="btn btn-secondary" on:click={load}>
             {$t('tags.manager.retry')}
           </button>
         </div>
       {:else if libraryEmpty}
-        <EmptyState
-          icon="tag"
-          title={$t(EMPTY_COPY[filter].title)}
-          description={$t(EMPTY_COPY[filter].description)}
-        />
+        <EmptyState icon="tag" title={emptyCopy?.[0]} description={emptyCopy?.[1]} />
       {:else if noMatch}
         <EmptyState title={$t('tags.manager.empty.noMatchTitle', { query: search.trim() })}>
           <svg
             slot="icon"
+            xmlns="http://www.w3.org/2000/svg"
             width="40"
             height="40"
             viewBox="0 0 24 24"
@@ -521,6 +455,7 @@
             stroke="currentColor"
             stroke-width="1.5"
             stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
             <circle cx="11" cy="11" r="7" />
@@ -529,23 +464,19 @@
         </EmptyState>
       {:else}
         <TagList
-          tags={visibleTags}
+          tags={visible}
           {clusters}
-          {selectedUuids}
-          {pendingUuids}
+          selectedUuids={selected}
+          pendingUuids={pending}
           label={$t('tags.manager.listLabel')}
-          on:select={handleSelect}
+          on:select={select}
         />
       {/if}
     </div>
 
     <div class="detail-pane">
-      {#if selectedEntries.length > 0}
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm back-button"
-          on:click={() => setSelection([])}
-        >
+      {#if selected.length > 0}
+        <button type="button" class="btn btn-secondary btn-sm back-button" on:click={clearSelection}>
           {$t('tags.manager.back')}
         </button>
       {/if}
@@ -560,36 +491,37 @@
           {previewLoading}
           {deletePreview}
           {renameMergeImpact}
-          on:rename={(event) => rename(event.detail.name, false)}
-          on:confirmRenameMerge={(event) => rename(event.detail.name, true)}
+          on:rename={(event) => renameSingle(event.detail.name, false)}
+          on:confirmRenameMerge={(event) => renameSingle(event.detail.name, true)}
           on:cancelRenameMerge={() => (renameMergeImpact = null)}
           on:previewDelete={previewDelete}
-          on:confirmDelete={confirmDelete}
+          on:confirmDelete={removeSelected}
           on:cancelDelete={() => (deletePreview = null)}
-          on:promote={promote}
-          on:share={openShare}
+          on:promote={promoteSelected}
+          on:share={shareSingle}
         />
       {:else if selectedEntries.length > 1}
         <TagBulkSummary
           tags={selectedEntries}
-          {suggestedSurvivorUuid}
+          suggestedSurvivorUuid={survivorHint}
           busy={busy === 'rename' ? null : busy}
           {canPromote}
           {previewLoading}
           {mergePreview}
           {deletePreview}
-          on:previewMerge={previewMerge}
-          on:confirmMerge={confirmMerge}
+          on:previewMerge={(event) => previewMerge(event.detail.survivorUuid)}
+          on:confirmMerge={(event) => mergeInto(event.detail.survivorUuid)}
           on:cancelMerge={() => (mergePreview = null)}
           on:previewDelete={previewDelete}
-          on:confirmDelete={confirmDelete}
+          on:confirmDelete={removeSelected}
           on:cancelDelete={() => (deletePreview = null)}
-          on:promote={promote}
-          on:clear={() => setSelection([])}
+          on:promote={promoteSelected}
+          on:clear={clearSelection}
         />
       {:else}
         <div class="select-prompt">
           <svg
+            xmlns="http://www.w3.org/2000/svg"
             width="32"
             height="32"
             viewBox="0 0 24 24"
@@ -603,7 +535,7 @@
             <path
               d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
             />
-            <circle cx="7" cy="7" r="1" />
+            <line x1="7" y1="7" x2="7.01" y2="7" />
           </svg>
           <p>{$t('tags.manager.selectPrompt')}</p>
         </div>
@@ -617,7 +549,7 @@
     tagUuid={shareTarget.uuid}
     tagName={shareTarget.name}
     on:close={() => (shareTarget = null)}
-    on:changed={() => void load()}
+    on:changed={load}
   />
 {/if}
 
@@ -639,13 +571,13 @@
 
   .field-with-icon {
     position: relative;
-    flex: 1 1 auto;
+    flex: 1;
     min-width: 0;
   }
 
   .field-with-icon input {
     width: 100%;
-    padding-inline: var(--space-8) var(--space-8);
+    padding-inline: var(--space-8);
   }
 
   .field-icon {
@@ -661,6 +593,7 @@
     position: absolute;
     inset-block-start: 50%;
     inset-inline-end: var(--space-1-5);
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -670,17 +603,16 @@
     background: transparent;
     color: var(--text-secondary);
     box-shadow: none;
-    transform: translateY(-50%);
   }
 
   .clear-search:hover {
+    background: var(--hover-color);
     color: var(--text-color);
-    background-color: var(--hover-color);
   }
 
   .sort-label {
     display: flex;
-    flex: 0 0 auto;
+    flex-shrink: 0;
     align-items: center;
     gap: var(--space-2);
     font-size: var(--font-size-sm);
@@ -716,7 +648,7 @@
     padding: var(--space-4);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    background-color: var(--surface-color);
+    background: var(--surface-color);
   }
 
   .back-button {
@@ -746,7 +678,7 @@
     padding: var(--space-3);
     border: 1px solid var(--error-border);
     border-radius: var(--radius-lg);
-    background-color: var(--error-bg);
+    background: var(--error-bg);
     color: var(--error-text);
   }
 
@@ -763,7 +695,7 @@
       position: static;
     }
 
-    .tags-manager.has-selection .list-pane,
+    .has-selection .list-pane,
     .tags-manager:not(.has-selection) .detail-pane {
       display: none;
     }

@@ -16,6 +16,7 @@ import pytest
 from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
 from app.auth import ldap_directory
 from app.core.config import settings
+from app.models.auth_config import AuthConfig
 from app.services.auth_config_service import SENSITIVE_SET_SENTINEL
 from app.services.auth_config_service import AuthConfigService
 
@@ -125,8 +126,17 @@ def test_a_typed_password_wins_over_the_saved_one(
 
 
 @pytest.fixture
-def env_ldap(binds: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch) -> None:
-    """Configure LDAP through the ``LDAP_*`` environment only, with nothing saved."""
+def env_ldap(
+    db_session: Any, binds: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Configure LDAP through the ``LDAP_*`` environment only, with nothing saved.
+
+    "Nothing saved" is made true, not assumed: a shared development database keeps the LDAP
+    configuration an earlier ``--with-ldap-test`` run saved, which would win over the environment.
+    The delete runs inside the test's rolled-back transaction.
+    """
+    db_session.query(AuthConfig).filter(AuthConfig.category == "ldap").delete()
+    db_session.flush()
     monkeypatch.setattr(settings, "LDAP_SERVER", SERVER)
     monkeypatch.setattr(settings, "LDAP_PORT", 636)
     monkeypatch.setattr(settings, "LDAP_USE_SSL", True)

@@ -20,7 +20,7 @@ import axiosInstance from '$lib/axios';
  */
 export type PlaybackMode = 'original' | 'converted' | 'audio_only';
 
-export interface StreamUrlResponse {
+interface StreamUrlResponse {
   url: string;
   expires_in: number;
   content_type: string;

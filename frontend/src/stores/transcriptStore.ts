@@ -8,7 +8,7 @@ export interface SpeakerInfo {
   verified: boolean;
 }
 
-export interface TranscriptData {
+interface TranscriptData {
   fileId: string | null; // UUID
   segments: TranscriptSegment[];
   speakers: SpeakerInfo[];

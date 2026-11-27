@@ -90,7 +90,7 @@ export const authTabLoaders = {
   audit: () => import('$components/settings/AuthConfigAuditPanel.svelte'),
 } satisfies Record<string, ComponentLoader>;
 
-export type SectionLoaderKey = keyof typeof sectionLoaders;
+type SectionLoaderKey = keyof typeof sectionLoaders;
 
 /** The loader whose component is the first thing each section shows (for prefetching). */
 const LEAD_LOADER: Partial<Record<SettingsSection, SectionLoaderKey>> = {

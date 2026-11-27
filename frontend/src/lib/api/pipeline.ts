@@ -13,7 +13,7 @@ export type PipelineStepName = 'transcription' | 'diarization' | 'speaker_id' | 
 export type PipelineSeverity = 'error' | 'warning' | 'info';
 export type PipelineWhere = 'server' | 'cloud';
 export type PipelineTiming = 'word' | 'segment' | 'none';
-export type PipelineSpeakerHint = 'min' | 'max' | 'num';
+type PipelineSpeakerHint = 'min' | 'max' | 'num';
 
 export interface PipelineIssue {
   /** Stable code; i18n key `settings.pipeline.issue.<code>`. */

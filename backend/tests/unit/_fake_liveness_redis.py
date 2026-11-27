@@ -260,3 +260,22 @@ def install_fake_redis(monkeypatch) -> FakeRedis:
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: fake)
     monkeypatch.setattr("app.core.broker_orphans.queued_run_ids", lambda: fake.queued_stage_runs)
     return fake
+
+
+def install_fake_request_redis(monkeypatch, store: dict[str, str] | None = None) -> FakeRedis:
+    """Route ``get_request_redis()`` alone through a fresh :class:`FakeRedis`.
+
+    For tests that read a request-path record (the privacy purge status) and leave every
+    other client alone. A hand-built stand-in answering only ``get``/``set`` failed as soon as
+    the code under test sent one more command, so the full fake is installed instead.
+
+    Args:
+        monkeypatch: The test's ``monkeypatch``.
+        store: Optional dict to use as the string keyspace, so a test can pre-seed keys and
+            read them back as a plain dict.
+    """
+    fake = FakeRedis()
+    if store is not None:
+        fake.store = store
+    monkeypatch.setattr("app.core.redis.get_request_redis", lambda: fake)
+    return fake

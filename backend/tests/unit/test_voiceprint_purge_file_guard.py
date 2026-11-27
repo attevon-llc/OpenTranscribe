@@ -10,7 +10,6 @@ import json
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
-from types import SimpleNamespace
 
 import pytest
 from fastapi import status
@@ -24,6 +23,7 @@ from app.services.privacy.purge_file_guard import guard_files_scope
 from app.tasks.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file as _make_file
+from tests.unit._fake_liveness_redis import install_fake_request_redis
 
 
 def make_file(db, user):
@@ -200,12 +200,7 @@ def test_the_all_protected_abort_is_readable_from_the_status_record(
 
     monkeypatch.setattr(purge, "targets_still_enabled", lambda *a, **k: [])
     monkeypatch.setattr("app.tasks.privacy_purge_task.session_scope", scope)
-    monkeypatch.setattr(
-        "app.core.redis.get_request_redis",
-        lambda: SimpleNamespace(
-            set=lambda key, value, ex=None: store.__setitem__(key, value), get=store.get
-        ),
-    )
+    install_fake_request_redis(monkeypatch, store)
 
     privacy_purge_task.run(
         {"kind": "files", "file_ids": [mf.id]}, ["voiceprints"], None, purge_reason="opt_out"
@@ -228,7 +223,7 @@ def test_the_status_endpoint_exposes_the_abort_reason(
             {"user_id": 1, "counts": {}, "reason": "files_protected"}
         )
     }
-    monkeypatch.setattr("app.core.redis.get_request_redis", lambda: SimpleNamespace(get=store.get))
+    install_fake_request_redis(monkeypatch, store)
 
     body = client.get(f"/api/privacy/purge/{task_id}", headers=user_token_headers).json()
 
@@ -275,12 +270,7 @@ def test_a_second_pass_that_finds_every_file_held_keeps_pass_one_counts_and_sett
     monkeypatch.setattr(purge, "targets_still_enabled", lambda *a, **k: [])
     monkeypatch.setattr("app.tasks.privacy_purge_task.session_scope", scope)
     monkeypatch.setattr("app.tasks.privacy_purge_task.SessionLocal", _KeepOpen)
-    monkeypatch.setattr(
-        "app.core.redis.get_request_redis",
-        lambda: SimpleNamespace(
-            set=lambda key, value, ex=None: store.__setitem__(key, value), get=store.get
-        ),
-    )
+    install_fake_request_redis(monkeypatch, store)
 
     privacy_purge_task.apply(
         kwargs={

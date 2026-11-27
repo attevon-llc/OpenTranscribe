@@ -9,7 +9,6 @@ from __future__ import annotations
 import uuid
 from datetime import UTC
 from datetime import datetime
-from types import SimpleNamespace
 
 import pytest
 
@@ -28,6 +27,7 @@ from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import run_org_purge
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
+from tests.unit._fake_liveness_redis import install_fake_request_redis
 
 
 def test_a_clean_purge_reports_an_all_zero_residual(
@@ -74,14 +74,7 @@ def test_a_residual_makes_the_response_and_the_audit_event_report_failure(
 
     monkeypatch.setattr(opensearch, "delete_by_query", skipping)
     store: dict[str, str] = {}
-    monkeypatch.setattr(
-        "app.core.redis.get_request_redis",
-        lambda: SimpleNamespace(
-            set=lambda key, value, ex=None: store.__setitem__(key, value),
-            get=store.get,
-            zrem=lambda *_args: 0,
-        ),
-    )
+    install_fake_request_redis(monkeypatch, store)
     body = {"targets": ["voiceprints"], "confirm": "PURGE"}
     task_id = purge_via_api(client, gov, gov.admin, ORG_PURGE, body).json()["task_id"]
 
@@ -187,16 +180,8 @@ VOICEPRINTS_ONLY = {"targets": ["voiceprints"], "confirm": "PURGE"}
 
 @pytest.fixture
 def status_record(monkeypatch):
-    """The purge's Redis status record, as a dict."""
-    store: dict[str, str] = {}
-    monkeypatch.setattr(
-        "app.core.redis.get_request_redis",
-        lambda: SimpleNamespace(
-            set=lambda key, value, ex=None: store.__setitem__(key, value),
-            get=store.get,
-            zrem=lambda *_args: 0,
-        ),
-    )
+    """The purge's Redis status record, kept in a fake the task can read and write."""
+    install_fake_request_redis(monkeypatch)
 
 
 def _fail_deletes_of(opensearch, document_id: str, *, while_active) -> None:

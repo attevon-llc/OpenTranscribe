@@ -194,6 +194,8 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
         "    *) shift ;;\n"
         "  esac\n"
         "done\n"
+        # No signed release metadata is published for this ref: 404, status on stdout.
+        'case "$url" in *release-artifacts.sums*) echo 404; exit 0 ;; esac\n'
         f'echo "$url" >> {requested}\n'
         'if [ -n "$out" ]; then\n'
         # The manifest fetch must return the real manifest; anything else is a stub body.
@@ -231,7 +233,7 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
         env={
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "OPENTRANSCRIBE_BRANCH": "master",
-            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "true",
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "master",
         },
     )
     assert proc.returncode == 0, f"replay loop failed:\n{proc.stdout}\n{proc.stderr}"
@@ -296,6 +298,7 @@ def test_a_pinned_install_survives_a_required_entry_the_tag_predates(tmp_path):
         "    *) shift ;;\n"
         "  esac\n"
         "done\n"
+        'case "$url" in *release-artifacts.sums*) echo 404; exit 0 ;; esac\n'
         '  case "$url" in\n'
         "    *api.github.com*)\n"
         '      echo \'{"default_branch": "master"}\'\n'
@@ -348,7 +351,7 @@ def test_a_pinned_install_survives_a_required_entry_the_tag_predates(tmp_path):
         env={
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "OPENTRANSCRIBE_BRANCH": old_tag,
-            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "true",
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": old_tag,
         },
     )
     assert proc.returncode == 0, (

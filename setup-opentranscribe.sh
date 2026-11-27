@@ -538,6 +538,16 @@ check_dependencies() {
         echo "✓ curl detected"
     fi
 
+    # Check for openssl (verifies the release signature)
+    if ! command -v openssl &> /dev/null; then
+        echo -e "${RED}❌ openssl is not installed${NC}"
+        echo "openssl is required to verify the signature of the downloaded files."
+        echo "Please install openssl and try again."
+        exit 1
+    else
+        echo "✓ openssl detected"
+    fi
+
     # Check for Docker
     if ! command -v docker &> /dev/null; then
         echo -e "${RED}❌ Docker is not installed${NC}"
@@ -747,18 +757,26 @@ resolve_default_branch() {
 #   release-artifacts.sums.sig   ECDSA P-256 / SHA-256 signature over that file (key 1)
 #   release-artifacts.sums.sig2  optional second signature (key 2, only during a key rotation)
 # This file fetches them, checks one signature against the embedded keyring, checks the header names
-# the requested ref (a valid signature for another release is not replayable), and then accepts a
+# the requested ref (a valid signature for another release is not replayable as it), and then accepts a
 # manifest artifact only when its SHA-256 equals the signed line. Design and reasoning:
 # docs/design/update_signing_plan.md.
 #
 # Verifier: `openssl dgst -sha256 -verify` (OpenSSL 3.0 manual, openssl-dgst(1)). ECDSA P-256 with SHA-256
 # is FIPS-approved and runs in the host's own OpenSSL module.
 #
-# OVERRIDE: OPENTRANSCRIBE_ALLOW_UNSIGNED=true (update-full also takes --allow-unsigned). Needed for
-# branch installs and releases that predate signing. Never persisted.
+# OVERRIDE (apt --allow-unauthenticated / dnf --nogpgcheck style): per invocation, never remembered.
+# It covers ONE case only: the release publishes NO signed metadata at all (a branch, or a release before
+# 0.7.0). Signed metadata that is present but invalid, a missing signature, an unreachable server, a hash
+# mismatch or an unlisted file are refused with or without it.
+#   * RELEASE_ALLOW_UNSIGNED=1   set by the --allow-unsigned flag of update-full and of the installer
+#   * OPENTRANSCRIBE_ALLOW_UNSIGNED=<ref>   the release harness only: honoured for exactly that ref, so a
+#     leftover export cannot cover another release. update-full ignores it.
 #
-# Callers use: release_signing_begin <ref> (sets RELEASE_SIGNING_MODE=verified|unsigned, returns 1 to
-# refuse), then release_signing_check_file <staged file> <manifest path> per artifact.
+# MODE: RELEASE_SIGNING_MODE is `verified` (signed list fetched and checked) or `unsigned` (override used
+# for an unsigned ref). Anything else, including unset, is refused by every enforcement function below.
+#
+# Callers: release_signing_begin <ref> (sets the mode, returns 1 to refuse); per artifact
+# release_signing_unlisted / release_signing_check_staged; then release_stage_commit (or _discard).
 
 # Public keys that may sign a release, one PEM block per key (a `# label` line before a block is
 # ignored). Add or remove keys with scripts/release/signing-keys.sh, never by hand: it keeps the
@@ -768,9 +786,9 @@ release_signing_keyring() {
 OT_RELEASE_KEYRING
 }
 
+# True when the override applies to ref $1.
 release_signing_override_active() {
-    case "${OPENTRANSCRIBE_ALLOW_UNSIGNED:-}" in true | 1 | yes) return 0 ;; esac
-    return 1
+    [ "${RELEASE_ALLOW_UNSIGNED:-0}" = 1 ] || [ "${OPENTRANSCRIBE_ALLOW_UNSIGNED:-}" = "$1" ]
 }
 
 # Write the keyring into $1 as key1.pem, key2.pem, ...; prints how many.
@@ -802,25 +820,40 @@ release_signing_any_signature_valid() {
     return 1
 }
 
-# Does the work of release_signing_verify_ref inside scratch dir $1; sets RELEASE_SIGNED_SUMS.
-release_signing_verify_in_dir() {
-    local dir="$1" ref="$2" base="$3" nkeys fetch=(curl -fsSL --connect-timeout 10 --max-time 30 --max-filesize 1048576)
+# GET $1 into file $2 over https only; prints the HTTP status (000 when the transfer failed).
+release_signing_get() {
+    curl -sSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 30 \
+        --max-filesize 1048576 -o "$2" -w '%{http_code}' "$1" 2>/dev/null || true
+}
 
+# Does the work of release_signing_verify_ref inside scratch dir $1; sets RELEASE_SIGNED_SUMS.
+# Returns 0 verified, 10 the release publishes no signed metadata, 1 anything else (refuse).
+release_signing_verify_in_dir() {
+    local dir="$1" ref="$2" base="$3" nkeys code
+
+    code=$(release_signing_get "$base/release-artifacts.sums" "$dir/sums")
+    case "$code" in
+        404) return 10 ;;
+        200) ;;
+        *)
+            echo -e "${RED:-}❌ Could not read the signed release metadata for '${ref}' (HTTP ${code}).${NC:-}" >&2
+            echo -e "   Expected: $base/release-artifacts.sums" >&2
+            return 1
+            ;;
+    esac
     nkeys=$(release_signing_split_keyring "$dir")
     if [ "${nkeys:-0}" -eq 0 ]; then
         echo -e "${RED:-}❌ This copy of the script embeds no release signing key, so it cannot verify anything.${NC:-}" >&2
         return 1
     fi
-
-    if ! "${fetch[@]}" "$base/release-artifacts.sums" -o "$dir/sums" ||
-        ! "${fetch[@]}" "$base/release-artifacts.sums.sig" -o "$dir/sums.sig"; then
-        echo -e "${RED:-}❌ No signed release metadata is published for '${ref}'.${NC:-}" >&2
-        echo -e "   Expected: $base/release-artifacts.sums(.sig)" >&2
-        echo -e "   Branches and releases older than v0.7.0 are not signed." >&2
+    code=$(release_signing_get "$base/release-artifacts.sums.sig" "$dir/sums.sig")
+    if [ "$code" != 200 ]; then
+        echo -e "${RED:-}❌ The release metadata for '${ref}' is published WITHOUT its signature (HTTP ${code}).${NC:-}" >&2
         return 1
     fi
     # Optional: only published during a key rotation.
-    "${fetch[@]}" "$base/release-artifacts.sums.sig2" -o "$dir/sums.sig2" 2>/dev/null || rm -f "$dir/sums.sig2"
+    code=$(release_signing_get "$base/release-artifacts.sums.sig2" "$dir/sums.sig2")
+    [ "$code" = 200 ] || rm -f "$dir/sums.sig2"
 
     if ! release_signing_any_signature_valid "$dir" "$dir/sums"; then
         echo -e "${RED:-}❌ The signature on the release metadata for '${ref}' is INVALID.${NC:-}" >&2
@@ -838,6 +871,7 @@ release_signing_verify_in_dir() {
 }
 
 # Fetch and verify the signed sums for $1 (ref) from $2 (asset base URL). Sets RELEASE_SIGNED_SUMS.
+# Same return codes as release_signing_verify_in_dir.
 release_signing_verify_ref() {
     local ref="$1" base="$2" dir rc=0
     RELEASE_SIGNED_SUMS=""
@@ -852,23 +886,27 @@ release_signing_verify_ref() {
 }
 
 release_signing_begin() {
-    local ref="$1" base
+    local ref="$1" base rc=0
     RELEASE_SIGNING_MODE=""
     RELEASE_SIGNED_SUMS=""
-    if release_signing_override_active; then
-        RELEASE_SIGNING_MODE=unsigned
-        echo -e "${YELLOW:-}⚠️  OPENTRANSCRIBE_ALLOW_UNSIGNED is set: release files are NOT being verified.${NC:-}" >&2
-        return 0
-    fi
     base="${OPENTRANSCRIBE_RELEASE_ASSET_BASE:-https://github.com/attevon-llc/OpenTranscribe/releases/download/${ref//\//%2F}}"
     echo -e "${BLUE:-}🔐 Verifying the release signature for ${ref}...${NC:-}"
-    if release_signing_verify_ref "$ref" "$base"; then
+    release_signing_verify_ref "$ref" "$base" || rc=$?
+    if [ "$rc" -eq 0 ]; then
         RELEASE_SIGNING_MODE=verified
         echo -e "  ${GREEN:-}✓${NC:-} signature verified"
         return 0
     fi
-    echo -e "${YELLOW:-}   Refusing to continue. To accept the risk anyway (branch install, or a release${NC:-}" >&2
-    echo -e "${YELLOW:-}   that predates signing): set OPENTRANSCRIBE_ALLOW_UNSIGNED=true (update-full: --allow-unsigned).${NC:-}" >&2
+    if [ "$rc" -eq 10 ]; then
+        if release_signing_override_active "$ref"; then
+            RELEASE_SIGNING_MODE=unsigned
+            echo -e "${YELLOW:-}⚠️  '${ref}' publishes no signed metadata; --allow-unsigned: its files are NOT verified.${NC:-}" >&2
+            return 0
+        fi
+        echo -e "${RED:-}❌ No signed release metadata is published for '${ref}'.${NC:-}" >&2
+        echo -e "   Branches and releases older than v0.7.0 are not signed." >&2
+        echo -e "${YELLOW:-}   To accept the risk for this run only: --allow-unsigned.${NC:-}" >&2
+    fi
     return 1
 }
 
@@ -888,11 +926,19 @@ release_signing_check_file() {
     return 0
 }
 
-# Enforcement point for the download loops: a no-op unless RELEASE_SIGNING_MODE=verified; otherwise
-# refuses (returns 1, message printed) staged file $1 unless it matches the signed line for path $2.
+# Enforcement point for the download loops. Fails CLOSED: only `unsigned` (a deliberate override for an
+# unsigned ref) and `verified` pass; an unset or unknown mode means nobody called release_signing_begin.
+# Refuses (returns 1, message printed) staged file $1 unless it matches the signed line for path $2.
 release_signing_check_staged() {
     local rc=0
-    [ "${RELEASE_SIGNING_MODE:-}" = verified ] || return 0
+    case "${RELEASE_SIGNING_MODE:-}" in
+        unsigned) return 0 ;;
+        verified) ;;
+        *)
+            echo -e "  ${RED:-}✗${NC:-} $2: release verification was not initialised, refusing it" >&2
+            return 1
+            ;;
+    esac
     release_signing_check_file "$1" "$2" || rc=$?
     case "$rc" in
         0) return 0 ;;
@@ -902,9 +948,43 @@ release_signing_check_staged() {
     return 1
 }
 
-# True when the signed list (verified mode only) has no entry for manifest path $1.
+# True when path $1 must not be fetched: verified mode and the signed list has no entry for it, or the
+# mode is not one this file sets (fails closed).
 release_signing_unlisted() {
-    [ "${RELEASE_SIGNING_MODE:-}" = verified ] && [ -z "$(release_signing_expected_hash "$1")" ]
+    case "${RELEASE_SIGNING_MODE:-}" in
+        unsigned) return 1 ;;
+        verified) [ -z "$(release_signing_expected_hash "$1")" ] ;;
+        *) return 0 ;;
+    esac
+}
+
+# Two-phase install: every artifact is staged as <path>.new and verified first; nothing replaces a live
+# file until release_stage_commit, so a failure leaves the previous install exactly as it was.
+RELEASE_STAGED=()
+
+# Record that <path>.new is staged ($1 path, $2 manifest flags).
+release_stage_add() {
+    RELEASE_STAGED+=("$1|$2")
+}
+
+# Delete every staged file; nothing was installed.
+release_stage_discard() {
+    local entry
+    for entry in ${RELEASE_STAGED[@]+"${RELEASE_STAGED[@]}"}; do
+        rm -f "${entry%%|*}.new"
+    done
+    RELEASE_STAGED=()
+}
+
+# Replace the live files with the staged ones (a rename each, on the same filesystem).
+release_stage_commit() {
+    local entry path
+    for entry in ${RELEASE_STAGED[@]+"${RELEASE_STAGED[@]}"}; do
+        path="${entry%%|*}"
+        case ",${entry#*|}," in *,exec,*) chmod +x "$path.new" ;; esac
+        mv -f "$path.new" "$path"
+    done
+    RELEASE_STAGED=()
 }
 # --- END release-verify ---
 
@@ -947,7 +1027,7 @@ fetch_release_manifest() {
 
         # A signed release carries its own manifest in the signed list, so a missing one is a failure,
         # never a reason to take an unsigned list from another branch.
-        if [ "${RELEASE_SIGNING_MODE:-}" != verified ] && [ -n "$default_branch" ] && [ "$default_branch" != "$branch" ] &&
+        if [ "${RELEASE_SIGNING_MODE:-}" = unsigned ] && [ -n "$default_branch" ] && [ "$default_branch" != "$branch" ] &&
             curl -fsSL --connect-timeout 10 --max-time 30 \
                 "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${default_branch}/release-manifest.txt" \
                 -o release-manifest.txt.new; then
@@ -967,10 +1047,12 @@ fetch_release_manifest() {
         rm -f release-manifest.txt.new
         exit 1
     fi
-    mv release-manifest.txt.new release-manifest.txt
+    # Stays staged: it replaces the live manifest together with the artifacts, never before them.
+    release_stage_add release-manifest.txt ""
 }
 
-# Download one manifest artifact with retries, then report it. A REQUIRED failure sets MANIFEST_INSTALL_FAILED=1.
+# Stage one manifest artifact (<path>.new, verified) with retries, then report it. Nothing live is replaced
+# until download_release_manifest_artifacts commits them all. A REQUIRED failure sets MANIFEST_INSTALL_FAILED=1.
 # Plain statement for the caller (never an `if` condition), so `set -e` stays active inside.
 download_manifest_artifact() {
     local artifact_path="$1" artifact_flags="$2" github_raw="$3" branch="$4"
@@ -996,8 +1078,7 @@ download_manifest_artifact() {
                 MANIFEST_INSTALL_FAILED=1
                 return 0
             fi
-            mv "${artifact_path}.new" "$artifact_path"
-            case ",$artifact_flags," in *,exec,*) chmod +x "$artifact_path" ;; esac
+            release_stage_add "$artifact_path" "$artifact_flags"
             echo -e "  ${GREEN}✓${NC} $artifact_path"
             downloaded=1
             break
@@ -1061,14 +1142,18 @@ download_release_manifest_artifacts() {
         esac
 
         download_manifest_artifact "$artifact_path" "$artifact_flags" "$github_raw" "$branch"
-    done <release-manifest.txt
+    done <release-manifest.txt.new
 
     if [ "$MANIFEST_INSTALL_FAILED" -ne 0 ]; then
+        release_stage_discard
         echo ""
-        echo -e "${RED}❌ One or more required deployment files failed to download.${NC}"
-        echo "Please check your internet connection and try again."
+        echo -e "${RED}❌ One or more required deployment files failed to download or verify.${NC}"
+        echo "Nothing was installed. Please check your internet connection and try again."
         exit 1
     fi
+    release_stage_commit
+    # The baseline update-full compares against to refuse a rollback to an older signed release.
+    if [ "${RELEASE_SIGNING_MODE:-}" = verified ]; then printf '%s\n' "$branch" > .opentranscribe-release; fi
 
     echo "✓ All deployment files downloaded"
 }
@@ -2824,7 +2909,7 @@ prompt_start() {
 print_installer_help() {
     echo "OpenTranscribe installer"
     echo ""
-    echo "Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>]"
+    echo "Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]"
     echo ""
     echo "Options:"
     echo "  --lite      Install the CPU-only 'lite' deployment: the much"
@@ -2850,6 +2935,10 @@ print_installer_help() {
     echo "  --branch <ref>"
     echo "              Install from a git ref with :latest images. TESTING"
     echo "              ONLY - the result is not reproducible."
+    echo "  --allow-unsigned"
+    echo "              For this run only, install a ref that publishes no signed"
+    echo "              release metadata (a --branch, or a release before v0.7.0)."
+    echo "              Signed metadata that fails verification is still refused."
     echo "  -h, --help  Show this help and exit."
     echo ""
     echo "Environment variables:"
@@ -2866,8 +2955,16 @@ parse_installer_args() {
     # Consume every argument before any setup step runs; each flag sets the same
     # variable as its OPENTRANSCRIBE_* env var, so the flag wins when both are given.
     # Anything unrecognised is fatal (see the last arm).
+    # The signature override is a per-run flag only; a value left in the environment must not enable it.
+    RELEASE_ALLOW_UNSIGNED=0
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --allow-unsigned)
+                # Accept a ref that publishes no signed metadata (a branch, or a release before 0.7.0).
+                # An invalid signature or a hash mismatch is still refused.
+                RELEASE_ALLOW_UNSIGNED=1
+                shift
+                ;;
             --cpu)
                 # CPU-only on the full image: no GPU probing, no GPU overlay.
                 FORCE_CPU="true"

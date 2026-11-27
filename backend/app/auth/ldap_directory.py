@@ -17,6 +17,7 @@ Two rules shape the module:
 from __future__ import annotations
 
 import logging
+import re
 import ssl
 from typing import TYPE_CHECKING
 from typing import Any
@@ -27,6 +28,7 @@ from ldap3 import Connection
 from ldap3 import Server
 from ldap3 import Tls
 from ldap3.core.exceptions import LDAPBindError
+from ldap3.core.exceptions import LDAPConfigurationError
 from ldap3.core.exceptions import LDAPException
 from ldap3.core.exceptions import LDAPSocketReceiveError
 from ldap3.core.exceptions import LDAPSSLConfigurationError
@@ -219,6 +221,40 @@ def _bind_service_account(cfg: LdapConfig, server: Server) -> Connection | None:
 # --- user search -----------------------------------------------------------------------------
 
 
+class LdapFilterTemplateError(LDAPConfigurationError):
+    """The configured user search filter names a placeholder other than ``{username}``."""
+
+
+#: ``{{`` and ``}}`` are literal braces; ``{name}`` is a placeholder. Matched in one pass, so
+#: text substituted for a placeholder is never scanned again.
+_TEMPLATE_TOKEN = re.compile(r"\{\{|\}\}|\{([^{}]*)\}")
+
+
+def _render_search_filter(template: str, username: str) -> str:
+    """Substitute the login name into the configured search filter template.
+
+    The name is escaped (RFC 4515) and inserted as data: braces in it, or in anything else a
+    user controls, are never interpreted. Only ``{username}`` is a placeholder and doubled
+    braces are literal braces.
+
+    Raises:
+        LdapFilterTemplateError: the template contains any other placeholder.
+    """
+    escaped = _escape_ldap_filter(username)
+
+    def substitute(match: re.Match[str]) -> str:
+        piece = match.group(0)
+        if piece == "{{":
+            return "{"
+        if piece == "}}":
+            return "}"
+        if match.group(1) == "username":
+            return escaped
+        raise LdapFilterTemplateError(f"The LDAP user search filter contains {piece}")
+
+    return _TEMPLATE_TOKEN.sub(substitute, template)
+
+
 def _search_entries(
     bind_conn: Connection, cfg: LdapConfig, search_filter: str, attributes: list[str]
 ) -> list[Any]:
@@ -239,7 +275,7 @@ def _search_ldap_user(
     """Find the single directory entry for a login name.
 
     Tries ``cfg.user_search_filter`` with ``ldap_username`` (escaped) first, then an email
-    match on the whole ``username``. The filter template keeps ``str.format`` semantics.
+    match on the whole ``username``; see :func:`_render_search_filter` for the template rules.
     An ambiguous match (more than one entry) is refused outright, with no further lookup.
     A directory that rejects the group attribute is retried once with the base attributes.
 
@@ -252,7 +288,7 @@ def _search_ldap_user(
         attributes.append(cfg.group_attr)
     attributes.extend(extra_attributes or [])
 
-    primary = cfg.user_search_filter.format(username=_escape_ldap_filter(ldap_username))
+    primary = _render_search_filter(cfg.user_search_filter, ldap_username)
     by_email = f"({cfg.email_attr}={_escape_ldap_filter(username)})"
 
     for search_filter in (primary, by_email):

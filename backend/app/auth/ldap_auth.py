@@ -5,9 +5,10 @@ read-only probes the directory-sync sweep uses live in ``ldap_probe``. This modu
 a login *means*: which settings apply, the order of the checks, who counts as an
 administrator, and how a verified directory identity becomes a ``User`` row.
 
-``ldap_authenticate`` absorbs only directory failures (``LDAPException``) as a refusal; any
-other exception, including a database overload while reading the settings, propagates so the
-login layer can answer it for what it is.
+``ldap_authenticate`` fails closed: any failure while talking to the directory, expected
+(``LDAPException``) or not, is logged server-side and refused as a plain "no", never raised
+to the caller. Reading the settings happens before that guard, so a database overload still
+propagates and the login layer answers it 503.
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from dataclasses import dataclass
 from typing import Any
 from typing import TypedDict
 
-from ldap3.core.exceptions import LDAPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -271,8 +271,8 @@ def ldap_authenticate(
         The asserted identity, or ``None`` for any refusal or directory failure.
 
     Raises:
-        Exception: a database overload while reading the settings, or any non-directory
-            error, propagates unchanged.
+        Exception: only what reading the settings raises (a database overload propagates so
+            the login answers 503). Directory work never raises.
     """
     cfg = _resolve_login_config(db)
     if not cfg.enabled:
@@ -324,7 +324,9 @@ def ldap_authenticate(
             ),
             groups=groups,
         )
-    except LDAPException as exc:
+    except Exception as exc:
+        # Fail closed: whatever broke (directory, TLS, a misconfigured filter, a bug), the
+        # login is refused and the cause stays in the server log, never in the response.
         logger.error(
             "LDAP login for %s failed with %s: %s",
             username,

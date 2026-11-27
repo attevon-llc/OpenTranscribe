@@ -27,6 +27,7 @@ from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import _is_ldap_admin
 from app.auth.ldap_directory import CLEARTEXT_REFUSAL
 from app.auth.ldap_directory import LdapCaFileError
+from app.auth.ldap_directory import LdapFilterTemplateError
 from app.auth.ldap_directory import _bind_service_account
 from app.auth.ldap_directory import _close_connection
 from app.auth.ldap_directory import _connect_and_bind
@@ -86,14 +87,34 @@ class TestSearchFilterFormat:
         filters = [s["filter"] for s in directory.searches_made()]
         assert filters[0] == "(cn={literal}alice)"
 
-    def test_an_unknown_placeholder_raises_key_error(self, monkeypatch):
+    def test_an_unknown_placeholder_is_a_directory_configuration_error(self, monkeypatch):
         directory = install(monkeypatch)
         conn = bound_service_connection(directory)
 
-        with pytest.raises(KeyError):
+        with pytest.raises(LdapFilterTemplateError):
             _search_ldap_user(_cfg(user_search_filter="(cn={other})"), conn, "alice", "alice")
 
         assert directory.searches_made() == []
+
+    def test_the_template_error_is_an_ldap_exception(self):
+        assert issubclass(LdapFilterTemplateError, LDAPException)
+
+    @pytest.mark.parametrize("typed", ["{username}", "{x}", "{{", "}}", "a{b}c"])
+    def test_braces_in_the_login_name_are_inserted_as_data(self, monkeypatch, typed):
+        directory = install(monkeypatch)
+        conn = bound_service_connection(directory)
+
+        _search_ldap_user(_cfg(), conn, typed, typed)
+
+        assert directory.searches_made()[0]["filter"] == f"(uid={typed})"
+
+    def test_the_login_name_is_escaped_before_it_is_inserted(self, monkeypatch):
+        directory = install(monkeypatch)
+        conn = bound_service_connection(directory)
+
+        _search_ldap_user(_cfg(), conn, "a*)(b", "a*)(b")
+
+        assert directory.searches_made()[0]["filter"] == "(uid=a\\2a\\29\\28b)"
 
 
 class TestCloseConnection:

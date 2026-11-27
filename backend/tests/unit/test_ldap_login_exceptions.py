@@ -1,21 +1,23 @@
-"""What escapes ``ldap_authenticate`` and the login config resolution, and what does not.
+"""Which failures ``ldap_authenticate`` absorbs, and how the login config resolution fails.
 
-``ldap_authenticate`` turns a directory failure (an ``LDAPException``) into a refusal, but
-any other exception type propagates, with both connections still closed. The same holds for
-``_resolve_login_config``: only a ``SQLAlchemyError`` falls back to the environment, and a
-database overload is re-raised so the login answers 503. These are the behaviours as they
-are today, pinned so a rewrite cannot change them silently.
+Anything that goes wrong while talking to the directory (an ``LDAPException``, a misconfigured
+search filter, an unexpected bug) is logged server-side and refused as a plain "no": the login
+fails closed, both connections are closed, and nothing about the cause reaches the caller.
+Reading the settings happens first and is not absorbed: only a ``SQLAlchemyError`` falls back to
+the environment, and a database overload is re-raised so the login answers 503.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import logging
 from types import SimpleNamespace
 from typing import Any
 from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
+from fastapi import HTTPException
 from ldap3.core.exceptions import LDAPException
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session
@@ -53,31 +55,38 @@ def _use(monkeypatch: pytest.MonkeyPatch, cfg: LdapConfig) -> None:
     monkeypatch.setattr(LdapConfig, "from_env", classmethod(lambda cls: cfg))
 
 
-class TestNonLdapErrorsEscapeTheLogin:
-    def test_a_stray_placeholder_in_the_filter_raises_and_the_service_bind_is_closed(
-        self, monkeypatch
+def _error_records(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+
+
+class TestUnexpectedErrorsFailClosed:
+    def test_a_stray_placeholder_in_the_filter_is_a_logged_refusal_and_the_bind_is_closed(
+        self, monkeypatch, caplog
     ):
         directory = install(monkeypatch)
         _use(monkeypatch, _cfg(user_search_filter="(cn={x})"))
 
-        with pytest.raises(KeyError):
-            ldap_authenticate("alice", "alice-pw")
+        with caplog.at_level(logging.ERROR):
+            assert ldap_authenticate("alice", "alice-pw") is None
 
         assert SERVICE_DN in directory.unbinds()
+        assert any("LdapFilterTemplateError" in m for m in _error_records(caplog))
+        assert directory.searches_made() == []
 
-    def test_a_non_ldap_error_from_the_search_propagates_and_the_service_bind_is_closed(
-        self, monkeypatch
+    def test_a_non_ldap_error_from_the_search_is_a_logged_refusal_and_the_bind_is_closed(
+        self, monkeypatch, caplog
     ):
         directory = install(monkeypatch)
         directory.searches[(SEARCH_BASE, "(uid=alice)")] = RuntimeError("search exploded")
         _use(monkeypatch, _cfg())
 
-        with pytest.raises(RuntimeError, match="search exploded"):
-            ldap_authenticate("alice", "alice-pw")
+        with caplog.at_level(logging.ERROR):
+            assert ldap_authenticate("alice", "alice-pw") is None
 
         assert SERVICE_DN in directory.unbinds()
+        assert any("RuntimeError" in m and "search exploded" in m for m in _error_records(caplog))
 
-    def test_the_error_reaches_the_endpoint_layer_unchanged(self, monkeypatch):
+    def test_the_endpoint_layer_answers_the_uniform_401_without_the_cause(self, monkeypatch):
         install(monkeypatch)
         monkeypatch.setattr(
             auth_settings_module,
@@ -97,8 +106,23 @@ class TestNonLdapErrorsEscapeTheLogin:
 
         db = SimpleNamespace(query=lambda model: _NoAccountQuery())
 
-        with pytest.raises(KeyError):
+        with pytest.raises(HTTPException) as raised:
             authenticators._authenticate_production_user(cast(Session, db), "alice", "alice-pw")
+
+        assert (raised.value.status_code, raised.value.detail) == (
+            401,
+            "Incorrect username or password",
+        )
+
+    @pytest.mark.parametrize("typed", ["{x}", "{username}", "{0}", "a{{b}}c", "}{"])
+    def test_braces_in_the_typed_name_are_data_never_template(self, monkeypatch, typed):
+        directory = install(monkeypatch)
+        _use(monkeypatch, _cfg())
+
+        assert ldap_authenticate(typed, "pw") is None
+
+        (search,) = directory.searches_made()[:1]
+        assert search["filter"] == f"(uid={typed})"
 
 
 class TestLoginConfigEdges:

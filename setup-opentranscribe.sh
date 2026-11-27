@@ -783,6 +783,11 @@ resolve_default_branch() {
 # installer's copy in step. Two keys here is a rotation window (see docs/design/update_signing_plan.md).
 release_signing_keyring() {
     cat <<'OT_RELEASE_KEYRING'
+# cosign.pub, fingerprint bc42333956c602c0a63596fe871e79ec81848b5ace274b8c01fdf8ad22129346
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAuc52F5BTVLbVi9hkQTAkT3cIdFM
+FfCH4UHvWpynis+XAOJMNEyUY0ItwRipe8/49R7wqdvzxBr+NSckDFpNLA==
+-----END PUBLIC KEY-----
 OT_RELEASE_KEYRING
 }
 

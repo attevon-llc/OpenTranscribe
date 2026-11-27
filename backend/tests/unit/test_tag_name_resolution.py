@@ -8,8 +8,6 @@ fuzzy suggestion that never resolves anything by itself.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 from fixtures.tag_recorders import count_commits
 from fixtures.tag_world import attach
@@ -85,9 +83,9 @@ def test_storage_width_and_error_type():
 
 
 def test_stored_normalized_name_prefers_the_stored_value():
-    assert stored_normalized_name(SimpleNamespace(name="Other", normalized_name="kept")) == "kept"
-    assert stored_normalized_name(SimpleNamespace(name="Re-Do", normalized_name=None)) == "re do"
-    assert stored_normalized_name(SimpleNamespace(name="Re_Do", normalized_name="")) == "re do"
+    assert stored_normalized_name(Tag(name="Other", normalized_name="kept")) == "kept"
+    assert stored_normalized_name(Tag(name="Re-Do", normalized_name=None)) == "re do"
+    assert stored_normalized_name(Tag(name="Re_Do", normalized_name="")) == "re do"
 
 
 @pytest.mark.parametrize(

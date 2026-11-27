@@ -14,7 +14,7 @@ export interface SearchOccurrence {
 }
 
 /** A collection named on a hit. Mirrors `SearchHitCollectionSchema`. */
-export interface SearchHitCollection {
+interface SearchHitCollection {
   uuid: string;
   name: string;
 }
@@ -67,7 +67,7 @@ export interface SummaryHit {
 export type SearchSource = 'content' | 'title' | 'speaker' | 'summary';
 export const SEARCH_SOURCES: readonly SearchSource[] = ['content', 'title', 'speaker', 'summary'];
 
-export type SourceCounts = Partial<Record<SearchSource, number | null>>;
+type SourceCounts = Partial<Record<SearchSource, number | null>>;
 
 export interface SearchResponse {
   query: string;

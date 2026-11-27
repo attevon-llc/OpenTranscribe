@@ -20,7 +20,7 @@ import { loadNotificationsFromStorage } from './notificationStorage';
 export { NOTIFICATION_TYPES } from '$lib/notifications/types';
 export type { NotificationType, NotificationData, Notification } from '$lib/notifications/types';
 
-export type { ConnectionStatus, UiConnectionStatus } from '$lib/websocket/connectionPolicy';
+export type { UiConnectionStatus } from '$lib/websocket/connectionPolicy';
 
 // Initial state
 const initialState: WebSocketState = {

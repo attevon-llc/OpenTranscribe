@@ -11,7 +11,7 @@ import { toastStore } from '$stores/toast';
 import { getErrorMessage } from '$lib/utils/apiError';
 import type { HoldAuthority } from '$lib/types/hold';
 
-export const LEGAL_HOLD_ERROR_CODE = 'FILE_UNDER_LEGAL_HOLD';
+const LEGAL_HOLD_ERROR_CODE = 'FILE_UNDER_LEGAL_HOLD';
 
 interface HoldRefusalDetail {
   error: typeof LEGAL_HOLD_ERROR_CODE;
@@ -32,7 +32,7 @@ export function isHoldRefusal(error: unknown): boolean {
 }
 
 /** The last refusal seen, with a sequence number so the same holder twice still notifies. */
-export const holdRefusals = writable<{ seq: number; heldBy: HoldAuthority[] } | null>(null);
+const holdRefusals = writable<{ seq: number; heldBy: HoldAuthority[] } | null>(null);
 // Only ever grows, so a page subscribed before a session change never replays an old refusal.
 let seq = 0;
 

@@ -6,7 +6,7 @@ export interface ToastAction {
   onClick: () => void;
 }
 
-export interface ToastMessage {
+interface ToastMessage {
   id: string;
   message: string;
   type: 'success' | 'error' | 'info' | 'warning';
@@ -23,7 +23,7 @@ export interface ToastMessage {
 }
 
 /** Optional extras beyond message/type/duration — see {@link ToastMessage}. */
-export interface ToastOptions {
+interface ToastOptions {
   retryAfterSeconds?: number;
   action?: ToastAction;
 }

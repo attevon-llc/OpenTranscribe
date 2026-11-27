@@ -107,10 +107,6 @@ export interface TagRenameRequest {
   confirm_merge?: boolean;
 }
 
-export interface TagMergeRequest {
-  source_uuids: string[];
-}
-
 export interface TagMutationResult {
   tag: Tag | null;
   merged: boolean;

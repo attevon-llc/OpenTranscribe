@@ -19,7 +19,6 @@ import { createConversationActions } from '$lib/chat/conversationActions';
 import { createComposerActions, pinnedModel } from '$lib/chat/composerActions';
 import { createStreamActions } from '$lib/chat/streamActions';
 
-export type { ChatState } from '$lib/chat/chatState';
 export { pinnedModel };
 
 function createChatStore() {

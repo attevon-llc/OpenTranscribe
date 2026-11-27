@@ -11,9 +11,9 @@ import axiosInstance from '$lib/axios';
 import type { PostProcessingFrame } from './postProcessing';
 
 /** The first read of a file waits this long; each unanswered read doubles the wait. */
-export const RECONCILE_FIRST_MS = 15_000;
+const RECONCILE_FIRST_MS = 15_000;
 /** The wait between reads never grows past this, however long a card stays uncertain. */
-export const RECONCILE_MAX_MS = 60_000;
+const RECONCILE_MAX_MS = 60_000;
 
 /** Wait before read number `attempts + 1` of a file: 15 s, 30 s, then 60 s, however often it re-renders. */
 export function reconcileDelayMs(attempts: number): number {

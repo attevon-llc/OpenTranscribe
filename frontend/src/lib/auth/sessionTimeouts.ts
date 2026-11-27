@@ -24,7 +24,7 @@ export type SessionLockState =
 export const sessionLock = writable<SessionLockState>({ phase: 'active' });
 
 /** Warn this long before a deadline (capped at half the idle limit). */
-export const WARNING_LEAD_MS = 2 * 60_000;
+const WARNING_LEAD_MS = 2 * 60_000;
 /** Longest an in-flight upload may delay sign-out after the UI has locked. */
 export const UPLOAD_GRACE_MS = 60 * 60_000;
 /** First time this browser saw the current external session (epoch ms). */

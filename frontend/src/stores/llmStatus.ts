@@ -209,7 +209,3 @@ export const isLLMSettingsUnavailable = derived(
 export const isLLMAvailable = derived(llmStatusStore, ($llmStatus) => {
   return $llmStatus.available;
 });
-export const llmProvider = derived(
-  llmStatusStore,
-  ($llmStatus) => $llmStatus.status?.provider || null
-);

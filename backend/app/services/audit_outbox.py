@@ -125,11 +125,18 @@ def take_staged(db: Session) -> list[str]:
     return list(db.info.pop(_STAGED_KEY, None) or ())
 
 
-def deliver(event_uuids: list[str]) -> None:
-    """Try to deliver these committed events now; the relay retries whatever this misses.
+#: Set by ``services/audit_spool.install`` to the drainer's ``wake``. With it, :func:`deliver`
+#: only wakes the drainer, so the committing request does no OpenSearch work at all; without it
+#: (a worker, a script) :func:`deliver` relays inline.
+after_commit_wake: Callable[[], None] | None = None
 
-    A sink outage is handled by :func:`relay`; a database error is logged and swallowed.
-    Either way the change has committed and its rows stay pending for the beat relay.
+
+def deliver(event_uuids: list[str]) -> None:
+    """Hand these committed events to delivery now; the relay retries whatever this misses.
+
+    With a wake hook installed this only wakes the drainer. Otherwise it runs a relay pass
+    for them here. A sink outage is handled by :func:`relay`; a database error is logged and
+    swallowed. Either way the change has committed and its rows stay pending for the beat relay.
 
     Uses its own short sessions, so it can run after the request's session has closed: the
     login path schedules it as the response's background task (Starlette ``BackgroundTask``,
@@ -137,7 +144,9 @@ def deliver(event_uuids: list[str]) -> None:
     transaction rolled back matches no row and is simply dropped.
     """
     try:
-        if event_uuids:
+        if event_uuids and after_commit_wake is not None:
+            after_commit_wake()
+        elif event_uuids:
             relay(only=event_uuids)
     except SQLAlchemyError:
         logger.warning(

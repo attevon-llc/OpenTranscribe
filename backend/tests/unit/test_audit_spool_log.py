@@ -17,6 +17,7 @@ from app.auth.audit import AuditLogger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
+from app.services import audit_outbox
 from app.services import audit_spool
 
 
@@ -120,6 +121,7 @@ def test_install_wires_the_spool_into_the_process_wide_logger(monkeypatch):
     from app.auth.audit import audit_logger
 
     monkeypatch.setattr(audit_logger, "async_recorder", None)
+    monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
 
     audit_spool.install()
 
@@ -135,6 +137,8 @@ def test_starting_the_api_installs_the_spool(monkeypatch):
     from app.main import app
 
     monkeypatch.setattr(audit_logger, "async_recorder", None)
+    monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
+    monkeypatch.setattr(audit_outbox, "after_commit_wake", None)
 
     with TestClient(app):
         assert audit_logger.async_recorder is audit_spool.spool_event

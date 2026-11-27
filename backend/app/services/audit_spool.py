@@ -192,9 +192,14 @@ os.register_at_fork(after_in_child=_drainer.reset_after_fork)
 
 
 def install() -> None:
-    """Make ``audit_logger.log`` record events through :func:`spool_event`. Idempotent.
+    """Make ``audit_logger.log`` record events through :func:`spool_event`, and committed
+    governance events wake the drainer instead of relaying inline. Idempotent. Does nothing
+    while ``AUDIT_LOG_ASYNC_INDEXING`` is off (the unit suite), so no global hook outlives a test.
 
     Called at API startup only: that is where a user waits on an event. A process that never
     calls it (a Celery worker, a script) indexes synchronously, holding no spool connection.
     """
+    if not settings.AUDIT_LOG_ASYNC_INDEXING:
+        return
     audit_logger.async_recorder = spool_event
+    audit_outbox.after_commit_wake = _drainer.wake

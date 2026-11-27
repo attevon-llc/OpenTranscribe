@@ -179,9 +179,9 @@ def _update_pki_user(db: Session, user: User, pki_data: PKIUserData) -> User:
     Update an existing user's PKI data and certificate metadata.
 
     Args:
-        db: Database session
-        user: Existing User object
-        pki_data: PKI user data with certificate metadata
+        db: Session the account lives in.
+        user: The account to refresh.
+        pki_data: Certificate-derived identity and metadata.
 
     Returns:
         Updated User object
@@ -288,11 +288,11 @@ def sync_pki_user_to_db(db: Session, pki_data: PKIUserData) -> User:
     operator remedy.
 
     Args:
-        db: Database session
-        pki_data: User data from certificate
+        db: Session to look the account up and write it in.
+        pki_data: Identity and metadata read from the client certificate.
 
     Returns:
-        User: The created or updated User object
+        The account that was created, or the existing one that was refreshed.
 
     Raises:
         AuthenticationError: 401, when an email-matched link is refused, or when creation

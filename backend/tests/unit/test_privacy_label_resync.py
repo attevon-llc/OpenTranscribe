@@ -411,8 +411,11 @@ def test_the_instance_switch_records_the_acting_administrator(
     requested, completed = _resync_events(audit)
     assert requested["user_id"] == super_admin_user.id
     assert requested["details"]["scope"] == "instance"
-    assert completed["details"]["files_queued"] == 1
-    assert seams["reindex"] == [affected.id]
+    # An instance scope covers every voice-named file the database holds, this test's and any
+    # a shared development database already carries: assert on its own file and that the
+    # recorded count equals what was queued, not on the whole table.
+    assert affected.id in seams["reindex"]
+    assert completed["details"]["files_queued"] == len(seams["reindex"]) >= 1
 
 
 # --- drift -----------------------------------------------------------------------------
@@ -420,6 +423,15 @@ def test_the_instance_switch_records_the_acting_administrator(
 
 def _drift(db, held: dict[str, set[str]], **kwargs):
     return detect_label_drift(db, indexed_labels=lambda uuids: held, **kwargs)
+
+
+def _start_scan_before(db, files) -> None:
+    """Point the persisted scan cursor just below ``files``: the scan covers the whole database,
+    and a shared development database holds voice-named files of its own below (or far above)
+    the ones a test creates, which would otherwise be scanned first and change the counts."""
+    from app.services.system_settings_service import set_setting
+
+    set_setting(db, label_reindex.DRIFT_CURSOR_KEY, min(f.id for f in files) - 1, "test cursor")
 
 
 def test_drift_queues_a_file_whose_indexed_label_disagrees_with_the_policy(
@@ -456,10 +468,11 @@ def test_drift_ignores_files_the_index_agrees_with_or_does_not_hold(db_session, 
     held = {
         str(off.uuid): {"SPEAKER_00", "Carol Quillon", "Bob Brackett"}
     }  # what the policy implies
+    _start_scan_before(db_session, [off, unindexed])
 
     outcome = _drift(db_session, held)
 
-    assert outcome.scanned == 2
+    assert outcome.scanned >= 2, "both of this test's files were looked at"
     assert outcome.drifted == 0 and seams["reindex"] == []
     assert unindexed.id not in seams["reindex"]
 
@@ -470,6 +483,7 @@ def test_drift_resumes_from_its_cursor_and_wraps(db_session, normal_user, seams)
     db_session.commit()
     held = {str(f.uuid): {ALICE} for f in files}
     mine = {f.id for f in files}
+    _start_scan_before(db_session, files)
 
     first = _drift(db_session, held, limit=1)
     assert first.scanned >= 1

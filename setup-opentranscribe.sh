@@ -2902,7 +2902,7 @@ prompt_start() {
 
 # Usage text for -h/--help.
 print_installer_help() {
-    echo "OpenTranscribe installer"
+    echo "OpenTranscribe installer: sets up the Docker Compose stack from a published release."
     echo ""
     echo "Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]"
     echo ""
@@ -2937,8 +2937,8 @@ print_installer_help() {
     echo "  -h, --help  Show this help and exit."
     echo ""
     echo "Environment variables:"
-    echo "  OPENTRANSCRIBE_FORCE_CPU  Non-empty = same as --cpu"
-    echo "  OPENTRANSCRIBE_LITE       Non-empty = same as --lite"
+    echo "  OPENTRANSCRIBE_FORCE_CPU  Any non-empty value acts as --cpu"
+    echo "  OPENTRANSCRIBE_LITE       Any non-empty value acts as --lite"
     echo "  OPENTRANSCRIBE_UNATTENDED Non-empty = no prompts; use defaults and"
     echo "                            pre-set variables (see the script header)"
     echo "  OPENTRANSCRIBE_VERSION    Same as --version"

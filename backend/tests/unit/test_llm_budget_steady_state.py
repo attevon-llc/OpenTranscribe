@@ -33,6 +33,23 @@ from tests.query_budget import count_statements
 LIMIT = 100
 
 
+def _clear_period(now: datetime) -> None:
+    """Delete the counter and the usage events of ``now``'s month; the fixture runs it before the
+    test AND after. A random year is only unlikely to collide: an earlier run killed before its
+    teardown leaves rows in its year, and a seed that finds them reads ``100`` where the test
+    expects ``20``."""
+    start, end = llm_budget.period_bounds(llm_budget.SCOPE_INSTANCE_MONTH, now)
+    with SessionLocal() as db:
+        db.execute(
+            text("DELETE FROM llm_token_budget WHERE period = :p"), {"p": now.strftime("%Y-%m")}
+        )
+        db.execute(
+            text("DELETE FROM usage_event WHERE created_at >= :s AND created_at < :e"),
+            {"s": start, "e": end},
+        )
+        db.commit()
+
+
 @pytest.fixture
 def month(monkeypatch):
     year = 2100 + uuid.uuid4().int % 800
@@ -44,18 +61,11 @@ def month(monkeypatch):
     )
     engine = create_engine(app_engine.url, poolclass=NullPool)
     monkeypatch.setattr(llm_budget, "_session", sessionmaker(bind=engine))
+    _clear_period(now)
+    assert _counter(now) is None, "the period must start with no counter"
     yield now, engine
     engine.dispose()
-    start, end = llm_budget.period_bounds(llm_budget.SCOPE_INSTANCE_MONTH, now)
-    with SessionLocal() as db:
-        db.execute(
-            text("DELETE FROM llm_token_budget WHERE period = :p"), {"p": now.strftime("%Y-%m")}
-        )
-        db.execute(
-            text("DELETE FROM usage_event WHERE created_at >= :s AND created_at < :e"),
-            {"s": start, "e": end},
-        )
-        db.commit()
+    _clear_period(now)
 
 
 def _record_usage(now: datetime, tokens: int) -> None:

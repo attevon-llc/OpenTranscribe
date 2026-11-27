@@ -59,41 +59,58 @@ exact ref it is installing, so a valid signature for one release cannot be repla
 
 ## Verifier (installer and updater)
 
-New functions, byte-identical in `setup-opentranscribe.sh` and `opentranscribe.sh` (the installer is
-a standalone `curl | bash` file, so it cannot source a helper; a unit test fails on divergence):
+`scripts/lib/release-verify.sh` is the single source. `opentranscribe.sh` sources it; the installer is a
+standalone `curl | bash` file that cannot source a helper, so it embeds a verbatim copy between markers
+(`signing-keys.sh sync` writes it, `check` and a unit test fail on divergence).
 
-1. Fetch `release-artifacts.sums` and the `.sig` (and optional `.sig2`) for the ref; any fetch
-   failure is "no signature published" (fail closed).
+1. Fetch `release-artifacts.sums`: HTTP 404 means the release publishes no signed metadata; any other
+   failure (network, 5xx) is refused. If the sums exist, `.sig` must exist too (else refused), and
+   `.sig2` is optional.
 2. Split the embedded keyring into one PEM file per key; success iff at least one signature verifies
    under at least one key (`openssl dgst -sha256 -verify key.pem -signature sig sums` prints
    `Verified OK`; the exit status and the text are both required).
 3. Header must equal `# opentranscribe-release-sums v1 <ref>`.
 4. `release-manifest.txt` and every artifact are accepted only when their SHA-256 equals the signed
    line. A path with no signed line is refused (required) or skipped (optional): the signed list, not
-   the unsigned manifest or the server, decides what exists. The borrowed-manifest path (releases that
-   predate the manifest) has no signature by definition and is therefore only reachable with the
-   override.
+   the unsigned manifest or the server, decides what exists. A hash mismatch is fatal even for an
+   optional file. The borrowed-manifest path (releases that predate the manifest) has no signature by
+   definition and is therefore only reachable with the override.
+5. Two-phase install: every artifact and the manifest are staged as `<path>.new` and verified; only when
+   all passed are they renamed into place. Any failure deletes every staged file and leaves the previous
+   install untouched.
+6. The enforcement functions fail closed: a mode other than `verified` or `unsigned` (including unset)
+   is refused, so a caller that forgets `release_signing_begin` cannot install unverified files.
 
-Fail closed, with a distinct message each for: openssl missing, no signature published for the ref,
-signature does not verify, hash mismatch. The updater leaves the previous files untouched (existing
-`.new` staging).
+Distinct messages for: openssl missing, no signed metadata, metadata without a signature, signature does
+not verify, metadata for another ref, server error, hash mismatch, unlisted file.
 
 ### Override
 
-Industry practice has one (apt `--allow-unauthenticated`, dnf `--nogpgcheck`), so:
-`./opentranscribe.sh update-full --allow-unsigned` and, for the `curl | bash` installer,
-`OPENTRANSCRIBE_ALLOW_UNSIGNED=true`. It prints a loud warning, is never persisted, and is the only
-way to install a branch (`OPENTRANSCRIBE_BRANCH`) or a release older than v0.7.0 (neither has a
-signature). The rehearsal scenarios install from an unreleased branch and set it with a comment.
+Industry practice has one (apt `--allow-unauthenticated`, dnf `--nogpgcheck`), and, like them, it is
+scoped to one command and never masks a bad signature: the per-run flag `--allow-unsigned` (update-full and
+the installer). It covers ONLY a ref that publishes no signed metadata at all (a branch, or a release
+before 0.7.0). A present-but-invalid signature, a missing signature, a server error, a hash mismatch or an
+unlisted file is refused with it too. It is not read from the environment (update-full clears it). The
+release harness (`rehearse`) uses `OPENTRANSCRIBE_ALLOW_UNSIGNED=<ref>`, honoured for exactly that ref, and
+not documented for users.
+
+### Rollback protection
+
+A valid signature does not prove a release is the newest. `update-full` records the release it installed
+from verified metadata (`.opentranscribe-release`) and refuses a signed release older than that unless
+`--allow-downgrade`. A fresh install has no baseline: if someone who can change GitHub's `latest` pointer
+points it at an older, genuinely signed release, the installer installs it. Residual risk, documented; the
+mitigation is `--version`. (An embedded release floor set by `bump` was considered and left out.)
 
 ### What this does and does not protect
 
-Protects against a modified artifact path after the installer/updater is on disk: a rewritten tag or
-branch, a compromised mirror/CDN, or a stolen GitHub token that can push but does not hold the signing
-key. It does not protect the first fetch of `setup-opentranscribe.sh` itself (an HTTPS fetch from the
-default branch: the root of trust for a first install is GitHub's TLS, unavoidable for a one-liner) or
-the one-time upgrade of an install whose OLD updater predates verification (v0.7.0 is the first
-signed release; an old script cannot verify). Documented in the upgrading page.
+Protects the deployment files and scripts against a modified artifact path after the installer/updater is
+on disk: a rewritten tag or branch, a compromised mirror/CDN, or a stolen GitHub token that can push but
+does not hold the signing key. It does not cover the container images (the image-signing work does,
+separately, with the same key pair), the first fetch of `setup-opentranscribe.sh` itself (an HTTPS fetch from
+the default branch: the root of trust for a first install is GitHub's TLS, unavoidable for a one-liner) or
+the one-time upgrade of an install whose OLD updater predates verification (v0.7.0 is the first signed
+release; an old script cannot verify). Documented in the upgrading page.
 
 ## Key rotation (two-key window)
 
@@ -109,7 +126,7 @@ The embedded keyring is a list of public keys. Rotation:
 ## Release side
 
 - `scripts/release/signing-lib.sh`: derive the sums from `git show`, sign with the configured key(s),
-  verify the produced signature round-trip against the keyring embedded in `opentranscribe.sh`, so a
+  verify the produced signature round-trip against the keyring embedded in `scripts/lib/release-verify.sh`, so a
   wrong or unlisted key fails before anything is uploaded.
 - `scripts/release/sign-artifacts.sh <version> [--dry-run] [--out DIR]`: the single entry point;
   `--dry-run` builds and prints the sums and checks the keyring but needs no key and signs nothing.
@@ -117,27 +134,33 @@ The embedded keyring is a list of public keys. Rotation:
   `gh release create`; new blocking criteria `release-signing-key-configured` and
   `release-artifacts-signed` in `release-criteria.yaml`. Missing/invalid key file, key not in the
   keyring, unreadable permissions (group/world readable) or a key inside the repo checkout: fail
-  (exit 1), never a skip. `release.sh ... --dry-run` already runs no stage.
+  (`sign-artifacts.sh` exits 3, `finish` exits 1), never a skip. `release.sh ... --dry-run` already runs no stage.
 - The same checks run early, in `verify` (`signing-keyring-ready`, blocking: keyring non-empty, every
   key is P-256, both embedded copies identical), so an unconfigured keyring is caught before the 13.8
   GB build, not at `finish`.
-- `scripts/release/signing-keys.sh generate|add-public|check`: the owner's key tooling. `generate`
-  writes a passphrase-protected P-256 key under a directory OUTSIDE the repo and prints the public key;
-  `add-public` writes it into both embedded keyring blocks; `check` is what `verify` runs.
+- The public keys live in `security/keys/*.pub` (`cosign.pub`, the cosign key pair that also signs the
+  container images, is primary): the single source of truth. `scripts/release/signing-keys.sh` generates the
+  embedded keyring and the installer's copy from it (`add-public`, `remove`, `sync`), `check` is what
+  `verify` runs and fails on any drift, and `generate` makes an openssl-format key for an owner without
+  cosign. A cosign key file is accepted as `RELEASE_SIGNING_KEY_FILE` (signed with `cosign sign-blob`, password
+  from `COSIGN_PASSWORD`).
 - Private key and passphrase come only from files named by environment variables
   (`RELEASE_SIGNING_KEY_FILE[_2]`, `RELEASE_SIGNING_PASSPHRASE_FILE[_2]`), never argv.
+- After `gh release create`, `finish` runs `verify-install-paths.sh --ref <tag>` against the live assets
+  (`signed-install-verified`, blocking).
 
 No real key is generated or committed by this work: the embedded keyring ships EMPTY, so the
 `verify` gate (and any install attempt) fails closed until the owner completes the owner step.
 
-## Rollout hazard to schedule
+## Rollout order (enforced)
 
-The installer is served from the default branch and installs the latest published release. Until
-v0.7.0 is published WITH its signature assets, an installer carrying this change cannot install the
-previous (unsigned) latest release without the override. Do not merge this to the default branch
-before the v0.7.0 release is created (the release branch carries it until then);
-`verify-install-paths.sh` is adapted so published releases older than v0.7.0 are checked with the
-override and v0.7.0+ must verify.
+The installer is served from the default branch and installs the latest published release. Until a SIGNED
+release is the latest, an installer carrying this change cannot install the previous (unsigned) latest
+release without the override. So the release branch merges to the default branch only after `finish` has
+published the signed release: `finish` verifies the published assets (`signed-install-verified`), and
+`verify-install-paths.sh`'s default (latest) mode runs the real one-liner with NO override, so the PR's
+check is red until then. Older releases are checked with an override scoped to one tag (`--ref`,
+`--all-releases`); v0.7.0 and later must verify. The runbook (`v070_release_runbook.md`) says the same.
 
 ## Standards checklist
 

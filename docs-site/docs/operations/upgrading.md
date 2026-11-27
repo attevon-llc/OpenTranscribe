@@ -129,26 +129,38 @@ script prints the version that is actually running.
 each release carries a signed list of the SHA-256 of every one of those files, and the script refuses to
 use a file that does not match. The signature is checked with a public key built into
 `opentranscribe.sh` / `setup-opentranscribe.sh` (needs `openssl`, present on Linux and macOS), so a
-tampered mirror, a rewritten tag or a stolen repository token cannot change what runs on your host
-without the release signing key.
+tampered mirror, a rewritten tag or a stolen repository token cannot change the **deployment files and
+scripts** that run on your host without the release signing key.
 
-If verification fails, `update-full` stops before it changes anything, with one of: no signed metadata
-for the ref, signature invalid, a file whose hash differs, or a file missing from the signed list. Do not
-work around an *invalid* signature or a hash mismatch; report it.
+This covers those files only. The container images are pulled by tag and are protected by their own
+signatures, handled by the image-signing work (cosign, the same key pair); this page does not verify them.
 
-Releases older than v0.7.0 and branch installs have no signature. To install or move to one anyway, accept
-the risk explicitly:
+Every file is downloaded and checked first, and all of them are installed together only when every one
+passed. If anything fails (no signed metadata for the ref, an invalid or missing signature, a file whose
+hash differs, a file missing from the signed list, a server error), `update-full` stops with the previous
+files untouched. An *invalid* signature or a hash mismatch is never accepted, not even with the override
+below: do not work around it, report it.
+
+**Rollback protection.** A valid signature proves who signed a release, not that it is the newest. After a
+verified `update-full` the release is recorded in `.opentranscribe-release`, and a later `update-full`
+refuses a signed release older than that one unless you add `--allow-downgrade` (for a deliberate
+rollback, together with the database advice under [Rolling Back](#rolling-back)). A fresh install has no
+earlier version to compare with: someone who can change which release GitHub marks as latest could point
+the installer at an older, genuinely signed release. Pin the version you want with `--version`.
+
+Releases older than v0.7.0 and branch installs publish no signed metadata. To install or move to one
+anyway, accept the risk for that one run:
 
 ```bash
 ./opentranscribe.sh update-full --allow-unsigned          # existing install
-OPENTRANSCRIBE_ALLOW_UNSIGNED=true bash setup-opentranscribe.sh   # installer (one-liner: put the variable before bash)
+curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --version v0.6.1 --allow-unsigned
 ```
 
-The override is never remembered; each run asks again. What this does not cover: the first download of
-`setup-opentranscribe.sh` itself (protected only by HTTPS to GitHub), and the very first upgrade from a
+The override is a command-line flag only: it is never remembered and is not read from the environment, and
+it only covers a ref that publishes no signed metadata at all. What this does not cover: the first download
+of `setup-opentranscribe.sh` itself (protected only by HTTPS to GitHub), and the very first upgrade from a
 version before 0.7.0, whose `opentranscribe.sh` cannot verify anything. After that one upgrade, every
-`update-full` verifies. Air-gapped mirrors can point `OPENTRANSCRIBE_RELEASE_ASSET_BASE` at a copy of the
-release's `release-artifacts.sums*` files; the signature is still checked against the built-in key.
+`update-full` verifies.
 
 ### Manual Upgrade
 

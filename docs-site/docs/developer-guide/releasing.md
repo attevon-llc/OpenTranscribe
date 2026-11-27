@@ -650,53 +650,67 @@ them with the public key embedded in the scripts and refuse to install otherwise
 private key is held by the owner, never stored in the repository, and supplied at `finish` time. Design and
 tool choice: `docs/design/update_signing_plan.md`.
 
-**One-time setup** (ECDSA P-256, the form `openssl dgst -sha256 -verify` checks on any user's host, and
-FIPS-approved):
+**One key pair signs both the images and the updates.** The image-signing work uses a cosign key pair
+(`cosign generate-key-pair`; ECDSA P-256) whose public half is committed at `security/keys/cosign.pub`. That
+directory is the single source of truth for the update keyring too: `scripts/lib/release-verify.sh` and the
+verbatim copy in `setup-opentranscribe.sh` are generated from `security/keys/*.pub`.
+
+**One-time setup:**
 
 ```bash
-# 1. Create the key OUTSIDE the checkout (refused inside it). openssl asks for a passphrase.
-./scripts/release/signing-keys.sh generate ~/secure/ot-release-signing
-# 2. Add the PUBLIC key to the embedded keyring (edits scripts/lib/release-verify.sh and syncs the
-#    installer's copy), then commit both files.
-./scripts/release/signing-keys.sh add-public ~/secure/ot-release-signing/release-signing-<date>.pub.pem
+# 1. The cosign key pair (private key outside the checkout). If the image-signing step already made it,
+#    security/keys/cosign.pub exists: skip to step 2.
+cosign generate-key-pair                       # writes cosign.key and cosign.pub; keep cosign.key OUT of the repo
+./scripts/release/signing-keys.sh add-public cosign.pub     # copies it to security/keys/cosign.pub and syncs
+# 2. Regenerate the embedded keyring from security/keys/*.pub, then commit security/keys, the library and the installer.
+./scripts/release/signing-keys.sh sync
 ./scripts/release/signing-keys.sh check
 ```
 
-Back up the private key and its passphrase offline. The `verify` stage fails (`signing-keyring-ready`)
-until a public key is committed, so this cannot be forgotten.
+`signing-keys.sh generate <dir outside the repo>` makes an openssl-format P-256 key instead, for an owner
+who does not use cosign. Back up the private key and its password offline. The `verify` stage fails
+(`signing-keyring-ready`) while the keyring is empty or differs from `security/keys`, so this cannot be
+forgotten, and `test_release_signing_verify.py` fails on the same drift.
 
 **Signing at release time** (`finish` calls `scripts/release/sign-artifacts.sh`):
 
 ```bash
-export RELEASE_SIGNING_KEY_FILE=~/secure/ot-release-signing/release-signing-<date>.key   # mode 0600
-export RELEASE_SIGNING_PASSPHRASE_FILE=~/secure/ot-release-signing/passphrase            # file, not argv
+export RELEASE_SIGNING_KEY_FILE=/path/outside/the/repo/cosign.key    # mode 0600
+export COSIGN_PASSWORD=...                                            # a cosign key; cosign must be on PATH
 ./scripts/release.sh finish 0.7.0 --yes
 ```
 
-Without a usable key (unset, group/world-readable, inside the repo, not in the keyring) `finish` fails
-before `gh release create` with `release-signing-key-configured`. `sign-artifacts.sh <version> --dry-run`
-checks the keyring and builds the hashes without a key. A key made with `cosign generate-key-pair` also
-works: it is an ECDSA P-256 key, so one key pair can sign the images and the release file list (cosign
-reads its password from `COSIGN_PASSWORD`; `cosign` must be on `PATH`).
+For an openssl-format key use `RELEASE_SIGNING_PASSPHRASE_FILE` (a file, never argv; keep it on different
+media from the key, or leave it unset to be prompted, which happens twice: once when the key is checked and
+once when it signs). Without a usable key (unset, group/world-readable, inside the repo, not in the keyring)
+`finish` fails before `gh release create` with `release-signing-key-configured`.
+`sign-artifacts.sh <version> --dry-run` checks the keyring and builds the hashes without a key. cosign signs
+with `sign-blob`, which by default also records the signature in the public Sigstore transparency log; the
+file list is public, so that is harmless, and the pending wave check runs the real cosign once.
 
 **Rotating the key (two-key window).**
 
-1. Generate the new key, `add-public` it. Release N has both keys in the keyring.
-2. Sign release N with both: also export `RELEASE_SIGNING_KEY_FILE_2` (and
-   `RELEASE_SIGNING_PASSPHRASE_FILE_2`). `finish` attaches `release-artifacts.sums.sig` (key 1) and
-   `.sig2` (key 2); an install holding either key verifies it.
-3. After users have updated through release N, `signing-keys.sh remove <old fingerprint>
-   ` and sign with the new key only. `signing-keys.sh list` prints fingerprints.
+1. Add the new public key (`signing-keys.sh add-public <new.pub>`; it becomes `security/keys/release-<id>.pub`
+   next to `cosign.pub`). Release N then has both keys in the keyring.
+2. Sign release N with both: also export `RELEASE_SIGNING_KEY_FILE_2`. `finish` attaches
+   `release-artifacts.sums.sig` (key 1) and `.sig2` (key 2); an install holding either key verifies it.
+3. After users have updated through release N, remove the old key with
+   `signing-keys.sh remove <old fingerprint>` (`signing-keys.sh list` prints fingerprints) and sign with the
+   new key only.
 4. If a key is compromised, ship the next release signed by the surviving key with the bad key removed.
    Installs that never update keep trusting the old keyring: an inherent limit of embedded keys.
 
-Releases older than v0.7.0, and branches, carry no signature; installing them needs
-`OPENTRANSCRIBE_ALLOW_UNSIGNED=true` (`rehearse` sets it for its scenarios, since they install an unreleased
-branch). `verify-install-paths.sh` requires a signature verification for every release from v0.7.0 on.
+**The override.** Releases older than v0.7.0, and branches, publish no signed metadata; installing them needs
+the per-run flag `--allow-unsigned` (installer and `update-full`). It only covers a ref with no signed
+metadata at all, never an invalid signature or a hash mismatch, and is not read from the environment.
+`rehearse` exports a variable naming exactly its own branch for the scenarios it runs (they install an
+unreleased branch); that is for the release harness only and is not an end-user setting.
 
-**Rollout order.** The installer is served from the default branch and installs the newest published
-release. Merge the signing change to the default branch only after v0.7.0 has been published WITH its
-signature assets, otherwise `curl | bash` cannot install the previous (unsigned) latest release.
+**Merge order is enforced.** The installer is served from the default branch and installs the newest
+published release. After `finish` creates the GitHub Release, it runs `verify-install-paths.sh --ref <tag>`
+against the real assets (criterion `signed-install-verified`, blocking). Merge the release branch to the
+default branch only after that passes: the PR's `install-paths` check runs the real one-liner with no
+override and stays red while `latest` has no signature. See `docs/design/v070_release_runbook.md`.
 
 ## Before you start
 

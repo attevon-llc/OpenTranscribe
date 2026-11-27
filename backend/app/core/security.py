@@ -273,6 +273,16 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     )
 
 
+def burn_password_verification() -> None:
+    """Spend the time of one password check on a login that has no hash to check.
+
+    Passlib's documented helper for "the account was not found" (``CryptContext.dummy_verify``):
+    it hashes against the context's default scheme so the response time does not tell a
+    caller whether an account exists.
+    """
+    pwd_context.dummy_verify()
+
+
 def verify_and_update_password(
     plain_password: str, hashed_password: str
 ) -> tuple[bool, str | None]:

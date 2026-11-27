@@ -4847,6 +4847,7 @@
   "auth.error.tooManyLoginAttempts": "Слишком много попыток входа. Повторите попытку позже.",
   "auth.error.tooManyLoginAttemptsWait": "Слишком много попыток входа. Повторите через {{seconds}} с.",
   "auth.error.serverError": "Ошибка сервера. Повторите попытку позже.",
+  "auth.error.signInUnavailable": "Вход временно недоступен. Повторите попытку чуть позже.",
   "auth.error.loginFailed": "Не удалось войти. Повторите попытку.",
   "auth.error.networkUnreachable": "Не удаётся подключиться к серверу. Проверьте подключение к интернету.",
   "auth.error.unexpected": "Произошла непредвиденная ошибка. Повторите попытку.",

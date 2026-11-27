@@ -4793,6 +4793,7 @@
   "auth.error.tooManyLoginAttempts": "Trop de tentatives de connexion. Veuillez réessayer plus tard.",
   "auth.error.tooManyLoginAttemptsWait": "Trop de tentatives de connexion. Réessayez dans {{seconds}} s.",
   "auth.error.serverError": "Erreur du serveur. Veuillez réessayer plus tard.",
+  "auth.error.signInUnavailable": "La connexion est temporairement indisponible. Veuillez réessayer dans un instant.",
   "auth.error.loginFailed": "Échec de la connexion. Veuillez réessayer.",
   "auth.error.networkUnreachable": "Impossible de se connecter au serveur. Vérifiez votre connexion Internet.",
   "auth.error.unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer.",

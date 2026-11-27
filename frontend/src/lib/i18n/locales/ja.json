@@ -4671,6 +4671,7 @@
   "auth.error.tooManyLoginAttempts": "ログイン試行回数が多すぎます。しばらくしてから再試行してください。",
   "auth.error.tooManyLoginAttemptsWait": "ログイン試行回数が多すぎます。{{seconds}}秒後にもう一度お試しください。",
   "auth.error.serverError": "サーバーエラーです。しばらくしてから再試行してください。",
+  "auth.error.signInUnavailable": "現在サインインを一時的に利用できません。しばらくしてからもう一度お試しください。",
   "auth.error.loginFailed": "ログインに失敗しました。もう一度お試しください。",
   "auth.error.networkUnreachable": "サーバーに接続できません。インターネット接続を確認してください。",
   "auth.error.unexpected": "予期しないエラーが発生しました。もう一度お試しください。",

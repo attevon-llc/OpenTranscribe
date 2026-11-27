@@ -39,11 +39,21 @@ describe('loginFailure', () => {
   });
 
   it('never echoes server detail on a 5xx', () => {
-    for (const status of [500, 502, 503]) {
+    for (const status of [500, 502]) {
       expect(loginFailure(res(status, { detail: 'stack trace' }), echo).message).toBe(
         'auth.error.serverError'
       );
     }
+  });
+
+  it('answers a 503 with one non-revealing message and the server wait', () => {
+    expect(loginFailure(res(503, { detail: 'stack trace' }, { 'retry-after': '5' }), echo)).toEqual(
+      { message: 'auth.error.signInUnavailable', retryAfter: 5 }
+    );
+    expect(loginFailure(res(503), echo)).toEqual({
+      message: 'auth.error.signInUnavailable',
+      retryAfter: null,
+    });
   });
 
   it('falls back through detail, message, generic for other statuses', () => {

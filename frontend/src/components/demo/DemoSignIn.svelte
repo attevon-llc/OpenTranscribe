@@ -3,8 +3,7 @@
    * "Try the demo" on the login page of a public read-only demo (issue #628, D5): signs in as
    * the shared demo user without a password, so a visitor can never be locked out of a
    * published credential. Also says which release the demo runs and when it was upgraded.
-   * The login page renders it only when `/auth/methods` reports `demo_mode`.
-   */
+   * The login page renders it only when `/auth/methods` reports `demo_mode`. */
   import { onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';

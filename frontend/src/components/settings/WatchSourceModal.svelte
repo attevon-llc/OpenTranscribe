@@ -18,7 +18,7 @@
     type Capabilities,
     type DirectoryListing,
   } from '$lib/api/watchSourcesApi';
-  import { listTags } from '$lib/api/tags';
+  import { listTags as loadTagOptions } from '$lib/api/tags';
   import {
     blankWatchSourceForm,
     buildWatchSourcePayload,
@@ -82,7 +82,7 @@
   onMount(() => {
     void (async () => {
       try {
-        const [colRes, libraryTags] = await Promise.all([axiosInstance.get('/collections'), listTags()]);
+        const [colRes, libraryTags] = await Promise.all([axiosInstance.get('/collections'), loadTagOptions()]);
         availableCollections = colRes.data ?? [];
         colOptions = availableCollections.map((c) => ({ label: c.name, value: c.uuid }));
         tagNames = libraryTags.map((tag) => tag.name);

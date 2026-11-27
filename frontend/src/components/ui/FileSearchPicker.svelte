@@ -12,7 +12,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Chip from '$components/ui/Chip.svelte';
-  import SearchableSelect from '$components/ui/SearchableSelect.svelte';
+  import DebouncedSelect from '$components/ui/SearchableSelect.svelte';
   import { searchAdminFiles, type AdminFileHit, type AdminFileScope } from '$lib/api/fileSearch';
   import { formatDate } from '$lib/utils/formatting';
   import { locale, t } from '$stores/locale';
@@ -80,7 +80,7 @@
   {#if !disabled && !full}
     <label class="field">
       {#if label}<span class="field-label">{label}</span>{/if}
-      <SearchableSelect
+      <DebouncedSelect
         bind:value={query}
         placeholder={$t('filePicker.placeholder')}
         emptyLabel={$t('filePicker.empty')}

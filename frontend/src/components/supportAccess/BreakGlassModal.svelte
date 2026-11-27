@@ -3,7 +3,7 @@
   import { BREAK_GLASS_SUMMARY_KEYS } from '$lib/i18n/keyMaps';
   import { createEventDispatcher, tick } from 'svelte';
   import { t } from '$stores/locale';
-  import BaseModal from '$components/ui/BaseModal.svelte';
+  import ModalFrame from '$components/ui/BaseModal.svelte';
   import GrantTargetFields, { type TargetChoice } from './GrantTargetFields.svelte';
   import {
     SupportAccessApi,
@@ -100,7 +100,7 @@
   }
 </script>
 
-<BaseModal
+<ModalFrame
   {isOpen}
   onClose={close}
   title={$t('supportAccess.breakGlass.title')}
@@ -194,7 +194,7 @@
       </button>
     {/if}
   </svelte:fragment>
-</BaseModal>
+</ModalFrame>
 
 <style>
   .step {

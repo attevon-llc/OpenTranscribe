@@ -650,7 +650,7 @@
                       <line x1="15" y1="12" x2="3" y2="12"/>
                     </svg>
                   </button>
-                  {/if}
+                  {/if}<!-- end local-fallback toggle -->
                   {#if can.resetPassword}
                   <button
                     class="icon-button reset-password-button"

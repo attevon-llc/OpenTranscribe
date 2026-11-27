@@ -99,8 +99,8 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
-    font-size: var(--font-size-sm);
     color: var(--text-secondary);
+    font-size: var(--font-size-sm);
   }
 
   .track.active {

@@ -157,9 +157,9 @@
     padding: var(--space-1);
     border: none;
     border-radius: var(--radius-sm);
-    background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
+    background: transparent;
   }
 
   .banner-dismiss:hover {

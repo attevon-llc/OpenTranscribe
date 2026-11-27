@@ -93,7 +93,7 @@ export function galleryStoreMock() {
 /** Puts exactly these file uuids in the gallery selection, in selecting mode. */
 export function selectFiles(uuids: string[]) {
   selectedCount.set(uuids.length);
-  galleryState.set({ isSelecting: true, selectedFiles: new Set(uuids) });
+  galleryState.set({ selectedFiles: new Set(uuids), isSelecting: true });
 }
 
 /** Clears every spy and empties the selection: the per-test reset. */

@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { t } from '$stores/locale';
-  import BaseModal from '$components/ui/BaseModal.svelte';
+  import ModalFrame from '$components/ui/BaseModal.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import LegalProse from './LegalProse.svelte';
@@ -70,7 +70,7 @@
   $: fingerprint = doc ? doc.sha256.slice(0, 12) : '';
 </script>
 
-<BaseModal
+<ModalFrame
   {isOpen}
   {fullscreen}
   title={doc?.title ?? $t('legal.viewer.title')}
@@ -115,7 +115,7 @@
   <svelte:fragment slot="footer">
     <button class="btn btn-secondary" on:click={onClose}>{$t('common.close')}</button>
   </svelte:fragment>
-</BaseModal>
+</ModalFrame>
 
 <style>
   .legal-document.fullscreen {

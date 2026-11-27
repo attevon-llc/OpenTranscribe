@@ -23,7 +23,7 @@
   import { formatFileAge } from '$lib/utils/formatting';
   import { translateFileStatus } from '$lib/fileStatus/statusLabel';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import Badge from '$components/ui/Badge.svelte';
+  import StatusBadge from '$components/ui/Badge.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import Banner from '$components/ui/Banner.svelte';
 
@@ -114,7 +114,7 @@
   <li>
     <a class="file-name" href={resolve('/files/[id]', { id: f.uuid })}>{f.filename}</a>
     <span class="file-age">{formatFileAge(f.upload_time, $locale) || f.formatted_file_age}</span>
-    <Badge variant={variantFor(f.status)}>{translateFileStatus($t, f.status, f.display_status)}</Badge>
+    <StatusBadge variant={variantFor(f.status)}>{translateFileStatus($t, f.status, f.display_status)}</StatusBadge>
   </li>
 {/snippet}
 

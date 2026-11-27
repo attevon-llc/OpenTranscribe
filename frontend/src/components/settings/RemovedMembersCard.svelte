@@ -178,12 +178,12 @@
   }
 
   .hint {
-    font-size: var(--font-size-sm);
     color: var(--text-secondary);
+    font-size: var(--font-size-sm);
   }
 
   .error {
-    margin: 0;
     color: var(--error-text);
+    margin: 0;
   }
 </style>

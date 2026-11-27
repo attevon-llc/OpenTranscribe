@@ -512,9 +512,9 @@
     padding: var(--space-1);
     border: none;
     border-radius: var(--radius-sm);
-    background: transparent;
     color: inherit;
     cursor: pointer;
+    background: transparent;
     font: inherit;
     font-size: var(--font-size-xs);
   }

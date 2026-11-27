@@ -12,7 +12,7 @@
   import { t } from '$stores/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
-  import { getFlowerUrl } from '$lib/utils/url';
+  import { getFlowerUrl as flowerDashboardUrl } from '$lib/utils/url';
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import SkeletonLoader from './ui/SkeletonLoader.svelte';
   import TaskFilterPanel from '$components/fileStatus/TaskFilterPanel.svelte';
@@ -197,11 +197,10 @@
   }
 
   function openFlowerDashboard() {
-    // Same-origin path; the proxy in front of Flower supplies its credentials.
-    const url = getFlowerUrl();
-    // 'noopener' — unlike <a target="_blank">, window.open() gets no implicit
-    // noopener, so the new tab would keep a live window.opener handle back here.
-    window.open(url, '_blank', 'noopener');
+    // The path is same-origin; the proxy in front of Flower adds its credentials.
+    // 'noopener' is explicit because, unlike <a target="_blank">, window.open() does not
+    // imply it, and the new tab would otherwise keep a live window.opener back to this page.
+    window.open(flowerDashboardUrl(), '_blank', 'noopener');
   }
 
   async function fetchDetailedStatus(fileId: string) {

@@ -21,8 +21,7 @@
    *
    * `chooseFiles` (Settings > Quarantine) replaces the fixed selection with a search-and-select
    * picker (`FileSearchPicker`, platform scope: every tenant's files), so an administrator never
-   * has to find a file's ID; the rest of the form is the same one the gallery opens.
-   */
+   * has to find a file's ID. The rest of the form is the one the gallery opens. */
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';

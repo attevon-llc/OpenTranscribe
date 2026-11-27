@@ -9,7 +9,7 @@
   import './support-access.css';
   import { SUPPORT_LEVEL_KEYS } from '$lib/i18n/keyMaps';
   import { t } from '$stores/locale';
-  import SearchableSelect from '$components/ui/SearchableSelect.svelte';
+  import DebouncedSelect from '$components/ui/SearchableSelect.svelte';
   import { SupportAccessApi, type AccessLevel, type TargetKind } from '$lib/api/supportAccess';
   import { AdminApi } from '$lib/api/admin';
   import { durationLabel } from '$lib/supportAccess/format';
@@ -97,7 +97,7 @@
         : $t('supportAccess.request.searchUser')}
     </span>
     {#key targetKind}
-      <SearchableSelect
+      <DebouncedSelect
         bind:value={query}
         fetchFn={search}
         getLabel={(item) => item.label}

@@ -412,11 +412,11 @@
   // straight from the shared selection. No `presentTagNames` is passed: `GET /files`
   // carries no per-file tags (#326), so the tag dialog looks up the selection's tags
   // itself.
-  function openBulkTagModal(mode: TagSelectionMode) {
+  const openBulkTagModal = (mode: TagSelectionMode) => {
     if (!$galleryState.selectedFiles.size) return;
     tagDialogMode = mode;
     tagDialogOpen = true;
-  }
+  };
 
   /** Opens the takedown modal over every currently-selected file, whatever its
    * status (issue #576 §B.5 — quarantining a still-downloading file is exactly
@@ -443,10 +443,10 @@
   }
 
   // Rows carry no tags, so only an active tag filter can change; a refetch resets pagination.
-  function handleBulkTagApplied({ detail }: CustomEvent<{ changed: number }>) {
+  const refreshAfterBulkTag = ({ detail }: CustomEvent<{ changed: number }>) => {
     const tagFilterActive = selectedTags.length > 0;
     if (detail.changed > 0 && tagFilterActive) throttledRefresh('bulk-tag', 300);
-  }
+  };
 
   const selectedUuids = () => $galleryState.selectedFiles;
   /** A toolbar trigger for one bulk action; runBulkAction toasts its own outcome and errors. */
@@ -751,7 +751,7 @@
   isOpen={tagDialogOpen}
   action={tagDialogMode}
   fileUuids={Array.from($galleryState.selectedFiles)}
-  on:applied={handleBulkTagApplied}
+  on:applied={refreshAfterBulkTag}
   on:close={() => (tagDialogOpen = false)}
 />
 

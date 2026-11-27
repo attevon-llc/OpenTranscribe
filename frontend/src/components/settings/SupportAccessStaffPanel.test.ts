@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 const h = vi.hoisted(() => ({
   listMyGrants: vi.fn(),
   revokeGrant: vi.fn(),
@@ -11,13 +10,13 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 vi.mock('$stores/auth', async () => {
-  const { writable } = await import('svelte/store');
-  return { user: writable<{ role: string } | null>({ role: 'admin' }) };
+  const svelteStore = await import('svelte/store');
+  return { user: svelteStore.writable<{ role: string } | null>({ role: 'admin' }) };
 });
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/supportSession', async () => {
-  const { readable } = await import('svelte/store');
-  const store = readable({ grantUuid: null as string | null });
+  const svelteStore = await import('svelte/store');
+  const store = svelteStore.readable({ grantUuid: null as string | null });
   return {
     supportSession: { subscribe: store.subscribe, activate: h.activate, end: vi.fn() },
   };

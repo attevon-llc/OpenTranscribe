@@ -7,7 +7,7 @@
    * `$components/fileStatus/TasksGrid.svelte`.
    */
   import { createEventDispatcher } from 'svelte';
-  import Badge from '$components/ui/Badge.svelte';
+  import StatusBadge from '$components/ui/Badge.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { t, locale } from '$stores/locale';
   import { formatDate } from '$lib/utils/formatting';
@@ -112,7 +112,7 @@
           {/if}
         </td>
         <td>
-          <Badge variant={statusVariant(file.status)}>{statusLabel(file.status)}</Badge>
+          <StatusBadge variant={statusVariant(file.status)}>{statusLabel(file.status)}</StatusBadge>
         </td>
         <td class="reason-cell">
           {reasonText(file)}

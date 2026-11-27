@@ -7,7 +7,7 @@
  * owns the loading/error state; these own the request shapes.
  */
 import axiosInstance, { isRequestCancelled } from '$lib/axios';
-import { listTags } from '$lib/api/tags';
+import { listTags as fetchTags } from '$lib/api/tags';
 import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
 import { fetchMetadataFilters } from '$lib/api/metadataFilters';
 import type { TagWithCount } from '$lib/types/tag';
@@ -63,7 +63,7 @@ export const speakerLabel = (speaker: { display_name?: string | null; name: stri
 
 /** Tags (cached with TTL, invalidated via WebSocket push). */
 export function loadTags(): Promise<TagWithCount[]> {
-  return apiCache.getOrFetch(cacheKey.tags(), () => listTags(), CacheTTL.TAGS);
+  return apiCache.getOrFetch(cacheKey.tags(), () => fetchTags(), CacheTTL.TAGS);
 }
 
 /**

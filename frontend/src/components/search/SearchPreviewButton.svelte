@@ -69,10 +69,10 @@
   }
 
   .preview-btn:hover {
-    border-color: var(--primary-color);
-    background: rgba(var(--primary-color-rgb), 0.1);
     box-shadow: none;
     transform: none;
+    border-color: var(--primary-color) var(--primary-color);
+    background-color: rgba(var(--primary-color-rgb), 0.1);
   }
 
   .preview-btn:focus-visible {

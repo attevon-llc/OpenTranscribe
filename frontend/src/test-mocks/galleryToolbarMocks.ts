@@ -14,7 +14,7 @@
  * `galleryTriggers`.
  */
 import { readable, writable } from 'svelte/store';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import english from '$lib/i18n/locales/en.json';
 
 type Options = Record<string, unknown>;
@@ -45,29 +45,33 @@ export function englishLocale() {
   return { t: readable(translate) };
 }
 
+const triggerNames = [
+  'triggerTags',
+  'triggerAddTags',
+  'triggerRemoveTags',
+  'triggerAddToCollection',
+  'triggerCollections',
+  'triggerExport',
+  'triggerUpload',
+  'triggerDeleteSelected',
+  'triggerReprocess',
+  'triggerSummarize',
+  'triggerRedact',
+  'triggerRetryFailed',
+  'triggerSpeakerId',
+  'triggerCancelProcessing',
+  'notifyHiddenChanged',
+  'triggerPlaceHold',
+  'triggerQuarantine',
+  'setSelecting',
+  'selectAllFiles',
+  'clearSelection',
+] as const;
+
 /** Every `galleryStore` member the toolbars call, each a spy. */
-export const galleryTriggers = {
-  triggerTags: vi.fn(),
-  triggerAddTags: vi.fn(),
-  triggerRemoveTags: vi.fn(),
-  triggerAddToCollection: vi.fn(),
-  triggerCollections: vi.fn(),
-  triggerExport: vi.fn(),
-  triggerUpload: vi.fn(),
-  triggerDeleteSelected: vi.fn(),
-  triggerReprocess: vi.fn(),
-  triggerSummarize: vi.fn(),
-  triggerRedact: vi.fn(),
-  triggerRetryFailed: vi.fn(),
-  triggerSpeakerId: vi.fn(),
-  triggerCancelProcessing: vi.fn(),
-  notifyHiddenChanged: vi.fn(),
-  triggerPlaceHold: vi.fn(),
-  triggerQuarantine: vi.fn(),
-  setSelecting: vi.fn(),
-  selectAllFiles: vi.fn(),
-  clearSelection: vi.fn(),
-};
+export const galleryTriggers = Object.fromEntries(
+  triggerNames.map((name) => [name, vi.fn()])
+) as Record<(typeof triggerNames)[number], Mock>;
 
 const selectedCount = writable(0);
 const galleryState = writable({ isSelecting: true, selectedFiles: new Set<string>() });
@@ -79,17 +83,17 @@ const galleryState = writable({ isSelecting: true, selectedFiles: new Set<string
  */
 export function galleryStoreMock() {
   return {
-    galleryStore: galleryTriggers,
-    galleryState,
-    selectedCount,
     allFilesSelected: readable(false),
+    galleryStore: galleryTriggers,
+    selectedCount,
+    galleryState,
   };
 }
 
 /** Puts exactly these file uuids in the gallery selection, in selecting mode. */
 export function selectFiles(uuids: string[]) {
-  galleryState.set({ isSelecting: true, selectedFiles: new Set(uuids) });
   selectedCount.set(uuids.length);
+  galleryState.set({ selectedFiles: new Set(uuids), isSelecting: true });
 }
 
 /** Clears every spy and empties the selection: the per-test reset. */

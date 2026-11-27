@@ -5,7 +5,7 @@
  * the server is shown, not swallowed.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
@@ -192,7 +192,8 @@ describe('PurgeConfirmDialog', () => {
   it('cancel closes without calling the server', async () => {
     const p = props();
     render(PurgeConfirmDialog, p);
-    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    await fireEvent.click(cancel);
     expect(p.onClose).toHaveBeenCalled();
     expect(p.start).not.toHaveBeenCalled();
   });

@@ -10,7 +10,7 @@
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import type { LocalEndpointStatus } from '$lib/api/llmSettings';
-  import ExpandableSection from '$components/ui/ExpandableSection.svelte';
+  import CollapsibleSection from '$components/ui/ExpandableSection.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let endpoints: LocalEndpointStatus[] = [];
@@ -34,7 +34,7 @@
 </script>
 
 <div class="discovery-panel form-field">
-  <ExpandableSection
+  <CollapsibleSection
     title={$t('llm.discovery.title')}
     bind:expanded
     on:toggle={(e) => dispatch('toggle', e.detail)}
@@ -104,7 +104,7 @@
         <p class="discovery-warning">{$t('llm.discovery.privateEndpointsDisabledWarning')}</p>
       {/if}
     {/if}
-  </ExpandableSection>
+  </CollapsibleSection>
 </div>
 
 <style>

@@ -117,8 +117,8 @@
   .chip-count {
     margin-left: var(--space-1-5);
     font-size: var(--font-size-2xs);
-    color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
   }
 
 

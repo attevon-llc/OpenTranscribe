@@ -32,7 +32,6 @@
 
   export let show = false;
   export let source: WatchSource | null = null;
-
   const dispatch = createEventDispatcher<{ close: void }>();
 
   let links: EmailLink[] = [];

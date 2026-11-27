@@ -75,11 +75,11 @@
   }
 
   .info {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-0-5);
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-flow: column;
   }
 
   .name {

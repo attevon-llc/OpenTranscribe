@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((k: string) => k) };
+  const svelteStore = await import('svelte/store');
+  return { t: svelteStore.readable((k: string) => k) };
 });
 
 import DocumentExportOptionsModal from './DocumentExportOptionsModal.svelte';

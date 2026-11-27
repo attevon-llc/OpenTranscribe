@@ -49,11 +49,11 @@
     justify-content: center;
     width: 24px;
     height: 24px;
+    color: var(--text-secondary);
+    background: transparent;
     padding: 0;
     border: none;
     border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
     cursor: pointer;
   }
 

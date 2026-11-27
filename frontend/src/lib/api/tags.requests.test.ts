@@ -9,16 +9,7 @@ const transport = vi.hoisted(() => ({
 
 vi.mock('$lib/axios', () => ({ default: transport }));
 
-import {
-  addTagToFile,
-  bulkTagFiles,
-  createTag,
-  deleteTags,
-  getTagImpact,
-  listTags,
-  removeTagFromFile,
-  renameTag,
-} from './tags';
+import * as tagsApi from './tags';
 
 const TAG = '0f0f0f0f-1111-2222-3333-444444444444';
 const OTHER = '9e9e9e9e-5555-6666-7777-888888888888';
@@ -40,20 +31,20 @@ beforeEach(() => {
 
 describe('request bodies', () => {
   it('creates a tag with just the name in the body', async () => {
-    await createTag('Q3 Earnings');
+    await tagsApi.createTag('Q3 Earnings');
     expect(transport.post).toHaveBeenCalledTimes(1);
     expect(transport.post).toHaveBeenCalledWith('/tags', { name: 'Q3 Earnings' });
   });
 
   it('attaches a tag under the file uuid with the name in the body, not the path', async () => {
-    await addTagToFile(FILE, 'needs review');
+    await tagsApi.addTagToFile(FILE, 'needs review');
     expect(transport.post).toHaveBeenCalledWith(`/tags/files/${FILE}/tags`, {
       name: 'needs review',
     });
   });
 
   it('sends confirm_merge false explicitly when a rename omits it', async () => {
-    await renameTag(TAG, { name: 'Roadmap' });
+    await tagsApi.renameTag(TAG, { name: 'Roadmap' });
     expect(transport.patch).toHaveBeenCalledTimes(1);
     const [path, body] = transport.patch.mock.calls[0];
     expect(path).toBe(`/tags/${TAG}`);
@@ -61,7 +52,7 @@ describe('request bodies', () => {
   });
 
   it('passes confirm_merge true through when the caller confirms the merge', async () => {
-    await renameTag(TAG, { name: 'Roadmap', confirm_merge: true });
+    await tagsApi.renameTag(TAG, { name: 'Roadmap', confirm_merge: true });
     expect(transport.patch.mock.calls[0][1]).toStrictEqual({
       name: 'Roadmap',
       confirm_merge: true,
@@ -69,7 +60,7 @@ describe('request bodies', () => {
   });
 
   it('applies a bulk add through the files rail with the action and the tag name', async () => {
-    await bulkTagFiles([FILE, 'f2'], 'add_tag', 'Interview');
+    await tagsApi.bulkTagFiles([FILE, 'f2'], 'add_tag', 'Interview');
     expect(transport.post).toHaveBeenCalledWith('/files/management/bulk-action', {
       file_uuids: [FILE, 'f2'],
       action: 'add_tag',
@@ -80,32 +71,32 @@ describe('request bodies', () => {
 
 describe('repeated-key query parameters', () => {
   it('asks for the impact with tag_uuids repeated per tag', async () => {
-    await getTagImpact([TAG, OTHER]);
+    await tagsApi.getTagImpact([TAG, OTHER]);
     expect(transport.get.mock.calls[0][0]).toBe('/tags/impact');
     expect(sentQuery(transport.get)).toBe(`tag_uuids=${TAG}&tag_uuids=${OTHER}`);
   });
 
   it('deletes with tag_uuids repeated per tag and no body', async () => {
-    await deleteTags([TAG, OTHER]);
+    await tagsApi.deleteTags([TAG, OTHER]);
     expect(transport.delete.mock.calls[0][0]).toBe('/tags');
     expect(sentQuery(transport.delete)).toBe(`tag_uuids=${TAG}&tag_uuids=${OTHER}`);
     expect(Object.keys(transport.delete.mock.calls[0][1])).toEqual(['params']);
   });
 
   it('sends a single uuid once, with no bracket suffix', async () => {
-    await getTagImpact([TAG]);
+    await tagsApi.getTagImpact([TAG]);
     expect(sentQuery(transport.get)).toBe(`tag_uuids=${TAG}`);
   });
 });
 
 describe('listTags filters', () => {
   it('sends shared_with_me as the scope value unchanged', async () => {
-    await listTags({ scope: 'shared_with_me' });
+    await tagsApi.listTags({ scope: 'shared_with_me' });
     expect(transport.get).toHaveBeenCalledWith('/tags', { params: { scope: 'shared_with_me' } });
   });
 
   it('sends all three filters together when unused, colliding and a scope are set', async () => {
-    await listTags({ unused: true, colliding: true, scope: 'system' });
+    await tagsApi.listTags({ unused: true, colliding: true, scope: 'system' });
     expect(transport.get).toHaveBeenCalledWith('/tags', {
       params: { unused: true, colliding: true, scope: 'system' },
     });
@@ -119,7 +110,7 @@ describe('results and failures', () => {
       { uuid: TAG, name: 'alpha', usage_count: 1, can_write: true },
     ];
     transport.get.mockResolvedValue({ data: rows });
-    const listed = await listTags();
+    const listed = await tagsApi.listTags();
     expect(listed).toBe(rows);
     expect(listed.map((row) => row.name)).toEqual(['zulu', 'alpha']);
   });
@@ -127,13 +118,13 @@ describe('results and failures', () => {
   it('lets an Error thrown by the transport through as the same instance', async () => {
     const failure = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
     transport.post.mockRejectedValue(failure);
-    await expect(addTagToFile(FILE, 'x')).rejects.toBe(failure);
+    await expect(tagsApi.addTagToFile(FILE, 'x')).rejects.toBe(failure);
   });
 
   it('lets a 422 rejection of a detach through untouched', async () => {
     const failure = { response: { status: 422, data: { detail: 'Tag name is required' } } };
     transport.delete.mockRejectedValue(failure);
-    await expect(removeTagFromFile(FILE, '---')).rejects.toBe(failure);
+    await expect(tagsApi.removeTagFromFile(FILE, '---')).rejects.toBe(failure);
     expect(transport.delete).toHaveBeenCalledWith(`/tags/files/${FILE}/tags/---`);
   });
 });

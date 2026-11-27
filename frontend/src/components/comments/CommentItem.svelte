@@ -169,8 +169,8 @@
 <style>
   .comment-item {
     padding: var(--space-3);
-    border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
     background-color: var(--surface-color);
     inline-size: 100%;
     box-sizing: border-box;
@@ -242,10 +242,10 @@
   }
 
   .edit-comment-form {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-2);
     inline-size: 100%;
+    display: flex;
+    flex-flow: column;
   }
 
   .edit-comment-form textarea {
@@ -262,8 +262,8 @@
 
   .timestamp-toggle {
     display: inline-flex;
-    align-items: center;
     gap: var(--space-2);
+    align-items: center;
     font-size: var(--font-size-sm);
     color: var(--text-color);
     cursor: pointer;
@@ -275,9 +275,9 @@
   }
 
   .kind-summary {
-    margin: 0;
-    font-size: var(--font-size-sm);
     color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    margin: 0;
   }
 
   .comment-actions .btn {

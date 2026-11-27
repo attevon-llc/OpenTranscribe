@@ -1,25 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', () => {
   const axiosInstance = { get: vi.fn(), post: vi.fn(), patch: vi.fn() };
   return { default: axiosInstance, isRequestCancelled: () => false };
 });
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-    t: readable((key: string, opts?: Record<string, unknown>) => {
-      let out = en[key] ?? en[`${key}_${opts?.count === 1 ? 'one' : 'other'}`] ?? key;
-      for (const [name, value] of Object.entries(opts ?? {})) {
-        out = out.split(`{{${name}}}`).join(String(value));
-      }
-      return out;
-    }),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
+);
 
 import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';

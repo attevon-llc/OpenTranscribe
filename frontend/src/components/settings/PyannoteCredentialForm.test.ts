@@ -1,15 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   getPyannoteCredential: vi.fn(),
   savePyannoteCredential: vi.fn(),
@@ -18,6 +11,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/pyannoteCredential', () => api);
 
+import { toastStore } from '$stores/toast';
 import PyannoteCredentialForm from './PyannoteCredentialForm.svelte';
 
 const P = 'settings.speakerIdentification.pyannoteKey';
@@ -157,7 +151,7 @@ describe('PyannoteCredentialForm actions', () => {
     await fireEvent.input(input, { target: { value: 'abcdefghij' } });
     await fireEvent.click(button(`${P}.save`)!);
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(`${P}.invalidFormat`));
+    await waitFor(() => expect(toastStore.error).toHaveBeenCalledWith(`${P}.invalidFormat`));
     expect(input.value).toBe('abcdefghij');
   });
 
@@ -224,6 +218,6 @@ describe('PyannoteCredentialForm actions', () => {
 
     await waitFor(() => expect(api.deletePyannoteCredential).toHaveBeenCalledOnce());
     await waitFor(() => expect(badge(container)).toBe(`${P}.statusNotConfigured`));
-    expect(toast.success).toHaveBeenCalledWith(`${P}.deletedReverted`);
+    expect(toastStore.success).toHaveBeenCalledWith(`${P}.deletedReverted`);
   });
 });

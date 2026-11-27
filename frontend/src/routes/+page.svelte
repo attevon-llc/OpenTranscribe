@@ -28,14 +28,14 @@
   import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';
   import GalleryHeader from '$components/gallery/GalleryHeader.svelte';
   import GalleryGrid from '$components/gallery/GalleryGrid.svelte';
-  import BulkTagModal from '$components/gallery/BulkTagModal.svelte';
+  import TagSelectionDialog from '$components/gallery/BulkTagModal.svelte';
   import QuarantineModal from '$components/gallery/QuarantineModal.svelte';
   import GalleryLegalHold from '$components/gallery/GalleryLegalHold.svelte';
   import { buildGalleryQuery, hasActiveFilters, type FilterPanelDetail } from '$lib/gallery/galleryQuery';
   import { showFileErrorToast } from '$lib/gallery/fileErrorToast';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { MediaFile } from '$lib/types/media';
-  import type { BulkTagAction } from '$lib/types/tag';
+  import type { BulkTagAction as TagSelectionMode } from '$lib/types/tag';
 
   // Modal state
   let showUploadModal = false;
@@ -49,8 +49,8 @@
     confirmText: confirmButtonText,
   } = confirmDialog;
 
-  let showBulkTagModal = false;
-  let bulkTagAction: BulkTagAction = 'add_tag';
+  let tagDialogOpen = false;
+  let tagDialogMode: TagSelectionMode = 'add_tag';
 
   let showQuarantineModal = false;
   let quarantineTargetFiles: MediaFile[] = [];
@@ -410,13 +410,13 @@
 
   // Bulk tagging — the Organize menu's add/remove entries. The uuids come
   // straight from the shared selection. No `presentTagNames` is passed: `GET /files`
-  // carries no per-file tags (#326), so BulkTagModal looks up the selection's tags
+  // carries no per-file tags (#326), so the tag dialog looks up the selection's tags
   // itself.
-  function openBulkTagModal(action: BulkTagAction) {
-    if ($galleryState.selectedFiles.size === 0) return;
-    bulkTagAction = action;
-    showBulkTagModal = true;
-  }
+  const openBulkTagModal = (mode: TagSelectionMode) => {
+    if (!$galleryState.selectedFiles.size) return;
+    tagDialogMode = mode;
+    tagDialogOpen = true;
+  };
 
   /** Opens the takedown modal over every currently-selected file, whatever its
    * status (issue #576 §B.5 — quarantining a still-downloading file is exactly
@@ -443,11 +443,10 @@
   }
 
   // Rows carry no tags, so only an active tag filter can change; a refetch resets pagination.
-  function handleBulkTagApplied(event: CustomEvent<{ changed: number }>) {
-    if (event.detail.changed > 0 && selectedTags.length > 0) {
-      throttledRefresh('bulk-tag', 300);
-    }
-  }
+  const refreshAfterBulkTag = ({ detail }: CustomEvent<{ changed: number }>) => {
+    const tagFilterActive = selectedTags.length > 0;
+    if (detail.changed > 0 && tagFilterActive) throttledRefresh('bulk-tag', 300);
+  };
 
   const selectedUuids = () => $galleryState.selectedFiles;
   /** A toolbar trigger for one bulk action; runBulkAction toasts its own outcome and errors. */
@@ -562,9 +561,8 @@
 
     stopRealtime?.();
 
-    scrollSaver.cancel();
     refresher.cancelAll();
-
+    scrollSaver.cancel();
     bulkExporter.close();
   });
 
@@ -749,14 +747,13 @@
 />
 
 <!-- Add or remove one tag across the selection; a Set iterates in the order files were picked -->
-<BulkTagModal
-  isOpen={showBulkTagModal}
-  action={bulkTagAction}
+<TagSelectionDialog
+  isOpen={tagDialogOpen}
+  action={tagDialogMode}
   fileUuids={Array.from($galleryState.selectedFiles)}
-  on:applied={handleBulkTagApplied}
-  on:close={() => (showBulkTagModal = false)}
-/>
-
+  on:applied={refreshAfterBulkTag}
+  on:close={() => (tagDialogOpen = false)}
+></TagSelectionDialog>
 
 <!-- Place legal hold on the selection — admins only (legal-hold plan, Lane D) -->
 <GalleryLegalHold {files} on:placed={handleHoldPlaced} />

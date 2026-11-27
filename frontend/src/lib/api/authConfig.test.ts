@@ -9,17 +9,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * failed request.
  */
 const mockInstance = vi.hoisted(() => ({
+  delete: vi.fn(),
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
-  delete: vi.fn(),
 }));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import { AuthConfigApi, AUTH_CONFIG_AUDIT_MAX_LIMIT } from './authConfig';
 import { getAuthMethods, invalidateAuthMethods } from '$stores/auth';
 

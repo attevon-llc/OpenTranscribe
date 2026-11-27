@@ -131,8 +131,8 @@
 <style>
   .comment-form {
     display: flex;
-    flex-direction: column;
     gap: var(--space-2);
+    flex-direction: column;
     inline-size: 100%;
   }
 
@@ -179,8 +179,8 @@
 
   .timestamp-toggle {
     display: inline-flex;
-    align-items: center;
     gap: var(--space-2);
+    align-items: center;
     font-size: var(--font-size-sm);
     color: var(--text-color);
     cursor: pointer;
@@ -192,9 +192,9 @@
   }
 
   .kind-summary {
-    margin: 0;
-    font-size: var(--font-size-sm);
     color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    margin: 0;
   }
 
   .kind-summary.general {

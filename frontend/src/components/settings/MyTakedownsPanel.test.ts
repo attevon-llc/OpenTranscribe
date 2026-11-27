@@ -3,20 +3,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', () => ({ default: { get: vi.fn() }, isRequestCancelled: () => false }));
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-    t: readable((key: string, opts?: Record<string, unknown>) => {
-      let out = en[key] ?? key;
-      for (const [name, value] of Object.entries(opts ?? {})) {
-        out = out.split(`{{${name}}}`).join(String(value));
-      }
-      return out;
-    }),
-  };
-});
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import axiosInstance from '$lib/axios';
 import MyTakedownsPanel from './MyTakedownsPanel.svelte';

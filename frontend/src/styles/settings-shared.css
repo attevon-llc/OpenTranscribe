@@ -106,10 +106,10 @@
 }
 
 .settings-item-text {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-0-5);
   color: var(--text-color);
+  display: flex;
+  flex-flow: column;
 }
 
 /* Small secondary line in a settings panel: its description, a status line or a note. */

@@ -36,9 +36,9 @@
   });
 
   // Protected media auth
+  let currentAuthConfig = null as ProtectedMediaAuthConfig | null;
   let mediaUsername = '';
   let mediaPassword = '';
-  let currentAuthConfig: ProtectedMediaAuthConfig | null = null;
 
   $: showProtectedMediaAuth = ((): boolean => {
     try {
@@ -333,10 +333,10 @@
   .paste-button:hover:not(:disabled) { background: var(--button-hover); color: var(--primary-on-surface); }
   /* Protected Media Auth */
   .protected-media-auth {
+    border: 1px dashed var(--border-color);
     border-radius: var(--radius-lg);
     padding: var(--space-3);
     background-color: var(--surface-color);
-    border: 1px dashed var(--border-color);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -345,9 +345,10 @@
   .protected-media-header { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-color); }
 
   .protected-media-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    --protected-field-min: 140px;
     gap: var(--space-2) var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(var(--protected-field-min), 1fr));
+    display: grid;
   }
 
   .protected-media-field { display: flex; flex-direction: column; gap: var(--space-1); }

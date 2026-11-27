@@ -4,14 +4,11 @@ import { render, screen } from '@testing-library/svelte';
 const h = vi.hoisted(() => ({ gate: null as unknown as import('svelte/store').Writable<unknown> }));
 
 vi.mock('$stores/supportSession', async () => {
-  const { writable } = await import('svelte/store');
-  h.gate = writable({ active: false, readOnly: false });
+  const svelteStore = await import('svelte/store');
+  h.gate = svelteStore.writable({ active: false, readOnly: false });
   return { supportSessionGate: h.gate };
 });
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((k: string) => k) };
-});
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptActionsBar from './TranscriptActionsBar.svelte';
 

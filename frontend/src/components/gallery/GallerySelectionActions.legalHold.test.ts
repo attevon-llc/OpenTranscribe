@@ -4,7 +4,8 @@
  * edition), never to a regular user, enabled once something is selected.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { fireEvent, screen } from '@testing-library/svelte';
+import { openOrganizeMenu } from '$testMocks/organizeMenu';
 
 const h = vi.hoisted(() => ({
   user: null as unknown as import('svelte/store').Writable<Record<string, unknown> | null>,
@@ -18,13 +19,13 @@ vi.mock('$stores/gallery', async () =>
   (await import('$testMocks/galleryToolbarMocks')).galleryStoreMock()
 );
 vi.mock('$stores/auth', async () => {
-  const { writable } = await import('svelte/store');
-  h.user = writable({ role: 'user' });
+  const svelteStore = await import('svelte/store');
+  h.user = svelteStore.writable({ role: 'user' });
   return { user: h.user };
 });
 vi.mock('$stores/capabilities', async () => {
-  const { writable } = await import('svelte/store');
-  h.caps = writable({ edition: 'cloud', loaded: true, capabilities: {}, audience: {} });
+  const svelteStore = await import('svelte/store');
+  h.caps = svelteStore.writable({ edition: 'cloud', loaded: true, capabilities: {}, audience: {} });
   return {
     capabilities: h.caps,
     isCapabilityEnabled: (s: { capabilities: Record<string, boolean> }, k: string) =>
@@ -39,14 +40,8 @@ const { galleryTriggers, resetGalleryDouble, selectFiles } = await import(
   '$testMocks/galleryToolbarMocks'
 );
 
-async function openOrganize() {
-  render(GallerySelectionActions, {
-    props: { files: [{ uuid: 'a', status: 'completed' }] as never },
-  });
-  await fireEvent.click(
-    screen.getByTitle('Add to collection or export transcripts for selected files')
-  );
-}
+const openOrganize = () =>
+  openOrganizeMenu(GallerySelectionActions, [{ uuid: 'a', status: 'completed' }]);
 
 const placeHold = () => screen.queryByRole('button', { name: 'Place legal hold' });
 

@@ -13,13 +13,13 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { authStore: readable({ user: { uuid: 'u1', email: 'me@example.com' } }) };
+  const svelteStore = await import('svelte/store');
+  return { authStore: svelteStore.readable({ user: { uuid: 'u1', email: 'me@example.com' } }) };
 });
 vi.mock('$stores/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
-  const { readable } = await import('svelte/store');
-  return { ...mocks.englishLocale(), locale: readable('en') };
+  const svelteStore = await import('svelte/store');
+  return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 

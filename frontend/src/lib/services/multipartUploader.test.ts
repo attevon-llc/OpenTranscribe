@@ -7,14 +7,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 
-const mockInstance = vi.hoisted(() => ({
-  post: vi.fn(),
-}));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
+const mockInstance = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 
 // H4a: part retries used to compute their own delay inline (500ms base, uncapped,
 // unjittered) instead of going through the shared `backoff.ts` policy. Spy on the

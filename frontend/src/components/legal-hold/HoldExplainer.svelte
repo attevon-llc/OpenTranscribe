@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import InfoTip from '$components/settings/transcription/InfoTip.svelte';
-  import ExpandableSection from '$components/ui/ExpandableSection.svelte';
+  import CollapsibleSection from '$components/ui/ExpandableSection.svelte';
   import { t } from '$stores/locale';
 
   /** Start with the disclosure open. */
@@ -28,14 +28,14 @@
   <!-- The tip sits beside the disclosure, not inside its header: a button inside a button is
        invalid and would swallow the header's click. -->
   <div class="disclosure">
-    <ExpandableSection title={$t('holds.explainer.title')} bind:expanded>
+    <CollapsibleSection title={$t('holds.explainer.title')} bind:expanded>
       <p class="intro">{$t('holds.explainer.intro')}</p>
       <ul class="points">
         {#each POINTS as key (key)}
           <li>{$t(key)}</li>
         {/each}
       </ul>
-    </ExpandableSection>
+    </CollapsibleSection>
   </div>
   <span class="tip-slot">
     <InfoTip inline>{$t('holds.tooltip')}</InfoTip>
@@ -101,9 +101,9 @@
   .points {
     margin: 0;
     padding-inline-start: var(--space-5);
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     line-height: var(--line-height-body);
+    display: flex;
+    flex-flow: column;
   }
 </style>

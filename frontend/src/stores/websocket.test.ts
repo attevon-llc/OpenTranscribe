@@ -35,14 +35,9 @@ vi.mock('$lib/axios', () => ({
   abortAllRequests: vi.fn(),
 }));
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return {
-    t: readable((key: string, opts?: Record<string, unknown>) =>
-      opts ? `${key}:${JSON.stringify(opts)}` : key
-    ),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 const recheck = vi.hoisted(() => ({ survives: vi.fn<() => Promise<boolean>>() }));
 vi.mock('$lib/auth/sessionRecheck', async (importOriginal) => ({

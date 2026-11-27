@@ -46,7 +46,6 @@
    * thread claims the trace "was not stored" for a question nobody asked.
    */
   export let hasTurn = true;
-
   const dispatch = createEventDispatcher<{ close: void }>();
 
   let reducedMotion = false;
@@ -262,9 +261,9 @@
     margin: 0;
     padding: var(--space-2) var(--space-3-5);
     border-bottom: 1px solid var(--border-color);
-    background-color: rgba(var(--primary-color-rgb), 0.06);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
+    background: rgba(var(--primary-color-rgb), 0.06);
   }
 
   .trace-body {

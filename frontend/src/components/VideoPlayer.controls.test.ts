@@ -14,8 +14,11 @@ import { tick } from 'svelte';
 const { uiLocale } = vi.hoisted(() => ({ uiLocale: { code: 'en' } }));
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((key: string) => key), locale: readable(uiLocale.code) };
+  const svelteStore = await import('svelte/store');
+  return {
+    t: svelteStore.readable((key: string) => key),
+    locale: svelteStore.readable(uiLocale.code),
+  };
 });
 vi.mock('$lib/api/captions', () => ({
   fetchCaptionTrack: vi.fn(() => Promise.resolve('WEBVTT\n')),

@@ -147,8 +147,8 @@
   }
 
   .legal-prose :global(li::marker) {
-    color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
   }
 
   .legal-prose :global(ol > li::marker) {

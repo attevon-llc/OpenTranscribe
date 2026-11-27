@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
@@ -7,8 +7,8 @@ vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => fal
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { user: readable({ role: 'super_admin' }) };
+  const svelteStore = await import('svelte/store');
+  return { user: svelteStore.readable({ role: 'super_admin' }) };
 });
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());

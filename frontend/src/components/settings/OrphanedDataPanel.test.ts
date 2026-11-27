@@ -5,7 +5,7 @@
  * to.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { SearchOrphanReport, StorageOrphanReport } from '$lib/api/dataIntegrity';
 
 vi.mock('$lib/api/dataIntegrity', () => ({
@@ -16,19 +16,9 @@ vi.mock('$lib/api/dataIntegrity', () => ({
   removeStorageOrphans: vi.fn(),
 }));
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    t: readable((key: string, opts?: Record<string, unknown>) => {
-      let out = en[key] ?? key;
-      for (const [name, value] of Object.entries(opts ?? {})) {
-        out = out.split(`{{${name}}}`).join(String(value));
-      }
-      return out;
-    }),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ code: null })
+);
 
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 

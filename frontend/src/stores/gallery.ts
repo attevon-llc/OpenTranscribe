@@ -76,10 +76,10 @@ export interface GalleryActions {
   triggerCollections: () => void;
   /** Open the tag surface; the gallery picks manage-vs-apply by selection. */
   triggerTags: () => void;
-  triggerAddToCollection: () => void;
+  triggerRemoveTags(): void;
   triggerAddTags: () => void;
-  triggerRemoveTags: () => void;
   triggerDeleteSelected: () => void;
+  triggerAddToCollection: () => void;
   triggerReprocess: () => void;
   triggerSummarize: () => void;
   triggerRedact: () => void;
@@ -240,12 +240,10 @@ function createFilterActions(update: UpdateGallery) {
 // Create the store
 function createGalleryStore() {
   const { subscribe, update } = writable<GalleryState>(initialState);
-
   // UI-operation triggers; the held trigger hands its observers the filter's current value.
   const { fireHiddenChanged, fireHeldChanged, ...publicTriggers } = createGalleryTriggers(
     () => get({ subscribe }).filterHeld
   );
-
   return {
     subscribe,
     // State management actions

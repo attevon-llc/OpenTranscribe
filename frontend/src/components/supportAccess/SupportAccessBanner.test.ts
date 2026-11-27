@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { Writable } from 'svelte/store';
 
 const h = vi.hoisted(() => ({
@@ -42,8 +42,8 @@ const INITIAL: SessionState = vi.hoisted(() => ({
 }));
 
 vi.mock('$stores/supportSession', async () => {
-  const { writable } = await import('svelte/store');
-  const store = writable<SessionState>({ ...INITIAL });
+  const svelteStore = await import('svelte/store');
+  const store = svelteStore.writable<SessionState>({ ...INITIAL });
   h.session = store;
   return {
     supportSession: {

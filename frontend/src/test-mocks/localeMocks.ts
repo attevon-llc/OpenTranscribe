@@ -25,6 +25,18 @@ export const englishLocale = (options: { code?: string | null; plurals?: boolean
   return code === null ? { t: readable(t) } : { t: readable(t), locale: readable(code) };
 };
 
+/**
+ * Real English strings where a `{{var}}` that has no value renders as an empty string rather than
+ * staying in the text.
+ */
+export const englishLocaleBlankingGaps = () => {
+  const t = (key: string, vars: Record<string, unknown> = {}) =>
+    (english[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+      String(vars[name] ?? '')
+    );
+  return { t: readable(t), locale: readable('en') };
+};
+
 /** Real English strings, no interpolation. */
 export const englishLookupLocale = () => ({
   t: readable((key: string) => english[key] ?? key),

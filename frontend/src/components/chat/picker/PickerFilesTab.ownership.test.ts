@@ -11,7 +11,7 @@
  * owned recording.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 // jsdom has no IntersectionObserver; the infinite-scroll sentinel needs one to
 // mount at all (same stub as TranscriptDisplay.test.ts).
@@ -32,9 +32,9 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 const auth = vi.hoisted(() => ({ uuid: 'me-uuid' }));
 
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
-    user: readable({
+    user: svelteStore.readable({
       get uuid() {
         return auth.uuid;
       },

@@ -18,7 +18,6 @@
   export let skipEnter = false;
   /** The contents are placeholders: the dialog is announced as busy. */
   export let busy = false;
-
   const dispatch = createEventDispatcher<{ close: void }>();
 
   function handleBackdropClick(event: MouseEvent) {

@@ -6,16 +6,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * meaningful score ("very low confidence"), not an absent value, so the fallback to the
  * "unknown" default of 0.5 must trigger only on null/undefined, never on 0.
  */
-const mockInstance = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-}));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+const mockInstance = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import { getAISuggestions, extractAISuggestions } from './suggestions';
 
 beforeEach(() => {

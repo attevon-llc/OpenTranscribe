@@ -133,8 +133,8 @@
 
   .time {
     flex-shrink: 0;
-    color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
   }
 
   .state-failed > .line .time,

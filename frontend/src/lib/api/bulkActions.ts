@@ -15,10 +15,10 @@ export const BULK_ACTION_MAX_FILES = 500;
 
 /** One file's outcome; a refused file is a result, not a failed request. */
 export interface BulkFileResult {
-  file_uuid: string;
-  success: boolean;
-  message: string;
   error?: string | null;
+  message: string;
+  success: boolean;
+  file_uuid: string;
 }
 
 export interface BulkActionBody {

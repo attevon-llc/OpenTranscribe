@@ -6,11 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const { englishLocale } = await import('$testMocks/galleryToolbarMocks');
-  return { ...englishLocale(), locale: readable('en') };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
+);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 const axiosMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));

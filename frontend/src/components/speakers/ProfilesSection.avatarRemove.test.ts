@@ -3,12 +3,11 @@
  * its own, confirmed before the DELETE, and the shown avatar is cleared from the response.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((key: string) => key), locale: readable('en') };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
+);
 
 const api = vi.hoisted(() => ({
   updateProfile: vi.fn(),

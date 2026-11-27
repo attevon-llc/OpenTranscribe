@@ -10,7 +10,7 @@
  * - user-facing copy never names an environment variable (only the admin-detail string may).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';

@@ -113,11 +113,11 @@
     align-items: end;
   }
   .field {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     font-size: var(--font-size-md);
     color: var(--text-color);
+    display: flex;
+    flex-flow: column;
   }
   .form-input {
     padding: var(--space-1-5) var(--space-2);

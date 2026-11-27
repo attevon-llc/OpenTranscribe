@@ -6,7 +6,7 @@
  * (`fileDetail/ProcessingSection.svelte`), rendered from the backend's `processing_steps`.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 
 vi.mock('$stores/locale', async () =>

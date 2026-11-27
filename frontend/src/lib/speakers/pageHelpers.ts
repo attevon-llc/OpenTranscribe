@@ -26,8 +26,7 @@ export function clampPageAfterRemoval(
 /** A copy of `set` with `uuid` added, or removed if it was present. */
 export function toggleMember(set: Set<string>, uuid: string): Set<string> {
   const next = new Set(set);
-  if (next.has(uuid)) next.delete(uuid);
-  else next.add(uuid);
+  if (!next.delete(uuid)) next.add(uuid);
   return next;
 }
 

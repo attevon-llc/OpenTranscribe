@@ -9,7 +9,7 @@
  * the real config modal, then read the button the file page renders from `$isLLMAvailable`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';

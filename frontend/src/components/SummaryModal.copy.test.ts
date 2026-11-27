@@ -13,7 +13,7 @@
  * translations loaded.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
@@ -27,8 +27,8 @@ vi.mock('$lib/utils/clipboard', () => ({ copyToClipboard }));
 // Avoids pulling in the real store's WebSocket-backed monitoring (same reasoning as
 // TranscriptModal.test.ts mocking its store dependencies).
 vi.mock('../stores/llmStatus', async () => {
-  const { writable } = await import('svelte/store');
-  return { isLLMAvailable: writable(true) };
+  const svelteStore = await import('svelte/store');
+  return { isLLMAvailable: svelteStore.writable(true) };
 });
 
 import SummaryModal from './SummaryModal.svelte';

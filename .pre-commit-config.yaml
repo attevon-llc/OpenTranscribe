@@ -91,6 +91,7 @@ repos:
           - identify==2.6.19
           - joserfc==1.8.0
           - json-repair==0.64.9
+          - kombu==5.7.0
           - limits==5.8.0
           - minio==7.2.20
           - numpy==2.4.6

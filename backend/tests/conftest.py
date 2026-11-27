@@ -692,6 +692,11 @@ def _unpin_opensearch_client_reexport():
     its undo runs after this teardown and re-pins the forwarded value of a package-level
     ``setattr`` once the post-test removal has already happened. Clearing on entry catches that
     pin before the next test reads it (``test_opensearch_client_unpin_after_monkeypatch``).
+
+    pytest 9.2 (pytest-dev/pytest#10644) records the module ``__dict__`` entry instead, so its
+    undo DELETES the entry and this teardown pop makes that ``delattr`` raise on every test that
+    patched the package (307 teardown errors in one run). Delete this fixture, and flip the two
+    re-export tests to expect no pin, in the same commit that lifts the pytest 9.1.1 hold.
     """
     import app.services.opensearch_service as package
 

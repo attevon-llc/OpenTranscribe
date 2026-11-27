@@ -6,7 +6,6 @@ Fixtures (in-memory OpenSearch, recorded broker, in-process task runner) live in
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
 from typing import cast
 
@@ -27,6 +26,7 @@ from tests.fixtures.privacy_purge import assert_untouched
 from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
+from tests.unit._fake_liveness_redis import install_fake_request_redis
 
 # --------------------------------------------------------------------------- #
 # Organization purge
@@ -341,13 +341,7 @@ def test_an_organization_purge_counts_the_organizations_speakers_not_zero(
 def test_only_the_initiator_can_read_a_purge_status(
     client, gov, opensearch, broker, in_process_task, reindexed, monkeypatch
 ):
-    store: dict[str, str] = {}
-    fake_redis = SimpleNamespace(
-        set=lambda key, value, ex=None: store.__setitem__(key, value),
-        get=lambda key: store.get(key),
-        zrem=lambda *_args: 0,
-    )
-    monkeypatch.setattr("app.core.redis.get_request_redis", lambda: fake_redis)
+    install_fake_request_redis(monkeypatch)
     seed(gov, opensearch, gov.alice, gov.org, "orgA")
     turn_off(gov.db, gov.org)
     task_id = purge_via_api(client, gov, gov.admin, ORG_PURGE).json()["task_id"]

@@ -624,6 +624,13 @@ def test_competitor_check_does_not_count_its_own_forked_subshells(tmp_path: Path
     stub.mkdir()
     (stub / "docker").write_text("#!/bin/bash\ntrue\n")
     (stub / "docker").chmod(0o755)
+    # The REAL process table, narrowed to this test's own processes (their command lines carry
+    # tmp_path). Unnarrowed, a gate genuinely running elsewhere on the host is a correct
+    # finding that fails this test for a reason that is not the one it checks.
+    real_ps = shutil.which("ps")
+    assert real_ps, "ps is needed to list the forked subshell"
+    (stub / "ps").write_text(f'#!/bin/bash\n{real_ps} "$@" | grep -F -- "{tmp_path}"\n')
+    (stub / "ps").chmod(0o755)
     env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
     out = subprocess.run(
         [str(fake), "test", "0.6.1"], capture_output=True, text=True, env=env, cwd=tmp_path

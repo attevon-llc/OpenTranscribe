@@ -91,6 +91,7 @@ repos:
           - identify==2.6.19
           - joserfc==1.8.0
           - json-repair==0.64.9
+          - kombu==5.7.0
           - limits==5.8.0
           - minio==7.2.20
           - numpy==2.4.6
@@ -103,7 +104,7 @@ repos:
           - pydantic==2.14.3
           - pydantic-settings==2.16.3
           - pyotp==2.12.1
-          - pytest==9.2.0  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
+          - pytest==9.1.1  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
           - python-dotenv==1.2.4
           - python-json-logger==4.2.0
           - redis==8.1.0

@@ -300,6 +300,45 @@ def _ddl_fixtures(tree: ast.Module, ddl_consts: set[str], ddl_attrs: frozenset[s
     }
 
 
+#: Fixtures that hand a test a connection to the shared Postgres.
+_POSTGRES_FIXTURES = frozenset({"db_session", "client"})
+
+
+def _only_private_sqlite(tree: ast.Module) -> bool:
+    """True when the module's only database is an SQLite engine it builds itself.
+
+    ``create_engine("sqlite://")`` is a private in-memory database (a file URL is a private
+    file): its DDL locks nothing any other worker can see, for the same reason a
+    ``CREATE TEMP TABLE`` does not. The exemption holds only when every engine the module
+    builds is SQLite, it imports nothing from ``app.db`` and no function takes a Postgres
+    fixture, so a module that also reaches the shared database is still scanned.
+    """
+    engines = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("app.db"):
+            return False
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            params = {a.arg for a in node.args.args} | {a.arg for a in node.args.kwonlyargs}
+            if params & _POSTGRES_FIXTURES:
+                return False
+        if not isinstance(node, ast.Call):
+            continue
+        name = (
+            node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        )
+        if name != "create_engine":
+            continue
+        url = node.args[0] if node.args else None
+        if not (
+            isinstance(url, ast.Constant)
+            and isinstance(url.value, str)
+            and url.value.startswith("sqlite:")
+        ):
+            return False
+        engines += 1
+    return engines > 0
+
+
 def _takes_lock_explicitly(fn: ast.AST) -> bool:
     """True when the test calls a ``tests/db_locks.py`` helper itself."""
     for node in ast.walk(fn):
@@ -341,6 +380,7 @@ def _collect() -> tuple[list[str], list[str], list[str]]:
         ddl_consts = _ddl_constants(tree)
         ddl_attrs = _ddl_attributes(tree)
         ddl_fixtures = _ddl_fixtures(tree, ddl_consts, ddl_attrs)
+        private_sqlite = _only_private_sqlite(tree)
 
         for node in ast.walk(tree):
             if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -351,7 +391,9 @@ def _collect() -> tuple[list[str], list[str], list[str]]:
             ident = f"{rel}::{node.name}"
             marked = "ddl_exclusive" in (module_markers | _decorator_names(node))
             requested = {a.arg for a in node.args.args} | {a.arg for a in node.args.kwonlyargs}
-            runs_ddl = _executes_ddl(node, ddl_consts, ddl_attrs) or bool(requested & ddl_fixtures)
+            runs_ddl = not private_sqlite and (
+                _executes_ddl(node, ddl_consts, ddl_attrs) or bool(requested & ddl_fixtures)
+            )
 
             if not runs_ddl:
                 if marked:

@@ -160,6 +160,10 @@ EXIT_NOT_MEASURED=4
 # point it at its own per-run report dir.
 E2E_ARTIFACT_DIR="${E2E_ARTIFACT_DIR:-${REPORT_DIR:-/tmp/ot-e2e-gate}}"
 mkdir -p "$E2E_ARTIFACT_DIR"
+# Each phase gets its OWN Playwright --output (playwright-<phase>/ under the dir above).
+# pytest-playwright deletes its output directory when a session starts, so with the shared
+# default `test-results/` the chat and visual phases wiped every trace and screenshot phase 1
+# had just kept for its failures, and a timeout there left nothing to read.
 
 # ⚠️ `-rs` and `--junitxml` on EVERY pytest phase below, deliberately — the rule
 # run-integration-tests.sh already applies to the backend gate.
@@ -350,6 +354,7 @@ if $HAS_CUSTOM || [[ "$WORKERS" == "0" ]]; then
     custom_rc=0
     "$VENV_PY" -m pytest "${SKIP_REASONS[@]}" \
         --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+        --output "$E2E_ARTIFACT_DIR/playwright-custom" \
         --junitxml="$E2E_ARTIFACT_DIR/e2e-custom.xml" "${ARGS[@]}" || custom_rc=$?
     # E2E_CUSTOM_SKIP_CEILING (set by run-dev-tests.sh --overlay-only) turns a skip into NOT
     # MEASURED, the same verdict the whole-tree phases give via enforce_skip_ceiling: those tests
@@ -449,6 +454,7 @@ enforce_skip_ceiling() {
 echo -e "${GREEN}Running E2E (parallel, ${WORKERS} workers, visual+chat excluded):${NC} pytest ${ARGS[*]}"
 status=0
 "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+    --output "$E2E_ARTIFACT_DIR/playwright-phase1" \
     "${ARGS[@]}" -m "not visual and not chat and not support_access and not first_run" -n "$WORKERS" --dist loadfile \
     "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1.xml" || status=$?
 status=$(resolve_phase "$status" "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')")
@@ -463,6 +469,7 @@ enforce_skip_ceiling "Phase 1 (-m 'not visual and not chat and not support_acces
 echo -e "${GREEN}Running E2E (chat, serial):${NC}"
 chat_status=0
 "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+    --output "$E2E_ARTIFACT_DIR/playwright-chat" \
     "${ARGS[@]}" -m chat \
     "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-chat.xml" || chat_status=$?
 chat_status=$(resolve_phase "$chat_status" "Phase 2 (-m chat)")
@@ -472,13 +479,14 @@ enforce_skip_ceiling "Phase 2 (-m chat)" "$chat_status" \
 echo -e "${GREEN}Running E2E (visual regression, serial):${NC}"
 visual_status=0
 "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+    --output "$E2E_ARTIFACT_DIR/playwright-visual" \
     "${ARGS[@]}" -m visual \
     "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-visual.xml" || visual_status=$?
 visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual)")
 enforce_skip_ceiling "Phase 3 (-m visual)" "$visual_status" \
     "$E2E_ARTIFACT_DIR/e2e-visual.xml" "$E2E_VISUAL_SKIP_CEILING"
 
-echo -e "${GREEN}junit reports:${NC} $E2E_ARTIFACT_DIR"
+echo -e "${GREEN}junit reports and failure traces (playwright-<phase>/):${NC} $E2E_ARTIFACT_DIR"
 
 # A real failure outranks a not-measured phase, and collapses to 1 rather than propagating
 # pytest's own code: pytest's exit 4 means "usage error", which under this script's contract

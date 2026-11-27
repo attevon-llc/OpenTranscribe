@@ -18,7 +18,6 @@ import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -34,6 +33,7 @@ from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
 from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
+from tests.unit._fake_liveness_redis import install_fake_request_redis
 
 VOICEPRINTS_ONLY = {"targets": ["voiceprints"], "confirm": "PURGE"}
 
@@ -51,14 +51,7 @@ class WorkerLost(BaseException):
 @pytest.fixture
 def status_record(monkeypatch) -> dict[str, str]:
     store: dict[str, str] = {}
-    monkeypatch.setattr(
-        "app.core.redis.get_request_redis",
-        lambda: SimpleNamespace(
-            set=lambda key, value, ex=None: store.__setitem__(key, value),
-            get=store.get,
-            zrem=lambda *_a, **_k: 0,  # the after-commit infra-requeue reset
-        ),
-    )
+    install_fake_request_redis(monkeypatch, store)
     return store
 
 

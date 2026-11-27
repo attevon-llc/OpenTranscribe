@@ -102,7 +102,13 @@ def retrieval_corpus(request: pytest.FixtureRequest) -> dict | None:
 
 @pytest.fixture
 def llm_config(api_session: requests.Session, backend_url: str) -> Iterator[str]:
-    """A mock-LLM provider for this test, removed afterwards."""
+    """A mock-LLM provider for this test, removed afterwards.
+
+    Checks the suite's preconditions first: fixtures are set up before the test body, so
+    without the mock LLM overlay the backend refused the private ``mock-llm`` URL here and
+    every test ERRORED instead of skipping like the rest of the chat suites.
+    """
+    _requirements_or_skip(api_session, backend_url)
     response = api_session.post(
         f"{backend_url}/api/llm-settings",
         json={

@@ -21,6 +21,7 @@ from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
 
 from tests.fixtures.mock_llm import HOST_PORT as MOCK_LLM_HOST_PORT
+from tests.fixtures.mock_llm import mock_llm_serving
 
 pytestmark = pytest.mark.chat
 
@@ -34,6 +35,10 @@ def mock_chat_config(
     api_session: requests.Session, backend_url: str, request: pytest.FixtureRequest
 ) -> Iterator[dict[str, Any]]:
     """A ``mock-gpt`` config of this test's own, with an ``mock-echo`` variant on request."""
+    # Without the overlay the backend refuses the private mock-llm URL, so the provider cannot
+    # be created: skip as the other chat suites do rather than error in setup.
+    if not mock_llm_serving():
+        pytest.skip("Requires the mock LLM: ./opentr.sh start dev --with-mock-llm")
     model = getattr(request, "param", "mock-gpt")
     created = api_session.post(
         f"{backend_url}/api/llm-settings",

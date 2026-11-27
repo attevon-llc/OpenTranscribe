@@ -100,6 +100,11 @@ def _serving_http(port: int, timeout: float = 1.0) -> bool:
         return False
 
 
+def mock_llm_serving() -> bool:
+    """True when the mock LLM container answers on its published host port."""
+    return _serving_http(HOST_PORT)
+
+
 def _wait_until_serving(port: int, deadline_s: float = 30.0) -> bool:
     """Poll until the server ANSWERS, not merely until the port is bound.
 

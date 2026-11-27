@@ -11,10 +11,10 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_media_file
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.enums import FileStatus
 from app.core.exceptions import AccessDeniedError
 from app.models.collection import Collection
 from app.models.media import MediaFile
@@ -49,20 +49,10 @@ def _org(db_session) -> Organization:
 
 
 def _file(db_session, owner, organization_id=None) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"bypass_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=FileStatus.COMPLETED,
+    row: MediaFile = add_media_file(
+        db_session, owner.id, prefix="bypass", organization_id=organization_id, commit=False
     )
-    db_session.add(media_file)
-    db_session.flush()
-    return media_file
+    return row
 
 
 def _allows(bypass, row, need="read"):

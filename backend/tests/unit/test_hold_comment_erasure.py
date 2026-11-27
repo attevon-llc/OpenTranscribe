@@ -18,6 +18,7 @@ import uuid as uuid_pkg
 from typing import Any
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.core.exceptions import ConflictError
 from app.core.security import get_password_hash
@@ -47,20 +48,7 @@ def _user(db, label: str) -> User:
 
 
 def _file(db, owner: User, *, held: bool) -> MediaFile:
-    file_uuid = uuid_pkg.uuid4()
-    row = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename="shared.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        legal_hold=held,
-    )
-    db.add(row)
-    db.commit()
-    db.refresh(row)
+    row: MediaFile = add_media_file(db, owner.id, filename="shared.wav", legal_hold=held)
     return row
 
 

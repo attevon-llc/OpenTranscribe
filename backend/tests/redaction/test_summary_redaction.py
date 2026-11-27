@@ -16,6 +16,7 @@ import json
 from typing import Any
 
 import pytest
+from fixtures.media_rows import add_collection_share
 
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
@@ -281,33 +282,10 @@ def test_a_share_recipients_own_policy_governs_not_the_owners(
     owner because egress is the owner's data leaving; a read surface is not that,
     and the two differ deliberately.
     """
-    import uuid as uuid_pkg
-
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
     # Sharing is collection-scoped, not per-file, so reach the reader the way the
     # product actually does: other_user's collection, shared to normal_user.
     media_file = _make_file(db_session, other_user, {"bluf": _NAME_SENTENCES[0]})
-    collection = Collection(
-        user_id=other_user.id,
-        name=f"shared-{uuid_pkg.uuid4().hex[:8]}",
-        description="summary redaction subject test",
-    )
-    db_session.add(collection)
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=other_user.id,
-            target_type="user",
-            target_user_id=normal_user.id,
-            permission="viewer",
-        )
-    )
-    db_session.commit()
+    add_collection_share(db_session, other_user, media_file, normal_user)
     _enable_redaction(db_session, normal_user)
 
     owner_cfg = resolve_effective_config(db_session, other_user.id)

@@ -18,6 +18,7 @@ import uuid as uuid_pkg
 from pathlib import Path
 
 import pytest
+from fixtures.schema_probes import column_exists
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -89,12 +90,7 @@ def test_detection_arm_returns_v374_or_later_on_current_schema(db_session, revis
 def test_tag_user_id_column_and_indexes_exist(db_session):
     """The v374 DDL produced the column + partial unique indexes the code relies on."""
     conn = db_session.connection()
-    assert conn.execute(
-        text(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='tag' AND column_name='user_id')"
-        )
-    ).scalar()
+    assert column_exists(conn, "tag", "user_id")
     for index_name in ("uq_tag_user_name", "uq_tag_system_name", "ix_tag_user_id"):
         assert conn.execute(
             text("SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname=:n)"),

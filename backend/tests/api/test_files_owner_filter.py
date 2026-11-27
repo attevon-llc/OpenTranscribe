@@ -14,11 +14,9 @@ from __future__ import annotations
 import uuid
 
 from fastapi import status
+from fixtures.media_rows import add_collection_share
 
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
 
 
 def _suffix() -> str:
@@ -49,23 +47,7 @@ def _make_file(db_session, owner, **overrides) -> MediaFile:
 
 def _share_file(db_session, media_file, owner, target_user, *, permission: str = "viewer"):
     """Put ``media_file`` in a collection shared with ``target_user``."""
-    collection = Collection(
-        user_id=owner.id, name=f"owner-filt-shared-{_suffix()}", description="owner filter test"
-    )
-    db_session.add(collection)
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=target_user.id,
-            permission=permission,
-        )
-    )
-    db_session.commit()
-    return collection
+    return add_collection_share(db_session, owner, media_file, target_user, permission=permission)
 
 
 def _uuids(response) -> set[str]:

@@ -12,6 +12,7 @@ import contextlib
 import uuid
 
 import pytest
+from fixtures.media_rows import add_media_file
 from sqlalchemy.exc import IntegrityError
 
 from app.models.media import MediaFile
@@ -19,21 +20,17 @@ from app.tasks import thumbnail_migration as tm
 
 
 def _row(db_session, user, *, thumbnail_path: str, source_url: str | None) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=user.id,
-        filename=f"thumbmig_{file_uuid[:8]}.mp4",
-        storage_path=f"media/test/{file_uuid}.mp4",
-        thumbnail_path=thumbnail_path,
-        source_url=source_url,
+    row: MediaFile = add_media_file(
+        db_session,
+        user.id,
+        prefix="thumbmig",
+        suffix="mp4",
         content_type="video/mp4",
         file_size=10,
-        status="completed",
+        thumbnail_path=thumbnail_path,
+        source_url=source_url,
     )
-    db_session.add(media_file)
-    db_session.commit()
-    return media_file
+    return row
 
 
 @pytest.fixture

@@ -71,14 +71,8 @@ def _make_email_config(db_session, **overrides) -> EmailNotificationConfig:
 
 
 def _link(db_session, source, config, **overrides) -> WatchSourceEmail:
-    defaults = {
-        "watch_source_id": source.id,
-        "email_config_id": config.id,
-        "notify_on_success": True,
-        "notify_on_error": True,
-    }
-    defaults.update(overrides)
-    link = WatchSourceEmail(**defaults)
+    columns = {"notify_on_success": True, "notify_on_error": True, **overrides}
+    link = WatchSourceEmail(watch_source_id=source.id, email_config_id=config.id, **columns)
     db_session.add(link)
     db_session.commit()
     return link

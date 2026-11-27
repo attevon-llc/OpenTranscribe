@@ -13,9 +13,9 @@ tree that predates the gate.
 from __future__ import annotations
 
 import contextlib
-import uuid
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
@@ -26,20 +26,14 @@ TERMS = "opentranscribe-terms-of-use"
 
 @pytest.fixture
 def owner_file(db_session, normal_user):
-    media_file = MediaFile(
-        uuid=str(uuid.uuid4()),
+    media_file: MediaFile = add_media_file(
+        db_session,
+        normal_user.id,
         filename="rediarize_gate.wav",
         title="rediarize_gate",
-        storage_path="media/test/rediarize_gate.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
         is_public=False,
         retry_count=0,
-        user_id=normal_user.id,
     )
-    db_session.add(media_file)
-    db_session.commit()
     return media_file
 
 

@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from fixtures.schema_probes import column_exists
 from sqlalchemy import CheckConstraint
 from sqlalchemy import Table
 from sqlalchemy import inspect
@@ -570,15 +571,8 @@ def test_upgrade_ddl_replays_cleanly(db_session):
 
 
 def _has_column(conn, name: str = "identity_source") -> bool:
-    return bool(
-        conn.execute(
-            text(
-                "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-                "WHERE table_name = 'speaker' AND column_name = :n)"
-            ),
-            {"n": name},
-        ).scalar()
-    )
+    present: bool = column_exists(conn, "speaker", name)
+    return present
 
 
 @pytest.mark.ddl_exclusive

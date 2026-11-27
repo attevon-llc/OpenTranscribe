@@ -291,7 +291,8 @@ def test_detach_removes_the_association_keeps_the_tag_and_reindexes(
     assert response.status_code == 204
     assert response.content == b""
     assert _links(db_session, media_file) == []
-    assert db_session.query(Tag).filter(Tag.id == tag.id).first() is not None
+    db_session.expire_all()
+    assert db_session.get(Tag, tag.id) is not None
     assert reindex.calls == [[media_file.id]]
 
 

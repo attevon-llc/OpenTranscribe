@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from fixtures.media_rows import add_media_file
 
 from app.auth.approval import APPROVAL_PENDING
 from app.auth.approval import APPROVAL_REJECTED
@@ -64,23 +65,10 @@ def _account(db_session, **fields: Any) -> User:
 
 
 def _private_file(db_session, owner: User) -> MediaFile:
-    file_uuid = uuid_pkg.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=None,
-        filename=f"optional_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        is_public=False,
-        thumbnail_path=None,
+    row: MediaFile = add_media_file(
+        db_session, owner.id, prefix="optional", is_public=False, thumbnail_path=None
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 def _bearer(user: User) -> dict[str, str]:

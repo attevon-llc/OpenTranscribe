@@ -522,6 +522,20 @@ def test_list_speaker_collections_survives_null_timestamps(
 # =============================================================================
 # topics.py — TopicSuggestion.status
 # =============================================================================
+def _reviewed_suggestion(db_session, media_file, owner) -> TopicSuggestion:
+    row = TopicSuggestion(
+        media_file_id=media_file.id,
+        user_id=owner.id,
+        status="reviewed",
+        suggested_tags=[],
+        suggested_collections=[],
+    )
+    db_session.add(row)
+    db_session.commit()
+    db_session.refresh(row)
+    return row
+
+
 def test_topic_suggestions_report_a_null_status_as_pending(
     client, user_token_headers, normal_user, db_session
 ):
@@ -539,16 +553,7 @@ def test_topic_suggestions_report_a_null_status_as_pending(
     test fails with ``"None" != "pending"``.
     """
     media_file = _make_file(db_session, normal_user)
-    suggestion = TopicSuggestion(
-        media_file_id=media_file.id,
-        user_id=normal_user.id,
-        suggested_tags=[],
-        suggested_collections=[],
-        status="reviewed",
-    )
-    db_session.add(suggestion)
-    db_session.commit()
-    db_session.refresh(suggestion)
+    suggestion = _reviewed_suggestion(db_session, media_file, normal_user)
     _null_out(db_session, TopicSuggestion, suggestion.id, "status")
 
     response = client.get(f"/api/files/{media_file.uuid}/suggestions", headers=user_token_headers)
@@ -567,15 +572,7 @@ def test_topic_suggestions_report_a_real_status_unchanged(
     would be indistinguishable from a constant.
     """
     media_file = _make_file(db_session, normal_user)
-    suggestion = TopicSuggestion(
-        media_file_id=media_file.id,
-        user_id=normal_user.id,
-        suggested_tags=[],
-        suggested_collections=[],
-        status="reviewed",
-    )
-    db_session.add(suggestion)
-    db_session.commit()
+    _reviewed_suggestion(db_session, media_file, normal_user)
 
     response = client.get(f"/api/files/{media_file.uuid}/suggestions", headers=user_token_headers)
 

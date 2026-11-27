@@ -12,15 +12,16 @@ The live twin, against real OpenSearch, is
 from __future__ import annotations
 
 import contextlib
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.search import availability_stamp
 from app.services.search.availability_field import AVAILABLE
@@ -166,22 +167,23 @@ def bridged(monkeypatch, db_session):
 
 
 def _file(db, owner, *, trashed: bool) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"stamp_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1,
-    )
+    trash_columns: dict[str, object] = {}
     if trashed:
-        media_file.deleted_at = datetime.now(UTC)
-        media_file.purge_after = datetime.now(UTC) + timedelta(days=30)
-        media_file.trash_origin = "user"
-    db.add(media_file)
-    db.flush()
-    return media_file
+        trash_columns = {
+            "deleted_at": datetime.now(UTC),
+            "purge_after": datetime.now(UTC) + timedelta(days=30),
+            "trash_origin": "user",
+        }
+    row: MediaFile = add_media_file(
+        db,
+        owner.id,
+        prefix="stamp",
+        file_size=1,
+        status=FileStatus.PENDING,
+        commit=False,
+        **trash_columns,
+    )
+    return row
 
 
 def _stamped(client: _RecordingClient) -> dict[str, set[int]]:

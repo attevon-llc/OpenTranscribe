@@ -7,13 +7,13 @@ of rows read on the request path before the summary or topic request is even que
 
 from __future__ import annotations
 
-import uuid
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
@@ -23,18 +23,9 @@ SEGMENT_ROW_LOAD = r"transcript_segment\.text"
 
 
 def _file(db_session, owner, segments: int) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename="presence.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=4096,
-        status="completed",
+    media_file: MediaFile = add_media_file(
+        db_session, owner.id, filename="presence.wav", file_size=4096
     )
-    db_session.add(media_file)
-    db_session.commit()
     db_session.add_all(
         TranscriptSegment(
             media_file_id=media_file.id, start_time=float(i), end_time=i + 1.0, text=f"s{i}"

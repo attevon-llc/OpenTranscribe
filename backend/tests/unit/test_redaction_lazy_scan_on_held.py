@@ -10,9 +10,9 @@ defeats "a held file stays readable".
 from __future__ import annotations
 
 import contextlib
-import uuid
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 
@@ -52,20 +52,9 @@ def detections(monkeypatch) -> list[int]:
 
 
 def _held(db, owner, *, version: str | None) -> MediaFile:
-    row = MediaFile(
-        uuid=str(uuid.uuid4()),
-        filename="held.wav",
-        storage_path=f"media/test/{uuid.uuid4()}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        user_id=owner.id,
-        legal_hold=True,
-        redaction_model_version=version,
+    row: MediaFile = add_media_file(
+        db, owner.id, filename="held.wav", legal_hold=True, redaction_model_version=version
     )
-    db.add(row)
-    db.commit()
-    db.refresh(row)
     return row
 
 

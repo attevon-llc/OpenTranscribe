@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
 from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import quarantine_deny_policy
@@ -98,8 +99,7 @@ def test_missing_put_object_tagging_quarantines_but_reports_the_url_not_revoked(
 
     response = _quarantine(client, admin_token_headers, owned_file)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["is_quarantined"] is True
     assert body["presign_revoked"] is False
     assert body["presign_tag_cleared"] is None
@@ -147,8 +147,7 @@ def test_a_fully_permitted_identity_reports_a_clean_revocation(
 
     response = _quarantine(client, admin_token_headers, owned_file)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["presign_revoked"] is True
     revocation = body["media_revocation"]
     assert (revocation["complete"], revocation["reason"]) == (True, None)
@@ -169,8 +168,7 @@ def test_a_thumbnail_tag_failure_is_not_reported_as_revoked(
 
     response = _quarantine(client, admin_token_headers, owned_file)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert store.quarantined(owned_file.storage_path) is True
     assert body["presign_revoked"] is False
     assert [o["outcome"] for o in body["media_revocation"]["objects"]] == ["applied", "failed"]
@@ -184,8 +182,7 @@ def test_tags_with_no_bucket_policy_are_not_reported_as_revoked(
 
     response = _quarantine(client, admin_token_headers, owned_file)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert store.quarantined(owned_file.storage_path) is True
     assert body["presign_revoked"] is False
     assert body["media_revocation"]["reason"] == "enforcement_missing"
@@ -204,8 +201,7 @@ def test_a_release_whose_untag_is_refused_reports_the_file_still_blocked(
         f"/api/admin/files/{owned_file.uuid}/release", headers=admin_token_headers
     )
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["is_quarantined"] is False
     assert body["presign_tag_cleared"] is False
     assert body["presign_revoked"] is None

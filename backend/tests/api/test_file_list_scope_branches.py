@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.core.config import settings
 from app.models.media import MediaFile
@@ -25,22 +26,10 @@ def _auto_mode(monkeypatch):
 
 
 def _file(db_session, owner, organization_id: int | None = None, **extra) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"scope_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        **extra,
+    row: MediaFile = add_media_file(
+        db_session, owner.id, prefix="scope", organization_id=organization_id, **extra
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 def _listed(client, headers, **params) -> set[str]:

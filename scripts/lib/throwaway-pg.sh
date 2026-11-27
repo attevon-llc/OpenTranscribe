@@ -22,7 +22,7 @@ _TPG_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=stock-port-owners.sh
 source "$_TPG_LIB_DIR/stock-port-owners.sh"
 
-TPG_IMAGE="${OT_TEST_PG_IMAGE:-postgres:17.5-alpine}"
+TPG_IMAGE="${OT_TEST_PG_IMAGE:-postgres:17.12-alpine}"
 TPG_LABEL="ot-test-artifact=1"
 TPG_PURPOSE_LABEL="org.opentranscribe.purpose=throwaway-test-db"
 TPG_TMPFS_SIZE="${OT_TEST_PG_TMPFS_SIZE:-2g}"

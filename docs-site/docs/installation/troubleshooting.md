@@ -419,7 +419,7 @@ changes to the variable, so the backend now offers a password the database does 
 The fix is to give the database role the password that `.env` holds.
 
 Inside the container, connections over the local socket need no password (the
-`postgres:17.5-alpine` image trusts them by default), so no configuration change is needed:
+`postgres:17.12-alpine` image trusts them by default), so no configuration change is needed:
 
 ```bash
 ./opentranscribe.sh shell postgres     # development checkout: ./opentr.sh shell postgres

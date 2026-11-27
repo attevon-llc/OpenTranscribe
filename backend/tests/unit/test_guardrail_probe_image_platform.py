@@ -44,7 +44,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 # `docker run` ... eventually `alpine`, on one logical line, not inside a comment.
-# Deliberately matches `postgres:17.5-alpine` too: the hazard is an un-platformed
+# Deliberately matches `postgres:17.12-alpine` too: the hazard is an un-platformed
 # `docker run`, not the specific base image, and that site had the identical defect.
 _BARE_ALPINE = re.compile(r"docker\s+run\b[^\n]*\balpine\b")
 

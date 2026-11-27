@@ -45,7 +45,7 @@ services:
   nginx:
     # Same tag as frontend/Dockerfile.prod and docs-site/Dockerfile; bump all three
     # together (issue #1369). Dependabot's docker-compose ecosystem watches this line.
-    image: nginx:1.31.8-alpine3.24
+    image: nginx:1.31.10-alpine3.24
     container_name: opentranscribe-nginx
     restart: unless-stopped
     security_opt:

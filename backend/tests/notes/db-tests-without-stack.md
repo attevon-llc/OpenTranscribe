@@ -19,7 +19,7 @@ The flags may appear anywhere; everything else is forwarded to pytest. This is t
 implementation (`scripts/lib/throwaway-pg.sh`, sourced by the runner); there is no second
 worktree-specific script. What it does:
 
-- starts `postgres:17.5-alpine` as `ot-testdb-<random-hex>` on a kernel-assigned free loopback
+- starts `postgres:17.12-alpine` as `ot-testdb-<random-hex>` on a kernel-assigned free loopback
   port (never 5173-5180, the dev stack's range), random password, tmpfs data, image platform
   pinned to the daemon's, a lost bind race retried on another port at most 5 times;
 - labels it `ot-test-artifact=1`, `org.opentranscribe.purpose=throwaway-test-db` and a private

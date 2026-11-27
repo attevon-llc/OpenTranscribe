@@ -9,7 +9,7 @@
 services:
   postgres:
     container_name: opentranscribe-postgres
-    image: postgres:17.5-alpine
+    image: postgres:17.12-alpine
     restart: always
     env_file:
       - path: .env
@@ -103,7 +103,7 @@ services:
 
   redis:
     container_name: opentranscribe-redis
-    image: redis:8.2.2-alpine3.22
+    image: redis:8.2.11-alpine3.22
     restart: always
     env_file:
       - path: .env

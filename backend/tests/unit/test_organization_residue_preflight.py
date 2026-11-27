@@ -74,3 +74,11 @@ def test_many_rows_are_summarised_not_dumped(engine) -> None:
         _add(engine, f"e2e-delres-{i:08x}")
     problem = organization_residue.residue_problem(engine, "auto", {})
     assert problem is not None and "14 active organization(s)" in problem and "+4 more" in problem
+
+
+def test_the_session_start_hook_runs_the_check() -> None:
+    # The check does nothing unless the root conftest calls it before any test.
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "conftest.py").read_text(encoding="utf-8")
+    assert "organization_residue.run_preflight()" in source

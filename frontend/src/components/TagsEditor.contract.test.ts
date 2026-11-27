@@ -5,25 +5,17 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const toast = vi.hoisted(() => ({
-  show: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  dismiss: vi.fn(),
-  clear: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
-const api = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  addTagToFile: vi.fn(),
-  removeTagFromFile: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => api);
+vi.mock('$lib/api/tags');
 
 import TagsEditor from './TagsEditor.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+import { toastStore } from '$stores/toast';
+
+const api = looseApiMock(tagsModule);
+const toast = vi.mocked(toastStore);
 
 type Row = { uuid: string; name: string; source?: string; usage_count?: number };
 
@@ -523,7 +515,14 @@ describe('AI suggestions', () => {
     library(row('q3', 'q3-earnings', 9));
     await mounted({ aiSuggestions: [{ name: 'q4-earnings', confidence: 0.8 }] });
     await accept('q4-earnings');
-    await waitFor(() => expect(document.querySelector('.near-match')).not.toBeNull());
-    expect(api.addTagToFile).not.toHaveBeenCalled();
+
+    const question = await waitFor(() => {
+      const found = document.querySelector('.near-match');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(question.textContent).toContain('q3-earnings');
+    expect(question.textContent).toContain('q4-earnings');
+    expect(api.addTagToFile.mock.calls).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import GraceDaysField from './GraceDaysField.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import PrivacySwitchCard from '$components/privacy/PrivacySwitchCard.svelte';
   import {
@@ -72,28 +73,16 @@
       {busy}
       onToggle={(next) => save({ enabled: next })}
     />
-    <div class="grace">
-      <label for="self-erasure-grace-days">{$t('settings.selfErasureAdmin.graceLabel')}</label>
-      <input
-        id="self-erasure-grace-days"
-        type="number"
-        class="form-control"
-        min="0"
-        max={current.max_grace_days}
-        bind:value={days}
-      />
-      <button
-        type="button"
-        class="btn btn-secondary"
-        disabled={busy || days === current.grace_days}
-        on:click={() => save({ grace_days: days })}
-      >
-        {$t('settings.selfErasureAdmin.saveGrace')}
-      </button>
-      <span class="hint">
-        {$t('settings.selfErasureAdmin.graceHint', { max: current.max_grace_days })}
-      </span>
-    </div>
+    <GraceDaysField
+      id="self-erasure-grace-days"
+      label={$t('settings.selfErasureAdmin.graceLabel')}
+      saveLabel={$t('settings.selfErasureAdmin.saveGrace')}
+      hint={$t('settings.selfErasureAdmin.graceHint', { max: current.max_grace_days })}
+      max={current.max_grace_days}
+      bind:value={days}
+      disabled={busy || days === current.grace_days}
+      onSave={() => save({ grace_days: days })}
+    />
   {/if}
 </div>
 
@@ -103,24 +92,6 @@
     flex-direction: column;
     gap: var(--space-3);
     margin-top: var(--space-6);
-  }
-
-  .grace {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--text-color);
-  }
-
-  .grace input {
-    width: 5rem;
-    padding: var(--space-1-5) var(--space-2);
-  }
-
-  .hint {
-    color: var(--text-secondary);
   }
 
   .error {

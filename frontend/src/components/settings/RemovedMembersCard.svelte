@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import GraceDaysField from './GraceDaysField.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import {
     getSelfErasureSettings,
@@ -90,28 +91,16 @@
   {:else if loadFailed || !settings}
     <p class="error" role="alert">{$t('settings.removedMembers.loadError')}</p>
   {:else}
-    <div class="grace">
-      <label for="removed-member-grace-days">{$t('settings.removedMembers.graceLabel')}</label>
-      <input
-        id="removed-member-grace-days"
-        type="number"
-        class="form-control"
-        min="0"
-        max={settings.max_grace_days}
-        bind:value={days}
-      />
-      <button
-        type="button"
-        class="btn btn-secondary"
-        disabled={busy || days === settings.removed_member_grace_days}
-        on:click={saveGrace}
-      >
-        {$t('settings.removedMembers.saveGrace')}
-      </button>
-      <span class="hint">
-        {$t('settings.removedMembers.graceHint', { max: settings.max_grace_days })}
-      </span>
-    </div>
+    <GraceDaysField
+      id="removed-member-grace-days"
+      label={$t('settings.removedMembers.graceLabel')}
+      saveLabel={$t('settings.removedMembers.saveGrace')}
+      hint={$t('settings.removedMembers.graceHint', { max: settings.max_grace_days })}
+      max={settings.max_grace_days}
+      bind:value={days}
+      disabled={busy || days === settings.removed_member_grace_days}
+      onSave={saveGrace}
+    />
     {#if items.length === 0}
       <p class="hint" data-testid="removed-members-empty">{$t('settings.removedMembers.empty')}</p>
     {:else}
@@ -161,20 +150,6 @@
     line-height: var(--line-height-normal);
     color: var(--text-secondary);
     max-width: var(--measure-prose);
-  }
-
-  .grace {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--text-color);
-  }
-
-  .grace input {
-    width: 5rem;
-    padding: var(--space-1-5) var(--space-2);
   }
 
   .hint {

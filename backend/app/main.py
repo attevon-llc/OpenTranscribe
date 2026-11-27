@@ -116,6 +116,12 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     configure_api_threadpool()
 
+    from app.services import audit_spool
+
+    # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
+    # the unit suite turns the spool off with AUDIT_LOG_ASYNC_INDEXING, not by skipping this.
+    audit_spool.install()
+
     if testing_mode():
         logger.info("Test mode: skipping startup tasks")
         yield
@@ -123,10 +129,6 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("Starting application...")
     _validate_production_secrets()
-
-    from app.services import audit_spool
-
-    audit_spool.install()  # audit events are recorded in PostgreSQL, indexed off the request
 
     # See app.core.celery: nltk >= 3.10.4 reads a group/world-writable data tree as absent.
     from app.utils.nltk_offline import ensure_nltk_data_private

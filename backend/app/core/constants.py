@@ -728,11 +728,12 @@ AUDIT_OUTBOX_STUCK_AFTER_SECONDS = 900
 AUDIT_OUTBOX_SENT_RETENTION_DAYS = 7
 
 # Outcome events (``audit_logger.log``) are written to the outbox on a small pool of their own
-# (services/audit_spool.py), never the request's: a request thread holding a pooled connection
+# (services/audit_spool.py; one per API process, counted by test_db_connection_budget), never
+# the request's: a request thread holding a pooled connection
 # must not wait for a second one from the same pool. The write is one INSERT, so both bounds are
 # short; past either, ``log()`` falls back to indexing synchronously.
-AUDIT_SPOOL_POOL_SIZE = 2
-AUDIT_SPOOL_MAX_OVERFLOW = 3
+AUDIT_SPOOL_POOL_SIZE = 1
+AUDIT_SPOOL_MAX_OVERFLOW = 1
 AUDIT_SPOOL_TIMEOUT_SECONDS = 2
 AUDIT_SPOOL_STATEMENT_TIMEOUT_MS = 2000
 

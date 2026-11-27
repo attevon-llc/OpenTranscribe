@@ -148,7 +148,7 @@ call `audit_outbox.relay()` or poll).
 * The spool, its engine and the drainer are one module, `app/services/audit_spool.py`, not
   `app/auth/audit_spool.py`: the layer contract forbids `app.auth` importing `app.services`, and
   the drainer calls the relay. `AuditLogger` holds an `async_recorder` hook that
-  `audit_spool.install()` sets (API lifespan, and the relay task module every worker loads);
+  `audit_spool.install()` sets (API lifespan only: workers do not install it, because a spool pool in every prefork child overruns the connection budget, so a worker indexes synchronously with the fallback file; the pool is 1 + 1 per API process and counted in `test_db_connection_budget.py`);
   a process that never installs it indexes synchronously.
 * Setting `AUDIT_LOG_ASYNC_INDEXING` (default true) switches the spool; the unit suite forces it
   false because the spool opens the stack's real database.

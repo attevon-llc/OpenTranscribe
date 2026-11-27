@@ -126,13 +126,30 @@ def test_install_wires_the_spool_into_the_process_wide_logger(monkeypatch):
     assert audit_logger.async_recorder is audit_spool.spool_event
 
 
-def test_the_api_and_the_workers_install_the_spool():
-    """The two entry points that emit events must each call ``install``: a process that does
-    not silently goes back to indexing on the request thread."""
-    import inspect
+def test_starting_the_api_installs_the_spool(monkeypatch):
+    """The API's lifespan is what sets the recorder: a process that never does it silently
+    goes back to indexing on the request thread."""
+    from fastapi.testclient import TestClient
 
-    import app.main
+    from app.auth.audit import audit_logger
+    from app.main import app
+
+    monkeypatch.setattr(audit_logger, "async_recorder", None)
+
+    with TestClient(app):
+        assert audit_logger.async_recorder is audit_spool.spool_event
+
+
+def test_a_celery_worker_does_not_install_the_spool(monkeypatch):
+    """Workers index synchronously: a spool pool per prefork child would overrun PostgreSQL's
+    connection budget (test_db_connection_budget)."""
+    import importlib
+
     import app.tasks.audit_outbox_relay as relay_task
+    from app.auth.audit import audit_logger
 
-    assert "audit_spool.install()" in inspect.getsource(app.main._lifespan_body)
-    assert "audit_spool.install()" in inspect.getsource(relay_task)
+    monkeypatch.setattr(audit_logger, "async_recorder", None)
+
+    importlib.reload(relay_task)
+
+    assert audit_logger.async_recorder is None

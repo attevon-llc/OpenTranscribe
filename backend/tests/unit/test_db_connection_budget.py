@@ -30,6 +30,9 @@ from typing import Any
 import pytest
 import yaml
 
+from app.core.constants import AUDIT_SPOOL_MAX_OVERFLOW
+from app.core.constants import AUDIT_SPOOL_POOL_SIZE
+
 _REPO = Path(__file__).resolve().parents[3]
 _COMPOSE = _REPO / "docker-compose.yml"
 
@@ -65,6 +68,11 @@ def _environment(service: dict[str, Any]) -> dict[str, str]:
 #: top of the request pool, so it counts against the budget.
 READINESS_CONNECTIONS_PER_PROCESS = 1
 
+#: The audit spool's pool (services/audit_spool.py) is installed by the API only, one pool per
+#: API process, on top of the request pool. Celery workers do not install it: no request waits
+#: on a worker's event, so they index synchronously and hold no spool connection.
+SPOOL_CONNECTIONS_PER_PROCESS = AUDIT_SPOOL_POOL_SIZE + AUDIT_SPOOL_MAX_OVERFLOW
+
 
 def _api_rows(service: dict[str, Any]) -> tuple[int, int]:
     """``(connections per API process, processes)`` as the container resolves them.
@@ -74,7 +82,10 @@ def _api_rows(service: dict[str, Any]) -> tuple[int, int]:
     """
     env = _environment(service)
     pool = int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
-    return pool + READINESS_CONNECTIONS_PER_PROCESS, int(env["UVICORN_WORKERS"])
+    return (
+        pool + READINESS_CONNECTIONS_PER_PROCESS + SPOOL_CONNECTIONS_PER_PROCESS,
+        int(env["UVICORN_WORKERS"]),
+    )
 
 
 def budget_rows(compose: dict[str, Any]) -> list[tuple[str, int, int]]:
@@ -213,3 +224,16 @@ def test_more_api_workers_than_the_connection_budget_allows_fails(compose) -> No
 def test_the_default_worker_count_is_two(compose) -> None:
     """Owner decision (scale plan Q1): two API processes, sized for an 8 GB host."""
     assert _api_rows(compose["services"]["backend"])[1] == 2
+
+
+def test_the_spool_pool_is_counted_for_the_api_and_kept_small(compose) -> None:
+    """The spool's engine is a second pool in every API process: it is in the API row, and
+    it is no larger than the one INSERT-and-one-drainer-claim it serves."""
+    env = _environment(compose["services"]["backend"])
+    request_pool = int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
+    per_process, _ = _api_rows(compose["services"]["backend"])
+    assert (
+        per_process
+        == request_pool + READINESS_CONNECTIONS_PER_PROCESS + SPOOL_CONNECTIONS_PER_PROCESS
+    )
+    assert (AUDIT_SPOOL_POOL_SIZE, AUDIT_SPOOL_MAX_OVERFLOW) == (1, 1)

@@ -249,8 +249,7 @@ OpenSearch never slows a request and never loses an event.
   exhausted), the event is indexed on the request as before, with the fallback file behind it,
   and `audit_spool_total{result="degraded"}` counts it.
 
-Delivery is one bulk request per batch of up to 100 rows. A background thread in the API and
-worker processes sends a batch right after an event is recorded, and the `audit.outbox_relay`
+Delivery is one bulk request per batch of up to 100 rows. A background thread in each API process sends a batch right after an event is recorded, and the `audit.outbox_relay`
 task retries every minute, with a delay that doubles from 30 seconds up to an hour while the
 audit log is unavailable. Each document is stored under the row's uuid and created only once, so
 a resend never duplicates. An event appears in **Settings > Audit Logs** a moment after the

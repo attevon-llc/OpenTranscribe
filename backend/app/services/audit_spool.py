@@ -194,7 +194,7 @@ os.register_at_fork(after_in_child=_drainer.reset_after_fork)
 def install() -> None:
     """Make ``audit_logger.log`` record events through :func:`spool_event`. Idempotent.
 
-    Called at API startup and when a worker loads the relay task, the two places events are
-    emitted from; a process that never calls it indexes synchronously.
+    Called at API startup only: that is where a user waits on an event. A process that never
+    calls it (a Celery worker, a script) indexes synchronously, holding no spool connection.
     """
     audit_logger.async_recorder = spool_event

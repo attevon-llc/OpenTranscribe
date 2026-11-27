@@ -13,15 +13,18 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
 from app.core.queues import UtilityPriority
-from app.services import audit_spool
 
 logger = logging.getLogger(__name__)
 
 TASK_NAME = "audit.outbox_relay"
 
-# Every worker loads this module, so every worker records the events its tasks emit through
-# the outbox too (the API does the same at startup).
-audit_spool.install()
+# Workers do NOT install ``services/audit_spool``: no user request waits on a worker's event, and
+# a spool pool in every prefork child would put up to 5 more connections per process against
+# PostgreSQL's ``max_connections`` (``tests/unit/test_db_connection_budget.py``). A worker
+# indexes its events synchronously, with the fallback file behind it, and this task is the
+# backstop for the API's rows. SQLAlchemy's guidance for forked workers is a pool per process
+# or no pooling ("Using Connection Pools with Multiprocessing or os.fork()"); not building one
+# is the smaller choice.
 
 
 @celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.OPERATIONAL)

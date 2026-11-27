@@ -116,7 +116,12 @@ def spool_event(event: dict[str, Any]) -> bool:
             exc_info=True,
         )
         return False
-    _drainer.wake()
+    try:
+        _drainer.wake()
+    except RuntimeError:
+        # The row is committed; the beat task delivers it. A thread that cannot start (or
+        # interpreter shutdown) must not fail the request that raised the event.
+        logger.warning("audit spool: could not wake the drainer", exc_info=True)
     return True
 
 

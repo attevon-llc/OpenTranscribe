@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.pool import QueuePool
 
 from app.core import constants
@@ -153,3 +156,70 @@ def test_a_forked_child_starts_its_own_drainer_thread(relay):
 
     assert _until(lambda: relay.passes == 2)
     assert relay.drainer.thread is not parent_thread
+
+
+class _Engine:
+    """A ``spool_engine()`` stand-in whose ``begin()`` raises ``failure`` or yields a connection."""
+
+    def __init__(self, failure: Exception | None = None) -> None:
+        self.failure = failure
+        self.executed: list = []
+
+    def begin(self):
+        engine = self
+
+        class _Tx:
+            def __enter__(self):
+                if engine.failure is not None:
+                    raise engine.failure
+                return SimpleNamespace(execute=engine.executed.append)
+
+            def __exit__(self, *exc):
+                return False
+
+        return _Tx()
+
+
+@pytest.fixture
+def woken(monkeypatch) -> list[int]:
+    calls: list[int] = []
+    monkeypatch.setattr(audit_spool, "_drainer", SimpleNamespace(wake=lambda: calls.append(1)))
+    return calls
+
+
+def test_a_committed_event_returns_true_and_wakes_the_drainer(monkeypatch, woken):
+    engine = _Engine()
+    monkeypatch.setattr(audit_spool, "spool_engine", lambda: engine)
+
+    assert audit_spool.spool_event(_event()) is True
+
+    assert len(engine.executed) == 1 and woken == [1]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        OperationalError("INSERT", {}, Exception("connection refused")),
+        SATimeoutError("QueuePool limit of size 1 overflow 1 reached"),
+        OSError("network unreachable"),
+    ],
+    ids=["database-down", "pool-exhausted", "socket-error"],
+)
+def test_an_event_that_cannot_be_written_returns_false_and_wakes_nothing(
+    monkeypatch, woken, failure
+):
+    monkeypatch.setattr(audit_spool, "spool_engine", lambda: _Engine(failure))
+
+    assert audit_spool.spool_event(_event()) is False
+
+    assert woken == []
+
+
+def test_a_wake_that_cannot_start_its_thread_does_not_fail_a_committed_event(monkeypatch):
+    def cannot_start() -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(audit_spool, "spool_engine", lambda: _Engine())
+    monkeypatch.setattr(audit_spool, "_drainer", SimpleNamespace(wake=cannot_start))
+
+    assert audit_spool.spool_event(_event()) is True, "the row is durable; the beat delivers it"

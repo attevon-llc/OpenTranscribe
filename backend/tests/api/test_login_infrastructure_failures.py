@@ -119,8 +119,21 @@ def test_a_wrong_password_is_still_a_counted_401(client, normal_user, attempts):
     assert attempts[0][1] is False
 
 
-def test_a_nonexistent_account_is_still_a_counted_401(client, attempts):
-    """Control: enumeration protection — an unknown account gets the wrong-password answer."""
+def test_a_nonexistent_account_is_still_a_counted_401(client, attempts, monkeypatch):
+    """Control: enumeration protection — an unknown account gets the wrong-password answer.
+
+    The contract here is the local-account path, so the directory is pinned off. On a shared
+    development database an enabled LDAP configuration with an unreachable server turns this
+    into the 503 the directory-outage contract demands (9028f9ff0, pinned in
+    ``test_directory_outage_login_outcomes.py``), which is not what this control is about.
+    """
+
+    class _DirectoryOff:
+        ldap_enabled = False
+
+    monkeypatch.setattr(
+        "app.core.auth_settings.get_auth_settings", lambda *_a, **_k: _DirectoryOff()
+    )
     response = client.post(
         URL, data={"username": "nobody-infra-check@example.com", "password": "whatever-1"}
     )

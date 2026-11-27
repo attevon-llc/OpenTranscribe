@@ -92,8 +92,14 @@ def test_seeded_chat_citations_carry_an_id_the_chat_api_accepts(db_session):
     conn = db_session.connection()
     seed_all(conn, SHAPE, "seq1337", "x-not-a-real-hash")
 
+    # Only the seed's own messages: a shared development database holds citations of other shapes.
     rows = (
-        conn.execute(text("SELECT citations FROM chat_message WHERE citations IS NOT NULL"))
+        conn.execute(
+            text(
+                "SELECT citations FROM chat_message "
+                "WHERE citations IS NOT NULL AND content LIKE 'loadtest message %'"
+            )
+        )
         .scalars()
         .all()
     )

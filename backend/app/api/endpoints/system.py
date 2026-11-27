@@ -278,7 +278,9 @@ def get_system_stats(
 
 
 @router.get("/config/protected-media-auth", response_model=list[dict[str, Any]])
-def get_protected_media_auth(current_user: User = Depends(get_current_active_user)) -> Any:
+def get_protected_media_auth(
+    current_user: User = Depends(get_current_active_user),
+) -> list[dict[str, Any]]:
     """List the protected-media login forms that apply to the caller.
 
     The upload dialog reads this to decide, per pasted URL, whether to ask for a
@@ -293,7 +295,7 @@ def get_protected_media_auth(current_user: User = Depends(get_current_active_use
         # raised inside this block as an internal server error (issue #431).
         raise
     except Exception as e:
-        logger.exception(f"Error getting protected media auth config: {e}")
+        logger.error("Error retrieving protected media configuration: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error retrieving protected media configuration",

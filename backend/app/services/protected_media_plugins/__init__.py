@@ -1,8 +1,7 @@
-"""Protected-media provider plugins, discovered by ``app.services.protected_media_providers``.
+"""Plugins for sites that need a login before their media can be fetched.
 
-Every module placed in this package is imported at startup. A module registers a provider
-in one of two ways: it binds a module-level ``provider`` object, or it defines a
-``get_provider()`` function that builds and returns one. When both are present the
-``provider`` object is used and ``get_provider()`` is never called. A module offering
-neither is ignored.
+``app.services.protected_media_providers`` imports every module in this package at startup.
+A module registers a provider with a module-level ``provider`` object or with a
+``get_provider()`` factory; when it defines both, ``provider`` wins and the factory is never
+called. A module that defines neither is ignored.
 """

@@ -1,10 +1,3 @@
-/**
- * Session cache of the protected-media login forms (`GET /system/config/protected-media-auth`).
- *
- * The upload dialog uses it to decide, for a pasted URL, whether to offer username and
- * password fields for an authenticated media site. The answer is per user, so the cache
- * is dropped on logout and on a user switch.
- */
 import axiosInstance from '$lib/axios';
 import { hostIdentity, sourceOrigin } from '$lib/utils/mediaHost';
 
@@ -15,61 +8,67 @@ export type ProtectedMediaAuthConfig = {
   fields: { name: string; label: string; type: string }[];
 };
 
-let configs: ProtectedMediaAuthConfig[] = [];
-let loaded = false;
-let pending: Promise<void> | null = null;
-// Bumped by every reset, so a response requested before a logout is thrown away.
+// Session cache. `generation` lets a reset invalidate a request that is still in flight.
+let cachedConfigs: ProtectedMediaAuthConfig[] = [];
+let isLoaded = false;
+let pendingLoad: Promise<void> | null = null;
 let generation = 0;
 
 /**
- * Fetch the configs once per session. Concurrent callers share one request, and a failed
- * fetch counts as "no protected sites" for the rest of the session rather than retrying.
+ * Fetch the protected-media auth configuration once per session. Concurrent callers share
+ * one request. A failed fetch is logged and cached as an empty list (no retry until reset).
  */
 export function loadProtectedMediaAuthConfig(): Promise<void> {
-  if (loaded) return Promise.resolve();
-  if (pending) return pending;
+  if (isLoaded) return Promise.resolve();
+  if (pendingLoad) return pendingLoad;
 
-  const requestedIn = generation;
-  const request = axiosInstance
+  const startedAt = generation;
+  const isCurrent = () => startedAt === generation;
+
+  pendingLoad = axiosInstance
     .get('/system/config/protected-media-auth')
-    .then((resp) => {
-      if (requestedIn !== generation) return;
-      configs = resp.data ?? [];
-      loaded = true;
+    .then((response) => {
+      if (isCurrent()) {
+        cachedConfigs = response.data ?? [];
+        isLoaded = true;
+      }
     })
     .catch((error) => {
-      if (requestedIn !== generation) return;
-      console.error('Could not load the protected media login settings:', error);
-      configs = [];
-      loaded = true;
+      if (isCurrent()) {
+        console.error('Failed to load protected media auth config:', error);
+        cachedConfigs = [];
+        isLoaded = true;
+      }
     })
     .finally(() => {
-      if (requestedIn === generation) pending = null;
+      if (isCurrent()) pendingLoad = null;
     });
-  pending = request;
-  return request;
+
+  return pendingLoad;
 }
 
-/** Forget the cached configs (logout or user switch) and discard any fetch still in flight. */
+/**
+ * Drop the cached configuration (it carries per-user stored-credential hosts) so the next
+ * load refetches. Any request already in flight is discarded when it settles.
+ */
 export function resetProtectedMediaAuthConfig(): void {
-  configs = [];
-  loaded = false;
-  pending = null;
+  cachedConfigs = [];
+  isLoaded = false;
+  pendingLoad = null;
   generation += 1;
 }
 
 /**
- * The config whose hosts include the URL's origin, compared with the same rule as the
- * backend: scheme, hostname (case-insensitive) and port (absent = the scheme's default),
- * where a host stored without a scheme means https. Path, query and userinfo are ignored.
- * Null when nothing matches.
+ * Find the auth configuration whose host list contains the URL's origin. Only scheme, host
+ * and port are compared; path, query and userinfo never influence the match.
  */
 export function getAuthConfigForUrl(url: URL): ProtectedMediaAuthConfig | null {
   const identity = hostIdentity(url.host, url.protocol);
   if (identity === null) return null;
-  const wanted = `${url.protocol}//${identity}`;
-  return (
-    configs.find((config) => (config.hosts ?? []).some((host) => sourceOrigin(host) === wanted)) ??
-    null
+
+  const wantedOrigin = `${url.protocol}//${identity}`;
+  const match = cachedConfigs.find((config) =>
+    (config.hosts ?? []).some((entry) => sourceOrigin(entry) === wantedOrigin)
   );
+  return match ?? null;
 }

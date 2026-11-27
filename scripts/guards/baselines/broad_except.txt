@@ -1,4 +1,3 @@
 backend/app/services/diarization/pyannote_provider.py::PyAnnoteCloudDiarizationProvider._safe_response_text#1	1	re-keyed per handler so a fix and a new swallow cannot cancel out
 backend/app/services/diarization/pyannote_provider.py::PyAnnoteCloudDiarizationProvider.validate_connection#1	1	re-keyed per handler so a fix and a new swallow cannot cancel out
 backend/app/services/ingest_artifacts/textrank.py::_stemmer#1	1	re-keyed per handler so a fix and a new swallow cannot cancel out
-backend/app/services/protected_media_plugins/mediacms.py::MediacmsProvider.can_handle#1	1	re-keyed per handler so a fix and a new swallow cannot cancel out

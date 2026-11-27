@@ -290,9 +290,9 @@ def process_media_url(
         video_id, video_title, video_info = _extract_video_info(
             media_service,
             normalized_url,
+            user_id=current_user.id,
             media_username=request_data.media_username,
             media_password=request_data.media_password,
-            user_id=current_user.id,
         )
 
         # Check for duplicate video
@@ -319,13 +319,13 @@ def process_media_url(
             media_file,
             normalized_url,
             current_user.id,
-            media_username=request_data.media_username,
-            media_password=request_data.media_password,
             collection_ids=request_data.collection_ids,
             tag_names=request_data.tag_names,
             video_quality=request_data.video_quality,
             audio_only=request_data.audio_only,
             audio_quality=request_data.audio_quality,
+            media_username=request_data.media_username,
+            media_password=request_data.media_password,
         )
 
         # Send WebSocket notification

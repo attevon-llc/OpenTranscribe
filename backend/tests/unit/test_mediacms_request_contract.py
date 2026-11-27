@@ -163,8 +163,8 @@ def test_the_pins_headers_win_over_the_providers_own(monkeypatch):
     assert info_opts["headers"]["accept"] == "pinned"
 
 
-def test_the_friendly_token_goes_into_the_info_path_unencoded(monkeypatch):
-    """Current behaviour, see defect D-8."""
+def test_the_friendly_token_is_percent_encoded_in_the_info_path(monkeypatch):
+    """Defect D-8, fixed by 1dfb81ea7: a token holding ``/`` cannot add path segments."""
     provider = _provider(monkeypatch, [_PORT_SOURCE])
     wire = _wire(monkeypatch)
     wire.session.post.return_value = _json({"token": "auth-tok"})
@@ -172,7 +172,7 @@ def test_the_friendly_token_goes_into_the_info_path_unencoded(monkeypatch):
 
     provider._login_and_get_info(f"{BASE}/view?m=../../x%2Fy", user_id=3)
 
-    assert wire.pins[1] == f"{BASE}/api/v1/media/../../x/y"
+    assert wire.pins[1] == f"{BASE}/api/v1/media/..%2F..%2Fx%2Fy"
 
 
 @pytest.mark.parametrize(

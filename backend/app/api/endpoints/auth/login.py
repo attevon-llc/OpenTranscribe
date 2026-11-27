@@ -198,37 +198,68 @@ def _refuse_unresolved_attempt(
     )
 
 
-def _count_local_miss_during_outage(
-    db: Session, username: str, client_ip: str, user_agent: str
+def _count_refused_local_password(
+    username: str,
+    lockout_identifier: str,
+    client_ip: str,
+    user_agent: str,
+    auth_settings: DynamicAuthSettings,
+    exempt_from_lockout: bool,
 ) -> None:
     """Count a refused local password toward its account's lockout during a directory outage.
 
     The response is a 503 either way (see ``authenticators._directory_outage``), so the
     count is the only place the guess shows: without it an outage is a free guessing
     window against every local account. An account already locked answers the same 503.
-    The lockout exemption of a break-glass super admin applies as on any other failure.
+    The caller passes the bucket and exemption from the attempt's one account lookup, so
+    this never queries for the account itself.
 
     A failure here is logged and swallowed: the caller answers 503 whatever happens, and
     a store that cannot answer cannot sign anyone in either.
     """
     try:
-        auth_settings = get_auth_settings(db)
-        try:
-            account = _resolve_lockout_account(db, username, "")
-        except AccountLookupError:
-            account = None
         _handle_lockout_check(
             username,
-            canonical_identifier(username, str(account.email) if account is not None else None),
+            lockout_identifier,
             False,
             client_ip,
             user_agent,
             auth_settings,
-            exempt_from_lockout=_is_exempt_from_lockout(account),
+            exempt_from_lockout=exempt_from_lockout,
             auth_method=AUTH_TYPE_LOCAL,
         )
     except Exception:
         logger.warning("Could not count a refused local password during an outage", exc_info=True)
+
+
+def _answer_outage(
+    outage: DirectoryUnavailableError,
+    username: str,
+    lockout_identifier: str,
+    client_ip: str,
+    user_agent: str,
+    auth_settings: DynamicAuthSettings,
+    exempt_from_lockout: bool,
+) -> NoReturn:
+    """Answer a login the directory could not settle: the outage's one 503.
+
+    An outage itself is never counted toward lockout (the user retries through it); only
+    a local password that was checked and refused is. The answer is the same whether it
+    was counted, the account is locked, or the name is unknown.
+
+    Raises:
+        DirectoryUnavailableError: always, the outage as the directory layer raised it.
+    """
+    if outage.local_password_refused:
+        _count_refused_local_password(
+            username,
+            lockout_identifier,
+            client_ip,
+            user_agent,
+            auth_settings,
+            exempt_from_lockout,
+        )
+    raise outage
 
 
 def _is_exempt_from_lockout(user: User | None) -> bool:
@@ -488,15 +519,31 @@ def login_for_access_token(
     """
     username = form_data.username
     logger.info(f"Login attempt for user: {username}")
+    outage: DirectoryUnavailableError | None = None
 
     try:
         # Perform authentication (handles testing vs production)
-        auth_success, user_uuid_str, user_data, actual_auth_method = _perform_authentication(
-            db, username, form_data.password
-        )
+        try:
+            auth_success, user_uuid_str, user_data, actual_auth_method = _perform_authentication(
+                db, username, form_data.password
+            )
+        except DirectoryUnavailableError as unavailable:
+            # The directory could not answer, so nothing is known about the credentials.
+            # The attempt still runs the one account lookup below, so an outage costs the
+            # same for a known and an unknown name; it ends in this same 503 either way.
+            outage = unavailable
+            auth_success, user_uuid_str, user_data, actual_auth_method = False, "", {}, ""
 
         # Get client info for audit logging
         client_ip, user_agent = _get_client_info(request)
+        if outage is not None:
+            audit_logger.log_login_failure(
+                username=username,
+                source_ip=client_ip,
+                user_agent=user_agent,
+                error_code="DIRECTORY_UNAVAILABLE",
+                auth_method=AUTH_TYPE_LDAP,
+            )
 
         # ONE resolution of the auth config for the whole request. Every policy value
         # this endpoint reports (lockout threshold/duration, password max age, session
@@ -513,9 +560,11 @@ def login_for_access_token(
         try:
             account = _resolve_lockout_account(db, username, user_uuid_str)
         except AccountLookupError:
-            _refuse_unresolved_attempt(
-                username, auth_success, client_ip, user_agent, auth_settings, actual_auth_method
-            )
+            if outage is None:
+                _refuse_unresolved_attempt(
+                    username, auth_success, client_ip, user_agent, auth_settings, actual_auth_method
+                )
+            account = None
         exempt_from_lockout = _is_exempt_from_lockout(account)
 
         # Canonical bucket: every alias of one account (email, ldap_uid, case
@@ -525,6 +574,17 @@ def login_for_access_token(
         lockout_identifier = canonical_identifier(
             username, str(account.email) if account is not None else None
         )
+
+        if outage is not None:
+            _answer_outage(
+                outage,
+                username,
+                lockout_identifier,
+                client_ip,
+                user_agent,
+                auth_settings,
+                exempt_from_lockout,
+            )
 
         # Handle lockout check and recording
         is_locked, _ = _handle_lockout_check(
@@ -612,25 +672,13 @@ def login_for_access_token(
             auth_method=actual_auth_method,
         )
 
-    except DirectoryUnavailableError as outage:
-        # The directory could not answer, so nothing is known about the credentials: no
-        # lockout attempt is recorded (the user retries through the outage), only the audit.
-        # The exception is a local password that was checked and refused: that guess is
-        # counted, and the answer stays this same 503 whether or not it was.
-        client_ip, user_agent = _get_client_info(request)
-        audit_logger.log_login_failure(
-            username=username,
-            source_ip=client_ip,
-            user_agent=user_agent,
-            error_code="DIRECTORY_UNAVAILABLE",
-            auth_method=AUTH_TYPE_LDAP,
-        )
-        if outage.local_password_refused:
-            _count_local_miss_during_outage(db, username, client_ip, user_agent)
-        raise
     except (HTTPException, DomainError):
         raise
     except Exception as e:
+        if outage is not None:
+            # Whatever failed while settling an outage, the answer stays the outage's 503.
+            logger.warning("Login for %s: outage handling failed", username, exc_info=True)
+            raise outage from e
         # The database could not answer, so nothing about the credentials is known: 503
         # with Retry-After, never 401 (a 401 sent the SPA into a sign-in retry storm under
         # load, #1337 M2) and never 500. No lockout attempt was recorded for it.

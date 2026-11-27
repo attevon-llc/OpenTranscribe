@@ -105,16 +105,24 @@ def shape_clause() -> ColumnElement[bool]:
 
 def evidence_clause() -> ColumnElement[bool]:
     """The v449 evidence: the profile existed before the speaker and another voice was linked to
-    it first. NULL timestamps prove nothing and fail it."""
+    it first. NULL timestamps prove nothing and fail it.
+
+    The inner EXISTS names ``Speaker`` two levels down, and auto-correlation only reaches the
+    immediately enclosing SELECT, so without the explicit ``correlate`` it rendered
+    ``FROM speaker AS speaker_1, speaker``: a cross join that read "any newer speaker anywhere"
+    as evidence, so a stamp whose earlier voice was gone still held on any real database.
+    """
     other = aliased(Speaker)
     return exists().where(
         SpeakerProfile.id == Speaker.profile_id,
         Speaker.created_at > SpeakerProfile.created_at,
-        exists().where(
+        exists()
+        .where(
             other.profile_id == SpeakerProfile.id,
             other.id != Speaker.id,
             other.created_at < Speaker.created_at,
-        ),
+        )
+        .correlate(Speaker, SpeakerProfile),
     )
 
 

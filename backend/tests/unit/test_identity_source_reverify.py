@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
@@ -19,13 +20,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy import text
+from sqlalchemy.dialects import postgresql
 
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.speaker_identity_event import SpeakerIdentityEvent
+from app.models.user import User
 from app.services.privacy import identity_reverify
 from app.services.privacy.identity_reverify import ReverifyScope
 from app.services.privacy.identity_reverify import reverify_identity_sources
@@ -162,6 +166,21 @@ def _remove_other_voices(db, speaker: Speaker) -> None:
         .all()
     )
     assert left == [speaker.id], f"profile {speaker.profile_id} still has voices {left}"
+    # Every real database also holds speakers newer than this one. A cross join in the evidence
+    # predicate read any of them as evidence, which a database of only these rows never showed.
+    owner = db.get(User, speaker.user_id)
+    make_speaker(db, owner, make_file(db, owner), created_at=_T0 + timedelta(days=30))
+
+
+def test_the_evidence_predicate_correlates_every_level_to_the_outer_speaker():
+    """The innermost EXISTS must read the OUTER speaker, not a second, uncorrelated ``speaker``."""
+    sql = str(
+        select(Speaker.id)
+        .where(identity_reverify.evidence_clause())
+        .compile(dialect=postgresql.dialect())
+    )
+    froms = re.findall(r"FROM ([^\n]*?)\s*(?:\n|WHERE)", sql)
+    assert froms == ["speaker", "speaker_profile", "speaker AS speaker_1"], sql
 
 
 def _mine(normal_user) -> ReverifyScope:

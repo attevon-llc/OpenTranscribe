@@ -50,7 +50,7 @@ types-PyYAML==6.0.12.20261113
 # Packages backend code imports directly that nothing else here pins exactly (they would
 # otherwise only arrive as transitive dependencies). They ship py.typed, so the mypy hook
 # installs the same versions; the parity test above compares those pins with this file.
-packaging==26.3
+packaging==26.4
 pillow==13.0.0
 playwright==1.65.2
 

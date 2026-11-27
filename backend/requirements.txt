@@ -407,6 +407,7 @@ msal==1.39.0
 cuda-pathfinder==1.8.4     # via cuda-bindings
 botocore==1.44.6          # via boto3 — drifted 1.43.74 (venv) vs 1.43.75 (image), 2026-08-20
 annotated-doc==0.0.6       # via fastapi — drifted 0.0.5 (venv) vs 0.0.6 (image), 2026-11-12
+packaging==26.4            # via many; the dev pin and the mypy hook mirror it, so prod pins the same release (2026-11-27)
 markdown-it-py==4.3.0      # via rich — drifted 4.2.0 (venv) vs 4.3.0 (image), 2026-11-12
 pyannote-database==6.2.0   # via pyannote.audio — drifted 6.1.1 (venv) vs 6.2.0 (image), 2026-11-12
 threadpoolctl==3.8.0       # via scikit-learn — drifted 3.7.0 (venv) vs 3.8.0 (image), 2026-11-12

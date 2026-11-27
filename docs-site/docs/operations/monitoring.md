@@ -235,7 +235,7 @@ type. Starting a step again supersedes the file's older active row of that step.
 ### Governance audit outbox
 
 Every audit event reaches OpenSearch through the `audit_outbox` table, so a slow or unavailable
-OpenSearch never slows a request and never loses an event.
+OpenSearch never slows a request, and an event is not lost because OpenSearch is slow or down.
 
 - **Governance events** (a comment added to a held file, placing or releasing a legal hold, a
   collection's visibility or membership changing) and the password sign-in's `auth.login.success`

@@ -714,7 +714,7 @@ MIN_LEGAL_ACCEPTANCE_RETENTION_DAYS = 365
 # accepted). Enforced at startup in config and again inside the audit_prune() SQL function.
 AUDIT_RETENTION_FLOOR_DAYS = 365
 
-# Governance audit outbox (v459, services/audit_outbox.py, issue #1329). A relay pass claims at
+# Audit outbox (v459, services/audit_outbox.py, issue #1329). A relay pass claims at
 # most BATCH rows; a claim is a lease that lapses after LEASE seconds (a relay that died mid-pass
 # releases its rows that way). A failed delivery is retried after BASE * 2^(attempts - 1)
 # seconds, capped at MAX. A pending row older than STUCK_AFTER (or a rejected one) is "stuck":

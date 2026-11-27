@@ -1,17 +1,21 @@
-"""Transactional outbox for governance audit events (v459, issue #1329).
+"""Transactional outbox for audit events (v459, issue #1329; every event since v472).
 
 The pattern is the Transactional Outbox (microservices.io, "Pattern: Transactional outbox"): the
 event is written as a row of ``audit_outbox`` in the SAME database transaction as the change it
 describes, so the change and its record commit or roll back together, and a relay later copies
-the row to the audit sink (``AuditLogger.deliver``: OpenSearch plus the audit log line).
+the row to the audit sink (``AuditLogger.deliver_many``: OpenSearch plus the audit log line).
+These are the governance events and sign-ins staged here. Every other event ``audit_logger.log``
+writes is committed to the same table in a short transaction of its own
+(``services/audit_spool``), and the same relay delivers it.
 
 * :func:`stage` adds the row to the caller's session. Call it BEFORE the commit. It raises like
   any other write in the transaction: an event that cannot be recorded fails the change with it.
-* :func:`deliver_staged` runs right after the commit and tries to deliver what that session
-  staged, so the event is normally in the audit viewer as soon as before. A sink outage or a
-  database error there is logged, not raised: the rows stay pending for the relay.
-* :func:`relay` (the ``audit.outbox_relay`` beat task, every minute) delivers every due pending
-  row, retrying with exponential backoff. Rows are claimed with ``FOR UPDATE SKIP LOCKED`` (the
+* :func:`deliver_staged` runs right after the commit and hands what that session staged to
+  delivery: it wakes the API's drainer (``after_commit_wake``), or relays inline where there is
+  none, so the event is in the audit viewer a moment later. A sink outage or a database error
+  there is logged, not raised: the rows stay pending for the relay.
+* :func:`relay` (the drainer, and the ``audit.outbox_relay`` beat task every minute) delivers
+  every due pending row in one bulk request, retrying with exponential backoff. Rows are claimed with ``FOR UPDATE SKIP LOCKED`` (the
   PostgreSQL ``SELECT`` docs: "skipping locked rows provides an inconsistent view of the data, so
   this is not suitable for general purpose work, but can be used to avoid lock contention with
   multiple consumers accessing a queue-like table"); the claim pushes ``next_attempt_at`` forward

@@ -424,7 +424,7 @@ def _register() -> None:
     # is correct on the API process.
     audit_outbox_stuck_events = Gauge(
         "audit_outbox_stuck_events",
-        "Governance audit events committed to audit_outbox that the audit sink has not received "
+        "Audit events committed to audit_outbox that the audit sink has not received "
         "within 15 minutes, or that it rejected. Should be zero; alert if it stays above zero.",
         multiprocess_mode="mostrecent",
     )

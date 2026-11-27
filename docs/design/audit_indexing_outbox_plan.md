@@ -163,3 +163,9 @@ call `audit_outbox.relay()` or poll).
   engine with `close=False` and builds its own.
 * The slow-OpenSearch live case of section 6 was dropped: the request never talks to OpenSearch
   now, so the unit test that `log()` indexes nothing when the spool takes the event is the proof.
+* Class B ordering, recorded from review: an outcome row commits on its own connection, so a
+  `SUCCESS` event an emit site logs before its own `db.commit()` stays recorded if that commit
+  fails. Right for refusals and failed sign-ins; follow-up: find `log(..., SUCCESS)` calls made
+  before the commit and move them after it or to `stage()`.
+* Processes that never call `install()` (CLI scripts, migrations, beat, Celery workers) index
+  synchronously with the fallback file behind them, as before 0.7.0.

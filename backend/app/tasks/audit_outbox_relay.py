@@ -1,8 +1,8 @@
-"""Relay the governance audit outbox to the audit sink (v459, issue #1329).
+"""Relay the audit outbox to the audit sink (v459, issue #1329; every event since v472).
 
 Beat runs it every minute (``audit-outbox-relay``). Each run delivers due pending rows in passes
-of ``AUDIT_OUTBOX_BATCH_SIZE`` until none is left or the sink fails (the failing row backs off;
-see ``services/audit_outbox.relay``), deletes ``sent`` rows past their retention, and reports the
+of ``AUDIT_OUTBOX_BATCH_SIZE`` until none is left or a pass retries a row (rows back off; see
+``services/audit_outbox.relay``), deletes ``sent`` rows past their retention, and reports the
 stuck count: at ERROR when it is above zero, so an operator watching logs sees what the
 ``audit_outbox_stuck_events`` gauge shows.
 """
@@ -29,7 +29,7 @@ TASK_NAME = "audit.outbox_relay"
 
 @celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.OPERATIONAL)
 def audit_outbox_relay(self: Any) -> dict:
-    """Deliver pending governance audit events, prune sent ones, report stuck ones."""
+    """Deliver pending audit events, prune sent ones, report stuck ones."""
     from app.db.session_utils import session_scope
     from app.services import audit_outbox
 

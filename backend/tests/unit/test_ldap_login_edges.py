@@ -22,9 +22,9 @@ from ldap3.core.exceptions import LDAPSocketReceiveError
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _get_user_groups
 from app.auth.ldap_probe import DIRECTORY_PRESENT
-from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import probe_ldap_user
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
 from tests.fixtures.ldap_directory_fake import SERVICE_CREDENTIAL
@@ -104,24 +104,26 @@ class TestServerObject:
 
 
 class TestUnexpectedFailures:
-    def test_a_socket_failure_during_login_is_a_refusal(self, monkeypatch, caplog):
+    def test_a_socket_failure_during_login_is_unavailable_not_a_refusal(self, monkeypatch, caplog):
         d = _directory(monkeypatch)
         d.server_error = LDAPSocketOpenError("socket library exploded")
         _use(monkeypatch, _cfg())
 
-        with caplog.at_level(logging.ERROR):
-            assert ldap_authenticate("alice", ALICE_PW) is None
+        with caplog.at_level(logging.ERROR), pytest.raises(LdapDirectoryUnavailableError):
+            ldap_authenticate("alice", ALICE_PW)
 
         assert "LDAPSocketOpenError" in caplog.text
         assert d.binds() == []
 
-    def test_an_ldap_exception_during_the_search_is_a_refusal(self, monkeypatch, caplog):
+    def test_an_ldap_exception_during_the_search_is_unavailable_not_a_refusal(
+        self, monkeypatch, caplog
+    ):
         d = _directory(monkeypatch)
         d.searches[(SEARCH_BASE, "(uid=alice)")] = LDAPException("operations error")
         _use(monkeypatch, _cfg())
 
-        with caplog.at_level(logging.ERROR):
-            assert ldap_authenticate("alice", ALICE_PW) is None
+        with caplog.at_level(logging.ERROR), pytest.raises(LdapDirectoryUnavailableError):
+            ldap_authenticate("alice", ALICE_PW)
 
         assert "LDAPException" in caplog.text
         assert d.binds() == [(SERVICE_DN, SERVICE_CREDENTIAL)]
@@ -234,13 +236,13 @@ class TestGroupAttributeShapes:
 
 
 class TestReadTimeouts:
-    def test_a_search_timeout_at_login_is_a_logged_refusal(self, monkeypatch, caplog):
+    def test_a_search_timeout_at_login_is_unavailable_and_logged(self, monkeypatch, caplog):
         d = _directory(monkeypatch)
         d.searches[(SEARCH_BASE, "(uid=alice)")] = LDAPSocketReceiveError("timed out")
         _use(monkeypatch, _cfg())
 
-        with caplog.at_level(logging.ERROR):
-            assert ldap_authenticate("alice", ALICE_PW) is None
+        with caplog.at_level(logging.ERROR), pytest.raises(LdapDirectoryUnavailableError):
+            ldap_authenticate("alice", ALICE_PW)
 
         errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
         assert any("LDAPSocketReceiveError" in m for m in errors)
@@ -256,7 +258,7 @@ class TestReadTimeouts:
         assert str(raised.value) == "LDAP search failed (LDAPSocketReceiveError)"
 
     @pytest.mark.parametrize("stalls_in", ["open", "start_tls"])
-    def test_a_starttls_handshake_timeout_is_refused_and_never_binds(
+    def test_a_starttls_handshake_timeout_is_unavailable_and_never_binds(
         self, monkeypatch, caplog, stalls_in
     ):
         made: list[_StallingConnection] = []
@@ -270,7 +272,8 @@ class TestReadTimeouts:
         cfg = _cfg(use_ssl=False, use_tls=True, timeout=4)
 
         with caplog.at_level(logging.ERROR, logger="app.auth.ldap_directory"):
-            assert ldap_directory._connect_and_bind(cfg, _PLAINTEXT_SERVER, "cn=a", "pw") is None
+            with pytest.raises(LdapDirectoryUnavailableError):
+                ldap_directory._connect_and_bind(cfg, _PLAINTEXT_SERVER, "cn=a", "pw")
 
         assert "did not answer within 4 s" in caplog.text
         (conn,) = made
@@ -331,29 +334,33 @@ def _fail_unexpectedly(d: FakeDirectory) -> None:
     d.server_error = LDAPSocketOpenError("boom")
 
 
-#: scenario -> (directory change, config overrides, whether the login succeeds)
-LOG_SCENARIOS: dict[str, tuple[Any, dict[str, Any], bool]] = {
-    "success": (_no_change, {}, True),
-    "service bind refused": (_refuse_service, {}, False),
-    "wrong user password": (_refuse_user, {}, False),
-    "starttls refused": (_refuse_starttls, {"use_ssl": False, "use_tls": True}, False),
-    "search error": (_fail_search, {}, False),
-    "unexpected error": (_fail_unexpectedly, {}, False),
-    "not entitled": (_no_change, {"user_groups": "CN=Ops,DC=test"}, False),
+#: scenario -> (directory change, config overrides, "login" | "refused" | "unavailable")
+LOG_SCENARIOS: dict[str, tuple[Any, dict[str, Any], str]] = {
+    "success": (_no_change, {}, "login"),
+    "service bind refused": (_refuse_service, {}, "unavailable"),
+    "wrong user password": (_refuse_user, {}, "refused"),
+    "starttls refused": (_refuse_starttls, {"use_ssl": False, "use_tls": True}, "unavailable"),
+    "search error": (_fail_search, {}, "unavailable"),
+    "unexpected error": (_fail_unexpectedly, {}, "unavailable"),
+    "not entitled": (_no_change, {"user_groups": "CN=Ops,DC=test"}, "refused"),
 }
 
 
 @pytest.mark.parametrize("scenario", sorted(LOG_SCENARIOS))
 def test_no_credential_reaches_a_log_record(monkeypatch, caplog, scenario):
     """Neither the service password nor the user's password may appear in any record."""
-    change, overrides, succeeds = LOG_SCENARIOS[scenario]
+    change, overrides, expected = LOG_SCENARIOS[scenario]
     change(_directory(monkeypatch))
     _use(monkeypatch, _cfg(**overrides))
 
     with caplog.at_level(logging.DEBUG):
-        result = ldap_authenticate("alice", ALICE_PW)
+        try:
+            result = ldap_authenticate("alice", ALICE_PW)
+            outcome = "login" if result is not None else "refused"
+        except LdapDirectoryUnavailableError:
+            outcome = "unavailable"
 
-    assert (result is not None) is succeeds
+    assert outcome == expected
     text = "\n".join(r.getMessage() for r in caplog.records)
     assert caplog.records, "nothing was logged, so this proves nothing"
     assert SERVICE_CREDENTIAL not in text

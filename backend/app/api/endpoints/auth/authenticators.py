@@ -11,14 +11,19 @@ from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
+from app.api.overload_response import retry_after_headers
 from app.auth.direct_auth import direct_authenticate_user
 from app.auth.email_verification import assert_email_verified_for_local_login
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_auth import sync_ldap_user_to_db
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_settings import get_auth_settings
+from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import AUTH_TYPE_PKI
+from app.core.exceptions import DirectoryUnavailableError
 from app.core.exceptions import DomainError
 from app.core.security import authenticate_user
 from app.db.session_utils import end_read_transaction
@@ -79,6 +84,10 @@ def _authenticate_ldap_user(db: Session, username: str, password: str) -> tuple[
     Raises:
         HTTPException: 401 when LDAP is disabled or the directory refuses the login,
             400 when the matching account is inactive.
+        DirectoryUnavailableError: 503 with ``Retry-After`` when the directory cannot answer
+            (unreachable, a server error, unusable directory settings). That is not a
+            credential outcome, so it is never the uniform 401 and is not counted as a
+            failed attempt.
     """
     # Resolved here, not at import, so the stored setting is read on every login.
     from app.core.auth_settings import get_auth_settings
@@ -91,7 +100,13 @@ def _authenticate_ldap_user(db: Session, username: str, password: str) -> tuple[
             headers=bearer,
         )
 
-    ldap_user = ldap_authenticate(username, password, db=db)
+    try:
+        ldap_user = ldap_authenticate(username, password, db=db)
+    except LdapDirectoryUnavailableError as exc:
+        logger.error("Directory login for %s unavailable: %s", username, exc)
+        raise DirectoryUnavailableError(
+            SIGN_IN_UNAVAILABLE_DETAIL, headers=retry_after_headers()
+        ) from exc
     if not ldap_user:
         logger.warning("Directory login refused for %s", username)
         raise HTTPException(
@@ -274,6 +289,9 @@ def _authenticate_production_user(
 
     Raises:
         HTTPException: the uniform 401 when every applicable source refuses.
+        DirectoryUnavailableError: the directory could not answer and no local password
+            settled the login. A purely local account never sees it: its password was
+            checked and refused, and the directory was only a second chance.
     """
     account = get_user_by_email_or_ldap_uid(db, username)
     local_first = (
@@ -282,29 +300,41 @@ def _authenticate_production_user(
         and _local_auth_permitted(db, account)
     )
 
-    if local_first:
+    if account is not None and local_first:
         local_result = _authenticate_local_user(db, username, password)
         if local_result:
-            return local_result[0], local_result[1], "local"
+            return local_result[0], local_result[1], AUTH_TYPE_LOCAL
         logger.info("Local password check missed for %s; trying the directory", username)
-        user_uuid, user_data = _authenticate_ldap_user(db, username, password)
-        return user_uuid, user_data, "ldap"
+        try:
+            user_uuid, user_data = _authenticate_ldap_user(db, username, password)
+        except DirectoryUnavailableError:
+            if account.auth_type == AUTH_TYPE_LOCAL:
+                raise _credentials_refused() from None
+            raise
+        return user_uuid, user_data, AUTH_TYPE_LDAP
 
     try:
         user_uuid, user_data = _authenticate_ldap_user(db, username, password)
-        return user_uuid, user_data, "ldap"
-    except (HTTPException, DomainError):
+        return user_uuid, user_data, AUTH_TYPE_LDAP
+    except (HTTPException, DomainError) as refusal:
         if account is None:
             raise
         logger.info("Directory refused %s; trying the stored account's local password", username)
         fallback = _authenticate_local_user(db, str(account.email), password)
         if not fallback:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect username or password",
-                headers={"WWW-Authenticate": "Bearer"},
-            ) from None
-        return fallback[0], fallback[1], "local"
+            if isinstance(refusal, DirectoryUnavailableError):
+                raise
+            raise _credentials_refused() from None
+        return fallback[0], fallback[1], AUTH_TYPE_LOCAL
+
+
+def _credentials_refused() -> HTTPException:
+    """The uniform 401 every credential refusal answers with."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Incorrect username or password",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 def _get_user_role(db: Session, user_uuid_str: str, user_data: dict | None = None) -> str:

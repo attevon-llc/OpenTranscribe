@@ -1,9 +1,9 @@
-"""``POST /api/auth/token`` with a broken directory setup fails closed as the uniform 401.
+"""``POST /api/auth/token`` with a broken or unreachable directory fails closed as a 503.
 
 A search filter that names an unknown placeholder, or an unexpected error while talking to the
-directory, used to escape ``ldap_authenticate`` and reach the client as a 500. It is now a
-logged refusal: the same 401 and ``WWW-Authenticate`` header as a wrong password, counted as a
-failed attempt, with no word of the cause in the body.
+directory, is a failure to ask, not a wrong password (OWASP Authentication Cheat Sheet,
+RFC 9110 section 15.6.4): the answer is 503 with ``Retry-After`` and the generic sign-in
+detail, with no word of the cause in the body, and the attempt is not counted toward lockout.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 
 from app.api.endpoints.auth import login as login_module
+from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
+from app.api.overload_response import retry_after_headers
 from app.auth.ldap_auth import LdapConfig
 from app.core import auth_settings as auth_settings_module
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
@@ -24,7 +26,7 @@ from tests.fixtures.ldap_directory_fake import install
 
 pytestmark = pytest.mark.unit
 
-REFUSAL = {"detail": "Incorrect username or password"}
+UNAVAILABLE = {"detail": SIGN_IN_UNAVAILABLE_DETAIL}
 
 
 def _broken_cfg(**overrides: Any) -> LdapConfig:
@@ -73,22 +75,20 @@ def _post(client, username: str):
     )
 
 
-def test_a_misconfigured_search_filter_is_the_uniform_401(client, monkeypatch, ldap_login):
+def test_a_misconfigured_search_filter_is_a_503_and_is_not_counted(client, monkeypatch, ldap_login):
     _directory, attempts = ldap_login
     monkeypatch.setattr(LdapConfig, "from_db", classmethod(lambda cls, db: _broken_cfg()))
 
     response = _post(client, f"nobody_{uuid_pkg.uuid4().hex[:8]}")
 
-    assert response.status_code == 401
-    assert response.json() == REFUSAL
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert attempts and all(success is False for _identifier, success in attempts)
+    assert response.status_code == 503
+    assert response.json() == UNAVAILABLE
+    assert response.headers["retry-after"] == retry_after_headers()["Retry-After"]
+    assert attempts == []
 
 
-def test_an_unexpected_directory_error_is_the_uniform_401_without_the_cause(
-    client, monkeypatch, ldap_login
-):
-    directory, _attempts = ldap_login
+def test_an_unexpected_directory_error_is_a_503_without_the_cause(client, monkeypatch, ldap_login):
+    directory, attempts = ldap_login
     name = f"nobody_{uuid_pkg.uuid4().hex[:8]}"
     directory.searches[(SEARCH_BASE, f"(uid={name})")] = RuntimeError("secret internal detail")
     monkeypatch.setattr(
@@ -99,6 +99,7 @@ def test_an_unexpected_directory_error_is_the_uniform_401_without_the_cause(
 
     response = _post(client, name)
 
-    assert response.status_code == 401
-    assert response.json() == REFUSAL
+    assert response.status_code == 503
+    assert response.json() == UNAVAILABLE
     assert "secret internal detail" not in response.text
+    assert attempts == []

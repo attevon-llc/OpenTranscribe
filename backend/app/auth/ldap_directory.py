@@ -57,6 +57,15 @@ def _escape_ldap_filter(value: str) -> str:
     return str(escape_filter_chars(value))
 
 
+class LdapDirectoryUnavailableError(Exception):
+    """The directory could not be asked, or answered with a server error.
+
+    Says nothing about the account or its password, so a login must not count it as a failed
+    attempt and a directory sweep must not read it as "gone" or "not entitled". The message is
+    opaque; the full cause goes to the server log where it is raised.
+    """
+
+
 # --- TLS -------------------------------------------------------------------------------------
 
 
@@ -160,10 +169,13 @@ def _connect_and_bind(
     """Open a connection to ``server`` and bind as ``user``.
 
     Returns the bound connection (the caller closes it), or ``None`` when the bind was
-    refused: no TLS transport, StartTLS refused, the server did not answer within the
-    timeout, or bad credentials. Empty ``user``/``password`` make an anonymous bind. Any
-    other failure (for example the socket cannot be opened) propagates, after the
-    connection is closed.
+    refused: no TLS transport, StartTLS refused, or bad credentials. Empty
+    ``user``/``password`` make an anonymous bind.
+
+    Raises:
+        LdapDirectoryUnavailableError: the server did not answer within the timeout.
+        LDAPException: any other failure (for example the socket cannot be opened),
+            after the connection is closed.
     """
     problem = transport_problem(cfg, server)
     if problem is not None:
@@ -196,8 +208,9 @@ def _connect_and_bind(
                 )
                 return None
         bound = bool(conn.bind())
-    except LDAPSocketReceiveError:
+    except LDAPSocketReceiveError as exc:
         logger.error("The LDAP server did not answer within %s s; bind refused", cfg.timeout)
+        raise LdapDirectoryUnavailableError("LDAP server did not answer in time") from exc
     except LDAPBindError:
         pass
     finally:

@@ -21,6 +21,7 @@ from ldap3.core.exceptions import LDAPException
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import _directory_username
 from app.auth.ldap_auth import _is_ldap_admin
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _bind_service_account
 from app.auth.ldap_directory import _check_group_access
 from app.auth.ldap_directory import _close_connection
@@ -37,10 +38,6 @@ DIRECTORY_NOT_ENTITLED = "not_entitled"
 
 #: ACCOUNTDISABLE in Active Directory's ``userAccountControl`` bit field.
 AD_UF_ACCOUNT_DISABLE = 0x0002
-
-
-class LdapDirectoryUnavailableError(Exception):
-    """The directory could not be asked; this says nothing about the account."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +66,8 @@ def ldap_directory_session(cfg: LdapConfig) -> Iterator[Any]:
     try:
         server = _get_ldap_server(cfg)
         conn = _bind_service_account(cfg, server)
+    except LdapDirectoryUnavailableError:
+        raise
     except LDAPException as exc:
         raise _unavailable("bind failed", exc) from exc
     except Exception as exc:

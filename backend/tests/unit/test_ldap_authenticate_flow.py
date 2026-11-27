@@ -20,6 +20,7 @@ from ldap3.core.exceptions import LDAPBindError
 
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
 from tests.fixtures.ldap_directory_fake import SERVICE_CREDENTIAL
 from tests.fixtures.ldap_directory_fake import SERVICE_DN
@@ -105,11 +106,13 @@ def test_ldap_disabled_contacts_nothing(directory, monkeypatch):
     assert directory.calls == []
 
 
-def test_a_failed_service_bind_stops_the_login_cleanly(directory, monkeypatch, caplog):
+def test_a_failed_service_bind_is_unavailable_and_stops_the_login_cleanly(
+    directory, monkeypatch, caplog
+):
     _use(monkeypatch, _cfg(bind_password="wrong"))
 
-    with caplog.at_level(logging.ERROR):
-        assert ldap_authenticate("alice", ALICE_PW) is None
+    with caplog.at_level(logging.ERROR), pytest.raises(LdapDirectoryUnavailableError):
+        ldap_authenticate("alice", ALICE_PW)
 
     assert directory.searches_made() == []
     assert "Unexpected error" not in caplog.text
@@ -170,5 +173,6 @@ def test_starttls_refused_means_no_bind_at_all(directory, monkeypatch):
     directory.start_tls_result = False
     _use(monkeypatch, _cfg(use_ssl=False, use_tls=True))
 
-    assert ldap_authenticate("alice", ALICE_PW) is None
+    with pytest.raises(LdapDirectoryUnavailableError):
+        ldap_authenticate("alice", ALICE_PW)
     assert directory.binds() == []

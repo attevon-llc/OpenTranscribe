@@ -21,6 +21,7 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.endpoints.auth.login_completion import _apply_password_expiry
 from app.api.endpoints.auth.login_completion import _check_mfa_requirement
 from app.api.endpoints.auth.login_completion import _generate_login_tokens
+from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
 from app.api.overload_response import retry_after_headers
 from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import get_login_ip_rate_limit
@@ -37,12 +38,14 @@ from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
 from app.core.auth_settings import DynamicAuthSettings
 from app.core.auth_settings import get_auth_settings
+from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import settings
 from app.core.constants import SESSION_CAP_EVICTION_BATCH_LIMIT
 from app.core.db_overload import database_unreachable
 from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode
+from app.core.exceptions import DirectoryUnavailableError
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
@@ -60,8 +63,6 @@ logger = logging.getLogger(__name__)
 class AccountLookupError(Exception):
     """The login attempt's account lookup raised, so its lockout bucket is unknown."""
 
-
-SIGN_IN_UNAVAILABLE_DETAIL = "Sign-in is temporarily unavailable. Please try again shortly."
 
 #: The values ``schemas/auth_config.py`` admits for ``concurrent_session_policy``.
 CONCURRENT_SESSION_POLICIES = frozenset({"reject", "terminate_oldest"})
@@ -578,6 +579,18 @@ def login_for_access_token(
             auth_method=actual_auth_method,
         )
 
+    except DirectoryUnavailableError:
+        # The directory could not answer, so nothing is known about the credentials: no
+        # lockout attempt is recorded (the user retries through the outage), only the audit.
+        client_ip, user_agent = _get_client_info(request)
+        audit_logger.log_login_failure(
+            username=username,
+            source_ip=client_ip,
+            user_agent=user_agent,
+            error_code="DIRECTORY_UNAVAILABLE",
+            auth_method=AUTH_TYPE_LDAP,
+        )
+        raise
     except (HTTPException, DomainError):
         raise
     except Exception as e:

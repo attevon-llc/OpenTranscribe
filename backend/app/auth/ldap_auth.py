@@ -5,10 +5,12 @@ read-only probes the directory-sync sweep uses live in ``ldap_probe``. This modu
 a login *means*: which settings apply, the order of the checks, who counts as an
 administrator, and how a verified directory identity becomes a ``User`` row.
 
-``ldap_authenticate`` fails closed: any failure while talking to the directory, expected
-(``LDAPException``) or not, is logged server-side and refused as a plain "no", never raised
-to the caller. Reading the settings happens before that guard, so a database overload still
-propagates and the login layer answers it 503.
+``ldap_authenticate`` fails closed and tells the two kinds of refusal apart. A credential or
+account outcome (no such user, no required group, a wrong password) returns ``None``. A
+failure to ask the directory (unreachable, a server error, unusable settings, any unexpected
+error) is logged server-side and raised as ``LdapDirectoryUnavailableError``, so the login
+layer can answer 503 without counting a failed attempt. Reading the settings happens before
+that guard, so a database overload still propagates and the login layer answers it 503.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.auth import account_linking
 from app.auth.approval import initial_approval_status
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _bind_service_account
 from app.auth.ldap_directory import _check_group_access
 from app.auth.ldap_directory import _close_connection
@@ -268,11 +271,19 @@ def ldap_authenticate(
         db: Session for the stored settings; ``None`` uses the environment.
 
     Returns:
-        The asserted identity, or ``None`` for any refusal or directory failure.
+        The asserted identity, or ``None`` when the credentials or the account are refused:
+        LDAP disabled, empty input, no unique match, an invalid directory email, a missing
+        required group, a refused user bind.
 
     Raises:
-        Exception: only what reading the settings raises (a database overload propagates so
-            the login answers 503). Directory work never raises.
+        LdapDirectoryUnavailableError: the directory could not give an answer (unreachable,
+            timed out, refused the service account or TLS, answered a search with an error)
+            or the directory settings are unusable (CA file, filter template). Nothing is
+            known about the credentials, so the login must neither count it as a failed
+            attempt nor report it as one. Unexpected errors from the directory work are
+            mapped to it too, with the cause in the server log only.
+        Exception: whatever reading the settings raises (a database overload propagates so
+            the login answers 503).
     """
     cfg = _resolve_login_config(db)
     if not cfg.enabled:
@@ -289,7 +300,7 @@ def ldap_authenticate(
         server = _get_ldap_server(cfg)
         service_conn = _bind_service_account(cfg, server)
         if service_conn is None:
-            return None
+            raise LdapDirectoryUnavailableError("LDAP service account bind refused")
 
         entry = _search_ldap_user(cfg, service_conn, username, ldap_username)
         if entry is None:
@@ -324,9 +335,12 @@ def ldap_authenticate(
             ),
             groups=groups,
         )
+    except LdapDirectoryUnavailableError:
+        raise
     except Exception as exc:
-        # Fail closed: whatever broke (directory, TLS, a misconfigured filter, a bug), the
-        # login is refused and the cause stays in the server log, never in the response.
+        # Fail closed without blaming the user: whatever broke (directory, TLS, a
+        # misconfigured filter, a bug), the login is refused as "unavailable" and the cause
+        # stays in the server log, never in the response.
         logger.error(
             "LDAP login for %s failed with %s: %s",
             username,
@@ -334,7 +348,7 @@ def ldap_authenticate(
             exc,
             exc_info=True,
         )
-        return None
+        raise LdapDirectoryUnavailableError(f"LDAP login failed ({type(exc).__name__})") from exc
     finally:
         _close_connection(user_conn, "user")
         _close_connection(service_conn, "service")

@@ -1,8 +1,10 @@
 """Which failures ``ldap_authenticate`` absorbs, and how the login config resolution fails.
 
 Anything that goes wrong while talking to the directory (an ``LDAPException``, a misconfigured
-search filter, an unexpected bug) is logged server-side and refused as a plain "no": the login
-fails closed, both connections are closed, and nothing about the cause reaches the caller.
+search filter, an unexpected bug) is logged server-side and raised as
+``LdapDirectoryUnavailableError``: the login fails closed, both connections are closed, and
+nothing about the cause reaches the caller. It is not a credential refusal, so the endpoint
+layer answers 503 and the attempt is not counted toward lockout.
 Reading the settings happens first and is not absorbed: only a ``SQLAlchemyError`` falls back to
 the environment, and a database overload is re-raised so the login answers 503.
 """
@@ -17,17 +19,20 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import HTTPException
 from ldap3.core.exceptions import LDAPException
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import authenticators
+from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
+from app.api.overload_response import retry_after_headers
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
+from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.core import auth_settings as auth_settings_module
 from app.core import config as core_config
 from app.core.db_overload import overload_cause
+from app.core.exceptions import DirectoryUnavailableError
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
 from tests.fixtures.ldap_directory_fake import SERVICE_CREDENTIAL
 from tests.fixtures.ldap_directory_fake import SERVICE_DN
@@ -59,21 +64,21 @@ def _error_records(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
 
 
-class TestUnexpectedErrorsFailClosed:
-    def test_a_stray_placeholder_in_the_filter_is_a_logged_refusal_and_the_bind_is_closed(
+class TestUnexpectedErrorsAreUnavailableNotRefusals:
+    def test_a_stray_placeholder_in_the_filter_is_unavailable_and_the_bind_is_closed(
         self, monkeypatch, caplog
     ):
         directory = install(monkeypatch)
         _use(monkeypatch, _cfg(user_search_filter="(cn={x})"))
 
-        with caplog.at_level(logging.ERROR):
-            assert ldap_authenticate("alice", "alice-pw") is None
+        with caplog.at_level(logging.ERROR), pytest.raises(LdapDirectoryUnavailableError):
+            ldap_authenticate("alice", "alice-pw")
 
         assert SERVICE_DN in directory.unbinds()
         assert any("LdapFilterTemplateError" in m for m in _error_records(caplog))
         assert directory.searches_made() == []
 
-    def test_a_non_ldap_error_from_the_search_is_a_logged_refusal_and_the_bind_is_closed(
+    def test_a_non_ldap_error_from_the_search_is_unavailable_and_the_bind_is_closed(
         self, monkeypatch, caplog
     ):
         directory = install(monkeypatch)
@@ -81,12 +86,15 @@ class TestUnexpectedErrorsFailClosed:
         _use(monkeypatch, _cfg())
 
         with caplog.at_level(logging.ERROR):
-            assert ldap_authenticate("alice", "alice-pw") is None
+            with pytest.raises(LdapDirectoryUnavailableError) as raised:
+                ldap_authenticate("alice", "alice-pw")
+
+        assert "search exploded" not in str(raised.value)
 
         assert SERVICE_DN in directory.unbinds()
         assert any("RuntimeError" in m and "search exploded" in m for m in _error_records(caplog))
 
-    def test_the_endpoint_layer_answers_the_uniform_401_without_the_cause(self, monkeypatch):
+    def test_the_endpoint_layer_answers_503_with_retry_after_without_the_cause(self, monkeypatch):
         install(monkeypatch)
         monkeypatch.setattr(
             auth_settings_module,
@@ -106,13 +114,12 @@ class TestUnexpectedErrorsFailClosed:
 
         db = SimpleNamespace(query=lambda model: _NoAccountQuery())
 
-        with pytest.raises(HTTPException) as raised:
+        with pytest.raises(DirectoryUnavailableError) as raised:
             authenticators._authenticate_production_user(cast(Session, db), "alice", "alice-pw")
 
-        assert (raised.value.status_code, raised.value.detail) == (
-            401,
-            "Incorrect username or password",
-        )
+        assert (raised.value.status_code, raised.value.detail) == (503, SIGN_IN_UNAVAILABLE_DETAIL)
+        assert raised.value.headers == retry_after_headers()
+        assert "LdapFilterTemplateError" not in str(raised.value.detail)
 
     @pytest.mark.parametrize("typed", ["{x}", "{username}", "{0}", "a{{b}}c", "}{"])
     def test_braces_in_the_typed_name_are_data_never_template(self, monkeypatch, typed):
@@ -174,12 +181,17 @@ class TestLoginConfigEdges:
         assert LdapConfig.from_db(_DB).username_attr == "uid"
 
 
-def test_a_directory_failure_is_still_a_refusal(monkeypatch):
-    """The control for the class above: an LDAPException is the one thing the login absorbs."""
+def test_a_directory_failure_is_unavailable_but_a_wrong_password_is_still_a_refusal(monkeypatch):
+    """The control for the class above: only a failure to ask is "unavailable"."""
     directory = install(monkeypatch)
     directory.add_user(FakeEntry(ALICE_DN, {"uid": "alice", "mail": "a@test.example"}), "pw")
     directory.searches[(SEARCH_BASE, "(uid=alice)")] = LDAPException("directory down")
     _use(monkeypatch, _cfg())
 
-    assert ldap_authenticate("alice", "pw") is None
+    with pytest.raises(LdapDirectoryUnavailableError):
+        ldap_authenticate("alice", "pw")
     assert SERVICE_DN in directory.unbinds()
+
+    del directory.searches[(SEARCH_BASE, "(uid=alice)")]
+    directory.add_user(FakeEntry(ALICE_DN, {"uid": "alice", "mail": "a@test.example"}), "pw")
+    assert ldap_authenticate("alice", "not-the-password") is None

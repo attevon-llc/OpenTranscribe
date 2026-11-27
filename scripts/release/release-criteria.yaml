@@ -732,6 +732,16 @@ stages:
         description: gh release create succeeded (with the derived --latest / --latest=false)
         severity: blocking
 
+      - id: signed-install-verified
+        description: >-
+          verify-install-paths.sh --ref <tag> ran against the just-published release: the real installer
+          path downloads release-manifest.txt, fetches release-artifacts.sums and its signature from the
+          live GitHub Release and verifies them against the keyring embedded in the tagged installer,
+          with NO override. Blocking and recorded right after gh release create, so a release whose
+          signature does not verify is flagged before the release branch is merged to the default branch
+          (the one-liner is served from there and would otherwise fail every new install closed).
+        severity: blocking
+
       - id: demo-upgraded
         description: >-
           The public demo (issue #628) reports it now runs this release. The demo host pulls

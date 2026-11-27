@@ -63,6 +63,8 @@ RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'
 
 FAILURES=0
 CHECKS=0
+# true when checking only the newest release, exactly as the default one-liner installs it.
+LATEST_MODE=false
 
 UNSUPPORTED=0
 # Set per-release: a failure below MIN_SUPPORTED_RELEASE is reported, but is not a gate
@@ -182,9 +184,14 @@ check_fresh_install() {
 
     if ! (
         cd "$workdir"
-        # Releases that predate signing are installed with the documented override; a signed release
-        # gets none, so its signature must verify against the keyring embedded in the installer.
-        is_unsigned_release "$tag" && export OPENTRANSCRIBE_ALLOW_UNSIGNED=true
+        # A signed release gets no override: its signature must verify against the keyring embedded in
+        # the installer. Older releases carry no signature and are checked with the override scoped to
+        # that one tag, EXCEPT in the default (latest) mode: that is the real one-liner, which has no
+        # override, so an unsigned `latest` must fail here and keep the merge to the default branch red
+        # until the signed release is published.
+        if is_unsigned_release "$tag" && [[ "$LATEST_MODE" != true ]]; then
+            export OPENTRANSCRIBE_ALLOW_UNSIGNED="$tag"
+        fi
         # shellcheck disable=SC2016  # the harness is built as text on purpose
         bash -c "
             set -uo pipefail
@@ -198,6 +205,10 @@ check_fresh_install() {
         "
     ) >"$log" 2>&1; then
         fail "fresh install at ${tag}: the download loop failed"
+        if [[ "$LATEST_MODE" == true ]] && is_unsigned_release "$tag"; then
+            info "${tag} is the latest release and carries no signed metadata, so the signature-verifying"
+            info "installer cannot install it. Publish the signed release (finish) before merging it."
+        fi
         sed 's/^/        /' "$log" | tail -15
         rm -rf "$workdir" "$log"
         return
@@ -410,6 +421,7 @@ main() {
     echo "  default branch (installer is served from here): ${YELLOW}${default_branch}${NC}"
     echo ""
 
+    [[ "$mode" == latest ]] && LATEST_MODE=true
     local -a targets=()
     case "$mode" in
         latest) targets=("$latest") ;;

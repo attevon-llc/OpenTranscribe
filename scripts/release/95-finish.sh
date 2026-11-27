@@ -401,6 +401,21 @@ if ! gh release create "$VERSION" \
 fi
 record github-release-created pass
 
+# Prove what was just published, before anyone merges the installer to the default branch: run the
+# REAL installer path (release-manifest download + signature verification, no override) against the
+# live GitHub Release assets. A signing key that is not in the keyring, a missing .sig asset or a hash
+# that does not match fails here, not on the first user's install.
+echo -e "${YELLOW}Verifying the published release installs with its signature...${NC}" >&2
+if ./scripts/verify-install-paths.sh --ref "$VERSION" >&2; then
+    record signed-install-verified pass
+else
+    record signed-install-verified fail \
+        "the installer could not install the published $VERSION with its signature" \
+        "fix the signing assets, then ./scripts/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
+    echo -e "${RED}the published release does not verify: do not merge the release branch to the default branch${NC}" >&2
+    fail_out 1 "\"./scripts/verify-install-paths.sh --ref $VERSION\""
+fi
+
 echo -e "${GREEN}released $VERSION${NC}" >&2
 [[ ${#assets[@]} -gt 0 ]] && echo "  assets: ${assets[*]}" >&2
 

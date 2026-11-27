@@ -221,8 +221,34 @@ tests:
         exp_alerts:
           - exp_labels: {severity: high}
             exp_annotations:
-              summary: "Governance audit events are not reaching the audit log"
+              summary: "Audit events are not reaching the audit log"
               description: "2 stuck. The cause is in audit_outbox.last_error."
+
+  - interval: 1m
+    name: audit spool degraded fires on an increase
+    input_series:
+      - series: 'audit_spool_total{result="degraded"}'
+        values: '0 0 0 3 3 3 3 3 3 3 3'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AuditSpoolDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, result: degraded}
+            exp_annotations:
+              summary: "Audit events are being indexed on the request instead of the outbox"
+              description: "Events in the last 10 minutes. Check PostgreSQL and the API logs for audit spool warnings."
+
+  - interval: 1m
+    name: audit spool spooled events and a flat degraded counter stay quiet
+    input_series:
+      - series: 'audit_spool_total{result="spooled"}'
+        values: '0+50x20'
+      - series: 'audit_spool_total{result="degraded"}'
+        values: '2x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AuditSpoolDegraded
+        exp_alerts: []
 
   - interval: 1m
     name: audit outbox at zero stays quiet

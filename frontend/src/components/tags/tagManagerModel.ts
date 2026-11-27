@@ -13,10 +13,10 @@ export function buildEntryIndex(
   flat: TagListEntry[],
   clusters: TagCollisionCluster[]
 ): TagListEntry[] {
-  const known: TagListEntry[] = [];
+  const known = new Map<string, TagListEntry>();
   const add = (tag: TagListEntry) => {
-    if (known.some((entry) => entry.uuid === tag.uuid)) return;
-    known.push({
+    if (known.has(tag.uuid)) return;
+    known.set(tag.uuid, {
       uuid: tag.uuid,
       name: tag.name,
       source: tag.source,
@@ -30,7 +30,7 @@ export function buildEntryIndex(
     cluster.members.forEach(add);
     cluster.suggestions.forEach(add);
   }
-  return known;
+  return [...known.values()];
 }
 
 /** The rows to show: a case-insensitive substring match on the trimmed query, then the order. */

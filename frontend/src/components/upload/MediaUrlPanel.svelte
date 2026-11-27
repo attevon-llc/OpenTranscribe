@@ -36,7 +36,7 @@
   });
 
   // Protected media auth
-  let currentAuthConfig: ProtectedMediaAuthConfig | null = null;
+  let currentAuthConfig = null as ProtectedMediaAuthConfig | null;
   let mediaUsername = '';
   let mediaPassword = '';
 
@@ -345,8 +345,9 @@
   .protected-media-header { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-color); }
 
   .protected-media-fields {
+    --protected-field-min: 140px;
     gap: var(--space-2) var(--space-4);
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(var(--protected-field-min), 1fr));
     display: grid;
   }
 

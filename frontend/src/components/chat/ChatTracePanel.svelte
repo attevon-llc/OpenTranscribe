@@ -263,7 +263,7 @@
     border-bottom: 1px solid var(--border-color);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
-    background-color: rgba(var(--primary-color-rgb), 0.06);
+    background: rgba(var(--primary-color-rgb), 0.06);
   }
 
   .trace-body {

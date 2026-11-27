@@ -141,14 +141,14 @@ describe('clampTagNameInput', () => {
 
 describe('similarityRatio against Python difflib', () => {
   it.each([
-    ['q3 earnings', 'q4 earnings', 0.909091],
-    ['interview', 'interviews', 0.947368],
-    ['2024 review', '2025 review', 0.909091],
-    ['team alpha', 'team alpha 2', 0.909091],
-    ['meeting', 'meetings', 0.933333],
-    ['standup', 'stand up', 0.933333],
-    ['roadmap', 'budget', 0.153846],
-  ])('pins %s / %s at %s', (a, b, expected) => {
+    { a: 'q3 earnings', b: 'q4 earnings', expected: 0.909091 },
+    { a: 'interview', b: 'interviews', expected: 0.947368 },
+    { a: '2024 review', b: '2025 review', expected: 0.909091 },
+    { a: 'team alpha', b: 'team alpha 2', expected: 0.909091 },
+    { a: 'meeting', b: 'meetings', expected: 0.933333 },
+    { a: 'standup', b: 'stand up', expected: 0.933333 },
+    { a: 'roadmap', b: 'budget', expected: 0.153846 },
+  ])('pins $a / $b at $expected', ({ a, b, expected }) => {
     expect(tagName.similarityRatio(a, b)).toBeCloseTo(expected, 6);
   });
 

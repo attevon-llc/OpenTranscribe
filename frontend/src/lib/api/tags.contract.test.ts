@@ -12,6 +12,7 @@ vi.mock('$lib/axios', async () =>
 import * as tagsApi from './tags';
 
 const TAGS_PATH = '/tags';
+const BULK_ACTION_PATH = '/files/management/bulk-action';
 const TAG_A = '11111111-1111-1111-1111-111111111111';
 const TAG_B = '22222222-2222-2222-2222-222222222222';
 
@@ -150,7 +151,7 @@ describe('request shapes not covered elsewhere', () => {
 
   it('bulk-removes through the files rail', async () => {
     const result = await tagsApi.bulkTagFiles(['f1'], 'remove_tag', 'x');
-    expect(mockInstance.post).toHaveBeenCalledWith('/files/management/bulk-action', {
+    expect(mockInstance.post).toHaveBeenCalledWith(BULK_ACTION_PATH, {
       file_uuids: ['f1'],
       action: 'remove_tag',
       tag_name: 'x',

@@ -76,7 +76,7 @@ export interface GalleryActions {
   triggerCollections: () => void;
   /** Open the tag surface; the gallery picks manage-vs-apply by selection. */
   triggerTags: () => void;
-  triggerRemoveTags: () => void;
+  triggerRemoveTags(): void;
   triggerAddTags: () => void;
   triggerDeleteSelected: () => void;
   triggerAddToCollection: () => void;

@@ -55,7 +55,7 @@ import { setPage } from '$testMocks/app-state.svelte';
 import { apiCache } from '$lib/apiCache';
 import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacyPolicy';
 
-const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
+const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
 
 const ON = { enabled: true, locked_by: null };
 const OFF = { enabled: false, locked_by: 'organization' };
@@ -119,7 +119,7 @@ describe('speakers page privacy notice', () => {
     await screen.findByTestId('voiceprints-off-notice');
 
     await fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(en['speakers.tabs.profiles']) })
+      screen.getByRole('button', { name: new RegExp(catalogue['speakers.tabs.profiles']) })
     );
     await settled();
     expect(screen.queryByTestId('voiceprints-off-notice')).toBeNull();

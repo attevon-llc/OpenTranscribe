@@ -753,7 +753,7 @@
   fileUuids={Array.from($galleryState.selectedFiles)}
   on:applied={refreshAfterBulkTag}
   on:close={() => (tagDialogOpen = false)}
-/>
+></TagSelectionDialog>
 
 <!-- Place legal hold on the selection — admins only (legal-hold plan, Lane D) -->
 <GalleryLegalHold {files} on:placed={handleHoldPlaced} />

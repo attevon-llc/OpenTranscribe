@@ -27,6 +27,7 @@ must-stay-clean case so a pattern that matches nothing cannot pass as a clean tr
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -100,13 +101,41 @@ def offending_installs(text: str) -> list[tuple[int, str]]:
     return found
 
 
-def _scanned_files() -> list[Path]:
+def _tracked_files(root: Path) -> set[str]:
+    """Repo-relative paths git tracks. The scan is about what ships, so an ignored checkout of
+    another project (``reference_repos/``) or a build leftover must not be read."""
+    out = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True, timeout=60
+    ).stdout.decode()
+    return {name for name in out.split("\0") if name}
+
+
+def _scanned_files(root: Path = REPO_ROOT) -> list[Path]:
+    tracked = _tracked_files(root)
     files: set[Path] = set()
     for directory, pattern in SCAN_GLOBS:
-        for path in (REPO_ROOT / directory).glob(pattern):
-            if path.is_file() and not SKIP_PARTS.intersection(path.relative_to(REPO_ROOT).parts):
+        for path in (root / directory).glob(pattern):
+            relative = path.relative_to(root)
+            if (
+                path.is_file()
+                and relative.as_posix() in tracked
+                and not SKIP_PARTS.intersection(relative.parts)
+            ):
                 files.add(path)
     return sorted(files)
+
+
+def test_only_tracked_files_are_scanned(tmp_path: Path) -> None:
+    """Must-fire: an untracked Dockerfile (a gitignored checkout of another project) is not read,
+    and a tracked one is."""
+    git = ["git", "-C", str(tmp_path)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    (tmp_path / "Dockerfile").write_text("RUN npm ci\n", encoding="utf-8")
+    (tmp_path / "vendored").mkdir()
+    (tmp_path / "vendored" / "Dockerfile").write_text("RUN npm ci\n", encoding="utf-8")
+    subprocess.run([*git, "add", "Dockerfile"], check=True)
+
+    assert [p.relative_to(tmp_path).as_posix() for p in _scanned_files(tmp_path)] == ["Dockerfile"]
 
 
 def test_detector_fires_on_a_bare_install() -> None:

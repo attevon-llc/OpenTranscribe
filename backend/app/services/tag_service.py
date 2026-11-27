@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.constants import FUZZY_MATCH_THRESHOLD
 from app.core.constants import TAG_SOURCE_MANUAL
 from app.core.exceptions import OpenTranscribeError
+from app.db.savepoint import isolated
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
@@ -195,17 +196,21 @@ def insert_tag_or_reread(
     Raises:
         IntegrityError: The insert failed and no row could be found to return.
     """
+
+    def insert() -> Tag:
+        tag = Tag(
+            name=cleaned,
+            user_id=user_id,
+            organization_id=organization_id,
+            source=source,
+            normalized_name=normalized,
+        )
+        db.add(tag)
+        db.flush()
+        return tag
+
     try:
-        with db.begin_nested():
-            tag = Tag(
-                name=cleaned,
-                user_id=user_id,
-                organization_id=organization_id,
-                source=source,
-                normalized_name=normalized,
-            )
-            db.add(tag)
-            db.flush()
+        tag = isolated(db, insert)
     except IntegrityError:
         winner = lookup_existing_tag(db, normalized, cleaned, user_id, organization_id)
         if winner is None:

@@ -177,6 +177,14 @@ stages:
         description: Every release-manifest.txt path exists, or a pinned install 404s for every user
         severity: blocking
 
+      - id: signing-keyring-ready
+        description: >-
+          The release signing keyring embedded in scripts/lib/release-verify.sh holds at least
+          one ECDSA P-256 public key and the installer's copy of the verifier is identical
+          (signing-keys.sh check). With an empty keyring every install and update-full fails
+          closed. Blocking: the owner adds the public key before a release (releasing.md).
+        severity: blocking
+
       - id: structural-tests
         description: Alembic chain, model registration, manifest, install/upgrade scripts, .env coverage
         severity: blocking
@@ -702,6 +710,22 @@ stages:
           date/version heuristic. An unresolvable "newest published release" is
           not-measured — "I don't know whether this is a downgrade" is not a licence
           to move the pointer.
+        severity: blocking
+
+      - id: release-signing-key-configured
+        description: >-
+          RELEASE_SIGNING_KEY_FILE names a usable signing key: mode 0600 or tighter, outside the
+          checkout, ECDSA P-256, public half in the embedded keyring. Supplied by the owner at
+          publish time and never stored in the repo; without it the stage fails closed (an
+          unsigned release would fail every verified install).
+        severity: blocking
+
+      - id: release-artifacts-signed
+        description: >-
+          release-artifacts.sums (hashes of every manifest file at the tag, from git, not the
+          working tree) and its signature(s) were produced, verified against the embedded
+          keyring, and are attached to the GitHub Release as the assets the installer and
+          update-full verify.
         severity: blocking
 
       - id: github-release-created

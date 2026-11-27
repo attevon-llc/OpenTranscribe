@@ -73,6 +73,26 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release.sh`. Operat
   (no network, so it runs in the fast suite and CI) is
   `backend/tests/unit/test_install_upgrade_scripts.py`'s install-path section.
 
+### Signed update downloads (v0.7.0)
+
+`95-finish.sh` signs the file list before `gh release create` and attaches `release-artifacts.sums`
+(+ `.sig`, and `.sig2` in a rotation window); `setup-opentranscribe.sh` and `opentranscribe.sh update-full`
+verify it with `scripts/lib/release-verify.sh` (OpenSSL ECDSA P-256 / SHA-256, public keys embedded) and
+fail closed; `OPENTRANSCRIBE_ALLOW_UNSIGNED=true` / `--allow-unsigned` is the documented override.
+Tool choice, rotation and the rollout order: `docs/design/update_signing_plan.md`; owner steps:
+`docs-site/docs/developer-guide/releasing.md` ("Signing key"). Traps:
+
+- The installer carries a VERBATIM copy of the library between its `release-verify` markers. Edit the library,
+  run `signing-keys.sh sync`; `signing-keys.sh check` (the `verify` stage's `signing-keyring-ready`) and
+  `test_release_signing_verify.py` fail on a difference.
+- The embedded keyring is EMPTY in the tree until the owner runs `signing-keys.sh add-public`; an empty keyring
+  fails every verified install closed by design.
+- The private key is only ever a path (`RELEASE_SIGNING_KEY_FILE`): 0600, outside the checkout and the main
+  checkout of a worktree, public half in the keyring. `sign-artifacts.sh` exits 3 for "no usable key" and
+  `finish` turns that into `release-signing-key-configured` fail, never a skip.
+- Rehearsals install an unreleased branch, so `65-rehearse.sh` exports the override for the scenarios it runs (run a scenario script directly: set `OPENTRANSCRIBE_ALLOW_UNSIGNED=true` yourself);
+  `verify-install-paths.sh` requires verification for every release from `FIRST_SIGNED_RELEASE`.
+
 ### `80-publish.sh` pushes the BUILT legs; it never builds (audit P1-3)
 
 `40-build.sh` writes `.release/<v>/legs.tsv` (`component, repo, platform, leg tag, local image

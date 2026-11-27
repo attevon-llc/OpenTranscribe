@@ -146,6 +146,15 @@ else
     record release-manifest fail "release-manifest.txt not found"
 fi
 
+# Signing keyring: a release is signed at `finish`, and an installer that embeds no key (or two copies
+# of the verifier that differ) fails every install closed. Caught here, not after the 13.8 GB build.
+if keyring_out="$(./scripts/release/signing-keys.sh check 2>&1)"; then
+    record signing-keyring-ready pass
+else
+    record signing-keyring-ready fail "$(printf '%s' "$keyring_out" | tr '\n' ' ')" \
+        "./scripts/release/signing-keys.sh generate <dir outside the repo>, then add-public (releasing.md, 'Signing key')"
+fi
+
 # Structural gates that need no service
 if backend/venv/bin/pytest -o addopts="" -q \
         backend/tests/unit/test_alembic_chain.py \
@@ -155,6 +164,7 @@ if backend/venv/bin/pytest -o addopts="" -q \
         backend/tests/unit/test_upgrade_rollback.py \
         backend/tests/unit/test_upgrade_backup_restore_arms.py \
         backend/tests/unit/test_installer_download.py \
+        backend/tests/unit/test_release_signing_verify.py \
         backend/tests/unit/test_env_example_coverage.py >/dev/null 2>&1; then
     record structural-tests pass
 else

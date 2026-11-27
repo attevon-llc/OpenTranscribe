@@ -310,6 +310,33 @@ assets=("${present_sboms[@]}" "${checksum_assets[@]}")
 [[ -f "${checksum_dir}/SHA256SUMS" ]] && assets+=("${checksum_dir}/SHA256SUMS")
 # --- END release-assets ---
 
+# --- BEGIN release-signing ---
+# Sign the file list the installer and `update-full` verify (docs/design/update_signing_plan.md). The
+# key is supplied by the owner through RELEASE_SIGNING_KEY_FILE; with none (or an unusable one) this
+# fails closed BEFORE `gh release create`, because an unsigned release would fail every verified install.
+# sign-artifacts.sh exits 3 for "no usable key" and 1 for a signing/verification failure.
+sign_rc=0
+sign_out="$("$SCRIPT_DIR/sign-artifacts.sh" "$VERSION")" || sign_rc=$?
+if (( sign_rc == 3 )); then
+    record release-signing-key-configured fail \
+        "RELEASE_SIGNING_KEY_FILE unset or unusable (see the message above)" \
+        "export RELEASE_SIGNING_KEY_FILE=<key outside the repo>; see releasing.md 'Signing key'"
+    record release-artifacts-signed not-measured "no usable signing key"
+    echo -e "${RED}cannot sign the release: no usable signing key${NC}" >&2
+    fail_out 1 '"export RELEASE_SIGNING_KEY_FILE=<key outside the repo>, then re-run finish"'
+fi
+record release-signing-key-configured pass
+if (( sign_rc != 0 )) || [[ -z "$sign_out" ]]; then
+    record release-artifacts-signed fail "sign-artifacts.sh failed (rc=${sign_rc})" \
+        "./scripts/release/sign-artifacts.sh $VERSION"
+    echo -e "${RED}signing the release artifacts failed${NC}" >&2
+    fail_out 1 "\"./scripts/release/sign-artifacts.sh $VERSION\""
+fi
+record release-artifacts-signed pass
+mapfile -t signing_assets <<< "$sign_out"
+assets+=("${signing_assets[@]}")
+# --- END release-signing ---
+
 # The documented hand-off of scan reports into tracked security-reports/ (left uncommitted for
 # scripts/push-security-reports.sh); nothing before this stage writes there.
 published_reports="$(release_assets_publish_reports "$scan_dir")"

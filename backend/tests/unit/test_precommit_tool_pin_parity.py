@@ -76,6 +76,15 @@ def test_ruff_ratchet_hook_uses_the_exact_dev_pin() -> None:
     assert _hook_dependencies(config, "guard-ruff-ratchet") == [f"ruff=={_dev_pin(req, 'ruff')}"]
 
 
+def test_ruff_ratchet_guard_demands_the_exact_dev_pin() -> None:
+    # The guard compares `ruff --version` with its own PINNED_RUFF constant, a third copy of the
+    # pin: bumping the dev pin and the hook but not the constant makes the guard refuse every run.
+    source = (REPO_ROOT / "scripts" / "guards" / "check_ruff_ratchet.py").read_text()
+    match = re.search(r"^PINNED_RUFF = '([^']+)'", source, re.MULTILINE)
+    assert match is not None, "PINNED_RUFF constant not found in check_ruff_ratchet.py"
+    assert match.group(1) == _dev_pin(REQUIREMENTS_DEV.read_text(), "ruff")
+
+
 def test_vulture_hook_uses_the_exact_dev_pin() -> None:
     # check_vulture.py refuses any other vulture version; its hook env must carry the dev pin.
     config, req = _load()

@@ -221,7 +221,13 @@ class _Endpoint:
             "get_auth_settings",
             lambda db: SimpleNamespace(account_lockout_threshold=3),
         )
-        monkeypatch.setattr(login_module, "_resolve_lockout_account", lambda *a: account)
+        self.lookups: list[tuple[Any, ...]] = []
+
+        def _lookup(*args: Any) -> Any:
+            self.lookups.append(args)
+            return account
+
+        monkeypatch.setattr(login_module, "_resolve_lockout_account", _lookup)
         monkeypatch.setattr(
             login_module, "get_lockout_info", lambda identifier: {"failed_attempts": 1}
         )
@@ -284,3 +290,48 @@ def test_an_already_locked_local_account_still_answers_503_not_401(monkeypatch):
 
     assert raised.status_code == 503
     assert endpoint.recorded == [("alice@test.example", False, False)]
+
+
+@pytest.mark.parametrize("local_password_refused", [False, True])
+def test_an_outage_runs_the_one_account_lookup_whether_or_not_the_guess_is_counted(
+    monkeypatch, local_password_refused
+):
+    """A lookup only for local accounts would put an existence signal into the timing."""
+    endpoint = _Endpoint(monkeypatch, local_password_refused=local_password_refused)
+
+    endpoint.call()
+
+    assert len(endpoint.lookups) == 1
+
+
+def test_a_counting_failure_never_changes_the_outage_answer(monkeypatch):
+    uncounted = _Endpoint(monkeypatch, local_password_refused=False).call()
+    endpoint = _Endpoint(monkeypatch, local_password_refused=True)
+
+    def _store_down(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("lockout store down")
+
+    monkeypatch.setattr(login_module, "check_and_record_attempt", _store_down)
+
+    raised = endpoint.call()
+
+    assert (raised.status_code, raised.detail, raised.headers) == (
+        uncounted.status_code,
+        uncounted.detail,
+        uncounted.headers,
+    )
+
+
+def test_a_lockout_exempt_account_is_recorded_for_audit_only_during_an_outage(monkeypatch):
+    endpoint = _Endpoint(monkeypatch, local_password_refused=True)
+    monkeypatch.setattr(
+        login_module,
+        "_resolve_lockout_account",
+        lambda *a: SimpleNamespace(
+            email="alice@test.example", allow_local_fallback=True, role="super_admin"
+        ),
+    )
+
+    endpoint.call()
+
+    assert endpoint.recorded == [("alice@test.example", False, True)]

@@ -60,7 +60,7 @@
 # (#492): "every spec is pinned, a floor is not a pin."
 langchain-community==0.4.2
 
-ragas==0.4.3
+ragas==0.4.4
 
 # `ragas.embeddings.huggingface_provider.HuggingFaceEmbeddings(use_api=False)` —
 # `answer_correctness`'s LOCAL similarity embedder (module docstring: never a

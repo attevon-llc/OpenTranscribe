@@ -431,6 +431,12 @@ else
         exit 3
     fi
     export TO_BRANCH
+    # The branch under test has no signed release metadata (signing happens at `finish`), so the
+    # installer's fail-closed signature check cannot pass for it. The override names exactly this ref
+    # (a leftover value cannot cover another release), is used only by these scenarios, and is not a
+    # documented end-user setting. The signed path is covered by test_release_signing_verify.py and, after
+    # publishing, by finish's signed-install-verified criterion.
+    export OPENTRANSCRIBE_ALLOW_UNSIGNED="$TO_BRANCH"
     echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
 
 

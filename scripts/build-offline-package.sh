@@ -399,7 +399,7 @@ copy_configuration() {
 
     # Extract and sync each infrastructure image version
     for img in "${INFRASTRUCTURE_IMAGES[@]}"; do
-        # Get service name and image (e.g., postgres:17.5-alpine -> postgres and full image)
+        # Get service name and image (e.g., postgres:17.12-alpine -> postgres and full image)
         local service_name
         service_name=$(echo "$img" | cut -d: -f1 | cut -d/ -f1)
 

@@ -65,6 +65,9 @@ def limits_for(kind: str, name: str, limits: dict[str, Any]) -> dict[str, float]
         if 'mock-slow' in name:
             return {'p95_ms': section['first_token_p95_ms'] + section['slow_first_token_delay_ms']}
         return {'p95_ms': section['first_token_p95_ms']}
+    if kind == 'write' and name == 'login':
+        # Its own p95: the password hash is most of the request (thresholds.toml [login]); p99 stays the write's.
+        return {'p95_ms': limits['login']['p95_ms'], 'p99_ms': section['p99_ms']}
     if name == 'search' or name.startswith('search '):
         # An unlabelled search is the API's default mode, hybrid.
         mode = 'keyword' if name.startswith('search keyword') else 'hybrid'

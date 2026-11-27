@@ -2508,7 +2508,7 @@ phase_16_rollback_and_assert() {
     # every container whose NAME starts with opentranscribe-: postgres,
     # opensearch, minio, and redis also get that container_name prefix (see
     # docker-compose.yml) but are third-party infra images with their own
-    # independent version pins (postgres:17.5-alpine etc.) that never move
+    # independent version pins (postgres:17.12-alpine etc.) that never move
     # per OpenTranscribe release — checking them against FROM_VERSION was
     # always going to fail regardless of whether the rollback worked.
     local mismatched=() app_containers=() cname image

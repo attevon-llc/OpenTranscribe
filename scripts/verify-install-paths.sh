@@ -50,6 +50,11 @@ REPO="attevon-llc/OpenTranscribe"
 # earlier, on the manifest itself), so nothing regressed here. Raise this only when a
 # release genuinely drops out of support; never lower it to silence a red run.
 MIN_SUPPORTED_RELEASE="v0.3.0"
+
+# The first release published with signed release metadata (docs/design/update_signing_plan.md). The
+# installer verifies a release at or above it and refuses to install it unsigned; older releases carry
+# no signature and are installed with the documented override, so this gate keeps covering them.
+FIRST_SIGNED_RELEASE="v0.7.0"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALLER="$ROOT/setup-opentranscribe.sh"
 MANAGER="$ROOT/opentranscribe.sh"
@@ -58,6 +63,8 @@ RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'
 
 FAILURES=0
 CHECKS=0
+# true when checking only the newest release, exactly as the default one-liner installs it.
+LATEST_MODE=false
 
 UNSUPPORTED=0
 # Set per-release: a failure below MIN_SUPPORTED_RELEASE is reported, but is not a gate
@@ -76,6 +83,13 @@ fail() {
         FAILURES=$((FAILURES + 1))
         echo "    ${RED}✗${NC} $1"
     fi
+}
+
+# True when $1 predates signed releases.
+is_unsigned_release() {
+    local oldest
+    oldest=$(printf '%s\n%s\n' "${1#v}" "${FIRST_SIGNED_RELEASE#v}" | sort -V | head -1)
+    [[ "$oldest" == "${1#v}" && "${1#v}" != "${FIRST_SIGNED_RELEASE#v}" ]]
 }
 
 # True when $1 is older than MIN_SUPPORTED_RELEASE.
@@ -134,6 +148,8 @@ require_functions() {
     for spec in "$INSTALLER:resolve_install_ref" \
         "$INSTALLER:resolve_default_branch" \
         "$INSTALLER:download_release_manifest_artifacts" \
+        "$INSTALLER:fetch_release_manifest" \
+        "$INSTALLER:download_manifest_artifact" \
         "$MANAGER:read_env_value" \
         "$MANAGER:resolve_default_branch" \
         "$MANAGER:deployment_ref" \
@@ -168,21 +184,43 @@ check_fresh_install() {
 
     if ! (
         cd "$workdir"
+        # A signed release gets no override: its signature must verify against the keyring embedded in
+        # the installer. Older releases carry no signature and are checked with the override scoped to
+        # that one tag, EXCEPT in the default (latest) mode: that is the real one-liner, which has no
+        # override, so an unsigned `latest` must fail here and keep the merge to the default branch red
+        # until the signed release is published.
+        if is_unsigned_release "$tag" && [[ "$LATEST_MODE" != true ]]; then
+            export OPENTRANSCRIBE_ALLOW_UNSIGNED="$tag"
+        fi
         # shellcheck disable=SC2016  # the harness is built as text on purpose
         bash -c "
             set -uo pipefail
             RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
+            $(sed -n '/^# --- BEGIN release-verify/,/^# --- END release-verify ---$/p' "$INSTALLER")
             $(extract_fn "$INSTALLER" resolve_default_branch)
+            $(extract_fn "$INSTALLER" fetch_release_manifest)
+            $(extract_fn "$INSTALLER" download_manifest_artifact)
             $(extract_fn "$INSTALLER" download_release_manifest_artifacts)
             OPENTRANSCRIBE_BRANCH='$tag' download_release_manifest_artifacts
         "
     ) >"$log" 2>&1; then
         fail "fresh install at ${tag}: the download loop failed"
+        if [[ "$LATEST_MODE" == true ]] && is_unsigned_release "$tag"; then
+            info "${tag} is the latest release and carries no signed metadata, so the signature-verifying"
+            info "installer cannot install it. Publish the signed release (finish) before merging it."
+        fi
         sed 's/^/        /' "$log" | tail -15
         rm -rf "$workdir" "$log"
         return
     fi
     pass "fresh install at ${tag}: all required artifacts downloaded"
+    if ! is_unsigned_release "$tag"; then
+        if grep -q "signature verified" "$log"; then
+            pass "fresh install at ${tag}: the release signature verified"
+        else
+            fail "fresh install at ${tag}: installed without a verified signature"
+        fi
+    fi
 
     # issue #723: when the manifest had to be borrowed from the default branch (this tag
     # predates release-manifest.txt), a REQUIRED entry the borrowed manifest lists but $tag
@@ -383,6 +421,7 @@ main() {
     echo "  default branch (installer is served from here): ${YELLOW}${default_branch}${NC}"
     echo ""
 
+    [[ "$mode" == latest ]] && LATEST_MODE=true
     local -a targets=()
     case "$mode" in
         latest) targets=("$latest") ;;

@@ -76,6 +76,15 @@
  * The planned -34 KB therefore never appears here; removing the dependency only shrinks
  * `node_modules` and the licence inventory. The total-JS budget is lowered from 2,811 KiB to
  * 2,791 KiB (about 4% above the measurement, whole KiB); no other budget changes.
+ *
+ * Dependency refresh before v0.7.0 (SvelteKit 3.1 -> 3.4, Svelte 5.57 -> 5.58, i18next 25 -> 27,
+ * vite 8.3.5 -> 8.3.8), same command on the tree before/after, gzip level 9:
+ *   static closure          144,654 B -> 150,341 B
+ *   first-load closure      149,810 B -> 155,560 B
+ *   entry chunks              4,325 B ->   4,386 B
+ *   total JS              2,765,901 B -> 2,775,692 B (budget unchanged, 2.9% headroom)
+ * Library runtime growth, not app code. The two closure budgets are raised to about 4% above the
+ * new measurement (whole KiB) and the entry-chunk budget to 4,608 B.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -104,12 +113,12 @@ export const ROOT_LAYOUT_GZIP_BUDGET = 22 * 1024;
  * Gzip bytes of the node plus its static import closure. Same policy: about 4% above the
  * measured 130,981 B (the closure is large, so a smaller fraction is the same absolute room).
  */
-export const ROOT_LAYOUT_CLOSURE_GZIP_BUDGET = 143 * 1024;
+export const ROOT_LAYOUT_CLOSURE_GZIP_BUDGET = 153 * 1024;
 
 /** Gzip bytes of the entry chunks (start + app); measured 3,649 B on Kit 3, about 19% headroom (tiny chunk, so a larger fraction is still small). */
-export const ENTRY_CHUNKS_GZIP_BUDGET = 4352;
+export const ENTRY_CHUNKS_GZIP_BUDGET = 4608;
 /** Gzip bytes of the manifest first-load closure; measured 144,684 B on Kit 3, about 4% headroom. */
-export const FIRST_LOAD_GZIP_BUDGET = 147 * 1024;
+export const FIRST_LOAD_GZIP_BUDGET = 158 * 1024;
 /**
  * Gzip bytes of all JS under `_app/immutable`; measured 2,566,185 B, about 3% headroom.
  * Re-measured 2026-11-07 (stock `nice -n 19 npx vite build`, gzip 9): 2,641,830 B on the tree

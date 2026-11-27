@@ -21,4 +21,4 @@
 #     ctranslate2, torch) are all pinned explicitly in requirements.txt already.
 whisperx==3.8.6
 faster-whisper==1.2.1
-gliner==0.2.29
+gliner==0.2.30

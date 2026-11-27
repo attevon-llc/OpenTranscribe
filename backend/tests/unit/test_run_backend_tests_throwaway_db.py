@@ -204,7 +204,7 @@ def test_container_is_named_labelled_isolated_and_on_tmpfs(fake_repo: Path) -> N
         r"--label com\.docker\.compose\.project=opentranscribe-pytest-[0-9a-f]{32}\b", run
     )
     assert re.search(r"--tmpfs /var/lib/postgresql/data:rw,size=\d+[gm]\b", run)
-    assert "postgres:17.5-alpine" in run
+    assert "postgres:17.12-alpine" in run
     assert "--platform linux/amd64" in run
     assert " --rm " in run
     assert "-p 127.0.0.1:" in run

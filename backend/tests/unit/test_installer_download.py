@@ -11,6 +11,7 @@ from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
+from tests.unit._shell_extract import extract_release_verify_block
 from tests.unit._shell_extract import requires_install_scripts
 
 pytestmark = requires_install_scripts
@@ -90,6 +91,7 @@ def _run_installer_download(tmp_path: Path, *, manifest_at: set[str], ref: str =
     snippet = (
         "set -uo pipefail\n"
         "RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        + extract_release_verify_block()
         + extract_function(INSTALLER, "resolve_default_branch")
         + "\n".join(
             extract_function(INSTALLER, n)
@@ -106,7 +108,11 @@ def _run_installer_download(tmp_path: Path, *, manifest_at: set[str], ref: str =
         capture_output=True,
         text=True,
         cwd=str(workdir),
-        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "OPENTRANSCRIBE_BRANCH": ref},
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "OPENTRANSCRIBE_BRANCH": ref,
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "true",
+        },
     )
     return proc, workdir, requested.read_text().splitlines()
 

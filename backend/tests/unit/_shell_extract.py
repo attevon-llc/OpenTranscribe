@@ -66,6 +66,28 @@ def extract_functions(script: Path, names: list[str]) -> str:
     return "\n".join(extract_function(script, name) for name in names)
 
 
+def extract_release_verify_block(script: Path = INSTALLER) -> str:
+    """The release-signature verifier the installer embeds between its release-verify markers.
+
+    Download-loop tests that extract the installer's functions must also define these (the loop calls
+    them) and run with ``OPENTRANSCRIBE_ALLOW_UNSIGNED=true``: they exercise the download logic, not
+    the signature check, which test_release_signing_verify.py covers.
+    """
+    out = subprocess.run(
+        [
+            "sed",
+            "-n",
+            r"/^# --- BEGIN release-verify/,/^# --- END release-verify ---$/p",
+            str(script),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert out.strip(), f"release-verify block not found in {script.name}"
+    return out
+
+
 def run_shell(snippet: str, env: dict[str, str] | None = None, cwd: Path | None = None) -> str:
     proc = subprocess.run(
         ["bash", "-c", snippet],

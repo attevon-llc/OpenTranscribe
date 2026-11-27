@@ -50,6 +50,11 @@ REPO="attevon-llc/OpenTranscribe"
 # earlier, on the manifest itself), so nothing regressed here. Raise this only when a
 # release genuinely drops out of support; never lower it to silence a red run.
 MIN_SUPPORTED_RELEASE="v0.3.0"
+
+# The first release published with signed release metadata (docs/design/update_signing_plan.md). The
+# installer verifies a release at or above it and refuses to install it unsigned; older releases carry
+# no signature and are installed with the documented override, so this gate keeps covering them.
+FIRST_SIGNED_RELEASE="v0.7.0"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALLER="$ROOT/setup-opentranscribe.sh"
 MANAGER="$ROOT/opentranscribe.sh"
@@ -76,6 +81,13 @@ fail() {
         FAILURES=$((FAILURES + 1))
         echo "    ${RED}✗${NC} $1"
     fi
+}
+
+# True when $1 predates signed releases.
+is_unsigned_release() {
+    local oldest
+    oldest=$(printf '%s\n%s\n' "${1#v}" "${FIRST_SIGNED_RELEASE#v}" | sort -V | head -1)
+    [[ "$oldest" == "${1#v}" && "${1#v}" != "${FIRST_SIGNED_RELEASE#v}" ]]
 }
 
 # True when $1 is older than MIN_SUPPORTED_RELEASE.
@@ -134,6 +146,8 @@ require_functions() {
     for spec in "$INSTALLER:resolve_install_ref" \
         "$INSTALLER:resolve_default_branch" \
         "$INSTALLER:download_release_manifest_artifacts" \
+        "$INSTALLER:fetch_release_manifest" \
+        "$INSTALLER:download_manifest_artifact" \
         "$MANAGER:read_env_value" \
         "$MANAGER:resolve_default_branch" \
         "$MANAGER:deployment_ref" \
@@ -168,11 +182,17 @@ check_fresh_install() {
 
     if ! (
         cd "$workdir"
+        # Releases that predate signing are installed with the documented override; a signed release
+        # gets none, so its signature must verify against the keyring embedded in the installer.
+        is_unsigned_release "$tag" && export OPENTRANSCRIBE_ALLOW_UNSIGNED=true
         # shellcheck disable=SC2016  # the harness is built as text on purpose
         bash -c "
             set -uo pipefail
             RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
+            $(sed -n '/^# --- BEGIN release-verify/,/^# --- END release-verify ---$/p' "$INSTALLER")
             $(extract_fn "$INSTALLER" resolve_default_branch)
+            $(extract_fn "$INSTALLER" fetch_release_manifest)
+            $(extract_fn "$INSTALLER" download_manifest_artifact)
             $(extract_fn "$INSTALLER" download_release_manifest_artifacts)
             OPENTRANSCRIBE_BRANCH='$tag' download_release_manifest_artifacts
         "
@@ -183,6 +203,13 @@ check_fresh_install() {
         return
     fi
     pass "fresh install at ${tag}: all required artifacts downloaded"
+    if ! is_unsigned_release "$tag"; then
+        if grep -q "signature verified" "$log"; then
+            pass "fresh install at ${tag}: the release signature verified"
+        else
+            fail "fresh install at ${tag}: installed without a verified signature"
+        fi
+    fi
 
     # issue #723: when the manifest had to be borrowed from the default branch (this tag
     # predates release-manifest.txt), a REQUIRED entry the borrowed manifest lists but $tag

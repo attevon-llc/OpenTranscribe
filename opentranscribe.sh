@@ -45,6 +45,10 @@ fi
 # common.sh: without it the upgrade runs, unwarned.
 # shellcheck source=scripts/lib/stale-env-values.sh
 [ -f ./scripts/lib/stale-env-values.sh ] && . ./scripts/lib/stale-env-values.sh
+# Release signature verification for update-full. Unlike the two above this one is NOT optional:
+# update-full refuses (fail closed) when it is missing, see cmd_update_full.
+# shellcheck source=scripts/lib/release-verify.sh
+[ -f ./scripts/lib/release-verify.sh ] && . ./scripts/lib/release-verify.sh
 
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
 # `:=` is safe to run whether or not common.sh (above) already assigned it -- unlike a
@@ -2210,7 +2214,9 @@ update_fetch_manifest() {
         rm -f release-manifest.txt.new
         fallback_branch=$(resolve_default_branch)
 
-        if [ -n "$fallback_branch" ] && [ "$fallback_branch" != "$branch" ] &&
+        # A signed release carries its own manifest in the signed list, so a missing one is a failure,
+        # never a reason to take an unsigned list from another branch.
+        if [ "${RELEASE_SIGNING_MODE:-}" != verified ] && [ -n "$fallback_branch" ] && [ "$fallback_branch" != "$branch" ] &&
             curl -fsSL "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${fallback_branch}/release-manifest.txt" \
                 -o release-manifest.txt.new; then
             MANIFEST_BORROWED=1
@@ -2225,6 +2231,10 @@ update_fetch_manifest() {
             exit 1
         fi
     fi
+    if [ "${RELEASE_SIGNING_MODE:-}" = verified ] && ! release_signing_check_staged release-manifest.txt.new release-manifest.txt; then
+        rm -f release-manifest.txt.new
+        exit 1
+    fi
     mv release-manifest.txt.new release-manifest.txt
 }
 
@@ -2238,13 +2248,24 @@ update_download_artifact() {
     [ "$artifact_dir" = "." ] || mkdir -p "$artifact_dir"
 
     # -s: an empty 200 body must not replace a working file (the installer checks the same).
-    if curl -fsSL "$github_raw/$artifact_path" -o "${artifact_path}.new" && [ -s "${artifact_path}.new" ]; then
+    # In verified mode the signed list decides what exists: an unlisted path is never fetched, and a
+    # listed one whose bytes differ from the signed hash is a hard failure even when optional.
+    local signed=1
+    if [ "${RELEASE_SIGNING_MODE:-}" = verified ] && release_signing_unlisted "$artifact_path"; then
+        signed=0
+    fi
+    if [ "$signed" -eq 1 ] && curl -fsSL "$github_raw/$artifact_path" -o "${artifact_path}.new" && [ -s "${artifact_path}.new" ]; then
+        if [ "${RELEASE_SIGNING_MODE:-}" = verified ] && ! release_signing_check_staged "${artifact_path}.new" "$artifact_path"; then
+            rm -f "${artifact_path}.new"
+            return 1
+        fi
         mv "${artifact_path}.new" "$artifact_path"
         case ",$artifact_flags," in *,exec,*) chmod +x "$artifact_path" ;; esac
         echo -e "  ${GREEN}✓${NC} $artifact_path"
         return 0
     fi
     rm -f "${artifact_path}.new"
+    [ "$signed" -eq 1 ] || echo -e "  ${YELLOW}ℹ${NC}  $artifact_path is not in the signed release file list"
     case ",$artifact_flags," in
         *,optional,*)
             echo -e "  ${YELLOW}⚠️${NC} $artifact_path (optional, not in this release)"
@@ -2344,7 +2365,37 @@ update_print_model_cache_note() {
     fi
 }
 
+# Establish RELEASE_SIGNING_MODE for ref $1: `verified` (signed file list fetched and checked) or
+# `unsigned` (explicit override). Returns 1 when the update must not proceed.
+update_require_signature() {
+    if ! declare -F release_signing_begin >/dev/null; then
+        # The override must still work to repair an install whose verifier file is missing.
+        case "${OPENTRANSCRIBE_ALLOW_UNSIGNED:-}" in
+            true | 1 | yes)
+                RELEASE_SIGNING_MODE=unsigned
+                echo -e "${YELLOW}⚠️  OPENTRANSCRIBE_ALLOW_UNSIGNED is set: release files are NOT being verified.${NC}"
+                return 0
+                ;;
+        esac
+        echo -e "${RED}❌ scripts/lib/release-verify.sh is missing, so the release signature cannot be checked.${NC}"
+        echo -e "${YELLOW}   Re-run the installer, or accept the risk with --allow-unsigned.${NC}"
+        return 1
+    fi
+    release_signing_begin "$1"
+}
+
 cmd_update_full() {
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            --allow-unsigned) export OPENTRANSCRIBE_ALLOW_UNSIGNED=true ;;
+            *)
+                echo -e "${RED}❌ Unknown option for update-full: ${arg}${NC}"
+                echo "Usage: ./opentranscribe.sh update-full [--allow-unsigned]"
+                exit 2
+                ;;
+        esac
+    done
     check_environment
     echo -e "${YELLOW}📥 Full update: Updating configuration files and Docker images...${NC}"
     echo ""
@@ -2355,6 +2406,9 @@ cmd_update_full() {
     # URL-encode the branch name (replace / with %2F for feature branches)
     encoded_branch="${branch//\//%2F}"
     github_raw="https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${encoded_branch}"
+
+    # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
+    update_require_signature "$branch" || exit 1
 
     # Backup current opentranscribe.sh
     cp opentranscribe.sh opentranscribe.sh.bak 2>/dev/null || true

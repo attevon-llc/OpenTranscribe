@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import extract_release_verify_block
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
@@ -210,6 +212,7 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
     snippet = (
         "set -uo pipefail\nset -e\n"
         "RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        + extract_release_verify_block()
         + "\n".join(
             _extract_function(INSTALLER, n)
             for n in [
@@ -225,7 +228,11 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
         capture_output=True,
         text=True,
         cwd=str(workdir),
-        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "OPENTRANSCRIBE_BRANCH": "master"},
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "OPENTRANSCRIBE_BRANCH": "master",
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "true",
+        },
     )
     assert proc.returncode == 0, f"replay loop failed:\n{proc.stdout}\n{proc.stderr}"
 
@@ -320,6 +327,7 @@ def test_a_pinned_install_survives_a_required_entry_the_tag_predates(tmp_path):
     snippet = (
         "set -uo pipefail\nset -e\n"
         "RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        + extract_release_verify_block()
         + _extract_function(INSTALLER, "resolve_default_branch")
         + "\n"
         + "\n".join(
@@ -337,7 +345,11 @@ def test_a_pinned_install_survives_a_required_entry_the_tag_predates(tmp_path):
         capture_output=True,
         text=True,
         cwd=str(workdir),
-        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "OPENTRANSCRIBE_BRANCH": old_tag},
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "OPENTRANSCRIBE_BRANCH": old_tag,
+            "OPENTRANSCRIBE_ALLOW_UNSIGNED": "true",
+        },
     )
     assert proc.returncode == 0, (
         f"a pinned install at {old_tag} failed because today's manifest requires "

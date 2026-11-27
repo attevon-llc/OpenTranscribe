@@ -107,6 +107,9 @@ scripts/common.sh	exec
 scripts/lib/service-credentials.sh	exec
 # Sourced by opentranscribe.sh: warns about stale .env values before an upgrade (#709).
 scripts/lib/stale-env-values.sh	exec
+# Sourced by opentranscribe.sh: verifies the release signature before update-full downloads anything.
+# The installer embeds a verbatim copy; test_release_signing_verify.py pins the two together.
+scripts/lib/release-verify.sh	exec
 scripts/generate-ssl-cert.sh	exec
 scripts/fix-model-permissions.sh	exec
 scripts/download-models.sh	exec

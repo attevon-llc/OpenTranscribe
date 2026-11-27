@@ -431,6 +431,10 @@ else
         exit 3
     fi
     export TO_BRANCH
+    # The branch under test has no signed release metadata (signing happens at `finish`), so the
+    # installer's fail-closed signature check cannot pass for it. The signed path is covered by
+    # test_release_signing_verify.py and, after publishing, by verify-install-paths.sh.
+    export OPENTRANSCRIBE_ALLOW_UNSIGNED=true
     echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
 
 

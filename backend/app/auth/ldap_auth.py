@@ -113,7 +113,7 @@ class LdapConfig:
             server=settings.LDAP_SERVER,
             port=settings.LDAP_PORT,
             use_ssl=settings.LDAP_USE_SSL,
-            use_tls=getattr(settings, "LDAP_USE_TLS", False),
+            use_tls=settings.LDAP_USE_TLS,
             ca_cert_file=settings.LDAP_CA_CERT_FILE,
             tls_server_name=settings.LDAP_TLS_SERVER_NAME,
             tls_skip_verify=settings.LDAP_TLS_SKIP_VERIFY,

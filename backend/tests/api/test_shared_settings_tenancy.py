@@ -272,6 +272,6 @@ def test_protected_media_auth_config_is_resolved_for_the_caller(monkeypatch):
             seen.append(user_id)
             return {"hosts": ["h.example.com"]}
 
-    monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [_Provider()])
+    monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [_Provider()])
     assert pmp.get_protected_media_auth_config(user_id=42) == [{"hosts": ["h.example.com"]}]
     assert seen == [42]

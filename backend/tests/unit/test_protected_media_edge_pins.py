@@ -261,7 +261,7 @@ def test_a_signature_failure_is_skipped_inside_the_guarded_block(monkeypatch, ca
         return real_signature(fn, *a, **k)
 
     monkeypatch.setattr(inspect, "signature", _fail_for_bad)
-    monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [bad, good])
+    monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [bad, good])
 
     with caplog.at_level(logging.WARNING, logger=pmp.logger.name):
         configs = pmp.get_protected_media_auth_config()
@@ -339,7 +339,7 @@ def test_a_raising_can_handle_is_logged_with_a_traceback(monkeypatch, caplog):
         def can_handle(self, url, user_id=None):
             raise RuntimeError("plugin bug")
 
-    monkeypatch.setattr(mds, "PROTECTED_MEDIA_PROVIDERS", [_Raising()])
+    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: [_Raising()])
 
     with caplog.at_level(logging.WARNING, logger="app.services.media_download_service"):
         assert MediaDownloadService()._get_protected_provider(URL, user_id=1) is None

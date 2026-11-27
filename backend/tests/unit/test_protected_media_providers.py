@@ -204,7 +204,7 @@ class TestGetProtectedMediaAuthConfig:
     def test_aggregates_configs_from_multiple_providers_in_order(self, monkeypatch):
         p1 = _FakeProvider({"hosts": ["a.example.com"], "auth_type": "user_password"})
         p2 = _FakeProvider({"hosts": ["b.example.com"], "auth_type": "api_key"})
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [p1, p2])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
 
@@ -216,7 +216,7 @@ class TestGetProtectedMediaAuthConfig:
     def test_a_provider_returning_an_empty_dict_is_excluded(self, monkeypatch):
         p1 = _FakeProvider({"hosts": ["a.example.com"]})
         p2 = _FakeProvider({})  # opted out of public config
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [p1, p2])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
         assert configs == [{"hosts": ["a.example.com"]}]
@@ -224,7 +224,7 @@ class TestGetProtectedMediaAuthConfig:
     def test_a_provider_with_no_get_public_auth_config_method_is_skipped(self, monkeypatch):
         p1 = _FakeProvider({"hosts": ["a.example.com"]})
         p2 = _NoConfigMethodProvider()
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [p1, p2])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
         assert configs == [{"hosts": ["a.example.com"]}]
@@ -233,7 +233,7 @@ class TestGetProtectedMediaAuthConfig:
         p1 = _FakeProvider({"hosts": ["a.example.com"]})
         p2 = _FakeProvider(raises=True)
         p3 = _FakeProvider({"hosts": ["c.example.com"]})
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [p1, p2, p3])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2, p3])
 
         configs = pmp.get_protected_media_auth_config()
         assert configs == [
@@ -242,14 +242,14 @@ class TestGetProtectedMediaAuthConfig:
         ]
 
     def test_empty_registry_returns_empty_list(self, monkeypatch):
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", list)
         assert pmp.get_protected_media_auth_config() == []
 
     def test_raising_provider_is_logged(self, monkeypatch, caplog):
         import logging
 
         p1 = _FakeProvider(raises=True)
-        monkeypatch.setattr(pmp, "PROTECTED_MEDIA_PROVIDERS", [p1])
+        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1])
 
         with caplog.at_level(logging.WARNING, logger="app.services.protected_media_providers"):
             configs = pmp.get_protected_media_auth_config()

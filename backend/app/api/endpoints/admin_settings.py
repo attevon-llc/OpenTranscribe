@@ -520,9 +520,8 @@ def delete_media_source(
 def _reload_protected_media_providers() -> None:
     """Reload the protected media provider registry after config changes."""
     try:
-        from app.services import protected_media_providers
-        from app.services.protected_media_providers import _load_providers
+        from app.services.protected_media_providers import get_protected_media_providers
 
-        protected_media_providers.PROTECTED_MEDIA_PROVIDERS = _load_providers()
+        get_protected_media_providers.cache_clear()
     except (ImportError, OSError) as e:
         logger.warning("Failed to reload protected media providers: %s", e, exc_info=True)

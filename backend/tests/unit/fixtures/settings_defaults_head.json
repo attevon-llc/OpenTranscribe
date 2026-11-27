@@ -94,6 +94,10 @@
    "annotation": "<class 'str'>",
    "default": "'universal'"
   },
+  "AUDIT_LOG_ASYNC_INDEXING": {
+   "annotation": "<class 'bool'>",
+   "default": "True"
+  },
   "AUDIT_LOG_ENABLED": {
    "annotation": "<class 'bool'>",
    "default": "True"

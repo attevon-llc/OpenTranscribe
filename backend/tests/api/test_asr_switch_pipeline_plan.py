@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.core.config import settings
 from app.models import UserSetting
@@ -86,8 +87,7 @@ def test_activating_a_segment_timed_model_is_accepted_with_its_warning(
         headers=user_token_headers,
     )
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["config_uuid"] == str(segment_timed.uuid)
     assert "segment_timing_only" in _codes(body)
     assert _active_id(db_session, normal_user) == str(segment_timed.id)
@@ -232,8 +232,7 @@ def test_deleting_the_active_config_promotes_a_runnable_one_over_an_earlier_unti
 
     response = client.delete(f"{_BASE}/config/{active.uuid}", headers=user_token_headers)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert (body["deleted"], body["diarizer_source_reverted"]) == (True, False)
     assert response.json()["config_uuid"] == str(runnable.uuid)
     assert _active_id(db_session, normal_user) == str(runnable.id)
@@ -247,8 +246,7 @@ def test_deleting_the_active_config_clears_when_nothing_else_is_runnable(
 
     response = client.delete(f"{_BASE}/config/{active.uuid}", headers=user_token_headers)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert (body["deleted"], body["diarizer_source_reverted"]) == (True, False)
     assert response.json()["config_uuid"] is None
     assert _active_id(db_session, normal_user) is None
@@ -264,8 +262,7 @@ def test_deleting_reports_the_pipeline_it_leaves(
 
     response = client.delete(f"{_BASE}/config/{active.uuid}", headers=user_token_headers)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["message"] == "ASR configuration deleted"
     issues = {(i["code"], i["severity"], i["step"]) for i in body["pipeline_issues"]}
     assert ("pyannote_key_missing", "error", "diarization") in issues

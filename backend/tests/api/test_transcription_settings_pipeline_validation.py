@@ -13,6 +13,7 @@ import uuid
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.models import UserSetting
 from app.services.pipeline_plan import ISSUE_MESSAGES
@@ -281,8 +282,7 @@ def test_locked_source_ignores_the_diarizer_config(
         diarization_asr_config_uuid=str(diarizer.uuid),
         source_language="de",
     )
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["diarization_source"] == "provider"
     assert body["diarization_asr_config_uuid"] is None
     assert body["source_language"] == "de"

@@ -29,6 +29,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import HTTPException
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.models.media import MediaFile
 
@@ -269,8 +270,7 @@ class TestTranscriptionSettingLocks:
             headers=user_token_headers,
             json={"diarization_source": "off", "source_language": "de"},
         )
-        assert response.status_code == status.HTTP_200_OK, response.text
-        body = response.json()
+        body = ok_json(response)
         assert body["diarization_source"] == "provider"
         # The unlocked field in the same request is still saved.
         assert body["source_language"] == "de"
@@ -312,8 +312,7 @@ class TestTranscriptionSettingLocks:
             headers=user_token_headers,
             json=_ADVANCED_WRITE,
         )
-        assert response.status_code == status.HTTP_200_OK, response.text
-        body = response.json()
+        body = ok_json(response)
         assert body["vad_threshold"] == DEFAULT_VAD_THRESHOLD
         assert body["repetition_penalty"] == DEFAULT_REPETITION_PENALTY
         assert body["hallucination_silence_threshold"] is None

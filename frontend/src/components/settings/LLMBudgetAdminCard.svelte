@@ -152,10 +152,10 @@
   }
 
   .field {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     max-width: 20rem;
+    display: flex;
+    flex-flow: column;
   }
 
   .field-label {

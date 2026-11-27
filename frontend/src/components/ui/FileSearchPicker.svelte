@@ -126,15 +126,15 @@
 
 <style>
   .file-search-picker {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
+    display: flex;
+    flex-flow: column;
   }
 
   .field {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
+    display: flex;
+    flex-flow: column;
   }
 
   .field-label {

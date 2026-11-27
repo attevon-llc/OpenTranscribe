@@ -117,12 +117,12 @@
     color: var(--text-color);
   }
   .field {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     font-size: var(--font-size-md);
     color: var(--text-color);
     max-width: 22rem;
+    display: flex;
+    flex-flow: column;
   }
   .field small {
     color: var(--text-secondary);

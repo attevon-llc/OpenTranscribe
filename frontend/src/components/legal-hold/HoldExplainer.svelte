@@ -101,9 +101,9 @@
   .points {
     margin: 0;
     padding-inline-start: var(--space-5);
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     line-height: var(--line-height-body);
+    display: flex;
+    flex-flow: column;
   }
 </style>

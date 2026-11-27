@@ -461,11 +461,11 @@
 
   /* Controls: over the picture for video, a bar on the surface for audio */
   .mini-player :global(.mini-controls) {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1-5) var(--space-1-5) var(--space-1);
     transition: opacity var(--duration-base) var(--ease-standard);
+    display: flex;
+    flex-flow: column;
   }
 
   .video-mode :global(.mini-controls) {

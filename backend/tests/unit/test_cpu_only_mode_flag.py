@@ -58,8 +58,11 @@ def _env(extra: dict[str, str] | None = None, path_prefix: Path | None = None) -
 def _bash(
     body: str, cwd: Path, env: dict[str, str], args: list[str] | None = None
 ) -> subprocess.CompletedProcess[str]:
+    # The body (the whole installer plus a harness) is fed on stdin: as a ``-c`` argument it
+    # exceeds the kernel's per-argument limit (MAX_ARG_STRLEN, 128 KiB) once the installer grows.
     return subprocess.run(
-        ["bash", "-c", body, "bash", *(args or [])],
+        ["bash", "-s", "--", *(args or [])],
+        input=body,
         cwd=cwd,
         capture_output=True,
         text=True,

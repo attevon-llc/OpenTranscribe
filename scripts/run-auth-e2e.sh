@@ -198,7 +198,6 @@ wait_for_http() {
 get_admin_token() {
     local resp
     resp=$(curl -sf -X POST "${BACKEND_URL}/api/auth/token" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=${ADMIN_EMAIL}&password=${ADMIN_PASSWORD}" 2>/dev/null) || return 1
 
     # Check if MFA is required
@@ -207,7 +206,6 @@ get_admin_token() {
         reset_admin_mfa_db
         # Retry login
         resp=$(curl -sf -X POST "${BACKEND_URL}/api/auth/token" \
-            -H "Content-Type: application/x-www-form-urlencoded" \
             -d "username=${ADMIN_EMAIL}&password=${ADMIN_PASSWORD}" 2>/dev/null) || return 1
     fi
 

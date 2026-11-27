@@ -56,7 +56,6 @@ echo -e "${YELLOW}----------------------------------------${NC}"
 
 # Test local admin login
 RESPONSE=$(curl -s -X POST "$API_URL/auth/token" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=admin@example.com&password=password")
 
 if echo "$RESPONSE" | grep -q "access_token"; then
@@ -91,7 +90,6 @@ read -r -p "Press Enter when you've created the user (or Ctrl+C to exit)..."
 echo ""
 echo "Testing LDAP login by username (testuser)..."
 RESPONSE=$(curl -s -X POST "$API_URL/auth/token" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=testuser&password=testpassword123")
 
 if echo "$RESPONSE" | grep -q "access_token"; then
@@ -122,7 +120,6 @@ echo -e "${YELLOW}----------------------------------------${NC}"
 # Test LDAP user login by email
 echo "Testing LDAP login by email (testuser@example.com)..."
 RESPONSE=$(curl -s -X POST "$API_URL/auth/token" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=testuser@example.com&password=testpassword123")
 
 if echo "$RESPONSE" | grep -q "access_token"; then
@@ -140,7 +137,6 @@ echo -e "${YELLOW}----------------------------------------${NC}"
 echo "Checking that LDAP users are prevented from local password auth..."
 # This should fail because the user is now stored as auth_type='ldap'
 RESPONSE=$(curl -s -X POST "$API_URL/auth/token" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=testuser@example.com&password=wrongpassword")
 
 if echo "$RESPONSE" | grep -q "Incorrect"; then

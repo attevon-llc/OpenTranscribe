@@ -568,6 +568,29 @@ detect_and_configure_hardware() {
   echo "  Docker Runtime: ${DOCKER_RUNTIME:-default}"
 }
 
+# Picks the compute target for start/reset. --cpu and --lite never probe the GPU: they pin
+# CPU-safe defaults, so the GPU overlay is not added. Anything else is detected from the host.
+apply_compute_mode() {
+  local cpu_requested="$1"
+  local lite_requested="$2"
+  local reason
+
+  if [ -n "$cpu_requested" ]; then
+    echo "🧮 CPU-only mode enabled: transcription runs locally on the CPU and the GPU overlay is not loaded"
+    reason="--cpu requested"
+  elif [ -n "$lite_requested" ]; then
+    reason="lite mode uses cloud ASR providers"
+  else
+    detect_and_configure_hardware
+    return
+  fi
+
+  echo "ℹ️  Skipping GPU detection ($reason)"
+  export DOCKER_RUNTIME=""
+  export COMPUTE_TYPE="int8"
+  export USE_GPU="false"
+}
+
 # Add GPU compose overlay(s) to COMPOSE_FILES.
 # Handles Blackwell detection — must be called after detect_environment().
 # Usage: add_gpu_overlay
@@ -2568,26 +2591,10 @@ start_app() {
     echo "☁️  Lite mode enabled (cloud-only ASR, no GPU required)"
   fi
 
-  if [ -n "$CPU_FLAG" ]; then
-    echo "🧮 CPU-only mode enabled: transcription runs locally on the CPU and the GPU overlay is not loaded"
-  fi
-
   # Ensure Docker is running
   check_docker
 
-  # --cpu and --lite skip hardware detection (and so the GPU overlay); only the message differs.
-  if [ -n "$CPU_FLAG" ] || [ -n "$LITE_FLAG" ]; then
-    if [ -n "$CPU_FLAG" ]; then
-      echo "ℹ️  Skipping GPU detection (--cpu requested)"
-    else
-      echo "ℹ️  Skipping GPU detection (lite mode uses cloud ASR providers)"
-    fi
-    export DOCKER_RUNTIME=""
-    export COMPUTE_TYPE="int8"
-    export USE_GPU="false"
-  else
-    detect_and_configure_hardware
-  fi
+  apply_compute_mode "$CPU_FLAG" "$LITE_FLAG"
 
   # Set build environment
   export BUILD_ENV="$ENVIRONMENT"
@@ -3313,26 +3320,10 @@ reset_and_init() {
     echo "☁️  Lite mode enabled (cloud-only ASR, no GPU required)"
   fi
 
-  if [ -n "$CPU_FLAG" ]; then
-    echo "🧮 CPU-only mode enabled: transcription runs locally on the CPU and the GPU overlay is not loaded"
-  fi
-
   # Ensure Docker is running
   check_docker
 
-  # --cpu and --lite skip hardware detection (and so the GPU overlay); only the message differs.
-  if [ -n "$CPU_FLAG" ] || [ -n "$LITE_FLAG" ]; then
-    if [ -n "$CPU_FLAG" ]; then
-      echo "ℹ️  Skipping GPU detection (--cpu requested)"
-    else
-      echo "ℹ️  Skipping GPU detection (lite mode uses cloud ASR providers)"
-    fi
-    export DOCKER_RUNTIME=""
-    export COMPUTE_TYPE="int8"
-    export USE_GPU="false"
-  else
-    detect_and_configure_hardware
-  fi
+  apply_compute_mode "$CPU_FLAG" "$LITE_FLAG"
 
   # Set build environment
   export BUILD_ENV="$ENVIRONMENT"

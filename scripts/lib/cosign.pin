@@ -1,0 +1,12 @@
+# Pinned cosign release used to sign and verify the published container images.
+# Read by scripts/install-cosign.sh and scripts/lib/image-signing.sh (KEY=value, no quoting).
+#
+# The SHA-256 values are the ones in that release's `cosign_checksums.txt`
+# (https://github.com/sigstore/cosign/releases). To bump: read the new checksums, verify the new
+# binary with the previously pinned cosign (docs-site/docs/developer-guide/releasing.md,
+# "Signing the published images"), update this file, re-run scripts/install-cosign.sh.
+version=v3.1.6
+sha256_linux_amd64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+sha256_linux_arm64=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+sha256_darwin_amd64=a91eebd5824c1d40a2f3fb730a65f470ec0acf99e5c63dc7b79c322eeb9b5549
+sha256_darwin_arm64=0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba

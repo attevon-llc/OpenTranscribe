@@ -27,6 +27,12 @@ RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 export STAGE_ID=publish
 # shellcheck source=scripts/release/criteria-lib.sh
 source "$SCRIPT_DIR/criteria-lib.sh"
+# shellcheck source=scripts/lib/image-signing.sh
+source "$REPO_ROOT/scripts/lib/image-signing.sh"
+# shellcheck source=scripts/release/release-assets.sh
+source "$SCRIPT_DIR/release-assets.sh"
+# Publishing never honours a dry run (it always pushes), so signing must never skip on one.
+IMGSIGN_DRY_RUN=false
 
 # Emits the criteria recorded SO FAR and exits the ORIGINAL code. Never
 # criteria_assert_all_checked on an early exit: the later criteria genuinely were not checked
@@ -69,6 +75,16 @@ if [[ "$(docker buildx inspect "$BUILDER" 2>/dev/null | grep -ci 'error')" -gt 0
     publish_fail_out 3 '"./scripts/setup-remote-builder.sh --host user@<current-ip>"'
 fi
 record remote-builder-available pass "$BUILDER"
+
+# Signing is checked BEFORE anything is pushed: a release that cannot be signed must publish
+# nothing, not publish unsigned images and then fail (fail closed). See scripts/lib/image-signing.sh.
+if ! imgsign_preflight; then
+    record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
+        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Signing the published images"
+    echo -e "${RED}cannot sign the images -- refusing to publish: ${IMGSIGN_PROBLEMS[*]}${NC}" >&2
+    publish_fail_out 3 '"export COSIGN_KEY and COSIGN_PASSWORD (releasing.md, Signing the published images)"'
+fi
+record image-signing-ready pass "pinned cosign $(imgsign_pinned_version), key matches security/keys/cosign.pub"
 
 echo -e "${YELLOW}PUBLISHING ${VERSION} to Docker Hub (:${VERSION} only, not :latest)${NC}" >&2
 
@@ -461,7 +477,68 @@ record index-declares-exact-platform-set "$b_outcome" "$b_detail" "$b_fix"
 IFS=$'\t' read -r c_outcome c_detail c_fix < <(check_verdict c "two-platform component(s)")
 record cross-arch-equivalence "$c_outcome" "$c_detail" "$c_fix"
 
-# Both halves of the contract. Reachable on both outcomes — all five criteria are recorded
+# --- Sign the published indexes and attach each leg's SBOM (keyed cosign) ----------------------
+#
+# Signing is by DIGEST: the index digest read back from the registry for each repo:vX.Y.Z, with
+# --recursive so every platform manifest in it is signed too. `:latest` is later a digest COPY of
+# this index (90-promote.sh), so these signatures verify under `:latest` without re-signing.
+# Nothing here may change the published manifests after this point.
+#
+# The SBOMs are the per-leg CycloneDX files the scan stage wrote (the same files `finish`
+# attaches to the GitHub release); each is attested to the digest `docker push` reported for its
+# leg. Warn severity: the signature is the guarantee, the attestation is additive.
+# --- BEGIN sign-published-images ---
+sign_failed=(); signed_count=0
+if [[ $manifest_check_rc -ne 0 ]]; then
+    record images-signed not-measured "not signed: the manifest structure checks failed" \
+        "fix the (a)/(b)/(c) findings above, then re-run publish"
+    record sbom-attested not-measured "not attested: the manifest structure checks failed"
+else
+    for a_component in "${!COMP_REPO[@]}"; do
+        a_repo="${COMP_REPO[$a_component]}"
+        if imgsign_sign_tag "${a_repo}:${VERSION}"; then
+            signed_count=$((signed_count + 1))
+        else
+            sign_failed+=("${a_repo}:${VERSION}")
+        fi
+    done
+    if (( ${#sign_failed[@]} )); then
+        record images-signed fail "signing failed: ${sign_failed[*]} (images are published but NOT fully signed)" \
+            "fix the key problem, then re-run: ./scripts/release.sh publish ${VERSION} --yes"
+    elif (( signed_count == 0 )); then
+        record images-signed not-measured "no index was signed"
+    else
+        record images-signed pass "${signed_count} index(es) signed by digest, platform manifests included"
+    fi
+
+    sbom_dir="$(release_assets_resolve_scan_dir "$VERSION")"
+    sbom_missing=(); sbom_failed=(); sbom_count=0
+    for leg in "${declared_legs[@]}"; do
+        IFS='|' read -r l_component l_capability l_platform <<< "$leg"
+        key="${l_component}|${l_platform}"
+        l_tag="${ROW_TAG[$key]}"
+        sbom_file="${sbom_dir}/${l_component}-${l_platform#linux/}-sbom.json"
+        if [[ ! -s "$sbom_file" ]]; then
+            sbom_missing+=("${l_component}-${l_platform#linux/}")
+        elif imgsign_attest_sbom "${ROW_REPO[$key]}@${LEG_PUSHED[$l_tag]}" "$sbom_file"; then
+            sbom_count=$((sbom_count + 1))
+        else
+            sbom_failed+=("${l_tag}")
+        fi
+    done
+    if (( ${#sbom_failed[@]} )); then
+        record sbom-attested fail "attestation failed for: ${sbom_failed[*]}" \
+            "re-run publish; the signatures above are unaffected"
+    elif (( ${#sbom_missing[@]} )); then
+        record sbom-attested not-measured "no SBOM in ${sbom_dir} for: ${sbom_missing[*]}" \
+            "./scripts/release.sh scan ${VERSION}"
+    else
+        record sbom-attested pass "${sbom_count} leg SBOM(s) attested"
+    fi
+fi
+# --- END sign-published-images ---
+
+# Both halves of the contract. Reachable on both outcomes — every criterion is recorded
 # above regardless of manifest_check_rc — so this cannot turn a gate failure (1) into a
 # wiring-misuse exit (2).
 criteria_assert_all_checked
@@ -469,6 +546,10 @@ criteria_assert_all_checked
 if [[ $manifest_check_rc -ne 0 ]]; then
     echo -e "${RED}manifest structure checks FAILED — refusing to report a clean publish${NC}" >&2
     publish_fail_out 1 '"read the (a)/(b)/(c) findings above before promoting"'
+fi
+if (( ${#sign_failed[@]} )); then
+    echo -e "${RED}signing FAILED: ${sign_failed[*]} — the images are on Docker Hub UNSIGNED; do not promote${NC}" >&2
+    publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release.sh publish ${VERSION} --yes\""
 fi
 
 echo -e "${GREEN}published ${VERSION} — manifest structure verified for every declared leg/index${NC}" >&2

@@ -49,6 +49,11 @@ export STAGE_ID=smoke
 source "$SCRIPT_DIR/criteria-lib.sh"
 # shellcheck source=scripts/release/live-stack-lib.sh
 source "$SCRIPT_DIR/live-stack-lib.sh"
+# shellcheck source=scripts/lib/image-signing.sh
+source "$REPO_ROOT/scripts/lib/image-signing.sh"
+# shellcheck source=scripts/release/published-repos.sh
+source "$SCRIPT_DIR/published-repos.sh"
+IMGSIGN_DRY_RUN=false
 
 fail=0
 
@@ -176,6 +181,51 @@ assert_cuda_capability() {
         fail=1
     fi
 }
+
+# ── Published signatures ───────────────────────────────────────────────────
+# Verified BEFORE any published image is pulled and run below: a tag that does not verify against
+# the committed public key must not be executed. Needs only the pinned cosign and
+# security/keys/cosign.pub, no secret. Same helper `promote` uses for :latest.
+# --- BEGIN verify-published-signatures ---
+sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
+sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
+sig_checked=0; sig_bad=(); att_checked=0; att_bad=()
+if ! imgsign_verify_ready; then
+    record published-signatures-verify not-measured "${IMGSIGN_PROBLEMS[*]}" \
+        "scripts/install-cosign.sh; commit security/keys/cosign.pub"
+    record sbom-attestations-verify not-measured "${IMGSIGN_PROBLEMS[*]}"
+    fail=1
+else
+    while IFS=$'\t' read -r _sig_component sig_img; do
+        [[ -n "$sig_img" ]] || continue
+        sig_checked=$((sig_checked + 1))
+        imgsign_verify_ref "${sig_img}:${VERSION}" || sig_bad+=("${sig_img}:${VERSION}")
+    done <<< "$sig_repos_tsv"
+    while IFS=$'\t' read -r _att_component att_ref; do
+        [[ -n "$att_ref" ]] || continue
+        att_checked=$((att_checked + 1))
+        imgsign_verify_attestation "$att_ref" || att_bad+=("$att_ref")
+    done < <(imgsign_leg_refs "$VERSION" "$sig_repos_tsv" "$sig_platform_tsv")
+
+    if (( ${#sig_bad[@]} )); then
+        record published-signatures-verify fail "do not verify: ${sig_bad[*]}" \
+            "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY matches security/keys/cosign.pub"
+        fail=1
+    elif (( sig_checked == 0 )); then
+        record published-signatures-verify not-measured "no published repo was checked"
+        fail=1
+    else
+        record published-signatures-verify pass "${sig_checked} index(es) verify against security/keys/cosign.pub"
+    fi
+    if (( ${#att_bad[@]} )); then
+        record sbom-attestations-verify fail "do not verify: ${att_bad[*]}"
+    elif (( att_checked == 0 )); then
+        record sbom-attestations-verify not-measured "no leg tag was checked"
+    else
+        record sbom-attestations-verify pass "${att_checked} leg SBOM attestation(s) verify"
+    fi
+fi
+# --- END verify-published-signatures ---
 
 echo -e "${BLUE}amd64: full/CUDA image capability${NC}" >&2
 assert_cuda_capability "full-amd64" "$IMG_FULL" "" "true"

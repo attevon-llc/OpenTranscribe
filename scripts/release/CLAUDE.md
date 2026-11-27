@@ -100,6 +100,30 @@ publish:** a real `docker push` of a loaded arm64 image from this daemon. `remot
 is still checked although publish no longer uses the builder. A rebuild between `scan`/`rehearse`
 and `publish` re-records new IDs, so publish cannot detect that those were not re-run.
 
+### Image signing (keyed cosign) is wired through `scripts/lib/image-signing.sh`
+
+Plan, measured cosign behaviour and cited docs: `docs/design/container_image_signing_plan.md`;
+operator steps: releasing.md, "Signing the published images". Rules a change must keep:
+
+- **Digest, never tag.** `imgsign_sign_ref` / `imgsign_attest_sbom` refuse anything but
+  `repo@sha256:<64 hex>`; `--recursive` signs the platform images inside an index. `:latest` is a
+  digest copy (`90-promote.sh`), so it verifies without a new signature; never re-tag, rebuild or
+  re-assemble after `publish` has signed.
+- **Fail closed, before any push.** `80-publish.sh` runs `imgsign_preflight` right after the builder
+  check (`image-signing-ready`, exit 3). It sets `IMGSIGN_DRY_RUN=false` on purpose: the stage
+  always pushes, so a dry-run variable in the environment must never turn signing off. The
+  stage scripts `85-smoke.sh` and `90-promote.sh` do the same.
+- **Verification needs no secret**: pinned cosign + committed `security/keys/cosign.pub`, with
+  `--insecure-ignore-tlog=true` because the empty signing config (`security/keys/signing-config.json`)
+  keeps cosign from writing to any transparency log. A missing cosign or key is `not-measured`
+  (blocking), never a pass. `promote` verifies `:vX.Y.Z` BEFORE the copy and `:latest` after.
+- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/install-cosign.sh`; `imgsign_*` refuse any other
+  `GitVersion`. v3 flags differ from v2 and from the main-branch docs (`--no-signing-config` does not
+  exist in v3.1.6), so check a bump against `cosign <cmd> --help` of the new binary.
+- Tests: `backend/tests/unit/test_image_signing.py` (fake `cosign` from `tests/unit/_fake_cosign.py`;
+  the extracted `sign-published-images` and `verify-published-signatures` blocks; the real
+  `80-publish.sh` with no key). Not covered: a real signature on Docker Hub (first real publish).
+
 ### `80-publish.sh`'s manifest gate: two document shapes, three exit codes
 
 ⚠️ **`imagetools inspect --raw` returns two different documents and they carry different

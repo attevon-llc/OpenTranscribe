@@ -692,10 +692,30 @@ VERSION=v9.9.9
 fail=0
 %(block)s
 echo "FAIL=$fail"
+for component in "${!smoke_verified_ref[@]}"; do
+    echo "PINNED $component ${smoke_verified_ref[$component]}"
+done
+"""
+
+#: Registry digests come from the fake `imagetools inspect` (a hash of the tag asked about);
+#: `pull` and `run` answer like a healthy CPU image so the capability probe can complete.
+_FAKE_SMOKE_DOCKER = r"""#!/bin/bash
+echo "$*" >> "${FAKE_DOCKER_LOG:?}"
+case "$1 $2 $3" in
+  "buildx imagetools inspect")
+    [[ "$4" == "${FAKE_UNREADABLE_TAG:-}" ]] && exit 1
+    printf 'sha256:%s\n' "$(printf '%s' "$4" | sha256sum | cut -c1-64)"; exit 0 ;;
+esac
+case "$*" in
+  *"--entrypoint diar-server"*) exit 5 ;;
+  *"import torch"*) echo "CUDAVER:${FAKE_CUDAVER:-}"; exit 0 ;;
+  *"import onnxruntime"*) echo CPUExecutionProvider; exit 0 ;;
+esac
+exit 0
 """
 
 
-def _run_smoke_block(tmp_path: Path, extra_env=None, with_cosign: bool = True):
+def _smoke_repo(tmp_path: Path, extra_env=None, with_cosign: bool = True):
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
     shutil.copy(SCRIPTS / "release" / "published-repos.sh", repo / "scripts" / "release")
@@ -709,7 +729,17 @@ def _run_smoke_block(tmp_path: Path, extra_env=None, with_cosign: bool = True):
         (repo / "scripts" / name).chmod(0o755)
     bin_dir = tmp_path / "bin"
     env = install_signing_support(repo, bin_dir, with_cosign=with_cosign)
+    docker = bin_dir / "docker"
+    docker.write_text(_FAKE_SMOKE_DOCKER)
+    docker.chmod(0o755)
+    env["FAKE_DOCKER_LOG"] = str(tmp_path / "docker.log")
+    (tmp_path / "docker.log").write_text("")
     env.update(extra_env or {})
+    return repo, bin_dir, env
+
+
+def _run_smoke_block(tmp_path: Path, extra_env=None, with_cosign: bool = True):
+    repo, bin_dir, env = _smoke_repo(tmp_path, extra_env, with_cosign)
     script = _SMOKE_HARNESS % {"block": _extract_block(SMOKE_SH, "verify-published-signatures")}
     proc = _bash(script, repo, bin_dir, env)
     records = {
@@ -723,7 +753,10 @@ def test_smoke_verifies_every_published_index_and_every_leg_attestation(tmp_path
     assert records == {"published-signatures-verify": "pass", "sbom-attestations-verify": "pass"}
     assert "FAIL=0" in proc.stdout
     verified = [c[-1] for c in calls if c[0] == "verify"]
-    assert verified == ["t/ot-backend:v9.9.9", "t/ot-lite:v9.9.9"]
+    assert verified == [
+        f"t/ot-backend@{_sha('t/ot-backend:v9.9.9')}",
+        f"t/ot-lite@{_sha('t/ot-lite:v9.9.9')}",
+    ]
     attested = [c[-1] for c in calls if c[0] == "verify-attestation"]
     assert attested == [
         "t/ot-backend:v9.9.9-cuda-amd64",
@@ -732,18 +765,80 @@ def test_smoke_verifies_every_published_index_and_every_leg_attestation(tmp_path
     ]
 
 
+def test_smoke_keeps_the_verified_digest_for_the_probes_to_run(tmp_path: Path):
+    proc, _, _ = _run_smoke_block(tmp_path)
+    pinned = dict(ln.split()[1:] for ln in proc.stdout.splitlines() if ln.startswith("PINNED"))
+    assert pinned == {
+        "backend": f"t/ot-backend@{_sha('t/ot-backend:v9.9.9')}",
+        "lite": f"t/ot-lite@{_sha('t/ot-lite:v9.9.9')}",
+    }
+
+
 def test_smoke_fails_when_a_published_index_does_not_verify(tmp_path: Path):
     proc, records, _ = _run_smoke_block(
-        tmp_path, {"FAKE_COSIGN_VERIFY_FAIL_REF": "t/ot-lite:v9.9.9"}
+        tmp_path, {"FAKE_COSIGN_VERIFY_FAIL_REF": f"t/ot-lite@{_sha('t/ot-lite:v9.9.9')}"}
     )
     assert records["published-signatures-verify"] == "fail"
     assert "FAIL=1" in proc.stdout
+    assert "PINNED lite" not in proc.stdout, "an image that did not verify must not be runnable"
+    assert "PINNED backend" in proc.stdout
+
+
+def test_smoke_does_not_pin_a_tag_whose_registry_digest_is_unreadable(tmp_path: Path):
+    proc, records, calls = _run_smoke_block(tmp_path, {"FAKE_UNREADABLE_TAG": "t/ot-lite:v9.9.9"})
+    assert records["published-signatures-verify"] == "fail"
+    assert "PINNED lite" not in proc.stdout
+    assert all("t/ot-lite" not in c[-1] for c in calls if c[0] == "verify"), (
+        "a tag must never be verified in place of a digest"
+    )
 
 
 def test_smoke_without_cosign_is_not_measured_and_fails_the_stage(tmp_path: Path):
     proc, records, _ = _run_smoke_block(tmp_path, with_cosign=False)
     assert records["published-signatures-verify"] == "not-measured"
     assert "FAIL=1" in proc.stdout
+
+
+_PROBE_HARNESS = """
+set -uo pipefail
+RED=; GREEN=; BLUE=; NC=
+fail=0; probe_ran=0; probe_unrunnable=(); cap_checked=0; cap_mismatch=(); diar_checked=0; diar_wrong=()
+%(block)s
+assert_cuda_capability lite "$1" "" false
+echo "FAIL=$fail UNRUNNABLE=${probe_unrunnable[*]:-} RAN=$probe_ran"
+"""
+
+
+def _run_probe(tmp_path: Path, ref: str):
+    repo, bin_dir, env = _smoke_repo(tmp_path)
+    script = _PROBE_HARNESS % {"block": _extract_block(SMOKE_SH, "smoke-capability-probe")}
+    proc = subprocess.run(
+        ["bash", "-c", script, "probe", ref],
+        cwd=repo,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(repo), **env},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        stdin=subprocess.DEVNULL,
+    )
+    docker_log = (tmp_path / "docker.log").read_text().splitlines()
+    return proc, docker_log
+
+
+def test_smoke_probe_pulls_and_runs_exactly_the_digest_it_is_given(tmp_path: Path):
+    ref = f"t/ot-lite@{DIGEST}"
+    proc, docker_log = _run_probe(tmp_path, ref)
+    assert "FAIL=0" in proc.stdout and "RAN=1" in proc.stdout, proc.stdout + proc.stderr
+    touched = [ln for ln in docker_log if ln.startswith(("pull", "run"))]
+    assert touched, docker_log
+    assert all(ref in ln for ln in touched), touched
+    assert not any("t/ot-lite:" in ln for ln in docker_log), "the probe must not use a tag"
+
+
+def test_smoke_probe_refuses_to_run_without_a_verified_digest(tmp_path: Path):
+    proc, docker_log = _run_probe(tmp_path, "")
+    assert "FAIL=1 UNRUNNABLE=lite RAN=0" in proc.stdout, proc.stdout + proc.stderr
+    assert docker_log == []
 
 
 # --- docker-build-push.sh (push mode) --------------------------------------------------------

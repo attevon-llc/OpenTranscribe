@@ -146,9 +146,11 @@
     }
   }
 
-  async function suggest(query: string): Promise<string[]> {
+  function suggest(query: string): Promise<string[]> {
     const wanted = normalizeTagName(query);
-    return pool.filter((candidate) => normalizeTagName(candidate).includes(wanted)).slice(0, MAX_SUGGESTIONS);
+    return Promise.resolve(
+      pool.filter((candidate) => normalizeTagName(candidate).includes(wanted)).slice(0, MAX_SUGGESTIONS),
+    );
   }
 
   function tally(results: BulkTagActionResult[]): Tally {

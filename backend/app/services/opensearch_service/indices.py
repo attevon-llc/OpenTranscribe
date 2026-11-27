@@ -230,21 +230,43 @@ def ensure_transcript_tenant_mapping(client: Any, index_name: str) -> str:
     return ensure_field_mapping(client, index_name, "organization_id", {"type": "integer"})
 
 
-def _ensure_availability_mappings(client: Any) -> None:
-    """Give the transcripts index and every speaker index the ``availability`` field (#1101).
+def ensure_availability_mapping(client: Any, index_name: str) -> str:
+    """Make sure ``index_name`` maps ``availability`` as a keyword before anything writes it (#1101).
 
-    The chunks index gets it through its additive step 4 (``search/index_schema``). Each index
-    has its own guard so one failure does not skip the rest; a failed index is retried on the
-    next call because it is not recorded as checked.
+    A write to a field the index does not map creates it dynamically (a string becomes ``text``),
+    and a field's type can never change afterwards, so the mapping has to be there first. That is
+    the order every availability writer needs: the index may predate the field (an upgraded
+    install) and the writer (a restamp in a trash request, the boot reconcile, the beat reconcile)
+    can reach it before any indexing call has applied the chunks index's additive step 4.
+    Verified once per process per index; an absent index is not recorded, so it is checked again
+    once it exists. Returns what :func:`ensure_field_mapping` returns.
+    """
+    if index_name in _availability_mapping_checked:
+        return "present"
+    result = ensure_field_mapping(client, index_name, AVAILABILITY_FIELD, AVAILABILITY_MAPPING)
+    if result != "absent":
+        _availability_mapping_checked.add(index_name)
+    return result
+
+
+def _ensure_availability_mappings(client: Any) -> None:
+    """Give the chunks and transcripts indices and every speaker index ``availability`` (#1101).
+
+    The chunks index also gets it through its additive step 4 (``search/index_schema``); doing it
+    here as well means the field is in place at startup, before the boot reconcile writes it. The
+    step then finds the same definition and only advances the index's ``additive_version``. Each
+    index has its own guard so one failure does not skip the rest; a failed index is retried on
+    the next call because it is not recorded as checked.
     """
     from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
 
-    for index_name in (settings.OPENSEARCH_TRANSCRIPT_INDEX, *speaker_embedding_indices()):
-        if index_name in _availability_mapping_checked:
-            continue
+    for index_name in (
+        settings.OPENSEARCH_CHUNKS_INDEX,
+        settings.OPENSEARCH_TRANSCRIPT_INDEX,
+        *speaker_embedding_indices(),
+    ):
         try:
-            ensure_field_mapping(client, index_name, AVAILABILITY_FIELD, AVAILABILITY_MAPPING)
-            _availability_mapping_checked.add(index_name)
+            ensure_availability_mapping(client, index_name)
         except CLUSTER_UNAVAILABLE_ERRORS as e:
             logger.error(f"Could not verify the availability mapping of '{index_name}': {e}")
 

@@ -125,8 +125,11 @@ def stamp_files(file_ids: Iterable[int], value: str, *, client: Any = None) -> S
         The outcome. With OpenSearch disabled there is nothing indexed and nothing to do.
 
     Raises:
-        Any transport or index error; the caller decides whether to retry.
+        Any transport or index error, including a failure to put the ``availability`` mapping
+        on an index that predates it (nothing is written to that index); the caller decides
+        whether to retry.
     """
+    from app.services.opensearch_service.indices import ensure_availability_mapping
     from app.services.opensearch_service.update_by_query import update_by_query
 
     ids = sorted({int(i) for i in file_ids})
@@ -143,6 +146,9 @@ def stamp_files(file_ids: Iterable[int], value: str, *, client: Any = None) -> S
     for target in stamp_targets():
         if not client.indices.exists(index=target.index):
             continue
+        # Before the first write, never after: a write to an unmapped field maps it as text for
+        # good. A failure here propagates and nothing is written to this index.
+        ensure_availability_mapping(client, target.index)
         for chunk in _chunks(ids):
             response = update_by_query(
                 client, target.index, stamp_query(target.id_field, chunk, value), script

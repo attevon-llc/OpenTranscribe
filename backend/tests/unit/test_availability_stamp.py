@@ -37,8 +37,15 @@ class _RecordingClient:
         existing: set[str] | None = None,
         response: dict[str, Any] | None = None,
         trashed_buckets: dict[str, list[int]] | None = None,
+        unmapped: set[str] | None = None,
+        put_mapping_error: Exception | None = None,
     ) -> None:
         self.calls: list[dict[str, Any]] = []
+        #: Every mapping read/write and every stamp, in the order they reached the cluster.
+        self.events: list[tuple[str, str]] = []
+        #: Indices that do not map ``availability`` yet (an index from before the field).
+        self.unmapped = unmapped or set()
+        self.put_mapping_error = put_mapping_error
         self.searches: list[tuple[str, dict[str, Any]]] = []
         self._existing = existing
         self._response = response or {"updated": 1, "version_conflicts": 0, "failures": []}
@@ -49,9 +56,23 @@ class _RecordingClient:
             def exists(self, index: str) -> bool:
                 return outer._existing is None or index in outer._existing
 
+            def get_mapping(self, index: str) -> dict[str, Any]:
+                properties = (
+                    {} if index in outer.unmapped else {"availability": {"type": "keyword"}}
+                )
+                return {index: {"mappings": {"properties": properties}}}
+
+            def put_mapping(self, index: str, body: dict[str, Any]) -> None:
+                if outer.put_mapping_error is not None:
+                    raise outer.put_mapping_error
+                outer.events.append(("put_mapping", index))
+                assert body == {"properties": {"availability": {"type": "keyword"}}}
+                outer.unmapped.discard(index)
+
         self.indices = _Indices()
 
     def update_by_query(self, **kwargs: Any) -> dict[str, Any]:
+        self.events.append(("update_by_query", kwargs["index"]))
         self.calls.append(kwargs)
         return dict(self._response)
 
@@ -64,6 +85,14 @@ class _RecordingClient:
         buckets = [{"key": {"file": i}, "doc_count": 1} for i in ids]
         after = {"file": ids[-1]} if ids else None
         return {"aggregations": {"files": {"buckets": buckets, "after_key": after}}}
+
+
+@pytest.fixture(autouse=True)
+def _fresh_mapping_memo(monkeypatch):
+    """The once-per-process verification must not carry between tests."""
+    from app.services.opensearch_service import indices
+
+    monkeypatch.setattr(indices, "_availability_mapping_checked", set())
 
 
 def _targets(monkeypatch) -> None:
@@ -129,6 +158,63 @@ def test_an_absent_index_is_skipped_and_no_client_is_a_no_op(monkeypatch):
 
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: None)
     assert availability_stamp.stamp_files([1], TRASHED).complete
+
+
+def test_the_field_is_mapped_before_any_document_is_stamped(monkeypatch):
+    """An index from before the field (v0.6.x chunks, additive_version 3) must get ``availability``
+    as a keyword BEFORE the first write: a write to an unmapped field maps it dynamically as
+    text, and a field's type can never change afterwards, so step 4 could not repair it."""
+    _targets(monkeypatch)
+    client = _RecordingClient(unmapped={"chunks_t", "speakers_t_v4"})
+
+    availability_stamp.stamp_files([1], TRASHED, client=client)
+
+    assert client.events == [
+        ("put_mapping", "chunks_t"),
+        ("update_by_query", "chunks_t"),
+        ("update_by_query", "transcripts_t"),
+        ("put_mapping", "speakers_t_v4"),
+        ("update_by_query", "speakers_t_v4"),
+    ]
+
+
+def test_an_index_whose_mapping_cannot_be_ensured_is_never_written(monkeypatch):
+    from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
+
+    _targets(monkeypatch)
+    client = _RecordingClient(
+        unmapped={"chunks_t"},
+        put_mapping_error=OpenSearchConnectionError("N/A", "down", Exception()),
+    )
+
+    with pytest.raises(OpenSearchConnectionError):
+        availability_stamp.stamp_files([1], TRASHED, client=client)
+
+    assert client.calls == [], "writing first would map the field as text for good"
+
+
+def test_the_beat_reconcile_maps_the_field_before_it_stamps(monkeypatch):
+    """The periodic task runs in a worker that never ran the API's startup mapping check."""
+    _targets(monkeypatch)
+
+    @contextlib.contextmanager
+    def _no_db():
+        yield None
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", _no_db)
+    monkeypatch.setattr(
+        "app.services.file_availability.unavailable_file_states", lambda _db: {7: TRASHED}
+    )
+    monkeypatch.setattr(
+        "app.services.file_availability.index_availability_by_id", lambda _db, _ids: {}
+    )
+    client = _RecordingClient(unmapped={"chunks_t"})
+
+    availability_stamp.reconcile(client=client)
+
+    assert client.events.index(("put_mapping", "chunks_t")) < client.events.index(
+        ("update_by_query", "chunks_t")
+    )
 
 
 @pytest.mark.parametrize(

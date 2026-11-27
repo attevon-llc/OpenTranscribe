@@ -108,10 +108,14 @@ def test_a_dynamically_mapped_field_is_left_alone():
     assert client.put == []
 
 
-def test_startup_ensures_the_field_on_the_transcripts_and_every_speaker_index(monkeypatch):
+def test_startup_ensures_the_field_on_the_chunks_transcripts_and_every_speaker_index(monkeypatch):
+    """The chunks index is in the list: an upgraded install's index is at additive_version 3 and
+    the boot reconcile writes ``availability`` 30 s after start, before any indexing call has
+    applied additive step 4 (a write first maps the field as text, permanently)."""
     from app.core.config import settings
     from app.services.opensearch_service import indices
 
+    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_t")
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", "transcripts_t")
     monkeypatch.setattr(
         "app.services.opensearch_service.speaker_maintenance.speaker_embedding_indices",
@@ -119,13 +123,16 @@ def test_startup_ensures_the_field_on_the_transcripts_and_every_speaker_index(mo
     )
     monkeypatch.setattr(indices, "_availability_mapping_checked", set())
     client = _MappingClient(
-        existing={name: {} for name in ("transcripts_t", "speakers_t_v3", "speakers_t_v4")}
+        existing={
+            name: {} for name in ("chunks_t", "transcripts_t", "speakers_t_v3", "speakers_t_v4")
+        }
     )
 
     indices._ensure_availability_mappings(client)
     indices._ensure_availability_mappings(client)  # verified once per process
 
     assert sorted(index for index, _ in client.put) == [
+        "chunks_t",
         "speakers_t_v3",
         "speakers_t_v4",
         "transcripts_t",

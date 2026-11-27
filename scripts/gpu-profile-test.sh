@@ -37,7 +37,6 @@ DURATIONS=("4.7h_17044s" "3.2h_11495s" "2.2h_7998s" "1.0h_3758s" "0.5h_1899s")
 
 get_token() {
   curl -s -X POST "$API_URL/api/auth/login" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=admin@example.com&password=password" | \
     python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
 }

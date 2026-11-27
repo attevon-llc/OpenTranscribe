@@ -141,7 +141,6 @@ response=$(api_call POST "/auth/token" "username=$TEST_EMAIL&password=$TEST_PASS
 
 # Use form data for OAuth2 token endpoint
 response=$(curl -s -w "\n%{http_code}" -X POST "${API_BASE}/auth/token" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     -d "username=$TEST_EMAIL&password=$TEST_PASSWORD")
 
 status=$(echo "$response" | tail -n 1)

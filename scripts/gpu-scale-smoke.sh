@@ -232,7 +232,6 @@ echo "Dispatching $N_UPLOADS concurrent uploads against the live stack (see back
 BASE_URL="http://localhost:${BACKEND_PORT}/api"
 
 TOKEN="$(curl -fsS -X POST "$BASE_URL/auth/login" \
-    -H "Content-Type: application/x-www-form-urlencoded" \
     --data-urlencode "username=admin@example.com" \
     --data-urlencode "password=password" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' 2>/dev/null || true)"

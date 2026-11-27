@@ -80,7 +80,6 @@ ac_login() {
     ac_log "logging in $email"
     local body
     body=$(curl -fsS -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=${email}&password=${password}")
     API_TOKEN=$(echo "$body" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
     export API_TOKEN

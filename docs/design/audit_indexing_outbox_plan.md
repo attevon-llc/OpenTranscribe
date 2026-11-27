@@ -140,7 +140,7 @@ call `audit_outbox.relay()` or poll).
 ## 7. Open questions
 
 1. Resolved in review: a `line_written` column (v472), see section 8.
-2. Beat interval stays 60 s; lower it if operators want a shorter worst case when a process dies.
+2. Beat interval stays 60 s. With every event now in the table and bulk delivery (a down sink is asked once per pass), the lease is 120 s (above the worst pass: a few 10 s index checks and a 10 s bulk) and the retry cap 5 min, below Celery's own `retry_backoff_max` default of 10 minutes (Celery 5.6 tasks guide); the old 300 s lease and 1 h cap were sized for one request per row.
 
 ## 8. As built (differences from sections 3 and 5)
 

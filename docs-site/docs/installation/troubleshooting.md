@@ -407,43 +407,36 @@ psql -U postgres -l
 **6. Reset the Postgres password and keep the data** (the alternative to step 5 when the
 database contents matter):
 
-This applies when the Postgres or backend logs show:
-
+Use this when the Postgres or backend logs contain:
 ```text
 FATAL:  password authentication failed for user "postgres"
 ```
+The usual cause is a `POSTGRES_PASSWORD` in `.env` that was edited after the database volume
+already existed. Postgres keeps the password it was first initialised with and ignores later
+changes to the variable, so the backend presents a password the database rejects. The remedy is
+to set the database role's password to the value that `.env` holds.
 
-The usual cause is that `POSTGRES_PASSWORD` in `.env` was changed after the database volume
-was first created. Postgres stores the password it was initialised with and ignores later
-changes to the variable, so the backend now offers a password the database does not accept.
-The fix is to give the database role the password that `.env` holds.
-
-Inside the container, connections over the local socket need no password (the
-`postgres:17.12-alpine` image trusts them by default), so no configuration change is needed:
-
+Connections over the local socket inside the container need no password (the
+`postgres:17.12-alpine` image trusts them by default), so nothing has to be reconfigured first:
 ```bash
 ./opentranscribe.sh shell postgres     # development checkout: ./opentr.sh shell postgres
 psql -U postgres -d postgres           # or your POSTGRES_USER, if you changed it
 ```
-
-At the `postgres=#` prompt:
-
+Then, at the `postgres=#` prompt, run:
 ```text
 \password postgres
 ```
+Enter the `POSTGRES_PASSWORD` value from `.env` twice when prompted. `\password` keeps it out of
+your shell and psql history, whereas `ALTER USER postgres WITH PASSWORD '...';` also works but
+writes the password to the history file.
 
-Type the value of `POSTGRES_PASSWORD` from `.env` twice when asked. `\password` keeps it out
-of your shell and psql history; `ALTER USER postgres WITH PASSWORD '...';` also works but
-records the password in the history file.
-
-If you use a separate application role (`POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD`, see
+With a separate application role (`POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD`, see
 [Audit record integrity](../operations/audit-integrity.md)), the backend sets that role's
-password from `.env` on every start once it can log in as the owner again. Only with
-`POSTGRES_APP_ROLE_PROVISION=false` do you need to set it yourself, the same way
+password from `.env` at every start, as soon as it can log in as the owner again. You only have
+to set it by hand when `POSTGRES_APP_ROLE_PROVISION=false`, in the same way
 (`\password <POSTGRES_APP_USER>`).
 
-Leave psql with `\q`, leave the container shell with `exit`, then restart and check:
-
+Quit psql with `\q` and the container shell with `exit`, then restart and verify:
 ```bash
 ./opentranscribe.sh restart
 ./opentranscribe.sh logs postgres

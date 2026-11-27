@@ -337,19 +337,18 @@ WSL2, where Docker lists the NVIDIA runtime but every GPU container fails at sta
 machine without an NVIDIA GPU where you want everything to run locally on the CPU. It is fully
 private and needs no provider account, but processing is much slower than on a GPU. A
 CPU-optimised pipeline is planned; see the [Roadmap](https://docs.opentranscribe.app/roadmap). The
-installer then skips GPU detection entirely:
+installer then skips GPU detection entirely.
 
+Pass the flag through the pipe:
 ```bash
-# Pass the flag through the pipe
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --cpu
-
-# Or set the variable on bash, not on curl (unattended / CI)
+```
+For unattended or CI runs, set the variable on `bash` rather than on `curl`:
+```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | OPENTRANSCRIBE_FORCE_CPU=1 bash
 ```
-
 The choice is saved in `.env` as `FORCE_CPU_MODE=true`, so every later
 `./opentranscribe.sh start` or `restart` leaves the GPU overlay out without the flag.
-
 **🪶 Lite install (`--lite`):** `--cpu` still runs the full CUDA image, just without a GPU. `--lite`
 is different — it installs the much smaller CPU-only `opentranscribe-backend-lite` image, which
 carries no CUDA runtime and no local ASR model. Transcription and speaker detection run with a

@@ -165,13 +165,9 @@ is tried.
 
 ## Groups and admins
 
-Both group lists hold **full group DNs separated by semicolons**, because a DN itself contains
-commas:
-
-```
-CN=Transcription Users,OU=Groups,DC=corp,DC=example;CN=Contractors,OU=Groups,DC=corp,DC=example
-```
-
+Each of the two group lists takes **full group DNs separated by semicolons**, since a DN already
+contains commas. For example,
+`CN=Transcription Users,OU=Groups,DC=corp,DC=example;CN=Contractors,OU=Groups,DC=corp,DC=example`.
 Groups are compared as whole DNs, case-insensitively, after trimming spaces. A partial DN
 (`CN=Transcription Users`) matches nothing; copy the exact DN from the directory.
 
@@ -264,18 +260,13 @@ page for LDAP.
 
 ## Development and testing
 
-Start the stack with a throwaway LLDAP directory:
-
-```bash
-./opentr.sh start dev --with-ldap-test
-```
-
+Run the stack against a throwaway LLDAP directory with `./opentr.sh start dev --with-ldap-test`.
+The overlay provides:
 - LDAPS on the host at port 6360, LLDAP web UI on port 17170
 - Plain LDAP on the host at port 3890, for host-side seeding only (the backend refuses it)
 - Admin login `admin` / `admin_password`, base DN `dc=example,dc=com`
 
-From the backend, use:
-
+The backend settings to use:
 | Setting | Value |
 |---|---|
 | Server | `lldap-test` (a network alias, still valid for `--fresh` stacks) |
@@ -287,14 +278,14 @@ From the backend, use:
 | Search base | `dc=example,dc=com` |
 | Username attribute | `uid` |
 
-The overlay's LLDAP serves LDAPS (`LLDAP_LDAPS_OPTIONS__*`, from LLDAP's
-`[ldaps_options]` configuration) with a certificate that `scripts/pki/issue-test-server-cert.sh`
-issues from a test CA under `scripts/pki/test-certs/servers/ca`. The certificate lists
-`lldap-test`, `lldap`, `localhost` and `127.0.0.1`. `./opentr.sh` issues it before compose starts
+LLDAP in the overlay serves LDAPS (`LLDAP_LDAPS_OPTIONS__*`, from LLDAP's `[ldaps_options]`
+configuration). Its certificate comes from `scripts/pki/issue-test-server-cert.sh`, which signs
+it with a test CA under `scripts/pki/test-certs/servers/ca` and lists `lldap-test`, `lldap`,
+`localhost` and `127.0.0.1` as names. `./opentr.sh` issues the certificate before compose starts
 and loads `docker-compose.ldap-test-trust.yml`, which mounts that CA read-only into the backend
-and the CPU worker at the path above. Verification stays on; the skip switch is never needed.
-
-Always go through `./opentr.sh`; it loads both overlay files into the right compose project.
+and the CPU worker at the path above. Verification stays on, so the skip switch is never needed.
+Always start it through `./opentr.sh`, which loads both overlay files into the right compose
+project.
 
 ## Troubleshooting
 
@@ -325,17 +316,18 @@ A local-password login also logs `Falling back to the ORM password check for loc
 whenever its first verification path does not accept the password, a wrong password included.
 That line is routine and says nothing about the directory.
 
-Checks from the backend host:
-
+Run these checks from the backend host. First, whether the service account can search and what
+the entry holds:
 ```bash
-# Can the service account search, and what does the entry hold?
 ldapsearch -H ldaps://ad.example.com:636 -D "CN=svc-transcribe,OU=Service,DC=corp,DC=example" -W \
   -b "DC=corp,DC=example" "(sAMAccountName=jane)" sAMAccountName mail cn memberOf
-
-# StartTLS on port 389
+```
+Next, StartTLS on port 389:
+```bash
 ldapsearch -H ldap://ad.example.com:389 -ZZ -D "..." -W -b "DC=corp,DC=example" "(uid=jane)"
-
-# Does the server present a certificate the container trusts?
+```
+Last, whether the server presents a certificate the container trusts:
+```bash
 openssl s_client -connect ad.example.com:636 -showcerts </dev/null
 ```
 

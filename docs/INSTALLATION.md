@@ -45,37 +45,39 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 
 ### ✅ **CPU-only installation (opting out of the GPU)**
 
-Use `--cpu` when the GPU must not be used even though the host seems to offer one. The common
-case is WSL2 without a WSL-capable Windows NVIDIA driver: Docker lists the NVIDIA runtime, but
-GPU containers cannot reach the device and fail at start with an `nvidia-container-cli` error.
-It also suits a machine without an NVIDIA GPU where you want local transcription on the CPU.
+Choose `--cpu` when the GPU must stay unused even though the host appears to have one. The usual
+case is WSL2 without a WSL-capable Windows NVIDIA driver: Docker reports the NVIDIA runtime, yet
+GPU containers cannot reach the device and fail at start with an `nvidia-container-cli` error. It
+also fits a machine with no NVIDIA GPU where transcription should still run locally, on the CPU.
 
+Pass the flag through the pipe:
 ```bash
-# Pass the flag through the pipe
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --cpu
-
-# Or set the variable on bash, not on curl (unattended / CI)
+```
+For unattended or CI runs, set the variable on `bash`, not on `curl`:
+```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | OPENTRANSCRIBE_FORCE_CPU=1 bash
-
-# Or download the script first, then run it with the flag
+```
+Or download the script first and run it with the flag:
+```bash
 curl -fsSLO https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh
 bash setup-opentranscribe.sh --cpu
 ```
 
-In CPU-only mode the installer does not probe for a GPU at all. It writes `FORCE_CPU_MODE=true`,
-`DETECTED_DEVICE=cpu`, `COMPUTE_TYPE=int8` and a CPU-sized `BATCH_SIZE` into `.env`, and from
-then on `./opentranscribe.sh start` and `restart` leave out both the GPU overlay and the
-Blackwell overlay, with no flag needed.
+CPU-only mode skips GPU probing entirely. The installer writes `FORCE_CPU_MODE=true`,
+`DETECTED_DEVICE=cpu`, `COMPUTE_TYPE=int8` and a CPU-sized `BATCH_SIZE` into `.env`. After that,
+`./opentranscribe.sh start` and `restart` omit both the GPU overlay and the Blackwell overlay
+without needing a flag.
 
-To go back to the GPU, either re-run the installer without `--cpu`, or set
-`FORCE_CPU_MODE=false` in `.env` and run `./opentranscribe.sh restart`.
+To return to the GPU, re-run the installer without `--cpu`, or set `FORCE_CPU_MODE=false` in
+`.env` and run `./opentranscribe.sh restart`.
 
-`--cpu` keeps the full CUDA image and runs everything locally on the CPU: fully private, no
-provider account, but much slower than on a GPU. A CPU-optimised pipeline is planned; see the
-[Roadmap](https://docs.opentranscribe.app/roadmap). It is not the same as `--lite`, which installs
-the much smaller CPU-only `opentranscribe-backend-lite` image and uses a cloud provider for
-transcription and speaker detection (it needs a provider account and the audio leaves the
-machine; small and fast). On a host with no NVIDIA GPU you can choose either.
+`--cpu` still uses the full CUDA image and processes everything locally on the CPU. That is fully
+private and needs no provider account, but it is much slower than a GPU. A CPU-optimised pipeline
+is planned; see the [Roadmap](https://docs.opentranscribe.app/roadmap). Do not confuse it with
+`--lite`, which installs the much smaller CPU-only `opentranscribe-backend-lite` image and sends
+transcription and speaker detection to a cloud provider (this needs a provider account, and the
+audio leaves the machine; small and fast). A host without an NVIDIA GPU can use either option.
 
 ## 📋 Prerequisites
 

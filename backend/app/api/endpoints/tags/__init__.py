@@ -1,10 +1,6 @@
-"""Tag endpoints, split by concern.
+"""Tag endpoints, one module per concern, all registered on the router in ``_common``.
 
-`tags.py` had grown to 740 lines against the repo's ~300 guideline — the
-contributor flagged it at 501 and it grew further with sharing, the file list
-and the selection query. The split follows the precedent set by
-``endpoints/files/`` and ``endpoints/auth/``: one module per concern, one
-``APIRouter`` each, assembled here.
+The layout follows ``endpoints/files/`` and ``endpoints/auth/``:
 
 * ``crud`` — create, list, unused, cleanup, attach/detach on a file.
 * ``discovery`` — read-only questions: collisions, what a selection carries,

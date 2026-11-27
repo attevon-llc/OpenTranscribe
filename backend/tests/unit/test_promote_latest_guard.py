@@ -95,7 +95,10 @@ case "$1" in
       imagetools)
         case "$3" in
           create) exit 0 ;;
-          inspect) echo 'sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef'; exit 0 ;;
+          inspect)
+            [ -n "${{FAKE_DOCKER_INSPECT_FAILS:-}}" ] && exit 1
+            echo 'sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef'
+            exit 0 ;;
         esac
         ;;
     esac

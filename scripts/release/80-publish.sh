@@ -32,7 +32,7 @@ source "$REPO_ROOT/scripts/lib/image-signing.sh"
 # shellcheck source=scripts/release/release-assets.sh
 source "$SCRIPT_DIR/release-assets.sh"
 # Publishing never honours a dry run (it always pushes), so signing must never skip on one.
-IMGSIGN_DRY_RUN=false
+export IMGSIGN_DRY_RUN=false
 
 # Emits the criteria recorded SO FAR and exits the ORIGINAL code. Never
 # criteria_assert_all_checked on an early exit: the later criteria genuinely were not checked
@@ -80,11 +80,11 @@ record remote-builder-available pass "$BUILDER"
 # nothing, not publish unsigned images and then fail (fail closed). See scripts/lib/image-signing.sh.
 if ! imgsign_preflight; then
     record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Signing the published images"
+        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Release signing key"
     echo -e "${RED}cannot sign the images -- refusing to publish: ${IMGSIGN_PROBLEMS[*]}${NC}" >&2
-    publish_fail_out 3 '"export COSIGN_KEY and COSIGN_PASSWORD (releasing.md, Signing the published images)"'
+    publish_fail_out 3 '"export COSIGN_KEY and COSIGN_PASSWORD (releasing.md, Release signing key)"'
 fi
-record image-signing-ready pass "pinned cosign $(imgsign_pinned_version), key matches security/keys/cosign.pub"
+record image-signing-ready pass "pinned cosign $(imgsign_pinned_version), key is in security/keys/*.pub"
 
 echo -e "${YELLOW}PUBLISHING ${VERSION} to Docker Hub (:${VERSION} only, not :latest)${NC}" >&2
 
@@ -201,7 +201,10 @@ elif (( ${#ledger_problems[@]} )); then
 fi
 record built-legs-match-ledger pass "${#declared_legs[@]} leg(s) match the build record"
 
-declare -A LEG_PUSHED=() COMP_SRCS=() COMP_REPO=()
+# COMP_INDEX: the index digest read ONCE right after assembly. Every later check and the signature
+# use `repo@digest`, never the tag again, so a tag that moves cannot make this stage sign (or
+# pass) an index it did not examine.
+declare -A LEG_PUSHED=() COMP_SRCS=() COMP_REPO=() COMP_INDEX=()
 push_failed=()
 for leg in "${declared_legs[@]}"; do
     IFS='|' read -r l_component l_capability l_platform <<< "$leg"
@@ -230,6 +233,13 @@ for a_component in "${!COMP_SRCS[@]}"; do
     read -r -a a_srcs <<< "${COMP_SRCS[$a_component]}"
     if ! docker buildx imagetools create --tag "${COMP_REPO[$a_component]}:${VERSION}" "${a_srcs[@]}"; then
         assemble_failed+=("${COMP_REPO[$a_component]}:${VERSION}")
+        continue
+    fi
+    a_digest="$(imgsign_digest_of "${COMP_REPO[$a_component]}:${VERSION}")"
+    if [[ "$a_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        COMP_INDEX["$a_component"]="$a_digest"
+    else
+        assemble_failed+=("${COMP_REPO[$a_component]}:${VERSION} (assembled, but its digest cannot be read back)")
     fi
 done
 if (( ${#assemble_failed[@]} )); then
@@ -258,7 +268,7 @@ for leg in "${declared_legs[@]}"; do
 
     if [[ -z "${IDX_FILE[$l_component]:-}" ]]; then
         IDX_FILE["$l_component"]="${MANIFEST_TMP}/${l_component}-pushed-index.json"
-        inspect_raw "${l_repo}:${VERSION}" "${IDX_FILE[$l_component]}" || : > "${IDX_FILE[$l_component]}"
+        inspect_raw "${l_repo}@${COMP_INDEX[$l_component]}" "${IDX_FILE[$l_component]}" || : > "${IDX_FILE[$l_component]}"
     fi
     if [[ ! -s "${IDX_FILE[$l_component]}" ]]; then
         reg_unchecked+=("${l_repo}:${VERSION}: index not inspectable")
@@ -440,7 +450,7 @@ while IFS=$'\t' read -r component capability platforms; do
 
     # (b) The published index must declare EXACTLY the component's platform set.
     idx_file="${MANIFEST_TMP}/${component}-index.json"
-    if ! inspect_raw "${repo}:${VERSION}" "$idx_file"; then
+    if [[ -z "${COMP_INDEX[$component]:-}" ]] || ! inspect_raw "${repo}@${COMP_INDEX[$component]}" "$idx_file"; then
         report_check 3 "(b) ${repo}:${VERSION}" "could not inspect the index at all" b
         continue
     fi
@@ -479,7 +489,7 @@ record cross-arch-equivalence "$c_outcome" "$c_detail" "$c_fix"
 
 # --- Sign the published indexes and attach each leg's SBOM (keyed cosign) ----------------------
 #
-# Signing is by DIGEST: the index digest read back from the registry for each repo:vX.Y.Z, with
+# Signing is by DIGEST: the index digest read once after assembly (COMP_INDEX) and checked above, with
 # --recursive so every platform manifest in it is signed too. `:latest` is later a digest COPY of
 # this index (90-promote.sh), so these signatures verify under `:latest` without re-signing.
 # Nothing here may change the published manifests after this point.
@@ -496,7 +506,7 @@ if [[ $manifest_check_rc -ne 0 ]]; then
 else
     for a_component in "${!COMP_REPO[@]}"; do
         a_repo="${COMP_REPO[$a_component]}"
-        if imgsign_sign_tag "${a_repo}:${VERSION}"; then
+        if imgsign_sign_ref "${a_repo}@${COMP_INDEX[$a_component]}"; then
             signed_count=$((signed_count + 1))
         else
             sign_failed+=("${a_repo}:${VERSION}")

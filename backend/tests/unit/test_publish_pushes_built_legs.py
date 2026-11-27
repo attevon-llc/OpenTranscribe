@@ -82,6 +82,10 @@ def _pushed_digest(component: str, platform: str) -> str:
     return "sha256:" + (platform.split("/")[1] + component).encode().hex().ljust(64, "b")[:64]
 
 
+def _index_digest(component: str) -> str:
+    return "sha256:" + (component + "index").encode().hex().ljust(64, "c")[:64]
+
+
 def _extract_block(script: Path, name: str) -> str:
     text = script.read_text(encoding="utf-8")
     start = text.index(f"# --- BEGIN {name} ---")
@@ -174,6 +178,8 @@ class World:
         )
         sec.chmod(sec.stat().st_mode | stat.S_IEXEC)
         shutil.copy(CHECKER, self.repo / "scripts" / "lib" / "manifest_platform_check.py")
+        for name in ("image-signing.sh", "cosign.pin"):
+            shutil.copy(REPO_ROOT / "scripts" / "lib" / name, self.repo / "scripts" / "lib" / name)
         self.legs_file = root / "legs.tsv"
         self.build_world()
 
@@ -211,7 +217,11 @@ class World:
                 for p, d in by_platform.items()
             ]
         }
-        (self.state / "registry" / "index" / _san(f"{REPOS[comp]}:{VERSION}")).write_text(
+        # The index is reachable by its DIGEST only: the stage must read it once after assembling and
+        # use that digest (a read of the moving tag finds nothing here and fails the test).
+        tag = f"{REPOS[comp]}:{VERSION}"
+        (self.state / "registry" / "tagdigest" / _san(tag)).write_text(_index_digest(comp))
+        (self.state / "registry" / "manifest" / _san(_index_digest(comp))).write_text(
             json.dumps(doc)
         )
 
@@ -225,6 +235,7 @@ record() {{ echo "$1|$2|$3" >> "{self.root}/records"; }}
 publish_fail_out() {{ echo "FAILOUT|$1" >> "{self.root}/records"; exit "$1"; }}
 CHECKER="./scripts/lib/manifest_platform_check.py"
 MANIFEST_TMP="$(mktemp -d)"
+source scripts/lib/image-signing.sh
 {_extract_function(PUBLISH_SH, "inspect_raw")}
 {_extract_block(PUBLISH_SH, block_name)}
 echo REACHED_END
@@ -289,6 +300,29 @@ def test_publish_pushes_each_built_leg_and_assembles_from_pushed_digests(world: 
 
 
 # ───────────────────────────────────────────── publish: refusals (each shown red) ──
+
+
+def test_the_assembled_index_is_read_back_by_digest_never_by_its_moving_tag(world: World) -> None:
+    proc = world.run()
+    assert proc.returncode == 0, proc.stderr
+    raw_reads = [
+        c
+        for c in world.calls()
+        if c.startswith("buildx imagetools inspect") and c.endswith("--raw")
+    ]
+    for comp in REPOS:
+        assert any(f"{REPOS[comp]}@{_index_digest(comp)} --raw" in c for c in raw_reads), comp
+        assert not any(f"{REPOS[comp]}:{VERSION} --raw" in c for c in raw_reads), comp
+
+
+def test_an_index_whose_digest_cannot_be_read_after_assembly_fails_the_publish(
+    world: World,
+) -> None:
+    (world.state / "registry" / "tagdigest" / _san(f"{REPOS['lite']}:{VERSION}")).unlink()
+    proc = world.run()
+    assert proc.returncode == 1
+    assert "digest cannot be read back" in proc.stderr
+    assert world.records()["images-pushed"][0] == "fail"
 
 
 def test_a_changed_local_image_id_refuses_before_any_push_naming_the_leg(world: World) -> None:
@@ -394,7 +428,7 @@ def test_containerd_store_where_manifest_digest_is_the_image_id_passes(world: Wo
 
 
 def test_an_unreadable_registry_is_not_measured_not_a_pass(world: World) -> None:
-    (world.state / "registry" / "index" / _san(f"{REPOS['frontend']}:{VERSION}")).unlink()
+    (world.state / "registry" / "manifest" / _san(_index_digest("frontend"))).unlink()
     proc = world.run()
     assert proc.returncode == 1
     assert world.records()["registry-digest-matches-pushed"][0] == "not-measured"

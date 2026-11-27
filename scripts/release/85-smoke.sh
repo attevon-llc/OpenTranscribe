@@ -53,7 +53,7 @@ source "$SCRIPT_DIR/live-stack-lib.sh"
 source "$REPO_ROOT/scripts/lib/image-signing.sh"
 # shellcheck source=scripts/release/published-repos.sh
 source "$SCRIPT_DIR/published-repos.sh"
-IMGSIGN_DRY_RUN=false
+export IMGSIGN_DRY_RUN=false
 
 fail=0
 

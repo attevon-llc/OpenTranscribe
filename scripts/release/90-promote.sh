@@ -26,7 +26,7 @@ export STAGE_ID=promote
 source "$SCRIPT_DIR/criteria-lib.sh"
 # shellcheck source=scripts/lib/image-signing.sh
 source "$REPO_ROOT/scripts/lib/image-signing.sh"
-IMGSIGN_DRY_RUN=false
+export IMGSIGN_DRY_RUN=false
 
 # :latest must never be copied from a host-arch-only build (RELEASE_HOST_ARCH_ONLY): its
 # manifests were never published with every leg.
@@ -142,18 +142,25 @@ while IFS=$'\t' read -r component img; do
         continue
     fi
 
-    # Never move :latest onto an index that does not verify against the committed public key (or
+    # Never move :latest onto an index that does not verify against the committed public keys (or
     # when verification is impossible): the copy is not undoable and :latest is what users pull.
-    if [[ "$sig_ready" != "true" ]] || ! imgsign_verify_ref "${img}:${VERSION}"; then
-        echo -e "${RED}FAIL  ${repo}: ${img}:${VERSION} does not verify — not moving :latest${NC}" >&2
+    # The tag is resolved ONCE; the digest is what gets verified and what gets copied, so a tag
+    # that moves in between cannot put :latest on an index nobody checked.
+    src="$(digest_of "${img}:${VERSION}")"
+    if [[ ! "$src" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo -e "${RED}FAIL  ${repo}: cannot read the digest of ${img}:${VERSION} — not moving :latest${NC}" >&2
+        unsigned+=("$repo"); fail=1; continue
+    fi
+    if [[ "$sig_ready" != "true" ]] || ! imgsign_verify_ref "${img}@${src}"; then
+        echo -e "${RED}FAIL  ${repo}: ${img}:${VERSION} (${src:0:19}) does not verify — not moving :latest${NC}" >&2
         unsigned+=("$repo"); fail=1; continue
     fi
 
-    echo -e "${YELLOW}promoting ${img}:${VERSION} -> :latest${NC}" >&2
-    docker buildx imagetools create -t "${img}:latest" "${img}:${VERSION}" || {
+    echo -e "${YELLOW}promoting ${img}@${src:0:19} (${VERSION}) -> :latest${NC}" >&2
+    docker buildx imagetools create -t "${img}:latest" "${img}@${src}" || {
         copy_failed+=("$repo"); fail=1; continue; }
 
-    src=$(digest_of "${img}:${VERSION}"); dst=$(digest_of "${img}:latest")
+    dst=$(digest_of "${img}:latest")
     if [[ -n "$src" && "$src" == "$dst" ]]; then
         echo -e "${GREEN}PASS  ${repo}: :latest and :${VERSION} are the same digest${NC}" >&2
         # The signature belongs to the digest (made by 80-publish.sh), so the copy above kept it
@@ -234,9 +241,9 @@ if [[ "$IS_BACKPORT" == "true" ]]; then
         "${VERSION} is a backport — :latest was not touched, so there is nothing to verify" "" waived
 elif [[ "$sig_ready" != "true" ]]; then
     record latest-signature-verifies not-measured "cannot verify: ${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit security/keys/cosign.pub"
+        "scripts/install-cosign.sh; commit a public key in security/keys/"
 elif (( ${#unsigned[@]} + ${#sig_unverified[@]} )); then
-    record latest-signature-verifies fail "does not verify against security/keys/cosign.pub: ${unsigned[*]} ${sig_unverified[*]}" \
+    record latest-signature-verifies fail "does not verify against security/keys/*.pub: ${unsigned[*]} ${sig_unverified[*]}" \
         "re-run publish to (re)sign the index digest; never re-tag after signing"
 elif (( repos_seen == 0 || sig_checked == 0 )); then
     record latest-signature-verifies not-measured "no :latest reached the signature check"

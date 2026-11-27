@@ -1,14 +1,18 @@
-"""LDAP / Active Directory login: configuration, password check and account provisioning.
+"""LDAP / Active Directory sign-in: configuration, the login itself and account provisioning.
 
-A login resolves one immutable :class:`LdapConfig`, finds the user's entry with the
-service account, checks the entry's email and group entitlement, verifies the password
-by binding as the entry's DN, and then provisions (or refreshes) the local ``User`` row.
-Directory I/O lives in :mod:`app.auth.ldap_directory`; the read-only probes used by the
-directory sync live in :mod:`app.auth.ldap_probe`.
+The directory I/O (TLS, binds, searches, group checks) lives in ``ldap_directory``; the
+read-only probes the directory-sync sweep uses live in ``ldap_probe``. This module owns what
+a login *means*: which settings apply, the order of the checks, who counts as an
+administrator, and how a verified directory identity becomes a ``User`` row.
+
+``ldap_authenticate`` absorbs only directory failures (``LDAPException``) as a refusal; any
+other exception, including a database overload while reading the settings, propagates so the
+login layer can answer it for what it is.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 from dataclasses import dataclass
@@ -20,8 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth.account_linking import assert_email_link_permitted
-from app.auth.account_linking import assert_provider_id_link_permitted
+from app.auth import account_linking
 from app.auth.approval import initial_approval_status
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.ldap_directory import _bind_service_account
@@ -37,7 +40,7 @@ from app.auth.ldap_directory import _search_recursive_group_membership
 from app.auth.roles import ROLE_ADMIN
 from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
-from app.core import auth_settings
+from app.core import auth_settings as auth_settings_module
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import resolve_ldap_search_filter
@@ -50,14 +53,21 @@ from app.services import idp_group_mapping_service
 
 logger = logging.getLogger(__name__)
 
-#: A directory's ``mail`` attribute is writable data, not a verified address.
+#: A directory cannot vouch that an address is verified, so an email-only match never links.
 LDAP_ASSERTS_EMAIL_VERIFIED = False
 
-_LOGIN_REFUSED = "Incorrect username or password"
-_BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
+_LOGIN_REFUSAL = "Incorrect username or password"
+_LOGIN_REFUSAL_HEADERS = {"WWW-Authenticate": "Bearer"}
+
 _EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
-#: Value used when a stored string setting is empty, per field (``""`` for the rest).
+
+# --- configuration ---------------------------------------------------------------------------
+
+_BOOL_FIELDS = frozenset({"enabled", "use_ssl", "use_tls", "tls_skip_verify", "recursive_groups"})
+_INT_FIELDS = frozenset({"port", "timeout"})
+#: What a string setting becomes when it is stored (or inherited) empty. Every other string
+#: field stays empty, so a blank ``group_attr`` deliberately turns group reads off.
 _EMPTY_STRING_DEFAULTS = {
     "username_attr": "uid",
     "user_search_filter": "(uid={username})",
@@ -68,7 +78,7 @@ _EMPTY_STRING_DEFAULTS = {
 
 @dataclass(frozen=True)
 class LdapConfig:
-    """Everything one LDAP login or probe needs, resolved once and never mutated."""
+    """One immutable snapshot of the LDAP settings a login or probe runs against."""
 
     enabled: bool = False
     server: str = ""
@@ -94,11 +104,7 @@ class LdapConfig:
 
     @classmethod
     def from_env(cls) -> LdapConfig:
-        """Build the configuration from the process settings (the ``LDAP_*`` variables).
-
-        Returns:
-            The environment's LDAP configuration.
-        """
+        """The configuration the ``LDAP_*`` environment settings describe."""
         return cls(
             enabled=settings.LDAP_ENABLED,
             server=settings.LDAP_SERVER,
@@ -125,84 +131,68 @@ class LdapConfig:
 
     @classmethod
     def from_db(cls, db: Session) -> LdapConfig:
-        """Build the configuration from the admin-managed ``auth_config`` keys.
+        """The configuration stored in the admin UI, with the environment filling the gaps.
 
-        Each ``ldap_*`` key is read through the dynamic auth settings; a key with no
-        value takes the matching ``LDAP_*`` environment setting.
-
-        Args:
-            db: Database session.
-
-        Returns:
-            The effective LDAP configuration.
+        The settings service already orders cache, database and environment; an unset key
+        (``None``) takes the environment value here. Stored values are coerced to the field's
+        type, and a stored integer that does not parse falls back to the environment.
         """
-        stored = auth_settings.get_auth_settings(db)
+        stored = auth_settings_module.get_auth_settings(db)
         env = cls.from_env()
-
-        def flag(key: str, fallback: bool) -> bool:
-            return _as_bool(stored.get(key), fallback)
-
-        def number(key: str, fallback: int) -> int:
-            return _as_int(stored.get(key), fallback)
-
-        def string(key: str, field_name: str, fallback: str) -> str:
-            return _as_text(stored.get(key), fallback, _EMPTY_STRING_DEFAULTS.get(field_name, ""))
-
-        username_attr = string("ldap_username_attr", "username_attr", env.username_attr)
-        search_filter = string(
-            "ldap_user_search_filter", "user_search_filter", env.user_search_filter
+        values: dict[str, Any] = {}
+        for field in dataclasses.fields(cls):
+            raw = stored.get(f"ldap_{field.name}")
+            values[field.name] = _coerce_setting(field.name, raw, getattr(env, field.name))
+        values["user_search_filter"] = resolve_ldap_search_filter(
+            values["user_search_filter"], values["username_attr"]
         )
-        return cls(
-            enabled=flag("ldap_enabled", env.enabled),
-            server=string("ldap_server", "server", env.server),
-            port=number("ldap_port", env.port),
-            use_ssl=flag("ldap_use_ssl", env.use_ssl),
-            use_tls=flag("ldap_use_tls", env.use_tls),
-            ca_cert_file=string("ldap_ca_cert_file", "ca_cert_file", env.ca_cert_file),
-            tls_server_name=string("ldap_tls_server_name", "tls_server_name", env.tls_server_name),
-            tls_skip_verify=flag("ldap_tls_skip_verify", env.tls_skip_verify),
-            bind_dn=string("ldap_bind_dn", "bind_dn", env.bind_dn),
-            bind_password=string("ldap_bind_password", "bind_password", env.bind_password),
-            search_base=string("ldap_search_base", "search_base", env.search_base),
-            username_attr=username_attr,
-            email_attr=string("ldap_email_attr", "email_attr", env.email_attr),
-            name_attr=string("ldap_name_attr", "name_attr", env.name_attr),
-            group_attr=string("ldap_group_attr", "group_attr", env.group_attr),
-            user_search_filter=resolve_ldap_search_filter(search_filter, username_attr),
-            admin_users=string("ldap_admin_users", "admin_users", env.admin_users),
-            admin_groups=string("ldap_admin_groups", "admin_groups", env.admin_groups),
-            user_groups=string("ldap_user_groups", "user_groups", env.user_groups),
-            recursive_groups=flag("ldap_recursive_groups", env.recursive_groups),
-            timeout=number("ldap_timeout", env.timeout),
-        )
+        return cls(**values)
 
 
-def _as_bool(raw: Any, fallback: bool) -> bool:
-    if raw is None:
-        return fallback
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, str):
-        return is_truthy(raw)
-    return bool(raw)
+def _coerce_setting(name: str, raw: Any, env_value: Any) -> Any:
+    """One stored setting as the field's type (``raw`` is ``None`` when it is not stored)."""
+    if name in _BOOL_FIELDS:
+        if raw is None:
+            return env_value
+        if isinstance(raw, bool):
+            return raw
+        return is_truthy(raw) if isinstance(raw, str) else bool(raw)
+    if name in _INT_FIELDS:
+        if raw is None:
+            return env_value
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return env_value
+    text = env_value if raw is None else str(raw)
+    return text or _EMPTY_STRING_DEFAULTS.get(name, "")
 
 
-def _as_int(raw: Any, fallback: int) -> int:
-    if raw is None:
-        return fallback
+def _resolve_login_config(db: Session | None) -> LdapConfig:
+    """The configuration for a login: stored settings when a session is given, else the env.
+
+    An unreadable database falls back to the environment, except that a database overload
+    propagates so the login answers 503 rather than silently using other settings.
+    """
+    if db is None:
+        return LdapConfig.from_env()
     try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return fallback
+        return LdapConfig.from_db(db)
+    except SQLAlchemyError as exc:
+        reraise_db_overload(exc)
+        logger.warning(
+            "LDAP settings could not be read from the database (%s); using the environment",
+            type(exc).__name__,
+            exc_info=True,
+        )
+        return LdapConfig.from_env()
 
 
-def _as_text(raw: Any, fallback: str, when_empty: str) -> str:
-    resolved = str(fallback if raw is None else raw)
-    return resolved or when_empty
+# --- login -----------------------------------------------------------------------------------
 
 
 class LdapUserData(TypedDict):
-    """What a successful directory login reports about the user."""
+    """What a successful directory login asserts about the person."""
 
     username: str
     email: str
@@ -212,42 +202,22 @@ class LdapUserData(TypedDict):
 
 
 def _is_valid_email(email: str) -> bool:
-    """Whether ``email`` has the shape ``local@domain.tld`` with no whitespace.
-
-    Args:
-        email: Value read from the directory.
-
-    Returns:
-        ``True`` for a plausible address, ``False`` otherwise (including empty).
-    """
+    """Whether ``email`` is one ``@``, no whitespace, and a dot inside the domain."""
     return bool(email) and _EMAIL_SHAPE.fullmatch(email) is not None
 
 
-def _entry_text(user_entry: Any, attr: str) -> str:
-    """The string value of ``attr`` on the entry, or ``""`` when absent or empty."""
-    if not attr or attr not in user_entry:
+def _attribute_text(entry: Any, attr: str) -> str:
+    """``entry[attr]`` as text, or ``""`` when the attribute is unnamed, absent or empty."""
+    if not attr or attr not in entry:
         return ""
-    value = user_entry[attr].value
+    value = entry[attr].value
     return "" if value is None else str(value)
 
 
 def _directory_username(cfg: LdapConfig, user_entry: Any, fallback: str) -> str:
-    """The username form stored as ``ldap_uid`` and compared against ``admin_users``.
-
-    Login and the directory sync both call this, so they always compare the same value:
-    the entry's username-attribute value as the directory holds it.
-
-    Args:
-        cfg: Resolved LDAP configuration (``username_attr``).
-        user_entry: The directory entry.
-        fallback: Used when the entry has no value for the attribute.
-
-    Returns:
-        The attribute's value as a string, or ``fallback``.
-    """
-    attr = cfg.username_attr
-    if attr and attr in user_entry:
-        value = getattr(user_entry, attr, None)
+    """The username the directory reports for the entry, else ``fallback``."""
+    if cfg.username_attr and cfg.username_attr in user_entry:
+        value = getattr(user_entry, cfg.username_attr, None)
         if value is not None:
             return str(value)
     return fallback
@@ -260,59 +230,27 @@ def _is_ldap_admin(
     bind_conn: Any = None,
     user_dn: str | None = None,
 ) -> bool:
-    """Whether the directory marks this user as an admin.
+    """Whether the directory marks this user as an administrator.
 
-    True when ``username`` is listed in ``admin_users`` (comma-separated, exact,
-    case-insensitive) or the user belongs to an ``admin_groups`` group (directly, or
-    nested when ``recursive_groups`` is on and a connection and DN are supplied). A blank
-    or separator-only ``admin_groups`` grants admin to nobody.
-
-    Args:
-        cfg: Resolved LDAP configuration.
-        username: The directory username form (see :func:`_directory_username`).
-        user_groups: Groups read from the user's entry.
-        bind_conn: Bound connection for the nested-group lookup.
-        user_dn: The user's DN for the nested-group lookup.
-
-    Returns:
-        The admin signal.
+    Either ``admin_users`` lists the (directory) username, or the user holds one of
+    ``admin_groups`` (nested membership only when recursion is on and there is a connection
+    and a DN to ask with).
     """
     candidate = username.strip().lower()
-    listed = {name.strip().lower() for name in cfg.admin_users.split(",") if name.strip()}
+    listed = {item.strip().lower() for item in cfg.admin_users.split(",") if item.strip()}
     if candidate and candidate in listed:
-        logger.debug("LDAP user %s is an admin through admin_users", username)
+        logger.debug("LDAP user %s is listed in admin_users", username)
         return True
 
     admin_groups = _parse_group_list(cfg.admin_groups)
     if not admin_groups:
+        # An empty list must never reach _is_member_of_groups, where it means "no requirement".
         return False
     if _is_member_of_groups(user_groups, admin_groups):
-        logger.debug("LDAP user %s is an admin through a direct admin group", username)
         return True
-    if (
-        cfg.recursive_groups
-        and bind_conn is not None
-        and user_dn
-        and _search_recursive_group_membership(bind_conn, user_dn, admin_groups)
-    ):
-        logger.debug("LDAP user %s is an admin through a nested admin group", username)
-        return True
+    if cfg.recursive_groups and bind_conn is not None and user_dn:
+        return _search_recursive_group_membership(bind_conn, user_dn, admin_groups)
     return False
-
-
-def _resolve_login_config(db: Session | None) -> LdapConfig:
-    if db is None:
-        return LdapConfig.from_env()
-    try:
-        return LdapConfig.from_db(db)
-    except SQLAlchemyError as exc:
-        reraise_db_overload(exc)
-        logger.warning(
-            "Could not read the LDAP settings from the database (%s); using the environment",
-            type(exc).__name__,
-            exc_info=True,
-        )
-        return LdapConfig.from_env()
 
 
 def ldap_authenticate(
@@ -320,29 +258,28 @@ def ldap_authenticate(
 ) -> LdapUserData | None:
     """Verify a username and password against the directory.
 
-    Order: refuse when disabled or given an empty name or password (an empty-password
-    bind is anonymous on many servers); bind the service account; find exactly one
-    entry; require a valid email and group entitlement; only then bind as the entry's
-    DN with the password. Both connections are always closed.
+    The password is checked by binding as the DN the search found, never as the typed name,
+    and only after the account passed the email and required-group checks.
 
     Args:
-        username: Login name as typed: a bare name or an email address.
-        password: The password to verify.
-        db: Session for the admin-managed settings; without one the environment is used.
+        username: The typed login name (a ``user@domain`` form is searched by its local part
+            and, failing that, by email).
+        password: The typed password. Empty is refused without contacting the directory.
+        db: Session for the stored settings; ``None`` uses the environment.
 
     Returns:
-        The user's directory data, or ``None`` when the login is refused for any reason.
+        The asserted identity, or ``None`` for any refusal or directory failure.
 
     Raises:
-        A database overload while reading the LDAP settings (``core/db_overload.py``), so
-        the login answers 503; nothing else.
+        Exception: a database overload while reading the settings, or any non-directory
+            error, propagates unchanged.
     """
     cfg = _resolve_login_config(db)
     if not cfg.enabled:
-        logger.warning("LDAP login attempted for %s while LDAP is disabled", username)
+        logger.warning("LDAP login attempted for %s but LDAP is disabled", username)
         return None
     if not username or not password:
-        logger.warning("LDAP login refused: empty username or password")
+        logger.warning("LDAP login refused for %r: empty username or password", username)
         return None
 
     ldap_username = username.split("@", 1)[0]
@@ -356,19 +293,17 @@ def ldap_authenticate(
 
         entry = _search_ldap_user(cfg, service_conn, username, ldap_username)
         if entry is None:
-            logger.warning("LDAP user not found: %s", username)
+            logger.warning("LDAP login for %s: user not found", username)
             return None
 
         directory_name = _directory_username(cfg, entry, ldap_username)
-        email = _entry_text(entry, cfg.email_attr)
-        full_name = _entry_text(entry, cfg.name_attr)
+        email = _attribute_text(entry, cfg.email_attr)
+        full_name = _attribute_text(entry, cfg.name_attr)
         groups = _get_user_groups(cfg, entry)
 
         if not _is_valid_email(email):
             logger.warning(
-                "LDAP login refused for %s: email attribute %r is missing or invalid",
-                directory_name,
-                email,
+                "LDAP login for %s refused: invalid email %r in the directory", username, email
             )
             return None
         if not _check_group_access(cfg, service_conn, entry.entry_dn, groups, directory_name):
@@ -376,23 +311,26 @@ def ldap_authenticate(
 
         user_conn = _connect_and_bind(cfg, server, entry.entry_dn, password)
         if user_conn is None:
-            logger.warning("LDAP password check failed for %s", directory_name)
+            logger.warning("LDAP login for %s: password check failed", username)
             return None
 
-        logger.info("LDAP login succeeded for %s", directory_name)
-        is_admin = _is_ldap_admin(
-            cfg, directory_name, groups, bind_conn=service_conn, user_dn=entry.entry_dn
-        )
+        logger.info("LDAP login succeeded for %s", username)
         return LdapUserData(
             username=directory_name,
             email=email,
             full_name=full_name,
-            is_admin=is_admin,
+            is_admin=_is_ldap_admin(
+                cfg, directory_name, groups, bind_conn=service_conn, user_dn=entry.entry_dn
+            ),
             groups=groups,
         )
     except LDAPException as exc:
         logger.error(
-            "LDAP login for %s failed: %s: %s", username, type(exc).__name__, exc, exc_info=True
+            "LDAP login for %s failed with %s: %s",
+            username,
+            type(exc).__name__,
+            exc,
+            exc_info=True,
         )
         return None
     finally:
@@ -400,44 +338,37 @@ def ldap_authenticate(
         _close_connection(service_conn, "service")
 
 
-def _apply_directory_profile(
-    user: User, username: str, email: str, ldap_data: LdapUserData
-) -> None:
-    """Copy the directory's email and name onto ``user`` without ever blanking them."""
+# --- provisioning ----------------------------------------------------------------------------
+
+
+def _apply_directory_profile(user: User, username: str, email: str, full_name: str) -> None:
+    """Copy the directory's email and display name onto the account (never blanking either)."""
     if email and email != user.email:
         logger.warning(
-            "SECURITY: LDAP login changes the email of %s from %s to %s",
+            "SECURITY: LDAP login %s changes the email of an account from %s to %s",
             username,
             user.email,
             email,
         )
         user.email = email
-    if ldap_data["full_name"]:
-        user.full_name = ldap_data["full_name"]
+    if full_name:
+        user.full_name = full_name
 
 
 def _create_ldap_user(
     db: Session, username: str, email: str, ldap_data: LdapUserData, *, is_admin: bool
 ) -> User:
-    """Create the account for a first directory login.
+    """Create the account for a first directory login (never above ``admin``).
 
-    Args:
-        db: Database session.
-        username: Directory username (stored as ``ldap_uid``).
-        email: Directory email.
-        ldap_data: The login's directory data.
-        is_admin: Effective admin signal (directory OR group mapping).
-
-    Returns:
-        The new row, or the row a concurrent login created first.
+    A concurrent first login that wins the unique constraint is returned instead.
 
     Raises:
-        ValueError: The insert conflicted but no conflicting row can be found.
+        ValueError: the insert conflicted but no row can be found afterwards.
     """
     role = ROLE_ADMIN if is_admin else ROLE_USER
     user = User(
         email=email,
-        full_name=ldap_data["full_name"] or email.split("@", 1)[0],
+        full_name=ldap_data["full_name"] or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_LDAP,
         ldap_uid=username,
@@ -447,42 +378,29 @@ def _create_ldap_user(
         approval_status=initial_approval_status(db),
     )
     db.add(user)
-    logger.info("Creating LDAP account %s with role %s", username, role)
+    logger.info("Creating LDAP user %s with role %s", username, role)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        logger.info("LDAP account %s was created by a concurrent login; reusing it", username)
-        winner = (
+        logger.info("LDAP user %s was created concurrently; using that account", username)
+        existing = (
             db.query(User).filter(User.ldap_uid == username).first()
             or db.query(User).filter(User.email == email).first()
         )
-        if winner is None:
+        if existing is None:
             raise ValueError(
-                f"LDAP account {username} conflicted on insert, but no conflicting row exists"
+                f"LDAP user {username} conflicted on insert but no row was found"
             ) from None
-        return winner
+        return existing
     return user
 
 
 def _update_ldap_user(
     db: Session, user: User, username: str, email: str, ldap_data: LdapUserData
 ) -> User:
-    """Refresh an existing directory-owned account from the directory.
-
-    Role, superuser flag and sessions are left to group reconciliation.
-
-    Args:
-        db: Database session.
-        user: The stored account.
-        username: Directory username.
-        email: Directory email (an empty value never clears the stored one).
-        ldap_data: The login's directory data.
-
-    Returns:
-        The updated row.
-    """
-    _apply_directory_profile(user, username, email, ldap_data)
+    """Refresh an account that already signs in through the directory (role untouched)."""
+    _apply_directory_profile(user, username, email, ldap_data["full_name"])
     user.ldap_uid = username
     user.auth_type = AUTH_TYPE_LDAP
     db.commit()
@@ -492,22 +410,8 @@ def _update_ldap_user(
 def _convert_local_user_to_ldap(
     db: Session, user: User, username: str, email: str, ldap_data: LdapUserData
 ) -> User:
-    """Turn a local account already linked to this ``ldap_uid`` into a directory account.
-
-    Its local password is replaced by the no-password marker. Role and superuser flag
-    are left to group reconciliation.
-
-    Args:
-        db: Database session.
-        user: The local account.
-        username: Directory username.
-        email: Directory email (an empty value never clears the stored one).
-        ldap_data: The login's directory data.
-
-    Returns:
-        The converted row.
-    """
-    _apply_directory_profile(user, username, email, ldap_data)
+    """Move a local-password account to directory sign-in (role untouched)."""
+    _apply_directory_profile(user, username, email, ldap_data["full_name"])
     user.auth_type = AUTH_TYPE_LDAP
     user.ldap_uid = username
     user.hashed_password = EXTERNAL_AUTH_NO_PASSWORD
@@ -516,23 +420,14 @@ def _convert_local_user_to_ldap(
 
 
 def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
-    """Create or refresh the ``User`` row for a successful directory login.
+    """Turn a verified directory identity into its ``User`` row, creating or refreshing it.
 
-    The account is found by ``ldap_uid`` (guarded against a divergent email and against
-    super_admin takeover), else by email, which LDAP may never link on its own: that
-    refusal is indistinguishable from a wrong password. Privilege is resolved before
-    any write, so a new account is created at its final role, and is then reconciled
-    against the IdP group mappings.
-
-    Args:
-        db: Database session.
-        ldap_data: Result of :func:`ldap_authenticate`.
-
-    Returns:
-        The refreshed row.
+    An existing account is matched by ``ldap_uid`` first, then by email; both matches go
+    through the account-linking guards, and since a directory never asserts a verified
+    address, an email-only match is refused. Group mappings are applied last.
 
     Raises:
-        AuthenticationError: The match may not be linked to this directory identity.
+        AuthenticationError: the account-linking guard refused the match.
     """
     username = ldap_data["username"]
     email = ldap_data["email"]
@@ -540,24 +435,24 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
 
     user = db.query(User).filter(User.ldap_uid == username).first()
     if user is not None:
-        assert_provider_id_link_permitted(
+        account_linking.assert_provider_id_link_permitted(
             user,
             provider=AUTH_TYPE_LDAP,
             source_identifier=username,
             asserted_email=email,
-            failure_detail=_LOGIN_REFUSED,
-            failure_headers=_BEARER_CHALLENGE,
+            failure_detail=_LOGIN_REFUSAL,
+            failure_headers=_LOGIN_REFUSAL_HEADERS,
         )
     else:
         user = db.query(User).filter(User.email == email).first()
         if user is not None:
-            assert_email_link_permitted(
+            account_linking.assert_email_link_permitted(
                 user,
                 provider=AUTH_TYPE_LDAP,
                 source_identifier=username,
                 email_verified=LDAP_ASSERTS_EMAIL_VERIFIED,
-                failure_detail=_LOGIN_REFUSED,
-                failure_headers=_BEARER_CHALLENGE,
+                failure_detail=_LOGIN_REFUSAL,
+                failure_headers=_LOGIN_REFUSAL_HEADERS,
             )
 
     grants = idp_group_mapping_service.resolve_grants(db, MAPPING_SOURCE_LDAP, groups)
@@ -567,7 +462,7 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
         user = _create_ldap_user(db, username, email, ldap_data, is_admin=effective_admin)
     elif user.auth_type == AUTH_TYPE_LOCAL:
         logger.warning(
-            "SECURITY: converting local account %s to LDAP; its local password is cleared",
+            "SECURITY: converting local account %s to LDAP sign-in; its local password is cleared",
             user.email,
         )
         user = _convert_local_user_to_ldap(db, user, username, email, ldap_data)

@@ -88,14 +88,18 @@ class TestLoginFlow:
             .first
         ).to_be_visible(timeout=10000)
 
-    def test_login_failure_invalid_password(self, login_page: Page):
-        """Test login fails with invalid password.
+    def test_login_failure_invalid_password(self, login_page: Page, second_user: dict[str, str]):
+        """A wrong password for a real local account shows the uniform credentials error.
 
-        Nonexistent account (same 401 path) — failing against the real admin
-        account trips the progressive per-account lockout (threshold 5) and
-        poisons every later test in the suite.
+        The throwaway ``second_user``, never the real admin: failing against the admin
+        trips the progressive per-account lockout (threshold 5) and poisons every later
+        test in the suite. Not a nonexistent account either: with a directory configured
+        but unable to answer, an unknown name is correctly a 503 ("sign-in unavailable"),
+        because the directory might hold it. A local account's refused password is a
+        credential outcome whatever the directory's state, so this test does not depend
+        on the deployment's saved LDAP settings.
         """
-        login_page.fill("#email", "nosuchuser-e2e@example.com")
+        login_page.fill("#email", second_user["email"])
         login_page.fill("#password", "wrongpassword")
         login_page.click("button[type=submit]")
 

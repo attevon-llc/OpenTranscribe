@@ -645,7 +645,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             url,
             media_username=media_username,
             media_password=media_password,
-            user_id=user_id,
+            user_id=resolve_user_id,
         )
         video_id = video_info.get("id")
 
@@ -672,7 +672,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                     video_quality=video_quality,
                     audio_only=audio_only,
                     audio_quality=audio_quality,
-                    user_id=user_id,
+                    user_id=resolve_user_id,
                 )
 
             if progress_callback:

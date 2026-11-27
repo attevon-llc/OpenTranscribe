@@ -244,9 +244,7 @@ def direct_authenticate_user(email: str, password: str) -> dict | None:
         _allow_local_fallback,
     ) = user
 
-    # A row that may not use a local password never reaches the hash check.
-    may_authenticate = _validate_user_can_authenticate(user, masked_email)
-    if not may_authenticate:
+    if not _validate_user_can_authenticate(user, masked_email):
         return None
 
     if not _verify_and_upgrade_password(user_id, password, hashed_password, masked_email):

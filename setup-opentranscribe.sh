@@ -153,10 +153,8 @@ NGINX_SERVER_NAME=""
 SSL_CONFIGURED=false
 # FORCE_CPU: "true" installs for CPU-only use even when a GPU is present. Set here from
 # OPENTRANSCRIBE_FORCE_CPU (any non-empty value) and later by --cpu in main.
-FORCE_CPU="false"
-if [[ -n "${OPENTRANSCRIBE_FORCE_CPU:-}" ]]; then
-    FORCE_CPU="true"
-fi
+FORCE_CPU="${OPENTRANSCRIBE_FORCE_CPU:+true}"
+FORCE_CPU="${FORCE_CPU:-false}"
 
 # LITE_MODE: when "true", persist DEPLOYMENT_MODE=lite into .env so the install runs the
 # CPU-only image (davidamacey/opentranscribe-backend-lite) with cloud ASR, via
@@ -2657,11 +2655,11 @@ print_configuration_summary() {
     echo -e "${BLUE}📋 Configuration Summary${NC}"
     echo "┌─ Hardware:"
     echo "│  • Platform: $DETECTED_PLATFORM ($ARCH)"
+    local device_line="$DETECTED_DEVICE ($COMPUTE_TYPE precision)"
     if [[ "$FORCE_CPU" == "true" ]]; then
-        echo "│  • Device: cpu ($COMPUTE_TYPE precision), forced by --cpu / OPENTRANSCRIBE_FORCE_CPU"
-    else
-        echo "│  • Device: $DETECTED_DEVICE ($COMPUTE_TYPE precision)"
+        device_line="cpu ($COMPUTE_TYPE precision), forced by --cpu / OPENTRANSCRIBE_FORCE_CPU"
     fi
+    echo "│  • Device: $device_line"
     if [[ "$DETECTED_DEVICE" == "cuda" ]]; then
         if command -v nvidia-smi &> /dev/null; then
             GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader,nounits -i "${GPU_DEVICE_ID:-0}" 2>/dev/null || echo "Unknown")
@@ -2907,68 +2905,74 @@ prompt_start() {
 
 # Usage text for -h/--help.
 print_installer_help() {
-    echo "OpenTranscribe installer: sets up the Docker Compose stack from a published release."
-    echo ""
-    echo "Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]"
-    echo ""
-    echo "Options:"
-    echo "  --lite      Install the CPU-only 'lite' deployment: the much"
-    echo "              smaller opentranscribe-backend-lite image, with"
-    echo "              transcription and speaker detection done by a cloud"
-    echo "              provider you configure after install. Needs a"
-    echo "              provider account and the audio leaves the machine;"
-    echo "              small image, fast. Implies --cpu. Persists"
-    echo "              DEPLOYMENT_MODE=lite. The default on arm64."
-    echo "  --cpu       Run on the CPU with the full image: skip GPU"
-    echo "              detection and never load the GPU overlay."
-    echo "              Persists FORCE_CPU_MODE=true. Everything runs locally: private,"
-    echo "              no provider account, much slower than a GPU (CPU-optimised pipeline"
-    echo "              planned: https://docs.opentranscribe.app/roadmap). Also use it where Docker reports the NVIDIA runtime"
-    echo "              but containers cannot reach the GPU (for example"
-    echo "              WSL2 without a WSL-capable Windows driver, which"
-    echo "              fails with an nvidia-container-cli error)."
-    echo "  --version vX.Y.Z"
-    echo "              Install a specific published release. Compose files"
-    echo "              are downloaded at that tag and images are pinned to"
-    echo "              it, so the install is reproducible and can be rolled"
-    echo "              back. Default: the latest GitHub Release."
-    echo "  --branch <ref>"
-    echo "              Install from a git ref with :latest images. TESTING"
-    echo "              ONLY - the result is not reproducible."
-    echo "  --allow-unsigned"
-    echo "              For this run only, install a ref that publishes no signed"
-    echo "              release metadata (a --branch, or a release before v0.7.0)."
-    echo "              Signed metadata that fails verification is still refused."
-    echo "  -h, --help  Show this help and exit."
-    echo ""
-    echo "Environment variables:"
-    echo "  OPENTRANSCRIBE_FORCE_CPU  Any non-empty value acts as --cpu"
-    echo "  OPENTRANSCRIBE_LITE       Any non-empty value acts as --lite"
-    echo "  OPENTRANSCRIBE_UNATTENDED Non-empty = no prompts; use defaults and"
-    echo "                            pre-set variables (see the script header)"
-    echo "  OPENTRANSCRIBE_VERSION    Same as --version"
-    echo "  OPENTRANSCRIBE_BRANCH     Same as --branch"
+    cat <<'EOF'
+setup-opentranscribe.sh installs OpenTranscribe (Docker Compose) from a published release.
+
+Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]
+
+Options:
+  --lite      Install the CPU-only 'lite' deployment: the much
+              smaller opentranscribe-backend-lite image, with
+              transcription and speaker detection done by a cloud
+              provider you configure after install. Needs a
+              provider account and the audio leaves the machine;
+              small image, fast. Implies --cpu. Persists
+              DEPLOYMENT_MODE=lite. The default on arm64.
+  --cpu       Run on the CPU with the full image: skip GPU
+              detection and never load the GPU overlay.
+              Persists FORCE_CPU_MODE=true. Everything runs locally: private,
+              no provider account, much slower than a GPU (CPU-optimised pipeline
+              planned: https://docs.opentranscribe.app/roadmap). Also use it where Docker reports the NVIDIA runtime
+              but containers cannot reach the GPU (for example
+              WSL2 without a WSL-capable Windows driver, which
+              fails with an nvidia-container-cli error).
+  --version vX.Y.Z
+              Install a specific published release. Compose files
+              are downloaded at that tag and images are pinned to
+              it, so the install is reproducible and can be rolled
+              back. Default: the latest GitHub Release.
+  --branch <ref>
+              Install from a git ref with :latest images. TESTING
+              ONLY - the result is not reproducible.
+  --allow-unsigned
+              For this run only, install a ref that publishes no signed
+              release metadata (a --branch, or a release before v0.7.0).
+              Signed metadata that fails verification is still refused.
+  -h, --help  Show this help and exit.
+
+Environment variables:
+  OPENTRANSCRIBE_FORCE_CPU  Any non-empty value behaves like --cpu
+  OPENTRANSCRIBE_LITE       Any non-empty value acts as --lite
+  OPENTRANSCRIBE_UNATTENDED Non-empty = no prompts; use defaults and
+                            pre-set variables (see the script header)
+  OPENTRANSCRIBE_VERSION    Same as --version
+  OPENTRANSCRIBE_BRANCH     Same as --branch
+EOF
 }
 
-# Consume every command-line flag; each sets the same variable as its OPENTRANSCRIBE_* env var.
+# Exits 2 when a value-taking flag was given without a value: flag, example, value.
+require_flag_value() {
+    [[ -n "${3:-}" ]] || { echo "$1 needs a value, e.g. $1 $2"; exit 2; }
+}
+
+# Consume every command-line flag; each sets the same variable as its OPENTRANSCRIBE_* env var,
+# so the flag wins when both are given. All flags are consumed before any setup step runs.
 parse_installer_args() {
-    # Consume every argument before any setup step runs; each flag sets the same
-    # variable as its OPENTRANSCRIBE_* env var, so the flag wins when both are given.
-    # Anything unrecognised is fatal (see the last arm).
     # The signature override is a per-run flag only; a value left in the environment must not enable it.
     RELEASE_ALLOW_UNSIGNED=0
+    local flag
     while [[ $# -gt 0 ]]; do
-        case "$1" in
+        flag="$1"
+        shift
+        case "$flag" in
             --allow-unsigned)
                 # Accept a ref that publishes no signed metadata (a branch, or a release before 0.7.0).
                 # An invalid signature or a hash mismatch is still refused.
                 RELEASE_ALLOW_UNSIGNED=1
-                shift
                 ;;
             --cpu)
                 # CPU-only on the full image: no GPU probing, no GPU overlay.
                 FORCE_CPU="true"
-                shift
                 ;;
             --lite)
                 # CPU-only lite image + cloud ASR. Implies --cpu (the lite image carries no
@@ -2976,33 +2980,29 @@ parse_installer_args() {
                 # selects docker-compose.lite.yml on every subsequent start, not just this one.
                 LITE_MODE="true"
                 FORCE_CPU="true"
-                shift
                 ;;
             --version)
                 # Pin to a specific release. Equivalent to OPENTRANSCRIBE_VERSION.
-                OPENTRANSCRIBE_VERSION="${2:-}"
-                [ -n "$OPENTRANSCRIBE_VERSION" ] || { echo "--version needs a value, e.g. --version v0.5.0"; exit 2; }
-                shift 2
+                require_flag_value --version v0.5.0 "${1:-}"
+                OPENTRANSCRIBE_VERSION="$1"
+                shift
                 ;;
             --branch)
                 # Install from a git ref instead of a release. Testing only:
                 # unpinned, uses :latest images, not reproducible.
-                OPENTRANSCRIBE_BRANCH="${2:-}"
-                [ -n "$OPENTRANSCRIBE_BRANCH" ] || { echo "--branch needs a value, e.g. --branch master"; exit 2; }
-                shift 2
+                require_flag_value --branch master "${1:-}"
+                OPENTRANSCRIBE_BRANCH="$1"
+                shift
                 ;;
             -h|--help)
                 print_installer_help
                 exit 0
                 ;;
             *)
-                # FATAL, not a warning. This arm used to warn and continue, which meant a user
-                # who asked for a deployment shape the installer did not understand got a
-                # DIFFERENT shape installed plus one yellow line that scrolls off the top of a
-                # `curl | bash`. `--lite` was exactly that case for as long as the flag did not
-                # exist. Exit 2 (misuse) matches how --version/--branch already reject a missing
-                # value, so the installer has one consistent answer for "that is not a thing".
-                echo -e "${RED}❌ Unknown argument: $1${NC}" >&2
+                # Fatal, not a warning: a warn-and-continue installs a different shape than the
+                # one asked for, and the warning scrolls off the top of a `curl | bash`.
+                # Exit 2 (misuse) matches the missing-value rejection above.
+                echo -e "${RED}❌ Unknown argument: $flag${NC}" >&2
                 echo "   Run with --help to see the supported flags." >&2
                 exit 2
                 ;;
@@ -3016,7 +3016,9 @@ announce_install_mode() {
         echo "   Backend image: opentranscribe-backend-lite (no CUDA, no local ASR model)"
         echo "   Transcription requires a cloud ASR provider, configured after install"
         echo "   in Settings. See docs: API-Lite Deployment."
-    elif [[ "$FORCE_CPU" == "true" ]]; then
+        return 0
+    fi
+    if [[ "$FORCE_CPU" == "true" ]]; then
         echo -e "${BLUE}ℹ️  CPU-only install mode selected (full image, GPU detection and GPU overlay skipped)${NC}"
     fi
 }

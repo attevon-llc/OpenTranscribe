@@ -6,13 +6,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  const t = (key: string, params: Record<string, unknown> = {}) =>
-    (en[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(params[name] ?? ''));
-  return { t: svelteStore.readable(t), locale: svelteStore.readable('en') };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocaleBlankingGaps()
+);
 
 const api = vi.hoisted(() => ({
   getSelfErasureSettings: vi.fn(),

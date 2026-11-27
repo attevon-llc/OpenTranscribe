@@ -8,11 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import type { TrashedFile, TrashPage } from '$lib/api/trash';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  const { englishLocale } = await import('$testMocks/galleryToolbarMocks');
-  return { ...englishLocale(), locale: svelteStore.readable('en') };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
+);
 vi.mock('$stores/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.readable({ uuid: 'me' }) };

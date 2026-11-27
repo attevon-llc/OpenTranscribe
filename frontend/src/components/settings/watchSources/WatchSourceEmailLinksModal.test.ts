@@ -7,7 +7,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-
 const api = vi.hoisted(() => ({
   getEmailLinks: vi.fn(),
   getAvailableEmailConfigs: vi.fn(),

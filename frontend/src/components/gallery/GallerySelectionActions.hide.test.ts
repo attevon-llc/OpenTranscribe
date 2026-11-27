@@ -5,7 +5,8 @@
  * reports what happened, and tells the gallery to reload: a hidden file leaves the default list.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { openOrganizeMenu } from '$testMocks/organizeMenu';
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
@@ -29,12 +30,7 @@ const { galleryTriggers, resetGalleryDouble, selectFiles } = await import(
 
 type Row = { uuid: string; status: string; is_hidden?: boolean };
 
-async function openOrganize(files: Row[]) {
-  render(GallerySelectionActions, { props: { files: files as never } });
-  await fireEvent.click(
-    screen.getByTitle('Add to collection or export transcripts for selected files')
-  );
-}
+const openOrganize = (files: Row[]) => openOrganizeMenu(GallerySelectionActions, files);
 
 beforeEach(resetGalleryDouble);
 

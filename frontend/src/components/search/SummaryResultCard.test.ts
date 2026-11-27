@@ -13,20 +13,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    t: svelteStore.readable((key: string, vars?: Record<string, unknown>) => {
-      const template = en[key] ?? key;
-      if (!vars) return template;
-      return Object.entries(vars).reduce(
-        (acc, [k, v]) => acc.replace(new RegExp(`{{${k}}}`, 'g'), String(v)),
-        template
-      );
-    }),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ code: null })
+);
 
 import SummaryResultCard from './SummaryResultCard.svelte';
 import type { SummaryHit } from '$stores/search';

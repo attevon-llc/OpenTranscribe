@@ -5,10 +5,7 @@ vi.mock('$stores/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   return { supportSessionGate: svelteStore.writable({ active: false, readOnly: false }) };
 });
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  return { t: svelteStore.readable((k: string) => k) };
-});
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptActionsBar from './TranscriptActionsBar.svelte';
 import { capabilities } from '$stores/capabilities';

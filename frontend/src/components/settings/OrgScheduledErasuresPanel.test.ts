@@ -6,12 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  const t = (key: string) => en[key] ?? key;
-  return { t: svelteStore.readable(t), locale: svelteStore.readable('en') };
-});
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const api = vi.hoisted(() => ({ listScheduledErasures: vi.fn(), cancelScheduledErasure: vi.fn() }));
 vi.mock('$lib/api/orgAdmin', () => ({ OrgAdminApi: api }));

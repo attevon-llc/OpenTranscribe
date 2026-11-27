@@ -4,7 +4,8 @@
  * edition), never to a regular user, enabled once something is selected.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, screen } from '@testing-library/svelte';
+import { openOrganizeMenu } from '$testMocks/organizeMenu';
 
 const h = vi.hoisted(() => ({
   user: null as unknown as import('svelte/store').Writable<Record<string, unknown> | null>,
@@ -39,14 +40,8 @@ const { galleryTriggers, resetGalleryDouble, selectFiles } = await import(
   '$testMocks/galleryToolbarMocks'
 );
 
-async function openOrganize() {
-  render(GallerySelectionActions, {
-    props: { files: [{ uuid: 'a', status: 'completed' }] as never },
-  });
-  await fireEvent.click(
-    screen.getByTitle('Add to collection or export transcripts for selected files')
-  );
-}
+const openOrganize = () =>
+  openOrganizeMenu(GallerySelectionActions, [{ uuid: 'a', status: 'completed' }]);
 
 const placeHold = () => screen.queryByRole('button', { name: 'Place legal hold' });
 

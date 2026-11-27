@@ -4,21 +4,7 @@
  */
 import type { SearchHit, SearchOccurrence } from '$stores/search';
 
-export async function enLocaleMock() {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    locale: readable('en'),
-    t: readable((key: string, vars?: Record<string, unknown>) => {
-      const template = en[key] ?? key;
-      if (!vars) return template;
-      return Object.entries(vars).reduce(
-        (acc, [k, v]) => acc.replace(new RegExp(`{{${k}}}`, 'g'), String(v)),
-        template
-      );
-    }),
-  };
-}
+export const enLocaleMock = async () => (await import('$testMocks/localeMocks')).englishLocale();
 
 export function occurrence(overrides: Partial<SearchOccurrence> = {}): SearchOccurrence {
   return {

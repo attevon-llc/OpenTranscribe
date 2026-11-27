@@ -1,13 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    t: svelteStore.readable((key: string) => en[key] ?? key),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLookupLocale()
+);
 
 /**
  * GalleryGrid reads `$stores/gallery` for the infinite-scroll/view-mode state,

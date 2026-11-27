@@ -5,10 +5,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const svelteStore = await import('svelte/store');
-  return { t: svelteStore.readable((key: string) => key), locale: svelteStore.readable('en') };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
+);
 
 const api = vi.hoisted(() => ({
   updateProfile: vi.fn(),

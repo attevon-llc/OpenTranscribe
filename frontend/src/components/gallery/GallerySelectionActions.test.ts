@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import { openOrganizeMenu } from '$testMocks/organizeMenu';
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
@@ -19,13 +20,8 @@ const { galleryTriggers, resetGalleryDouble, selectFiles } = await import(
 
 type ToolbarFiles = { uuid: string; status: string; can_delete?: boolean }[];
 
-/** Renders the toolbar over `files` and opens its Organize menu. */
-async function renderWithOrganizeMenu(files: ToolbarFiles = []) {
-  render(GallerySelectionActions, { props: { files: files as never } });
-  await fireEvent.click(
-    screen.getByTitle('Add to collection or export transcripts for selected files')
-  );
-}
+const renderWithOrganizeMenu = (files: ToolbarFiles = []) =>
+  openOrganizeMenu(GallerySelectionActions, files);
 
 beforeEach(resetGalleryDouble);
 

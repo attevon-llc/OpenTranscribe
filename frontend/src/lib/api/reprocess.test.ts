@@ -25,7 +25,8 @@ describe('reprocessFiles', () => {
   it('posts one bulk action naming the files and the reprocess action, and returns per-file results', async () => {
     mockInstance.post.mockResolvedValue({ data: [{ success: true }, { success: false }] });
     const results = await reprocessFiles(['a', 'b'], { stages: ['analytics'] });
-    expect(mockInstance.post).toHaveBeenCalledWith('/files/management/bulk-action', {
+    const bulkActionPath = '/files/management/bulk-action';
+    expect(mockInstance.post).toHaveBeenCalledWith(bulkActionPath, {
       stages: ['analytics'],
       file_uuids: ['a', 'b'],
       action: 'reprocess',

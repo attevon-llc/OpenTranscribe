@@ -9,11 +9,9 @@ import { render, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
   const svelteStore = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    locale: svelteStore.readable('de'),
-    t: svelteStore.readable((key: string) => `T:${en[key] ?? key}`),
-  };
+  const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
+  const marked = (key: string) => `T:${catalogue[key] ?? key}`;
+  return { t: svelteStore.readable(marked), locale: svelteStore.readable('de') };
 });
 const getMock = vi.hoisted(() => vi.fn());
 vi.mock('$lib/axios', () => ({ default: { get: getMock } }));

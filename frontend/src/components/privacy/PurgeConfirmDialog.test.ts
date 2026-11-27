@@ -192,7 +192,8 @@ describe('PurgeConfirmDialog', () => {
   it('cancel closes without calling the server', async () => {
     const p = props();
     render(PurgeConfirmDialog, p);
-    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    await fireEvent.click(cancel);
     expect(p.onClose).toHaveBeenCalled();
     expect(p.start).not.toHaveBeenCalled();
   });

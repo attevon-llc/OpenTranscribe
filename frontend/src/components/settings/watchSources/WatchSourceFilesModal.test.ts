@@ -6,7 +6,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-
 const api = vi.hoisted(() => ({
   getWatchSourceFiles: vi.fn(),
   retryWatchSourceFiles: vi.fn(),

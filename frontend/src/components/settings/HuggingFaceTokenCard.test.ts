@@ -2,14 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   getHfTokenStatus: vi.fn(),
   saveHfToken: vi.fn(),
@@ -18,6 +11,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/hfToken', () => api);
 
+import { toastStore } from '$stores/toast';
 import HuggingFaceTokenCard from './HuggingFaceTokenCard.svelte';
 
 const P = 'settings.engineSettings.hfToken';
@@ -66,7 +60,7 @@ describe('HuggingFaceTokenCard input', () => {
     await fireEvent.click(button(`${P}.save`)!);
     await waitFor(() => expect(api.saveHfToken).toHaveBeenCalledWith(TOKEN));
     await waitFor(() => expect(input.value).toBe(''));
-    expect(toast.success).toHaveBeenCalledWith(`${P}.saved`);
+    expect(toastStore.success).toHaveBeenCalledWith(`${P}.saved`);
   });
 
   it('keeps what was typed when the save fails, and names the reason from the status only', async () => {
@@ -74,7 +68,7 @@ describe('HuggingFaceTokenCard input', () => {
     const { input, button, container } = await renderCard();
     await fireEvent.input(input, { target: { value: TOKEN } });
     await fireEvent.click(button(`${P}.save`)!);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(`${P}.saveInvalid`));
+    await waitFor(() => expect(toastStore.error).toHaveBeenCalledWith(`${P}.saveInvalid`));
     expect(input.value).toBe(TOKEN);
     expect(container.textContent).not.toContain(TOKEN);
   });

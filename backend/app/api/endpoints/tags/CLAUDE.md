@@ -33,7 +33,7 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   person to tag a shared file reuses the row instead of forking a same-named one. Without it the
   detail page renders the tag twice and the gallery's ALL-filter has to count `DISTINCT Tag.name`
   to compensate. **Verified Aug 2026: `services/auto_label_service.py` is the ONLY caller that
-  passes it.** The interactive path `POST /tags/files/{uuid}/tags` → `tags/_common._resolve_tag`
+  passes it.** The interactive path `POST /tags/files/{uuid}/tags` → `crud.add_tag_to_file`
   omits it, and so does `services/tag_bulk.py`, so those dedupe by tag *id* on `FileTag` — a
   repeat post by one user is idempotent, but two users can attach same-named rows of their own to
   one shared file. Treat this as an invariant the auto-label path upholds and the human path does

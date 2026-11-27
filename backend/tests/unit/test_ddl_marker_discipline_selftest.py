@@ -293,3 +293,57 @@ def test_only_the_fixture_that_runs_ddl_is_a_ddl_fixture() -> None:
     """)
     )
     assert discipline._ddl_fixtures(tree, set(), frozenset()) == {"bare"}
+
+
+_SQLITE_FIXTURE_MODULE = """
+    import pytest
+    from sqlalchemy import create_engine
+
+    @pytest.fixture
+    def engine():
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE organization (id INTEGER PRIMARY KEY)"))
+        yield engine
+"""
+
+
+def test_ddl_on_a_private_sqlite_engine_is_exempt() -> None:
+    """MUST STAY CLEAN. An in-memory SQLite database is invisible to every other worker."""
+    tree = ast.parse(textwrap.dedent(_SQLITE_FIXTURE_MODULE))
+    assert discipline._only_private_sqlite(tree) is True
+    # Control: the DDL itself is still recognised; only the database makes it harmless.
+    assert discipline._ddl_fixtures(tree, set(), frozenset()) == {"engine"}
+
+
+def test_a_module_that_also_builds_a_postgres_engine_is_not_exempt() -> None:
+    """MUST FIRE. One non-SQLite engine reaches the shared database."""
+    source = (
+        _SQLITE_FIXTURE_MODULE
+        + """
+    def test_other():
+        create_engine(settings.DATABASE_URL)
+"""
+    )
+    assert discipline._only_private_sqlite(ast.parse(textwrap.dedent(source))) is False
+
+
+def test_a_module_that_also_takes_db_session_is_not_exempt() -> None:
+    """MUST FIRE. A test holding ``db_session`` is on the shared Postgres whatever else it builds."""
+    source = (
+        _SQLITE_FIXTURE_MODULE
+        + """
+    def test_other(db_session):
+        db_session.connection().execute(text("DROP TABLE organization"))
+"""
+    )
+    assert discipline._only_private_sqlite(ast.parse(textwrap.dedent(source))) is False
+
+
+def test_a_module_with_no_engine_is_not_exempt() -> None:
+    """MUST FIRE. No SQLite engine at all means there is nothing private to exempt."""
+    source = """
+    def test_guard(conn):
+        conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+"""
+    assert discipline._only_private_sqlite(ast.parse(textwrap.dedent(source))) is False

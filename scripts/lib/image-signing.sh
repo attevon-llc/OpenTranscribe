@@ -6,7 +6,7 @@
 # DEV/CI-only (scripts/lib/ is not shipped to installs; see test_release_manifest.py).
 #
 # Design and the measured behaviour of the pinned cosign: docs/design/container_image_signing_plan.md
-# Operator guide: docs-site/docs/developer-guide/releasing.md ("Signing the published images")
+# Operator guide: docs-site/docs/developer-guide/releasing.md ("Signing the published images", "Release signing key")
 # User guide:     docs-site/docs/operations/verify-images.md
 #
 # THE RULES THIS FILE ENFORCES (cosign docs, `cosign sign --help`):
@@ -16,17 +16,23 @@
 #     signature as well.
 #   * the signature belongs to the digest, so a tag that is later pointed at the same digest
 #     (`:latest` by `imagetools create`) verifies without re-signing.
-#   * keyed signing with no Sigstore services: the committed empty signing config
-#     (security/keys/signing-config.json) is passed as --signing-config. Nothing is written to a
-#     transparency log, so verification uses --insecure-ignore-tlog and trusts the committed
-#     public key alone.
+#   * keyed signing with cosign's DEFAULT signing config: the signature is uploaded to the public
+#     Sigstore transparency log (Rekor). Only the digest, the signature and the PUBLIC key are
+#     published, never an identity (there is no OIDC / Fulcio step with `--key`). Users verify with
+#     plain `cosign verify --key <pub> <image>`.
+#   * ONE keyring: every `security/keys/*.pub` is trusted for verification, so a key rotation has a
+#     window where old and new releases both verify. Signing uses the one key in COSIGN_KEY, which
+#     must be in that keyring. scripts/release/signing-keys.sh is the tool that edits it.
+#   * every cosign call (images, SBOM attestations, the update file list) runs the exact version
+#     pinned in cosign.pin; an unpinned cosign is refused.
 #
 # ENVIRONMENT
-#   COSIGN_KEY        path to the encrypted cosign private key (signing only; never in the repo)
-#   COSIGN_PASSWORD   its password (exported; read by cosign, never logged, never an argument)
+#   COSIGN_KEY        path to the encrypted cosign private key (signing only; mode 0600, never in
+#                     the repo). The ONE private-key variable, for images and for update signing.
+#   COSIGN_PASSWORD   its password (exported; read by cosign, never logged, never an argument).
+#                     Required: nothing here prompts.
 #   IMGSIGN_DRY_RUN=true   print the cosign commands, require no key, sign nothing
-#   IMGSIGN_COSIGN_ARGS    extra cosign flags (test-only, e.g. --allow-http-registry)
-#   IMGSIGN_PUBKEY / IMGSIGN_CONFIG / IMGSIGN_PIN   path overrides (tests)
+#   IMGSIGN_KEYS_DIR / IMGSIGN_PIN   path overrides (tests)
 #
 # Every function returns 0 on success and 1 otherwise; the callers choose the exit code.
 
@@ -35,8 +41,7 @@ _OT_IMAGE_SIGNING_LOADED=1
 
 _IMGSIGN_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMGSIGN_REPO_ROOT="${IMGSIGN_REPO_ROOT:-$(cd "$_IMGSIGN_LIB_DIR/../.." && pwd)}"
-IMGSIGN_PUBKEY="${IMGSIGN_PUBKEY:-$IMGSIGN_REPO_ROOT/security/keys/cosign.pub}"
-IMGSIGN_CONFIG="${IMGSIGN_CONFIG:-$IMGSIGN_REPO_ROOT/security/keys/signing-config.json}"
+IMGSIGN_KEYS_DIR="${IMGSIGN_KEYS_DIR:-$IMGSIGN_REPO_ROOT/security/keys}"
 IMGSIGN_PIN="${IMGSIGN_PIN:-$_IMGSIGN_LIB_DIR/cosign.pin}"
 
 # Reasons the last imgsign_preflight / imgsign_verify_ready call refused, one per element.
@@ -47,16 +52,6 @@ imgsign_log() { echo "[image-signing] $*" >&2; }
 imgsign_dry_run() { [[ "${IMGSIGN_DRY_RUN:-false}" == "true" ]]; }
 
 imgsign_pinned_version() { sed -n 's/^version=//p' "$IMGSIGN_PIN" | head -n 1; }
-
-# Run cosign, appending the test-only IMGSIGN_COSIGN_ARGS (word-split on purpose). Nothing is
-# appended when it is unset: an empty-string argument would reach cosign as a positional.
-_imgsign_cosign() {
-    local extra=()
-    if [[ -n "${IMGSIGN_COSIGN_ARGS:-}" ]]; then
-        read -r -a extra <<<"$IMGSIGN_COSIGN_ARGS"
-    fi
-    cosign "$@" ${extra[@]+"${extra[@]}"}
-}
 
 # True when `cosign` is on PATH and is exactly the pinned release. Flags and defaults changed
 # between cosign majors (v3 made a signing config the default), so an unpinned cosign is refused.
@@ -76,20 +71,53 @@ _imgsign_cosign_is_pinned() {
     return 0
 }
 
-# Everything verification needs: the pinned cosign and the committed public key. No secret.
+# Public key files that verification trusts: every security/keys/*.pub, one per line.
+imgsign_keyring_files() {
+    local f
+    for f in "$IMGSIGN_KEYS_DIR"/*.pub; do
+        [[ -s "$f" ]] && printf '%s\n' "$f"
+    done
+    return 0
+}
+
+# Everything verification needs: the pinned cosign and at least one committed public key. No secret.
 imgsign_verify_ready() {
     IMGSIGN_PROBLEMS=()
     _imgsign_cosign_is_pinned
-    [[ -s "$IMGSIGN_PUBKEY" ]] \
-        || IMGSIGN_PROBLEMS+=("public key missing: ${IMGSIGN_PUBKEY#"$IMGSIGN_REPO_ROOT"/} (the owner commits it once: releasing.md, Signing the published images)")
+    [[ -n "$(imgsign_keyring_files)" ]] \
+        || IMGSIGN_PROBLEMS+=("no public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub (the owner commits it once: releasing.md, Release signing key)")
     (( ${#IMGSIGN_PROBLEMS[@]} == 0 ))
+}
+
+# Add a reason to IMGSIGN_PROBLEMS when the private key FILE is unsafe: readable by group/others
+# (mode > 0600) or inside the checkout (it would end up in a commit, a build context or a backup).
+_imgsign_key_file_problems() {
+    local key="$1" mode real root common
+    mode="$(stat -c %a "$key" 2>/dev/null)" || mode=""
+    if [[ -z "$mode" ]] || (( (8#$mode & 8#077) != 0 )); then
+        IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} is readable by group/others (mode ${mode:-unknown}); chmod 600 it")
+    fi
+    real="$(realpath "$key" 2>/dev/null)" || real="$key"
+    root="$(realpath "$IMGSIGN_REPO_ROOT")"
+    common="$(cd "$IMGSIGN_REPO_ROOT" && realpath "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null)" || common=""
+    case "$real" in
+        "$root"/*) IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} lives inside the repository checkout; keep it outside") ;;
+        *) if [[ -n "$common" && "$real" == "$common"/* ]]; then
+               IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} lives inside the repository checkout; keep it outside")
+           fi ;;
+    esac
+}
+
+# The PEM public key of the private key in COSIGN_KEY, whitespace stripped; empty on failure.
+imgsign_derived_public_key() {
+    cosign public-key --key "$COSIGN_KEY" 2>/dev/null | tr -d '[:space:]'
 }
 
 # Everything signing needs, checked BEFORE anything is pushed. Fails closed: a missing key is a
 # refusal, never a silent unsigned release. Under IMGSIGN_DRY_RUN nothing is required.
 imgsign_preflight() {
     if imgsign_dry_run; then
-        imgsign_log "DRY RUN: signing would need the pinned cosign, COSIGN_KEY, COSIGN_PASSWORD and ${IMGSIGN_PUBKEY#"$IMGSIGN_REPO_ROOT"/}"
+        imgsign_log "DRY RUN: signing would need the pinned cosign, COSIGN_KEY, COSIGN_PASSWORD and a key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}"
         IMGSIGN_PROBLEMS=()
         return 0
     fi
@@ -99,22 +127,28 @@ imgsign_preflight() {
         IMGSIGN_PROBLEMS+=("COSIGN_KEY is not set (path to the encrypted cosign private key)")
     elif [[ ! -r "$COSIGN_KEY" ]]; then
         IMGSIGN_PROBLEMS+=("COSIGN_KEY file is not readable: ${COSIGN_KEY}")
+    else
+        _imgsign_key_file_problems "$COSIGN_KEY"
     fi
-    if [[ -z "${COSIGN_PASSWORD+x}" && ! -t 0 ]]; then
-        IMGSIGN_PROBLEMS+=("COSIGN_PASSWORD is not set and there is no terminal to prompt on")
-    fi
+    # Never prompt: a prompt behind `2>/dev/null` looks like a hang, and every later sign call
+    # would ask again.
+    [[ -n "${COSIGN_PASSWORD+x}" ]] \
+        || IMGSIGN_PROBLEMS+=("COSIGN_PASSWORD is not set (export it; nothing prompts for it)")
 
-    # The private key in the owner's hands must be the one whose public half is committed;
-    # otherwise every signature would be unverifiable by everyone else. cosign prints the public
-    # key for a private key (cosign public-key --key).
+    # The private key in the owner's hands must be one whose public half is committed; otherwise
+    # nobody else could verify its signatures.
     if (( ${#IMGSIGN_PROBLEMS[@]} == 0 )); then
-        local derived committed
-        derived="$(cosign public-key --key "$COSIGN_KEY" 2>/dev/null | tr -d '[:space:]')" || derived=""
-        committed="$(tr -d '[:space:]' <"$IMGSIGN_PUBKEY")"
+        local derived f
+        derived="$(imgsign_derived_public_key)"
         if [[ -z "$derived" ]]; then
             IMGSIGN_PROBLEMS+=("cosign could not read the private key (wrong COSIGN_PASSWORD or not a cosign key)")
-        elif [[ "$derived" != "$committed" ]]; then
-            IMGSIGN_PROBLEMS+=("COSIGN_KEY does not match the committed public key ${IMGSIGN_PUBKEY#"$IMGSIGN_REPO_ROOT"/}")
+        else
+            local found=false
+            while IFS= read -r f; do
+                [[ -n "$f" && "$(tr -d '[:space:]' <"$f")" == "$derived" ]] && found=true
+            done < <(imgsign_keyring_files)
+            [[ "$found" == true ]] \
+                || IMGSIGN_PROBLEMS+=("COSIGN_KEY does not match any committed public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub")
         fi
     fi
     (( ${#IMGSIGN_PROBLEMS[@]} == 0 ))
@@ -135,20 +169,22 @@ imgsign_sign_ref() {
         return 1
     fi
     if imgsign_dry_run; then
-        imgsign_log "DRY RUN: cosign sign --key \$COSIGN_KEY --signing-config ${IMGSIGN_CONFIG#"$IMGSIGN_REPO_ROOT"/} --recursive --yes ${ref}"
+        imgsign_log "DRY RUN: cosign sign --key \$COSIGN_KEY --recursive --yes ${ref}"
         return 0
     fi
-    _imgsign_cosign sign --key "$COSIGN_KEY" --signing-config "$IMGSIGN_CONFIG" --recursive --yes "$ref"
+    cosign sign --key "$COSIGN_KEY" --recursive --yes "$ref"
 }
 
 declare -A _IMGSIGN_SIGNED=()
 
 # Resolve a pushed tag (`repo:vX.Y.Z`) to its registry digest and sign that digest. Two tags that
 # resolve to the same digest (`:vX.Y.Z` and `:latest` of one build) are signed once per process.
+# For callers that did not already pin a digest (push mode); `publish` signs the digest it checked.
 imgsign_sign_tag() {
     local tag="$1" digest repo
+    repo="${tag%:*}"
     if imgsign_dry_run; then
-        imgsign_sign_ref "${tag%%:*}@sha256:$(printf '0%.0s' {1..64})"
+        imgsign_sign_ref "${repo}@sha256:$(printf '0%.0s' {1..64})"
         return
     fi
     digest="$(imgsign_digest_of "$tag")"
@@ -156,7 +192,6 @@ imgsign_sign_tag() {
         imgsign_log "cannot read the registry digest of ${tag}"
         return 1
     fi
-    repo="${tag%:*}"
     [[ -z "${_IMGSIGN_SIGNED[${repo}@${digest}]:-}" ]] || return 0
     imgsign_sign_ref "${repo}@${digest}" || return 1
     _IMGSIGN_SIGNED["${repo}@${digest}"]=1
@@ -174,31 +209,43 @@ imgsign_attest_sbom() {
         return 0
     fi
     [[ -s "$sbom" ]] || { imgsign_log "SBOM missing or empty: ${sbom}"; return 1; }
-    _imgsign_cosign attest --key "$COSIGN_KEY" --signing-config "$IMGSIGN_CONFIG" \
-        --type cyclonedx --predicate "$sbom" --yes "$ref"
+    cosign attest --key "$COSIGN_KEY" --type cyclonedx --predicate "$sbom" --yes "$ref"
 }
 
-# Verify a published reference (tag or digest) against the committed public key. cosign resolves
-# a tag to its digest and checks the signature payload against it.
-imgsign_verify_ref() {
-    local ref="$1" out rc=0
-    out="$(_imgsign_cosign verify --key "$IMGSIGN_PUBKEY" --insecure-ignore-tlog=true "$ref" 2>&1)" || rc=$?
-    if (( rc != 0 )); then
-        imgsign_log "signature of ${ref} did NOT verify: ${out##*$'\n'}"
-    fi
-    return "$rc"
+# Sign the file $1 and write the Sigstore bundle (signature, and the Rekor entry cosign uploaded) to
+# $2. cosign v3 refuses `sign-blob --output-signature` without a bundle, so the bundle is the only
+# output; the caller extracts what it needs.
+imgsign_sign_blob() {
+    cosign sign-blob --key "$COSIGN_KEY" --yes --bundle "$2" "$1"
 }
+
+# Run `cosign <verb> --key <pub> [args] <ref>` against every key in the keyring and succeed when
+# any one accepts: the rotation window has two trusted keys. $1 verb, $2 ref, rest = extra flags.
+_imgsign_verify_with_keyring() {
+    local verb="$1" ref="$2" out="" last="" rc f
+    shift 2
+    local keys=()
+    mapfile -t keys < <(imgsign_keyring_files)
+    if (( ${#keys[@]} == 0 )); then
+        imgsign_log "no public key to verify ${ref} against"
+        return 1
+    fi
+    for f in "${keys[@]}"; do
+        rc=0
+        out="$(cosign "$verb" --key "$f" "$@" "$ref" 2>&1)" || rc=$?
+        (( rc == 0 )) && return 0
+        last="${out##*$'\n'}"
+    done
+    imgsign_log "${verb} of ${ref} did NOT verify against ${#keys[@]} key(s): ${last}"
+    return 1
+}
+
+# Verify a published reference against the committed public keys. Prefer a digest reference when
+# the image is going to be used afterwards: a tag can move between the check and the pull.
+imgsign_verify_ref() { _imgsign_verify_with_keyring verify "$1"; }
 
 # Verify the CycloneDX SBOM attestation attached to a published reference.
-imgsign_verify_attestation() {
-    local ref="$1" out rc=0
-    out="$(_imgsign_cosign verify-attestation --key "$IMGSIGN_PUBKEY" --insecure-ignore-tlog=true \
-        --type cyclonedx "$ref" 2>&1)" || rc=$?
-    if (( rc != 0 )); then
-        imgsign_log "SBOM attestation of ${ref} did NOT verify: ${out##*$'\n'}"
-    fi
-    return "$rc"
-}
+imgsign_verify_attestation() { _imgsign_verify_with_keyring verify-attestation "$1" --type cyclonedx; }
 
 # One line per published leg tag: `<component>\t<repo>:<vX.Y.Z>-<cap>-<arch>`.
 # Args: $1 version · $2 repos_tsv (component<TAB>repo) · $3 list-platforms output.

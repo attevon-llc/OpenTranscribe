@@ -11,7 +11,12 @@ Properties pinned here, each with a control that goes red when the property is b
 
 * signing is by DIGEST only; a tag is refused;
 * publish fails CLOSED: no key means nothing is pushed (exit 3);
-* the signed key must be the committed public key;
+* the signing key must be one whose public half is committed (the keyring is `security/keys/*.pub`),
+  and verification accepts any key of that keyring (a rotation window);
+* signatures go to the default signing config (public Rekor): no `--signing-config`, no
+  `--insecure-ignore-tlog`, and every flag the scripts pass exists in cosign v3.1.6 (the fake rejects
+  any other);
+* `publish` signs and checks the index digest it assembled, `promote` verifies and copies one digest;
 * a dry run needs no key and signs nothing;
 * `promote` does not move `:latest` onto an index that does not verify, and checks `:latest`;
 * the pinned cosign install refuses a binary whose checksum differs from the pin.
@@ -44,10 +49,8 @@ PUBLISH_SH = SCRIPTS / "release" / "80-publish.sh"
 SMOKE_SH = SCRIPTS / "release" / "85-smoke.sh"
 BUILD_PUSH_SH = SCRIPTS / "docker-build-push.sh"
 
-pytestmark = [
-    pytest.mark.unit,
-    pytest.mark.skipif(not LIB.exists(), reason="image-signing library not present"),
-]
+# No skipif: a renamed or deleted library must turn this module red, not into silent skips.
+pytestmark = pytest.mark.unit
 
 DIGEST = "sha256:" + "a" * 64
 PINNED = next(
@@ -83,6 +86,7 @@ def signing(tmp_path: Path):
     env = install_signing_support(repo, bin_dir)
     key = tmp_path / "cosign.key"
     key.write_text("not a real key; the fake cosign never reads it")
+    key.chmod(0o600)
     env.update({"COSIGN_KEY": str(key), "COSIGN_PASSWORD": "x"})
     return repo, bin_dir, env
 
@@ -119,7 +123,7 @@ def test_preflight_passes_when_everything_is_in_place(signing):
         ({"FAKE_COSIGN_VERSION": "v2.2.0"}, "the pinned release"),
         (
             {"FAKE_COSIGN_PUBKEY": "-----BEGIN PUBLIC KEY-----\nOTHER\n-----END PUBLIC KEY-----\n"},
-            "does not match the committed public key",
+            "does not match any committed public key",
         ),
         ({"FAKE_COSIGN_PUBKEY": ""}, "could not read the private key"),
     ],
@@ -137,18 +141,46 @@ def test_preflight_refuses_when_cosign_is_not_installed(tmp_path: Path):
     env = install_signing_support(repo, bin_dir, with_cosign=False)
     key = tmp_path / "k"
     key.write_text("x")
+    key.chmod(0o600)
     env.update({"COSIGN_KEY": str(key), "COSIGN_PASSWORD": "x"})
     proc = _preflight((repo, bin_dir, env))
     assert proc.returncode == 1
     assert "cosign is not installed" in proc.stdout
 
 
-def test_preflight_refuses_when_the_public_key_is_not_committed(signing):
+def test_preflight_refuses_when_no_public_key_is_committed(signing):
     repo, _, _ = signing
     (repo / "security" / "keys" / "cosign.pub").unlink()
     proc = _preflight(signing)
     assert proc.returncode == 1
-    assert "public key missing" in proc.stdout
+    assert "no public key in" in proc.stdout
+
+
+def test_preflight_accepts_a_key_that_matches_any_committed_public_key(signing):
+    repo, _, _ = signing
+    other = "-----BEGIN PUBLIC KEY-----\nOTHER\n-----END PUBLIC KEY-----\n"
+    (repo / "security" / "keys" / "cosign.pub").write_text(other)
+    (repo / "security" / "keys" / "release-next.pub").write_text(TEST_PUBKEY)
+    proc = _preflight(signing)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_preflight_refuses_a_private_key_that_group_or_others_can_read(signing):
+    _, _, env = signing
+    Path(env["COSIGN_KEY"]).chmod(0o644)
+    proc = _preflight(signing)
+    assert proc.returncode == 1
+    assert "readable by group/others" in proc.stdout
+
+
+def test_preflight_refuses_a_private_key_inside_the_checkout(signing):
+    repo, _, _ = signing
+    inside = repo / "cosign.key"
+    inside.write_text("x")
+    inside.chmod(0o600)
+    proc = _preflight(signing, COSIGN_KEY=str(inside))
+    assert proc.returncode == 1
+    assert "inside the repository checkout" in proc.stdout
 
 
 def test_a_dry_run_needs_no_key_and_signs_nothing(tmp_path: Path):
@@ -172,7 +204,7 @@ def test_a_dry_run_needs_no_key_and_signs_nothing(tmp_path: Path):
 # --- signing and verifying -----------------------------------------------------------------
 
 
-def test_signing_is_by_digest_recursive_with_the_empty_signing_config(signing):
+def test_signing_is_by_digest_recursive_with_the_default_signing_config(signing):
     repo, bin_dir, env = signing
     proc = _bash(
         f"source scripts/lib/image-signing.sh; imgsign_sign_ref repo/img@{DIGEST}",
@@ -184,7 +216,9 @@ def test_signing_is_by_digest_recursive_with_the_empty_signing_config(signing):
     (call,) = read_cosign_calls(env["FAKE_COSIGN_LOG"])
     assert call[0] == "sign"
     assert call[call.index("--key") + 1] == env["COSIGN_KEY"]
-    assert call[call.index("--signing-config") + 1].endswith("security/keys/signing-config.json")
+    # No --signing-config: cosign's default config uploads the signature to public Rekor.
+    assert "--signing-config" not in call
+    assert not [a for a in call if "tlog" in a], call
     assert "--recursive" in call
     assert call[-1] == f"repo/img@{DIGEST}"
 
@@ -229,6 +263,7 @@ def test_sbom_attestation_is_cyclonedx_on_a_digest(signing, tmp_path: Path):
     assert call[0] == "attest"
     assert call[call.index("--type") + 1] == "cyclonedx"
     assert call[call.index("--predicate") + 1] == str(sbom)
+    assert "--signing-config" not in call  # the default config: Rekor, like the image signature
     assert call[-1] == f"repo/img@{DIGEST}"
 
 
@@ -246,7 +281,7 @@ def test_attesting_a_tag_is_refused(signing, tmp_path: Path):
     assert read_cosign_calls(env["FAKE_COSIGN_LOG"]) == []
 
 
-def test_verify_uses_the_committed_public_key_without_a_transparency_log(signing):
+def test_verify_uses_the_committed_public_key_and_the_default_transparency_log(signing):
     repo, bin_dir, env = signing
     proc = _bash(
         "source scripts/lib/image-signing.sh; imgsign_verify_ref repo/img:v1.0.0",
@@ -258,8 +293,49 @@ def test_verify_uses_the_committed_public_key_without_a_transparency_log(signing
     (call,) = read_cosign_calls(env["FAKE_COSIGN_LOG"])
     assert call[0] == "verify"
     assert call[call.index("--key") + 1].endswith("security/keys/cosign.pub")
-    assert "--insecure-ignore-tlog=true" in call
+    assert not [a for a in call if "insecure" in a], call  # plain verify: the log entry is checked
     assert call[-1] == "repo/img:v1.0.0"
+
+
+def test_verify_attestation_is_cyclonedx_against_the_keyring_without_insecure_flags(signing):
+    repo, bin_dir, env = signing
+    proc = _bash(
+        "source scripts/lib/image-signing.sh; imgsign_verify_attestation repo/img@" + DIGEST,
+        repo,
+        bin_dir,
+        env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    (call,) = read_cosign_calls(env["FAKE_COSIGN_LOG"])
+    assert call[0] == "verify-attestation"
+    assert call[call.index("--type") + 1] == "cyclonedx"
+    assert not [a for a in call if "insecure" in a], call
+
+
+def test_verification_accepts_an_image_signed_by_any_key_of_the_keyring(signing):
+    repo, bin_dir, env = signing
+    (repo / "security" / "keys" / "release-next.pub").write_text(TEST_PUBKEY)
+    only_next = {**env, "FAKE_COSIGN_VERIFY_KEYS": "release-next.pub"}
+    proc = _bash(
+        "source scripts/lib/image-signing.sh; imgsign_verify_ref repo/img:v1",
+        repo,
+        bin_dir,
+        only_next,
+    )
+    assert proc.returncode == 0, proc.stderr
+    tried = [
+        c[c.index("--key") + 1].rsplit("/", 1)[-1]
+        for c in read_cosign_calls(env["FAKE_COSIGN_LOG"])
+    ]
+    assert tried == ["cosign.pub", "release-next.pub"]
+    unknown = {**env, "FAKE_COSIGN_VERIFY_KEYS": "retired.pub"}
+    proc = _bash(
+        "source scripts/lib/image-signing.sh; imgsign_verify_ref repo/img:v1",
+        repo,
+        bin_dir,
+        unknown,
+    )
+    assert proc.returncode == 1 and "did NOT verify against 2 key(s)" in proc.stderr
 
 
 def test_a_failed_verification_is_reported_and_returns_nonzero(signing):
@@ -386,18 +462,34 @@ def _promote(tmp_path: Path, **kwargs):
     return proc, criteria, creates, tmp_path / "cosign.log"
 
 
-def test_promote_verifies_the_version_before_and_latest_after_the_copy(tmp_path: Path):
+_INDEX_DIGEST = "sha256:" + "deadbeef" * 8
+
+
+def test_promote_verifies_and_copies_one_digest_and_checks_latest_after(tmp_path: Path):
     proc, criteria, creates, cosign_log = _promote(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert len(creates) == 1
+    # The tag is resolved once: what is verified is what is copied, so a tag that moves in between
+    # cannot put :latest on an index nobody checked.
+    assert creates[0][-1] == f"testhub/comp1-repo@{_INDEX_DIGEST}", creates
     refs = [c[-1] for c in read_cosign_calls(cosign_log) if c[0] == "verify"]
-    assert refs == ["testhub/comp1-repo:v0.6.0", "testhub/comp1-repo:latest"]
+    assert refs == [f"testhub/comp1-repo@{_INDEX_DIGEST}", "testhub/comp1-repo:latest"]
     assert criteria["latest-signature-verifies"]["status"] == "pass"
+
+
+def test_promote_copies_nothing_when_the_version_digest_cannot_be_read(tmp_path: Path):
+    proc, criteria, creates, cosign_log = _promote(
+        tmp_path, extra_env={"FAKE_DOCKER_INSPECT_FAILS": "1"}
+    )
+    assert proc.returncode == 1
+    assert creates == []
+    assert [c for c in read_cosign_calls(cosign_log) if c[0] == "verify"] == []
+    assert criteria["latest-copied"]["status"] == "fail"
 
 
 def test_promote_never_moves_latest_onto_an_index_that_does_not_verify(tmp_path: Path):
     proc, criteria, creates, _ = _promote(
-        tmp_path, extra_env={"FAKE_COSIGN_VERIFY_FAIL_REF": "testhub/comp1-repo:v0.6.0"}
+        tmp_path, extra_env={"FAKE_COSIGN_VERIFY_FAIL_REF": f"testhub/comp1-repo@{_INDEX_DIGEST}"}
     )
     assert proc.returncode == 1
     assert creates == [], "latest was copied although the version does not verify"
@@ -451,6 +543,7 @@ record() { echo "RECORD $1 $2 $3"; }
 VERSION=v9.9.9
 manifest_check_rc=${MCRC:-0}
 declare -A COMP_REPO=([lite]=test/ot-lite [frontend]=test/ot-frontend)
+declare -A COMP_INDEX=([lite]=sha256:%(lite_idx)s [frontend]=sha256:%(fe_idx)s)
 declare -A ROW_TAG=(["lite|linux/amd64"]=test/ot-lite:v9.9.9-cpu-amd64 ["lite|linux/arm64"]=test/ot-lite:v9.9.9-cpu-arm64 ["frontend|linux/amd64"]=test/ot-frontend:v9.9.9-multiarch-amd64)
 declare -A ROW_REPO=(["lite|linux/amd64"]=test/ot-lite ["lite|linux/arm64"]=test/ot-lite ["frontend|linux/amd64"]=test/ot-frontend)
 declare -A LEG_PUSHED=([test/ot-lite:v9.9.9-cpu-amd64]=sha256:%(a)s [test/ot-lite:v9.9.9-cpu-arm64]=sha256:%(b)s [test/ot-frontend:v9.9.9-multiarch-amd64]=sha256:%(c)s)
@@ -485,6 +578,8 @@ def _run_sign_block(tmp_path: Path, *, mcrc: int = 0, sboms: bool = True, extra_
         "a": "1" * 64,
         "b": "2" * 64,
         "c": "3" * 64,
+        "lite_idx": "4" * 64,
+        "fe_idx": "5" * 64,
         "block": _extract_block(PUBLISH_SH, "sign-published-images"),
     }
     proc = _bash(script, repo, bin_dir, env)
@@ -498,10 +593,13 @@ def test_publish_signs_each_index_digest_and_attests_each_leg_sbom(tmp_path: Pat
     proc, records, calls = _run_sign_block(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert records == {"images-signed": "pass", "sbom-attested": "pass"}
+    # The digests recorded when the indexes were assembled, not whatever the tags resolve to now
+    # (the fake registry answers a tag lookup with a different digest, so a re-read shows up here).
     signs = sorted(c[-1] for c in calls if c[0] == "sign")
     assert signs == sorted(
-        f"{repo}@{_sha(f'{repo}:v9.9.9')}" for repo in ("test/ot-lite", "test/ot-frontend")
+        [f"test/ot-lite@sha256:{'4' * 64}", f"test/ot-frontend@sha256:{'5' * 64}"]
     )
+    assert not any(_sha("test/ot-lite:v9.9.9") in ref for ref in signs)
     assert all("--recursive" in c for c in calls if c[0] == "sign")
     attests = sorted(c[-1] for c in calls if c[0] == "attest")
     assert attests == sorted(
@@ -517,6 +615,14 @@ def test_publish_reports_a_signing_failure_as_failed_not_passed(tmp_path: Path):
     proc, records, _ = _run_sign_block(tmp_path, extra_env={"FAKE_COSIGN_SIGN_RC": "1"})
     assert records["images-signed"] == "fail"
     assert "SIGN_FAILED=2" in proc.stdout
+
+
+def test_a_failed_publish_signature_never_prints_the_key_password(tmp_path: Path):
+    sentinel = "hunter2-sentinel-password"
+    proc, _, _ = _run_sign_block(
+        tmp_path, extra_env={"FAKE_COSIGN_SIGN_RC": "1", "COSIGN_PASSWORD": sentinel}
+    )
+    assert sentinel not in proc.stdout + proc.stderr
 
 
 def test_publish_does_not_sign_a_publish_whose_structure_checks_failed(tmp_path: Path):
@@ -732,10 +838,23 @@ def test_push_mode_signs_each_built_repo_once_per_digest_and_never_by_tag(signin
     assert all("@sha256:" in ref and ":" not in ref.split("@")[0] for ref in signed), signed
 
 
-def test_the_committed_signing_config_has_no_sigstore_services():
-    config = json.loads((REPO_ROOT / "security" / "keys" / "signing-config.json").read_text())
-    assert config["mediaType"].startswith("application/vnd.dev.sigstore.signingconfig")
-    assert not (set(config) & {"caUrls", "oidcUrls", "rekorTlogUrls", "tsaUrls"})
+@pytest.mark.parametrize(
+    ("args", "needle"),
+    [
+        (["sign", "--key", "k", "--no-signing-config", "r@" + DIGEST], "unknown flag"),
+        (["sign", "--key", "k", "--tlog-upload=false", "r@" + DIGEST], "unknown flag"),
+        (["verify", "--key", "k", "--insecure-ignore-tlogg", "r"], "unknown flag"),
+        (["sign", "--yes", "r@" + DIGEST], "keyless"),
+        (["sign-blob", "--key", "k", "--output-signature", "o", "f"], "unknown flag"),
+        (["sign-blob", "--key", "k", "f"], "--bundle"),
+    ],
+)
+def test_the_fake_cosign_rejects_what_cosign_v3_1_6_rejects(signing, args, needle):
+    """Self-test of the fake: without this a typo in a real call would pass every test above."""
+    repo, bin_dir, env = signing
+    proc = _bash(f"cosign {' '.join(args)}", repo, bin_dir, env)
+    assert proc.returncode == 1, proc.stdout
+    assert needle in proc.stderr
 
 
 def test_the_fake_test_key_constant_is_what_the_fake_prints():

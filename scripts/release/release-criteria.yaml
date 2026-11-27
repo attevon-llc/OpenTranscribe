@@ -137,7 +137,7 @@ stages:
       - id: image-signing-ready
         description: >-
           The pinned cosign is installed, COSIGN_KEY and COSIGN_PASSWORD are available, and the
-          private key matches the committed security/keys/cosign.pub. Early notice only: `publish`
+          private key is one whose public half is committed in security/keys/. Early notice only: `publish`
           re-checks it as a blocking gate before pushing anything.
         severity: warn
 
@@ -547,8 +547,8 @@ stages:
       - id: image-signing-ready
         description: >-
           Signing is possible BEFORE any push: the pinned cosign is installed, COSIGN_KEY and
-          COSIGN_PASSWORD are available, and the private key matches the committed
-          security/keys/cosign.pub. A missing key publishes nothing (fail closed).
+          COSIGN_PASSWORD are available, and the private key is one whose public half is
+          committed in security/keys/. A missing key publishes nothing (fail closed).
         severity: blocking
 
       - id: built-legs-match-ledger
@@ -608,8 +608,8 @@ stages:
 
       - id: published-signatures-verify
         description: >-
-          `cosign verify --key security/keys/cosign.pub` accepts every published repo:vX.Y.Z.
-          Needs only the public key and the pinned cosign; a missing cosign is COULD NOT CHECK.
+          `cosign verify --key <a key in security/keys/>` accepts every published repo:vX.Y.Z.
+          Needs only the public keys and the pinned cosign; a missing cosign is COULD NOT CHECK.
         severity: blocking
 
       - id: sbom-attestations-verify
@@ -693,7 +693,7 @@ stages:
 
       - id: latest-signature-verifies
         description: >-
-          `cosign verify --key security/keys/cosign.pub` accepts every repo:latest after the copy.
+          `cosign verify --key <a key in security/keys/>` accepts every repo:latest after the copy.
           A signature belongs to a digest, so the digest copy keeps it valid; this proves it.
         severity: blocking
 
@@ -758,8 +758,8 @@ stages:
 
       - id: release-signing-key-configured
         description: >-
-          RELEASE_SIGNING_KEY_FILE names a usable signing key: mode 0600 or tighter, outside the
-          checkout, ECDSA P-256, public half in the embedded keyring. Supplied by the owner at
+          COSIGN_KEY names a usable signing key (the same one that signs the images): mode 0600 or
+          tighter, outside the checkout, ECDSA P-256, public half in the embedded keyring. Supplied by the owner at
           publish time and never stored in the repo; without it the stage fails closed (an
           unsigned release would fail every verified install).
         severity: blocking

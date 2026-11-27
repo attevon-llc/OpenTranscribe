@@ -885,7 +885,7 @@ sign_pushed_images() {
         print_error "Signing failed for: ${failed[*]} (these images are already pushed and UNSIGNED)"
         exit 1
     fi
-    print_success "Signed ${#tags[@]} tag(s) by digest; verify with: cosign verify --key security/keys/cosign.pub <image>:<tag>"
+    print_success "Signed ${#tags[@]} tag(s) by digest; verify with: cosign verify --key <a public key in security/keys/> <image>:<tag>"
 }
 
 # Turn the per-component status files into ONE verdict.

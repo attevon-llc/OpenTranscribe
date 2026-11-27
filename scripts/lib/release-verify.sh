@@ -8,9 +8,9 @@
 #
 # The release pipeline publishes, as GitHub Release assets of the tag:
 #   release-artifacts.sums       "# opentranscribe-release-sums v1 <tag>" then "<sha256>  <path>" lines
-#   release-artifacts.sums.sig   ECDSA P-256 / SHA-256 signature over that file (key 1)
-#   release-artifacts.sums.sig2  optional second signature (key 2, only during a key rotation)
-# This file fetches them, checks one signature against the embedded keyring, checks the header names
+#   release-artifacts.sums.sig   ECDSA P-256 / SHA-256 signature over that file, by ONE key of the keyring
+#                                (the same signature is recorded in the public Sigstore log, Rekor)
+# This file fetches them, checks the signature against every key of the embedded keyring, checks the header names
 # the requested ref (a valid signature for another release is not replayable as it), and then accepts a
 # manifest artifact only when its SHA-256 equals the signed line. Design and reasoning:
 # docs/design/update_signing_plan.md.
@@ -58,18 +58,16 @@ release_sha256() {
     openssl dgst -sha256 "$1" 2>/dev/null | awk '{print $NF}'
 }
 
-# True when some signature file in $1 verifies under some key file in $1 for the sums file $2.
+# True when the signature $1/sums.sig verifies under some key file $1/key*.pem for the sums file $2.
 release_signing_any_signature_valid() {
-    local dir="$1" sums="$2" sig key out
-    for sig in "$dir"/sums.sig "$dir"/sums.sig2; do
-        [ -s "$sig" ] || continue
-        for key in "$dir"/key*.pem; do
-            [ -f "$key" ] || continue
-            if out=$(openssl dgst -sha256 -verify "$key" -signature "$sig" "$sums" 2>/dev/null) &&
-                [ "$out" = "Verified OK" ]; then
-                return 0
-            fi
-        done
+    local dir="$1" sums="$2" sig="$1/sums.sig" key out
+    [ -s "$sig" ] || return 1
+    for key in "$dir"/key*.pem; do
+        [ -f "$key" ] || continue
+        if out=$(openssl dgst -sha256 -verify "$key" -signature "$sig" "$sums" 2>/dev/null) &&
+            [ "$out" = "Verified OK" ]; then
+            return 0
+        fi
     done
     return 1
 }
@@ -105,9 +103,6 @@ release_signing_verify_in_dir() {
         echo -e "${RED:-}❌ The release metadata for '${ref}' is published WITHOUT its signature (HTTP ${code}).${NC:-}" >&2
         return 1
     fi
-    # Optional: only published during a key rotation.
-    code=$(release_signing_get "$base/release-artifacts.sums.sig2" "$dir/sums.sig2")
-    [ "$code" = 200 ] || rm -f "$dir/sums.sig2"
 
     if ! release_signing_any_signature_valid "$dir" "$dir/sums"; then
         echo -e "${RED:-}❌ The signature on the release metadata for '${ref}' is INVALID.${NC:-}" >&2

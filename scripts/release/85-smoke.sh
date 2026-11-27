@@ -184,15 +184,15 @@ assert_cuda_capability() {
 
 # ── Published signatures ───────────────────────────────────────────────────
 # Verified BEFORE any published image is pulled and run below: a tag that does not verify against
-# the committed public key must not be executed. Needs only the pinned cosign and
-# security/keys/cosign.pub, no secret. Same helper `promote` uses for :latest.
+# the committed public keys must not be executed. Needs only the pinned cosign and
+# security/keys/*.pub, no secret. Same helper `promote` uses for :latest.
 # --- BEGIN verify-published-signatures ---
 sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
 sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
 sig_checked=0; sig_bad=(); att_checked=0; att_bad=()
 if ! imgsign_verify_ready; then
     record published-signatures-verify not-measured "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit security/keys/cosign.pub"
+        "scripts/install-cosign.sh; commit a public key in security/keys/"
     record sbom-attestations-verify not-measured "${IMGSIGN_PROBLEMS[*]}"
     fail=1
 else
@@ -209,13 +209,13 @@ else
 
     if (( ${#sig_bad[@]} )); then
         record published-signatures-verify fail "do not verify: ${sig_bad[*]}" \
-            "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY matches security/keys/cosign.pub"
+            "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
         fail=1
     elif (( sig_checked == 0 )); then
         record published-signatures-verify not-measured "no published repo was checked"
         fail=1
     else
-        record published-signatures-verify pass "${sig_checked} index(es) verify against security/keys/cosign.pub"
+        record published-signatures-verify pass "${sig_checked} index(es) verify against security/keys/*.pub"
     fi
     if (( ${#att_bad[@]} )); then
         record sbom-attestations-verify fail "do not verify: ${att_bad[*]}"

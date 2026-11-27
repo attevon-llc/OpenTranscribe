@@ -312,18 +312,19 @@ assets=("${present_sboms[@]}" "${checksum_assets[@]}")
 
 # --- BEGIN release-signing ---
 # Sign the file list the installer and `update-full` verify (docs/design/update_signing_plan.md). The
-# key is supplied by the owner through RELEASE_SIGNING_KEY_FILE; with none (or an unusable one) this
-# fails closed BEFORE `gh release create`, because an unsigned release would fail every verified install.
+# key is the owner's cosign key, supplied through COSIGN_KEY and COSIGN_PASSWORD (the same pair that
+# signed the images); with none (or an unusable one) this fails closed BEFORE the GitHub release is
+# created, because an unsigned release would fail every verified install.
 # sign-artifacts.sh exits 3 for "no usable key" and 1 for a signing/verification failure.
 sign_rc=0
 sign_out="$("$SCRIPT_DIR/sign-artifacts.sh" "$VERSION")" || sign_rc=$?
 if (( sign_rc == 3 )); then
     record release-signing-key-configured fail \
-        "RELEASE_SIGNING_KEY_FILE unset or unusable (see the message above)" \
-        "export RELEASE_SIGNING_KEY_FILE=<key outside the repo>; see releasing.md 'Signing key'"
+        "COSIGN_KEY / COSIGN_PASSWORD unset or unusable (see the message above)" \
+        "export COSIGN_KEY=<cosign.key outside the repo> COSIGN_PASSWORD=...; see releasing.md 'Release signing key'"
     record release-artifacts-signed not-measured "no usable signing key"
     echo -e "${RED}cannot sign the release: no usable signing key${NC}" >&2
-    fail_out 1 '"export RELEASE_SIGNING_KEY_FILE=<key outside the repo>, then re-run finish"'
+    fail_out 1 '"export COSIGN_KEY=<cosign.key outside the repo> and COSIGN_PASSWORD, then re-run finish"'
 fi
 record release-signing-key-configured pass
 if (( sign_rc != 0 )) || [[ -z "$sign_out" ]]; then

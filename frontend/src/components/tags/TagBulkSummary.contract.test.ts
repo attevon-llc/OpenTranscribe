@@ -219,8 +219,9 @@ describe('TagBulkSummary merge preview', () => {
 
   it('swaps the confirm label to merging and disables the panel while merging', () => {
     render(TagBulkSummary, { props: { tags, mergePreview: impact, busy: 'merge' } });
-    expect(btn('tags.manager.action.merging')).toBeDisabled();
-    expect(btn('tags.manager.action.cancel')).toBeDisabled();
+    for (const name of ['tags.manager.action.merging', 'tags.manager.action.cancel']) {
+      expect(btn(name), name).toBeDisabled();
+    }
   });
 
   it('shows no delete panel for a merge preview', () => {
@@ -256,8 +257,8 @@ describe('TagBulkSummary delete preview', () => {
     expect(modalCancel()).toHaveTextContent('tags.manager.action.cancel');
 
     await fireEvent.click(modalConfirm());
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
-    expect(cancelDelete).not.toHaveBeenCalled();
+    expect(confirmDelete.mock.calls).toHaveLength(1);
+    expect(cancelDelete.mock.calls).toEqual([]);
   });
 
   it('emits cancelDelete, and not confirmDelete, from the cancel button', async () => {

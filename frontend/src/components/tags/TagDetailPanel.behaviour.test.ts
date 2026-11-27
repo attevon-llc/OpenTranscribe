@@ -177,7 +177,7 @@ describe('the shared delete dialog', () => {
       events: { confirmDelete },
     });
     await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
+    expect(confirmDelete.mock.calls).toHaveLength(1);
     expect(confirmButton()).toBeNull();
 
     await view.rerender({ tag: roadmap, deletePreview: { ...preview, accessible_file_count: 1 } });
@@ -187,6 +187,7 @@ describe('the shared delete dialog', () => {
         'tags.manager.impact.deleteMessage {"name":"Roadmap","accessible":1,"total":9}'
       )
     ).toBeInTheDocument();
+    expect(confirmDelete.mock.calls).toHaveLength(1);
   });
 
   it('opens again when a fresh preview replaces the old one without a null in between', async () => {
@@ -197,18 +198,18 @@ describe('the shared delete dialog', () => {
     expect(confirmButton()).not.toBeNull();
   });
 
-  it('refuses a confirm while busy and accepts it once the panel is idle again', async () => {
+  it('ignores a confirm while busy and takes it once the panel is idle again', async () => {
     const confirmDelete = vi.fn();
     const view = render(TagDetailPanel, {
       props: { tag: roadmap, deletePreview: preview, busy: 'promote' },
       events: { confirmDelete },
     });
     await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).not.toHaveBeenCalled();
+    expect(confirmDelete.mock.calls).toEqual([]);
 
     await view.rerender({ tag: roadmap, deletePreview: { ...preview }, busy: null });
     await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
+    expect(confirmDelete.mock.calls).toHaveLength(1);
   });
 
   it('closes when the preview is withdrawn', async () => {

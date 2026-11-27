@@ -5,15 +5,13 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const tagsApi = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  createTag: vi.fn(),
-  bulkTagFiles: vi.fn(),
-  listTagsOnFiles: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => tagsApi);
+vi.mock('$lib/api/tags');
 
 import BulkTagModal from './BulkTagModal.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+
+const tagsApi = looseApiMock(tagsModule);
 import type { BulkTagActionResult, BulkTagOutcome, TagOnSelection } from '$lib/types/tag';
 
 const M = 'gallery.bulk.tagModal';

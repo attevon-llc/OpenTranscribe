@@ -10,26 +10,26 @@ import TagDetailPanel from './TagDetailPanel.svelte';
 import type { TagListEntry } from './TagList.svelte';
 import type { TagImpact, TaggedFile } from '$lib/types/tag';
 
-const UUID = 'aaaaaaaa-0000-0000-0000-000000000001';
+const UUID = '7e3a9c10-5b2d-4f68-a1c4-0d9e8b7a6f53';
 
-function tagWith(extra: Partial<TagListEntry> = {}): TagListEntry {
-  return {
-    uuid: UUID,
-    name: 'interviews',
-    source: 'manual',
-    usage_count: 12,
-    can_write: true,
-    ...extra,
-  };
-}
+const tagWith = (extra: Partial<TagListEntry> = {}): TagListEntry =>
+  Object.assign(
+    { uuid: UUID, name: 'interviews', source: 'manual', usage_count: 12, can_write: true },
+    extra
+  );
 
-const impact: TagImpact = {
-  tags: [],
-  accessible_file_count: 3,
-  total_file_count: 500,
-};
+const impact: TagImpact = { accessible_file_count: 3, total_file_count: 500, tags: [] };
 
 const label = (key: string) => screen.queryByRole('button', { name: key });
+
+/** Opens the inline rename editor, types `name` and submits it; returns the text field. */
+async function submitRename(name: string) {
+  await fireEvent.click(label('tags.manager.detail.rename')!);
+  const field = screen.getByLabelText('tags.manager.detail.renameLabel');
+  await fireEvent.input(field, { target: { value: name } });
+  await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.detail.rename' }));
+  return field;
+}
 
 describe('TagDetailPanel facts', () => {
   it('names the tag in a heading with labelled usage and origin facts', () => {
@@ -293,45 +293,34 @@ describe('TagDetailPanel merge-on-rename warning', () => {
   // D10 (8fb3cf289): the warning describes the name the last rename SENT, so confirm
   // dispatches that name, and dispatches nothing when no rename was submitted.
   it('keep editing emits cancelRenameMerge and confirm emits confirmRenameMerge for the submitted name', async () => {
-    const rename = vi.fn();
-    const cancelRenameMerge = vi.fn();
-    const confirmRenameMerge = vi.fn();
+    const [rename, cancelRenameMerge, confirmRenameMerge] = [vi.fn(), vi.fn(), vi.fn()];
     const view = render(TagDetailPanel, {
       props: { tag: tagWith() },
       events: { rename, cancelRenameMerge, confirmRenameMerge },
     });
-    await fireEvent.click(label('tags.manager.detail.rename')!);
-    await fireEvent.input(screen.getByLabelText('tags.manager.detail.renameLabel'), {
-      target: { value: 'Calls' },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.detail.rename' }));
+    await submitRename('Calls');
     expect(rename.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
     await view.rerender({ tag: tagWith(), renameMergeImpact: impact });
 
     await fireEvent.click(label('tags.manager.detail.keepEditing')!);
-    expect(cancelRenameMerge).toHaveBeenCalledTimes(1);
-    expect(confirmRenameMerge).not.toHaveBeenCalled();
+    expect(cancelRenameMerge.mock.calls).toHaveLength(1);
+    expect(confirmRenameMerge.mock.calls).toEqual([]);
 
     await fireEvent.click(label('tags.manager.detail.confirmMergeRename')!);
-    expect(confirmRenameMerge).toHaveBeenCalledTimes(1);
-    expect(confirmRenameMerge.mock.calls[0][0].detail).toEqual({ name: 'Calls' });
+    expect(confirmRenameMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
   });
 
   it('confirms the previewed name, not text typed after the warning appeared', async () => {
-    const cancelRenameMerge = vi.fn();
-    const confirmRenameMerge = vi.fn();
+    const [cancelRenameMerge, confirmRenameMerge] = [vi.fn(), vi.fn()];
     const view = render(TagDetailPanel, {
       props: { tag: tagWith() },
       events: { cancelRenameMerge, confirmRenameMerge },
     });
-    await fireEvent.click(label('tags.manager.detail.rename')!);
-    const field = screen.getByLabelText('tags.manager.detail.renameLabel');
-    await fireEvent.input(field, { target: { value: 'Calls' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.detail.rename' }));
+    const field = await submitRename('Calls');
     await view.rerender({ tag: tagWith(), renameMergeImpact: impact });
 
     await fireEvent.input(field, { target: { value: 'Other' } });
-    expect(cancelRenameMerge).toHaveBeenCalledTimes(1);
+    expect(cancelRenameMerge.mock.calls).toHaveLength(1);
 
     await fireEvent.click(label('tags.manager.detail.confirmMergeRename')!);
     expect(confirmRenameMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
@@ -429,17 +418,15 @@ describe('TagDetailPanel previews', () => {
   });
 
   it('wires Delete to confirmDelete and does not report a cancel', async () => {
-    const confirmDelete = vi.fn();
-    const cancelDelete = vi.fn();
+    const [confirmDelete, cancelDelete] = [vi.fn(), vi.fn()];
     render(TagDetailPanel, {
       props: { tag: tagWith(), deletePreview: impact },
       events: { confirmDelete, cancelDelete },
     });
-    await fireEvent.click(
-      document.querySelector('[data-testid="confirm-dialog-confirm"]') as HTMLElement
-    );
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
-    expect(cancelDelete).not.toHaveBeenCalled();
+    const confirm = document.querySelector<HTMLElement>('[data-testid="confirm-dialog-confirm"]');
+    await fireEvent.click(confirm!);
+    expect(confirmDelete.mock.calls).toHaveLength(1);
+    expect(cancelDelete.mock.calls).toEqual([]);
   });
 
   it('closes the dialog when the parent clears the preview', async () => {

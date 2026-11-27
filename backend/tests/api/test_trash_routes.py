@@ -186,6 +186,10 @@ def test_a_pending_upload_is_still_destroyed_at_once(
     monkeypatch.setattr(
         "app.services.multipart_upload.abort_uploads_for_object", lambda *_a, **_k: None
     )
+    # The premise is "no object ever landed". Say so instead of asking whatever answers the
+    # default MinIO address (a throwaway run sets SKIP_S3 and has no store; the HTML 404 of the
+    # next listener on that port is not an S3 answer).
+    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda _name: None)
     media_file = _file(db_session, normal_user, status=FileStatus.PENDING)
 
     response = client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)

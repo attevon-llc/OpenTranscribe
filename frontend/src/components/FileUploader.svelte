@@ -168,7 +168,7 @@
     void loadEffectivePrivacy().then((answer) => {
       voiceprintsOn = answer?.voiceprint_matching?.enabled !== false;
     });
-    void loadProtectedMediaAuthConfig();
+    void loadProtectedMediaAuthConfig(); // warm the cache; the URL panel reads it synchronously
     applyRecordingSettings();
 
     void loadAudioExtractionSettings().then((v) => { audioExtractionSettings = v; });
@@ -517,8 +517,7 @@
         getTranscriptionParams()
       );
 
-      const response = await axiosInstance.post('/files/process-url', payload);
-      const responseData = response.data;
+      const { data: responseData } = await axiosInstance.post('/files/process-url', payload);
 
       savePreviousValues();
       resetAllState();

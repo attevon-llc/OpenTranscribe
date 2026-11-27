@@ -126,11 +126,13 @@ def compare(
     *,
     unit: str,
     allowlist: dict[str, Entry] | None = None,
+    uncapped: tuple[str, ...] = (),
 ) -> list[str]:
     """Error lines for ``current`` (key -> value of every violation) against ``baseline``.
 
     A key in ``allowlist`` is accepted as legitimate up to its recorded value (more is an error)
-    and must not also be in the baseline. An allowlist entry with no violation is stale and
+    and must not also be in the baseline. An entry whose reason class is in ``uncapped`` has no
+    cap at all: its recorded value is informational, so any size passes. An allowlist entry with no violation is stale and
     fails: nothing else would ever remove it, because ``--tighten`` never edits allowlists.
     """
     allowed = allowlist or {}
@@ -138,6 +140,8 @@ def compare(
     for key in sorted(current):
         value = current[key]
         if key in allowed:
+            if uncapped and key not in baseline and allowed[key].reason.startswith(uncapped):
+                continue
             if key in baseline:
                 errors.append(f'{key}: in both the baseline and the allowlist (keep one)')
             elif value > allowed[key].value:

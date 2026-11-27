@@ -39,6 +39,9 @@ import _baseline
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'file_size.txt'
 ALLOWLIST_PATH = REPO_ROOT / 'scripts' / 'guards' / 'allowlists' / 'file_size.txt'
+#: Owner decision 2026-11-27: a user-downloaded single-file installer has no line cap; it must stay
+#: one self-contained file (it embeds the release-signing keyring), so its size is not debt.
+UNCAPPED_CLASSES = ('single-file-installer',)
 
 SCOPE_DIRS = (
     'backend/',
@@ -183,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f'error: {exc}\n')
         return 2
 
-    errors = _baseline.compare(violations, baseline, unit='lines', allowlist=allowlist)
+    errors = _baseline.compare(
+        violations, baseline, unit='lines', allowlist=allowlist, uncapped=UNCAPPED_CLASSES
+    )
     if not args.tighten and _baseline.self_tighten(args.baseline, errors, violations, baseline):
         return 1
     if args.tighten:

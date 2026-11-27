@@ -451,3 +451,16 @@ def test_tighten_never_edits_allowlist_file(tmp_path):
     base.write_text("z.py\t5\treason\n")
     bl.tighten(base, {"z.py": 3}, bl.load(base))
     assert allow.read_text() == before
+
+
+def test_compare_uncapped_class_accepts_any_size_but_still_goes_stale():
+    """An uncapped class (the single-file installers) has no size cap in either direction."""
+    allow = {"setup.sh": bl.Entry(10, "single-file-installer: one self-contained file")}
+    uncapped = ("single-file-installer",)
+    for size in (3, 10, 5000):
+        assert (
+            bl.compare({"setup.sh": size}, {}, unit="u", allowlist=allow, uncapped=uncapped) == []
+        )
+    assert "grew past" in bl.compare({"setup.sh": 11}, {}, unit="u", allowlist=allow)[0]
+    stale = bl.compare({}, {}, unit="u", allowlist=allow, uncapped=uncapped)
+    assert len(stale) == 1 and "stale allowlist entry" in stale[0]

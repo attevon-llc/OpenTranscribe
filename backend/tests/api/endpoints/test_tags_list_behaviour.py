@@ -231,6 +231,10 @@ def test_a_personal_request_through_the_context_override_is_cached(client, org_w
 # ---------------------------------------------------------------------------
 
 
+def _collisions(client, headers):
+    return client.get("/api/tags/collisions", headers=headers)
+
+
 def _stale_system_tag(db_session) -> Tag:
     """A system row whose stored normalization no longer matches its name."""
     tag: Tag = make_tag(db_session, f"Sys Stale {uuid.uuid4().hex[:6]}", user_id=None)
@@ -246,7 +250,7 @@ def test_collisions_get_repairs_a_system_tags_normalization_for_any_user_pins_cu
     system = _stale_system_tag(db_session)
     commits = count_commits(monkeypatch, db_session)
 
-    response = client.get("/api/tags/collisions", headers=user_token_headers)
+    response = _collisions(client, user_token_headers)
 
     assert response.status_code == 200, response.text
     db_session.refresh(system)
@@ -286,11 +290,11 @@ def test_a_collisions_call_with_nothing_to_repair_does_not_commit(
     client, db_session, normal_user, user_token_headers, monkeypatch
 ):
     make_tag(db_session, word("clean"), user_id=normal_user.id)
-    first = client.get("/api/tags/collisions", headers=user_token_headers)
+    first = _collisions(client, user_token_headers)
     assert first.status_code == 200
     commits = count_commits(monkeypatch, db_session)
 
-    second = client.get("/api/tags/collisions", headers=user_token_headers)
+    second = _collisions(client, user_token_headers)
 
     assert second.json() == first.json()
     assert commits == []

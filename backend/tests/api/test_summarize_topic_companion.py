@@ -20,6 +20,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.models.media import MediaFile
 from app.models.media import Task
@@ -218,8 +219,7 @@ def test_redis_down_fails_closed_and_the_summary_still_queues(
     with _stack(redis=_DownRedis()) as (delay, _notify):
         response = _summarize(client, user_token_headers, mf)
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert body["message"] == "Summarization task started"
     assert body["topic_extraction"] == "unavailable"
     delay.assert_not_called()

@@ -8,10 +8,10 @@ search service and what the builders put in the OpenSearch body.
 
 from __future__ import annotations
 
-import uuid
 from types import SimpleNamespace
 
 from fastapi import status
+from fixtures.media_rows import add_media_file
 
 from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
 from app.models.media import MediaFile
@@ -24,20 +24,9 @@ _MUST_NOT = "must_not"
 
 
 def _file(db_session, owner) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    row = MediaFile(
-        uuid=file_uuid,
-        filename="Larkspire review.wav",
-        title="Larkspire review",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        user_id=owner.id,
+    row: MediaFile = add_media_file(
+        db_session, owner.id, filename="Larkspire review.wav", title="Larkspire review"
     )
-    db_session.add(row)
-    db_session.commit()
-    db_session.refresh(row)
     return row
 
 

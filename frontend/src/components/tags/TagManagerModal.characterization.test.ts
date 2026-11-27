@@ -5,39 +5,22 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const notify = vi.hoisted(() => ({
-  show: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  dismiss: vi.fn(),
-  clear: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: notify }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
-const tagsApi = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  listTagCollisions: vi.fn(),
-  createTag: vi.fn(),
-  getTagImpact: vi.fn(),
-  deleteTags: vi.fn(),
-  mergeTags: vi.fn(),
-  renameTag: vi.fn(),
-  promoteTags: vi.fn(),
-  listFilesForTag: vi.fn(),
-  listTagShares: vi.fn(),
-  shareTag: vi.fn(),
-  revokeTagShare: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => tagsApi);
+vi.mock('$lib/api/tags');
 
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { user: readable({ uuid: 'caller', email: 'caller@example.com', role: 'user' }) };
+  const svelteStore = await import('svelte/store');
+  return {
+    user: svelteStore.readable({ uuid: 'caller', email: 'caller@example.com', role: 'user' }),
+  };
 });
 
 import TagManagerModal from './TagManagerModal.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+
+const tagsApi = looseApiMock(tagsModule);
 
 const standup = {
   uuid: 'a1',

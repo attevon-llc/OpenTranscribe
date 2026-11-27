@@ -34,7 +34,6 @@ echo ""
 # --- Step 1: Authenticate ---
 echo "[$(date +%H:%M:%S)] Authenticating..."
 AUTH_RESPONSE=$(curl -s -X POST "$API_BASE/auth/login" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=$EMAIL&password=$PASSWORD")
 
 TOKEN=$(echo "$AUTH_RESPONSE" | jq -r '.access_token // empty')

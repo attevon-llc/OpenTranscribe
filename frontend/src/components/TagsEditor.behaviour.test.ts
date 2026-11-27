@@ -5,25 +5,17 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const notify = vi.hoisted(() => ({
-  show: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  dismiss: vi.fn(),
-  clear: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: notify }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
-const tagsApi = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  addTagToFile: vi.fn(),
-  removeTagFromFile: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => tagsApi);
+vi.mock('$lib/api/tags');
 
 import TagsEditor from './TagsEditor.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+import { toastStore } from '$stores/toast';
+
+const tagsApi = looseApiMock(tagsModule);
+const notify = vi.mocked(toastStore);
 
 const FILE = 'file-77';
 

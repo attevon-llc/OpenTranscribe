@@ -17,74 +17,38 @@ means "authorized", without any object in storage.
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_media_file
+from fixtures.media_rows import add_organization
 
 from app.api import deps_context
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
-from app.models.sharing import CollectionShare
 
 _AUTHORIZED = "Thumbnail not available for this file"
 _DENIED = "Access denied to this file"
 
 
 def _org(db_session) -> Organization:
-    org = Organization(name=f"thumb-{uuid.uuid4().hex[:8]}")
-    db_session.add(org)
-    db_session.commit()
-    db_session.refresh(org)
+    org: Organization = add_organization(db_session, "thumb")
     return org
 
 
 def _file(db_session, owner, organization_id: int | None) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
+    row: MediaFile = add_media_file(
+        db_session,
+        owner.id,
+        prefix="thumb",
         organization_id=organization_id,
-        filename=f"thumb_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
         is_public=False,
         thumbnail_path=None,
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 def _share(db_session, media_file: MediaFile, sharer, recipient) -> None:
-    collection = Collection(
-        uuid=uuid.uuid4(),
-        user_id=sharer.id,
-        name=f"thumb-share-{uuid.uuid4().hex[:8]}",
-        organization_id=media_file.organization_id,
-    )
-    db_session.add(collection)
-    db_session.flush()
-    db_session.add(
-        CollectionMember(
-            uuid=uuid.uuid4(), collection_id=collection.id, media_file_id=media_file.id
-        )
-    )
-    db_session.add(
-        CollectionShare(
-            uuid=uuid.uuid4(),
-            collection_id=collection.id,
-            shared_by_id=sharer.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission="viewer",
-        )
-    )
-    db_session.commit()
+    add_collection_share(db_session, sharer, media_file, recipient)
 
 
 @pytest.fixture

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
@@ -138,8 +139,7 @@ def test_owner_opt_out_commits_the_state_then_queues_a_files_scope_opt_out_purge
 
     response = _patch(client, user_token_headers, file_uuid, "declined")
 
-    assert response.status_code == status.HTTP_200_OK, response.text
-    body = response.json()
+    body = ok_json(response)
     assert (body["state"], body["previous_state"], body["changed"]) == (
         "declined",
         "granted",

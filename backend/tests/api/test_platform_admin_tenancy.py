@@ -17,6 +17,8 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_media_file
+from fixtures.media_rows import add_organization
 
 from app.core.config import settings
 from app.core.enums import FileStatus
@@ -38,30 +40,15 @@ def _auto_mode(monkeypatch):
 
 
 def _org(db_session) -> Organization:
-    org = Organization(name=f"padmin-{uuid.uuid4().hex[:8]}")
-    db_session.add(org)
-    db_session.commit()
-    db_session.refresh(org)
+    org: Organization = add_organization(db_session, "padmin")
     return org
 
 
 def _file(db_session, owner, organization_id: int | None = None, **kwargs) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"padmin_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=FileStatus.COMPLETED,
-        **kwargs,
+    row: MediaFile = add_media_file(
+        db_session, owner.id, prefix="padmin", organization_id=organization_id, **kwargs
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
+    return row
 
 
 def _exists(db_session, media_file) -> bool:

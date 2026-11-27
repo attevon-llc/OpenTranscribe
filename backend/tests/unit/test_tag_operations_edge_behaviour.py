@@ -60,8 +60,7 @@ def test_personal_tag_renamed_onto_a_system_name_is_held(db_session, normal_user
         db_session, mine.id, system.name.upper(), user_id=normal_user.id
     )
 
-    assert outcome.requires_confirmation is True
-    assert outcome.merged is False
+    assert (outcome.requires_confirmation, outcome.merged) == (True, False)
     assert outcome.tag is not None and outcome.tag.id == system.id
     assert [(e.uuid, e.total_file_count) for e in outcome.impact.tags] == [(mine.uuid, 1)]
     assert commits == [] and hook.calls == []

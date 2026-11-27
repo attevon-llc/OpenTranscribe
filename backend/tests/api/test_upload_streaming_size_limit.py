@@ -21,6 +21,7 @@ import io
 
 import pytest
 from fastapi import status
+from fixtures.api_responses import ok_json
 
 from app.core.config import settings
 from app.main import app
@@ -230,7 +231,6 @@ class TestPresignedPathsUnaffected:
                 "use_presigned": True,
             },
         )
-        assert response.status_code == status.HTTP_200_OK, response.text
-        body = response.json()
+        body = ok_json(response)
         assert body["upload_method"] == "MULTIPART"
         assert body["multipart"]["part_count"] == 96

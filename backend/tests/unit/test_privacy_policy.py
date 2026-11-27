@@ -14,6 +14,7 @@ import uuid as uuid_pkg
 from typing import cast
 
 import pytest
+from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
 from app.core import constants
@@ -82,20 +83,10 @@ def _set_user(db, user_id: int, feature: str, value: str | None) -> None:
 
 
 def _file(db, owner_id: int, org_id: int | None) -> MediaFile:
-    file_uuid = uuid_pkg.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        filename="policy_probe.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        user_id=owner_id,
-        organization_id=org_id,
+    row: MediaFile = add_media_file(
+        db, owner_id, filename="policy_probe.wav", organization_id=org_id, commit=False
     )
-    db.add(media_file)
-    db.flush()
-    return media_file
+    return row
 
 
 def _profile(db, owner_id: int, org_id: int | None) -> SpeakerProfile:

@@ -144,7 +144,6 @@ test_ldap() {
 
     local response
     response=$(curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=$ldap_user&password=$ldap_pass")
 
     if echo "$response" | jq -e '.access_token' > /dev/null 2>&1; then
@@ -329,7 +328,6 @@ test_rate_limiting() {
     for i in $(seq 1 $((rate_limit + 5))); do
         local response
         response=$(curl -s -w "\n%{http_code}" -X POST "$API_BASE/auth/login" \
-            -H "Content-Type: application/x-www-form-urlencoded" \
             -d "username=ratelimit_test@test.com&password=wrong")
 
         local http_code
@@ -367,7 +365,6 @@ test_account_lockout() {
     for i in $(seq 1 $((lockout_threshold + 2))); do
         local response
         response=$(curl -s -X POST "$API_BASE/auth/login" \
-            -H "Content-Type: application/x-www-form-urlencoded" \
             -d "username=$test_user&password=wrongpassword$i")
 
         # Check if account is locked (still returns 401 but internally tracked)
@@ -415,7 +412,6 @@ test_mfa() {
     # Need a valid token first
     local login_response
     login_response=$(curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=admin@example.com&password=password")
 
     local access_token
@@ -506,7 +502,6 @@ test_refresh_tokens() {
     # Login to get tokens
     local login_response
     login_response=$(curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=admin@example.com&password=password")
 
     local access_token
@@ -544,7 +539,6 @@ test_refresh_tokens() {
 
     # Get fresh tokens
     login_response=$(curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=admin@example.com&password=password")
 
     access_token=$(echo "$login_response" | jq -r '.access_token // empty')
@@ -579,7 +573,6 @@ test_sessions() {
     # Login
     local login_response
     login_response=$(curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=admin@example.com&password=password")
 
     local access_token
@@ -692,14 +685,12 @@ test_audit_logging() {
 
     # Failed login attempt
     curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=audit_test@test.com&password=wrongpassword" > /dev/null
 
     info "Generated failed login event"
 
     # Successful login
     curl -s -X POST "$API_BASE/auth/login" \
-        -H "Content-Type: application/x-www-form-urlencoded" \
         -d "username=admin@example.com&password=password" > /dev/null
 
     info "Generated successful login event"

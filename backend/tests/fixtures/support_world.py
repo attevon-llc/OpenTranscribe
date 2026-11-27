@@ -26,13 +26,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.enums import FileStatus
 from app.core.security import get_password_hash
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.support_access import SupportAccessGrant
 from app.models.user import User
+from fixtures.media_rows import add_media_file
 from tests.audit_maintenance import audit_maintenance
 from tests.run_identity import RUN_TOKEN
 from tests.state_resets import reset_tenancy_mode_cache
@@ -71,21 +71,8 @@ def login_headers(client, user: User) -> dict[str, str]:
 
 
 def make_file(db, owner: User, organization_id: int | None) -> MediaFile:
-    file_uuid = uuid.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        organization_id=organization_id,
-        filename=f"sa_{file_uuid.hex[:8]}.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=FileStatus.COMPLETED,
-    )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    return media_file
+    row: MediaFile = add_media_file(db, owner.id, prefix="sa", organization_id=organization_id)
+    return row
 
 
 @dataclass

@@ -23,6 +23,7 @@ import uuid
 from unittest.mock import patch
 
 import pytest
+from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
@@ -50,18 +51,7 @@ def _use_test_session(db_session):
 
 @pytest.fixture
 def file_with_speaker(db_session, normal_user):
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=normal_user.id,
-        filename="assign_match.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-    )
-    db_session.add(media_file)
-    db_session.commit()
+    media_file: MediaFile = add_media_file(db_session, normal_user.id, filename="assign_match.wav")
 
     speaker = Speaker(
         uuid=str(uuid.uuid4()),

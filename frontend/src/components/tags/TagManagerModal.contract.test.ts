@@ -5,38 +5,15 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-const toast = vi.hoisted(() => ({
-  show: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  dismiss: vi.fn(),
-  clear: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
-const api = vi.hoisted(() => ({
-  listTags: vi.fn(),
-  listTagCollisions: vi.fn(),
-  getTagImpact: vi.fn(),
-  deleteTags: vi.fn(),
-  mergeTags: vi.fn(),
-  renameTag: vi.fn(),
-  promoteTags: vi.fn(),
-  createTag: vi.fn(),
-  listFilesForTag: vi.fn(),
-  listTagShares: vi.fn(),
-  shareTag: vi.fn(),
-  revokeTagShare: vi.fn(),
-}));
-vi.mock('$lib/api/tags', () => api);
+vi.mock('$lib/api/tags');
 
 const auth = vi.hoisted(() => ({ role: 'admin' as string }));
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
-    user: readable({
+    user: svelteStore.readable({
       uuid: 'u1',
       email: 'a@example.com',
       get role() {
@@ -47,6 +24,12 @@ vi.mock('$stores/auth', async () => {
 });
 
 import TagManagerModal from './TagManagerModal.svelte';
+import * as tagsModule from '$lib/api/tags';
+import { looseApiMock } from '$testMocks/apiModuleMocks';
+import { toastStore } from '$stores/toast';
+
+const api = looseApiMock(tagsModule);
+const toast = vi.mocked(toastStore);
 import { capabilities } from '$stores/capabilities';
 
 /** The deployment's tenancy, as `GET /system/capabilities` reported it. */
@@ -172,23 +155,27 @@ describe('loading', () => {
   });
 
   it('uses the collisions endpoint alone for that view and shows the clusters', async () => {
-    api.listTagCollisions.mockResolvedValue([
-      {
-        normalized_name: 'zebra',
-        members: [
-          { ...tagA, suggested_survivor: false },
-          { ...tagB, suggested_survivor: true },
-        ],
-        suggested_survivor_uuid: B,
-        suggestions: [],
-      },
-    ]);
+    const cluster = {
+      normalized_name: 'zebra',
+      members: [
+        { ...tagA, suggested_survivor: false },
+        { ...tagB, suggested_survivor: true },
+      ],
+      suggested_survivor_uuid: B,
+      suggestions: [],
+    };
+    api.listTagCollisions.mockResolvedValue([cluster]);
     await loaded();
+
     await fireEvent.click(screen.getByRole('tab', { name: /tags\.manager\.filter\.collisions/ }));
-    await waitFor(() => expect(api.listTagCollisions).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(api.listTags).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('listbox', { name: 'zebra' })).toBeInTheDocument();
+
+    const group = await screen.findByRole('listbox', { name: 'zebra' });
+    const memberNames = within(group)
+      .getAllByRole('option')
+      .map((option) => option.querySelector('.row-name')?.textContent);
+    expect(memberNames).toEqual(expect.arrayContaining(['Zebra', 'apple']));
+    expect(api.listTagCollisions.mock.calls).toHaveLength(1);
+    expect(api.listTags.mock.calls).toHaveLength(1);
   });
 
   it('shows the server detail in an alert with retry, never an empty state', async () => {
@@ -212,25 +199,30 @@ describe('loading', () => {
     expect(alert).toHaveTextContent('tags.manager.loadFailed');
   });
 
-  it.each([
-    ['all', /tags\.manager\.filter\.all$/, 'tags.manager.empty.allTitle'],
-    ['unused', /tags\.manager\.filter\.unused/, 'tags.manager.empty.unusedTitle'],
-    ['colliding', /tags\.manager\.filter\.collisions/, 'tags.manager.empty.collisionsTitle'],
-  ])('shows its own empty state for the %s view', async (_view, tab, title) => {
+  // The all view is the default, so it has no tab to open.
+  const emptyViews: Record<string, { tab?: RegExp; title: string }> = {
+    all: { title: 'tags.manager.empty.allTitle' },
+    unused: { tab: /tags\.manager\.filter\.unused/, title: 'tags.manager.empty.unusedTitle' },
+    colliding: {
+      tab: /tags\.manager\.filter\.collisions/,
+      title: 'tags.manager.empty.collisionsTitle',
+    },
+  };
+
+  it.each(Object.keys(emptyViews))('shows its own empty state for the %s view', async (view) => {
+    const { tab, title } = emptyViews[view];
     api.listTags.mockResolvedValue([]);
     api.listTagCollisions.mockResolvedValue([]);
     render(TagManagerModal);
-    await waitFor(() =>
-      expect(screen.getByText('tags.manager.empty.allTitle')).toBeInTheDocument()
-    );
-    if (title !== 'tags.manager.empty.allTitle') {
-      await fireEvent.click(screen.getByRole('tab', { name: tab }));
-    }
-    await waitFor(() => expect(screen.getByText(title)).toBeInTheDocument());
-    const shown = ['all', 'unused', 'collisions']
-      .map((name) => `tags.manager.empty.${name}Title`)
+    expect(await screen.findByText(emptyViews.all.title)).toBeInTheDocument();
+
+    if (tab) await fireEvent.click(screen.getByRole('tab', { name: tab }));
+    expect(await screen.findByText(title)).toBeInTheDocument();
+
+    const visibleTitles = Object.values(emptyViews)
+      .map((entry) => entry.title)
       .filter((key) => screen.queryByText(key) !== null);
-    expect(shown).toEqual([title]);
+    expect(visibleTitles).toEqual([title]);
   });
 
   it('puts the row count on the active tab and none while loading', async () => {

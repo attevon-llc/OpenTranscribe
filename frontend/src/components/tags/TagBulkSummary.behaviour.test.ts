@@ -130,12 +130,15 @@ describe('the shared delete dialog', () => {
       props: { tags: writable, deletePreview: preview },
       events: { confirmDelete },
     });
+    expect(confirmButton()).not.toBeNull();
+
     await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
+    expect(confirmDelete.mock.calls).toHaveLength(1);
     expect(confirmButton()).toBeNull();
 
-    await view.rerender({ tags: writable, deletePreview: { ...preview } });
+    await view.rerender({ tags: writable, deletePreview: structuredClone(preview) });
     expect(confirmButton()).not.toBeNull();
+    expect(confirmDelete.mock.calls).toHaveLength(1);
   });
 
   it('opens again for a fresh preview object with no null in between', async () => {
@@ -147,19 +150,22 @@ describe('the shared delete dialog', () => {
     expect(screen.getByText(/"total":31/)).toBeInTheDocument();
   });
 
-  it('refuses a confirm during any busy state and accepts it once idle', async () => {
-    const confirmDelete = vi.fn();
-    const view = render(TagBulkSummary, {
-      props: { tags: writable, deletePreview: preview, busy: 'merge' },
-      events: { confirmDelete },
-    });
-    await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).not.toHaveBeenCalled();
+  it.each(['merge', 'delete', 'promote'] as const)(
+    'ignores a confirm while busy with %s, then accepts it once idle',
+    async (busy) => {
+      const confirmDelete = vi.fn();
+      const view = render(TagBulkSummary, {
+        props: { tags: writable, deletePreview: preview, busy },
+        events: { confirmDelete },
+      });
+      await fireEvent.click(confirmButton()!);
+      expect(confirmDelete.mock.calls).toEqual([]);
 
-    await view.rerender({ tags: writable, deletePreview: { ...preview }, busy: null });
-    await fireEvent.click(confirmButton()!);
-    expect(confirmDelete).toHaveBeenCalledTimes(1);
-  });
+      await view.rerender({ tags: writable, deletePreview: { ...preview }, busy: null });
+      await fireEvent.click(confirmButton()!);
+      expect(confirmDelete.mock.calls).toHaveLength(1);
+    }
+  );
 });
 
 describe('merge preview confirm', () => {

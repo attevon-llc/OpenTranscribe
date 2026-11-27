@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import pytest
+from fixtures.schema_probes import column_exists
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -75,12 +76,7 @@ def test_an_untracked_legacy_database_is_detected_not_crashed_on(throwaway_pg, t
     try:
         _upgrade(pg, db, target)
         with engine.connect() as conn:
-            has_column = conn.execute(
-                text(
-                    "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-                    "WHERE table_name='speaker' AND column_name='suggestion_source')"
-                )
-            ).scalar()
+            has_column = column_exists(conn, "speaker", "suggestion_source")
         assert has_column is (target == V091)
 
         detected = _detect_untracked(engine)

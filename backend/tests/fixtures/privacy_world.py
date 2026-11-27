@@ -80,22 +80,11 @@ def new_org(db):
 
 
 def new_file(db, owner, org_id: int | None = None):
-    from app.models.media import MediaFile
+    from fixtures.media_rows import add_media_file
 
-    file_uuid = uuid_pkg.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        filename="privacy_probe.wav",
-        storage_path=f"media/test/{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status="completed",
-        user_id=owner.id,
-        organization_id=org_id,
+    return add_media_file(
+        db, owner.id, filename="privacy_probe.wav", organization_id=org_id, commit=False
     )
-    db.add(media_file)
-    db.flush()
-    return media_file
 
 
 def set_instance_switch(db, feature: str, value: str) -> None:

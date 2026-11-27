@@ -9,6 +9,7 @@ also proves the v372 DDL actually produced the shape the detector keys on.
 
 from __future__ import annotations
 
+from fixtures.schema_probes import column_exists
 from sqlalchemy import inspect
 
 
@@ -67,12 +68,7 @@ def test_watch_source_org_column_exists(db_session):
     from sqlalchemy import text
 
     conn = db_session.connection()
-    assert conn.execute(
-        text(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='watch_source' AND column_name='organization_id')"
-        )
-    ).scalar()
+    assert column_exists(conn, "watch_source", "organization_id")
     assert conn.execute(
         text(
             "SELECT EXISTS(SELECT 1 FROM pg_indexes "

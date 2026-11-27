@@ -73,54 +73,54 @@ repos:
         additional_dependencies: &mypy_env
           - mypy==2.4.1
           - types-passlib==1.7.7.20260211
-          - types-python-dateutil==2.9.0.20261029
-          - types-PyYAML==6.0.12.20260906
+          - types-python-dateutil==2.9.0.20261116
+          - types-PyYAML==6.0.12.20261113
           - aiohttp==3.14.5
           - alembic==1.20.1
-          - anyio==4.15.1
-          - assemblyai==1.8.2
-          - cachetools==7.2.7
+          - anyio==4.16.0
+          - assemblyai==1.10.11
+          - cachetools==8.0.2
           - certifi==2026.10.23
           - cryptography==50.0.2
-          - deepgram-sdk==7.16.0
+          - deepgram-sdk==7.19.0
           - fastapi==0.136.3
-          - filelock==4.2.4
+          - filelock==4.2.12
           - httpx==0.28.1
-          - httpx2==2.16.0
+          - httpx2==2.16.2
           - huggingface-hub==1.17.0
           - identify==2.6.19
-          - joserfc==1.7.7
-          - json-repair==0.64.2
+          - joserfc==1.8.0
+          - json-repair==0.64.9
           - limits==5.8.0
           - minio==7.2.20
           - numpy==2.4.6
-          - openai==3.41.0
+          - openai==3.55.1
           - opensearch-py==3.2.0
           - packaging==26.3
           - pillow==13.0.0
-          - playwright==1.64.1
+          - playwright==1.65.2
           - prometheus-client==0.26.0
-          - pydantic==2.14.1
-          - pydantic-settings==2.16.2
-          - pyotp==2.10.0
-          - pytest==9.1.1  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
+          - pydantic==2.14.3
+          - pydantic-settings==2.16.3
+          - pyotp==2.12.1
+          - pytest==9.2.0  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
           - python-dotenv==1.2.4
           - python-json-logger==4.2.0
           - redis==8.1.0
           - requests==2.34.2
           - slowapi==0.1.10
-          - speechmatics-batch==1.1.0
-          - sqlalchemy==2.0.55
+          - speechmatics-batch==1.2.0
+          - sqlalchemy==2.0.58
           - starlette==1.10.0
           - urllib3==2.8.0
           - uvicorn==0.54.0
-          - watchdog==6.0.0
+          - watchdog==7.1.0
           # python-docx, fpdf2, fonttools and pypdf ship py.typed (services/transcript_document/,
           # #1278): without them every docx / pdf call degrades to Any in the hook's isolated env.
           - python-docx==1.2.0
-          - fpdf2==2.8.9
+          - fpdf2==2.9.0
           - fonttools==4.68.0
-          - pypdf==6.21.4
+          - pypdf==7.1.1
         args: [--ignore-missing-imports, --check-untyped-defs]
 
   # Frontend formatting with Prettier

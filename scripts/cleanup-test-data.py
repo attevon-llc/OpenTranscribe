@@ -50,6 +50,8 @@ _EXPORTS = {
         'NAME_PREFIX_SPECS',
         '_HEX8_SHAPE',
         '_name_matches_shape',
+        'ORGANIZATION_PREFIXES',
+        'organization_matches_shape',
     ),
     'finders': (
         'Candidate',
@@ -57,12 +59,14 @@ _EXPORTS = {
         'find_media_by_filename',
         'find_media_by_tier_a_owner',
         'find_named_resources',
+        'find_test_organizations',
     ),
     'api': (
         'ApiSession',
         '_DELETE_PATH_BY_RESOURCE',
         'describe_failure',
     ),
+    'organizations': ('delete_organizations',),
     'owners': (
         '_delete_candidates',
         '_delete_owners',

@@ -20,6 +20,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
+_PACKAGE = _REPO_ROOT / "scripts" / "cleanup_test_data"
 _TESTS_DIR = _REPO_ROOT / "backend" / "tests"
 
 
@@ -104,7 +105,10 @@ def _find_ungated_delete_dispatch(source: str) -> list[str]:
                 if isinstance(node.func, ast.Attribute)
                 else ""
             )
-            if name in {"_delete_candidates", "_delete_owners"} and self.guard_depth == 0:
+            if (
+                name in {"_delete_candidates", "_delete_owners", "delete_organizations"}
+                and self.guard_depth == 0
+            ):
                 violations.append(f"line {node.lineno}: ungated {name}(...) call")
             self.generic_visit(node)
 
@@ -114,7 +118,9 @@ def _find_ungated_delete_dispatch(source: str) -> list[str]:
 
 @pytest.mark.unit
 def test_the_delete_dispatch_is_reachable_only_behind_the_execute_guard() -> None:
-    source = _SCRIPT.read_text(encoding="utf-8")
+    # The dispatches live in the package's cli module; the entry script only re-exports them.
+    source = (_PACKAGE / "cli.py").read_text(encoding="utf-8")
+    assert "_delete_candidates(" in source and "delete_organizations(" in source
     violations = _find_ungated_delete_dispatch(source)
     assert violations == [], f"ungated delete dispatch call(s): {violations}"
 
@@ -133,6 +139,8 @@ def test_the_ungated_delete_dispatch_detector_actually_fires() -> None:
 
     # The owner-delete dispatch (issue #1237) cascades a whole account, so it is gated too.
     assert _find_ungated_delete_dispatch("def f(api, o):\n    _delete_owners(api, o)\n") != []
+    # The organization delete is raw SQL, not an API call, so it is gated the same way.
+    assert _find_ungated_delete_dispatch("def f(e, c):\n    delete_organizations(e, c, 1)\n") != []
 
 
 # ---------------------------------------------------------------------------------------------
@@ -414,7 +422,9 @@ def _find_ungated_artifact_deletes(source: str) -> list[str]:
 
 @pytest.mark.unit
 def test_store_deletes_are_reachable_only_behind_the_execute_guard() -> None:
-    assert _find_ungated_artifact_deletes(_SCRIPT.read_text(encoding="utf-8")) == []
+    assert (
+        _find_ungated_artifact_deletes((_PACKAGE / "planes.py").read_text(encoding="utf-8")) == []
+    )
 
 
 @pytest.mark.unit

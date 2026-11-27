@@ -98,6 +98,11 @@ _SEED_STATEMENTS = (
         "created_at timestamptz NOT NULL DEFAULT now())"
     ),
     (
+        "CREATE TABLE organization (id serial PRIMARY KEY, "
+        "uuid uuid NOT NULL DEFAULT gen_random_uuid(), name text, external_org_id text, "
+        "is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())"
+    ),
+    (
         "CREATE TABLE user_llm_settings (id serial PRIMARY KEY, "
         'user_id int NOT NULL REFERENCES "user"(id) ON DELETE CASCADE, '
         "name text NOT NULL, base_url text, is_active boolean NOT NULL DEFAULT false)"
@@ -470,6 +475,16 @@ def seeded_db(throwaway_pg: dict[str, Any]) -> Iterator[dict[str, Any]]:
                 {"u": collection_uuid, "owner": owner_id, "n": "e2e-collection-a3fbdada"},
             )
 
+            # Organizations: an old test one (swept by SQL, there is no API route), and an old
+            # human-named one sharing the prefix without the shape (never swept).
+            conn.execute(
+                text(
+                    "INSERT INTO organization (name, created_at) VALUES "
+                    "('e2e-delres-a3fbdada', now() - interval '1 hour'), "
+                    "('e2e-delres-notes', now() - interval '1 hour')"
+                )
+            )
+
         yield {
             "engine": engine,
             "port": port,
@@ -525,6 +540,10 @@ def _snapshot(engine: Engine) -> dict[str, list[tuple[Any, ...]]]:
                 tuple(row)
                 for row in conn.execute(text("SELECT id, uuid FROM collection ORDER BY id")).all()
             ),
+            "organization": sorted(
+                tuple(row)
+                for row in conn.execute(text("SELECT id, name FROM organization ORDER BY id")).all()
+            ),
         }
 
 
@@ -577,6 +596,7 @@ def test_execute_unambiguous_removes_only_old_tier_a_rows(
             ),
             {"u": fresh_uuid, "owner": seeded_db["owner_id"], "fn": "e2e-owned-bbbbbbbb.wav"},
         )
+        conn.execute(text("INSERT INTO organization (name) VALUES ('e2e-delres-bbbbbbbb')"))
 
     env = {
         **os.environ,
@@ -610,6 +630,12 @@ def test_execute_unambiguous_removes_only_old_tier_a_rows(
     assert stub_api.deleted.get("tag") == [seeded_db["tag_uuid"]]
     assert stub_api.deleted.get("collection") == [seeded_db["collection_uuid"]]
     assert stub_api.logout_calls >= 1, "the tool must log itself out when done (Decision 6)"
+    with seeded_db["engine"].connect() as conn:
+        orgs = {r[0] for r in conn.execute(text("SELECT name FROM organization"))}
+    assert orgs == {"e2e-delres-notes", "e2e-delres-bbbbbbbb"}, (
+        "only the old, registered-shape organization goes: the near-miss name and the one "
+        f"created inside the live run window stay (got {orgs})"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

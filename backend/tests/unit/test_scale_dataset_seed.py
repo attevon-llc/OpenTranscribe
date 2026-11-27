@@ -312,8 +312,18 @@ def test_the_cli_refuses_the_dev_stack_port(monkeypatch):
         cli.require_isolated_target(fresh="perf1337", throwaway=False)
 
 
-def test_the_cli_refuses_an_undeclared_target(monkeypatch):
+def _an_offset_stack(monkeypatch) -> None:
+    """All three ports of one ``--port-offset 100`` stack. The root conftest exports the LIVE
+    OpenSearch and MinIO ports whenever the dev stack answers, and the CLI refuses any of the
+    three being the live one, so a test that sets only Postgres passes or fails by what is
+    running on the host."""
     monkeypatch.setenv("POSTGRES_PORT", "5276")
+    monkeypatch.setenv("OPENSEARCH_PORT", "5280")
+    monkeypatch.setenv("MINIO_PORT", "5278")
+
+
+def test_the_cli_refuses_an_undeclared_target(monkeypatch):
+    _an_offset_stack(monkeypatch)
 
     with pytest.raises(cli.NotIsolatedError):
         cli.require_isolated_target(fresh=None, throwaway=False)
@@ -322,7 +332,7 @@ def test_the_cli_refuses_an_undeclared_target(monkeypatch):
 
 
 def test_the_cli_accepts_a_declared_isolated_target(monkeypatch):
-    monkeypatch.setenv("POSTGRES_PORT", "5276")
+    _an_offset_stack(monkeypatch)
 
     assert cli.require_isolated_target(fresh="perf1337", throwaway=False) == "fresh:perf1337"
     assert cli.require_isolated_target(fresh=None, throwaway=True) == "throwaway-db"

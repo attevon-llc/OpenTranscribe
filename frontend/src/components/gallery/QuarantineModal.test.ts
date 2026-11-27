@@ -1,22 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    t: readable((key: string, opts?: Record<string, unknown>) => {
-      const count = opts?.count;
-      const plural =
-        typeof count === 'number' ? (count === 1 ? `${key}_one` : `${key}_other`) : undefined;
-      let out = (plural && en[plural]) ?? en[key] ?? key;
-      for (const [name, value] of Object.entries(opts ?? {})) {
-        out = out.split(`{{${name}}}`).join(String(value));
-      }
-      return out;
-    }),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ code: null, plurals: true })
+);
 
 const api = vi.hoisted(() => ({
   AdminApi: {

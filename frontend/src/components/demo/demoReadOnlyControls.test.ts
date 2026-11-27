@@ -11,14 +11,14 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 vi.mock('$stores/supportSession', async () => {
-  const { writable } = await import('svelte/store');
-  return { supportSessionGate: writable({ active: false, readOnly: false }) };
+  const svelteStore = await import('svelte/store');
+  return { supportSessionGate: svelteStore.writable({ active: false, readOnly: false }) };
 });
 vi.mock('$stores/gallery', async () => {
-  const { writable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
     galleryStore: new Proxy({}, { get: () => () => {} }),
-    galleryState: writable({ isSelecting: false, selectedFiles: new Set<string>() }),
+    galleryState: svelteStore.writable({ isSelecting: false, selectedFiles: new Set<string>() }),
   };
 });
 

@@ -5,17 +5,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * and that `response.data` comes back unchanged.
  */
 const mockInstance = vi.hoisted(() => ({
-  get: vi.fn(),
-  put: vi.fn(),
-  post: vi.fn(),
   delete: vi.fn(),
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
 }));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import {
   getPyannoteCredential,
   savePyannoteCredential,

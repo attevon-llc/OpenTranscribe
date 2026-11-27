@@ -5,7 +5,7 @@
  * reports what happened, and tells the gallery to reload: a hidden file leaves the default list.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()

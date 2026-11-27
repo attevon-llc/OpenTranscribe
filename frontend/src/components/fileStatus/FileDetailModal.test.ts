@@ -16,11 +16,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   return {
     locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-    t: readable((key: string) => en[key] ?? key),
+    t: svelteStore.readable((key: string) => en[key] ?? key),
   };
 });
 

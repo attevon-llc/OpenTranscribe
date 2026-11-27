@@ -6,7 +6,7 @@
  * no mail, and two of them are invisible from the link alone.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const api = vi.hoisted(() => ({
   getEmailLinks: vi.fn(),

@@ -6,7 +6,7 @@
  * the page loaded shows the translated refusal instead of the generic "could not save" dialog.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 import type { HoldSummary } from '$lib/types/hold';
 
@@ -14,14 +14,14 @@ const mockAxios = vi.hoisted(() => ({ put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 vi.mock('$stores/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
-  const { readable } = await import('svelte/store');
-  return { ...mocks.englishLocale(), locale: readable('en') };
+  const svelteStore = await import('svelte/store');
+  return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { user: readable({ uuid: 'u-admin', role: 'admin' }) };
+  const svelteStore = await import('svelte/store');
+  return { user: svelteStore.readable({ uuid: 'u-admin', role: 'admin' }) };
 });
 
 import FrozenContextTestHost from './FrozenContextTestHost.svelte';

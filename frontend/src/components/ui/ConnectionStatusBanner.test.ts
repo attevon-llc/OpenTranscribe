@@ -23,8 +23,8 @@ vi.mock('$lib/axios', () => ({
 }));
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((key: string) => key) };
+  const svelteStore = await import('svelte/store');
+  return { t: svelteStore.readable((key: string) => key) };
 });
 
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';

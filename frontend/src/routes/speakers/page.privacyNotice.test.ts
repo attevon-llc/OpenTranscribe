@@ -10,10 +10,10 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   const t = (key: string) => en[key] ?? key;
-  return { t: readable(t), locale: readable('en') };
+  return { t: svelteStore.readable(t), locale: svelteStore.readable('en') };
 });
 
 const stub = vi.hoisted(() => async () => ({

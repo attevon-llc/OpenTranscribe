@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const api = vi.hoisted(() => ({ getProviderPolicy: vi.fn(), updateProviderPolicy: vi.fn() }));
 vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({

@@ -7,17 +7,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * text-glyph status icon, had no caller and was deleted.)
  */
 const mockInstance = vi.hoisted(() => ({
+  delete: vi.fn(),
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
-  delete: vi.fn(),
 }));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import { LLMSettingsApi, REASONING_PROBE_TIMEOUT_MS, llmProviderDisplayName } from './llmSettings';
 
 beforeEach(() => {

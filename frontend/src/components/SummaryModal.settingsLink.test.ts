@@ -4,7 +4,7 @@
  * the link has to close the summary dialog as well.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
@@ -13,8 +13,8 @@ const modal = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: modal }));
 
 vi.mock('../stores/llmStatus', async () => {
-  const { writable } = await import('svelte/store');
-  return { isLLMAvailable: writable(false) };
+  const svelteStore = await import('svelte/store');
+  return { isLLMAvailable: svelteStore.writable(false) };
 });
 
 import Host from './SummaryModalTestHost.svelte';

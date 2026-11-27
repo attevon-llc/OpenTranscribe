@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   return {
-    t: readable((key: string) => en[key] ?? key),
+    t: svelteStore.readable((key: string) => en[key] ?? key),
   };
 });
 
@@ -15,11 +15,11 @@ vi.mock('$stores/locale', async () => {
  * vitest. Mocked the same way GallerySelectionActions.test.ts mocks $stores/gallery.
  */
 vi.mock('$stores/gallery', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
-    hasMoreFiles: readable(false),
-    isLoadingMore: readable(false),
-    galleryViewMode: readable('grid'),
+    hasMoreFiles: svelteStore.readable(false),
+    isLoadingMore: svelteStore.readable(false),
+    galleryViewMode: svelteStore.readable('grid'),
   };
 });
 

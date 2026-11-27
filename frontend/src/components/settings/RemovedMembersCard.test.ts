@@ -4,14 +4,14 @@
  * (the grace is over), and saves the grace period through the settings route.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   const t = (key: string, params: Record<string, unknown> = {}) =>
     (en[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(params[name] ?? ''));
-  return { t: readable(t), locale: readable('en') };
+  return { t: svelteStore.readable(t), locale: svelteStore.readable('en') };
 });
 
 const api = vi.hoisted(() => ({

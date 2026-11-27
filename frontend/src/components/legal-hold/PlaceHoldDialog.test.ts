@@ -4,12 +4,12 @@
  * server's answer.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
-  const { readable } = await import('svelte/store');
-  return { ...mocks.englishLocale(), locale: readable('en') };
+  const svelteStore = await import('svelte/store');
+  return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
 const orgApi = vi.hoisted(() => ({ placeHold: vi.fn() }));
 vi.mock('$lib/api/orgAdmin', () => ({ OrgAdminApi: orgApi }));

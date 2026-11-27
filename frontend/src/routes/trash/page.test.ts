@@ -9,13 +9,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import type { TrashedFile, TrashPage } from '$lib/api/trash';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const { englishLocale } = await import('$testMocks/galleryToolbarMocks');
-  return { ...englishLocale(), locale: readable('en') };
+  return { ...englishLocale(), locale: svelteStore.readable('en') };
 });
 vi.mock('$stores/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { user: readable({ uuid: 'me' }) };
+  const svelteStore = await import('svelte/store');
+  return { user: svelteStore.readable({ uuid: 'me' }) };
 });
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));

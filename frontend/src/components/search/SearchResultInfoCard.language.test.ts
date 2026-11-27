@@ -6,10 +6,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
-    locale: readable('de'),
-    t: readable((key: string) => key),
+    locale: svelteStore.readable('de'),
+    t: svelteStore.readable((key: string) => key),
   };
 });
 

@@ -15,3 +15,12 @@ export const axiosInstanceMock = () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
   isRequestCancelled: () => false,
 });
+
+/**
+ * The real `$lib/axios` module (its helpers such as `isRequestCancelled` stay genuine) with the
+ * default export swapped for a test-owned instance.
+ */
+export const axiosModuleWith = async (instance: unknown) => ({
+  ...(await vi.importActual<typeof import('$lib/axios')>('$lib/axios')),
+  default: instance,
+});

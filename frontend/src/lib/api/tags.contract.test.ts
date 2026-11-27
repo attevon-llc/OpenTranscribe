@@ -1,17 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockInstance = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  patch: vi.fn(),
   delete: vi.fn(),
+  get: vi.fn(),
+  patch: vi.fn(),
+  post: vi.fn(),
 }));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import * as tagsApi from './tags';
 
 const UUID_A = '11111111-1111-1111-1111-111111111111';

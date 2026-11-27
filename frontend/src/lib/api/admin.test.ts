@@ -7,17 +7,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * `is_active` fallback, and `getAuditLogs`'s dual response-shape normalizer.
  */
 const mockInstance = vi.hoisted(() => ({
+  delete: vi.fn(),
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
-  delete: vi.fn(),
 }));
-
-vi.mock('$lib/axios', async () => {
-  const actual = await vi.importActual<typeof import('$lib/axios')>('$lib/axios');
-  return { ...actual, default: mockInstance };
-});
-
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
+);
 import { AdminApi } from './admin';
 
 const USER_UUID = '11111111-1111-1111-1111-111111111111';

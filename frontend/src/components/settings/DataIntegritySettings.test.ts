@@ -6,11 +6,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   const fmt = (key: string, vars?: Record<string, unknown>) =>
     (en[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(vars?.[k] ?? ''));
-  return { t: readable(fmt), locale: readable('en') };
+  return { t: svelteStore.readable(fmt), locale: svelteStore.readable('en') };
 });
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));

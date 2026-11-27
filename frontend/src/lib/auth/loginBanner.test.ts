@@ -8,8 +8,8 @@ const toastInfo = vi.hoisted(() => vi.fn());
 vi.mock('$stores/auth', () => ({ acknowledgeBanner: ack, logout: logoutFn }));
 vi.mock('$stores/toast', () => ({ toastStore: { info: toastInfo } }));
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((k: string) => k) };
+  const svelteStore = await import('svelte/store');
+  return { t: svelteStore.readable((k: string) => k) };
 });
 
 import { createLoginBanner } from './loginBanner';

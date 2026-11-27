@@ -3,7 +3,7 @@
  * panel's existing save, and is disabled with an explanation when no AI provider is configured.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import type { LLMStatusState } from '$stores/llmStatus';
 

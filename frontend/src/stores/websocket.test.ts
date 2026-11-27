@@ -36,9 +36,9 @@ vi.mock('$lib/axios', () => ({
 }));
 
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
+  const svelteStore = await import('svelte/store');
   return {
-    t: readable((key: string, opts?: Record<string, unknown>) =>
+    t: svelteStore.readable((key: string, opts?: Record<string, unknown>) =>
       opts ? `${key}:${JSON.stringify(opts)}` : key
     ),
   };

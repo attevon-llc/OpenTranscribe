@@ -9,7 +9,7 @@
  * - the Rescan button lives inside it; the toggle is a real button with aria-expanded.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { ProviderDefaults, LocalEndpointsResponse } from '$lib/api/llmSettings';
 
 const api = vi.hoisted(() => ({

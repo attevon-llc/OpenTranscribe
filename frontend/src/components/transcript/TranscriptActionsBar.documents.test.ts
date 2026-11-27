@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 
 vi.mock('$stores/supportSession', async () => {
-  const { writable } = await import('svelte/store');
-  return { supportSessionGate: writable({ active: false, readOnly: false }) };
+  const svelteStore = await import('svelte/store');
+  return { supportSessionGate: svelteStore.writable({ active: false, readOnly: false }) };
 });
 vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((k: string) => k) };
+  const svelteStore = await import('svelte/store');
+  return { t: svelteStore.readable((k: string) => k) };
 });
 
 import TranscriptActionsBar from './TranscriptActionsBar.svelte';

@@ -5,22 +5,11 @@
  * notice exactly once before touching any file, and emails owners once per notice.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  const en = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
-  return {
-    locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-    t: readable((key: string, opts?: Record<string, unknown>) => {
-      let out = en[key] ?? en[`${key}_${opts?.count === 1 ? 'one' : 'other'}`] ?? key;
-      for (const [name, value] of Object.entries(opts ?? {})) {
-        out = out.split(`{{${name}}}`).join(String(value));
-      }
-      return out;
-    }),
-  };
-});
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
+);
 
 const api = vi.hoisted(() => ({ AdminApi: { quarantineFile: vi.fn() } }));
 const notices = vi.hoisted(() => ({

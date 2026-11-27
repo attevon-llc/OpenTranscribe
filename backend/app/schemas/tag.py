@@ -1,12 +1,9 @@
-"""Wire shapes for the tag API.
+"""Wire models for the tag endpoints.
 
-A tag is identified on the wire by its ``uuid``; the integer id never leaves the
-server. ``ownership`` is always computed for the caller by
-``tag_scope.tag_ownership`` and passed in explicitly; ``can_write`` likewise by
-``tag_scope.TagWriteRights``.
+Every model that carries a tag (`Tag` and its subclasses) shares the same five keys, so the
+SPA reads one shape from the file detail, the tag list, the selection query and the
+collision report. Public ids only: the integer key never leaves the service layer.
 """
-
-from __future__ import annotations
 
 from typing import Any
 from typing import Literal
@@ -33,35 +30,39 @@ class Tag(TagBase, UUIDBaseSchema):
 
     source: str | None = Field(
         default=None,
-        description="How the tag came about: manual, auto_ai or ai_accepted (null = legacy manual).",
+        description=(
+            "How the tag came about: manual, auto_ai or ai_accepted (null = legacy manual)."
+        ),
     )
     ownership: OwnershipLabel = Field(
         default="mine",
-        description="The tag's relation to the caller: their own, system vocabulary, "
-        "or someone else's that they can see.",
+        description=(
+            "The tag's relation to the caller: their own, system vocabulary, or someone "
+            "else's that they can see."
+        ),
     )
     can_write: bool = Field(
         default=False,
-        description="Whether the caller may rename, merge, delete or share this tag. "
-        "Computed by the tag endpoints with the rule their write routes enforce; "
-        "false where a response does not compute it.",
+        description=(
+            "Whether the caller may rename, merge, delete or share this tag. Computed by the "
+            "tag endpoints with the rule their write routes enforce; false where a response "
+            "does not compute it."
+        ),
     )
 
     @model_validator(mode="before")
     @classmethod
-    def _from_orm_row(cls, data: Any) -> Any:
-        """Read the declared fields off an ORM row.
+    def _label_orm_row(cls, data: Any) -> Any:
+        """Turn a tag row into the declared fields, labelling it when no caller did.
 
-        A row without an explicit ``ownership`` gets a caller-blind guess from
-        its owner column. Responses never rely on it: an organization tag needs
-        the caller to classify, so endpoints always pass ``ownership`` in.
+        Only a fallback for code that validates a bare row: it cannot know the caller, so a
+        row with an owner reads as the caller's own. No tag route relies on it.
         """
         if isinstance(data, dict) or not hasattr(data, "user_id"):
             return data
-        values = {name: getattr(data, name) for name in cls.model_fields if hasattr(data, name)}
-        if "ownership" not in values:
-            values["ownership"] = "system" if data.user_id is None else "mine"
-        return values
+        fields = {name: getattr(data, name) for name in cls.model_fields if hasattr(data, name)}
+        fields.setdefault("ownership", "system" if data.user_id is None else "mine")
+        return fields
 
 
 class TagWithCount(Tag):
@@ -156,10 +157,12 @@ class TagImpact(BaseModel):
 
     tags: list[TagImpactEntry] = []
     accessible_file_count: int = Field(
-        default=0, description="Distinct files the caller can open that carry any of the tags."
+        default=0,
+        description="Distinct files the caller can open that carry any of the tags.",
     )
     total_file_count: int = Field(
-        default=0, description="Distinct files carrying any of the tags, across all accounts."
+        default=0,
+        description="Distinct files carrying any of the tags, across all accounts.",
     )
 
 
@@ -194,8 +197,10 @@ class TagMutationResult(BaseModel):
     merged: bool = False
     requires_confirmation: bool = Field(
         default=False,
-        description="Nothing was changed: the new name belongs to another tag, which "
-        "is returned in ``tag``. Repeat with confirm_merge to fold into it.",
+        description=(
+            "Nothing was changed: the new name belongs to another tag, which is returned in "
+            "``tag``. Repeat with confirm_merge to fold into it."
+        ),
     )
     deleted_uuids: list[UUID] = []
     impact: TagImpact

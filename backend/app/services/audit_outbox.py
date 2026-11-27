@@ -37,7 +37,6 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.auth.audit import AuditEventRejectedError
 from app.auth.audit import AuditSinkUnavailableError
 from app.auth.audit import audit_logger
 from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
@@ -89,7 +88,6 @@ class RelayResult:
     already_in_sink: int = 0
     retrying: int = 0
     rejected: int = 0
-    deferred: int = 0
 
 
 @dataclass(frozen=True)
@@ -201,8 +199,6 @@ def _record(
     sent: list[int],
     failed: list[tuple[int, int, str]],
     rejected: list[tuple[int, str]],
-    deferred: list[int],
-    defer_seconds: int,
 ) -> None:
     """Write every outcome of one pass in one short transaction."""
     db = session_factory()
@@ -231,16 +227,6 @@ def _record(
                 ),
                 {"i": row_id, "e": error},
             )
-        if deferred:
-            # Not attempted: the sink failed on an earlier row of this pass. Same wait, no
-            # attempt counted.
-            db.execute(
-                text(
-                    "UPDATE audit_outbox SET next_attempt_at = now() + make_interval(secs => :d) "
-                    "WHERE id = ANY(:ids)"
-                ),
-                {"ids": deferred, "d": defer_seconds},
-            )
         db.commit()
     finally:
         db.close()
@@ -260,9 +246,8 @@ def relay(
         session_factory: Opens a session (default ``SessionLocal``); each claim and each record
             step uses its own, committed at once.
 
-    The first sink failure ends the pass: the failing row is retried after its backoff and the
-    rest of the claim waits the same time without an attempt counted, so a down sink is not
-    asked once per row.
+    The claim goes to the sink as ONE bulk request (``AuditLogger.deliver_many``); a sink that
+    is down fails the whole claim once, and each row waits its own backoff.
     """
     factory = session_factory or _default_session_factory
     result = RelayResult()
@@ -274,41 +259,50 @@ def relay(
     sent: list[int] = []
     failed: list[tuple[int, int, str]] = []
     rejected: list[tuple[int, str]] = []
-    deferred: list[int] = []
-    defer_seconds = 0
-    for index, row in enumerate(claimed):
-        try:
-            wrote = audit_logger.deliver(row.payload, row.event_uuid)
-        except AuditEventRejectedError as error:
+    try:
+        results = audit_logger.deliver_many([(row.event_uuid, row.payload) for row in claimed])
+    except AuditSinkUnavailableError as error:
+        # The whole request failed: every row was tried once, and a down sink is asked once
+        # per pass, not once per row.
+        for row in claimed:
+            failed.append((row.id, retry_delay_seconds(row.attempts + 1), _short_error(error)))
+        logger.warning(
+            "audit outbox: delivery of %d event(s) failed, retry with backoff: %s",
+            len(claimed),
+            error,
+        )
+        results = {}
+    for row in claimed:
+        verdict = results.get(row.event_uuid)
+        if verdict is None:
+            continue
+        if verdict.outcome in ("sent", "exists"):
+            sent.append(row.id)
+            if verdict.outcome == "exists":
+                result.already_in_sink += 1
+        elif verdict.outcome == "rejected":
             logger.error(
                 "audit outbox: the sink rejected event %s (%s); it stays in audit_outbox as "
                 "'rejected': %s",
                 row.event_uuid,
                 row.event_type,
-                error,
+                verdict.error,
             )
-            rejected.append((row.id, _short_error(error)))
-            continue
-        except AuditSinkUnavailableError as error:
-            defer_seconds = retry_delay_seconds(row.attempts + 1)
+            rejected.append((row.id, (verdict.error or "rejected")[:LAST_ERROR_MAX_LENGTH]))
+        else:
+            delay = retry_delay_seconds(row.attempts + 1)
             logger.warning(
-                "audit outbox: delivery of event %s (%s) failed, retry in %ds: %s",
+                "audit outbox: the sink asked for event %s (%s) to be retried in %ds: %s",
                 row.event_uuid,
                 row.event_type,
-                defer_seconds,
-                error,
+                delay,
+                verdict.error,
             )
-            failed.append((row.id, defer_seconds, _short_error(error)))
-            deferred = [later.id for later in claimed[index + 1 :]]
-            break
-        sent.append(row.id)
-        if not wrote:
-            result.already_in_sink += 1
-    _record(factory, sent, failed, rejected, deferred, defer_seconds)
+            failed.append((row.id, delay, (verdict.error or "retry")[:LAST_ERROR_MAX_LENGTH]))
+    _record(factory, sent, failed, rejected)
     result.sent = len(sent)
     result.retrying = len(failed)
     result.rejected = len(rejected)
-    result.deferred = len(deferred)
     return result
 
 

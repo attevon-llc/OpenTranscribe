@@ -34,6 +34,7 @@ def _docker(repo: Path, image_id: str, log: Path) -> None:
 def _invoke(repo: Path, args: list[str], env_extra: dict[str, str]):
     env = {
         "PATH": f"{repo.parent / 'bin'}:/usr/bin:/bin",
+        "OT_TEST_RUNS_DIR": str(repo.parent / "test-runs"),
         "RELEASE_VERSION": VERSION,
         "JSON_OUT": "true",
         "TO_BRANCH": "master",

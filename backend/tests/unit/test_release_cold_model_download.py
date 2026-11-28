@@ -454,6 +454,7 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     shutil.copy(CRITERIA_LIB_SH.with_name("live-stack-lib.sh"), release_dir / "live-stack-lib.sh")
     shutil.copy(CRITERIA_YAML, release_dir / "release-criteria.yaml")
     shutil.copy(ORACLE, tests_dir / "lib" / "cold-model-download.py")
+    shutil.copy(ORACLE.with_name("test-runs-dir.sh"), tests_dir / "lib" / "test-runs-dir.sh")
     markers = tmp_path / "markers"
     markers.mkdir()
     for name in ("test-upgrade.sh", "test-lite-mode.sh"):
@@ -477,6 +478,7 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
 def _rehearse(repo: Path, env_extra: dict[str, str] | None = None) -> tuple[int, dict, str]:
     env = {
         "PATH": f"{repo.parent / 'bin'}:/usr/bin:/bin",
+        "OT_TEST_RUNS_DIR": str(repo.parent / "test-runs"),
         "RELEASE_VERSION": "v9.9.9",
         "JSON_OUT": "true",
         "TO_BRANCH": "master",

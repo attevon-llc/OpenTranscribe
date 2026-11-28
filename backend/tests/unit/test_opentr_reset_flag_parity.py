@@ -1,29 +1,11 @@
-"""`reset_and_init()` must parse every `--with-*`/`--no-*` overlay flag `start_app()` does.
+"""`start` and `reset` parse their options with ONE function, `parse_stack_options`.
 
-Found live: `./opentr.sh reset dev --with-mock-llm --with-llm-test` silently started
-neither container. `start_app()` and `reset_and_init()` each hand-declare their own
-`WITH_*_FLAG=""` variable block and their own `case "$1" in ...` parser — the exact
-duplicated-block shape that already produced one crash in this file
-(`WITH_MOCK_LLM_FLAG: unbound variable`, fixed in 690fb3d8, where `reset_and_init()`'s
-variable-declaration block had silently drifted out of sync with `start_app()`'s). That
-fix only added the missing variable declarations; it never checked whether the *case
-branches* that populate them from CLI flags existed too. They didn't, for four flags:
-`--with-mock-llm`, `--with-diar-native`, `--no-diar-native`, `--with-llm-test`.
-
-The failure mode is worse than a crash: `reset_and_init()`'s parser has a catch-all
-`*) echo "⚠️  Unknown flag: $1"` branch, so an unhandled flag prints a warning and is
-silently dropped rather than aborting — easy to miss in a long build/start log, and the
-container that was supposed to start (mock-llm, a real vLLM for `--with-llm-test`) simply
-never does, with no test able to tell the difference between "flag worked" and "flag was
-silently ignored" from the container's own healthy-or-not state, since it never starts
-trying either way.
-
-This test derives both parsers' flag sets from the actual `case` statement text (not a
-hand-written list — a hand-written list would drift exactly the way the parsers did) and
-asserts they match, modulo the flags `reset_and_init()` deliberately REJECTS outright
-(`--fresh`/`--port-offset`/`--seed-benchmark` — reset deletes data, so resetting a
-"fresh"/isolated deployment would reset the real stack instead, a documented footgun this
-repo already guards against with an explicit early exit).
+Each used to hand-declare its own `WITH_*_FLAG=""` block and its own `case "$1" in ...`
+parser, and the two drifted: `./opentr.sh reset dev --with-mock-llm --with-llm-test` silently
+started neither container (the old parser's catch-all dropped four flags), and an unset
+`WITH_MOCK_LLM_FLAG` once crashed `reset` under `set -u`. A single parser removes the
+possibility; these checks keep it single, and keep the one deliberate difference: `reset`
+deletes data, so it refuses the options that address an isolated deployment.
 """
 
 from __future__ import annotations
@@ -34,28 +16,20 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
-#: Flags reset_and_init() explicitly refuses (see its own --fresh|--port-offset|
-#: --seed-benchmark branch) rather than silently drops — a deliberate design
-#: decision, not the drift bug this test guards against.
-DELIBERATELY_REJECTED_BY_RESET = {"--fresh", "--port-offset", "--seed-benchmark"}
+#: Options only `start` accepts: `reset` would otherwise act on the REAL stack while the
+#: caller believed it was resetting an isolated one.
+REFUSED_BY_RESET = ("--fresh", "--port-offset", "--seed-benchmark")
 
 _FUNCTION_RE = re.compile(r"^(\w+)\(\)\s*\{", re.MULTILINE)
 _CASE_FLAG_RE = re.compile(r"^\s*(--[a-z][a-z0-9-]*)(?:\|(--[a-z][a-z0-9-]*))*\)\s*$", re.MULTILINE)
 
 
 def _function_body(source: str, name: str) -> str:
-    """Extract one top-level `name() { ... }` function body via brace matching.
-
-    A regex spanning to the next top-level `^}` (like the `awk` one-liners used to
-    explore this bug live) is wrong in general — a nested `if ... fi` block's own
-    closing brace-free syntax is fine, but any nested `{ ... }` (a subshell, a brace
-    group) would end the match early. Brace-counting from the function's own `{` is
-    the only way that is not fooled by the first coincidental closing pattern.
-    """
+    """One top-level `name() { ... }` body, found by counting braces from its own `{`."""
     for match in _FUNCTION_RE.finditer(source):
         if match.group(1) != name:
             continue
-        start = match.end() - 1  # position of the opening `{`
+        start = match.end() - 1
         depth = 0
         for index in range(start, len(source)):
             char = source[index]
@@ -77,15 +51,6 @@ def _case_flags(function_body: str) -> set[str]:
     return flags
 
 
-def test_the_function_extractor_finds_the_real_functions() -> None:
-    """Guard on the guard: a brace-matcher that finds nothing would pass every case below."""
-    source = OPENTR_SH.read_text(encoding="utf-8")
-    start_body = _function_body(source, "start_app")
-    reset_body = _function_body(source, "reset_and_init")
-    assert "--with-mock-llm" in start_body
-    assert "ENVIRONMENT=${1:-dev}" in reset_body, "found the wrong function"
-
-
 def test_the_case_flag_extractor_can_actually_fail() -> None:
     """Guard on the guard: a regex matching everything is not a check."""
     assert "--not-a-real-flag" not in _case_flags(
@@ -93,34 +58,28 @@ def test_the_case_flag_extractor_can_actually_fail() -> None:
     )
 
 
-def test_both_parsers_accept_the_cpu_only_mode_flags() -> None:
-    """The set difference below is blind to a flag missing from BOTH parsers.
-
-    ``--cpu`` and ``--lite`` decide whether the GPU overlay loads at all, so each must
-    be named explicitly in start_app() and reset_and_init().
-    """
-    source = OPENTR_SH.read_text(encoding="utf-8")
-    for function in ("start_app", "reset_and_init"):
-        flags = _case_flags(_function_body(source, function))
-        for flag in ("--cpu", "--lite"):
-            assert flag in flags, f"{function}() has no {flag}) case arm"
-
-
-def test_reset_and_init_parses_every_overlay_flag_start_app_does() -> None:
-    """The #690fb3d8-shaped assertion: derive both flag sets from the real parsers."""
-    source = OPENTR_SH.read_text(encoding="utf-8")
-    start_flags = _case_flags(_function_body(source, "start_app"))
-    reset_flags = _case_flags(_function_body(source, "reset_and_init"))
-
-    assert start_flags, "start_app()'s case statement matched no flags — the walk broke"
-    assert reset_flags, "reset_and_init()'s case statement matched no flags — the walk broke"
-
-    missing = start_flags - reset_flags - DELIBERATELY_REJECTED_BY_RESET
-    assert not missing, (
-        f"reset_and_init() does not parse these flags that start_app() does: "
-        f"{sorted(missing)}. Each one either crashes under `set -u` (if referenced "
-        f"without a declared default) or is silently dropped by the catch-all "
-        f"'Unknown flag' branch (if declared but never given a case arm) — "
-        f"'./opentr.sh reset dev --with-mock-llm --with-llm-test' did the latter, "
-        f"starting neither container with no error."
+def test_the_parser_names_the_flags_that_decide_the_compute_mode() -> None:
+    flags = _case_flags(
+        _function_body(OPENTR_SH.read_text(encoding="utf-8"), "parse_stack_options")
     )
+
+    assert {"--cpu", "--lite", "--with-mock-llm", "--with-llm-test", "--fresh"} <= flags
+
+
+def test_start_and_reset_delegate_parsing_and_keep_no_parser_of_their_own() -> None:
+    source = OPENTR_SH.read_text(encoding="utf-8")
+
+    for function, verb in (("start_app", "start"), ("reset_and_init", "reset")):
+        body = _function_body(source, function)
+        assert f'parse_stack_options {verb} "$@"' in body, f"{function}() does not use the parser"
+        assert 'case "$1" in' not in body, f"{function}() grew a parser of its own"
+        assert not _case_flags(body), f"{function}() names flags again: {_case_flags(body)}"
+
+
+def test_reset_refuses_the_isolated_deployment_options_before_parsing_them() -> None:
+    parser = _function_body(OPENTR_SH.read_text(encoding="utf-8"), "parse_stack_options")
+    refusal = parser[: parser.index('case "$1" in\n      --build')]
+
+    assert 'if [ "$verb" = "reset" ]' in refusal
+    for flag in REFUSED_BY_RESET:
+        assert flag in refusal, f"reset no longer refuses {flag}"

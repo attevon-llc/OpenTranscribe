@@ -179,6 +179,7 @@ def _detect_hardware(tmp_path: Path, force_cpu: str) -> tuple[str, str]:
         + "\n".join(
             extract_function(INSTALLER, n)
             for n in [
+                "cpu_forced",
                 "detect_cpu_cores",
                 "use_cpu_defaults",
                 "detect_nvidia_gpu",
@@ -260,15 +261,21 @@ def _opentr_function(name: str) -> str:
     return text[start:end]
 
 
-@pytest.mark.parametrize("function", ["start_app", "reset_and_init"])
-def test_opentr_parser_has_a_cpu_arm_that_sets_cpu_flag(function: str):
-    body = _opentr_function(function)
+def test_the_shared_opentr_parser_has_a_cpu_arm_that_sets_cpu_flag():
+    body = _opentr_function("parse_stack_options")
     assert re.search(r'^\s*CPU_FLAG=""\s*$', body, re.MULTILINE), (
-        f"{function}() does not default CPU_FLAG (set -u would abort)"
+        "the parser does not default CPU_FLAG (set -u would abort)"
     )
     arm = re.search(r"^\s*--cpu\)\s*\n(.*?);;", body, re.MULTILINE | re.DOTALL)
-    assert arm, f"{function}() has no --cpu) case arm"
+    assert arm, "the parser has no --cpu) case arm"
     assert re.search(r'CPU_FLAG="--cpu"', arm.group(1)), arm.group(0)
+
+
+@pytest.mark.parametrize("function", ["start_app", "reset_and_init"])
+def test_start_and_reset_hand_the_cpu_flag_to_apply_compute_mode(function: str):
+    body = _opentr_function(function)
+    assert "parse_stack_options" in body
+    assert 'apply_compute_mode "$CPU_FLAG" "$LITE_FLAG"' in body
 
 
 def _opentr_sandbox(tmp_path: Path) -> tuple[Path, Path]:

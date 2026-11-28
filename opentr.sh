@@ -2125,11 +2125,12 @@ fresh_destroy() {
 }
 
 # Function to start the environment
-start_app() {
-  ENVIRONMENT=${1:-dev}
-  shift || true  # Remove first argument
-
-  # Parse optional flags
+# One option parser for `start` and `reset`, so the two cannot drift apart (they had: a flag
+# parsed by one and silently dropped by the other). Every flag lands in a global the callers
+# read. `reset` deletes data, so it refuses the options that address an isolated deployment.
+parse_stack_options() {
+  local verb="$1"
+  shift
   BUILD_FLAG=""
   GPU_SCALE_FLAG=""
   GPU_SPLIT_FLAG=""
@@ -2164,6 +2165,19 @@ start_app() {
   NO_BINDMOUNT_FLAG=""
 
   while [ $# -gt 0 ]; do
+    if [ "$verb" = "reset" ]; then
+      case "$1" in
+        --fresh|--port-offset|--seed-benchmark)
+          # A fresh deployment is meant to be ISOLATED, so `reset --fresh` would reset the
+          # REAL stack, not an isolated one. Refuse it and point at the correct workflow.
+          echo "❌ 'reset' does not support $1."
+          echo "   To recreate an isolated stack from scratch:"
+          echo "     ./opentr.sh fresh-destroy <name>      # remove its containers + volumes"
+          echo "     ./opentr.sh start dev --fresh <name>  # start it clean"
+          exit 1
+          ;;
+      esac
+    fi
     case "$1" in
       --build)
         BUILD_FLAG="--build"
@@ -2325,6 +2339,14 @@ start_app() {
         ;;
     esac
   done
+}
+
+
+start_app() {
+  ENVIRONMENT=${1:-dev}
+  shift || true  # Remove first argument
+
+  parse_stack_options start "$@"
 
   # ── Fresh deployment mode ───────────────────────────────────────────────
   # Isolated project + named volumes; NAS overlay forced OFF; container_name
@@ -3115,177 +3137,7 @@ reset_and_init() {
   ENVIRONMENT=${1:-dev}
   shift || true  # Remove first argument
 
-  # Parse optional flags
-  BUILD_FLAG=""
-  GPU_SCALE_FLAG=""
-  GPU_SPLIT_FLAG=""
-  GPU_DEVICE_OVERRIDE=""
-  GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
-  DIAR_NATIVE_GPU_OVERRIDE=""
-  NAS_FLAG=""
-  PULL_FLAG=""
-  WITH_PKI_FLAG=""
-  WITH_LDAP_TEST_FLAG=""
-  WITH_MOCK_LLM_FLAG=""
-  WITH_MOCK_ASR_FLAG=""
-  WITH_SCRATCH_TMPFS_FLAG=""
-  WITH_DIAR_NATIVE_FLAG=""
-  NO_DIAR_NATIVE_FLAG=""
-  WITH_LLM_TEST_FLAG=""
-  WITH_KEYCLOAK_TEST_FLAG=""
-  WITH_AUTHENTIK_TEST_FLAG=""
-  WITH_WATCH_FLAG=""
-  WITH_SMB_TEST_FLAG=""
-  WITH_MONITORING_FLAG=""
-  WITH_BACKUP_FLAG=""
-  LITE_FLAG=""
-  DEMO_FLAG=""
-  CPU_FLAG=""
-  NO_NAS_FLAG=""
-  FRESH_FLAG=""
-  DRY_RUN_FLAG=""
-  NO_BINDMOUNT_FLAG=""
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --build)
-        BUILD_FLAG="--build"
-        shift
-        ;;
-      --pull)
-        PULL_FLAG="--pull"
-        shift
-        ;;
-      --gpu-scale)
-        GPU_SCALE_FLAG="--gpu-scale"
-        shift
-        ;;
-      --with-gpu-split)
-        GPU_SPLIT_FLAG="--with-gpu-split"
-        shift
-        ;;
-      --gpu-scale-default-worker)
-        GPU_SCALE_DEFAULT_WORKER_OVERRIDE="${2:-<none>}"; shift; [ $# -gt 0 ] && shift ;;
-      --gpu-device)
-        shift
-        # A missing value would abort on `set -u`; fail with something readable.
-        if [ $# -eq 0 ] || [ "${1#-}" != "$1" ]; then
-          echo "❌ --gpu-device requires a GPU index (e.g. --gpu-device 1)"
-          exit 1
-        fi
-        GPU_DEVICE_OVERRIDE="$1"
-        shift
-        ;;
-      --diar-native-gpu)
-        # apply_diar_native_gpu_override rejects a missing or non-numeric index.
-        DIAR_NATIVE_GPU_OVERRIDE="${2:-<none>}"; shift; [ $# -gt 0 ] && shift ;;
-      --nas)
-        NAS_FLAG="--nas"
-        shift
-        ;;
-      --no-nas)
-        NO_NAS_FLAG="--no-nas"
-        shift
-        ;;
-      --fresh|--port-offset|--seed-benchmark)
-        # reset deletes data (down -v). A fresh deployment is meant to be ISOLATED,
-        # so 'reset --fresh' would be a footgun: it would reset the REAL stack, not
-        # an isolated one. Refuse it and point at the correct workflow.
-        echo "❌ 'reset' does not support $1."
-        echo "   To recreate an isolated stack from scratch:"
-        echo "     ./opentr.sh fresh-destroy <name>      # remove its containers + volumes"
-        echo "     ./opentr.sh start dev --fresh <name>  # start it clean"
-        exit 1
-        ;;
-      --lite)
-        LITE_FLAG="--lite"
-        shift
-        ;;
-      --demo)
-        DEMO_FLAG="--demo"
-        LITE_FLAG="--lite"
-        shift
-        ;;
-      --cpu)
-        CPU_FLAG="--cpu"
-        shift
-        ;;
-      --dry-run)
-        DRY_RUN_FLAG="--dry-run"
-        shift
-        ;;
-      --no-bindmount)
-        # Only meaningful under --fresh, which reset refuses outright (see the
-        # --fresh|--port-offset|--seed-benchmark branch above) -- parsed so it is
-        # a recognized no-op rather than an "Unknown flag" warning, matching how
-        # start_app() itself already ignores it outside fresh mode.
-        NO_BINDMOUNT_FLAG="--no-bindmount"
-        shift
-        ;;
-      --with-pki)
-        WITH_PKI_FLAG="--with-pki"
-        shift
-        ;;
-      --with-ldap-test)
-        WITH_LDAP_TEST_FLAG="--with-ldap-test"
-        shift
-        ;;
-      --with-mock-llm)
-        WITH_MOCK_LLM_FLAG="--with-mock-llm"
-        shift
-        ;;
-      --with-mock-asr)
-        WITH_MOCK_ASR_FLAG="--with-mock-asr"
-        shift
-        ;;
-      --with-scratch-tmpfs)
-        WITH_SCRATCH_TMPFS_FLAG="--with-scratch-tmpfs"
-        shift
-        ;;
-      --with-diar-native)
-        WITH_DIAR_NATIVE_FLAG="--with-diar-native"
-        shift
-        ;;
-      --no-diar-native)
-        NO_DIAR_NATIVE_FLAG="--no-diar-native"
-        shift
-        ;;
-      --with-llm-test)
-        WITH_LLM_TEST_FLAG="--with-llm-test"
-        shift
-        ;;
-      --with-keycloak-test)
-        WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
-        shift
-        ;;
-      --with-authentik-test)
-        WITH_AUTHENTIK_TEST_FLAG="--with-authentik-test"
-        shift
-        ;;
-      --with-watch)
-        WITH_WATCH_FLAG="--with-watch"
-        shift
-        ;;
-      --with-smb-test)
-        WITH_SMB_TEST_FLAG="--with-smb-test"
-        shift
-        ;;
-      --with-monitoring)
-        WITH_MONITORING_FLAG="--with-monitoring"
-        shift
-        ;;
-      --with-backup)
-        WITH_BACKUP_FLAG="--with-backup"
-        shift
-        ;;
-      *)
-        # Fatal, not a warning: a typo of --fresh (`--frsh t1`) used to be skipped and the
-        # command then ran against the LIVE stack -- for `reset`, deleting its data.
-        echo "❌ Unknown flag: $1 (see ./opentr.sh help)" >&2
-        exit 2
-        ;;
-    esac
-  done
+  parse_stack_options reset "$@"
 
 
   if [ -n "$GPU_SCALE_FLAG" ] && [ -n "$GPU_SPLIT_FLAG" ]; then

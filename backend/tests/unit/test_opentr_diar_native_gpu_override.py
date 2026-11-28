@@ -32,25 +32,26 @@ def _source() -> str:
     return OPENTR_SH.read_text(encoding="utf-8")
 
 
-def _start_app_body(source: str) -> str:
-    """The ``start_app() { ... }`` function body, not ``reset_app`` -- ``reset``
-    explicitly refuses ``--fresh`` and has no business gaining this flag."""
-    match = re.search(
-        r"^start_app\(\)\s*\{(.*?)^\}\s*$",
-        source,
-        re.MULTILINE | re.DOTALL,
-    )
-    assert match, "could not find a start_app() function in opentr.sh -- did it get renamed?"
+def _function_body(source: str, name: str) -> str:
+    """The ``name() { ... }`` body: ``start_app`` applies the override, the shared option
+    parser reads the flag, and ``reset`` must not gain either by accident."""
+    match = re.search(rf"^{name}\(\)\s*\{{(.*?)^\}}\s*$", source, re.MULTILINE | re.DOTALL)
+    assert match, f"could not find a {name}() function in opentr.sh -- did it get renamed?"
     return match.group(1)
 
 
-def test_diar_native_gpu_flag_is_parsed_in_start_app() -> None:
-    body = _start_app_body(_source())
-    assert "--diar-native-gpu)" in body, (
-        "opentr.sh's start_app() no longer parses --diar-native-gpu -- issue #711 "
+def _start_app_body(source: str) -> str:
+    return _function_body(source, "start_app")
+
+
+def test_diar_native_gpu_flag_is_parsed_for_start() -> None:
+    source = _source()
+    assert "--diar-native-gpu)" in _function_body(source, "parse_stack_options"), (
+        "opentr.sh's option parser no longer parses --diar-native-gpu -- issue #711 "
         "criterion 5 (cross-card sidecar placement) has no way to be set up without "
         "hand-editing the shared .env, which also moves the live stack"
     )
+    assert 'parse_stack_options start "$@"' in _start_app_body(source)
 
 
 def test_diar_native_gpu_override_is_applied_after_gpu_device_override() -> None:

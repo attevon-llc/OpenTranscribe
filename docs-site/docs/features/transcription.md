@@ -1,37 +1,24 @@
 ---
-sidebar_position: 1
 ---
 
 # Transcription Engine
 
-OpenTranscribe uses WhisperX 3.8.6 with the faster-whisper backend for state-of-the-art speech recognition. The transcription pipeline uses a 3-stage architecture that separates CPU and GPU work for maximum throughput, and supports both local Whisper models and cloud ASR providers.
+OpenTranscribe uses WhisperX 3.8.6 with the faster-whisper backend for state-of-the-art speech recognition. The pipeline separates CPU and GPU work (see [Architecture](../developer-guide/architecture.md)) and supports both local Whisper models and cloud ASR providers.
 
 ## WhisperX Technology
 
 **WhisperX** combines multiple AI models for superior transcription:
 
 - **Whisper**: OpenAI's robust speech recognition model
-- **Faster-Whisper**: Optimized inference engine (4-8x faster) with BatchedInferencePipeline
+- **Faster-Whisper**: Optimized inference engine with BatchedInferencePipeline
 - **Native Word Timestamps**: Cross-attention DTW for word-level timing (no separate alignment model needed)
 - **Voice Activity Detection**: Silero VAD for precise speech detection
 
-## Performance
+## Models and speed
 
-### Speed
-
-- **GPU**: 40x+ realtime (1-hour file in ~90 seconds; up to 54x at peak concurrency)
-- **CPU**: 0.5-1x realtime (slower than playback)
-- **Batch Processing**: Process multiple files concurrently
-
-### Accuracy
-
-OpenTranscribe uses the **large-v3-turbo** model by default (as of v0.4.0):
-
-- Word Error Rate (WER): ~3-5% on clean audio
-- Robust to accents and speech variations
-- Handles technical terminology well
-- Works with background noise
-- **Much faster than large-v3** (upstream reports roughly 6-8x; not measured in this repository)
+The default model is **large-v3-turbo**, much faster than large-v3 with excellent accuracy. Speed
+depends on your GPU and model; a measured benchmark of the pipeline (3.3-hour file on an RTX A6000)
+is in [Pipeline optimization](./pipeline-optimization.md).
 
 ## Model Selection
 
@@ -54,7 +41,6 @@ Set the model in Settings → Transcription → Provider & Model (super admin), 
 ```bash
 WHISPER_MODEL=large-v3-turbo  # Default (much faster)
 WHISPER_MODEL=large-v3        # For translation or maximum accuracy
-WHISPER_MODEL=large-v2        # Legacy (not recommended)
 ```
 
 ## Multi-Language Support
@@ -70,7 +56,7 @@ OpenTranscribe supports transcription in over 100 languages, including:
 - Dutch, Polish, Turkish, Swedish, Norwegian
 - And 80+ more languages from the Whisper model
 
-### Language Settings (New in v0.2.0)
+### Language settings
 
 **User-Configurable Options**:
 
@@ -84,7 +70,7 @@ OpenTranscribe supports transcription in over 100 languages, including:
    - Useful when you need English output from foreign audio
 
 3. **Word-Level Timestamp Support**:
-   - All 100+ languages now support native word-level timestamps via faster-whisper cross-attention DTW (as of WhisperX 3.8.1)
+   - All 100+ languages support native word-level timestamps via faster-whisper cross-attention DTW
    - No separate alignment model (WAV2VEC2) required — timestamps are generated during transcription
 
 **Language Settings Location**: Settings → Transcription → Language
@@ -108,66 +94,38 @@ Every word gets precise timing:
 - Accurate subtitle generation
 - Time-stamped comments
 
-### Cross-Attention DTW vs. WAV2VEC2 Forced Alignment
+### Cross-attention DTW instead of forced alignment
 
-OpenTranscribe uses **cross-attention Dynamic Time Warping (DTW)** for word timestamps instead of the WAV2VEC2 forced alignment approach used by older versions of WhisperX. This was a deliberate architectural decision, and it holds everywhere: **no forced alignment and no wav2vec2 alignment model runs at any point in the pipeline**, for local or cloud transcription. Local Whisper word times come from cross-attention DTW; a cloud model's times are whatever its provider returns, and speaker turns are matched to those (per word, or per segment when the model only returns segment times).
+Word timestamps come from **cross-attention Dynamic Time Warping (DTW)** inside Whisper, not from a
+WAV2VEC2 forced-alignment model. **No forced alignment and no wav2vec2 alignment model runs at any
+point in the pipeline**, for local or cloud transcription. Local Whisper word times come from
+cross-attention DTW; a cloud model's times are whatever its provider returns, and speaker turns are
+matched to those (per word, or per segment when the model only returns segment times). This covers all
+100+ Whisper languages with no extra model. Silero VAD splits audio into independent chunks that are
+transcribed in parallel, so timestamps do not drift cumulatively across a long file. Raw segments are
+then validated (monotonic times, duration caps, interpolation for low-confidence words), split into
+sentences with NLTK, deduplicated and clamped so adjacent segments do not overlap. Benchmark numbers
+and the comparison with forced alignment are in
+[Pipeline optimization](./pipeline-optimization.md).
 
-**Why cross-attention DTW is better for this use case:**
+## Audio preprocessing
 
-| Factor | Cross-Attention DTW | WAV2VEC2 Alignment |
-|--------|--------------------|--------------------|
-| Language coverage | All 100+ Whisper languages | ~42 languages only |
-| Extra model required | No (uses Whisper's own attention) | Yes (~300MB per language) |
-| Processing time (3hr file) | Included in transcription | +389 seconds (55% of total) |
-| Speaker assignment accuracy | 95.2% | ~96% |
+Audio is converted to 16 kHz, mono, 16-bit PCM WAV with FFmpeg before transcription. Multi-channel
+audio is mixed down to mono, and a chosen audio track is used when the file has several. No noise
+reduction or volume normalization is applied; the audio is transcribed as recorded.
 
-The key insight is that speaker diarization segments are typically 2-30 seconds long. A word timestamp that is off by 200ms still falls within the correct multi-second diarization segment in >95% of cases. The WhisperX paper (arXiv:2303.00747) measured 78.9% vs 84.1% precision at a **200ms tolerance** -- a gap that matters for subtitle authoring but not for speaker assignment.
+## Other local models
 
-**Timestamp drift mitigation**: The WhisperX paper identified cumulative timestamp drift as a critical problem with vanilla Whisper's sequential 30-second window processing. OpenTranscribe eliminates this entirely by using Silero VAD to pre-segment audio into independent chunks processed in parallel via `BatchedInferencePipeline`. Each segment starts fresh with no dependency on previous segments, converting cumulative O(n) drift into independent O(1) per-segment noise.
-
-**Post-processing pipeline**: Without WAV2VEC2 alignment, raw Whisper segments need additional cleanup. OpenTranscribe applies four post-processing stages: (1) word timestamp validation (monotonicity enforcement, duration caps, low-confidence interpolation for words with probability &lt; 0.3), (2) NLTK sentence splitting to break coarse VAD chunks into sentence-level segments, (3) vectorized segment deduplication (&lt;0.2s for 3000+ segments), and (4) timestamp clamping to eliminate 50-220ms overlaps between adjacent segments.
-
-**Benchmark results** (3.3-hour test file on RTX A6000): The native pipeline completes in 332 seconds vs 706 seconds with WAV2VEC2 alignment -- a 2.1x speedup with only ~1% reduction in speaker assignment accuracy.
-
-## Audio Processing
-
-### Waveform Visualization
-
-- Visual representation of audio
-- Click-to-seek functionality
-- Speaker segment highlighting
-- Real-time progress indicator
-
-### Audio Enhancement
-
-- Conversion to 16 kHz, mono, 16-bit PCM WAV before transcription (FFmpeg)
-- Multi-channel audio is mixed down to mono; a chosen audio track is used when the file has several
-- No noise reduction or volume normalization is applied; the audio is transcribed as recorded
-
-## Available Models (Advanced)
-
-While `large-v3-turbo` is recommended for most users, other models are available for specific needs:
-
-| Model | VRAM | Speed | Accuracy | Use Case |
-|-------|------|-------|----------|----------|
-| tiny | 1GB | Fastest | Good | Quick drafts, testing |
-| base | 1GB | Very fast | Better | Testing |
-| small | 2GB | Fast | Great | CPU systems / hybrid mode |
-| medium | 5GB | Moderate | Excellent | Balanced performance |
-| large-v2 | 6GB | Slower | Excellent | Legacy (slower than turbo) |
-| **large-v3-turbo** | 6GB | **Much faster** | **Excellent** | **Production (default)** |
-| large-v3 | 6GB | Standard | **Best** | Translation, maximum accuracy |
-| CrisperWhisper | 3GB | Standard | Excellent (verbatim) | English-only; precise, verbatim word-level timestamps |
+Thirteen local Whisper models are offered; the full list with download state is in
+[Local transcription models](./local-transcription-models.md). Beyond `large-v3-turbo` (default) and
+`large-v3` (translation, maximum accuracy), the ones people choose between are `small` and `medium`
+for CPU or low-VRAM systems and **CrisperWhisper**.
 
 CrisperWhisper (`nyrahealth/faster_CrisperWhisper`) is a local model tuned for verbatim
 transcription — it preserves disfluencies and word-level timing precision rather than
 smoothing them out, which is useful for captioning or other work that needs tight word timing. It is
 English-only and does not support translation. Select it via Settings → Transcription →
 Provider & Model (super admin) or `WHISPER_MODEL=nyrahealth/faster_CrisperWhisper`.
-
-**Default Recommendation**: Use `large-v3-turbo` for production (much faster with excellent accuracy)
-
-**Alternative**: Use `large-v3` if you need translation to English or maximum accuracy
 
 :::info[Hybrid Mode (Low-VRAM NVIDIA GPU)]
 When the GPU cannot fit the transcription model, OpenTranscribe automatically switches to **hybrid mode**: the `small` model runs on CPU (int8) while speaker detection stays on the GPU. You still get speaker-separated transcripts — just at CPU transcription speeds (slower than GPU transcription; not benchmarked).
@@ -177,87 +135,11 @@ This is a Linux/WSL2-with-NVIDIA-GPU feature. **macOS is not a hybrid-mode platf
 Override with `WHISPER_HYBRID_MODE=true/false/auto` and `WHISPER_HYBRID_CPU_MODEL=small|medium|base`.
 :::
 
-## Technical Details
+## Cloud providers, formats and limits
 
-### 3-Stage Processing Pipeline (New in v0.4.0)
+The processing stages (preprocess on CPU, transcribe and detect speakers on GPU, postprocess on CPU) are described in [Architecture](../developer-guide/architecture.md).
 
-OpenTranscribe uses a 3-stage Celery chain architecture that separates CPU-bound and GPU-bound work for maximum hardware utilization:
-
-```mermaid
-flowchart LR
-    Upload([File Upload]) --> S1
-
-    subgraph S1["Stage 1: Preprocess (CPU Queue)"]
-        direction TB
-        S1a[Download from MinIO] --> S1b[Extract audio via FFmpeg]
-        S1b --> S1c[Normalize to WAV]
-        S1c --> S1d[Upload to temp storage]
-    end
-
-    S1 -->|Celery chain| S2
-
-    subgraph S2["Stage 2: Transcribe + Diarize (GPU Queue)"]
-        direction TB
-        S2a[Silero VAD] --> S2b[WhisperX batch transcription]
-        S2b --> S2c[Speaker detection on this server]
-        S2c --> S2d[Segment dedup & speaker assignment]
-        S2d --> S2e[Save segments to DB]
-    end
-
-    S2 -->|Celery chain| S3
-
-    subgraph S3["Stage 3: Postprocess (CPU Queue)"]
-        direction TB
-        S3a[Speaker embedding processing] --> S3b[OpenSearch indexing]
-        S3b --> S3c[Dispatch downstream tasks]
-        S3c --> S3d[Temp file cleanup]
-        S3d --> S3e[WebSocket notification]
-    end
-
-    S3 --> Done([Complete])
-```
-
-**Stage 1 — Preprocess (CPU queue)**:
-1. Download media from storage
-2. Extract audio from video (FFmpeg with presigned URL streaming)
-3. Normalize and convert to WAV
-4. Upload preprocessed audio to temp storage for GPU worker
-
-**Stage 2 — Transcribe + Diarize (GPU queue)**:
-1. Voice Activity Detection (Silero VAD)
-2. Batched transcription with native word-level timestamps (cross-attention DTW)
-3. Speaker detection on this server, when your speaker-detection choice puts it here: the diar-native engine by default, or in-process PyAnnote if an admin selects it (and as an automatic fallback when the diar-native sidecar is unavailable). With a cloud transcription model, or with pyannote.ai chosen for speakers, speakers are not detected in this stage (see [Cloud ASR Providers](#cloud-asr-providers-new-in-v040)).
-4. Segment deduplication and speaker assignment
-5. Save segments to database
-
-**Stage 3 — Postprocess (CPU queue)**:
-1. Speaker embedding processing and cross-video matching
-2. OpenSearch indexing (full-text + chunk-level)
-3. Downstream task dispatch (summarization, speaker attributes, clustering)
-4. Temp file cleanup
-
-**Batch Processing Benefits**:
-While the GPU processes file N, the CPU queue preprocesses file N+1 in parallel, ensuring the GPU always has work ready with zero idle time.
-
-```
-File 1:  [CPU preprocess] → [GPU transcribe+diarize] → [CPU postprocess]
-File 2:       [CPU preprocess] → [GPU transcribe+diarize] → ...
-File 3:            [CPU preprocess] → ...
-```
-
-#### Why a 3-Stage Chain?
-
-The 3-stage architecture was designed to solve several concrete problems with the previous monolithic task approach:
-
-1. **CPU/GPU separation for throughput**: Audio extraction (FFmpeg) and search indexing are CPU-bound work that previously blocked the GPU worker. By moving these to separate Celery queues, the GPU processes transcription continuously without idle gaps. For batch imports of hundreds of files, this overlap eliminates the ~15-30 seconds of CPU work per file that previously left the GPU idle.
-
-2. **Fault isolation**: Each stage can fail independently without losing completed work. If OpenSearch indexing fails in Stage 3, the transcript and diarization from Stage 2 are already saved to the database. Only the failed stage needs to be retried.
-
-3. **Selective reprocessing** ([#143](https://github.com/attevon-llc/OpenTranscribe/issues/143)): The stage separation enables re-running individual pipeline stages without repeating the full pipeline. Users can re-index search without re-transcribing, or regenerate an AI summary without touching the transcript. This avoids wasting GPU time re-transcribing a 2-hour file just to update its summary.
-
-4. **Retry granularity**: Celery retries apply per-stage. A transient GPU OOM error during transcription retries only Stage 2, not the entire pipeline. Postprocess tasks (search indexing, embedding extraction) have their own retry policies tuned for their failure modes.
-
-### Cloud ASR Providers (New in v0.4.0)
+### Cloud ASR Providers
 
 ```mermaid
 flowchart TD
@@ -281,7 +163,7 @@ flowchart TD
     Segments --> Postprocess[Postprocess Stage\nSearch indexing, analytics]
 ```
 
-In addition to local Whisper models, OpenTranscribe supports cloud ASR providers, which need no GPU and are what the lite (cloud-only) deployment uses ([#150](https://github.com/attevon-llc/OpenTranscribe/issues/150)):
+In addition to local Whisper models, OpenTranscribe supports cloud ASR providers, which need no GPU and are what the lite (cloud-only) deployment uses:
 
 | Provider | Status |
 |----------|--------|
@@ -355,31 +237,9 @@ Which formats play in the browser, which are converted for playback and which ge
 - No duration limits
 - Handles multi-hour recordings
 
-## Quality Optimization
-
-### Best Practices
-
-**For Best Results**:
-- Use lossless formats (WAV, FLAC) when possible
-- Ensure clear audio (minimal background noise)
-- Use external microphones for better quality
-- Avoid excessive compression
-
-**GPU Optimization**:
-- Use `float16` compute type
-- Increase batch size (if VRAM available)
-- Enable GPU acceleration
-- Use large-v3-turbo model (default, much faster)
-
-**CPU Optimization**:
-- Use smaller model (small or medium)
-- Use `int8` compute type
-- Reduce batch size
-- Consider cloud GPU for large jobs
-
 ## Advanced Features
 
-### Auto-Cleanup Garbage Segments (New in v0.2.0)
+### Auto-Cleanup Garbage Segments
 
 Automatically detects and removes erroneous transcription artifacts:
 
@@ -391,9 +251,9 @@ Automatically detects and removes erroneous transcription artifacts:
 
 **Configuration** (Settings → Transcription → Accuracy & Cleanup):
 - **Enable/Disable**: Toggle garbage cleanup on/off
-- **Threshold**: Set maximum word length for detection
+- **Threshold**: Maximum word length for detection (default 50)
 
-**Default**: Enabled with sensible thresholds
+**Default**: Enabled
 
 :::tip
 Enable this feature for cleaner transcripts, especially with noisy audio or music in the background.
@@ -421,58 +281,11 @@ Improve transcription accuracy for domain-specific terminology by adding custom 
 
 **Per-user scope**: Each user manages their own vocabulary. Terms are applied automatically during transcription when the corresponding domain is active
 
-### Punctuation & Formatting
+## Export and API
 
-- Punctuation and capitalization come from the Whisper model itself (cloud providers return their own)
-- Long VAD chunks are split into sentence-level segments with NLTK; there is no paragraph or quote detection
-
-### Confidence Scoring
-
-Every word includes confidence score:
-- High confidence: greater than 0.9
-- Medium confidence: 0.7-0.9
-- Low confidence: less than 0.7
-
-Use for quality control and review.
-
-## Integration
-
-### Export Formats
-
-- **Plain Text** (.txt): Simple transcript, with optional timestamps, speaker names and comments
-- **JSON** and **CSV**: Full data, or segments for a spreadsheet
-- **SRT** and **VTT**: Subtitles with timestamps
-- **Markdown** (.md): Front matter plus speaker turns, for note-taking tools
-- **Word** (.docx) and **PDF** (.pdf): Printable transcripts with numbered lines
-
-See [Uploading Files: Export Options](../user-guide/uploading-files.md#export-options) and [Document export](./document-export.md).
-
-### API Access
-
-Programmatic access via REST API:
-- Upload files
-- Check transcription status
-- Retrieve results
-- Manage transcriptions
-
-## Comparison
-
-### vs. Cloud Services
-
-| Feature | OpenTranscribe | Cloud Services |
-|---------|----------------|----------------|
-| **Privacy** | 100% local with local Whisper and on-server speaker detection; audio goes to a provider only if you choose a cloud provider | Data sent to cloud |
-| **Cost** | Free (after hardware) for local processing | Per-minute fees |
-| **Speed** | 40x+ realtime (GPU) | Varies |
-| **Internet** | Not required for local processing | Required |
-| **Customization** | Full control | Limited |
-
-### vs. Manual Transcription
-
-- **40x+ faster** than human transcription (up to 54x at peak concurrency)
-- **Consistent quality** (no fatigue)
-- **Word-perfect timing** (impossible manually)
-- **Lower cost** (no per-hour fees)
+Exports are covered in [Document export](./document-export.md) and
+[Uploading Files: Export Options](../user-guide/uploading-files.md#export-options). Everything in the
+interface is also available through the REST API.
 
 ## Next Steps
 

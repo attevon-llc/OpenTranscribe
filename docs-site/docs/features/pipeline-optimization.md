@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 title: Pipeline Optimization
 description: Deep technical details on transcription and diarization performance engineering
 ---
@@ -67,19 +66,11 @@ On the local GPU path, the pipeline loads models sequentially to minimize peak V
 1. Load transcription model (~3-4 GB)
 2. Run transcription
 3. **Release transcription model VRAM**
-4. Load diarization model (~5-9 GB depending on audio length)
+4. Load diarization model
 5. Run diarization
 6. Release diarization model
 
-This keeps peak VRAM under ~9 GB, enabling the pipeline to run on 8-12 GB GPUs. The `ModelManager` singleton caches loaded models between Celery tasks (since the GPU worker has `concurrency=1`), saving ~15 seconds of model loading overhead per file.
-
-### Scaling Projections
-
-| Configuration | Per File (3.3h) | 2,500 Files | With 4x GPU Workers |
-|---------------|----------------|-------------|---------------------|
-| Old baseline (WhisperX + alignment) | 706s | 490 hours | 123 hours |
-| **Native pipeline** | **332s** | **231 hours** | **58 hours** |
-| + warm model caching | ~320s | 222 hours | 56 hours |
+Loading one model at a time keeps the transcription and diarization working sets from peaking together; the measured diarization peaks are in the patch table below, and the GPU admission budget (`backend/app/transcription/vram_budget.py`) decides how many GPU stages may run at once. The `ModelManager` singleton caches loaded models between Celery tasks (since the GPU worker has `concurrency=1`), saving ~15 seconds of model loading overhead per file.
 
 ## 273x Faster Speaker Assignment (Upstream WhisperX PR)
 
@@ -118,7 +109,7 @@ The transcription pipeline produces both coarse VAD-chunked segments and fine-gr
 
 ## GPU Optimization Patches for PyAnnote
 
-OpenTranscribe is actively contributing performance patches upstream to PyAnnote. These patches target the diarization pipeline's GPU utilization, which accounts for 50-60% of total processing time.
+These patches apply to the **in-process PyAnnote engine** only (the fallback; the default diar-native sidecar is a separate implementation). They target GPU utilization in diarization, which accounts for 50-60% of total processing time in the benchmark above.
 
 ### The Problem
 
@@ -130,20 +121,20 @@ PyAnnote's speaker diarization has three GPU-intensive sub-stages:
 
 The embedding extraction stage dominates because it runs one GPU forward pass per chunk-speaker pair. For a 4.7-hour file with 8 speakers, that means approximately **850,000 individual CUDA kernel launches** with the default `embedding_batch_size=1`.
 
-### Patch 1: Increase `embedding_batch_size` (Testing)
+### Patch 1: Increase `embedding_batch_size` (applied, pinned at 16)
 
-PyAnnote defaults `embedding_batch_size=1`, meaning each chunk-speaker pair gets its own GPU forward pass. Batching reduces per-call overhead by 32x:
+PyAnnote defaults `embedding_batch_size=1`, meaning each chunk-speaker pair gets its own GPU forward pass. The measurement below compares the default with a batch of 32; OpenTranscribe pins 16 (`DIARIZATION_EMBEDDING_BATCH_SIZE` overrides it).
 
 | `embedding_batch_size` | Kernel Launches (4.7h/8 speakers) | Reduction |
 |------------------------|-----------------------------------|-----------|
 | 1 (default) | ~850,000 | Baseline |
-| 32 (proposed) | ~26,500 | 32x fewer |
+| 32 | ~26,500 | 32x fewer |
 
 **Impact**: Processing speed is unchanged (within run-to-run variation), but VRAM behavior becomes **predictable and consistent** -- critical for concurrent task scheduling.
 
-### Patch 2: `torch.cuda.empty_cache()` Between Sub-stages (Testing)
+### Patch 2: `torch.cuda.empty_cache()` Between Sub-stages (measured upstream patch; not in OpenTranscribe)
 
-Between segmentation and embedding extraction, PyTorch's caching allocator holds freed GPU memory. Inserting `torch.cuda.empty_cache()` calls between sub-stages releases this memory back to CUDA:
+Between segmentation and embedding extraction, PyTorch's caching allocator holds freed GPU memory. The tested patch inserted `torch.cuda.empty_cache()` calls between sub-stages. OpenTranscribe itself calls `empty_cache()` once after the diarization run, before it releases its GPU reservation.
 
 ```python
 segmentations = self.get_segmentations(file, hook=hook)  # GPU stage 1
@@ -157,7 +148,7 @@ hard_clusters, _, centroids = self.clustering(...)        # CPU stage 3
 
 ### Patch Results: VRAM Predictability
 
-Combined testing of Patches 1 and 2 on an RTX A6000 across 5 test files (0.5h to 4.7h):
+Combined testing of Patches 1 and 2 on an RTX A6000 (the VRAM figures are device peaks and include the PyTorch caching allocator, so they are far above the model working sets) across 5 test files (0.5h to 4.7h):
 
 **VRAM (Device Peak)**:
 
@@ -175,44 +166,8 @@ Combined testing of Patches 1 and 2 on an RTX A6000 across 5 test files (0.5h to
 
 **Result Accuracy**: Speaker counts identical in all cases. Small segment count differences (2 of 5 files) are due to PyAnnote's inherent non-determinism in VBx clustering, not the patches.
 
-### Patch 3: Pinned Memory for CPU-to-GPU Transfers (Documented)
-
-PyAnnote sends data to GPU via pageable memory (`chunks.to(self.device)`). Using `pin_memory()` enables DMA (Direct Memory Access) for 2-3x faster CPU-to-GPU transfer per batch. This follows the same pattern used by CTranslate2 (faster-whisper's backend).
-
-### Patch 4: DataLoader-Based Prefetching (Documented)
-
-Replace the serial embedding extraction loop with `torch.utils.data.DataLoader` using `num_workers=2`, `pin_memory=True`, and `prefetch_factor=2`. This overlaps CPU data preparation with GPU inference -- estimated 10-30% faster embedding extraction.
-
-### Upstream PR Strategy
-
-All patches target `pyannote/pyannote-audio` (MIT license). Each PR includes:
-- Benchmark data (before/after timing and VRAM on reference files)
-- Result equivalence proof (segment counts and speaker assignments unchanged)
-- Hardware tested (GPU model, VRAM, driver version)
-- Minimal diff with clear documentation
-
-```mermaid
-flowchart LR
-    subgraph Completed["Completed"]
-        P5["Patch 5\nsegmentation_batch_size\nauto-tuning"]
-    end
-
-    subgraph Testing["Testing"]
-        P1["Patch 1\nembedding_batch_size\n1 → 32"]
-        P2["Patch 2\nempty_cache between\nsub-stages"]
-    end
-
-    subgraph Documented["Planned"]
-        P3["Patch 3\nPinned memory\nDMA transfers"]
-        P4["Patch 4\nDataLoader\nprefetching"]
-        P6["Patch 6\nCUDA stream\noverlap"]
-    end
-
-    P1 --> P3
-    P2 --> P3
-    P3 --> P4
-    P4 --> P6
-```
+The batch-size settings are in `backend/app/transcription/diarizer.py` (`_configure_embedding_batch_size`, `_configure_segmentation_batch_size`).
+Further ideas such as pinned-memory transfers and DataLoader prefetching are not implemented.
 
 ## Warm Model Caching
 

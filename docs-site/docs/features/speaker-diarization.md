@@ -70,30 +70,9 @@ When the detector ignores the hints, the pipeline summary says so.
 
 The processing pipeline summary in Settings is a read-only view of how your next file will be processed: the transcription step, speaker detection, voiceprints and AI features, where each one runs, and any problem with the combination you chose. It reads `GET /api/user-settings/pipeline`, which API clients can call directly. Saving a speaker-detection choice that cannot run is refused, and a file whose plan cannot run fails before any work starts, with the same message.
 
-## This Server's Engine (PyAnnote v4 pipeline)
+## This server's engine
 
 This section describes the engine that runs when speakers are detected **on this server**. Both local engines (diar-native and in-process PyAnnote) run the same `pyannote/speaker-diarization-community-1` pipeline.
-
-**State-of-the-art speaker diarization** (upgraded to PyAnnote v4):
-
-### Core Features
-- Neural network-based speaker detection
-- Voice activity detection (VAD)
-- Speaker embedding extraction
-- Overlap detection with visual highlighting
-- Clustering for speaker assignment
-
-### Recent Improvements (v4 Migration)
-
-**New Capabilities**:
-- **Speaker Overlap Detection**: Automatically identifies and highlights segments where multiple speakers talk simultaneously with primary/secondary speaker classification and confidence scores
-- **Warm Model Caching**: Models are cached on startup, reducing initialization time by 40-60 seconds on subsequent restarts
-- **Fast Speaker Assignment**: matching speaker turns to words is 273x faster than the WhisperX original (see [Pipeline Optimization](./pipeline-optimization.md)); it is not part of clustering
-
-**Technical Updates**:
-- **Embedding Dimension**: Voiceprints moved from the older 512-dimensional pyannote embeddings (`speakers_v3`) to 256-dimensional WeSpeaker embeddings (`speakers_v4`)
-- **Better Noise Handling**: Improved performance with background noise and overlapping speech
-- **Optimized Processing**: Faster GPU utilization with reduced memory overhead
 
 ## How It Works
 
@@ -123,7 +102,7 @@ flowchart LR
 ### Speaker Fingerprinting
 
 Each speaker gets a unique voice embedding:
-- 256-dimensional vector (PyAnnote v4)
+- 256-dimensional vector
 - Always computed on this server, whichever detector found the speakers
 - Captures voice characteristics with high precision
 - Used for cross-video matching
@@ -133,10 +112,8 @@ Each speaker gets a unique voice embedding:
 
 ### Automatic Detection
 
-- Detects 1-50+ speakers automatically
-- No manual configuration required
-- Adaptive to conversation dynamics
-- Handles speaker interruptions
+- Speakers are counted automatically by default; you can set a range (see [Detection Range](#detection-range))
+- Your range accepts 1 to 50 speakers; the system default is 1 to 20
 
 ### Speaker Profiles
 
@@ -209,7 +186,6 @@ AI Suggestion: "John Smith (CEO)" - 85% confidence
 1. AI suggests speaker name
 2. Review suggestion + confidence
 3. Accept or manually correct
-4. System learns from corrections
 
 ## Configuration
 
@@ -218,7 +194,7 @@ AI Suggestion: "John Smith (CEO)" - 85% confidence
 Speaker count expectations are set at three levels:
 
 - **System default range**: `MIN_SPEAKERS` / `MAX_SPEAKERS` in `.env` (defaults 1 and 20).
-- **Your own range**: **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50).
+- **Your own range**: **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50; the system default range is 1 to 20).
 - **Per file**: the upload wizard's **Speakers** step, or the reprocess dialog.
 
 ```bash
@@ -233,30 +209,6 @@ MAX_SPEAKERS=20  # Maximum speakers
 - Conference panel: MIN=5, MAX=15
 
 **Note**: the range is a hint, and not every detector uses it. The default diar-native engine counts speakers automatically and ignores it; see [Speaker-count hints](#speaker-count-hints).
-
-### Quality Settings
-
-**For best results**:
-- Clear audio (minimal background noise)
-- Distinct speakers (different voices)
-- Good microphone quality
-- Minimal speaker overlap
-
-## Speaker Display
-
-### Visual Representation
-
-- **Color coding**: Each speaker gets unique color
-- **Speaker labels**: Names shown in transcript
-- **Timeline view**: Speaker segments visualized
-- **Speaker list**: All speakers with talk time
-
-### Filtering & Search
-
-- Filter transcript by speaker
-- Search within speaker's words
-- Export single speaker's content
-- Compare speaker contributions
 
 ## Advanced Features
 
@@ -281,7 +233,7 @@ Identifies when multiple speakers talk simultaneously:
 - **Quality Control**: Identify audio issues or multiple speakers in a single recording
 - **Meeting Insights**: Analyze discussion intensity and participation intensity
 
-### Speaker Attribute Detection (New in v0.4.0)
+### Speaker Attribute Detection
 
 OpenTranscribe can automatically detect speaker attributes to improve identification and cluster quality:
 
@@ -301,7 +253,7 @@ OpenTranscribe can automatically detect speaker attributes to improve identifica
 
 The same tab has a separate switch, **Suggest speaker names automatically with AI**. When it is on (the default) and an AI provider is configured, the transcript text is sent to that provider after transcription to suggest speaker names; suggestions are never applied automatically. It works independently of attribute detection, and it does not affect the manual suggest button.
 
-### Speaker Pre-Clustering (New in v0.4.0)
+### Speaker Pre-Clustering
 
 GPU-accelerated speaker clustering runs automatically after transcription:
 
@@ -310,7 +262,7 @@ GPU-accelerated speaker clustering runs automatically after transcription:
 - Supports batch re-clustering for global speaker management
 - Cluster assignments update automatically as new files are processed
 
-### Alias-Based Speaker Indices (New in v0.4.0)
+### Alias-Based Speaker Indices
 
 ```mermaid
 flowchart TD
@@ -334,7 +286,7 @@ Speaker embeddings are stored in versioned OpenSearch indices with an alias syst
 - **speakers** alias: Points to the active versioned index
 - Atomic alias swap enables seamless migration between embedding versions
 
-### Speaker Embedding Consistency Self-Healing (New in v0.4.0)
+### Speaker Embedding Consistency Self-Healing
 
 Automatic detection and repair of inconsistent speaker embeddings:
 
@@ -350,7 +302,7 @@ Choose **Off (one speaker for the whole recording)** under **Settings → Speake
 
 The upload API also accepts a per-file `disable_diarization` flag; the upload dialog does not offer a per-file switch. There is no server-wide variable for this (the old `ENABLE_DIARIZATION` is gone): the choice in Settings decides.
 
-### pyannote.ai Cloud Diarization (New in v0.4.0)
+### pyannote.ai Cloud Diarization
 
 OpenTranscribe's independent diarization provider architecture allows routing diarization to an external cloud service rather than running locally:
 
@@ -476,7 +428,7 @@ Track identification confidence:
 - **Auto-Matched**: Voice fingerprint match (75% or more)
 - **Unverified**: Default detection
 
-### Merge & Split (Enhanced in v0.2.0)
+### Merge & Split
 
 **Merge speakers** (New UI):
 - Visual speaker merge interface with segment preview
@@ -490,7 +442,7 @@ Track identification confidence:
 - Re-assign segments
 - Create new profiles
 
-### Per-File Speaker Settings (New in v0.2.0)
+### Per-File Speaker Settings
 
 Configure speaker detection for each upload or reprocess:
 
@@ -505,160 +457,22 @@ Whether the range is used depends on the detector; see [Speaker-count hints](#sp
 
 ## Performance
 
-### Accuracy
+### Processing time
 
-- Speaker detection: ~95% on clear audio
-- Voice matching: ~90% across videos
-- Overlap detection: ~85% accuracy
-- Overlap confidence scoring: Reliable 0-100 scale
-
-### Processing Time (PyAnnote v4)
-
-**Startup Impact**:
-- Cold start (first transcription): Normal baseline + model loading
-- Warm cache (subsequent transcriptions): **40-60 seconds faster** due to pre-loaded models
-- **Fast speaker assignment**: matching speaker turns to words is 273x faster than the WhisperX original (see [Pipeline Optimization](./pipeline-optimization.md))
-
-**Per-File Processing** (this server's engine):
-- Base diarization: ~20-30 seconds for 1-hour audio
-- No separate alignment pass: word timestamps come from transcription itself
-- With the built-in GPU model, diarization runs in the same task right after transcription (the transcription model's GPU memory is released first)
-- Diarization adds ~30% overhead to total transcription time
-
-**Example Timelines** (with warm cache):
-- 30 minutes audio: ~20 seconds diarization
-- 1 hour audio: ~30 seconds diarization
-- 2 hours audio: ~45 seconds diarization
+Matching speaker turns to words is fast; see [Pipeline Optimization](./pipeline-optimization.md) for
+the measured timings and the benchmark conditions. With the built-in GPU model, diarization runs in
+the same task right after transcription, and the transcription model's GPU memory is released first.
 
 ### Resource Usage
 
 - **VRAM**: Additional 2GB for diarization (256-dimensional embeddings)
-- **Total**: 8GB VRAM recommended
 - **CPU mode**: Slower but functional
-- **Model Cache**: ~2.6GB total (huggingface + torch models)
 
-## Use Cases
+## Technical background
 
-### Business Meetings
-
-- Identify all participants
-- Track who spoke when
-- Generate speaker-attributed notes
-- Analyze participation balance
-
-### Interviews
-
-- Separate interviewer and subject
-- Quote attribution
-- Response time analysis
-- Follow-up question tracking
-
-### Podcasts
-
-- Multi-host identification
-- Guest speaker tracking
-- Episode analytics
-- Automated show notes
-
-### Legal/Medical
-
-- Court proceedings transcription
-- Medical consultation records
-- Deposition transcripts
-- Accurate speaker attribution
-
-## Performance Optimization
-
-OpenTranscribe v4 includes several optimizations to speed up speaker diarization processing:
-
-### Warm Model Caching
-
-**What it does**: AI models are loaded into memory on server startup and kept warm between transcriptions.
-
-**Benefits**:
-- **40-60 seconds faster** on first transcription after startup
-- Subsequent transcriptions use pre-loaded models
-- No repeated model initialization overhead
-- Configurable cache location via `MODEL_CACHE_DIR` environment variable
-
-**How it works**:
-```bash
-# Models cached in these locations
-${MODEL_CACHE_DIR}/huggingface/        # PyAnnote transformer model (~500MB)
-${MODEL_CACHE_DIR}/torch/pyannote/      # PyAnnote voice embeddings
-```
-
-### Fast Speaker Assignment
-
-**What it does**: merging the detector's speaker turns onto the transcript's words (`backend/app/transcription/speaker_assigner.py`) is done with NumPy overlap matrices instead of the original per-word scan.
-
-**Performance**:
-- **273x faster** than the WhisperX original (10.2 s to 0.037 s for 1,349 words, measured at the time)
-- It is the assignment of turns to words that got faster; clustering is a separate step and is not what this figure measures
-
-### Native Word-Level Timestamps
-
-Word-level timestamps are generated natively during transcription via faster-whisper's cross-attention DTW mechanism. No separate alignment model runs: the WAV2VEC2 forced-alignment step the old WhisperX pipeline used is gone, and word timing works for all 100+ languages without any additional processing overhead. Post-processing validates and corrects timestamps for monotonicity and drift.
-
-## Technical Deep Dive
-
-### Why Agglomerative Hierarchical Clustering (AHC)?
-
-PyAnnote's diarization pipeline uses sklearn's `AgglomerativeClustering` for grouping speaker embeddings. This was chosen over several alternatives after evaluating tradeoffs across accuracy, scalability, and operational characteristics ([#144](https://github.com/attevon-llc/OpenTranscribe/issues/144)):
-
-| Algorithm | K Required? | Handles Outliers? | Incremental? | Complexity | Verdict |
-|-----------|------------|-------------------|-------------|------------|---------|
-| **AHC (chosen)** | No (threshold-based) | No | No | O(n^2 log n) | Best for per-file diarization with unknown speaker count |
-| K-Means | Yes | No | Limited | O(nKI) | Requires knowing speaker count in advance -- unusable for diarization |
-| Spectral | Yes (or auto-tune) | No | No | O(n^3) | Cubic complexity prohibitive for long files; used internally by PyAnnote for refinement |
-| DBSCAN | No (needs epsilon) | Yes | No | O(n log n) | Good for cross-file batch clustering but epsilon tuning is fragile for variable-quality audio |
-| HDBSCAN | No | Yes (noise points) | No | O(n log n) | Best for periodic batch re-clustering across files; overkill for single-file diarization |
-
-AHC with a cosine similarity distance threshold is the standard approach in speaker diarization research because it does not require pre-specifying the number of speakers (K). Instead, it merges clusters until the inter-cluster distance exceeds a tuned threshold. This matches the real-world scenario where the number of speakers in a recording is unknown. NVIDIA NeMo's speaker verification pipeline uses a similar cosine similarity threshold of 0.7 as a reference point.
-
-For cross-file speaker management at scale, OpenTranscribe uses a hybrid approach: real-time kNN assignment via OpenSearch HNSW (O(log n) per speaker) for immediate cluster routing, with periodic HDBSCAN batch re-clustering to discover groups missed by incremental assignment.
-
-### Cosine Similarity Thresholds
-
-Speaker matching thresholds were calibrated against industry benchmarks from Pindrop (5B+ calls processed), NVIDIA NeMo, and internal testing:
-
-| Threshold | Action | Rationale |
-|-----------|--------|-----------|
-| >= 0.75 | Auto-accept: the matching profile's name is applied | Matches OpenTranscribe's `SPEAKER_CONFIDENCE_HIGH`; conservative to prevent false merges |
-| 0.65 - 0.75 | Cluster formation | Follows WeSpeaker's UMAP + HDBSCAN recipe threshold; groups likely-same speakers |
-| 0.50 - 0.65 | Weak suggestion | Presented as option but not auto-applied |
-| < 0.50 | Different speakers | Industry standard cutoff |
-
-The conservative auto-accept threshold (0.75) was chosen specifically to prevent false positive merges, which are harder to recover from than missed matches. Profile coherence monitoring flags profiles where constituent embeddings have minimum pairwise similarity below 0.60, indicating a potential false merge.
-
-### Why 256-Dimensional WeSpeaker Embeddings
-
-PyAnnote v4 switched from the 512-dimensional pyannote/embedding model (v3) to 256-dimensional WeSpeaker ResNet34-LM embeddings. This was not simply a version bump -- it reflects a deliberate accuracy-performance tradeoff:
-
-- **Accuracy**: WeSpeaker ResNet34-LM achieves state-of-the-art results on VoxCeleb benchmarks. The 256-dim space is half the size of the legacy 512-dim one while keeping state-of-the-art accuracy.
-- **Speed**: smaller vectors make every comparison cheaper. (The separate 273x figure elsewhere on this page is about merging speaker turns onto words, not about embeddings.)
-- **Storage**: 256-dim vectors are 50% smaller than the 512-dim embeddings used by the legacy pyannote/embedding model. At scale (30,000 speakers), the full OpenSearch index remains under 32MB.
-- **L2-normalization**: All embeddings are L2-normalized before storage, which means cosine similarity reduces to a simple dot product -- enabling efficient HNSW search in OpenSearch.
-
-The 512-dim pyannote/embedding model is retained in the `speakers_v3` index for backward compatibility and can be used as a fallback. The alias-based index architecture allows atomic switching between v3 and v4 without downtime (see [Embedding Migration](../configuration/embedding-migration.md)).
-
-### Gender Classification Model Selection
-
-Speaker attribute detection uses the `prithivMLmods/Wav2Vec2-Gender-Age-Classification` model ([#141](https://github.com/attevon-llc/OpenTranscribe/issues/141)). It classifies voice attributes only; it plays no part in word timing or alignment. This model was selected based on three criteria:
-
-1. **Apache 2.0 licensing**: Unlike many voice classification models that use restrictive research-only licenses, this model's Apache 2.0 license permits commercial and production use without legal risk. This was a hard requirement for OpenTranscribe's open-source distribution.
-2. **Language independence**: The model analyzes acoustic features (pitch, formant frequencies, timbre) rather than linguistic content, so it works across all 100+ supported transcription languages without retraining.
-3. **Lightweight inference**: Runs on CPU (~1-3 seconds per speaker) as a separate Celery task on the `cpu` queue, so it never blocks GPU resources needed for transcription and diarization.
-
-### Gender-Informed Cluster Validation
-
-Predicted gender is used as a validation signal for speaker clusters, not as a primary clustering feature. When a speaker cluster contains members with conflicting gender predictions, the system applies a cross-gender penalty:
-
-- **Same predicted gender**: Standard cosine similarity threshold (0.65) for cluster membership.
-- **Cross-gender assignment**: Requires a higher similarity threshold to join the cluster, reducing false merges between speakers of different genders who happen to have similar acoustic profiles.
-- **Minority-gender members**: If a cluster has a dominant gender prediction (e.g., 8 male, 1 female), the minority member is flagged for manual review as a potential mis-assignment.
-
-This approach improves cluster purity without over-relying on gender prediction accuracy, which can be unreliable for children, whispered speech, or heavily processed audio.
+The clustering algorithm choice, cosine thresholds, embedding dimension and gender-model selection are
+in [Diarization internals](../developer-guide/diarization-internals.md). The measured speedups for
+matching speaker turns to words are in [Pipeline Optimization](./pipeline-optimization.md).
 
 ## Troubleshooting
 

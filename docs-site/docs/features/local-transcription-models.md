@@ -10,6 +10,8 @@ A super admin can download and switch the local Whisper model from **Settings â†
 
 Thirteen faster-whisper (CTranslate2) models are offered, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds. Each row shows the download size, an estimated GPU memory need, whether the model is multilingual or English-only, whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
+The default model is `large-v3-turbo`.
+
 Only models on this list can be downloaded or selected. Typing a Hugging Face repository name is refused. A deployment that already runs another model keeps running it, but the switch buttons only accept listed models.
 
 ## Download a model

@@ -123,7 +123,7 @@ Precedence when they meet: **a hold wins over the trash purge, which wins over r
   [Erase my account](./erase-my-account.md) and [GDPR erasure](../operations/gdpr-erasure.md).
   An account that has commented on someone else's held recording cannot be deleted until that hold
   ends, because the comment is frozen too.
-- Retention (see [File retention](./admin-panel.md#file-retention--auto-deletion)) never deletes a
+- Retention (see [File retention](./admin-search-and-data.md#file-retention)) never deletes a
   held file.
 - A quarantine can be placed on a held file. The two are independent: releasing one does not
   release the other.
@@ -239,7 +239,7 @@ else: not in a file response, an audit event, a notification or a refusal.
 
 `content.transcript.edit` was recorded for edits to held files before 0.7.0 and is no longer
 written; earlier rows stay and keep their label. To see everything that happened to one file, filter
-the audit log by its file ID (see [Audit Log Viewer](./admin-panel.md#audit-log-viewer)).
+the audit log by its file ID (see [Audit Log Viewer](./admin-authentication-settings.md#audit-log-viewer)).
 
 ## Related
 

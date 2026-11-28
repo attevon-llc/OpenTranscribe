@@ -75,7 +75,7 @@ files deleted from then on; a file already in the trash keeps the date it was gi
 
 Retention expiry (automatic deletion of old files, configured on the same tab) does **not** use
 the trash: a file that reaches the retention age is deleted permanently, as configured. See
-[File Retention](./admin-panel.md#file-retention--auto-deletion).
+[File Retention](./admin-search-and-data.md#file-retention).
 
 Erasing your account, or an erasure request, deletes files in the trash at once, without
 waiting for their time to end.

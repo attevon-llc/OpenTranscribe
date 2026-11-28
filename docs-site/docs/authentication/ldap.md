@@ -108,12 +108,7 @@ audited with `error_code ACCOUNT_LINK_REFUSED`. See
 
 ## Directory sync and deprovisioning
 
-Before this existed, sync ran only at login and only upward: it created and promoted accounts
-and could refuse a login, but **nothing ever disabled one**. An account deleted or disabled in
-Active Directory kept a live OpenTranscribe row forever — and because refresh tokens rotate on
-every use, an actively-used session survived the user's termination indefinitely.
-
-A periodic sweep now probes every active `auth_type='ldap'` account against the directory:
+A periodic sweep probes every active `auth_type='ldap'` account against the directory:
 
 - **Present** → reconcile [group mappings](./groups) and role.
 - **Absent / disabled / no longer in a required group** → set `is_active = false` **and revoke
@@ -182,7 +177,7 @@ between the two directory paths.
 
 ## Security
 
-- **A plain `ldap://` address now needs StartTLS (v0.6.1).** Transport security is decided from the
+- **A plain `ldap://` address needs StartTLS.** Transport security is decided from the
   effective connection: a bind that would be unencrypted is refused, and **Test connection** reports a
   mismatch between the server address and the TLS settings. Enable **Use StartTLS** or use an
   `ldaps://` address.

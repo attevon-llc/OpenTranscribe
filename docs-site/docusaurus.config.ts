@@ -92,6 +92,16 @@ const baseUrl = process.env.DOCS_BASE_URL || '/';
 // Browsers cache favicons aggressively; bump this whenever the icon files change.
 const iconVersion = 'v=2';
 
+// Pages that were renamed or deleted: the old URL keeps working. `from` paths include the
+// docs route base ('/docs' on the public site, '' when embedded).
+const movedPages: Array<[string, string]> = [
+  ['authentication/keycloak', 'authentication/oidc'],
+  ['user-guide/trash-and-hidden-files', 'user-guide/trash'],
+  ['operations/upgrading-to-0-6-0', 'operations/upgrading-to-0-6-x'],
+  ['operations/upgrading-to-0-6-1', 'operations/upgrading-to-0-6-x'],
+  ['developer-guide/rag-prior-art-and-packages', 'developer-guide/rag-design-and-validation'],
+];
+
 const config: Config = {
   title: 'OpenTranscribe',
   tagline: 'AI-Powered Transcription and Media Analysis Platform',
@@ -126,6 +136,17 @@ const config: Config = {
     mermaid: true,
   },
   themes: ['@docusaurus/theme-mermaid'],
+  plugins: [
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        redirects: movedPages.map(([from, to]) => ({
+          from: `${docsPrefix}/${from}`,
+          to: `${docsPrefix}/${to}`,
+        })),
+      },
+    ],
+  ],
 
   // Set the production url of your site here
   url: 'https://docs.opentranscribe.app',
@@ -219,13 +240,6 @@ const config: Config = {
           position: 'left',
           label: 'Docs',
         },
-        // TODO: Uncomment when API pages are created
-        // {
-        //   type: 'docSidebar',
-        //   sidebarId: 'apiSidebar',
-        //   position: 'left',
-        //   label: 'API Reference',
-        // },
         {to: '/architecture', label: 'Architecture', position: 'left'},
         {to: '/roadmap', label: 'Roadmap', position: 'left'},
         {to: '/blog', label: 'Blog', position: 'left'},
@@ -251,18 +265,13 @@ const config: Config = {
               to: `${docsPrefix}/installation/docker-compose`,
             },
             {
+              label: 'User Guide',
+              to: `${docsPrefix}/user-guide/uploading-files`,
+            },
+            {
               label: 'FAQ',
               to: `${docsPrefix}/faq`,
             },
-            // TODO: Add when pages are created
-            // {
-            //   label: 'User Guide',
-            //   to: '/docs/user-guide/uploading-files',
-            // },
-            // {
-            //   label: 'API Reference',
-            //   to: '/docs/api/authentication',
-            // },
           ],
         },
         {
@@ -280,11 +289,10 @@ const config: Config = {
               label: 'GitHub Repository',
               href: githubRepo,
             },
-            // TODO: Add when page is created
-            // {
-            //   label: 'Contributing',
-            //   to: '/docs/developer-guide/contributing',
-            // },
+            {
+              label: 'Contributing',
+              to: `${docsPrefix}/developer-guide/contributing`,
+            },
           ],
         },
         {

@@ -232,6 +232,16 @@ def _tag_row(
     return BulkActionResult.from_tag_result(file_uuid, tagger.apply(file_id, add=add))
 
 
+def _unprocessed(
+    file_uuid: str, message: str, error: str, tagger: BulkTagger | None
+) -> BulkActionResult:
+    """A file the loop could not process; in a tag batch it also carries the failed outcome."""
+    tag_outcome = BulkTagOutcome.FAILED if tagger is not None else None
+    return BulkActionResult(
+        file_uuid=file_uuid, success=False, message=message, error=error, outcome=tag_outcome
+    )
+
+
 def _prepare_tagger(db: Session, ctx: RequestContext, request: BulkActionRequest) -> BulkTagger:
     """The batch's tagger, its tag resolved (and for an add, created) before any file is touched.
 
@@ -257,7 +267,6 @@ def bulk_file_action(
 ):
     """Perform bulk actions on multiple files."""
     tagger = _prepare_tagger(db, ctx, request) if request.action in TAG_ACTIONS else None
-    is_tag_action = tagger is not None
 
     try:
         results = []
@@ -291,15 +300,7 @@ def bulk_file_action(
                 # it is so the caller sees why instead of a 200 with an inner error.
                 raise
             except (HTTPException, DomainError) as e:
-                results.append(
-                    BulkActionResult(
-                        file_uuid=file_uuid,
-                        success=False,
-                        message=str(e.detail),
-                        error="HTTP_ERROR",
-                        outcome=BulkTagOutcome.FAILED if is_tag_action else None,
-                    )
-                )
+                results.append(_unprocessed(file_uuid, str(e.detail), "HTTP_ERROR", tagger))
             except Exception as e:
                 # `results` IS this endpoint's response body (`return results`, below), so
                 # the per-file report may carry only facts we authored. The raw exception
@@ -309,15 +310,8 @@ def bulk_file_action(
                 # What the caller actually needs from a bulk action is preserved: WHICH
                 # file failed, that it failed, and the machine-readable `error` code.
                 logger.exception(f"Error processing bulk action for file {file_uuid}")
-                results.append(
-                    BulkActionResult(
-                        file_uuid=file_uuid,
-                        success=False,
-                        message=f"Unexpected error ({type(e).__name__})",
-                        error="UNEXPECTED_ERROR",
-                        outcome=BulkTagOutcome.FAILED if is_tag_action else None,
-                    )
-                )
+                crash = f"Unexpected error ({type(e).__name__})"
+                results.append(_unprocessed(file_uuid, crash, "UNEXPECTED_ERROR", tagger))
 
         if tagger is not None:
             changed = [row.file_uuid for row in results if row.outcome in CHANGED_OUTCOMES]

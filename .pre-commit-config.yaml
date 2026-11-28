@@ -135,7 +135,7 @@ repos:
         # stream, not TypeScript — its .ts extension makes pre-commit misclassify it as a
         # prettier `ts` file regardless of .prettierignore, which only applies when prettier
         # resolves ignores itself, not to files pre-commit passes explicitly).
-        exclude: ^frontend/ffmpeg-wasm-build/(src|test/fixtures)/
+        exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/api/generated/)
         types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
         args: [--write, --ignore-unknown]
 
@@ -289,6 +289,20 @@ repos:
         language: system
         pass_filenames: false
         files: ^backend/(app/.*\.py|openapi\.json)$
+        stages: [pre-push]
+
+  # frontend/src/lib/api/generated/openapi.d.ts is generated from backend/openapi.json
+  # (`npm run generate:api-types`), so a route or schema change that regenerates the snapshot
+  # leaves it stale. Local mirror of the CI check, push stage like the other generated-artifact
+  # gates; `[ -d node_modules ] || npm ci` for the same reason as docs-build.
+  - repo: local
+    hooks:
+      - id: api-types-current
+        name: frontend API types match backend/openapi.json
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && cd frontend && npm run --silent check:api-types'
+        language: system
+        pass_filenames: false
+        files: ^(backend/openapi\.json|frontend/(package\.json|src/lib/api/generated/.*))$
         stages: [pre-push]
 
   # Import-linter — enforce the cloud seam direction: the open-source core

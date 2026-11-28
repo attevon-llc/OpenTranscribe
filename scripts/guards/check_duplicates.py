@@ -46,6 +46,7 @@ IGNORE = ','.join(
         '**/.svelte-kit/**',
         '**/alembic/versions/**',
         'frontend/src/lib/i18n/locales/**',
+        'frontend/src/lib/api/generated/**',
         '**/*.min.js',
     )
 )

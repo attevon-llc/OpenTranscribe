@@ -181,7 +181,7 @@ event cannot be written to the database, the change is not made either. If the a
 the database; it is delivered when the audit log is back, retried every minute or so with a growing
 delay, and appears here once, never twice. An event still waiting after 15 minutes (or one the
 audit log refused) is reported at error level in the server log and by the
-`audit_outbox_stuck_events` metric (see [Monitoring](../operations/monitoring.md#governance-audit-outbox)). Other events,
+`audit_outbox_stuck_events` metric (see [Audit record integrity](../operations/audit-integrity.md#governance-audit-outbox)). Other events,
 including the content-access events below and a refused action on a held file
 (`content.hold.refused`), are still written after the request on a best-effort basis: if that
 write fails, the event is missing and only a server log line remains.

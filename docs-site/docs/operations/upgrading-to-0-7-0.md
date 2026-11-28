@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 title: Upgrading to 0.7.0
 description: What to expect when you upgrade an existing OpenTranscribe install to 0.7.0, and the changes that need your attention first.
 ---
@@ -495,7 +494,7 @@ but nothing is destroyed until its time in the trash ends: 30 days by default. C
 **Settings -> Data & Storage -> File Retention** (1 to 90 days). The new length applies to files
 deleted from then on; a file already in the trash keeps the date it was given. Deleted files are
 listed, restored and deleted forever on the new **Trash** page, linked from the gallery toolbar
-(see [Trash](../user-guide/trash-and-hidden-files.md)).
+(see [Trash](../user-guide/trash.md)).
 
 What changes for API clients and scripts:
 
@@ -617,7 +616,7 @@ Two things you may notice:
 - If the database cannot store the event, the change itself fails too, instead of succeeding
   without a record.
 - Add an alert on `audit_outbox_stuck_events > 0` (see
-  [Monitoring](./monitoring.md#governance-audit-outbox)).
+  [Audit record integrity](./audit-integrity.md#governance-audit-outbox)).
 
 All other audit events (failed sign-ins, lockouts, MFA, administrative actions) are now also
 recorded in that table first and indexed into OpenSearch in the background, so a slow
@@ -721,7 +720,7 @@ sweep stops without deleting anything. It skips any entry written while it runs
 
 The 0.6.0 upgrade (migration `v449`) marked an existing speaker name as made by a voiceprint
 only when the database held positive evidence (see
-[Which existing speaker names count as voiceprint-made](upgrading-to-0-6-0.md#which-existing-speaker-names-count-as-voiceprint-made)).
+[Which existing speaker names count as voiceprint-made](upgrading-to-0-6-x.md#which-existing-speaker-names-count-as-voiceprint-made)).
 One kind of name a person chose can still carry that mark, and a voiceprint purge clears a
 marked name for good. 0.7.0 adds a command that re-checks every mark the upgrade left, against
 the data as it is now. Run it from a backend container before you purge voiceprints on an install

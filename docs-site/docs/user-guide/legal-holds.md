@@ -1,5 +1,4 @@
 ---
-sidebar_position: 14
 ---
 
 # Legal holds
@@ -103,7 +102,7 @@ Precedence when they meet: **a hold wins over the trash purge, which wins over r
 - A held file cannot be moved to the trash. A file already in the trash when a hold is placed stays
   there, stays restorable, and is never deleted forever while held. When the last hold is released
   and its time has ended, it is deleted forever within the hour. See
-  [Trash and hidden files](./trash-and-hidden-files.md).
+  [Trash and hidden files](./trash.md).
 - Account deletion and GDPR erasure are deferred, not refused forever: the request is recorded as
   waiting, the recordings are kept, and it finishes when the hold is released. See
   [Erase my account](./erase-my-account.md) and [GDPR erasure](../operations/gdpr-erasure.md).
@@ -196,6 +195,6 @@ the audit log by its file ID (see [Audit Log Viewer](./admin-authentication-sett
 ## Related
 
 - [Admin panel](./admin-panel.md)
-- [Trash and hidden files](./trash-and-hidden-files.md)
+- [Trash and hidden files](./trash.md)
 - [Collections](./collections.md) and [Tags](./tags.md)
 - [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md)

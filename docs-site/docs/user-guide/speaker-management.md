@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 ---
 
 # Speaker Management
@@ -197,7 +196,7 @@ The speaker editor includes jump-to-timestamp links next to each segment ([#147]
 
 ### Merge Speakers
 
-If diarization split one speaker into several, open **Merge Speakers** in the speaker editor, select two or more speakers, choose **Merge Selected (N)**, pick the **Target Speaker** to keep and choose **Confirm Merge into <name>**. All their segments move to that speaker. On the Speakers page, a cluster card also has a **Merge** button.
+If diarization split one speaker into several, open **Merge Speakers** in the speaker editor, select two or more speakers, choose **Merge Selected (N)**, pick the **Target Speaker** to keep and choose **Confirm Merge into \<name>**. All their segments move to that speaker. On the Speakers page, a cluster card also has a **Merge** button.
 
 ## Configuration
 

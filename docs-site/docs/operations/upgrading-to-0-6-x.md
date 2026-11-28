@@ -1,5 +1,4 @@
 ---
-sidebar_position: 4
 title: Upgrading to 0.6.x
 description: What to expect when you upgrade an existing OpenTranscribe install to 0.6.0 or 0.6.1, the few things that behave differently afterwards, and notes for older releases.
 ---

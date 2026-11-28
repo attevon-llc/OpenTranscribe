@@ -73,7 +73,7 @@ The PyAnnote speaker diarization models are "gated" - they require accepting a u
 
 The bundled S3 object store (the `minio` service) now runs Silo, a maintained fork of MinIO that keeps its settings, routes and on-disk format, so your data volume, `.env` and bucket names are unchanged. Back up before upgrading. See
 [Object storage](./operations/object-storage.md) and
-[Upgrading to 0.6.0](./operations/upgrading-to-0-6-0.md#object-store-minio-to-silo).
+[Upgrading to 0.6.0](./operations/upgrading-to-0-6-x.md#object-store-minio-to-silo).
 
 ### Can I keep using MinIO?
 

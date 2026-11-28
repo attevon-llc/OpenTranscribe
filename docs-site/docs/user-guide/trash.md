@@ -1,5 +1,4 @@
 ---
-sidebar_position: 12
 title: Trash
 description: Deleted files go to the trash, where they can be restored until their time ends and they are deleted forever.
 ---

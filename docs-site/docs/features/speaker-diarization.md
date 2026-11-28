@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 ---
 
 # Speaker Diarization
@@ -42,7 +41,7 @@ The speaker turns are merged onto the transcript in one place, by timing:
 - If it returns **segment timestamps only**, each segment gets one speaker. A speaker change inside a segment is then not detected, and the pipeline summary shows a warning.
 - If it returns **no timestamps at all**, speakers cannot be placed. Choosing speaker detection with such a model is refused with a clear message; pick a model with word or segment timing, or turn speaker detection off.
 
-There is no forced-alignment step. Word timestamps come from the transcription model itself (for the built-in model, from faster-whisper; see [Native Word-Level Timestamps](#native-word-level-timestamps)), and cloud timestamps are used as the provider returns them.
+There is no forced-alignment step. Word timestamps come from the transcription model itself (for the built-in model, from faster-whisper), and cloud timestamps are used as the provider returns them.
 
 ### Voiceprints are always computed on this server
 

@@ -1,5 +1,4 @@
 ---
-sidebar_position: 10
 title: Working Without an AI Model
 description: What OpenTranscribe does when no LLM provider is configured — and what needs one
 ---

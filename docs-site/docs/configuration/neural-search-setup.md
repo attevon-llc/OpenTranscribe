@@ -1,5 +1,4 @@
 ---
-sidebar_position: 4
 ---
 
 # OpenSearch Neural Search Setup
@@ -62,7 +61,7 @@ that merely exists on Hugging Face fails registration at every version.
 | `distiluse-base-multilingual-cased-v1` | Best | 512 | 15 |
 
 Sizes, measured cross-lingual scores, and the warning about adding a model live in the
-[Admin Panel guide](../user-guide/admin-panel.md#embedding-model-selection).
+[Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
 :::info[Dimension is what makes a switch expensive]
 Moving between models of the *same* dimension is a re-embed. Changing dimension
@@ -378,7 +377,7 @@ To add a model later, download it on a connected machine (step 1), copy the new 
 
 ### Using Custom Models
 
-Only the seven models listed under Available Models can be selected. A model that merely exists on Hugging Face fails registration in OpenSearch, so adding one needs code changes (the model catalog in the backend) and a verification run against a throwaway OpenSearch cluster, as described in the [Admin Panel guide](../user-guide/admin-panel.md#embedding-model-selection).
+Only the seven models listed under Available Models can be selected. A model that merely exists on Hugging Face fails registration in OpenSearch, so adding one needs code changes (the model catalog in the backend) and a verification run against a throwaway OpenSearch cluster, as described in the [Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
 ### Scaling to Large Indexes
 

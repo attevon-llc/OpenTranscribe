@@ -123,5 +123,5 @@ a profile. How a file is judged due is in the
 - [Erase my account](../user-guide/erase-my-account.md) for self-service account erasure.
 - [Speaker diarization](./speaker-diarization.md) for how speakers are detected.
 - [Content redaction](./content-redaction.md) for the redaction floor an organization can add to.
-- [Upgrading to 0.6.0](../operations/upgrading-to-0-6-0.md#privacy-controls) for what changes on an
+- [Upgrading to 0.6.0](../operations/upgrading-to-0-6-x.md#privacy-controls) for what changes on an
   existing deployment.

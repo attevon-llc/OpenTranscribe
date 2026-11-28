@@ -1,5 +1,4 @@
 ---
-sidebar_position: 1
 ---
 
 # Environment Variables
@@ -894,7 +893,7 @@ transcript; measured ~3.2 documents/sec on the OpenSearch CPU node).
 Measured floors and the "deployed but not working" failure mode:
 [Performance Tuning](../operations/performance-tuning.md#opensearch-heap-what-it-is-actually-for).
 The full list of selectable models is in the
-[Admin Panel guide](../user-guide/admin-panel.md#embedding-model-selection).
+[Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
 ### Search Performance Tuning
 

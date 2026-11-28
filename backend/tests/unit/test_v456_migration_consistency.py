@@ -23,6 +23,7 @@ from sqlalchemy import text
 from app.db import object_key_indexes as oki
 from app.models.media import MediaFile
 from tests.unit._migration_detection import assert_detected_at_or_after
+from tests.unit._migration_detection import governance_facts_with
 
 REVISION = "v456_unique_object_keys"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -55,8 +56,13 @@ def test_revision_parent_resolves_and_the_graph_has_one_head():
 def test_detection_arm_keys_on_the_playback_index_and_never_stamps_lower(db_session):
     from app.db.schema_detect import governance
 
-    assert "indexname = 'uq_media_file_playback_path'" in Path(governance.__file__).read_text()
-    assert oki.INDEXES[-1].name == "uq_media_file_playback_path"
+    last = "uq_media_file_playback_path"
+    assert oki.INDEXES[-1].name == last
+    assert governance_facts_with(indexes=frozenset({last})).has_unique_object_keys
+    assert not governance_facts_with(
+        indexes=frozenset(index.name for index in oki.INDEXES[:-1])
+    ).has_unique_object_keys
+    assert (REVISION, "has_unique_object_keys") in governance._V452_ONWARD
     conn = db_session.connection()
     tables = [r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables"))]
     assert_detected_at_or_after(conn, tables, REVISION)

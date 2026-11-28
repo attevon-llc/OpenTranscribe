@@ -15,6 +15,8 @@ import pytest
 from sqlalchemy import Table
 from sqlalchemy import text
 
+from tests.unit._migration_detection import governance_facts_with
+
 REVISION = "v452_add_erasure_receipt"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
 
@@ -85,6 +87,7 @@ def test_detection_arm_keys_on_the_last_check_created():
     assert last == "ck_erasure_receipt_digest"
     from app.db.schema_detect import governance
 
-    source = Path(governance.__file__).read_text()
-    assert f"conname = '{last}'" in source
-    assert f'"{REVISION}"' in source
+    others = frozenset(name for name, *_ in module._CHECKS[:-1])
+    assert governance_facts_with(constraints=frozenset({last})).has_erasure_receipt
+    assert not governance_facts_with(constraints=others).has_erasure_receipt
+    assert (REVISION, "has_erasure_receipt") in governance._V452_ONWARD

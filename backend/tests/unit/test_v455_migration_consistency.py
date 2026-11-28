@@ -15,6 +15,8 @@ from sqlalchemy import Table
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from tests.unit._migration_detection import governance_facts_with
+
 REVISION = "v455_add_self_service_erasure_request"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
 
@@ -44,9 +46,12 @@ def test_revision_chains_after_v452_and_the_graph_has_one_head():
 def test_detection_arm_keys_on_the_last_object_created():
     from app.db.schema_detect import governance
 
-    source = Path(governance.__file__).read_text()
-    assert "indexname = 'uq_erasure_ledger_open_self_request'" in source
-    assert f'"{REVISION}"' in source
+    last = "uq_erasure_ledger_open_self_request"
+    assert governance_facts_with(indexes=frozenset({last})).has_self_service_erasure
+    assert not governance_facts_with(
+        indexes=frozenset({"ix_erasure_ledger_due_grace"})
+    ).has_self_service_erasure
+    assert (REVISION, "has_self_service_erasure") in governance._V452_ONWARD
     sql = _module().UPGRADE_SQL
     assert sql.rindex("uq_erasure_ledger_open_self_request") > sql.rindex(
         "ix_erasure_ledger_due_grace"

@@ -1,15 +1,18 @@
 ---
 sidebar_position: 4
-title: Upgrading to 0.6.0
-description: What to expect when you upgrade an existing OpenTranscribe install to 0.6.0, and the few things that behave differently afterwards.
+title: Upgrading to 0.6.x
+description: What to expect when you upgrade an existing OpenTranscribe install to 0.6.0 or 0.6.1, the few things that behave differently afterwards, and notes for older releases.
 ---
 
-# Upgrading to 0.6.0
+# Upgrading to 0.6.x
 
-Upgrading to 0.6.0 is a standard upgrade. There is no manual migration step, no required `.env`
-change and no reindex to run. Back up, update, and the backend brings the database up to date
-on its own when it starts. (The one exception: installs that use organizations run two
-one-off commands afterwards, described under [Tenancy mode](#tenancy-mode).)
+A jump from 0.5.x straight to 0.7.0 (a rehearsed path) needs the notes on this page as well as
+[Upgrading to 0.7.0](./upgrading-to-0-7-0.md). Upgrading to 0.6.0 is a standard upgrade: no manual
+migration step, no required `.env` change and no reindex. Back up, update, and the database is
+brought up to date automatically (on 0.6.x compose files the backend does it when it starts; from
+0.7.0 the `migrate` step does it first). The one exception: installs that use organizations run two
+one-off commands afterwards, described under [Tenancy mode](#tenancy-mode). The 0.6.1 notes are
+[below](#upgrading-from-060-to-061).
 
 This page lists what you will notice afterwards, so that nothing surprises you. Most of it is
 improvements that need no action. A few items are worth a minute of attention if they apply to
@@ -40,63 +43,33 @@ search data as well.
 
 `update` restarts in phases and waits for the backend's own health check, so the migrations
 below can finish before anything gives up on the backend. See [Upgrading](./upgrading.md) for
-the general procedure, manual `docker compose` steps and skipping versions.
+the general procedure and skipping versions.
 
 ## Object store: MinIO to Silo
 
 :::warning[Everyone upgrading is affected]
 The bundled S3 object store, the `minio` service, now runs **Silo** (a maintained fork of MinIO)
-instead of MinIO. MinIO's images can no longer be pulled, and its last community release line has
-published HIGH-severity advisories with no community fix. Your settings, ports, bucket names and
-data volume do not change. Read this section before you upgrade. Background:
-[Object storage](./object-storage.md).
+instead of MinIO, because MinIO's images can no longer be pulled. Your settings, ports, bucket names
+and data volume do not change. What runs, why, and how to check it: [Object storage](./object-storage.md).
 :::
 
-**What happens automatically.** `./opentranscribe.sh update` fetches the new compose file, pulls
-the Silo image (`docker.io/pgsty/silo`, pinned by digest) and recreates the `minio` service on the
-**same data volume**. No data is copied or converted, and your `.env` needs no change.
+`./opentranscribe.sh update` pulls the Silo image (pinned by digest) and recreates the `minio`
+service on the **same data volume**; no data is copied or converted. Before you upgrade, confirm
+your media backups (check the last [Media Mirror](./backup-restore.md#media-mirror-in-app-incremental)
+run) and, if you can, snapshot the media volume (a filesystem or LVM/ZFS snapshot, or a copy of the
+NAS directory). Afterwards, `./opentranscribe.sh status` should show `minio` healthy, an existing
+recording should play and download, and a new upload should process. If you use quarantine, confirm
+the check in
+[Verify that an issued URL stops working](./production-deployment.md#verify-that-an-issued-url-stops-working).
 
-**Before you upgrade**
-
-1. Back up the database (`./opentranscribe.sh backup`).
-2. Confirm your media backups. If you use the [Media Mirror](./backup-restore.md#media-mirror-in-app-incremental),
-   check that its last run succeeded.
-3. The media volume is reused in place. If you can, snapshot it first (a filesystem or LVM/ZFS
-   snapshot, or a copy of the NAS directory). This is the only reliable way back, see Rollback.
-
-**Verify after the upgrade**
-
-- `./opentranscribe.sh status` (or `docker compose ps`) shows `minio` healthy.
-- `docker compose exec minio silo --version` prints a Silo release.
-- Open an existing recording: it plays, and its download and export work.
-- Upload a new file and let it process. Try one larger than `MULTIPART_THRESHOLD_MB` (default 512)
-  if you can.
-- If you use quarantine, quarantine a test file and confirm an already-open media URL stops
-  working, and that the quarantine response reports `media_revocation.complete: true`. On
-  `STORAGE_BACKEND=s3` this needs the bucket policy plus `s3:GetObjectTagging`,
-  `s3:PutObjectTagging` and `s3:GetBucketPolicy` for the app; see
-  [Verify that an issued URL stops working](./production-deployment.md#verify-that-an-issued-url-stops-working).
-
-**Troubleshooting**
-
-- *Image pull fails:* check that the host can reach `registry-1.docker.io`, and that the compose
-  file is the 0.6.0 one (`image:` should name `pgsty/silo`, not `quay.io/minio/minio`). Do not
-  point it back at a MinIO registry: those pulls are refused.
-- *`minio` stays unhealthy:* read `docker compose logs minio`. The health check is
-  `curl -f http://localhost:9000/minio/health/live` and the first start has a 60 second grace
-  period. A very large data volume can need longer.
-- *Permission errors on the data directory:* the container runs as the same user as before, so
-  this normally means the volume or NAS path changed ownership outside the upgrade. Restore the
-  previous ownership.
-- *Offline or air-gapped:* the image to save and load is now the Silo reference, see
-  [Offline installation](../installation/offline-installation.md).
+If the image pull fails, check that the host reaches `registry-1.docker.io` and that the compose file
+names `pgsty/silo`; do not point it back at a MinIO registry. For an offline install, the image to
+save and load is the Silo reference, see [Offline installation](../installation/offline-installation.md).
 
 **Rollback.** Re-pinning the previous compose file and MinIO image does not make the data safe by
-itself. Silo's documentation does not promise that a volume it has used can be read by old MinIO,
-so a downgrade is not guaranteed safe. If you need to go back, stop the stack,
-restore the volume snapshot you took before upgrading, then follow [Rolling back](#rolling-back). The old MinIO
-image is only still available on hosts that have it cached, and it carries the unpatched
-advisories, so treat it as a short-term emergency measure.
+itself: Silo's documentation does not promise that a volume it has used can be read by old MinIO. If
+you need to go back, stop the stack, restore the volume snapshot you took before upgrading, then
+follow [Rolling back](#rolling-back).
 
 ## Database migrations
 
@@ -133,24 +106,6 @@ recordings, transcripts, speakers and voiceprints alone.
 
 `v434` and `v436` change a single user setting each, and only for users whose current choice
 could not run any more. No transcript, speaker, voiceprint or profile is touched by either.
-
-:::note[Development and `--fresh` databases stamped at an earlier `v449`]
-`v449` was edited before release: the foreign key from `speaker.identity_source_user_id` to `user`
-is now added last, after the backfill, so the lock it takes on `user` (which blocks logins and
-account provisioning) lasts for the constraint alone instead of the whole upgrade (61 seconds were
-measured at 285,000 stamped speakers). The constraint keeps its name, so a database that already
-has it is unchanged. A development or `--fresh` database that was stamped at the **first** shape of
-`v449`, before all five columns existed, is not repaired by upgrading: the runner sees it at head
-and skips the revision. Downgrade it to `v448` and upgrade again, or recreate it:
-
-```bash
-cd backend
-alembic downgrade v448_task_one_active_row_per_file_step
-alembic upgrade head
-```
-
-A production upgrade from 0.5.x runs the revision once, in its final shape.
-:::
 
 :::note[The migration chain is one-way]
 Migrations cannot be undone in place. Rolling the images back to 0.5.x does not roll the
@@ -261,63 +216,27 @@ stored in your browser, so each browser keeps its own.
 Voiceprint matching and inferred gender now each have a restrict-only switch at four levels
 (platform, deployment, organization, user). See [Privacy controls](../features/privacy-controls.md).
 The upgrade rewrites and deletes nothing: the only new table (`v445`, listed above) is empty, both
-deployment switches default **on**, no consent hook is registered and no platform ceiling exists.
-No voiceprint, profile or gender value is touched. It is **not** neutral for everyone, though. The
-person-level gender switch is the setting that already existed
-(**Settings > Speaker Identification > Voice Attributes**, stored as
-`speaker_attribute_gender_detection_enabled`), so a
-person who had **already turned inferred gender off** now has every stored inferred gender hidden
-everywhere: in their own views and also for collaborators who see their recordings through sharing
-or an organization, because the setting of the recording's owner applies. A gender someone
-confirmed by hand stays visible. Nothing is deleted, so turning the setting back on restores the
-values.
-
-Several more behaviors change, because they now honor the policy and the user's own gender setting:
-
-- The speaker-name (LLM) step no longer sends its voice-versus-first-name gender comparison to a
-  **remote** provider, even with gender inference on. A local model still receives it.
-- The admin speaker-attribute (gender) migration and the combined speaker analysis skip files whose
-  owner has gender prediction turned off, where before they wrote gender regardless. A forced reset
-  leaves those files' values alone.
-- The embedding consistency repair no longer re-creates missing voiceprints for a scope whose
-  voiceprint switch is off.
-- The v4 embedding migration skips files whose scope has voiceprints off and reports
-  `skipped_by_policy` at finalize. The index that goes live holds no voiceprints for them.
-  `GET /api/embeddings/migration/status` now carries `policy_skipped` so you can see the count
-  before you start, and `POST /api/embeddings/migration/start` answers 409 `voiceprints_disabled`
-  only when every recording is in a scope with voiceprints off.
-- The consistency check reports `skipped_by_policy` and does not count a missing voiceprint in a
-  scope with voiceprints off as missing, so it queues no repair for it.
-- `GET /api/user-settings/speaker-attributes` now answers for the organization the request works
-  in. `gender_detection_enabled` is the effective value and a new `gender_locked_by` names the layer
-  (`platform`, `instance`, `organization`) that forbids it, or is `null`.
-- A response that embeds a speaker (the file detail, the segment list, and the responses of a
-  segment text edit and a speaker reassignment) returns the inferred gender and its name-versus-voice
-  alignment as `null` while gender is off for that recording's scope.
+deployment switches default **on**, and no voiceprint, profile or gender value is touched. It is
+**not** neutral for everyone, though. The person-level gender switch is the setting that already
+existed (**Settings > Speaker Identification > Voice Attributes**), so a person who had **already
+turned inferred gender off** now has every stored inferred gender hidden everywhere, collaborators'
+views included, because the setting of the recording's owner applies. A gender someone confirmed by
+hand stays visible, and nothing is deleted: turning the setting back on restores the values. The
+speaker-name (LLM) step also no longer sends its voice-versus-first-name gender comparison to a
+**remote** provider, and the embedding migration and consistency repair skip scopes whose voiceprint
+switch is off (the migration status carries `policy_skipped`).
 
 **Check this afterwards:**
 
 1. As a super admin, open **Settings > Privacy & Redaction > Redaction Policy** and confirm the card
    "Speaker recognition and inferred attributes" shows both switches on, or the choice you intend.
-   Turning one off hides data but deletes nothing.
-2. If you run organizations, an organization administrator can review **Privacy policy** in the
-   organization settings. A new organization inherits the deployment's choice.
-3. Tell users that gender is inferred automatically from voice and that each person can turn it off
-   under **Settings > Speaker Identification > Voice Attributes**. This is the notice the interface
-   now shows next to every gender.
-4. Before you run the v4 embedding migration, check that no scope you want to keep has
-   voiceprints off.
-5. If you use organizations, run the two backfill commands under [Tenancy mode](#tenancy-mode).
-   Earlier releases rewrote some voiceprint documents without their organization: a cluster
-   document whenever its centroid was updated, and a speaker's own document when the embedding
-   consistency repair, the v4 embedding migration, a speaker merge or the speaker index rebuild
-   rewrote it. Such a document reads as personal, so it stops matching its organization's
-   searches, and an organization's **Delete stored voiceprints** would not find it. The first
-   command stamps each such document again with the organization of its recording (a cluster only
-   when every member belongs to one organization; a cluster whose members span scopes is left
-   unstamped and the next re-cluster rebuilds it). Run it before you delete stored voiceprints.
-   This is a manual step: nothing runs it for you, on upgrade or later. An install without
-   organizations is unaffected.
+2. Tell users that gender is inferred automatically from voice and that each person can turn it off
+   under **Settings > Speaker Identification > Voice Attributes**.
+3. Before you run the v4 embedding migration, check that no scope you want to keep has voiceprints off.
+4. If you use organizations, run the two backfill commands under [Tenancy mode](#tenancy-mode) before
+   you delete stored voiceprints: earlier releases rewrote some voiceprint documents without their
+   organization, so they stop matching their organization's searches and a purge would not find them.
+   Nothing runs this for you. An install without organizations is unaffected.
 
 #### Which existing speaker names count as voiceprint-made
 
@@ -422,8 +341,9 @@ container after the upgrade, so that search documents and speaker data written b
 carry their organization.
 
 ```bash
-docker compose exec backend python -m app.tasks.tenant_backfill_task
-docker compose exec backend python -m app.scripts.backfill_tenant_stamps --sync-voiceprints
+./opentranscribe.sh shell backend
+python -m app.tasks.tenant_backfill_task
+python -m app.scripts.backfill_tenant_stamps --sync-voiceprints
 ```
 
 The first stamps older search and voiceprint documents with their file's organization (it is also
@@ -489,3 +409,75 @@ Restore the backup you took before upgrading, then return to the previous images
 Restore leaves services stopped when the backup's schema does not match the running image, so
 the newer backend does not start over your older database. [Upgrading](./upgrading.md#rolling-back)
 has the full procedure.
+
+## Upgrading from 0.6.0 to 0.6.1
+
+A standard upgrade: back up, update. Two things can need action first.
+
+- **LDAP.** A plain `ldap://` server address now requires StartTLS or an `ldaps://` address; binds
+  that would have been unencrypted are refused. Enable StartTLS or switch to `ldaps://` before
+  upgrading. See [LDAP](../authentication/ldap.md). Moving on to 0.7.0 adds certificate
+  verification on top; see [LDAP certificate verification](./upgrading-to-0-7-0.md#ldap-certificate-verification).
+- **S3 object storage.** Deleting on a versioned bucket now removes every version. Grant
+  `s3:GetBucketVersioning`, `s3:ListBucketVersions` and `s3:DeleteObjectVersion`; see
+  [Object storage](./object-storage.md).
+
+Good to know: audit records are protected by a database trigger (running the backend as an
+unprivileged role, `POSTGRES_APP_USER` and `POSTGRES_APP_PASSWORD`, is optional; see
+[Audit record integrity](./audit-integrity.md)); migration `v456` adds unique object-key indexes
+without blocking startup, and shared legacy keys, if any, are listed by
+`GET /api/admin/data-integrity/storage/keys`; self-service erasure, per-file voiceprint retention and
+required legal documents stay off until an administrator enables them; and legal acceptance records
+are kept, pseudonymised, after an account is deleted (see [Legal documents](../legal/legal-documents.md)).
+
+## Older releases
+
+### Speaker embedding migration (v3 to v4)
+
+When upgrading across the speaker embedding architecture change, `speakers_v3` holds 512-dimensional
+pyannote embeddings and `speakers_v4` holds 256-dimensional WeSpeaker embeddings; the `speakers`
+alias points at the active index. The migration runs through the admin UI, not Alembic:
+
+1. Open **Settings > Data & Storage > Speaker Embedding System** (super admin).
+2. Start the embedding migration, which re-extracts embeddings for all speakers.
+3. Monitor progress in the panel. When it completes, the alias swaps atomically to the new index.
+
+It can take significant time on a large library, so run it in a maintenance window.
+
+### Upgrading from 0.4.x to 0.5.0
+
+These affect operators upgrading to 0.5.0 whether or not they call the REST API directly.
+
+**Six deployment-configuration panels require `super_admin`, not `admin`.** **ASR provider**,
+**Speech processing**, **Backups**, **Media Mirror**, **Watch sources** and the **Redaction policy**
+floor now need the `super_admin` role, because they configure how the deployment runs and several
+store infrastructure credentials. If a plain `admin` manages any of them, promote that account
+(**Settings > User Management > Role > Super Admin**) before upgrading, or hand the work to an
+existing super admin. User accounts, tasks, search and speaker maintenance stay at `admin`.
+
+**The OIDC surface is renamed.** Config keys are `oidc_*`, the admin tab is **OIDC**, and the routes
+are `/api/auth/oidc/login` and `/api/auth/oidc/callback`. No identity provider needs reconfiguring,
+and every `KEYCLOAK_*` environment variable keeps working (the legacy spelling wins when both are
+set). Stored configuration is renamed automatically by migration `v379`. A script that writes
+`PUT /api/admin/auth-config/keycloak`, reads a `keycloak_*` key from `GET /api/admin/auth-config`, or
+calls `/api/auth/keycloak/{login,callback}` directly must switch to the new names.
+
+**`POST /api/auth/token/refresh` requires the CSRF header for cookie-authenticated clients.**
+Browsers are unaffected. A non-browser API client that sends cookies must also send `X-CSRF-Token`;
+clients using `Authorization: Bearer` are exempt.
+
+**`PKI_TRUSTED_PROXIES` is required whenever PKI is enabled.** Header-sourced PKI authentication is
+refused when no trusted proxy is allow-listed. Set it to the address the backend sees the reverse
+proxy arrive from.
+
+**`GET /api/auth/methods` no longer always advertises `local`.** `methods` reflects `local_enabled`,
+and the response gained `local_enabled` and `allow_registration`.
+
+**`GET /api/files/{uuid}`: `tags` is an array of objects.** It was an array of name strings. Each
+element is now `{"uuid", "name", "source"}`, as `GET /api/tags` returns; read `tag.name` instead of the
+string. `source` is `"manual"`, `"auto_ai"`, or `null` for tags that predate the field. `GET /api/files`
+(the list) has no `tags` field, the tag routes are unchanged, and search results still carry tag names
+as plain strings.
+
+The authoritative schema is your deployment's own OpenAPI document at `/api/openapi.json`; check it
+against any client after an upgrade.

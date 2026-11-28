@@ -117,8 +117,9 @@ setting in the same tab.
 
 **Reranking.** Rerank excerpts is on by default, using `cross-encoder/ms-marco-MiniLM-L-6-v2`
 (about 90 MB, downloaded by `scripts/download-models.py`; if absent, reranking disables itself with a
-warning and chat continues). The project's measured evaluation found nDCG@10 changes of -20.6% and
--32.7% with this reranker on its two evaluation corpora; the method and results are in
-[RAG evaluation](../developer-guide/rag-evaluation.md). The setting is yours to judge against your own
-corpus. Reranking runs on the API container's CPU; its thread count is `CHAT_RERANKER_TORCH_THREADS`
+warning and chat continues). The project's retrieval evaluation is mixed: giving the reranker more
+candidates to promote made ranking quality (nDCG@10) steadily worse, while the larger -20.6% / -32.7%
+drop against a no-rerank run also includes diversity sampling, which trades rank for per-recording
+coverage. Answer quality was not measured. Details are in
+[RAG evaluation](../developer-guide/rag-evaluation.md); judge the setting against your own corpus. Reranking runs on the API container's CPU; its thread count is `CHAT_RERANKER_TORCH_THREADS`
 (see [Chat Reranker Threads](../configuration/environment-variables.md#chat-reranker-threads)).

@@ -1,5 +1,4 @@
 ---
-sidebar_position: 100
 title: Frequently Asked Questions
 ---
 
@@ -35,25 +34,11 @@ Yes! The AGPL-3.0 license permits commercial use. However, if you modify OpenTra
 
 ### What are the system requirements?
 
-**Minimum:**
-- 8GB RAM
-- 4 CPU cores
-- 50GB disk space
-- Docker & Docker Compose
-
-**Recommended:**
-- 16GB+ RAM
-- 8+ CPU cores
-- 100GB+ SSD
-- NVIDIA GPU with 8GB+ VRAM (RTX 3070 or better)
-
-See [Hardware Requirements](./installation/hardware-requirements.md) for detailed recommendations.
+Requirements depend on the variant (full on GPU, full on CPU, or lite). See [Hardware Requirements](./installation/hardware-requirements.md).
 
 ### Do I need a GPU?
 
-No, but **highly recommended** for practical use when transcribing on your own server. CPU-only processing is very slow:
-- **GPU (RTX 3080)**: 1-hour video → ~5 minutes
-- **CPU (8-core)**: 1-hour video → ~60 minutes
+No, but **highly recommended** for practical use when transcribing on your own server. CPU-only processing runs at roughly realtime or slower, against about 40x realtime on a high-end GPU; see [Hardware Requirements](./installation/hardware-requirements.md).
 
 Speaker detection on your own server also runs without a GPU, more slowly. On a CPU-only install nothing switches it off for you (the old `ENABLE_DIARIZATION` variable is gone): to skip it, choose **Off** under **Settings → Speaker Identification → Speaker Detection**.
 
@@ -68,28 +53,15 @@ MPS capability. Lite is cloud-only for transcription and speaker detection: conf
 cloud transcription provider (and pyannote.ai, or a provider that returns speakers, for
 speaker detection); only voiceprints are computed on the Mac's CPU. See
 [Deployment variants](./installation/deployment-variants.md#which-cloud-providers-return-speakers)
-for which providers return speakers. (An MPS code path
-exists in the diarization engine, but it is unreachable in every containerized
-deployment; see `backend/app/transcription/CLAUDE.md`.)
+for which providers return speakers.
 
 ### What GPUs are supported?
 
-Any NVIDIA GPU with CUDA support:
-- **Minimum**: GTX 1060 (6GB VRAM)
-- **Recommended**: RTX 3070 or better (8GB+ VRAM)
-- **Best**: RTX 4090, A6000, A100
-
-AMD GPUs are not currently supported (ROCm support planned for future).
+Any NVIDIA GPU with CUDA support and at least 6GB of VRAM; see [GPU Setup](./installation/gpu-setup.md) for the list and VRAM per model. AMD GPUs are not supported.
 
 ### How do I get a HuggingFace token?
 
-1. Create free account at [huggingface.co](https://huggingface.co)
-2. Go to [Settings → Access Tokens](https://huggingface.co/settings/tokens)
-3. Click "New token", select "Read" access
-4. Accept the agreement for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — this is the only repo OpenTranscribe actually gates on (auto-approved, CC-BY-4.0)
-5. Copy token to your `.env` file
-
-See [HuggingFace Setup](./installation/huggingface-setup.md) for detailed instructions.
+Create a free account, make a read token, and accept the agreement for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), the one required gated repo (other PyAnnote repos are optional). Then put the token in `.env` or in Settings. Step by step: [HuggingFace Setup](./installation/huggingface-setup.md).
 
 ### Why do I need a HuggingFace token?
 
@@ -99,12 +71,7 @@ The PyAnnote speaker diarization models are "gated" - they require accepting a u
 
 ### Why did the object store change in 0.6.0? Is my data safe?
 
-The bundled S3 object store (the `minio` service) now runs Silo, a maintained fork of MinIO. MinIO
-removed its public images, its community repository is archived, and its last community release
-line carries published HIGH-severity advisories with no community fix. Silo keeps MinIO's
-settings, routes and on-disk format, so your data volume, `.env` and bucket names are unchanged
-and nothing is copied. Back up the database and snapshot your media volume
-before upgrading, because a downgrade back to MinIO is not guaranteed safe. See
+The bundled S3 object store (the `minio` service) now runs Silo, a maintained fork of MinIO that keeps its settings, routes and on-disk format, so your data volume, `.env` and bucket names are unchanged. Back up before upgrading. See
 [Object storage](./operations/object-storage.md) and
 [Upgrading to 0.6.0](./operations/upgrading-to-0-6-0.md#object-store-minio-to-silo).
 
@@ -116,13 +83,7 @@ unpatched advisories. You can point OpenTranscribe at your own S3-compatible sto
 
 ### Can I run OpenTranscribe offline?
 
-Yes! After initial setup and model downloads, OpenTranscribe works completely offline. Use the offline Docker Compose configuration:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d
-```
-
-See [Offline Installation](./installation/offline-installation.md) for details.
+Yes. Build an offline package on a connected machine and install it on the airgapped one; see [Offline Installation](./installation/offline-installation.md).
 
 ## Features & Usage
 
@@ -137,10 +98,9 @@ Maximum file size: **15 GB** by default (`MAX_UPLOAD_BYTES`, configurable by the
 
 **100+ languages** are supported for transcription via Whisper. See the [Whisper documentation](https://github.com/openai/whisper#available-models-and-languages) for the full list.
 
-**v0.2.0 Language Features:**
-- **Source Language Selection**: Auto-detect or manually specify the audio language
-- **Translation Toggle**: Choose to keep original language or translate to English
-- **Word-Level Timestamps**: the built-in model produces word timestamps for every language, directly during transcription (there is no separate alignment step). Cloud providers return word or segment timing depending on the provider
+- **Source language**: auto-detect or choose the audio language
+- **Translation**: keep the original language or translate to English (needs `large-v3`, not the default `large-v3-turbo`)
+- **Word-level timestamps**: the built-in model produces them for every language during transcription. Cloud providers return word or segment timing depending on the provider
 
 Configure language settings in: **Settings → Transcription → Language**
 
@@ -170,7 +130,7 @@ Want to contribute a translation? Submit a PR with a new locale file!
 
 Accuracy depends on:
 - **Audio quality** - Clear audio with minimal background noise
-- **Model size** - `large-v2` is most accurate
+- **Model size** - `large-v3` is the most accurate; `large-v3-turbo` (the default) is much faster at near the same accuracy
 - **Language** - English has best accuracy
 - **Speaker accent** - Native accents perform better
 
@@ -213,15 +173,8 @@ The range is a hint: pyannote.ai and the in-process PyAnnote engine apply it, cl
 
 OpenTranscribe supports multiple LLM providers for AI summarization:
 
-**Cloud Providers:**
-- **OpenAI** (GPT-4o, GPT-4o-mini, GPT-4-turbo)
-- **Anthropic Claude** (Claude 3.5 Sonnet, Claude 3 Opus)
-- **OpenRouter** (access to 100+ models)
-
-**Self-Hosted:**
-- **vLLM** (fast self-hosted inference)
-- **Ollama** (local models)
-- **Custom OpenAI-compatible APIs**
+**Cloud:** OpenAI, Anthropic, Amazon Bedrock, OpenRouter.
+**Self-hosted:** vLLM, Ollama and custom OpenAI-compatible APIs.
 
 See [LLM Integration](./features/llm-integration.md) for setup instructions.
 
@@ -260,16 +213,7 @@ No data leaves your infrastructure.
 
 ### How long does processing take?
 
-Depends on hardware and content length:
-
-| Content Length | GPU (RTX 3080) | CPU (8-core) |
-|----------------|----------------|--------------|
-| 5 minutes      | ~30 seconds    | ~5 minutes   |
-| 30 minutes     | ~3 minutes     | ~30 minutes  |
-| 1 hour         | ~5 minutes     | ~60 minutes  |
-| 3 hours        | ~15 minutes    | ~3 hours     |
-
-**Processing speed:** the measured throughput on an RTX A6000 is roughly 35-39x realtime for the full pipeline, including speaker diarization (see `docs/BENCHMARK_RESULTS.md` in the repository). The table above is a rough estimate for a mid-range GPU; real times depend on the model, the diarization settings, the content and your hardware.
+Roughly 40x realtime on a high-end NVIDIA GPU with the default model (measured; see [Hardware Requirements](./installation/hardware-requirements.md#performance-benchmarks)), and near or below realtime on a CPU. Real times depend on the model, speaker-detection choice, content and hardware.
 
 ### Can I process multiple files at once?
 
@@ -279,14 +223,7 @@ Yes! OpenTranscribe uses Celery workers to process multiple files in parallel:
 
 ### How much disk space do I need?
 
-**For OpenTranscribe:**
-- Docker images: ~5GB
-- AI models: several GB (depends on `WHISPER_MODEL`; see [HuggingFace setup](./installation/huggingface-setup.md))
-- Database: ~100MB (grows with transcriptions)
-
-**For media files:**
-- Plan **~10% of original file size** for processed data
-- Example: 100 hours of audio (10GB) → ~11GB total storage needed
+Image, model and media sizes are in [Hardware Requirements](./installation/hardware-requirements.md#storage-considerations). Plan the media volume by the table there; transcripts and indexes add 10-20%.
 
 ### Can I download videos from YouTube and other platforms?
 
@@ -370,69 +307,32 @@ Yes! The **TXT export** feature includes configurable options that let you contr
 
 ### Can I use multiple GPUs?
 
-Yes! OpenTranscribe supports multi-GPU scaling for high-throughput processing:
-
-```bash
-# Configure in .env
-GPU_SCALE_ENABLED=true
-GPU_SCALE_DEVICE_ID=2  # Which GPU to use
-GPU_SCALE_WORKERS=4    # Number of parallel workers
-
-# Start with GPU scaling
-./opentr.sh start dev --gpu-scale
-```
-
-See [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md) for details.
+Yes. Multi-GPU scaling runs several parallel workers on one GPU. `GPU_SCALE_DEVICE_ID` and `GPU_SCALE_WORKERS` in `.env` tune it, and the `--gpu-scale` start flag turns it on (the flag, not an environment variable, is the switch). See [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md).
 
 ## Troubleshooting
 
 ### OpenTranscribe won't start
 
-```bash
-# Check Docker is running
-docker ps
-
-# Check logs
-docker compose logs
-
-# Common issues:
-# - Port conflicts (5173, 8080, etc. already in use)
-# - Insufficient memory
-# - Docker Compose not installed
-```
+Check that Docker is running and read the logs with `./opentranscribe.sh logs`. The usual causes are port conflicts (5173-5175 and the other `*_PORT` values), too little memory, or Docker Compose V2 missing.
 
 See [Troubleshooting Guide](./installation/troubleshooting.md).
 
 ### "Permission denied" error for model cache
 
-```bash
-# Fix permissions
-./scripts/fix-model-permissions.sh
+Run `./scripts/fix-model-permissions.sh` (or `sudo chown -R 1000:999 ./models`).
 
-# Or manually
-sudo chown -R 1000:1000 ./models
-```
-
-This happens because Docker creates directories as root, but containers run as non-root user (UID 1000) for security.
+Docker creates the directories as root, but containers run as a non-root user (UID 1000, GID 999).
 
 ### Transcription fails with "CUDA out of memory"
 
-Reduce GPU memory usage:
-```bash
-# Edit .env
-BATCH_SIZE=8        # Reduce from 16
-COMPUTE_TYPE=int8   # Use 8-bit quantization
-
-# Or use smaller model
-WHISPER_MODEL=medium
-```
+See [GPU Setup](./installation/gpu-setup.md#troubleshooting): lower `BATCH_SIZE`, use `COMPUTE_TYPE=int8`, or a smaller `WHISPER_MODEL`.
 
 ### Speaker diarization not working
 
 1. **Check your choice** under **Settings → Speaker Identification → Speaker Detection** (it may be **Off**), and check whether the file shows a refusal message (for example a model with no timestamps, or pyannote.ai chosen without a key)
 2. For detection on your server: **check the HuggingFace token** is set in `.env`
 3. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-4. **Check logs** for download errors: `docker compose logs celery-worker`
+4. **Check logs** for download errors: `./opentranscribe.sh logs celery-worker`
 5. **Re-download models** if corrupted
 
 On a lite deployment there is no speaker detection on the server; choose a cloud model that returns speakers or pyannote.ai.
@@ -440,7 +340,7 @@ On a lite deployment there is no speaker detection on the server; choose a cloud
 ### Poor transcription quality
 
 - **Use better audio** - Clear, well-recorded audio
-- **Use larger model** - `large-v2` is most accurate
+- **Use a larger model** - `large-v3` is the most accurate
 - **Reduce background noise** - Use noise cancellation
 - **Check language setting** - Ensure correct language selected
 
@@ -456,7 +356,7 @@ On a lite deployment there is no speaker detection on the server; choose a cloud
 ### Is my data secure?
 
 Yes. By default all processing happens on your server:
-- Media files stored in MinIO (local S3-compatible storage)
+- Media files stored in the bundled S3-compatible object store
 - Transcripts stored in PostgreSQL (local database)
 - AI models run locally with the built-in transcription model and speaker detection on your server
 - Voiceprints are always computed on your server
@@ -468,7 +368,7 @@ If you choose a cloud transcription provider, pyannote.ai, or a cloud LLM, the a
 
 It depends on the store:
 
-- **Media files (MinIO)**: encrypted at rest by default — the installer enables AES-256-GCM
+- **Media files (object store)**: encrypted at rest by default — the installer enables AES-256-GCM
   server-side encryption automatically.
 - **Credentials and secrets** (API keys, TOTP secrets): encrypted at the application layer
   with AES-256-GCM before they reach the database.
@@ -478,7 +378,7 @@ It depends on the store:
   the data volumes on an encrypted filesystem.
 - **Backups**: use `./opentranscribe.sh backup --encrypt` for GPG AES-256 encrypted dumps.
 
-See [Security Hardening](operations/security-hardening.md) for the complete picture.
+See [Security Hardening](./operations/security-hardening.md) for the complete picture.
 
 ### Who can access my transcriptions?
 
@@ -500,112 +400,35 @@ With the built-in transcription model, speaker detection on your server and a lo
 
 ### What authentication methods are supported?
 
-OpenTranscribe supports multiple authentication methods:
-
-- **Local** - Username/password stored in PostgreSQL (default)
-- **LDAP/Active Directory** - Authenticate against existing AD infrastructure
-- **OIDC/Keycloak** - Single Sign-On via OpenID Connect
-- **PKI/X.509** - Certificate-based authentication (CAC/PIV card support)
-
-Multiple methods can be enabled simultaneously for hybrid deployments.
-
-See [Authentication Overview](./authentication/overview.md) for details.
+Local accounts, LDAP/Active Directory, OpenID Connect (any conforming provider), SAML 2.0, PKI/X.509 (CAC/PIV) and trusted-header proxy sign-in, in any combination. See [Authentication Overview](./authentication/overview.md).
 
 ### Does OpenTranscribe support MFA?
 
-Yes! OpenTranscribe supports TOTP-based multi-factor authentication:
-- Works with Google Authenticator, Authy, and other TOTP apps
-- QR code setup for easy configuration
-- Backup codes for account recovery
-- Per-user enablement
-
-Enable MFA in your `.env` file:
-```bash
-MFA_ENABLED=true
-MFA_ISSUER_NAME=OpenTranscribe
-```
+Yes, TOTP-based MFA with authenticator apps, QR setup and backup codes. See [Authentication Overview](./authentication/overview.md).
 
 ### Can I integrate with Active Directory?
 
-Yes! OpenTranscribe supports LDAP/Active Directory authentication:
-- Users authenticate with AD credentials
-- Accounts auto-created on first login
-- Admin roles configurable via `LDAP_ADMIN_USERS`
-- Hybrid mode supports both local and AD users
-
-See the [LDAP Setup Guide](./authentication/ldap) for configuration.
+Yes. See the [LDAP Setup Guide](./authentication/ldap.md).
 
 ### What password policies are available?
 
-OpenTranscribe includes FedRAMP-compliant password policies:
-- **Minimum length** (default: 12 characters)
-- **Complexity requirements** (uppercase, lowercase, digits, special characters)
-- **Password history** (prevent reuse of last 24 passwords)
-- **Password expiration** (default: 60 days)
-- **Common pattern detection** (blocks weak passwords)
-
-Configure in `.env`:
-```bash
-PASSWORD_POLICY_ENABLED=true
-PASSWORD_MIN_LENGTH=12
-PASSWORD_HISTORY_COUNT=24
-PASSWORD_MAX_AGE_DAYS=60
-```
+Configurable minimum length, complexity, history and expiration. See [Password Policy](./configuration/password-policy.md).
 
 ### Is there account lockout protection?
 
-Yes! OpenTranscribe implements NIST AC-7 compliant account lockout:
-- Lock account after failed attempts (default: 5)
-- Progressive lockout durations (15 min, 30 min, 60 min, 24 hours)
-- Admin unlock capability
-- Automatic unlock after lockout expires
-
-Configure in `.env`:
-```bash
-ACCOUNT_LOCKOUT_ENABLED=true
-ACCOUNT_LOCKOUT_THRESHOLD=5
-ACCOUNT_LOCKOUT_DURATION_MINUTES=15
-ACCOUNT_LOCKOUT_PROGRESSIVE=true
-```
+Yes. Accounts lock after repeated failed sign-ins, with progressive durations and an admin unlock. The thresholds are in [Environment Variables](./configuration/environment-variables.md) and [Authentication Overview](./authentication/overview.md).
 
 ### Does OpenTranscribe support SSO?
 
-Yes — via **any conforming OpenID Connect provider**, discovered from its
-`.well-known/openid-configuration`: Keycloak, Authentik, Authelia, Okta, Entra ID, Auth0,
-Zitadel, and so on.
-
-- Authorization-code flow with PKCE, ID-token-only validation
-- Group and role synchronization through a configurable roles claim
-- [Group mapping](./authentication/groups) from directory groups to in-app groups and roles
-- RP-initiated (federated) logout where the provider publishes an end-session endpoint
-
-See the [OIDC Setup Guide](./authentication/oidc) for configuration. Existing `KEYCLOAK_*`
-environment variables keep working permanently.
+Yes, with any conforming OpenID Connect provider (Keycloak, Authentik, Authelia, Okta, Entra ID, Auth0, Zitadel and others), plus SAML 2.0. See the [OIDC Setup Guide](./authentication/oidc.md) and [SAML](./authentication/saml.md).
 
 ### Can I use CAC/PIV cards for authentication?
 
-Yes! OpenTranscribe supports PKI/X.509 certificate authentication:
-- Client certificate authentication via mutual TLS
-- CAC/PIV smart card support
-- No passwords required
-- Admin designation via certificate DN
-
-See the [PKI Setup Guide](./authentication/pki) for configuration.
+Yes, through mutual TLS client certificates. See the [PKI Setup Guide](./authentication/pki.md).
 
 ### How is audit logging handled?
 
-OpenTranscribe includes FedRAMP-compliant audit logging:
-- Structured JSON or CEF format
-- All authentication events logged
-- Optional OpenSearch integration for analysis
-- Tracks logins, logouts, failed attempts, MFA events, admin actions
-
-Configure in `.env`:
-```bash
-AUDIT_LOG_ENABLED=true
-AUDIT_LOG_FORMAT=json
-AUDIT_LOG_TO_OPENSEARCH=false
-```
+Structured JSON or CEF audit logging covers authentication events, MFA events and admin actions, with optional OpenSearch output. See [Audit Integrity](./operations/audit-integrity.md) and [Environment Variables](./configuration/environment-variables.md).
 
 ## Development & Contribution
 
@@ -635,7 +458,7 @@ See [Developer Guide](./developer-guide/architecture.md) to get started.
 **Frontend:** Svelte + TypeScript + Vite
 **Backend:** Python + FastAPI + SQLAlchemy
 **AI:** faster-whisper + diar-native / PyAnnote + LangChain
-**Infrastructure:** Docker + PostgreSQL + Redis + MinIO + OpenSearch
+**Infrastructure:** Docker + PostgreSQL + Redis + S3-compatible object store + OpenSearch
 
 See [Architecture](./developer-guide/architecture.md) for details.
 

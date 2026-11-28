@@ -9,6 +9,16 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   `__init__` is load-bearing**: `/for-files`, `/impact` and `/promote` are literal paths that
   must register before the `/{tag_uuid}` routes. Do NOT re-export third-party names through
   `_common` — ruff prunes them as unused there and the backend stops booting.
+- **Handlers validate and make one service call; the services are bound to a scope.**
+  `TagScope(user_id, organization_id)` (`services/tag_scope.py`, `TagScope.of(ctx)` for a request)
+  and `TagWriteRights.of(ctx)` carry the caller. `TagCatalog(db, rights)` (`tag_catalog.py`)
+  answers every read with the wire models, `can_write` already set, and owns the `GET /tags`
+  cache (key from `tag_list_cache_key`). `TagMutations(db, rights)` (`tag_operations.py`, folding
+  in `tag_fold.py`) authorizes and runs every vocabulary change and returns `TagMutationResult`.
+  `BulkTagger` (`tag_bulk.py`) is the bulk rail. `tag_files.attach` is the ONE attach path, with
+  SAVEPOINT recovery from a concurrent duplicate; only auto-label passes `enforce_hold=False`,
+  because its own frozen gate deliberately lets a file held mid-first-run finish that run.
+  Every committed change ends in `TagChange(...).announce(db)`.
 - **The tag plane has THREE scopes, and mixing them up is the bug** (`v374_add_tag_user_id`).
   The first two live in `services/tag_scope.py` so nothing re-derives them:
   | Scope | Rule | Used by |
@@ -21,15 +31,16 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   `owned_or_system` silently drops shared-file tags from the recipient's picker; widening
   *mutation* to `visible_to` lets anyone rename anyone's tag. The non-writable case answers
   404, not 403, so probing cannot enumerate other accounts' tags.
-- **Tags are per-owner; the shared tier is `user_id IS NULL`.** `resolve_or_create_tag` takes a
-  **required** `user_id` — an ownerless row is a *system* tag, published to every account, and
+- **Tags are per-owner; the shared tier is `user_id IS NULL`.** `TagResolver` takes a
+  `TagScope` whose `user_id` and `organization_id` are both **required** (no default, so a caller
+  cannot fall back to the personal workspace by omission) — an ownerless row is a *system* tag, published to every account, and
   only `initial_data._ensure_default_tags` may create one. Lookup prefers the caller's row, then
   a same-named system row, so applying a seeded default attaches the shared row. `POST
   /tags/promote` (admin) moves an owned tag into that tier and folds same-named rows into it.
   Names are unique only **per owner**, so `remove_tag_from_file` resolves via `FileTag` for that
   file, never by name.
 - **One file never carries the same word twice — but only where `file_id` is passed.**
-  `resolve_or_create_tag(..., file_id=...)` consults `lookup_tag_on_file` first, so the second
+  `TagResolver.resolve(..., file_id=...)` consults `TagResolver.carried_by` first, so the second
   person to tag a shared file reuses the row instead of forking a same-named one. Without it the
   detail page renders the tag twice and the gallery's ALL-filter has to count `DISTINCT Tag.name`
   to compensate. **Verified Aug 2026: `services/auto_label_service.py` is the ONLY caller that
@@ -44,7 +55,7 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   tag while rename/merge/delete stay with the owner, so a `viewer`/`editor` distinction would be
   a field pretending to be a choice.
 - **Bulk tag paths must stay batched.** `prepare_upload.add_tags_to_file` goes through
-  `resolve_or_create_tags` (constant SELECTs, issue #284 A2.8), not the per-name resolver;
+  `TagResolver.resolve_all` (constant SELECTs, issue #284 A2.8), not the per-name resolver;
   `tests/api/test_upload_prep_batching.py` fails if the per-name loop returns.
 - **`DELETE /tags/cleanup` defaults to the CALLER's tags; the deployment-wide sweep must be asked
   for twice.** It used to delete every owned tag (`user_id IS NOT NULL`) unreferenced by any
@@ -54,7 +65,7 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   (#431). Now: `scope=mine` (**the default**) sweeps only the caller's rows; `scope=all_users`
   needs `confirm=true` as well or it is a **400**, the same double opt-in as
   `POST /org-admin/gdpr/erase-organization`. The response gained `scope`; `deleted_count` and
-  `message` are unchanged. The sweep lives in `services/tag_operations.cleanup_unreferenced_tags`
+  `message` are unchanged. The sweep lives in `services/tag_operations.TagMutations.sweep_unused`
   and measures "unreferenced" **globally**, not against accessible files — an owned tag can sit on
   a file the owner can no longer see, and deleting it would strip the tag off someone else's file,
   so `/unused` may list a tag `/cleanup` declines to delete. System tags are exempt in both

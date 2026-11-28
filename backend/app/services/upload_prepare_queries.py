@@ -24,8 +24,9 @@ from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.upload_batch import UploadBatch
 from app.services.collection_visibility import usable_collections
-from app.services.tag_service import on_tags_changed
-from app.services.tag_service import resolve_or_create_tags
+from app.services.tag_scope import TagScope
+from app.services.tag_service import TagChange
+from app.services.tag_service import TagResolver
 
 logger = logging.getLogger(__name__)
 
@@ -208,12 +209,8 @@ def add_tags_to_file(db: Session, file_id: int, tag_names: list[str], user_id: i
     # already, so this costs no SELECT (#284 A2.8 pins the count).
     media_file = db.get(MediaFile, file_id)
     organization_id = media_file.organization_id if media_file is not None else None
-    tag_ids = [
-        tag.id
-        for tag in resolve_or_create_tags(
-            db, tag_names, user_id=user_id, organization_id=organization_id
-        )
-    ]
+    resolver = TagResolver(db, TagScope(user_id, organization_id))
+    tag_ids = [tag.id for tag in resolver.resolve_all(tag_names)]
 
     if not tag_ids:
         db.flush()
@@ -222,4 +219,4 @@ def add_tags_to_file(db: Session, file_id: int, tag_names: list[str], user_id: i
     db.flush()
     attach_tags_to_file(db, file_id, tag_ids)
 
-    on_tags_changed(db, [file_id], user_id=user_id)
+    TagChange([file_id], user_id).announce(db)

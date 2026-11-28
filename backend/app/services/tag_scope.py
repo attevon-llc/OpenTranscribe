@@ -11,27 +11,29 @@ and ``is_*`` helpers are their Python twins for rows already loaded.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import Select
-from sqlalchemy import Subquery
 from sqlalchemy import and_
 from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.orm import Session
 
-from app.core.tenancy import UNSCOPED
-from app.core.tenancy import OrgScope
 from app.models.group import UserGroupMember
 from app.models.media import MediaFile
 from app.models.sharing import TagShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.schemas.tag import Tag as TagSchema
 from app.services.file_availability import available_pred
 from app.services.permission_service import PermissionService
+
+if TYPE_CHECKING:
+    from app.services.request_context import RequestContext
 
 TagOwnership = Literal["mine", "system", "shared_with_me"]
 
@@ -123,34 +125,92 @@ def tenant_first() -> tuple[InstrumentedAttribute[int | None], InstrumentedAttri
 
 
 @dataclass(frozen=True)
+class TagScope:
+    """Who is asking, and in which tenant: the bound on every tag read and write.
+
+    Both facts are required, so no caller can fall back to the personal workspace by
+    forgetting the organization. A request builds one with :meth:`of`; background work,
+    which has no request, names the file's owner and the file's organization.
+
+    Attributes:
+        user_id: The caller (on background work, the owner the change is credited to).
+        organization_id: The tenant; None is the user's personal workspace.
+    """
+
+    user_id: int
+    organization_id: int | None
+
+    @classmethod
+    def of(cls, ctx: RequestContext) -> TagScope:
+        """The scope of an authenticated request."""
+        return cls(user_id=ctx.user.id, organization_id=ctx.org_id)
+
+    def openable_file_ids(self, db: Session) -> Select[tuple[int]]:
+        """``SELECT`` of the files this user may open in this tenant (owned, shared, gated).
+
+        Trash and quarantine are not applied; callers add them where they matter. The
+        permission method is resolved on every call, so a failure inside it reaches the caller.
+        """
+        granted = PermissionService.get_accessible_file_ids_subquery(
+            db, self.user_id, organization_id=self.organization_id
+        )
+        return select(granted)
+
+
+@dataclass(frozen=True)
 class TagWriteRights:
     """What the caller may change, as the write routes enforce it.
 
     Attributes:
-        user_id: The caller.
-        organization_id: The request tenant (None = personal workspace).
+        scope: The caller and the request tenant.
         can_write_system: May rewrite the shared vocabulary.
         is_org_admin: May rewrite any tag of the request organization.
         refused: A support grant is in force; nothing is writable.
     """
 
-    user_id: int
-    organization_id: int | None
+    scope: TagScope
     can_write_system: bool
     is_org_admin: bool = False
     refused: bool = False
 
-    def permits(self, tag: Tag) -> bool:
-        """Whether the caller may rename, merge, delete or share ``tag``."""
-        if self.refused:
-            return False
+    @classmethod
+    def of(cls, ctx: RequestContext) -> TagWriteRights:
+        """The rights of an authenticated request: by role and tenant, none under a support grant."""
+        return cls(
+            scope=TagScope.of(ctx),
+            can_write_system=ctx.bypass.deployment_scope_writable,
+            is_org_admin=ctx.is_org_admin,
+            refused=ctx.bypass.under_grant,
+        )
+
+    def reaches(self, tag: Tag) -> bool:
+        """Whether the caller's role and tenant cover ``tag``, ignoring a support grant.
+
+        The operation routes refuse a support grant before they run, and the impact preview
+        stays readable under one; both authorize the tags they name with this rule.
+        """
         if is_system_tag(tag):
             return self.can_write_system
-        if not tag_in_tenant(tag, self.user_id, self.organization_id):
+        caller = self.scope
+        if not tag_in_tenant(tag, caller.user_id, caller.organization_id):
             return False
-        if tag.user_id == self.user_id:
+        if tag.user_id == caller.user_id:
             return True
         return tag.organization_id is not None and self.is_org_admin
+
+    def permits(self, tag: Tag) -> bool:
+        """Whether the caller may rename, merge, delete or share ``tag`` right now."""
+        return not self.refused and self.reaches(tag)
+
+    def label(self, tag: Tag) -> TagSchema:
+        """The wire form of ``tag`` as this caller sees it: ownership and write right filled in."""
+        return TagSchema(
+            uuid=tag.uuid,
+            name=tag.name,
+            source=tag.source,
+            ownership=tag_ownership(tag, self.scope.user_id),
+            can_write=self.permits(tag),
+        )
 
 
 # --- reading -------------------------------------------------------------------------------
@@ -173,30 +233,17 @@ def shared_with(user_id: int) -> Select[tuple[int]]:
     )
 
 
-def accessible_file_ids_subquery(
-    db: Session, user_id: int, organization_id: OrgScope = UNSCOPED
-) -> Subquery:
-    """Ids of the files the caller may open (ownership, shares and the tenant gate).
-
-    Availability (trash, quarantine) is not part of it; callers add it where it matters.
-    The method is looked up at call time so a failure in it reaches the caller.
-    """
-    return PermissionService.get_accessible_file_ids_subquery(
-        db, user_id, organization_id=organization_id
-    )
-
-
 def visible_to(db: Session, user_id: int, organization_id: int | None) -> ColumnElement[bool]:
     """Every tag the caller can see: their own, system, granted, or on a file they can open.
 
     The last two arms stay inside the request tenant, and a file only counts while it is
     neither trashed nor quarantined.
     """
-    accessible = accessible_file_ids_subquery(db, user_id, organization_id)
+    openable = TagScope(user_id, organization_id).openable_file_ids(db)
     on_open_file = (
         select(FileTag.tag_id)
         .join(MediaFile, MediaFile.id == FileTag.media_file_id)
-        .where(FileTag.media_file_id.in_(select(accessible)), available_pred())
+        .where(FileTag.media_file_id.in_(openable), available_pred())
     )
     reached = or_(Tag.id.in_(shared_with(user_id)), Tag.id.in_(on_open_file))
     return or_(

@@ -455,7 +455,7 @@ def test_tag_files_hides_another_users_files_carrying_a_shared_system_tag(
     """A system tag is visible to everyone; its *files* are still access-scoped.
 
     This is the leak a naive "list every file with this tag" implementation would
-    produce — the tag is readable by all, so only ``files_for_tag``'s accessible-file
+    produce — the tag is readable by all, so only ``TagCatalog.files_of``'s accessible-file
     subquery stands between the caller and every account's filenames.
     """
     system_tag = _make_tag(db_session, None)

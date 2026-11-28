@@ -29,13 +29,12 @@ from app.services.tag_bulk import CHANGED_OUTCOMES
 from app.services.tag_bulk import REMOVE_TAG_ACTION
 from app.services.tag_bulk import REQUIRED_PERMISSION
 from app.services.tag_bulk import TAG_ACTIONS
+from app.services.tag_bulk import BulkTagger
 from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResolution
 from app.services.tag_bulk import BulkTagResult
-from app.services.tag_bulk import apply_tag_to_file
-from app.services.tag_bulk import refresh_tagged_files
-from app.services.tag_bulk import resolve_bulk_tag
+from app.services.tag_scope import TagScope
 from app.services.tag_service import InvalidTagNameError
+from app.services.tag_service import TagResolver
 
 BULK = "/api/files/management/bulk-action"
 ROUTE_MODULE = "app.api.endpoints.files.bulk_actions"
@@ -58,6 +57,10 @@ def _tag_ids_on(db, media_file) -> list[int]:
         tag_id
         for (tag_id,) in db.query(FileTag.tag_id).filter(FileTag.media_file_id == media_file.id)
     )
+
+
+def _tagger(db, user, bypass=None) -> BulkTagger:
+    return BulkTagger(db, TagScope(user.id, None), bypass or PlatformBypass.none())
 
 
 def test_the_rails_vocabulary():
@@ -236,39 +239,38 @@ def test_resolving_for_remove_never_creates_and_for_add_commits(
     commits = count_commits(monkeypatch, db_session)
     name = word("Resolve")
 
-    missing = resolve_bulk_tag(
-        db_session, "remove_tag", name, user_id=normal_user.id, organization_id=None
-    )
-    assert missing == BulkTagResolution(None)
+    missing = _tagger(db_session, normal_user)
+    missing.prepare("remove_tag", name)
+    assert missing.tag is None
+    assert missing._created_tag_id is None
     assert db_session.query(Tag).filter(Tag.name == name).count() == 0
     assert commits == []
 
-    added = resolve_bulk_tag(
-        db_session, "add_tag", name, user_id=normal_user.id, organization_id=None
-    )
+    added = _tagger(db_session, normal_user)
+    added.prepare("add_tag", name)
     assert added.tag is not None and added.tag.name == name
-    assert added.created_tag_id == added.tag.id
+    assert added._created_tag_id == added.tag.id
     assert commits == [1]
-    again = resolve_bulk_tag(
-        db_session, "remove_tag", name.upper(), user_id=normal_user.id, organization_id=None
-    )
-    assert again == BulkTagResolution(added.tag)
-    existing = resolve_bulk_tag(
-        db_session, "add_tag", name, user_id=normal_user.id, organization_id=None
-    )
-    assert existing == BulkTagResolution(added.tag)
+    again = _tagger(db_session, normal_user)
+    again.prepare("remove_tag", name.upper())
+    assert again.tag is added.tag
+    assert again._created_tag_id is None
+    existing = _tagger(db_session, normal_user)
+    existing.prepare("add_tag", name)
+    assert existing.tag is added.tag
+    assert existing._created_tag_id is None
 
     with pytest.raises(InvalidTagNameError):
-        resolve_bulk_tag(db_session, "add_tag", None, user_id=normal_user.id, organization_id=None)
+        _tagger(db_session, normal_user).prepare("add_tag", None)
 
 
 def test_closing_a_batch_that_created_no_tag_deletes_none(db_session, normal_user, monkeypatch):
     """Only the batch that inserted a tag may discard it, even on a shared session."""
     record_reindex(monkeypatch)
     name = word("Other Batch")
-    resolve_bulk_tag(db_session, "add_tag", name, user_id=normal_user.id, organization_id=None)
+    _tagger(db_session, normal_user).prepare("add_tag", name)
 
-    refresh_tagged_files(db_session, [], user_id=normal_user.id)
+    _tagger(db_session, normal_user).finish([])
 
     db_session.expire_all()
     assert db_session.query(Tag).filter(Tag.name == name).count() == 1
@@ -280,9 +282,10 @@ def test_a_strangers_file_is_refused_per_file_with_the_permission_code(
     tag = make_tag(db_session, word("Stranger"), user_id=normal_user.id)
     theirs = make_file(db_session, other_user)
 
-    result = apply_tag_to_file(
-        db_session, file_id=theirs.id, tag=tag, add=True, user_id=normal_user.id
-    )
+    tagger = _tagger(db_session, normal_user)
+    tagger.tag = tag
+
+    result = tagger.apply(theirs.id, add=True)
 
     assert result == BulkTagResult(
         BulkTagOutcome.FAILED,
@@ -297,9 +300,10 @@ def test_a_platform_admin_bypass_may_tag_any_users_file(db_session, admin_user, 
     theirs = make_file(db_session, other_user)
     bypass = PlatformBypass(user=admin_user, mode=TenancyMode.SINGLE)
 
-    result = apply_tag_to_file(
-        db_session, file_id=theirs.id, tag=tag, add=True, user_id=admin_user.id, bypass=bypass
-    )
+    tagger = _tagger(db_session, admin_user, bypass)
+    tagger.tag = tag
+
+    result = tagger.apply(theirs.id, add=True)
 
     assert result.outcome is BulkTagOutcome.ADDED
     assert _tag_ids_on(db_session, theirs) == [tag.id]
@@ -358,23 +362,21 @@ def test_a_lost_creation_race_never_deletes_the_winning_tag(
     client, db_session, normal_user, other_user, user_token_headers, monkeypatch
 ):
     """The batch's lookup misses a row another request just committed; that row is not ours."""
-    from app.services import tag_bulk
-
     record_reindex(monkeypatch)
     winner = make_tag(db_session, word("Race Won"), user_id=normal_user.id)
     strangers_file = make_file(db_session, other_user)
-    real_lookup = tag_bulk.lookup_existing_tag
+    real_find = TagResolver.find
     lookups: list[int] = []
 
-    def miss_once(*args, **kwargs):
+    def miss_once(self, name):
         lookups.append(1)
-        return None if len(lookups) == 1 else real_lookup(*args, **kwargs)
+        return None if len(lookups) == 1 else real_find(self, name)
 
-    monkeypatch.setattr(tag_bulk, "lookup_existing_tag", miss_once)
+    monkeypatch.setattr(TagResolver, "find", miss_once)
 
     rows = _bulk(client, user_token_headers, [strangers_file], "add_tag", winner.name)
 
-    assert lookups == [1]
+    assert lookups == [1, 1]  # the batch's miss, then the insert's re-read of the winner
     assert [r["outcome"] for r in rows] == ["failed"]
     db_session.expire_all()
     assert db_session.query(Tag).filter(Tag.id == winner.id).count() == 1
@@ -393,10 +395,10 @@ def test_a_failing_post_batch_refresh_does_not_fail_the_committed_batch(
     name = word("Refresh Boom")
     secret = "reindex-broker-secret-7f3a"
 
-    def exploding_refresh(*args, **kwargs):
+    def exploding_refresh(self, changed_file_uuids):
         raise RuntimeError(secret)
 
-    monkeypatch.setattr(f"{ROUTE_MODULE}.refresh_tagged_files", exploding_refresh)
+    monkeypatch.setattr(BulkTagger, "finish", exploding_refresh)
 
     with caplog.at_level(logging.ERROR, logger=ROUTE_MODULE):
         response = client.post(
@@ -426,17 +428,17 @@ def test_a_failing_post_batch_refresh_does_not_fail_the_committed_batch(
 def _record_refresh(monkeypatch) -> list[dict]:
     calls: list[dict] = []
 
-    def recorder(db, changed_file_uuids, *, user_id, created_tag_id=None):
+    def recorder(self, changed_file_uuids):
         calls.append(
             {
                 "uuids": list(changed_file_uuids),
-                "user_id": user_id,
-                "created_tag_id": created_tag_id,
+                "user_id": self.scope.user_id,
+                "created_tag_id": self._created_tag_id,
             }
         )
         return []
 
-    monkeypatch.setattr(f"{ROUTE_MODULE}.refresh_tagged_files", recorder)
+    monkeypatch.setattr(BulkTagger, "finish", recorder)
     return calls
 
 
@@ -520,7 +522,7 @@ def test_a_non_tag_batch_never_refreshes_and_carries_no_outcome(
     assert calls == []
 
 
-def _failing_apply(db, **kwargs):
+def _failing_apply(self, file_id, *, add):
     raise RuntimeError("tag mutation blew up")
 
 
@@ -528,14 +530,14 @@ def test_every_failed_row_of_a_tag_batch_is_outcome_failed(
     client, db_session, normal_user, other_user, user_token_headers, monkeypatch
 ):
     """The permission refusal (HTTP_ERROR) and the unexpected error row share the envelope."""
-    monkeypatch.setattr(f"{ROUTE_MODULE}.refresh_tagged_files", lambda *a, **k: [])
+    monkeypatch.setattr(BulkTagger, "finish", lambda self, changed_file_uuids: [])
     viewer_file = make_file(db_session, other_user)
     share_file(db_session, other_user, normal_user, viewer_file, "viewer")
     own_file = make_file(db_session, normal_user)
     name = word("Failed Rows")
 
     refused = _bulk(client, user_token_headers, [viewer_file], "add_tag", name)
-    monkeypatch.setattr(f"{HANDLER_MODULE}.apply_tag_to_file", _failing_apply)
+    monkeypatch.setattr(BulkTagger, "apply", _failing_apply)
     crashed = _bulk(client, user_token_headers, [own_file], "add_tag", name)
 
     assert [(r["error"], r["outcome"], r["success"]) for r in refused] == [

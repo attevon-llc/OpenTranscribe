@@ -323,26 +323,30 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/auto_labeling.py::retroactive_auto_label_task",
         "tasks/auto_labeling.py::pending_suggestion_ids",
     ),
-    # W19-W23 tags (the service backstop is shared with the bulk rail).
+    # W19-W23 tags (``tag_files.attach`` / ``detach`` back the single-file routes and bulk rail).
     _r("tags/crud.py::add_tag_to_file"): (_r("tags/crud.py::add_tag_to_file"),),
     _r("tags/crud.py::remove_tag_from_file"): (_r("tags/crud.py::remove_tag_from_file"),),
+    # Merge, rename-onto-a-name and promote all move associations through ``tag_fold.fold``.
     _r("tags/operations.py::merge_tags_endpoint"): (
-        "services/tag_operations.py::merge_tags",
-        "services/tag_operations.py::_fold",
-        "services/tag_operations.py::_move_associations",
+        "services/tag_operations.py::merge",
+        "services/tag_fold.py::fold",
+        "services/tag_fold.py::run",
+        "services/tag_fold.py::_move_associations",
     ),
-    _r("tags/operations.py::delete_tags_endpoint"): ("services/tag_operations.py::delete_tags",),
+    _r("tags/operations.py::delete_tags_endpoint"): ("services/tag_operations.py::delete",),
     _r("tags/operations.py::promote_tags_endpoint"): (
-        "services/tag_operations.py::promote_tags_to_shared",
-        "services/tag_operations.py::_fold",
-        "services/tag_operations.py::_move_associations",
+        "services/tag_operations.py::promote",
+        "services/tag_fold.py::fold",
+        "services/tag_fold.py::run",
+        "services/tag_fold.py::_move_associations",
     ),
     # A rename onto another tag's name with ``confirm_merge`` is a merge.
     _r("tags/operations.py::rename_tag_endpoint"): (
-        "services/tag_operations.py::rename_tag",
-        "services/tag_operations.py::merge_tags",
-        "services/tag_operations.py::_fold",
-        "services/tag_operations.py::_move_associations",
+        "services/tag_operations.py::rename",
+        "services/tag_operations.py::merge",
+        "services/tag_fold.py::fold",
+        "services/tag_fold.py::run",
+        "services/tag_fold.py::_move_associations",
     ),
     # W24-W26 collections.
     _r("media_collections_membership.py::add_media_to_collection"): (

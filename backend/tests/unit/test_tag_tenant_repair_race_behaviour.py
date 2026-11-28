@@ -9,6 +9,7 @@ the winner, repoint onto it, count no created tag, and be a no-op on a second ru
 from __future__ import annotations
 
 import pytest
+from fixtures.tag_recorders import record_changes
 from fixtures.tag_world import attach
 from fixtures.tag_world import build_org_world
 from fixtures.tag_world import make_file
@@ -24,9 +25,7 @@ from app.services.tag_tenant_repair import repair_cross_tenant_file_tags
 
 @pytest.fixture
 def repaired_events(monkeypatch):
-    calls: list[list[int]] = []
-    monkeypatch.setattr(tag_tenant_repair, "on_tags_changed", lambda db, ids: calls.append(ids))
-    return calls
+    return record_changes(monkeypatch)
 
 
 def _miss_first_lookup(monkeypatch) -> list[int]:
@@ -64,7 +63,9 @@ def test_a_lost_creation_race_repoints_onto_the_winner_and_creates_nothing(
     assert len(lookups) == 2  # the miss, then the re-read after the IntegrityError
     assert (report.repointed, report.collapsed, report.tags_created) == (1, 0, 0)
     assert report.file_ids == [media.id]
-    assert repaired_events == [[media.id]]
+    assert repaired_events.calls == [
+        {"files": [media.id], "actor_id": None, "vocabulary_wide": False}
+    ]
     db_session.expire_all()
     assert db_session.query(FileTag).filter_by(id=link.id).one().tag_id == winner.id
     in_org = db_session.query(Tag).filter_by(name=name, organization_id=w.org_a.id).all()
@@ -96,14 +97,14 @@ def test_a_second_pass_after_a_lost_race_changes_nothing(db_session, monkeypatch
     _stray_on_org_file(db_session, name)
     _miss_first_lookup(monkeypatch)
     first = repair_cross_tenant_file_tags(db_session)
-    repaired_events.clear()
+    repaired_events.changes.clear()
 
     second = repair_cross_tenant_file_tags(db_session)
 
     assert first.repointed == 1
     assert (second.repointed, second.collapsed, second.tags_created) == (0, 0, 0)
     assert second.file_ids == []
-    assert repaired_events == []
+    assert repaired_events.calls == []
 
 
 def test_a_lost_race_onto_a_file_already_carrying_the_winner_collapses_the_link(

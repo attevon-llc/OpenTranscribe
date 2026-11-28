@@ -7,13 +7,13 @@ assert the plan SHAPE (node types, never costs), which does not depend on table 
 
 from __future__ import annotations
 
+from fixtures.tag_recorders import catalog_for
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.file_availability import file_is_available
-from app.services.tag_collisions import list_unused_tag_rows
 from tests.query_budget import count_statements
 
 
@@ -26,7 +26,7 @@ def _explain(db, query) -> str:
 
 def test_unused_tags_query_is_not_a_not_in_subplan(db_session, normal_user):
     with count_statements(db_session.connection()) as log:
-        list_unused_tag_rows(db_session, user_id=normal_user.id, organization_id=None)
+        catalog_for(db_session, normal_user.id).unused()
 
     sql = " ".join(log.matching(r"FROM tag\b"))
     assert "NOT (EXISTS" in sql or "NOT EXISTS" in sql, log.describe()

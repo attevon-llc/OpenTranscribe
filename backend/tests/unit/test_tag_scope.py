@@ -13,7 +13,6 @@ import uuid
 
 import pytest
 
-from app.core.tenancy import UNSCOPED
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.media import MediaFile
@@ -26,7 +25,7 @@ from app.services.tag_scope import OWNERSHIP_MINE
 from app.services.tag_scope import OWNERSHIP_SHARED_WITH_ME
 from app.services.tag_scope import OWNERSHIP_SYSTEM
 from app.services.tag_scope import TAG_OWNERSHIPS
-from app.services.tag_scope import accessible_file_ids_subquery
+from app.services.tag_scope import TagScope
 from app.services.tag_scope import in_tenant
 from app.services.tag_scope import is_system_tag
 from app.services.tag_scope import owned_or_system
@@ -271,30 +270,27 @@ def test_tenant_first_puts_the_tenant_row_ahead_of_a_same_named_system_row(db_se
     assert first.id == tenant.id
 
 
-def test_accessible_file_ids_subquery_applies_the_tenant_gate(db_session):
-    from sqlalchemy import select
-
+def test_openable_file_ids_applies_the_tenant_gate(db_session):
     db = db_session
-    me = _user(db)
+    me, other = _user(db), _user(db)
     org = _org(db)
     personal_file = _file(db, me)
     org_file = _file(db, me, org.id)
+    foreign_file = _file(db, other)
 
-    def ids(scope) -> set[int]:
-        sub = accessible_file_ids_subquery(db, me.id, scope)
-        return {row[0] for row in db.execute(select(sub)).all()}
+    def ids(organization_id) -> set[int]:
+        return {
+            row[0] for row in db.execute(TagScope(me.id, organization_id).openable_file_ids(db))
+        }
 
-    assert ids(None) >= {personal_file.id}
-    assert org_file.id not in ids(None)
-    assert ids(org.id) >= {org_file.id}
-    assert personal_file.id not in ids(org.id)
-    # Omitting the scope is the documented legacy "no gate" answer.
-    assert ids(UNSCOPED) >= {personal_file.id, org_file.id}
-    default_sub = accessible_file_ids_subquery(db, me.id)
-    assert {row[0] for row in db.execute(select(default_sub)).all()} >= {
-        personal_file.id,
-        org_file.id,
-    }
+    personal, in_org = ids(None), ids(org.id)
+
+    assert personal_file.id in personal
+    assert org_file.id not in personal
+    assert org_file.id in in_org
+    assert personal_file.id not in in_org
+    # Another user's unshared file is openable in neither tenant.
+    assert foreign_file.id not in personal | in_org
 
 
 class TestVisibleTo:

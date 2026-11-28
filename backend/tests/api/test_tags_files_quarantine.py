@@ -2,7 +2,7 @@
 
 ``tag_scope.visible_to`` already excludes a quarantined file's id from the
 "attached to an accessible file" arm when deciding whether the TAG itself is
-visible — but the file-*listing* half, ``tag_collisions.files_for_tag``, was
+visible — but the file-*listing* half, ``TagCatalog.files_of``, was
 never given the matching exclusion. So a takedown left the quarantined file's
 title, status and duration fully readable through the tag's own file list, even
 though the tag route otherwise treats quarantine correctly.

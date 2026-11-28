@@ -11,7 +11,7 @@ import logging
 import uuid
 
 import pytest
-from fixtures.tag_recorders import record_hook
+from fixtures.tag_recorders import record_changes
 from fixtures.tag_recorders import record_reindex
 from fixtures.tag_recorders import share_file
 from fixtures.tag_world import attach
@@ -24,6 +24,7 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.formatting_service import FormattingService
 from app.services.permission_service import PermissionService
+from app.services.tag_operations import TagMutations
 from tests.state_resets import reset_tenancy_mode_cache
 
 _ANY_UUID = "00000000-0000-7000-8000-000000000001"
@@ -92,7 +93,7 @@ def test_create_with_a_blank_name_is_a_422(client, user_token_headers, blank):
 def test_create_resolves_variants_onto_one_row_and_a_near_match_onto_another(
     client, user_token_headers, monkeypatch, normal_user
 ):
-    hook = record_hook(monkeypatch, "app.api.endpoints.tags.crud")
+    hook = record_changes(monkeypatch)
     stem = word("cr")
 
     def create(name: str) -> dict:
@@ -113,7 +114,11 @@ def test_create_resolves_variants_onto_one_row_and_a_near_match_onto_another(
     )
     assert again == [first["uuid"], first["uuid"]]
     assert near["uuid"] != first["uuid"]
-    assert hook.calls[0] == {"files": [], "user_id": normal_user.id, "system_scope": False}
+    assert hook.calls[0] == {
+        "files": [],
+        "actor_id": normal_user.id,
+        "vocabulary_wide": False,
+    }
 
 
 def test_create_clamps_an_over_long_name(client, user_token_headers, db_session, normal_user):
@@ -488,11 +493,17 @@ def test_cleanup_passes_the_sweep_width_by_keyword(
 ):
     calls: list[dict] = []
 
-    def sweep(db, **kwargs):
-        calls.append(kwargs)
+    def sweep(self, *, all_users):
+        calls.append(
+            {
+                "acting_user_id": self.scope.user_id,
+                "organization_id": self.scope.organization_id,
+                "all_users": all_users,
+            }
+        )
         return 7
 
-    monkeypatch.setattr("app.api.endpoints.tags.crud.cleanup_unreferenced_tags", sweep)
+    monkeypatch.setattr(TagMutations, "sweep_unused", sweep)
     mine = client.delete("/api/tags/cleanup", headers=admin_token_headers)
     wide = client.delete(
         "/api/tags/cleanup",
@@ -515,10 +526,10 @@ def test_cleanup_passes_the_sweep_width_by_keyword(
 def test_a_failing_cleanup_is_a_fixed_500_and_the_error_is_logged(
     client, admin_token_headers, monkeypatch, caplog
 ):
-    def sweep(db, **kwargs):
+    def sweep(self, *, all_users):
         raise RuntimeError("sweep exploded at row 42")
 
-    monkeypatch.setattr("app.api.endpoints.tags.crud.cleanup_unreferenced_tags", sweep)
+    monkeypatch.setattr(TagMutations, "sweep_unused", sweep)
     with caplog.at_level(logging.ERROR):
         response = client.delete("/api/tags/cleanup", headers=admin_token_headers)
 

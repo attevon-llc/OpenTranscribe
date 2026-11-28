@@ -1,54 +1,90 @@
-"""Attaching one tag to one file and detaching it again.
+"""Putting one tag on one file and taking it off again.
 
-The smallest write units of the tag plane, shared by the attach/detach routes and the bulk
-rail. Neither commits; both refuse a file under a hold before touching anything.
+The smallest write units of the tag plane: the attach/detach routes, the bulk rail and
+auto-labelling all go through them. Neither commits.
 """
 
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.savepoint import isolated
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.hold_guard import assert_content_mutable
 
-_MANUAL = "manual"
+logger = logging.getLogger(__name__)
 
 
-def _link(db: Session, file_id: int, tag_id: int) -> FileTag | None:
-    return db.scalars(
-        select(FileTag).where(FileTag.media_file_id == file_id, FileTag.tag_id == tag_id)
-    ).first()
+def _association(db: Session, file_id: int, tag_id: int) -> FileTag | None:
+    query = select(FileTag).where(FileTag.media_file_id == file_id, FileTag.tag_id == tag_id)
+    return db.scalars(query).first()
 
 
-def add_file_tag(db: Session, file_id: int, tag_id: int) -> bool:
-    """Attach the tag to the file as a manual association.
+def attach(
+    db: Session,
+    file_id: int,
+    tag_id: int,
+    *,
+    source: str,
+    confidence: float | None = None,
+    enforce_hold: bool = True,
+) -> bool:
+    """Put the tag on the file unless it is already there.
+
+    The insert runs in a savepoint: when a concurrent request links the same pair first, the
+    unique index refuses this row, only the savepoint is rolled back and the call reports
+    that nothing was added.
+
+    Args:
+        db: Session.
+        file_id: The file.
+        tag_id: The tag.
+        source: Origin recorded on the association (manual, auto_ai, ...).
+        confidence: The model's confidence, for an AI suggestion.
+        enforce_hold: Refuse a held file. Auto-labelling passes False: it already skipped a
+            frozen file, and a file held while its first run is still in flight finishes
+            that run (``hold_guard.frozen_states``).
 
     Returns:
-        True when the association was added, False when the file already carried the tag.
+        True when this call added the association.
 
     Raises:
-        HoldRefusedError: The file is under a hold.
+        HoldRefusedError: ``enforce_hold`` and the file is under a hold.
     """
-    assert_content_mutable(db, [file_id])
-    if _link(db, file_id, tag_id) is not None:
+    if enforce_hold:
+        assert_content_mutable(db, [file_id])
+    if _association(db, file_id, tag_id) is not None:
         return False
-    db.add(FileTag(media_file_id=file_id, tag_id=tag_id, source=_MANUAL))
+    link = FileTag(media_file_id=file_id, tag_id=tag_id, source=source, ai_confidence=confidence)
+
+    def insert() -> None:
+        db.add(link)
+        db.flush()
+
+    try:
+        isolated(db, insert)
+    except IntegrityError:
+        logger.debug("File %s already carries tag %s; skipped", file_id, tag_id)
+        return False
     return True
 
 
-def remove_file_tag(db: Session, file_id: int, tag_id: int) -> bool:
-    """Detach the tag from the file; the tag itself is kept.
+def detach(db: Session, file_id: int, tag_id: int) -> bool:
+    """Take the tag off the file; the tag itself is kept.
 
     Returns:
-        True when an association was removed, False when there was none.
+        True when an association was removed.
 
     Raises:
         HoldRefusedError: The file is under a hold.
     """
     assert_content_mutable(db, [file_id])
-    link = _link(db, file_id, tag_id)
+    link = _association(db, file_id, tag_id)
     if link is None:
         return False
     db.delete(link)

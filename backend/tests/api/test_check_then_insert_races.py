@@ -30,6 +30,7 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
 from app.services import system_settings_service
+from app.services.tag_service import TagResolver
 
 PASSWORD = "Race-condition-pass-1!"
 
@@ -173,14 +174,14 @@ def owner_with_file_and_tag():
 def test_concurrent_attaches_of_one_tag_to_one_file(owner_with_file_and_tag, monkeypatch):
     user_id, file_id = owner_with_file_and_tag
     rendezvous = _Rendezvous()
-    real_resolve = prepare_upload_module.resolve_or_create_tags
+    real_resolve = TagResolver.resolve_all
 
-    def _resolve_then_meet(*args, **kwargs):
-        resolved = real_resolve(*args, **kwargs)
+    def _resolve_then_meet(self, *args, **kwargs):
+        resolved = real_resolve(self, *args, **kwargs)
         rendezvous.meet()
         return resolved
 
-    monkeypatch.setattr(prepare_upload_module, "resolve_or_create_tags", _resolve_then_meet)
+    monkeypatch.setattr(TagResolver, "resolve_all", _resolve_then_meet)
 
     def attach() -> None:
         with SessionLocal() as db:

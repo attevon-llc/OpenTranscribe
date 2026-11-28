@@ -21,6 +21,7 @@ from fixtures.tag_world import word
 
 from app.core.config import settings
 from app.models.tag import Tag
+from app.services.tag_catalog import TagCatalog
 
 
 @pytest.fixture
@@ -60,7 +61,7 @@ def _forbid_listing(monkeypatch):
     def boom(*args, **kwargs):
         raise AssertionError("the listing query ran although the cache should have answered")
 
-    monkeypatch.setattr("app.api.endpoints.tags.crud.list_tags_filtered", boom)
+    monkeypatch.setattr(TagCatalog, "usage", boom)
 
 
 # ---------------------------------------------------------------------------

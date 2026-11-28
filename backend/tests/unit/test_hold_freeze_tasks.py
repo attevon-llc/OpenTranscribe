@@ -244,7 +244,7 @@ def test_auto_apply_writes_nothing_to_a_frozen_file(scoped, normal_user, monkeyp
     scoped.add(suggestion)
     scoped.commit()
     service = AutoLabelService(scoped)
-    _trip(monkeypatch, "app.services.auto_label_service.AutoLabelService._add_tag_to_file")
+    _trip(monkeypatch, "app.services.auto_label_service.attach")
 
     result = service.auto_apply_suggestions(held, suggestion, normal_user.id)
 

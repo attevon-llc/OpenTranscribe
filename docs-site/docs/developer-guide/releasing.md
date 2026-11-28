@@ -1,5 +1,4 @@
 ---
-sidebar_position: 7
 title: Releasing
 description: How an OpenTranscribe release is cut, gated, and published — the staged orchestrator, the criteria file, and the four rehearsal scenarios.
 ---

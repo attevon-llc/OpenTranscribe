@@ -1,5 +1,4 @@
 ---
-sidebar_position: 1
 title: Production Deployment
 description: Production deployment checklist, hardening, and best practices
 ---

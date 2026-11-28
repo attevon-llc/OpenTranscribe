@@ -1,5 +1,4 @@
 ---
-sidebar_position: 11
 title: GDPR Erasure and Receipts
 description: How to erase a user, a member, a recording or an organization, what the erasure receipt proves, and what is kept on purpose
 ---

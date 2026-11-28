@@ -1,5 +1,4 @@
 ---
-sidebar_position: 12
 title: Anonymous Usage Report (Telemetry)
 description: The opt-in anonymous usage report, exactly what it sends, and how to turn it on or off
 ---

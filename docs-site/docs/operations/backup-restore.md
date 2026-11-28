@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 title: Backup & Restore
 description: Backup strategies, restore procedures, and disaster recovery
 ---

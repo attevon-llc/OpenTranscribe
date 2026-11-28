@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 title: Backup Completeness Audit
 description: A store-by-store view of what OpenTranscribe backs up, what you must protect yourself, and how to reach a real 3-2-1 posture
 ---

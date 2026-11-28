@@ -1,6 +1,5 @@
 ---
 sidebar_label: PKI / X.509 Certificates
-sidebar_position: 4
 ---
 
 # PKI / X.509 certificate authentication

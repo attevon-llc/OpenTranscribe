@@ -1,5 +1,4 @@
 ---
-sidebar_position: 10
 title: Support Access & Break-Glass
 description: How platform staff reach a tenant's content in a multi-tenant deployment, and the TENANCY_MODE setting that controls it
 ---

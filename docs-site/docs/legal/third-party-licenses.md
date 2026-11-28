@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 title: Third-party licenses
 description: Every runtime dependency whose license is not permissive, what it is for, where it is used, and why it is compatible with OpenTranscribe's AGPL-3.0
 ---

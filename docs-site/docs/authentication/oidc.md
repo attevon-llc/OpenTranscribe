@@ -1,6 +1,5 @@
 ---
 sidebar_label: OpenID Connect (OIDC)
-sidebar_position: 3
 ---
 
 # OpenID Connect (OIDC)

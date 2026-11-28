@@ -1,5 +1,4 @@
 ---
-sidebar_position: 1
 title: Legal documents and operator responsibilities
 description: The legal documents OpenTranscribe serves, what an administrator acknowledges, and how the hosted edition differs
 ---

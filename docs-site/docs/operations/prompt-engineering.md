@@ -1,5 +1,4 @@
 ---
-sidebar_position: 6
 title: Prompt Engineering
 description: Writing effective AI prompts for summarization, speaker identification, and topic extraction
 ---

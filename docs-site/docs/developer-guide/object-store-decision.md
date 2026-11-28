@@ -1,5 +1,4 @@
 ---
-sidebar_position: 14
 title: "Decision: the bundled object store"
 description: Architecture decision record for replacing MinIO with Silo as OpenTranscribe's bundled S3 store in 0.6.0.
 ---

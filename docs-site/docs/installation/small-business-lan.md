@@ -1,5 +1,4 @@
 ---
-sidebar_position: 3
 ---
 
 # Install for a small business (HTTPS on your office network)

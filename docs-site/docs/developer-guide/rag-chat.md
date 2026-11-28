@@ -1,5 +1,4 @@
 ---
-sidebar_position: 6
 ---
 
 # RAG Chat (Internals)

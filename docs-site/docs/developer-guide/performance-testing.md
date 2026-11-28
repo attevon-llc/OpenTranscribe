@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 ---
 
 # Scale and query performance testing

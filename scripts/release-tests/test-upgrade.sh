@@ -156,7 +156,7 @@ TEST_ADMIN_EMAIL="${TEST_ADMIN_EMAIL:-admin@example.com}"
 TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-password}"
 
 # Test media: directory of small real media files (mp3/m4a/wav/mp4) to upload.
-TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-/mnt/nvm/opentranscribe-test-runs/test-media}"
+TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}"
 # Upper bound on a single test media file.
 #
 # This was a hardcoded 5M, which quietly excluded every realistic sample: real

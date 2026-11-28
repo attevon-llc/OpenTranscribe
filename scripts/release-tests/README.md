@@ -253,7 +253,7 @@ See the dedicated section in the planning doc and the `Edge Cases & Mitigations`
 - **GPU contention**: tests default to CPU. Pass `CUDA_VISIBLE_DEVICES=2` (or whichever slot is free) before invoking if you want GPU acceleration. Do not steal the GPU the live workers are using.
 - **Disk space**: `lib/guardrails.sh` requires 80 GB free on the `$TEST_ROOT` partition and 10 GB on the docker root before it starts.
 - **Docker Hub rate limits**: an unauthenticated pull is limited to 100/6h per IP. Login (`docker login`) if you're iterating. `ver_upgrade_sources`'s manifest *probes* are memoized (`OT_HUB_CACHE_DIR`, ~4 calls total for the default 2-series derivation) and shared across a multi-hop dispatch, but each hop still *pulls* its own FROM images — that cost is per hop, not memoized, so a multi-hop run against an unauthenticated IP is more likely to hit the limit than a single-hop one.
-- **Test media**: the scenarios read `TEST_MEDIA_DIR` (default `/mnt/nvm/opentranscribe-test-runs/test-media`); `./scripts/release-tests/provision-test-media.sh` derives short real-speech clips from assets already in the repo.
+- **Test media**: the scenarios read `TEST_MEDIA_DIR` (default `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media`); `./scripts/release-tests/provision-test-media.sh` derives short real-speech clips from assets already in the repo.
 - **The Alembic migration chain is one-way, and the scenario refuses to run
   when FROM is not strictly older than TO** — that constraint is real and
   still holds. It used to be phrased as "Rollback is not supported", which

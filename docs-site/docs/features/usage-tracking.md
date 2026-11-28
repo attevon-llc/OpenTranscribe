@@ -1,5 +1,4 @@
 ---
-sidebar_position: 9
 title: Usage Tracking
 ---
 
@@ -14,18 +13,27 @@ customer does: where did it go?
 
 ## What is recorded
 
-One record per assistant message, containing counts and identifiers only — **never
-message content or transcript text**:
+Every LLM-backed run records its token usage, not only chat. Chat writes one event per assistant
+message (`chat.tokens`); the background features write one event per task run:
 
-| Field | Meaning |
+| Feature | Event type |
 |---|---|
-| Prompt / completion tokens | What the provider reported |
-| Cache read / write tokens | Prompt-cache activity, tracked separately (see below) |
-| Provider and model | Which model answered |
-| Retrieved chunks | How many transcript excerpts were sent |
-| Grounded | Whether the answer used your transcripts |
+| Chat | `chat.tokens` |
+| Summarization | `summary.tokens` |
+| Topic and tag suggestions | `topics.tokens` |
+| Speaker identification suggestions | `speaker_id.tokens` |
+| LLM redaction detector | `redaction.tokens` |
 
-Records are keyed on the message, so a retry or a replay cannot double-count.
+Events hold counts and identifiers only, **never message content or transcript text**: the total, the
+prompt and completion split, cache read and write tokens (tracked separately, see below), provider and
+model, and for chat the number of retrieved excerpts and whether the answer was grounded in your
+transcripts. The owner and organization come from the file the run worked on.
+
+Events are written **one row per attempt**. A retry that spends tokens gets its own row, because
+those tokens are real cost; a redelivery of the same attempt does not add a second one, and a run
+that fails after spending tokens still records what it spent. When a provider reports no usage, the
+prompt and reply are estimated at about four characters per token and the event is flagged as
+estimated. A failure to record usage is logged and never fails the task.
 
 :::note[Usage history outlives conversations]
 Usage records are stored separately from conversations on purpose. If you enable
@@ -43,8 +51,8 @@ GET /api/usage/me/daily?days=30    # daily series, for charting
 
 `days` accepts 1–365 and defaults to 30.
 
-The summary returns per-model rows plus totals, including how many messages were
-grounded in your transcripts versus answered without context.
+The summary returns totals plus breakdowns `by_model`, `by_feature` and `by_event_type`, including
+how many chat messages were grounded in your transcripts versus answered without context.
 
 ## About the cost figures
 
@@ -84,28 +92,19 @@ directions.
 
 ## What drives chat cost
 
-The number that surprises people is the **retrieved context**, not the question.
-
-A chat message sends the retrieved transcript excerpts plus recent conversation
-history, so a five-word question can still carry several thousand input tokens.
-At the default of up to 40 excerpts of ~200 words each, that can be 10,000 tokens
-or more on *every* message regardless of what you typed.
-
-To reduce it:
-
-- **Scope tightly.** Fewer recordings means fewer, better excerpts.
-- **Start a new chat when the topic changes** — long threads carry history forward.
-- **Lower "Excerpts per answer"** in **Settings → Chat** (your own chats) or **Settings → Chat → Advanced features** (administrators, for everyone).
-- **Turn off "Use my transcripts"** for questions that aren't about your
-  recordings; no retrieval happens, so only your question is sent.
-
-See [AI Chat](./rag-chat.md#chatting-efficiently) for the fuller version.
+The number that surprises people is the **retrieved context**, not the question: a chat message
+sends the retrieved excerpts plus recent history, so a five-word question can still carry thousands
+of input tokens. Scoping a chat tightly, starting a new chat when the topic changes and lowering
+**Excerpts per answer** in **Settings, Chat** all reduce it. See
+[Chatting with transcripts](../user-guide/chatting-with-transcripts.md) and
+[AI Chat](./rag-chat.md#administration).
 
 ## Limits
 
 Administrators can cap per-user messages per hour and concurrent replies in
-**Settings → Chat → Advanced features**. These bound request *volume*; the excerpt settings
-above bound the tokens each request costs.
+**Settings → Chat → Advanced features**. These bound request *volume*. Daily (per user) and monthly
+(per instance) token limits are described in
+[AI summarization](../user-guide/ai-summarization.md).
 
 ## Spend per user (administrators)
 

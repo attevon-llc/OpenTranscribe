@@ -457,6 +457,8 @@ pytest_plugins = [
     "fixtures.auth_state_isolation",
     # `open_registration`: opt-in fixture that opens self-registration in the test savepoint.
     "fixtures.open_registration",
+    # `directory_off`: pins `ldap_enabled=False` over whatever the database's auth_config holds.
+    "fixtures.directory_off",
     "fixtures.production_txn",
     # `tracking_env`: detect_speaker_attributes_task with a real DB session and everything slow faked.
     "fixtures.speaker_attribute_tracking",

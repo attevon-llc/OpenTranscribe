@@ -1,7 +1,3 @@
----
-sidebar_position: 2
----
-
 # Hardware Requirements
 
 OpenTranscribe is designed to run on a wide range of hardware configurations, from minimal setups to high-performance systems. This guide outlines the requirements and recommendations for different use cases.
@@ -20,7 +16,7 @@ For small-scale testing or low-volume transcription work with the full image run
 - **RAM**: 8GB minimum
 - **Storage**: 20GB free space (10GB for Docker images, 10GB for models and data)
 - **Operating System**: Linux, macOS, or Windows with WSL2
-- **Docker**: Docker Engine 24.0+ with the Docker Compose v2 plugin (`docker compose`)
+- **Docker**: Docker Engine with the Docker Compose v2 plugin (`docker compose`)
 
 **Performance**:
 - Transcription speed: ~0.5-1x realtime (slower than playback)
@@ -47,15 +43,15 @@ For regular use and production deployments:
   - RTX 4070/4080/4090 (12-24GB) - Best consumer GPUs
   - Tesla T4 (16GB) - Good for servers/cloud
   - A4000/A5000/A6000 (16-48GB) - Professional workstations
-- **CUDA**: an NVIDIA driver recent enough for CUDA 12.x (the image bundles CUDA 12.8 runtime libraries; no host CUDA toolkit is needed). See [GPU Setup](./gpu-setup.md)
+- **NVIDIA driver**: 570 or newer (the image bundles the CUDA 12.8 runtime; no host CUDA toolkit is needed). See [GPU Setup](./gpu-setup.md)
 - **Storage**: 50GB+ free space
   - 15GB for Docker images
-  - 3GB for AI models (cached locally)
-  - 32GB+ for media files and database
+  - 2-5GB for AI models (cached locally, see [Model Cache](#model-cache))
+  - the rest for media files and database
 - **Network**: 100Mbps+ for YouTube downloads
 
 **Performance**:
-- Transcription speed: ~40x realtime with large-v3-turbo (full pipeline)
+- Transcription speed: ~40x realtime with large-v3-turbo (full pipeline, measured on a high-end card; see [Performance Benchmarks](#performance-benchmarks))
 - Example: 1-hour video processes in roughly 1.5 minutes
 - Suitable for: Production use, high-volume transcription
 
@@ -110,20 +106,9 @@ See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for configuration
 
 ## Cloud & Server Deployments
 
-### AWS / Cloud Provider Recommendations
+### Cloud Instances
 
-| Use Case | Instance Type | GPU | vCPU | RAM | Estimated Cost |
-|----------|--------------|-----|------|-----|----------------|
-| Light Use | g4dn.xlarge | T4 (16GB) | 4 | 16GB | ~$0.52/hour |
-| Standard | g4dn.2xlarge | T4 (16GB) | 8 | 32GB | ~$0.75/hour |
-| High Performance | p3.2xlarge | V100 (16GB) | 8 | 61GB | ~$3.06/hour |
-| Multi-GPU | p3.8xlarge | 4x V100 | 32 | 244GB | ~$12.24/hour |
-
-:::tip[Cost Optimization]
-- Use spot instances for non-critical workloads (50-70% cost savings)
-- Stop instances when not in use
-- Consider reserved instances for 24/7 deployments (40-60% savings)
-:::
+A single-GPU instance with a 16GB card (for example AWS `g4dn`, NVIDIA T4) is the usual starting point. Spot instances and stopping idle instances cut cost.
 
 ### Self-Hosted Server
 
@@ -147,13 +132,14 @@ For on-premise deployments:
 
 AI models are cached locally to avoid re-downloading:
 
-| Model Category | Size | Purpose |
+| Model Category | Approx. size | Purpose |
 |----------------|------|---------|
-| WhisperX Models | ~1.5GB | Speech recognition |
-| PyAnnote Models | ~500MB | Speaker detection and voiceprints on this server |
+| Whisper models (default `large-v3-turbo`) | ~1.5GB per model | Speech recognition |
+| PyAnnote models | ~500MB | Speaker detection and voiceprints on this server |
 | Sentence Transformers | ~80MB | Semantic search |
 | NLTK Data | ~13MB | Text processing |
-| **Total** | **~2.1GB** | All AI models |
+
+These core models total about 2GB. The optional neural-search, reranker and redaction models, and each extra Whisper model you select, add to that, so plan for 5GB. Which are fetched is covered in [HuggingFace Setup](./huggingface-setup.md) and [Offline Installation](./offline-installation.md).
 
 **Configuration**: Set `MODEL_CACHE_DIR` in `.env` (default: `./models`)
 
@@ -240,22 +226,15 @@ nproc
 
 Real-world performance examples:
 
-Only the high-end card below was benchmarked (see `docs/BENCHMARK_RESULTS.md`: 37-40x realtime single-file, full pipeline, `large-v3-turbo`). The other figures are estimates and will vary with model, file length and settings.
+Only the high-end card below was benchmarked (see [`docs/BENCHMARK_RESULTS.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BENCHMARK_RESULTS.md): 37-40x realtime single-file, full pipeline, `large-v3-turbo`). The other figures are estimates and will vary with model, file length and settings.
 
-### Entry-Level GPU (RTX 3060 12GB)
-
-- Concurrent jobs: 1-2 recommended
-
-### Mid-Range GPU (RTX 3080 12GB)
-
-- Concurrent jobs: 2-3 with GPU scaling
+Concurrent-job counts depend on VRAM: 12GB cards handle 1-3 jobs, 48GB cards 4-6 with GPU scaling.
 
 ### High-End GPU (RTX A6000 48GB)
 
 - 1-hour audio: roughly 1.5 minutes
 - 3-hour meeting: roughly 4.5 minutes
-- Concurrent jobs: 4-6 with GPU scaling
-- Can handle local LLM + transcription simultaneously
+- Can handle a local LLM and transcription at the same time
 
 ## Upgrade Paths
 
@@ -295,7 +274,7 @@ For enterprise deployments:
 
 ## NVIDIA Blackwell GPUs
 
-NVIDIA Blackwell GPUs (GB10x/GB20x series, e.g., DGX Spark) require a separate build due to updated CUDA libraries and driver requirements. See the `docs/BLACKWELL_SETUP.md` file in the repository for configuration details.
+NVIDIA Blackwell GPUs (GB10x/GB20x series, e.g., DGX Spark) require a separate build due to updated CUDA libraries and driver requirements. Use the `docker-compose.blackwell.yml` overlay; see [`docs/BLACKWELL_SETUP.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BLACKWELL_SETUP.md) for configuration details.
 
 ## Next Steps
 

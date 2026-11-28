@@ -26,6 +26,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_watch_source
 from pydantic import ValidationError
 
 from app.models.email_notification_config import EmailNotificationConfig
@@ -38,17 +39,7 @@ BASE = "/api/watch-sources"
 
 
 def _make_source(db_session, owner) -> WatchSource:
-    source = WatchSource(
-        uuid=uuid_pkg.uuid4(),
-        user_id=owner.id,
-        created_by=owner.id,
-        name=f"watch-{uuid_pkg.uuid4().hex[:8]}",
-        source_type="local",
-        local_path=f"pytest/{uuid_pkg.uuid4().hex[:8]}",
-    )
-    db_session.add(source)
-    db_session.commit()
-    db_session.refresh(source)
+    source: WatchSource = add_watch_source(db_session, owner.id)
     return source
 
 

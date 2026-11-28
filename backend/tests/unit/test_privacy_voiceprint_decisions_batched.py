@@ -10,7 +10,6 @@ together, and the budget test keeps the N+1 from coming back.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 
 import pytest
@@ -24,6 +23,9 @@ from app.services.privacy.policy import Decision
 from app.services.privacy.policy import PrivacyCeiling
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import machine_identity_clauses
+from tests.fixtures.media_rows import add_collection
+from tests.fixtures.media_rows import add_media_file
+from tests.fixtures.media_rows import grant_collection
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
@@ -268,11 +270,7 @@ def _shared_voiceprint_profiles(db, member, n, *, off_every: int = 3):
     the same answer everywhere and the hidden links reach the counts.
     """
     from app.core import constants
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.media import MediaFile
     from app.models.prompt import UserSetting
-    from app.models.sharing import CollectionShare
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerProfile
 
@@ -291,39 +289,22 @@ def _shared_voiceprint_profiles(db, member, n, *, off_every: int = 3):
         profile = SpeakerProfile(
             uuid=uuid_pkg.uuid4(), user_id=owner.id, name=f"VP Profile {owner.id}"
         )
-        media = MediaFile(
-            uuid=uuid_pkg.uuid4(),
-            user_id=owner.id,
-            filename=f"vp{i}.mp4",
-            title=f"vp{i}",
-            storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-            content_type="video/mp4",
-            file_size=1,
-            status="completed",
-            upload_time=dt.datetime.now(dt.UTC),
-        )
-        collection = Collection(user_id=owner.id, name=f"vp{i}", description="")
-        db.add_all([profile, media, collection])
+        db.add(profile)
         db.flush()
-        db.add_all(
-            [
-                Speaker(
-                    uuid=uuid_pkg.uuid4(),
-                    user_id=owner.id,
-                    media_file_id=media.id,
-                    name="SPEAKER_00",
-                    profile_id=profile.id,
-                    identity_source="voiceprint_link",
-                ),
-                CollectionMember(collection_id=collection.id, media_file_id=media.id),
-                CollectionShare(
-                    collection_id=collection.id,
-                    shared_by_id=owner.id,
-                    target_type="user",
-                    target_user_id=member.id,
-                    permission="viewer",
-                ),
-            ]
+        media = add_media_file(
+            db, owner.id, prefix=f"vp{i}", suffix="mp4", content_type="video/mp4", commit=False
+        )
+        collection = add_collection(db, owner, media, name=f"vp{i}", commit=False)
+        grant_collection(db, collection, member)
+        db.add(
+            Speaker(
+                uuid=uuid_pkg.uuid4(),
+                user_id=owner.id,
+                media_file_id=media.id,
+                name="SPEAKER_00",
+                profile_id=profile.id,
+                identity_source="voiceprint_link",
+            )
         )
     db.commit()
     return off_names

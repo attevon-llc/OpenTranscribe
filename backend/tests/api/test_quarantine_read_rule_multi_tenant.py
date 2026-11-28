@@ -12,10 +12,9 @@ import uuid
 
 import pytest
 from fastapi import status
+from fixtures.media_rows import add_collection
 
 from app.core.config import settings
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
@@ -63,13 +62,11 @@ def quarantined_world(db_session, admin_user):
         end_time=1.0,
         text="segment text",
     )
-    collection = Collection(
-        uuid=uuid.uuid4(), name=f"quarantine-rule-{uuid.uuid4().hex[:8]}", user_id=admin_user.id
+    db_session.add_all([speaker, segment])
+    db_session.commit()
+    collection = add_collection(
+        db_session, admin_user, media_file, name=f"quarantine-rule-{uuid.uuid4().hex[:8]}"
     )
-    db_session.add_all([speaker, segment, collection])
-    db_session.commit()
-    db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.commit()
     return media_file, speaker, segment, collection
 
 

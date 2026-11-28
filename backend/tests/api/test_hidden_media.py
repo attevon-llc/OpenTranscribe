@@ -16,12 +16,12 @@ from datetime import timedelta
 import pytest
 from fastapi import status
 from fixtures.api_responses import ok_json
+from fixtures.media_rows import add_collection
 from fixtures.media_rows import add_collection_share
 from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
 from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
@@ -317,12 +317,7 @@ def test_a_collections_lists_honour_the_hidden_mode(
 ):
     hidden_file = _file(db_session, normal_user)
     shown_file = _file(db_session, normal_user)
-    collection = Collection(uuid=uuid.uuid4(), name="Mine", user_id=normal_user.id)
-    db_session.add(collection)
-    db_session.commit()
-    for media_file in (hidden_file, shown_file):
-        db_session.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db_session.commit()
+    collection = add_collection(db_session, normal_user, [hidden_file, shown_file], name="Mine")
     _hide(client, user_token_headers, hidden_file)
 
     def _members(**params) -> set[str]:

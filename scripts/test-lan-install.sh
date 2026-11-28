@@ -11,7 +11,7 @@
 #   3  the app answers over HTTPS (/api/auth/session -> 200)
 #   4  plain HTTP on 80 only redirects to HTTPS (never serves the app)
 #   5  the plain app port (5173) is NOT reachable from this device (D11 / #1332)
-#   6  the API (8080) and docs (5183) ports are NOT reachable from this device
+#   6  the API (5174, the published BACKEND_PORT) and docs (5183) ports are NOT reachable from this device
 #   7  the sign-in cookie is flagged Secure (browsers drop it otherwise)
 #   8  (optional) without --ca, the certificate is rejected: proves the CA is not already trusted
 #      system-wide by accident (--expect-untrusted)
@@ -32,7 +32,7 @@ CA=""
 HTTPS_PORT=443
 HTTP_PORT=80
 PLAIN_APP_PORT=5173
-API_PORT=8080
+API_PORT=5174  # BACKEND_PORT's default in docker-compose.yml; 8080 is only the in-container port
 DOCS_PORT=5183
 EXPECT_UNTRUSTED=0
 
@@ -79,7 +79,7 @@ is_local_host() {
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
-      --host | --ca | --https-port | --http-port | --plain-app-port)
+      --host | --ca | --https-port | --http-port | --plain-app-port | --api-port)
         [ $# -ge 2 ] || { echo "$1 needs a value" >&2; return 2; }
         ;;
     esac
@@ -89,6 +89,7 @@ parse_args() {
       --https-port) HTTPS_PORT="${2:-}"; shift 2 ;;
       --http-port) HTTP_PORT="${2:-}"; shift 2 ;;
       --plain-app-port) PLAIN_APP_PORT="${2:-}"; shift 2 ;;
+      --api-port) API_PORT="${2:-}"; shift 2 ;;
       --expect-untrusted) EXPECT_UNTRUSTED=1; shift ;;
       -h | --help) usage; return 3 ;;
       *) echo "unknown argument: $1" >&2; return 2 ;;

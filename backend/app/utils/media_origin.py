@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING
+from typing import NamedTuple
 from urllib.parse import urljoin
 from urllib.parse import urlparse
 
@@ -104,17 +105,36 @@ def host_matches(configured: str, candidate: str, scheme: str) -> bool:
     return origin[1:] == _host_identity(candidate, scheme)
 
 
-def _origin(url: str) -> tuple[str, str, int | None] | None:
-    """Return (scheme, host, effective port) of *url*, or None when it has no usable origin."""
+class UrlOrigin(NamedTuple):
+    """The origin a request URL addresses: scheme, lower-cased host and effective port."""
+
+    scheme: str
+    host: str
+    port: int
+
+    @property
+    def netloc(self) -> str:
+        """``host`` or ``host:port``, the port left out when it is the scheme's default."""
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        return host if self.port == _DEFAULT_PORTS[self.scheme] else f"{host}:{self.port}"
+
+
+def url_origin(url: str) -> UrlOrigin | None:
+    """The origin of an http(s) *url*, or None when it has no usable one.
+
+    This is the one place a request URL is split into scheme, host and port. A URL with
+    userinfo, an unsupported scheme, no host or an unparsable port has no usable origin, so
+    every comparison against a configured source fails closed.
+    """
     try:
         parsed = urlparse(url)
         host = parsed.hostname
-        port = parsed.port or _DEFAULT_PORTS.get(parsed.scheme)
+        port = parsed.port
     except ValueError:
         return None
     if parsed.scheme not in _DEFAULT_PORTS or not host or parsed.username or parsed.password:
         return None
-    return parsed.scheme, host.lower(), port
+    return UrlOrigin(parsed.scheme, host.lower(), port or _DEFAULT_PORTS[parsed.scheme])
 
 
 def resolve_same_origin_url(base_url: str, server_value: str) -> str | None:
@@ -127,8 +147,8 @@ def resolve_same_origin_url(base_url: str, server_value: str) -> str | None:
     if not server_value or any(ord(c) < 0x20 or c == "\\" for c in server_value):
         return None
     resolved = urljoin(base_url if base_url.endswith("/") else base_url + "/", server_value)
-    expected = _origin(base_url)
-    if expected is None or _origin(resolved) != expected:
+    expected = url_origin(base_url)
+    if expected is None or url_origin(resolved) != expected:
         return None
     return resolved
 

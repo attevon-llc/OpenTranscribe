@@ -35,8 +35,10 @@ from app.services.media_source_resolution import MediaSourceResolver
 from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
+from app.utils.media_origin import UrlOrigin
 from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
+from app.utils.media_origin import url_origin
 from app.utils.url_validation import pinned_requests_session
 
 logger = logging.getLogger(__name__)
@@ -50,6 +52,7 @@ _PROGRESS_START = 20
 _PROGRESS_END = 60
 _UNSAFE_FILENAME_CHARS = re.compile(r"[^\w\-. ]")
 
+_UNKNOWN_HOST = "URL hostname is not in the configured media sources"
 _NO_CREDENTIALS = (
     "Credentials for this media source are not configured. Either provide credentials in "
     "the request or configure them in Settings > Media Sources."
@@ -91,11 +94,10 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
     def can_handle(self, url: str, user_id: int | None = None) -> bool:
         """True for an http(s) URL on a configured source that points at a media item."""
         try:
+            origin = url_origin(url)
+            if origin is None or not self._is_allowed_host(origin, user_id):
+                return False
             parsed = urlparse(url)
-            if parsed.scheme not in ("http", "https"):
-                return False
-            if not self._is_allowed_host(parsed, user_id):
-                return False
             if parse_qs(parsed.query).get("m"):
                 return True
             return _path_segments(parsed)[:3] == _API_PREFIX
@@ -109,17 +111,17 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         Raises:
             InvalidInputError: If the host is not a configured source or no token is present.
         """
-        parsed = urlparse(url)
-        base_url = self._configured_base_url(parsed, user_id)
+        origin = url_origin(url)
+        base_url = self._configured_base_url(origin, user_id) if origin else None
         if base_url is None:
-            raise InvalidInputError("URL hostname is not in the configured media sources")
-        token = _media_token(parsed)
+            raise InvalidInputError(_UNKNOWN_HOST)
+        token = _media_token(urlparse(url))
         if not token:
             raise InvalidInputError("Missing media token (m query param or /api/v1/media/<token>)")
         return token, base_url
 
     def _resolve_credentials(
-        self, parsed: ParseResult, supplied: MediaCredentials | None, user_id: int | None
+        self, origin: UrlOrigin | None, supplied: MediaCredentials | None, user_id: int | None
     ) -> MediaCredentials:
         """The login to use: request values first, each missing half filled from the stored source.
 
@@ -127,9 +129,9 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             InvalidInputError: If neither the request nor the stored source completes the login.
         """
         credentials = supplied or MediaCredentials()
-        if not credentials.complete:
+        if not credentials.complete and origin is not None:
             stored_user, stored_password = self._get_stored_credentials(
-                parsed.netloc, user_id=user_id, scheme=parsed.scheme
+                origin.netloc, user_id=user_id, scheme=origin.scheme
             )
             credentials = credentials.completed_from(
                 MediaCredentials.of(stored_user, stored_password)
@@ -154,15 +156,17 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
                 address.
             UpstreamServiceError: The site did not answer as expected.
         """
-        parsed = urlparse(url)
-        site_login = self._resolve_credentials(parsed, credentials, user_id)
+        origin = url_origin(url)
+        site_login = self._resolve_credentials(origin, credentials, user_id)
+        if origin is None:
+            raise InvalidInputError(_UNKNOWN_HOST)
         token, base_url = self._get_token_and_base_url(url, user_id=user_id)
         if base_url.startswith("http://"):
             logger.warning(
                 "MediaCMS source %s is configured for plain http; credentials are sent unencrypted",
                 urlparse(base_url).netloc,
             )
-        verify = self._get_verify_ssl_for_host(parsed.netloc, user_id=user_id, scheme=parsed.scheme)
+        verify = self._get_verify_ssl_for_host(origin.netloc, user_id=user_id, scheme=origin.scheme)
 
         try:
             # Defence in depth over the schema guard on the stored hostname
@@ -266,8 +270,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         if download_url is None:
             raise UpstreamServiceError("MediaCMS returned an invalid media URL")
 
-        parsed = urlparse(url)
-        verify = self._get_verify_ssl_for_host(parsed.netloc, user_id=user_id, scheme=parsed.scheme)
+        verify = self._verify_ssl_for(url, user_id)
         if progress_callback:
             progress_callback(_PROGRESS_START, "Starting authenticated media download...")
 
@@ -311,6 +314,13 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             filename=filename,
             info=self._build_media_info(token, base_url, media_info, url),
         )
+
+    def _verify_ssl_for(self, url: str, user_id: int | None) -> bool:
+        """TLS verification for the source ``url`` is on; the global setting for an unknown origin."""
+        origin = url_origin(url)
+        if origin is None:
+            return self.verify_ssl
+        return self._get_verify_ssl_for_host(origin.netloc, user_id=user_id, scheme=origin.scheme)
 
     @staticmethod
     def _write_stream(

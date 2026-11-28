@@ -100,12 +100,6 @@ unavailable.
 
 ## Per-file history: what a source imported, skipped, or failed on
 
-:::note[New in v0.6.0]
-Previously the source card showed only aggregate counts, so there was no way to see *which*
-file failed or why. Earlier versions of this page described expanding a source for its
-per-file history; that screen did not exist until now.
-:::
-
 Click **Files** on a source card to open its import history. Each row is a *tracking record* —
 what the scanner observed at a path — not a library file:
 
@@ -148,63 +142,21 @@ clear noise, not to delete media.
 ## Email notifications (experimental)
 
 :::warning[Experimental]
-Email delivery has not yet been verified against a live provider — test before relying on it.
+Email delivery has not yet been verified against a live provider. Test before relying on it.
 :::
 
-Super admins can add reusable email configurations under **Settings → Watch Sources → Email
-Notifications**, then link them to a source. Click the info (ⓘ) icon for setup guidance:
+Super admins create the email configurations (SMTP, Microsoft 365, Exchange) under **Settings → Watch Sources → Email Notifications**; setup for each provider is in [Email delivery](../authentication/email-delivery.md). Use **Test** on a saved configuration to check its connection.
 
-- **SMTP (Gmail, Outlook, Yahoo, …)** — host, port, username, password. If your account uses
-  two-factor authentication, create an **App Password** and use that instead of your login
-  password. Typical Gmail settings: `smtp.gmail.com`, port `587`, STARTTLS.
-- **Microsoft 365** — for tenants where SMTP is disabled. Register an Azure AD application with
-  the **Mail.Send** application permission (admin-consented), then enter its tenant ID, client
-  ID, and a client secret. Mail is sent via the Microsoft Graph API.
-  Microsoft 365 delivery has not yet been verified against a live tenant by the project, so
-  treat it as unverified: use **Test connection** (below) and send a real invitation before
-  relying on it.
-- **Exchange (on-prem)** — server host, optional domain, and a mailbox username/password
-  (authenticated SMTP submission).
+Click **Notifications** on a source card to attach a configuration to a source you own; you do not need to be a super admin. Per link, set:
 
-**Test connection.** Under **Settings → Authentication → Auth Email**, once a configuration is
-designated and active, **Test connection** checks its connection and credentials through the same
-check as the Test button on each email configuration. It does not send a message, and a failed
-connection is reported as a failed test rather than an error.
+- **Notify on a successful scan** and **Notify when a scan has errors**, evaluated per scan, not per file.
+- **Additional recipients**, a comma-separated list sent in addition to the configuration's own recipients.
 
-Use **Test** on a saved email config to validate the connection.
-
-### Choosing which sources a config notifies
-
-:::note[New in v0.6.0]
-Configurations could be created but not attached to a particular source, so "email me only when
-*this* source has a problem" could not be expressed.
-:::
-
-Click **Notifications** on a source card. You do **not** need to be a super admin — creating a
-configuration holds mailbox credentials and stays super-admin work, but attaching an existing
-one to a source you own is yours to do. Pick a configuration, attach it, and set per link:
-
-- **Notify on a successful scan** and **Notify when a scan has errors** — these are evaluated
-  **per scan, not per file**: a scan counts as an error if any file in it failed.
-- **Additional recipients** — a comma-separated list, sent *in addition to* the configuration's
-  own default recipients. A malformed address is rejected as you save rather than silently
-  dropped at send time.
-
-The panel warns you when a link is configured but would send nothing — both options switched
-off, a disabled configuration, or no recipients on either side. Each of those looks complete on
-its own, and only the combination is empty.
-
-Deleting a configuration detaches it from every source using it, so those sources stop being
-notified. The count of sources using a configuration is shown next to it before you delete.
+The panel warns when a link would send nothing (both options off, a disabled configuration, or no recipients). Deleting a configuration detaches it from every source.
 
 ## Admin: global settings
 
-:::note[Changed in v0.5.0]
-The Global Settings panel and the email-notification configs above now require the
-**super_admin** role rather than `admin`. Managing your own watch sources is unaffected.
-:::
-
-Super admins see a **Global Settings** panel:
+The Global Settings panel and the email configurations above need the **super_admin** role. Managing your own watch sources is unaffected. Super admins see a **Global Settings** panel:
 
 - **Watch Sources enabled** — master on/off.
 - **File stability wait (seconds)** — files modified within this many seconds are treated as

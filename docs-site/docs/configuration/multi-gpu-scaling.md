@@ -35,7 +35,9 @@ This page covers `--gpu-scale` only. For `--with-gpu-split`, see
 [Deployment Configuration](../operations/deployment-configuration.md#split-gpu-transcription-on-one-card-diarization-on-another).
 The two flags combine on a 3+ GPU host if you want both behaviors at once.
 
-## Hardware Example
+## Example layout
+
+An illustrative layout; GPU numbers are host-specific.
 
 ```
 GPU 0: NVIDIA RTX A6000 (49GB) - Local LLM (vLLM/Ollama)
@@ -70,6 +72,8 @@ GPU_SCALE_WORKERS=4
 GPU_SCALE_DEFAULT_WORKER=1
 ```
 
+Leave `GPU_SCALE_ENABLED` out. `GPU_SCALE_POOL` and `GPU_SCALE_MAX_TASKS` (default `threads` and 500) are advanced worker-pool knobs.
+
 ### Step 2: Start with Scaling
 
 ```bash
@@ -78,6 +82,9 @@ GPU_SCALE_DEFAULT_WORKER=1
 
 # Production
 ./opentr.sh start prod --gpu-scale
+
+# Per run, instead of GPU_SCALE_DEFAULT_WORKER in .env (applied after .env)
+./opentr.sh start dev --gpu-scale --gpu-scale-default-worker 0
 
 # Reset with scaling
 ./opentr.sh reset dev --gpu-scale
@@ -93,13 +100,9 @@ GPU_SCALE_DEFAULT_WORKER=1
 
 Figures are full-pipeline throughput (transcription, speaker detection, speaker assignment) on one RTX A6000 with `large-v3-turbo`, from `docs/BENCHMARK_RESULTS.md`; a 4-worker run is not 4x faster. Adding workers mainly improves GPU utilisation; per-file time rises as workers compete.
 
-## VRAM Requirements
+## VRAM
 
-| Workers | Recommended VRAM | Supported Models |
-|---------|------------------|------------------|
-| 2 | 12GB+ | large-v2 |
-| 4 | 24GB+ | large-v2 |
-| 6 | 48GB+ | large-v2 |
+Size the worker count to the card's VRAM. Four workers were measured on a 48 GB card with `large-v3-turbo`; start lower on a smaller card and watch `nvidia-smi`.
 
 ## Monitoring
 
@@ -111,24 +114,12 @@ watch -n 1 nvidia-smi
 ./opentr.sh logs celery-worker-gpu-scaled
 
 # Monitor task queue
-# Open: http://localhost:5175/flower
+# Open: http://localhost:5175/flower (or /flower/ behind NGINX)
 ```
 
 ## Troubleshooting
 
-### Out of Memory Errors
-
-Reduce worker count:
-```bash
-GPU_SCALE_WORKERS=2  # instead of 4
-```
-
-### Poor GPU Utilization
-
-Increase worker count (if VRAM available):
-```bash
-GPU_SCALE_WORKERS=6  # instead of 4
-```
+Out-of-memory errors: lower `GPU_SCALE_WORKERS`. Poor GPU utilisation with spare VRAM: raise it.
 
 ## Next Steps
 

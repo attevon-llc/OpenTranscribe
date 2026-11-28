@@ -28,6 +28,11 @@ Four independent layers, each enough to stop a change on its own:
 Every route of the application is checked against the first layer by an automated test, so a
 new feature is refused on the demo as soon as it is added.
 
+`DEMO_MODE=true` is the read-only switch. It does not set `OPENTRANSCRIBE_DEMO_MODE`, the separate
+variable that marks a deployment as a demo for the anonymous usage report (see
+[Telemetry](./telemetry.md)). The report is off by default (`DO_NOT_TRACK=1` ships in the images), so
+a demo reports nothing unless someone opts in.
+
 Asking new questions in chat is turned off on the demo: it would call a language model, which costs money and compute. Instead the demo user finds a few finished conversations in the chat sidebar, generated once with a real model (see [Pre-generated chat conversations](#pre-generated-chat-conversations)).
 
 ## Runbook order
@@ -274,7 +279,7 @@ any personal details used to show redaction must be invented and marked `synthet
 host:
 
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend      # a checkout: ./opentr.sh shell backend
 python -m app.scripts.demo_seed validate --bundle /path/to/bundle
 ```
 
@@ -285,7 +290,7 @@ so it is transcribed and diarized. Name each upload with the item's `title` or m
 `transcripts/<item>.json` (segments in time order, plus the speakers' display names):
 
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend      # a checkout: ./opentr.sh shell backend
 python -m app.scripts.demo_seed export --bundle /path/to/bundle --manifest /path/to/manifest.json
 ```
 
@@ -314,8 +319,8 @@ cut, and third-party material a page marks as such is excluded). Items must also
 and socially neutral: no elections or partisan politics, health or drug controversy, crashes or
 casualties, conflict, crime or immigration. FCC and OSHA are excluded because their licence pages
 could not be read, and LibriVox is excluded because volunteer readers are private individuals.
-Re-read every licence page and set `license_checked_on` when you build the bundle. The owner
-approves the final item list.
+Re-read every licence page and set `license_checked_on` when you build the bundle. A project
+maintainer approves the final item list.
 
 ### Pre-generated chat conversations
 
@@ -325,7 +330,7 @@ recordings; the mock LLM is refused. Generate them once, when you build the bund
 throwaway stack:
 
 1. Seed the bundle's recordings into a `--fresh` stack with `DEMO_MODE=false` and configure a
-   real model for the demo user (vLLM on GPU 2, or GPU 1).
+   real model for the demo user (for example a vLLM server).
 2. Write the questions in `demo/conversation-prompts.json` (conversation id, title, the bundle
    item ids it covers, the questions).
 3. Run the generator, which asks each question over the chat API and writes the answers, with

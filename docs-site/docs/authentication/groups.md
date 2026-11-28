@@ -5,12 +5,9 @@ sidebar_position: 5
 
 # IdP group mapping
 
-Both directory paths already carry the caller's full group list — `memberOf` for LDAP, the
-configured roles claim for OIDC — and until v0.5.0 everything but a single "is this an admin"
-bit was discarded. **Group mapping** is what consumes the rest: a mapping binds one claim value
-to an in-app group, to a role grant, or to both.
-
-Added by migration `v378_idp_group_mapping`.
+Both directory paths carry the caller's full group list: `memberOf` for LDAP, the configured
+roles claim for OIDC. A **group mapping** binds one claim value to an in-app group, to a role
+grant, or to both.
 
 :::note[Admin panel covers LDAP and OIDC]
 Settings → Authentication → **Group mappings** (`GroupMappingSettings`) lets a super_admin
@@ -87,14 +84,6 @@ whose actor is the directory (`idp_login` or `directory_sync`) rather than a per
 Only rows whose `source` is a directory are ever removed. A `manual` membership survives every
 pass, is never removed, and is never converted — a mapping that would duplicate one leaves it
 manual. If an admin put someone in a group by hand, that decision outlives the directory.
-
-`user_group_member.source` defaults to `manual`, so the default *is* the backfill: every
-membership that existed before `v378` stays hand-managed.
-
-### Upgrading changes nothing on its own
-
-With no mappings configured, `resolve_grants` returns an empty result and the pass is a no-op:
-no membership changes, and the legacy admin signal alone decides `admin`, exactly as before.
 
 ### OIDC is login-time only
 

@@ -50,13 +50,12 @@ _DECIDED = (
 #: G5 is the load-bearing half of this list: these are the paths that keep a
 #: digest's permissions and tenancy correct, and filtering them is the leak.
 _ALLOWED: dict[str, str] = {
-    "tasks/search_file_field_tasks.py::update_file_access_index": (
-        "G5: the ACL rewrite keys on file_id and MUST reach digest documents. "
-        "A digest excluded here keeps the ACL it was last stamped with."
-    ),
-    "tasks/search_file_field_tasks.py::update_file_tags_index": (
-        "G5, same shape: tags are denormalised onto every document of the file, "
-        "digests included, or a tag-scoped chat query silently skips them."
+    "tasks/search_file_field_tasks.py::_rewrite_file_documents": (
+        "G5: the one rewrite behind the ACL (update_file_access_index) and tag "
+        "(update_file_tags_index) updates. It keys on file_id and MUST reach digest and "
+        "summary documents: a digest excluded here keeps the ACL it was last stamped with "
+        "(a permission leak after a share revocation), and a digest with stale tags drops "
+        "out of tag-scoped chat."
     ),
     "tasks/tenant_backfill_task.py::_backfill_file_uuid_docs": (
         "G5: the tenant stamp keys on file_uuid and must reach every plane, or a "
@@ -154,7 +153,7 @@ def test_the_sweep_finds_the_readers_it_is_meant_to_check() -> None:
         "services/search/suggestions.py::get_available_filters",
         "services/search/suggestions.py::get_suggestions",
         "tasks/reindex_completion.py::_cleanup_orphaned_chunks",
-        "tasks/search_file_field_tasks.py::update_file_access_index",
+        "tasks/search_file_field_tasks.py::_rewrite_file_documents",
     ):
         assert expected in keys, f"the sweep no longer reaches {expected} — it is broken"
 

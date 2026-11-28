@@ -32,6 +32,10 @@ def _rewrite_file_documents(
 ) -> tuple[int, bool]:
     """Overwrite fields on every chunks-index document of one file.
 
+    The query keys on ``file_id`` alone, with no plane filter: the fields written here (ACL,
+    tags) are denormalised onto digest and summary documents too, and skipping those would
+    leave a revoked share readable through a digest.
+
     One request per file keeps conflict counts attributable: ``conflicts="proceed"``
     skips a document another writer changed, and a single request over many files
     would report only a total, forcing a rebuild of all of them.

@@ -44,7 +44,6 @@ from app.api.endpoints.auth.authenticators import _authenticate_ldap_user
 from app.api.endpoints.auth.authenticators import _authenticate_local_user
 from app.api.endpoints.auth.authenticators import _authenticate_production_user
 from app.api.endpoints.auth.authenticators import _authenticate_testing_user
-from app.api.endpoints.auth.authenticators import _build_user_data
 from app.api.endpoints.auth.authenticators import _check_user_active
 from app.api.endpoints.auth.authenticators import _ensure_user_uuid
 from app.api.endpoints.auth.authenticators import _get_user_role

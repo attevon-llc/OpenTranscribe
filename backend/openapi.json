@@ -2571,7 +2571,7 @@
             "type": "boolean"
           },
           "rerank_enabled": {
-            "default": true,
+            "default": false,
             "title": "Rerank Enabled",
             "type": "boolean"
           },
@@ -3149,6 +3149,11 @@
             ],
             "title": "Default Search Mode",
             "type": "string"
+          },
+          "effective_rerank_enabled": {
+            "default": false,
+            "title": "Effective Rerank Enabled",
+            "type": "boolean"
           },
           "final_chunks": {
             "anyOf": [

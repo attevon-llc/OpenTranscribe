@@ -325,6 +325,8 @@ export interface ChatUserSettings {
   final_chunks?: number | null;
   /** null inherits. Can only turn reranking OFF, never on when the admin has it off. */
   rerank_enabled?: boolean | null;
+  /** Server-resolved: what this user's chats actually get. Render it; never derive it. */
+  effective_rerank_enabled: boolean;
 }
 
 export interface ContextEstimate {

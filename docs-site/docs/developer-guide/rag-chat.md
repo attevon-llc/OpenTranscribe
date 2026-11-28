@@ -4,8 +4,7 @@ sidebar_position: 6
 
 # RAG Chat (Internals)
 
-This page documents the architecture of the AI Chat / RAG feature
-([issue #52](https://github.com/attevon-llc/OpenTranscribe/issues/52)): the retrieval
+This page documents the architecture of the AI Chat / RAG feature: the retrieval
 pipeline, the two security-critical stages, what the audit log records, and how to develop
 against it locally without a GPU or an LLM API key.
 
@@ -16,39 +15,27 @@ For the user-facing explanation, see [AI Chat (RAG)](../features/rag-chat.md).
 One chat turn runs through `backend/app/services/chat/`:
 
 ```
-scope → retrieve → rerank → diversity-sample → mask → prompt → stream → persist
+scope → route → plan → retrieve (parallel legs, map-reduce for corpus questions)
+      → rerank → diversity-sample → mask → prompt → stream → persist
 ```
 
 Each stage is its own module so the two security-critical ones (`redactor.py`,
-`prompting.py`) can be read and tested independently of the streaming plumbing:
+`prompting.py`) can be read and tested independently of the streaming plumbing. The directory has
+more modules than are listed here (routing, planning, aggregation, recurrence, map-reduce); these
+are the ones to read first:
 
 | File | Responsibility |
 |---|---|
-| `settings.py` | Admin knobs resolved in one `get_settings_map()` call |
 | `context_resolver.py` | Scope (files/collections/tags) → file uuids, resolved in Postgres |
 | `retrieval.py` | Cache → retrieve → rerank → diversity sample |
-| `reranker.py` | Lazy CPU cross-encoder singleton |
-| `query_rewriter.py` | Follow-up → standalone query |
-| `retrieval_cache.py` | Redis exact-query cache |
-| `redactor.py` | Re-masks retrieved chunks before the LLM |
+| `redactor.py` | Re-masks retrieved chunks before the LLM (`masking.py` decides whether, by provider) |
 | `prompting.py` | Layered system prompt + delimited excerpts, concatenation only |
-| `citations.py` | Structured citations |
 | `service.py` | SSE orchestration and the context-preparation phases |
-| `turn.py` | Turn state, cancel signal |
-| `prompt_budget.py` | Reply token budget and prompt assembly |
-| `planning_steps.py` | Query rewrite, the query plan, speaker-name resolution |
-| `fanout.py` | Planned parallel retrieval legs, enrichment, recurrence |
-| `masking.py` | Whether excerpt text is masked before the LLM (local vs remote provider) |
-| `evidence.py` | Quarantine drop, fail-closed filtering after masking, grounding diagnostics |
-| `summary_tier.py` | The `<overview>` block's source leg and composition |
 | `streaming.py` | Output redaction on the token stream |
 | `persistence.py` | Persistence, metering and audit |
-| `limits.py` | Per-user hourly + concurrency caps |
-| `hooks.py` | Cloud seam |
-| `trace.py` | Query-trace vocabulary: 16 stages, 6 outcomes, a scrubbed detail allowlist |
-| `trace_stream.py` | Bridges trace events from worker threads onto the SSE stream |
+| `trace.py` | Query-trace vocabulary: the `QueryStage` and `Outcome` enums and a scrubbed detail allowlist |
 
-## The query trace (GH #514)
+## The query trace
 
 A chat turn reports what it actually did, stage by stage, over the SSE stream.
 The client renders it as a collapsible tree beside the answer.
@@ -273,7 +260,7 @@ of serving requests. Always start it via `--with-mock-llm` so it runs on the app
 network.
 :::
 
-Fixtures and the full scenario/model table live in `backend/tests/CLAUDE.md`.
+The mock server is `scripts/mock-llm-server.py`; test fixtures live under `backend/tests/`.
 
 ## Concurrency slot handling
 

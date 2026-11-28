@@ -79,9 +79,7 @@ for account takeover.
 - **`proxy_groups_header` absent vs. empty are different instructions.** An absent header means
   "I do not manage your groups" and skips membership reconciliation entirely; an empty header
   reconciles membership to empty. Use `;` as `proxy_groups_separator` when the values are LDAP
-  DNs, which contain commas. See [IdP group mapping](./groups) — proxy-sourced mappings
-  (`source: "proxy"`) are created via `/api/admin/group-mappings`; the mapping admin panel only
-  offers `ldap`/`oidc` as the source today.
+  DNs, which contain commas. See [IdP group mapping](./groups) for proxy-sourced mappings.
 - **`proxy_role_header` is opt-in and capped at `admin`.** Empty means header-driven privilege is
   off (the default); `super_admin` is unreachable through it under any configuration. A
   deployment that never opts in cannot have an existing `admin` silently demoted by a login,

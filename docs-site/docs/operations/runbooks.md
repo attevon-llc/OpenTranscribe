@@ -8,6 +8,30 @@ description: Step-by-step procedures for common production scenarios
 
 This page provides step-by-step procedures for diagnosing and resolving common production issues in OpenTranscribe.
 
+:::info[Which script and which compose command?]
+The commands lead with the script of an **installed** deployment, `./opentranscribe.sh`
+(`start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `backup`, `restore`,
+`health`). From a **git checkout** use `./opentr.sh` for the same jobs (`./opentr.sh logs backend`,
+`./opentr.sh restart-backend`). Never run a bare `docker compose` in either: it misses the overlay
+files your stack was started with and can attach to a different database or storage volume.
+
+When a runbook needs a Docker Compose command with no script wrapper (`exec`, `ps`, a restart of one
+service), run it against the files your stack uses:
+
+```bash
+DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"
+$DC ps
+```
+
+In a checkout, `./opentr.sh restart-backend --only <service>` replaces `$DC restart <service>`, and
+`./opentr.sh shell <service>` replaces `$DC exec <service> ...`.
+
+`restart` of one service does **not** re-read `.env`: Docker Compose fixes a container's
+environment when it is created (see the `docker compose restart` reference). After you change `.env`,
+use `./opentranscribe.sh restart` (it takes the stack down and up again, so containers are
+recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkout.
+:::
+
 ---
 
 ## Runbook: Stuck Transcription Tasks
@@ -19,11 +43,11 @@ This page provides step-by-step procedures for diagnosing and resolving common p
 2. Check the **Active** tab for tasks that have been running longer than expected (on a GPU, transcription runs far faster than real time; see [Performance Tuning](./performance-tuning.md#benchmark-reference) for measured figures)
 3. Check the backend logs for errors:
    ```bash
-   ./opentr.sh logs celery-worker
+   ./opentranscribe.sh logs celery-worker
    ```
 4. Query the database for stuck files:
    ```bash
-   ./opentr.sh shell backend
+   ./opentranscribe.sh shell backend
    python -c "
    from app.db.base import SessionLocal
    from app.models.media import MediaFile, FileStatus
@@ -97,8 +121,8 @@ are empty. Cloud transcription and cloud speaker detection run in `celery-cloud-
 voiceprints in `celery-cpu-worker`:
 
 ```bash
-./opentr.sh logs celery-cloud-asr-worker
-./opentr.sh logs celery-cpu-worker
+./opentranscribe.sh logs celery-cloud-asr-worker
+./opentranscribe.sh logs celery-cpu-worker
 ```
 
 ---
@@ -111,20 +135,20 @@ voiceprints in `celery-cpu-worker`:
 1. Check queue depth in Flower at `http://localhost:5175/flower`
 2. Check if the Celery worker is running:
    ```bash
-   docker compose ps celery-worker
+   $DC ps celery-worker
    ```
 3. Check worker logs for errors:
    ```bash
-   ./opentr.sh logs celery-worker
+   ./opentranscribe.sh logs celery-worker
    ```
 4. Check Redis connectivity (the message broker):
    ```bash
-   docker compose exec redis redis-cli ping
+   $DC exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} ping'
    # Should respond: PONG
    ```
 5. Check GPU utilization (if applicable):
    ```bash
-   docker compose exec celery-worker nvidia-smi
+   $DC exec celery-worker nvidia-smi
    ```
 
 **Resolution**:
@@ -135,7 +159,8 @@ voiceprints in `celery-cpu-worker`:
 
 *Scale workers if processing is just slow:*
 
-2. For multi-GPU systems, enable GPU scaling:
+2. For multi-GPU systems, enable GPU scaling. This is a checkout feature (`./opentr.sh`); see
+   [Multi-GPU scaling](../configuration/multi-gpu-scaling.md):
    ```bash
    # In .env (GPU_SCALE_ENABLED is not the switch):
    GPU_SCALE_DEVICE_ID=2
@@ -143,21 +168,21 @@ voiceprints in `celery-cpu-worker`:
 
    # The --gpu-scale flag on the next start is what actually enables scaling
    ./opentr.sh stop
-   ./opentr.sh start dev --gpu-scale
+   ./opentr.sh start prod --gpu-scale     # or: start dev --gpu-scale
    ```
 
 *Restart the worker if it is unhealthy:*
 
 3. Restart only the Celery worker:
    ```bash
-   docker compose restart celery-worker
+   $DC restart celery-worker
    ```
 
 *Flush the queue as a last resort (WARNING: loses queued tasks):*
 
 4. Purge all pending Celery tasks:
    ```bash
-   docker compose exec celery-worker celery -A app.core.celery purge -f
+   $DC exec celery-worker celery -A app.core.celery purge -f
    ```
 
 **Prevention**:
@@ -181,9 +206,9 @@ voiceprints in `celery-cpu-worker`:
 **Resolution**: delete the flag, then restart the backend. The next boot dispatches that pass again.
 
 ```bash
-docker compose exec postgres psql -U postgres -d opentranscribe -c \
+$DC exec postgres psql -U postgres -d opentranscribe -c \
   "DELETE FROM system_settings WHERE key = 'thumbnail_backfill_done';"
-./opentr.sh restart-backend
+./opentranscribe.sh restart        # checkout: ./opentr.sh restart-backend
 ```
 
 The worker log shows `One-time thumbnail pass thumbnail_backfill_done complete` when the pass ends. A pass that stops on an error (for example, the database is unreachable) does not set its flag, and the next boot tries it again.
@@ -197,15 +222,15 @@ The worker log shows `One-time thumbnail pass thumbnail_backfill_done complete` 
 **Diagnosis**:
 1. Check worker logs for OOM errors:
    ```bash
-   ./opentr.sh logs celery-worker | grep -i "out of memory\|OOM\|CUDA error"
+   ./opentranscribe.sh logs celery-worker | grep -i "out of memory\|OOM\|CUDA error"
    ```
 2. Check current GPU memory usage:
    ```bash
-   docker compose exec celery-worker nvidia-smi
+   $DC exec celery-worker nvidia-smi
    ```
 3. Check if multiple workers are competing for GPU memory:
    ```bash
-   docker compose ps | grep celery
+   ./opentranscribe.sh status
    ```
 
 **Resolution**:
@@ -233,16 +258,16 @@ Restart the worker. Note: `large-v3-turbo` does not support translation tasks.
 If memory usage grows over time without releasing:
 ```bash
 # Restart the worker to free all GPU memory
-docker compose restart celery-worker
+$DC restart celery-worker
 
 # Monitor memory usage over time
-watch -n 5 'docker compose exec celery-worker nvidia-smi'
+watch -n 5 "$DC exec celery-worker nvidia-smi"
 ```
 
 *Step 4: Pin the worker to a dedicated GPU (advanced)*
 
 Docker cannot cap GPU memory, but you can keep the worker off a card shared with other workloads
-(`GPU_DEVICE_ID` in `.env`, or `--gpu-device N` on `./opentr.sh start`; exporting
+(`GPU_DEVICE_ID` in `.env`, or `--gpu-device N` on a checkout's `./opentr.sh start`; exporting
 `GPU_DEVICE_ID` in your shell does not work, because `.env` is read after it, and `opentr.sh`
 warns when that happens). The reservation in
 `docker-compose.yml` looks like:
@@ -274,20 +299,21 @@ The commands in this runbook use the default `POSTGRES_USER=postgres` and databa
 **Diagnosis**:
 1. Check if PostgreSQL is running:
    ```bash
-   docker compose ps postgres
+   $DC ps postgres
    ```
 2. Test database connectivity:
    ```bash
-   docker compose exec postgres pg_isready -U postgres
+   $DC exec postgres pg_isready -U postgres
    ```
-3. Check current connection count:
+3. Check current connection count against the budget (`PG_MAX_CONNECTIONS` minus 3 reserved slots,
+   197 by default):
    ```bash
-   docker compose exec postgres psql -U postgres -c \
+   $DC exec postgres psql -U postgres -c \
      "SELECT count(*) FROM pg_stat_activity;"
    ```
 4. Check backend logs for connection errors:
    ```bash
-   ./opentr.sh logs backend | grep -i "connection\|pool\|database"
+   ./opentranscribe.sh logs backend | grep -i "connection\|pool\|database"
    ```
 
 **Resolution**:
@@ -295,30 +321,33 @@ The commands in this runbook use the default `POSTGRES_USER=postgres` and databa
 *If PostgreSQL is down:*
 
 ```bash
-docker compose restart postgres
+$DC restart postgres
 # Wait for it to become healthy
-docker compose exec postgres pg_isready -U postgres
+$DC exec postgres pg_isready -U postgres
 # Then restart the backend to re-establish connections
-docker compose restart backend
+$DC restart backend
 ```
 
-*If connection pool is exhausted:*
+*If the connection pool is exhausted (requests answer `503 server_busy` after waiting
+`DB_POOL_TIMEOUT_SECONDS`):*
 
-1. Increase the pool size in `.env`:
-   ```bash
-   DB_POOL_SIZE=20       # API default is 15 per process, 2 processes (workers use a smaller pool, WORKER_DB_POOL_SIZE=2)
-   DB_MAX_OVERFLOW=40    # API default is 15 per process (prefork workers: WORKER_DB_MAX_OVERFLOW=0 per process)
-   ```
-2. Restart the backend:
-   ```bash
-   docker compose restart backend
-   ```
+Do not raise `DB_POOL_SIZE` or `DB_MAX_OVERFLOW` first. The pools are sized so that
+`UVICORN_WORKERS x (DB_POOL_SIZE + DB_MAX_OVERFLOW + 1)` plus the workers' connections stay under
+`PG_MAX_CONNECTIONS - 3`; a bigger pool per process pushes the total over that limit and the last
+process to connect fails with `too many clients already`.
+
+1. Compare the count from the diagnosis with the budget. If it is close to the limit, raise
+   `PG_MAX_CONNECTIONS` in `.env` (about 30 more per extra API worker) and recreate the stack with
+   `./opentranscribe.sh restart`.
+2. If it is far below the limit, the cause is slow work holding connections or a leak: see the next
+   case, and the sizing rules in
+   [Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget).
 
 *If connections are leaking (count keeps growing):*
 
 1. Kill idle connections:
    ```bash
-   docker compose exec postgres psql -U postgres -c \
+   $DC exec postgres psql -U postgres -c \
      "SELECT pg_terminate_backend(pid)
       FROM pg_stat_activity
       WHERE state = 'idle'
@@ -326,13 +355,13 @@ docker compose restart backend
    ```
 2. Restart the backend to get fresh connections:
    ```bash
-   docker compose restart backend
+   $DC restart backend
    ```
 
 **Prevention**:
-- Monitor active connection count
-- Set appropriate `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` for your workload
-- Ensure the backend properly closes sessions (SQLAlchemy context managers)
+- Monitor active connection count against the budget (see [Monitoring](./monitoring.md))
+- Keep `PG_MAX_CONNECTIONS` ahead of any worker or concurrency increase, as described in
+  [Scaling and sizing](./scaling-and-sizing.md)
 
 ---
 
@@ -405,7 +434,7 @@ curl -s http://localhost:5180/_cat/aliases/speakers?v
 curl -X DELETE http://localhost:5180/speakers_v3
 
 # Restart the backend - it will recreate indices on startup
-./opentr.sh restart-backend
+$DC restart backend
 ```
 
 **Prevention**:
@@ -455,9 +484,9 @@ docker image prune -a -f --filter "until=168h"
 
 ```bash
 # Clean backend temp files
-docker compose exec backend rm -rf /tmp/yt-dlp-*
+$DC exec backend rm -rf /tmp/yt-dlp-*
 
-# Check MinIO for orphaned files
+# Check the object store for orphaned files
 # (files in storage but not referenced in the database)
 ```
 
@@ -480,7 +509,7 @@ MODEL_CACHE_DIR=/mnt/large-disk/opentranscribe-models
 
 # Fix permissions and restart
 ./scripts/fix-model-permissions.sh
-./opentr.sh stop && ./opentr.sh start dev
+./opentranscribe.sh restart
 ```
 
 **Prevention**:
@@ -493,19 +522,21 @@ MODEL_CACHE_DIR=/mnt/large-disk/opentranscribe-models
 
 ## Runbook: Service Won't Start
 
-**Symptoms**: Running `./opentr.sh start dev` fails. One or more containers exit immediately or enter a restart loop. The frontend or backend is unreachable.
+**Symptoms**: Running `./opentranscribe.sh start` fails. One or more containers exit immediately or enter a restart loop. The frontend or backend is unreachable.
 
 **Diagnosis**:
 1. Check which services are failing:
    ```bash
-   ./opentr.sh status
-   docker compose ps -a
+   ./opentranscribe.sh status
+   $DC ps -a
    ```
-2. Check logs for the failing service:
+2. Check logs for the failing service. A service that waits for `migrate` never starts when the
+   migration fails, so read `migrate` first:
    ```bash
-   ./opentr.sh logs backend
-   ./opentr.sh logs frontend
-   ./opentr.sh logs postgres
+   ./opentranscribe.sh logs migrate
+   ./opentranscribe.sh logs backend
+   ./opentranscribe.sh logs frontend
+   ./opentranscribe.sh logs postgres
    ```
 3. Check for port conflicts:
    ```bash
@@ -532,8 +563,8 @@ lsof -i:5174
 
 # If it's another OpenTranscribe stack (including a --fresh deployment), stop
 # it properly instead of killing the PID directly:
-./opentr.sh stop
-# (or, for a --fresh deployment: ./opentr.sh stop --fresh <name>)
+./opentranscribe.sh stop
+# (checkout: ./opentr.sh stop, or for a --fresh deployment ./opentr.sh stop --fresh <name>)
 # Never `kill`/`kill -9` a container process directly -- a SIGKILL mid-task
 # can wedge a CUDA context and require a machine restart to recover the GPU.
 
@@ -541,11 +572,11 @@ lsof -i:5174
 BACKEND_PORT=5184
 ```
 
-*If the backend fails on startup (migration error, missing env var):*
+*If the backend fails on startup (missing env var, refused setting):*
 
 ```bash
 # Check the specific error in logs
-./opentr.sh logs backend | tail -50
+./opentranscribe.sh logs backend | tail -50
 
 # Common fix: ensure .env has all required variables
 diff .env .env.example
@@ -555,7 +586,7 @@ diff .env .env.example
 
 ```bash
 # Check exit codes
-docker compose ps -a
+$DC ps -a
 
 # Check for resource constraints
 docker stats --no-stream
@@ -565,26 +596,29 @@ docker stats --no-stream
 
 ```bash
 sudo systemctl restart docker
-./opentr.sh stop && ./opentr.sh start dev
+./opentranscribe.sh restart
 ```
 
 **Prevention**:
 - Keep `.env` in sync with `.env.example` when upgrading
 - Test configuration changes in development before production
-- Use `./opentr.sh status` after starting to verify all services are healthy
+- Use `./opentranscribe.sh status` after starting to verify all services are healthy
+
+---
 
 ---
 
 ## Runbook: Rolling back past self-service erasure
 
 **When**: you are rolling the application back to a release before self-service account erasure,
-or downgrading migration `v455`.
+or downgrading the migration that added it (`v455`).
 
 **Why it matters**: older code ignores the new ledger columns and treats a waiting self-service
 request as an ordinary deferred erasure, so it would erase the account **early**.
 
-1. Turn the feature off: **Settings > Privacy & Redaction > policy tab**, or
-   `PUT /api/admin/self-erasure` with `{"enabled": false}`. New requests are refused (404).
+1. Turn the feature off: switch off **Self-service account erasure** in **Settings > Privacy &
+   Redaction** (super administrator), or `PUT /api/admin/self-erasure` with `{"enabled": false}`.
+   New requests are refused (404).
 2. List the open requests (ledger entries with `status = deferred` and `deferred_reason =
    grace_period`) and either let them run or ask the people to cancel from **Settings > Profile & Security**.
 3. Only when none are open, downgrade. The downgrade **refuses** while any request is open, and
@@ -593,18 +627,28 @@ request as an ordinary deferred erasure, so it would erase the account **early**
 
 Worst-case execution lag after a waiting period ends is one reconciliation pass (daily by default).
 
+---
+
 ## Runbook: Failed Database Migration
 
-**Symptoms**: Backend fails to start with Alembic errors. Logs show `alembic.util.exc.CommandError`, `Can't locate revision`, or `Target database is not up to date`.
+**Symptoms**: The stack does not come up after an update, the `migrate` container exits with a
+non-zero code, or the backend never starts. Logs show `alembic.util.exc.CommandError`,
+`Can't locate revision`, or `Target database is not up to date`. In the shipped production, lite and
+offline files the backend does not migrate itself: the one-shot `migrate` service
+(`python -m app.startup.migrate`) does, and `backend` and the workers wait for it to exit
+successfully. See [How migrations run](./upgrading.md#how-migrations-run).
 
 **Diagnosis**:
-1. Check backend logs for the specific migration error:
+1. Read the migration step's log. Its exit code says what happened: `1` a migration failed, `3`
+   another session held the migration lock past `MIGRATION_LOCK_TIMEOUT_S`, `4` the database did not
+   accept connections:
    ```bash
-   ./opentr.sh logs backend | grep -i "alembic\|migration\|revision"
+   ./opentranscribe.sh logs migrate
+   $DC ps -a migrate
    ```
 2. Check the current database revision:
    ```bash
-   ./opentr.sh shell backend
+   ./opentranscribe.sh shell backend
    alembic current
    ```
 3. Check migration history:
@@ -616,9 +660,9 @@ Worst-case execution lag after a waiting period ends is one reconciliation pass 
 
 *If the database has no Alembic stamp (fresh or legacy database):*
 
-The backend's `migrations.py` auto-detection handles this on startup. If it fails:
+The migration runner detects this itself and stamps the database. If it fails:
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend
 # Stamp the database at the appropriate version
 alembic stamp <current_version>
 # Then upgrade
@@ -629,12 +673,12 @@ alembic upgrade head
 
 1. Check what was applied:
    ```bash
-   ./opentr.sh shell postgres
+   ./opentranscribe.sh shell postgres
    psql -U postgres -d opentranscribe -c "\d+ <table_name>"
    ```
 2. Manually complete the migration or stamp past it:
    ```bash
-   ./opentr.sh shell backend
+   ./opentranscribe.sh shell backend
    # If the schema is correct but stamp is wrong
    alembic stamp <target_revision>
    ```
@@ -642,7 +686,7 @@ alembic upgrade head
 *If you need to rollback a migration:*
 
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend
 # Downgrade one revision
 alembic downgrade -1
 
@@ -650,7 +694,10 @@ alembic downgrade -1
 alembic downgrade <revision_id>
 ```
 
-*Nuclear option (development only -- destroys all data):*
+After fixing the cause, run `./opentranscribe.sh start` again: it re-runs the `migrate` step before
+the backend starts.
+
+*Nuclear option (development checkouts only -- destroys all data):*
 
 ```bash
 ./opentr.sh reset dev
@@ -658,7 +705,7 @@ alembic downgrade <revision_id>
 
 **Prevention**:
 - Always use idempotent SQL in migrations (`IF NOT EXISTS`, `IF EXISTS`)
-- Test migrations with `./opentr.sh reset dev` before deploying
+- Test migrations on a throwaway stack (`./opentr.sh start dev --fresh <name>` in a checkout) before deploying
 - Back up the database before applying new migrations in production:
   ```bash
   ./opentranscribe.sh backup
@@ -704,7 +751,7 @@ Restart OpenSearch after changing.
 This is usually due to model loading. Each model stays in memory:
 ```bash
 # Restart the worker to free memory
-docker compose restart celery-worker
+$DC restart celery-worker
 ```
 
 *If PostgreSQL is consuming too much:*
@@ -747,36 +794,63 @@ services:
 
 **Resolution**:
 
+Every service reads `.env` through `env_file` and keeps what it read when its container was created,
+so a changed credential only reaches a service when its container is **recreated**. Services that hold
+each credential, from the compose files (`docker-compose.yml` and its overlays):
+
+| Credential | Services that hold it |
+|---|---|
+| `POSTGRES_PASSWORD` | `postgres` (first initialisation only), `migrate`, `backend`, every Celery service (`celery-worker`, `celery-download-worker`, `celery-cpu-worker`, `celery-redaction`, `celery-cloud-asr-worker`, `celery-nlp-worker`, `celery-embedding-worker`, `celery-beat`, and the GPU-split and GPU-scale workers when you run them), and `postgres-exporter` with the monitoring overlay |
+| `POSTGRES_APP_PASSWORD` (database role split) | `migrate` and every service above except `postgres`; they connect as that role and have `POSTGRES_PASSWORD` blanked |
+| `REDIS_PASSWORD` | `redis`, `backend`, every Celery service, `flower` (its broker URL), and the redis exporter with the monitoring overlay |
+| `JWT_SECRET_KEY` | `backend`, and every Celery service (they load the same settings) |
+| `FLOWER_PASSWORD` | `flower` and, with HTTPS, the `nginx` service that builds the Flower login header |
+
+Because that is nearly every container, rotate by recreating the whole stack with
+`./opentranscribe.sh restart` (checkout: `./opentr.sh stop`, then `./opentr.sh start dev|prod`).
+Restarting only `backend` and `celery-worker` leaves the other workers, `celery-beat` and `flower`
+on the old credential and failing. Plan a short outage: the stack is down for the length of a restart.
+
 ### Rotate Database Password
 
 1. Back up the database first:
    ```bash
    ./opentranscribe.sh backup
    ```
-2. Update the password in PostgreSQL:
+2. Update the password in PostgreSQL (`POSTGRES_PASSWORD` only sets it when the data volume is first
+   created, so changing `.env` alone does not change the database):
    ```bash
-   docker compose exec postgres psql -U postgres -c \
+   $DC exec postgres psql -U postgres -c \
      "ALTER USER postgres WITH PASSWORD 'new_secure_password';"
    ```
+   From here the running services fail to connect until step 4.
 3. Update `.env` (`DATABASE_URL` is empty by default and assembled from `POSTGRES_*`; only edit it if you set it explicitly):
    ```bash
    POSTGRES_PASSWORD=new_secure_password
    ```
-4. Restart services that connect to the database:
+4. Recreate the stack so every service in the table above reads it:
    ```bash
-   docker compose restart backend celery-worker
+   ./opentranscribe.sh restart
    ```
 
-### Rotate MinIO Keys
+With the database role split (`POSTGRES_APP_USER`, see [Audit integrity](./audit-integrity.md)), the
+long-running services use `POSTGRES_APP_PASSWORD`. Change that line in `.env` and recreate the
+stack: the `migrate` step sets the role's password to that value when OpenTranscribe provisions the
+role (`POSTGRES_APP_ROLE_PROVISION=true`, the default). Rotate `POSTGRES_PASSWORD` (the owner) as
+above; only `postgres` and `migrate` use it.
 
-1. Update `.env` (MinIO reads the root credentials at start-up):
+### Rotate Object Store Keys
+
+The bundled object store (Silo, see [Object storage](./object-storage.md)) keeps the `MINIO_*` names.
+
+1. Update `.env` (the store reads the root credentials at start-up):
    ```bash
    MINIO_ROOT_USER=NEW_ACCESS_KEY
    MINIO_ROOT_PASSWORD=NEW_SECRET_KEY
    ```
-2. Restart the stack so MinIO and every service that talks to it pick up the new values:
+2. Recreate the stack so the store and every service that talks to it pick up the new values:
    ```bash
-   ./opentr.sh stop && ./opentr.sh start dev    # or: start prod
+   ./opentranscribe.sh restart
    ```
    This does not touch `MINIO_KMS_SECRET_KEY`, the at-rest encryption key; changing that one would make existing encrypted objects unreadable.
 
@@ -786,20 +860,15 @@ services:
    ```bash
    JWT_SECRET_KEY=$(openssl rand -hex 32)
    ```
-2. Restart the backend:
-   ```bash
-   docker compose restart backend
-   ```
+2. Recreate the stack (`./opentranscribe.sh restart`). The backend validates tokens, and the workers
+   load the same setting, so recreating only the backend would leave two values in use.
 3. **Note**: All existing user sessions will be invalidated. Users will need to log in again.
 
 ### Rotate LLM API Keys
 
 1. Generate a new key from your LLM provider's dashboard
 2. Update it in the app: **Settings** > **LLM Provider Configuration** (provider keys are stored encrypted in the database)
-3. For a self-hosted vLLM server configured through `.env`, update `VLLM_API_KEY` there and restart the backend and `celery-nlp-worker`:
-   ```bash
-   docker compose restart backend celery-nlp-worker
-   ```
+3. For a self-hosted vLLM server configured through `.env`, update `VLLM_API_KEY` there and recreate the stack (`./opentranscribe.sh restart`); `backend` and `celery-nlp-worker` read it.
 
 ### Rotate Redis Password
 
@@ -808,10 +877,15 @@ services:
    REDIS_PASSWORD=new_redis_password
    ```
    (The broker and result-backend URLs are built from `REDIS_PASSWORD`; only edit `REDIS_URL` or `CELERY_BROKER_URL` if you set them explicitly.)
-2. Restart all services that use Redis:
+2. Recreate the stack so Redis starts with the new `--requirepass` and every service in the table above reconnects with it:
    ```bash
-   docker compose restart redis backend celery-worker
+   ./opentranscribe.sh restart
    ```
+
+### Rotate the Flower Password
+
+Set a new `FLOWER_PASSWORD` in `.env` (production refuses a default or empty value) and recreate the
+stack. Flower is the only service that needs it, plus `nginx` when HTTPS is set up.
 
 ### Do not rotate `ENCRYPTION_KEY`
 
@@ -866,7 +940,7 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/opensearch-ml/
 
 ```bash
 # Stop services
-./opentr.sh stop
+./opentranscribe.sh stop
 
 # Clear the entire model cache
 rm -rf ${MODEL_CACHE_DIR:-./models}/*
@@ -875,13 +949,13 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/*
 ./scripts/fix-model-permissions.sh
 
 # Restart -- models will download on first use
-./opentr.sh start dev
+./opentranscribe.sh start
 ```
 
 *Pre-download models for offline deployment:*
 
 ```bash
-bash scripts/download-models.sh models
+./opentranscribe.sh download-models
 ```
 
 **Prevention**:
@@ -906,11 +980,11 @@ bash scripts/download-models.sh models
    ```
 3. Check backend logs for WebSocket errors:
    ```bash
-   ./opentr.sh logs backend | grep -i "websocket\|ws\|upgrade"
+   ./opentranscribe.sh logs backend | grep -i "websocket\|ws\|upgrade"
    ```
 4. If using NGINX (production), check NGINX logs:
    ```bash
-   ./opentr.sh logs nginx | grep -i "websocket\|upgrade"
+   ./opentranscribe.sh logs nginx | grep -i "websocket\|upgrade"
    ```
 
 **Resolution**:
@@ -919,11 +993,11 @@ bash scripts/download-models.sh models
 
 1. Verify the backend is running and healthy:
    ```bash
-   curl http://localhost:5174/health
+   curl http://localhost:5174/health/ready
    ```
 2. Restart the backend:
    ```bash
-   docker compose restart backend
+   $DC restart backend
    ```
 3. Hard-refresh the browser (`Ctrl+Shift+R`)
 
@@ -943,18 +1017,18 @@ bash scripts/download-models.sh models
 2. Check that `proxy_read_timeout` is set high enough (WebSocket connections are long-lived)
 3. Restart NGINX:
    ```bash
-   docker compose restart nginx
+   $DC restart nginx
    ```
 
 *If WebSocket connects but no updates arrive:*
 
 1. Check that the Celery worker is sending notifications:
    ```bash
-   ./opentr.sh logs celery-worker | grep -i "notification\|websocket\|send"
+   ./opentranscribe.sh logs celery-worker | grep -i "notification\|websocket\|send"
    ```
 2. Check Redis pub/sub (used for WebSocket message passing):
    ```bash
-   docker compose exec redis redis-cli ping
+   $DC exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} ping'
    ```
 
 **Prevention**:

@@ -135,7 +135,7 @@
   </dl>
 
   {#if speakers.length > 0}
-    <h4 class="group-label">{$t('filter.speakers')}</h4>
+    <h4 class="group-label">{$t('common.speakers')}</h4>
     <ul class="chips">
       {#each visibleSpeakers as speaker (speaker)}
         <li class="chip" dir="auto">{translateSpeakerLabel(speaker)}</li>

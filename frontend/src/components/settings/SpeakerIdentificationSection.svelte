@@ -178,7 +178,7 @@
               <p>{$t('settings.speakerIdentification.maintenance.embeddingLinkDesc')}</p>
               <p class="embedding-link-path" data-testid="embedding-link-path">
                 {$t('settings.speakerIdentification.maintenance.embeddingLinkPath', {
-                  settings: $t('settings.title'),
+                  settings: $t('common.settings'),
                   group: $t('settings.sections.system'),
                   section: $t('settings.embeddingMigration.title')
                 })}

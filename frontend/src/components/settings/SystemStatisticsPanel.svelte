@@ -181,7 +181,7 @@
         <div class="stat-detail">{$t('settings.statistics.fileTimingAvg')}: {formatElapsed(stats.file_timing?.avg_secs || 0)}</div>
         <div class="stat-detail">{$t('settings.statistics.fileTimingMin')}: {formatElapsed(stats.file_timing?.min_secs || 0)}</div>
         <div class="stat-detail">{$t('settings.statistics.fileTimingMax')}: {formatElapsed(stats.file_timing?.max_secs || 0)}</div>
-        <div class="stat-detail">{$t('settings.statistics.speakers')}: {stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers?.total || 0}</div>
+        <div class="stat-detail">{$t('common.speakers')}: {stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers?.total || 0}</div>
         <button type="button" class="stat-detail stat-detail-hint stat-card-open" on:click={() => openProcessingDetails('performance')}>{$t('settings.statistics.viewDetails')}</button>
       </div>
 
@@ -430,8 +430,8 @@
             <thead>
               <tr>
                 <th>{$t('settings.statistics.taskId')}</th>
-                <th>{$t('settings.statistics.type')}</th>
-                <th>{$t('settings.statistics.status')}</th>
+                <th>{$t('common.type')}</th>
+                <th>{$t('common.status')}</th>
                 <th>{$t('settings.statistics.created')}</th>
                 <th>{$t('settings.statistics.elapsed')}</th>
               </tr>

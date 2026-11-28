@@ -167,7 +167,7 @@
             <Spinner size="small" color="white" />
             {$t('settings.audioExtraction.saving')}
           {:else}
-            {$t('settings.audioExtraction.saveSettings')}
+            {$t('common.saveSettings')}
           {/if}
         </button>
       </div>

@@ -209,7 +209,7 @@
       </div>
       <div class="card-content">
         <div class="card-value">{formatClock(normalizedAnalytics.duration_seconds || 0)}</div>
-        <div class="card-label">{$t('stats.duration')}</div>
+        <div class="card-label">{$t('common.duration')}</div>
       </div>
     </div>
 

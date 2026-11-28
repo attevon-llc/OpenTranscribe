@@ -43,7 +43,7 @@
     data-loading={busy ? 'true' : undefined}
   >
     <div class="settings-header-bar">
-      <h2 id="settings-modal-title" class="settings-header-title">{$t('settings.title')}</h2>
+      <h2 id="settings-modal-title" class="settings-header-title">{$t('common.settings')}</h2>
       <button
         class="btn btn-icon-only modal-close-button"
         on:click={() => dispatch('close')}

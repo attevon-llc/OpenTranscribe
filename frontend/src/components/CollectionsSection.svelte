@@ -36,7 +36,7 @@
     title={$t('collectionsSection.toggleTooltip')}
     aria-expanded={isExpanded && !$supportSessionGate.readOnly}
   >
-    <h4 class="section-toggle-heading">{$t('collectionsSection.title')}</h4>
+    <h4 class="section-toggle-heading">{$t('common.collections')}</h4>
     <div class="collections-preview">
       {#if collections && collections.length > 0}
         {#each collections.slice(0, 3) as collection (collection.uuid)}

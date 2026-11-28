@@ -126,7 +126,7 @@
           {$t('comments.cancel')}
         </button>
         <button type="submit" class="btn btn-primary save-button" title={$t('comments.saveChangesHint')}>
-          {$t('comments.save')}
+          {$t('common.save')}
         </button>
       </div>
     </form>
@@ -156,7 +156,7 @@
           aria-describedby={frozen ? frozenNoteId : undefined}
           title={frozen ? $t('holds.frozenControl') : $t('comments.deleteHint')}
         >
-          {$t('comments.delete')}
+          {$t('common.delete')}
         </button>
         {#if frozen}
           <FrozenNote id={frozenNoteId} />

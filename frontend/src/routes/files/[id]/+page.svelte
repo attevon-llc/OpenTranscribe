@@ -639,7 +639,7 @@
            file details (issue #748 — reordered around speaker editing). -->
       <section class="video-column">
         <div class="video-header">
-          <h4>{file?.content_type?.startsWith('audio/') ? $t('fileDetail.audio') : $t('fileDetail.video')}</h4>
+          <h4>{file?.content_type?.startsWith('audio/') ? $t('common.audio') : $t('common.video')}</h4>
           <!-- Action Buttons - right aligned above video -->
           <FileActionButtons
             {file}

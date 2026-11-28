@@ -634,7 +634,7 @@
   </div>
 
   <div class="filter-section">
-    <h3>{$t('filter.speakers')}</h3>
+    <h3>{$t('common.speakers')}</h3>
     <!-- No standalone search input here. The dropdown below already owns a
          search box, and its `on:search` drives the same server-side fetch, so a
          second input beside it was pure redundancy: two search fields plus the
@@ -730,7 +730,7 @@
        is filtered. -->
   {#if errorMetadata}
     <div class="filter-section">
-      <h3>{$t('filter.duration')}</h3>
+      <h3>{$t('common.duration')}</h3>
       <EmptyState
         icon="warning"
         title={$t('filter.rangesLoadFailed')}
@@ -743,12 +743,12 @@
     </div>
   {:else if !metadataLoaded}
     <div class="filter-section">
-      <h3>{$t('filter.duration')}</h3>
+      <h3>{$t('common.duration')}</h3>
       <p class="loading-text">{$t('filter.loadingRanges')}</p>
     </div>
   {:else}
     <div class="filter-section">
-      <h3>{$t('filter.duration')}</h3>
+      <h3>{$t('common.duration')}</h3>
       {#if visibleDurationChips.length > 0}
         <div class="duration-chip-list">
           {#each visibleDurationChips as chip (chip.code)}

@@ -84,7 +84,7 @@
           on:click={save}
           disabled={saving || !hasChanges || !valid}
         >
-          {saving ? $t('settings.retry.saving') : $t('settings.retry.save')}
+          {saving ? $t('settings.retry.saving') : $t('common.save')}
         </button>
       </div>
     </div>

@@ -48,11 +48,11 @@
             </div>
             <div class="metadata-item">
               <span class="metadata-label">{$t('fileStatus.fileSize')}:</span>
-              <span class="metadata-value">{detailedStatus.file.formatted_file_size || $t('fileStatus.unknown')}</span>
+              <span class="metadata-value">{detailedStatus.file.formatted_file_size || $t('common.unknown')}</span>
             </div>
             <div class="metadata-item">
               <span class="metadata-label">{$t('common.duration')}:</span>
-              <span class="metadata-value">{detailedStatus.file.formatted_duration || $t('fileStatus.unknown')}</span>
+              <span class="metadata-value">{detailedStatus.file.formatted_duration || $t('common.unknown')}</span>
             </div>
             <div class="metadata-item">
               <span class="metadata-label">{$t('fileStatus.language')}:</span>
@@ -70,7 +70,7 @@
             {/if}
             <div class="metadata-item">
               <span class="metadata-label">{$t('fileStatus.fileAge')}:</span>
-              <span class="metadata-value">{formatFileAge(detailedStatus.file.upload_time, $locale) || detailedStatus.file.formatted_file_age || $t('fileStatus.unknown')}</span>
+              <span class="metadata-value">{formatFileAge(detailedStatus.file.upload_time, $locale) || detailedStatus.file.formatted_file_age || $t('common.unknown')}</span>
             </div>
             {#if detailedStatus.file.whisper_model}
               <div class="metadata-item">

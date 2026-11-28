@@ -14,7 +14,7 @@
   // Apply defaults from translations if not provided
   $: resolvedTitle = title || $t('modal.confirmAction');
   $: resolvedMessage = message || $t('modal.confirmMessage');
-  $: resolvedConfirmText = confirmText || $t('modal.confirm');
+  $: resolvedConfirmText = confirmText || $t('common.confirm');
   $: resolvedCancelText = cancelText || $t('modal.cancel');
   $: destructive = variant === 'danger';
 

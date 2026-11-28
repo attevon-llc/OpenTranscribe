@@ -61,7 +61,7 @@
         id="min-speakers"
         type="number"
         min="1"
-        placeholder={blankMin != null ? `${$t('uploader.default')}: ${blankMin}` : $t('uploader.usesDefault')}
+        placeholder={blankMin != null ? `${$t('common.default')}: ${blankMin}` : $t('uploader.usesDefault')}
         bind:value={minSpeakers}
         on:change={emitChange}
         disabled={numSpeakers !== null}
@@ -76,7 +76,7 @@
         id="max-speakers"
         type="number"
         min="1"
-        placeholder={blankMax != null ? `${$t('uploader.default')}: ${blankMax}` : $t('uploader.usesDefault')}
+        placeholder={blankMax != null ? `${$t('common.default')}: ${blankMax}` : $t('uploader.usesDefault')}
         bind:value={maxSpeakers}
         on:change={emitChange}
         disabled={numSpeakers !== null}

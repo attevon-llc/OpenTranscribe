@@ -193,7 +193,7 @@ describe('sharing', () => {
 describe('delete', () => {
   async function deleteMine(container: HTMLElement) {
     await fireEvent.click(container.querySelector('.delete-config-button') as HTMLElement);
-    await fireEvent.click(await screen.findByText('prompts.delete'));
+    await fireEvent.click(await screen.findByText('common.delete'));
   }
 
   it('removes the prompt and re-asks the server for the fallback when no user prompt is left', async () => {

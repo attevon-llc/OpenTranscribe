@@ -183,7 +183,7 @@ describe('creating a user directly', () => {
     await fireEvent.input(getByLabelText('userManagement.email'), {
       target: { value: 'new@x.com' },
     });
-    await fireEvent.input(getByLabelText('userManagement.password'), {
+    await fireEvent.input(getByLabelText('common.password'), {
       target: { value: 'a-long-enough-password' },
     });
     const roleSelect = container.querySelector('#role') as HTMLSelectElement;
@@ -212,7 +212,7 @@ describe('creating a user directly', () => {
     const authSelect = container.querySelector('#auth-type') as HTMLSelectElement;
     await fireEvent.change(authSelect, { target: { value: 'ldap' } });
 
-    expect(queryByLabelText('userManagement.password')).toBeNull();
+    expect(queryByLabelText('common.password')).toBeNull();
 
     await fireEvent.input(getByLabelText('userManagement.fullName'), {
       target: { value: 'LDAP User' },

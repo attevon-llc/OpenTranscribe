@@ -453,7 +453,7 @@
                         id="modal-min-speakers"
                         type="number"
                         min="1"
-                        placeholder={$t('reprocess.defaultPlaceholder')}
+                        placeholder={$t('common.default')}
                         bind:value={minSpeakers}
                         disabled={numSpeakers !== null}
                       />
@@ -465,7 +465,7 @@
                         id="modal-max-speakers"
                         type="number"
                         min="1"
-                        placeholder={$t('reprocess.defaultPlaceholder')}
+                        placeholder={$t('common.default')}
                         bind:value={maxSpeakers}
                         disabled={numSpeakers !== null}
                       />

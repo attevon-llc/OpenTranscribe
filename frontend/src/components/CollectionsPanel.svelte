@@ -437,7 +437,7 @@
 
 <div class="collections-panel" transition:fade>
   <div class="panel-header">
-    <h3>{$t('collectionsPanel.title')}</h3>
+    <h3>{$t('common.collections')}</h3>
     <button
       class="btn-create"
       on:click={() => {

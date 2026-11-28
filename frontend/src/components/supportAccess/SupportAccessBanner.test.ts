@@ -162,7 +162,7 @@ describe('SupportAccessBanner', () => {
     expect(h.revokeGrant).not.toHaveBeenCalled();
     expect(h.end).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getByRole('button', { name: 'modal.confirm' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'common.confirm' }));
     await waitFor(() => expect(h.end).toHaveBeenCalledWith('revoked'));
     expect(h.revokeGrant).toHaveBeenCalledWith('g-1', {});
     expect(h.calls).toEqual(['revoke', 'end:revoked']);
@@ -172,7 +172,7 @@ describe('SupportAccessBanner', () => {
     h.revokeGrant.mockRejectedValueOnce(new Error('boom'));
     render(SupportAccessBanner);
     await fireEvent.click(screen.getByRole('button', { name: 'supportAccess.action.revoke' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'modal.confirm' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'common.confirm' }));
     await waitFor(() => expect(h.revokeGrant).toHaveBeenCalled());
     expect(h.end).not.toHaveBeenCalled();
   });

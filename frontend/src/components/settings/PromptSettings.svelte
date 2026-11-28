@@ -272,7 +272,7 @@
       $t('prompts.deleteConfirmMessage', { name: prompt.name }),
       () => deletePrompt(prompt),
       {
-        confirmText: $t('prompts.delete'),
+        confirmText: $t('common.delete'),
         cancelText: $t('prompts.cancel'),
         variant: 'danger',
       }
@@ -716,7 +716,7 @@
         </select>
       </FormField>
 
-      <FormField id="description" label={$t('prompts.descriptionLabel')}>
+      <FormField id="description" label={$t('common.description')}>
         <input
           type="text"
           id="description"
@@ -801,7 +801,7 @@
         </div>
         {#if viewingPrompt.description}
           <div class="detail-row">
-            <strong>{$t('prompts.descriptionLabel')}:</strong> {viewingPrompt.description}
+            <strong>{$t('common.description')}:</strong> {viewingPrompt.description}
           </div>
         {/if}
         <div class="detail-row">

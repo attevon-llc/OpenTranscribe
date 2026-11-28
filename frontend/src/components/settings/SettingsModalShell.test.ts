@@ -20,7 +20,7 @@ describe('SettingsModalShell', () => {
     expect(dialog).toHaveAttribute('role', 'dialog');
     expect(dialog).toHaveAttribute('aria-busy', 'true');
     expect(dialog).toHaveAttribute('data-loading', 'true');
-    expect(screen.getByRole('heading', { name: 'settings.title' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'common.settings' })).toBeInTheDocument();
     expect(container.querySelector('.settings-sidebar .row-skeleton')).not.toBeNull();
     expect(container.querySelector('.settings-content .title-skeleton')).not.toBeNull();
     // Placeholders, not the real thing: nothing here may be mistaken for navigation.

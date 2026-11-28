@@ -284,10 +284,10 @@
               <thead>
                 <tr>
                   <th>{$t('settings.taskHealth.id')}</th>
-                  <th>{$t('settings.statistics.type')}</th>
-                  <th>{$t('settings.statistics.status')}</th>
+                  <th>{$t('common.type')}</th>
+                  <th>{$t('common.status')}</th>
                   <th>{$t('settings.statistics.created')}</th>
-                  <th>{$t('settings.taskHealth.actions')}</th>
+                  <th>{$t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,8 +318,8 @@
                 <tr>
                   <th>{$t('settings.taskHealth.id')}</th>
                   <th>{$t('settings.taskHealth.filename')}</th>
-                  <th>{$t('settings.statistics.status')}</th>
-                  <th>{$t('settings.taskHealth.actions')}</th>
+                  <th>{$t('common.status')}</th>
+                  <th>{$t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>

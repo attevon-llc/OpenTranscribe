@@ -390,7 +390,7 @@ describe('CommentSection — the list', () => {
 
     const editor = screen.getByLabelText('comments.editHint') as HTMLTextAreaElement;
     await fireEvent.input(editor, { target: { value: 'early remark, revised' } });
-    await fireEvent.click(screen.getByText('comments.save'));
+    await fireEvent.click(screen.getByText('common.save'));
 
     await waitFor(() => expect(axiosInstance.put).toHaveBeenCalledTimes(1));
     expect(axiosInstance.put).toHaveBeenCalledWith('/comments/t1', {
@@ -411,7 +411,7 @@ describe('CommentSection — the list', () => {
     expect((toggle as HTMLInputElement).checked).toBe(true);
     await fireEvent.click(toggle);
     expect(within(editing).getByText('comments.kindGeneralSummary')).toBeTruthy();
-    await fireEvent.click(within(editing).getByText('comments.save'));
+    await fireEvent.click(within(editing).getByText('common.save'));
 
     await waitFor(() => expect(axiosInstance.put).toHaveBeenCalledTimes(1));
     expect(axiosInstance.put).toHaveBeenCalledWith('/comments/t1', {
@@ -439,7 +439,7 @@ describe('CommentSection — the list', () => {
     await fireEvent.click(
       within(editing).getByRole('button', { name: 'comments.timeNudgeForward' })
     );
-    await fireEvent.click(within(editing).getByText('comments.save'));
+    await fireEvent.click(within(editing).getByText('common.save'));
 
     await waitFor(() => expect(axiosInstance.put).toHaveBeenCalledTimes(1));
     expect(axiosInstance.put).toHaveBeenCalledWith('/comments/g1', {
@@ -459,7 +459,7 @@ describe('CommentSection — the list', () => {
     await fireEvent.input(within(editing).getByLabelText('comments.timeFieldLabel'), {
       target: { value: '1:75' },
     });
-    await fireEvent.click(within(editing).getByText('comments.save'));
+    await fireEvent.click(within(editing).getByText('common.save'));
 
     expect(within(editing).getByText('comments.timeInvalidFormat')).toBeTruthy();
     expect(axiosInstance.put).not.toHaveBeenCalled();

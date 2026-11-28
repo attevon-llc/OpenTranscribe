@@ -69,12 +69,12 @@
 
         <div class="metadata-item">
           <span class="metadata-label">{$t('metadata.uploadDate')}:</span>
-          <span class="metadata-value">{file && 'upload_time' in file && file.upload_time ? formatDate(file.upload_time, $locale) : $t('metadata.unknown')}</span>
+          <span class="metadata-value">{file && 'upload_time' in file && file.upload_time ? formatDate(file.upload_time, $locale) : $t('common.unknown')}</span>
         </div>
 
         <div class="metadata-item">
           <span class="metadata-label">{$t('metadata.mediaType')}:</span>
-          <span class="metadata-value">{file && 'content_type' in file ? file.content_type : $t('metadata.unknown')}</span>
+          <span class="metadata-value">{file && 'content_type' in file ? file.content_type : $t('common.unknown')}</span>
         </div>
 
         {#if file && 'source_url' in file && file.source_url}
@@ -89,12 +89,12 @@
         {/if}
 
         <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.duration')}:</span>
+          <span class="metadata-label">{$t('common.duration')}:</span>
           <span class="metadata-value">
             {#if file && 'duration' in file && file.duration}
               {file.formatted_duration || $t('metadata.na')}
             {:else}
-              {$t('metadata.unknown')}
+              {$t('common.unknown')}
             {/if}
           </span>
         </div>
@@ -105,7 +105,7 @@
             {#if file && 'file_size' in file && file.file_size}
               {file.formatted_file_size || $t('metadata.na')}
             {:else}
-              {$t('metadata.unknown')}
+              {$t('common.unknown')}
             {/if}
           </span>
         </div>
@@ -122,7 +122,7 @@
             {:else if file?.status === 'pending'}
               <span class="status-pending">{$t('metadata.pending')}</span>
             {:else}
-              <span class="status-pending">{file?.display_status || file?.status || $t('metadata.unknown')}</span>
+              <span class="status-pending">{file?.display_status || file?.status || $t('common.unknown')}</span>
             {/if}
           </span>
         </div>
@@ -170,7 +170,7 @@
 
         <div class="metadata-item">
           <span class="metadata-label">{$t('metadata.createdDate')}:</span>
-          <span class="metadata-value">{file && 'creation_date' in file && file.creation_date ? formatDate(file.creation_date, $locale) : $t('metadata.unknown')}</span>
+          <span class="metadata-value">{file && 'creation_date' in file && file.creation_date ? formatDate(file.creation_date, $locale) : $t('common.unknown')}</span>
         </div>
 
         <!-- Tech Specs -->

@@ -525,12 +525,12 @@
              pki is a 422, not a silent no-op — the field is hidden rather than
              disabled so nothing stale is submitted. -->
         <div class="form-group">
-          <label for="password">{$t('userManagement.password')}</label>
+          <label for="password">{$t('common.password')}</label>
           <input
             type="password"
             id="password"
             bind:value={newPassword}
-            placeholder={$t('userManagement.password')}
+            placeholder={$t('common.password')}
             minlength={passwordMinLength}
             required
           />
@@ -578,7 +578,7 @@
           <th>{$t('userManagement.email')}</th>
           <th>{$t('userManagement.role')}</th>
           <th>{$t('userManagement.created')}</th>
-          <th>{$t('userManagement.actions')}</th>
+          <th>{$t('common.actions')}</th>
         </tr>
       </thead>
       <tbody>
@@ -843,7 +843,7 @@
               <th>{$t('userManagement.authType')}</th>
               <th>{$t('userManagement.invitationStatus')}</th>
               <th>{$t('userManagement.inviteExpires')}</th>
-              <th>{$t('userManagement.actions')}</th>
+              <th>{$t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>

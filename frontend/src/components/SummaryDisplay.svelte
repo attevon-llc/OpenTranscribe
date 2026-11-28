@@ -85,7 +85,7 @@
     }
 
     if (typeof value === 'boolean') {
-      return value ? `<span class="bool-value">${escapeHtml($t('summary.yes'))}</span>` : `<span class="bool-value">${escapeHtml($t('summary.no'))}</span>`;
+      return value ? `<span class="bool-value">${escapeHtml($t('common.yes'))}</span>` : `<span class="bool-value">${escapeHtml($t('common.no'))}</span>`;
     }
 
     if (typeof value === 'number') {
@@ -152,7 +152,7 @@
     }
 
     if (typeof value === 'boolean') {
-      return value ? `<span class="bool-value">${escapeHtml($t('summary.yes'))}</span>` : `<span class="bool-value">${escapeHtml($t('summary.no'))}</span>`;
+      return value ? `<span class="bool-value">${escapeHtml($t('common.yes'))}</span>` : `<span class="bool-value">${escapeHtml($t('common.no'))}</span>`;
     }
 
     if (typeof value === 'number') {

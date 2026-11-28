@@ -54,7 +54,7 @@
       />
     </FormField>
 
-    <FormField id={`${idPrefix}-description`} label={$t('collectionsPanel.description')} labelSize="base" hint={$t('collectionsPanel.descriptionHint')}>
+    <FormField id={`${idPrefix}-description`} label={$t('common.description')} labelSize="base" hint={$t('collectionsPanel.descriptionHint')}>
       <textarea
         id={`${idPrefix}-description`}
         bind:value={description}

@@ -666,7 +666,7 @@
         on:navigate={handleSettingsNavigate}
       />
       {#if !mobileSearchActive}
-        <label class="mobile-nav-label" for="settings-mobile-section-select">{$t('settings.title')}</label>
+        <label class="mobile-nav-label" for="settings-mobile-section-select">{$t('common.settings')}</label>
         <select
           id="settings-mobile-section-select"
           class="mobile-nav-select"
@@ -1253,7 +1253,7 @@
   bind:isOpen={$confirmOpen}
   title={$confirmTitle}
   message={$confirmMessage}
-  confirmText={$t('settings.confirm')}
+  confirmText={$t('common.confirm')}
   cancelText={$t('settings.cancel')}
   variant="primary"
   on:confirm={confirmDialog.confirm}

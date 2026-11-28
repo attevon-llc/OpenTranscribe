@@ -49,6 +49,6 @@
     on:click={() => dispatch('save')}
     disabled={saving || resetting || !dirty || !!validationError}
   >
-    {saving ? $t('settings.transcription.saving') : $t('settings.transcription.saveSettings')}
+    {saving ? $t('settings.transcription.saving') : $t('common.saveSettings')}
   </button>
 </div>

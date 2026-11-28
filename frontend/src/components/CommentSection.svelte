@@ -347,7 +347,7 @@
   bind:isOpen={$confirmOpen}
   title={$confirmTitle}
   message={$confirmMessage}
-  confirmText={$t('comments.delete')}
+  confirmText={$t('common.delete')}
   cancelText={$t('comments.cancel')}
   variant="danger"
   on:confirm={confirmDialog.confirm}

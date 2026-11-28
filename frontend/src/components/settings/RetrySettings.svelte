@@ -99,7 +99,7 @@
           {$t('settings.retry.reset')}
         </button>
         <button type="button" class="btn btn-primary" on:click={saveConfig} disabled={saving || !hasChanges}>
-          {saving ? $t('settings.retry.saving') : $t('settings.retry.save')}
+          {saving ? $t('settings.retry.saving') : $t('common.save')}
         </button>
       </div>
     </div>

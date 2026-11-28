@@ -26,7 +26,7 @@ beforeEach(() => {
 async function loaded() {
   const view = render(FairShareSettings);
   const input = (await view.findByLabelText('settings.fairShare.label')) as HTMLInputElement;
-  return { view, input, save: view.getByRole('button', { name: 'settings.retry.save' }) };
+  return { view, input, save: view.getByRole('button', { name: 'common.save' }) };
 }
 
 describe('FairShareSettings', () => {
@@ -49,7 +49,7 @@ describe('FairShareSettings', () => {
       expect(api.updateRetryConfig).toHaveBeenCalledWith({ fair_share_threshold: 12 })
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('settings.fairShare.saved'));
-    expect(view.getByRole('button', { name: 'settings.retry.save' })).toBeDisabled();
+    expect(view.getByRole('button', { name: 'common.save' })).toBeDisabled();
   });
 
   it('explains that 0 turns fair sharing off', async () => {

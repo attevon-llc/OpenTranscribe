@@ -772,8 +772,8 @@ describe('FilterSidebar — designer-review layout (#750)', () => {
     const { container } = await renderLoaded(['en', 'es']);
     expect(sectionHeadings(container)).toEqual([
       'filter.fileType',
-      'filter.speakers',
-      'filter.duration',
+      'common.speakers',
+      'common.duration',
       'filter.dateRange',
       'filter.processingStatus',
       'filter.tags',

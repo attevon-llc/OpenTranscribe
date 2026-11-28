@@ -930,7 +930,7 @@
 
       <FormField
         id="password"
-        label={$t('auth.password')}
+        label={$t('common.password')}
         size="lg"
         error={!passwordValid && formSubmitted ? $t('auth.passwordRequired') : ''}
         let:describedby

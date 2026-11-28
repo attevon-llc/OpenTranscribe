@@ -62,7 +62,7 @@
   }
 
   $: hasSuggestions = suggestions && suggestions.length > 0;
-  $: suggestionLabel = type === 'tag' ? $t('ai.tags') : $t('ai.collections');
+  $: suggestionLabel = type === 'tag' ? $t('ai.tags') : $t('common.collections');
 </script>
 
 {#if hasSuggestions}
@@ -165,7 +165,7 @@
               {#if type === 'tag'}
                 {$t('autoLabel.autoAppliedCount', { count: autoAppliedTags.length, type: $t('ai.tags').toLowerCase() })}
               {:else}
-                {$t('autoLabel.autoAppliedCount', { count: autoAppliedCollections.length, type: $t('ai.collections').toLowerCase() })}
+                {$t('autoLabel.autoAppliedCount', { count: autoAppliedCollections.length, type: $t('common.collections').toLowerCase() })}
               {/if}
             </span>
           </div>

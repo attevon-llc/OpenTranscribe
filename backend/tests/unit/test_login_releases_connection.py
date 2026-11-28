@@ -34,7 +34,9 @@ from app.main import app
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
-pytestmark = pytest.mark.unit
+# The local-password path is what is measured: a directory enabled in a shared dev database
+# would make a wrong password a directory-outage 503 with a different hash count.
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("directory_off")]
 
 #: Generated per run: the user is committed for real, so its credential is never a constant.
 PASSWORD = f"Release-{uuid.uuid4().hex}-1!"

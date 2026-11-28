@@ -20,6 +20,10 @@ from app.services import audit_outbox
 
 URL = "/api/auth/token"
 
+# Local-password path under test: a directory enabled in a shared dev database would turn a
+# refused password into the directory-outage 503 instead of the refusal asserted here.
+pytestmark = pytest.mark.usefixtures("directory_off")
+
 
 @pytest.fixture(autouse=True)
 def production_authenticator(client, monkeypatch):

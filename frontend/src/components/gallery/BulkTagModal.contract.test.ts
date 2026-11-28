@@ -54,11 +54,10 @@ const typeName = (value: string) => fireEvent.input(field(), { target: { value }
 
 async function open(
   props: Record<string, unknown> = {},
-  events: Record<string, (event: CustomEvent) => void> = {}
+  callbacks: Record<string, (...args: never[]) => void> = {}
 ) {
   const modal = render(BulkTagModal, {
-    props: { isOpen: true, action: 'add_tag', fileUuids: files, ...props },
-    events,
+    props: { isOpen: true, action: 'add_tag', fileUuids: files, ...callbacks, ...props },
   });
   await waitFor(() => expect(api.listTags.mock.calls.length).toBeGreaterThan(0));
   return modal;
@@ -232,14 +231,14 @@ describe('adding', () => {
   it('resolves the trimmed name through createTag and applies the resolved name', async () => {
     api.createTag.mockResolvedValue({ uuid: 'a', name: 'interview' });
     const applied = vi.fn();
-    await open({}, { applied });
+    await open({}, { onapplied: applied });
     await submitAdd('  Interview ');
 
     await waitFor(() =>
       expect(api.bulkTagFiles).toHaveBeenCalledWith(files, 'add_tag', 'interview')
     );
     expect(api.createTag).toHaveBeenCalledWith('Interview');
-    expect(applied.mock.calls.map((c) => c[0].detail)).toEqual([
+    expect(applied.mock.calls.map((c) => c[0])).toEqual([
       { action: 'add_tag', name: 'interview', changed: 3, unchanged: 0, failed: 0 },
     ]);
   });
@@ -286,19 +285,19 @@ describe('adding', () => {
       { file_uuid: 'f3', success: true, message: '', error: null, outcome: 'added' },
     ]);
     const applied = vi.fn();
-    await open({}, { applied });
+    await open({}, { onapplied: applied });
     await submitAdd('roadmap');
     const summary = await screen.findByRole('status');
     expect(summary).toHaveTextContent(`${T}.failedCount {"count":2}`);
     expect(summary).toHaveTextContent(`${T}.addedCount {"count":1,"name":"roadmap"}`);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(applied.mock.calls[0][0].detail).toMatchObject({ changed: 1, unchanged: 0, failed: 2 });
+    expect(applied.mock.calls[0][0]).toMatchObject({ changed: 1, unchanged: 0, failed: 2 });
   });
 
   it('shows the server detail and applies nothing when resolving the name fails', async () => {
     api.createTag.mockRejectedValue({ response: { data: { detail: 'Tag name is required' } } });
     const applied = vi.fn();
-    await open({}, { applied });
+    await open({}, { onapplied: applied });
     await submitAdd('roadmap');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tag name is required');
@@ -362,14 +361,14 @@ describe('removing', () => {
   it('reports removed always and not-present only when non-zero', async () => {
     api.bulkTagFiles.mockResolvedValue(results(['removed', 'not_present', 'not_present']));
     const applied = vi.fn();
-    await open({ action: 'remove_tag' }, { applied });
+    await open({ action: 'remove_tag' }, { onapplied: applied });
     await typeName('roadmap');
     await fireEvent.click(primary('remove'));
     const summary = await screen.findByRole('status');
     expect(summary).toHaveTextContent(`${T}.removedCount {"count":1,"name":"roadmap"}`);
     expect(summary).toHaveTextContent(`${T}.notPresentCount {"count":2}`);
     expect(summary).not.toHaveTextContent('alreadyPresentCount');
-    expect(applied.mock.calls[0][0].detail).toEqual({
+    expect(applied.mock.calls[0][0]).toEqual({
       action: 'remove_tag',
       name: 'roadmap',
       changed: 1,
@@ -382,7 +381,7 @@ describe('removing', () => {
 describe('footer', () => {
   it('cancels before a result and says done after, both closing the dialog', async () => {
     const close = vi.fn();
-    await open({}, { close });
+    await open({}, { onclose: close });
     await fireEvent.click(screen.getByRole('button', { name: `${T}.cancel` }));
     expect(close).toHaveBeenCalledTimes(1);
 
@@ -440,7 +439,7 @@ describe('current tags of the selection', () => {
     api.listTagsOnFiles.mockResolvedValue(carried(1));
     api.bulkTagFiles.mockResolvedValue(results(['removed']));
     const applied = vi.fn();
-    await open({ fileUuids: ['solo'] }, { applied });
+    await open({ fileUuids: ['solo'] }, { onapplied: applied });
     const chip = await screen.findByRole('button', {
       name: `${T}.removeChip {"name":"carried 00"}`,
     });
@@ -453,7 +452,7 @@ describe('current tags of the selection', () => {
     );
     await waitFor(() => expect(api.listTagsOnFiles).toHaveBeenCalledWith(['solo']));
     await waitFor(() => expect(applied).toHaveBeenCalledTimes(1));
-    expect(applied.mock.calls[0][0].detail).toEqual({
+    expect(applied.mock.calls[0][0]).toEqual({
       action: 'remove_tag',
       name: 'carried 00',
       changed: 1,

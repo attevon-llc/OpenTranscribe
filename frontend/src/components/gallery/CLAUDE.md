@@ -60,7 +60,8 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
   selection and tells the page which rows to badge. Query params are built by
   `$lib/gallery/galleryQuery` (`buildGalleryQuery`), not inline in the page.
 - `BulkTagModal.svelte` — adds or removes one tag across the selection. Reached from the
-  Organize menu, and from the **Tags** button when files are selected.
+  Organize menu, and from the **Tags** button when files are selected. Runes mode with callback props (`onapplied`, `onclose`);
+  the result block is `BulkTagResult.svelte`, and the selection lookup is a `latestOnly` load.
 - The **Tags** button (`GalleryPrimaryActions`) sits beside Collections and picks its mode
   from the selection, exactly as Collections does: a selection opens this modal, nothing
   selected opens `components/tags/TagManagerModal.svelte`. There is no `/tags` route —

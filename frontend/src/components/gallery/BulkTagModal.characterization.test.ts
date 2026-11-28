@@ -69,7 +69,7 @@ describe('the selection tags follow the files while open', () => {
 describe('closing', () => {
   it('emits close when the dialog is dismissed with Escape', async () => {
     const close = vi.fn();
-    render(BulkTagModal, { props: { isOpen: true, fileUuids: ['a'] }, events: { close } });
+    render(BulkTagModal, { props: { isOpen: true, fileUuids: ['a'], onclose: close } });
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(close).toHaveBeenCalledTimes(1);
   });

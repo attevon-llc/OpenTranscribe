@@ -477,7 +477,7 @@ does not tell you whether a change is safe, only that a human is being shown it.
 ### Test media
 
 The scenarios read `TEST_MEDIA_DIR` (default
-`/mnt/nvm/opentranscribe-test-runs/test-media`), sorted; the first two files are
+`${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media`), sorted; the first two files are
 seeded into the FROM release, and the first unseeded file is what phase 11
 uploads after the upgrade. **Sorted** matters: `find` returns directory order, so
 without it, which files get seeded varies per run and phase 11 cannot reliably

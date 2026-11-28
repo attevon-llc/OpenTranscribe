@@ -168,7 +168,7 @@ is read-only and never signs in. It needs `bash`, `curl` and `openssl`.
    Add `--https-port 8443` if you changed `NGINX_HTTPS_PORT`.
 
 It checks that HTTPS answers with the certificate chaining to `ca.crt`, that the certificate names
-the address you used, that port 80 only redirects, that the plain app port (5173), port 8080 and the docs port (5183) are **not** reachable from the network, and that cookies carry
+the address you used, that port 80 only redirects, that the plain app port (5173), the API port (5174) and the docs port (5183) are **not** reachable from the network, and that cookies carry
 `Secure`. `--expect-untrusted` adds a control: without `ca.crt` the certificate must be rejected,
 which shows the CA is not already trusted by accident. Exit code 0 means every check passed.
 

@@ -28,7 +28,7 @@ MediaFile` with what only `GET /files/{uuid}` returns (`transcript_segments`,
 - `collection.ts` / `tag.ts` — added in #284 A3.6. Before that, `Collection`
   had three competing local declarations and `Tag` one unexported one. These are now the
   single home for each. Comments have no shared type. `tag.ts` is made of aliases of the
-  generated contract (`$lib/api/generated/openapi`, see `lib/api/CLAUDE.md`), not hand-written
+  generated contract (`src/lib/api/generated/openapi.d.ts`, see `lib/api/CLAUDE.md`), not hand-written
   interfaces.
 - `speaker.ts` — `Speaker` + `Segment`; `overlap_index`/`overlap_count` are the only fields marked
   client-computed. `Segment.redactions` is `unknown[]` on purpose — every read site only tests

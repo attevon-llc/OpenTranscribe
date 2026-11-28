@@ -24,8 +24,9 @@ the SBOM cover that.
   signature belongs to an image **digest**, not to a tag.
 - One CycloneDX SBOM per platform image, attached as an attestation to that image's digest.
 
-Throwaway development tags (`dev-<commit>`) and the mutable `:blackwell` tag are not covered by
-the release signature guarantee.
+Throwaway development tags (`dev-<commit>`) are not signed. The mutable `:blackwell` tag is signed
+by digest when it is pushed, but the tag moves with each push, so verify it and pull by the digest
+you verified, as below.
 
 ## Verify an image
 
@@ -50,15 +51,13 @@ the release signature guarantee.
      https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/vX.Y.Z/security/keys/cosign.pub
    ```
 
-   While the project rotates its key, a release may be signed by a second key committed next to it
-   in `security/keys/`; if `cosign.pub` does not verify, try the other `*.pub` files of that
-   directory.
-
 3. Verify the image **and take its digest**:
 
    ```bash
    cosign verify --key cosign.pub davidamacey/opentranscribe-backend-lite:vX.Y.Z
    ```
+
+   For the default GPU image use `davidamacey/opentranscribe-backend:vX.Y.Z` in the same command.
 
    Success prints the signed claims as JSON, including
    `"docker-manifest-digest":"sha256:..."`; that is the digest the signature covers. A non-zero
@@ -91,9 +90,7 @@ The same SBOMs are attached, with checksums, to each
 
 Signatures are also recorded in Sigstore's public transparency log, Rekor. A key-based entry
 holds the image digest, the signature, our **public** key and the time; there is no certificate,
-e-mail address or login of a person, because we sign with a key, not with an identity. Plain
-`cosign verify --key` checks that entry as well as the signature, which is why no "insecure" flag is
-needed. The log also lets anyone watch for a signature made with our key that we did not make: search
+e-mail address or login of a person, because we sign with a key, not with an identity. The log also lets anyone watch for a signature made with our key that we did not make: search
 Rekor for the public key (`rekor-cli search --pki-format x509 --public-key cosign.pub`).
 Verification needs network access to fetch Sigstore's trusted root (cosign does this itself).
 
@@ -102,8 +99,7 @@ Verification needs network access to fetch Sigstore's trusted root (cosign does 
 - `no signatures found` or `MANIFEST_UNKNOWN`: the tag is unsigned or does not exist. Releases
   before the one that introduced signing are unsigned. Check `cosign version` first: it must be v3.x.
 - A message that no signature matches the key: signed by a different key than the one you passed.
-  Re-fetch the key from the tag's repository path (and try the other `*.pub` files there during a
-  rotation); if it still fails, stop and report it at
+  Re-fetch the key from the tag's repository path; if it still fails, stop and report it at
   [the project's security advisories page](https://github.com/attevon-llc/OpenTranscribe/security/advisories/new).
 - Operators: how a release is signed and how the key is handled is in
   [Releasing](../developer-guide/releasing.md#signing-the-published-images).

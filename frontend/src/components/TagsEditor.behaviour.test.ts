@@ -41,11 +41,10 @@ afterEach(() => {
 
 async function editor(
   props: Record<string, unknown> = {},
-  events: Record<string, (event: CustomEvent) => void> = {}
+  callbacks: Record<string, (...args: never[]) => void> = {}
 ) {
   const view = render(TagsEditor, {
-    props: { fileId: FILE, tags: [], aiSuggestions: [], ...props },
-    events,
+    props: { fileId: FILE, tags: [], aiSuggestions: [], ...callbacks, ...props },
   });
   await waitFor(() => expect(tagsApi.listTags).toHaveBeenCalledTimes(1));
   await Promise.resolve();
@@ -145,7 +144,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
   it('waits for the near-match answer, then reports the suggestion after accept', async () => {
     const aiSuggestionAccepted = vi.fn();
     const suggestion = { name: 'quarterly reviews', confidence: 0.7 };
-    await editor({ aiSuggestions: [suggestion] }, { aiSuggestionAccepted });
+    await editor({ aiSuggestions: [suggestion] }, { onaisuggestionaccepted: aiSuggestionAccepted });
     await acceptSuggestion('quarterly reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
     expect(aiSuggestionAccepted).not.toHaveBeenCalled();
@@ -153,14 +152,14 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
     tagsApi.addTagToFile.mockResolvedValue(tag('lib-1', 'quarterly-review'));
     await fireEvent.click(screen.getByRole('button', { name: /nearMatch\.accept/ }));
     await waitFor(() => expect(aiSuggestionAccepted).toHaveBeenCalledTimes(1));
-    expect(aiSuggestionAccepted.mock.calls[0][0].detail).toEqual({ suggestion });
+    expect(aiSuggestionAccepted.mock.calls[0][0]).toEqual(suggestion);
     expect(tagsApi.addTagToFile).toHaveBeenCalledWith(FILE, 'quarterly-review');
   });
 
   it('reports the suggestion after decline too', async () => {
     const aiSuggestionAccepted = vi.fn();
     const suggestion = { name: 'quarterly reviews', confidence: 0.7 };
-    await editor({ aiSuggestions: [suggestion] }, { aiSuggestionAccepted });
+    await editor({ aiSuggestions: [suggestion] }, { onaisuggestionaccepted: aiSuggestionAccepted });
     await acceptSuggestion('quarterly reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
     await fireEvent.click(screen.getByRole('button', { name: /nearMatch\.decline/ }));
@@ -172,9 +171,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
     const aiSuggestionAccepted = vi.fn();
     await editor(
       { aiSuggestions: [{ name: 'quarterly reviews', confidence: 0.7 }] },
-      {
-        aiSuggestionAccepted,
-      }
+      { onaisuggestionaccepted: aiSuggestionAccepted }
     );
     await acceptSuggestion('quarterly reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
@@ -189,7 +186,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
     tagsApi.addTagToFile.mockRejectedValue({ response: { status: 500, data: {} } });
     await editor(
       { aiSuggestions: [{ name: 'hiring', confidence: 0.9 }] },
-      { aiSuggestionAccepted }
+      { onaisuggestionaccepted: aiSuggestionAccepted }
     );
     await acceptSuggestion('hiring');
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith('tags.failedToCreate'));
@@ -198,7 +195,10 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
 
   it('stays silent for a suggestion whose name is only separators', async () => {
     const aiSuggestionAccepted = vi.fn();
-    await editor({ aiSuggestions: [{ name: '--', confidence: 0.9 }] }, { aiSuggestionAccepted });
+    await editor(
+      { aiSuggestions: [{ name: '--', confidence: 0.9 }] },
+      { onaisuggestionaccepted: aiSuggestionAccepted }
+    );
     await acceptSuggestion('--');
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith('tags.nameRequired'));
     expect(tagsApi.addTagToFile).not.toHaveBeenCalled();
@@ -211,7 +211,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
     tagsApi.addTagToFile.mockResolvedValue(tag('t1', 'Hiring'));
     await editor(
       { tags: [tag('t1', 'Hiring')], aiSuggestions: [{ name: 'new hires', confidence: 0.6 }] },
-      { aiSuggestionAccepted, tagsUpdated }
+      { onaisuggestionaccepted: aiSuggestionAccepted, ontagsupdated: tagsUpdated }
     );
     await acceptSuggestion('new hires');
     await waitFor(() => expect(aiSuggestionAccepted).toHaveBeenCalledTimes(1));

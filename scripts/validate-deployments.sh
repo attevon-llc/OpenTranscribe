@@ -135,6 +135,11 @@ else
     ENV_FILE="$TMP_ENV"
     cp .env.example .env
     CREATED_REPO_ENV=true
+    # The example declares no server name, so a value in the caller's environment is operator
+    # state, not part of what is being validated. Left in, it switches opentr.sh to the TLS
+    # overlay, whose certificate paths the copied example then points back at ./nginx/ssl
+    # (a sourced .env wins over the stand-ins exported below) and every prod chain fails.
+    unset NGINX_SERVER_NAME
     echo -e "${YELLOW}No .env — validating against .env.example${NC}" >&2
     echo -e "${YELLOW}  (a temporary ./.env was created for compose's per-service env_file; removed on exit)${NC}" >&2
 fi

@@ -22,10 +22,12 @@ from app.core.config import settings
 from app.core.exceptions import InvalidInputError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.media_download_formats import DEFAULT_DOWNLOAD_OPTIONS
+from app.services.media_download_formats import DownloadOptions
 from app.services.media_download_thumbnails import _get_thumbnail_with_fallback
 from app.services.minio_service import upload_file_tuned
 from app.services.protected_media_types import DownloadedMedia
-from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 
 logger = logging.getLogger(__name__)
 
@@ -90,23 +92,14 @@ class MediaStagingMixin:
 
     if TYPE_CHECKING:
         # Provided by the host service and the metadata mixin; declared for mypy.
-        def extract_video_info(
-            self,
-            url: str,
-            credentials: MediaCredentials | None = None,
-            user_id: int | None = None,
-        ) -> dict[str, Any]: ...
+        def extract_video_info(self, request: MediaRequest) -> dict[str, Any]: ...
 
         def download_video(
             self,
-            url: str,
-            output_path: str,
+            request: MediaRequest,
+            directory: str,
             progress_callback: ProgressCallback | None = None,
-            credentials: MediaCredentials | None = None,
-            video_quality: str = "best",
-            audio_only: bool = False,
-            audio_quality: str = "best",
-            user_id: int | None = None,
+            quality: DownloadOptions = ...,
         ) -> DownloadedMedia: ...
 
         def _extract_technical_metadata(self, file_path: str) -> dict[str, Any]: ...
@@ -115,15 +108,11 @@ class MediaStagingMixin:
 
     def _download_and_stage_media(
         self,
+        request: MediaRequest,
         *,
-        url: str,
-        user_id: int | None,
         file_id: int,
         progress_callback: ProgressCallback | None = None,
-        credentials: MediaCredentials | None = None,
-        video_quality: str = "best",
-        audio_only: bool = False,
-        audio_quality: str = "best",
+        quality: DownloadOptions = DEFAULT_DOWNLOAD_OPTIONS,
         benchmark_task_id: str | None = None,
     ) -> dict[str, Any]:
         """Download a media URL and stage it in object storage.
@@ -131,14 +120,10 @@ class MediaStagingMixin:
         Takes no DB session and opens none: it runs with the caller's transaction closed.
 
         Args:
-            url: Media URL to download.
-            user_id: Owner id; the storage key is namespaced by it.
+            request: What to download and for whom; ``user_id`` namespaces the storage key.
             file_id: Internal media file id, used for thumbnail naming.
             progress_callback: Optional ``(percent, message)`` callback.
-            credentials: Optional site login for a protected-media provider.
-            video_quality: yt-dlp video quality selector.
-            audio_only: Download audio only.
-            audio_quality: yt-dlp audio quality selector.
+            quality: yt-dlp quality choices.
             benchmark_task_id: Optional task id for per-stage timing markers.
 
         Returns:
@@ -158,7 +143,7 @@ class MediaStagingMixin:
             if progress_callback:
                 progress_callback(percent, message)
 
-        info = self.extract_video_info(url, credentials=credentials, user_id=user_id)
+        info = self.extract_video_info(request)
         if not info.get("id"):
             raise InvalidInputError("Could not extract video ID from URL")
 
@@ -167,24 +152,17 @@ class MediaStagingMixin:
         try:
             report(15, "Preparing for download...")
             with stage("url_download"):
-                downloaded = self.download_video(
-                    url,
-                    work_dir,
-                    progress_callback=progress_callback,
-                    credentials=credentials,
-                    video_quality=video_quality,
-                    audio_only=audio_only,
-                    audio_quality=audio_quality,
-                    user_id=user_id,
-                )
+                downloaded = self.download_video(request, work_dir, progress_callback, quality)
             report(65, "Video downloaded, processing metadata...")
 
             size = os.stat(downloaded.file_path).st_size
             technical = self._extract_technical_metadata(downloaded.file_path)
 
             report(75, "Uploading to storage...")
-            storage_path = f"media/{user_id}/{uuid.uuid4()}{Path(downloaded.file_path).suffix}"
-            imohash = _imohash_of(downloaded.file_path, size, url, stage)
+            storage_path = (
+                f"media/{request.user_id}/{uuid.uuid4()}{Path(downloaded.file_path).suffix}"
+            )
+            imohash = _imohash_of(downloaded.file_path, size, request.url, stage)
             with stage("minio_put"), open(downloaded.file_path, "rb") as source:
                 upload_file_tuned(
                     file_content=io.BytesIO(source.read()),
@@ -199,7 +177,7 @@ class MediaStagingMixin:
             with stage("thumbnail"):
                 thumbnail_path = _get_thumbnail_with_fallback(
                     info,
-                    int(user_id) if user_id is not None else 0,
+                    int(request.user_id) if request.user_id is not None else 0,
                     file_id,
                     downloaded.file_path,
                     defer_fallback_generation=True,
@@ -208,7 +186,7 @@ class MediaStagingMixin:
 
             return {
                 "media_info": info,
-                "media_metadata": self._prepare_media_metadata(url, info),
+                "media_metadata": self._prepare_media_metadata(request.url, info),
                 "technical_metadata": technical,
                 "storage_path": storage_path,
                 "file_size": size,

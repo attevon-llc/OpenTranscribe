@@ -688,10 +688,10 @@ def test_process_media_url_sync_downloads_after_ending_the_read(
     }
     received: dict = {}
 
-    def _stage(self, **kwargs):
+    def _stage(self, request, **kwargs):
         tracker.observe("download_and_upload")
-        received.update(kwargs)
-        for name, value in kwargs.items():
+        received.update(kwargs, request=request)
+        for name, value in {**kwargs, "url": request.url, "user_id": request.user_id}.items():
             if name == "progress_callback":
                 continue
             _assert_plain(value, f"_download_and_stage_media({name}=)")
@@ -721,7 +721,7 @@ def test_process_media_url_sync_downloads_after_ending_the_read(
 
     # The read phase supplied the two identifiers, so "no transaction held"
     # cannot be satisfied by downloading for nobody.
-    assert received["user_id"] == int(normal_user.id)
+    assert received["request"].user_id == int(normal_user.id)
     assert received["file_id"] == int(media_file.id)
     # ...and the write phase applied what the download produced.
     assert applied["staged"]["storage_path"] == staged["storage_path"]

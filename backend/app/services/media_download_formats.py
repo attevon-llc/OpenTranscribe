@@ -1,6 +1,7 @@
 """yt-dlp base options and download format / quality selection."""
 
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from app.core.constants import VALID_AUDIO_QUALITIES
@@ -45,6 +46,17 @@ YOUTUBE_EXTRACTOR_ARGS: dict[str, dict] = {
     }
 }
 
+
+@dataclass(frozen=True)
+class DownloadOptions:
+    """The quality choices of one yt-dlp download."""
+
+    video_quality: str = "best"
+    audio_only: bool = False
+    audio_quality: str = "best"
+
+
+DEFAULT_DOWNLOAD_OPTIONS = DownloadOptions()
 
 # Ordered height map for quality cascade (highest → lowest)
 _QUALITY_HEIGHT_MAP: dict[str, int] = {

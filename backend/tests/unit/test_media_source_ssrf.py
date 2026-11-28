@@ -31,6 +31,7 @@ from app.core.exceptions import DomainError
 from app.schemas.media_source import UserMediaSourceCreate
 from app.schemas.media_source import UserMediaSourceUpdate
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaRequest
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
@@ -182,7 +183,7 @@ def test_mediacms_refuses_a_private_target_at_request_time(monkeypatch):
         patch.object(provider, "_get_all_sources", return_value=[_HOSTILE_ROW]),
         pytest.raises(DomainError) as exc,
     ):
-        provider._login_and_get_info("https://169.254.169.254/view?m=tok", user_id=7)
+        provider._login_and_get_info(MediaRequest("https://169.254.169.254/view?m=tok", user_id=7))
 
     assert exc.value.status_code == 400
     mock_session.post.assert_not_called()
@@ -206,7 +207,7 @@ def test_mediacms_reaches_a_public_target_at_request_time(monkeypatch):
 
     with patch.object(provider, "_get_all_sources", return_value=[_BENIGN_ROW]):
         token, base_url, info, auth_token = provider._login_and_get_info(
-            "https://media.example.com/view?m=vid123", user_id=7
+            MediaRequest("https://media.example.com/view?m=vid123", user_id=7)
         )
 
     assert token == "vid123"
@@ -239,7 +240,9 @@ def test_mediacms_refuses_a_private_download_target(tmp_path, monkeypatch):
         patch.object(provider, "_get_all_sources", return_value=[_HOSTILE_ROW]),
         pytest.raises(DomainError),
     ):
-        provider.download("https://169.254.169.254/view?m=tok", str(tmp_path), user_id=7)
+        provider.download(
+            MediaRequest("https://169.254.169.254/view?m=tok", user_id=7), str(tmp_path)
+        )
 
     mock_session.get.assert_not_called()
 
@@ -271,7 +274,9 @@ def test_mediacms_media_info_redirect_is_not_followed(monkeypatch):
     stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
 
     with patch.object(provider, "_get_all_sources", return_value=[_BENIGN_ROW]):
-        provider._login_and_get_info("https://media.example.com/view?m=vid123", user_id=7)
+        provider._login_and_get_info(
+            MediaRequest("https://media.example.com/view?m=vid123", user_id=7)
+        )
 
     info_call = mock_session.get.call_args
     assert info_call.kwargs.get("allow_redirects") is False

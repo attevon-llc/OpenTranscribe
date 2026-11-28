@@ -177,11 +177,11 @@ def test_a_private_protected_url_is_refused_before_any_provider_is_asked(
     asked: list[str] = []
 
     class _ClaimsEverything:
-        def can_handle(self, url, user_id=None):
-            asked.append(url)
+        def can_handle(self, request):
+            asked.append(request.url)
             return True
 
-    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: [_ClaimsEverything()])
+    monkeypatch.setattr(mds.registry, "providers", lambda: [_ClaimsEverything()])
     before = media_file_count(db_session, normal_user.id)
 
     response = _post(
@@ -236,7 +236,7 @@ def test_the_config_route_resolves_for_the_caller(
         seen.append(user_id)
         return [_FORM]
 
-    monkeypatch.setattr(system_endpoints, "get_protected_media_auth_config", _config)
+    monkeypatch.setattr(system_endpoints.registry, "auth_configs", _config)
     response = client.get(_CONFIG_URL, headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
@@ -262,7 +262,7 @@ def test_the_config_route_error_mapping(
     def _config(user_id=None):
         raise raised
 
-    monkeypatch.setattr(system_endpoints, "get_protected_media_auth_config", _config)
+    monkeypatch.setattr(system_endpoints.registry, "auth_configs", _config)
     response = client.get(_CONFIG_URL, headers=user_token_headers)
 
     assert response.status_code == code

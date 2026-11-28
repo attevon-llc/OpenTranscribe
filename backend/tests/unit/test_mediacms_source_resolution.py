@@ -20,6 +20,7 @@ from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services import protected_media_providers
 from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaRequest
 
 _NOT_CONFIGURED = "URL hostname is not in the configured media sources"
 _NO_TOKEN = "Missing media token (m query param or /api/v1/media/<token>)"
@@ -65,7 +66,7 @@ def _provider_with(monkeypatch, rows: list[dict]) -> MediacmsProvider:
 )
 def test_which_urls_the_provider_claims(monkeypatch, url, claimed):
     provider = _provider_with(monkeypatch, [{"hostname": "m.example.com"}])
-    assert provider.can_handle(url, user_id=1) is claimed
+    assert provider.can_handle(MediaRequest(url, user_id=1)) is claimed
 
 
 def test_a_failing_host_lookup_means_not_claimed(monkeypatch):
@@ -75,7 +76,7 @@ def test_a_failing_host_lookup_means_not_claimed(monkeypatch):
         raise RuntimeError("database unavailable")
 
     monkeypatch.setattr(provider, "_get_allowed_hosts", _boom)
-    assert provider.can_handle("https://m.example.com/view?m=x", user_id=1) is False
+    assert provider.can_handle(MediaRequest("https://m.example.com/view?m=x", user_id=1)) is False
 
 
 # ---------------------------------------------------------------- token and base URL
@@ -371,20 +372,17 @@ def test_title_and_uploader_precedence():
 
 def test_the_real_plugin_package_registers_the_mediacms_provider():
     assert isinstance(mediacms.provider, MediacmsProvider)
-    loaded = protected_media_providers._load_providers()
+    loaded = protected_media_providers.discover_plugins()
     assert [p for p in loaded if isinstance(p, MediacmsProvider)] == [mediacms.provider]
-    assert mediacms.provider in protected_media_providers.PROTECTED_MEDIA_PROVIDERS
+    assert mediacms.provider in protected_media_providers.registry.providers()
 
 
 @pytest.mark.parametrize(
     ("method", "params"),
     [
-        ("can_handle", ["url", "user_id"]),
-        ("extract_info", ["url", "credentials", "user_id"]),
-        (
-            "download",
-            ["url", "output_path", "progress_callback", "credentials", "user_id"],
-        ),
+        ("can_handle", ["request"]),
+        ("extract_info", ["request"]),
+        ("download", ["request", "directory", "progress_callback"]),
         ("get_public_auth_config", ["user_id"]),
     ],
 )

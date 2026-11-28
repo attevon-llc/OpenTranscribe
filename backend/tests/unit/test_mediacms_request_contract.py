@@ -28,6 +28,7 @@ from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.utils import media_origin
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
@@ -124,7 +125,7 @@ def test_login_and_info_legs_target_the_configured_origin_with_its_tls_setting(m
     wire.session.post.return_value = _json({"token": "auth-tok"})
     wire.session.get.return_value = _json({"title": "T"})
 
-    result = provider._login_and_get_info(URL, user_id=3)
+    result = provider._login_and_get_info(MediaRequest(URL, user_id=3))
 
     assert result == ("vid1", BASE, {"title": "T"}, "auth-tok")
     assert wire.pins == [f"{BASE}/api/v1/login", f"{BASE}/api/v1/media/vid1"]
@@ -158,7 +159,7 @@ def test_the_pins_headers_win_over_the_providers_own(monkeypatch):
     wire.session.post.return_value = _json({"token": "auth-tok"})
     wire.session.get.return_value = _json({})
 
-    provider._login_and_get_info(URL, user_id=3)
+    provider._login_and_get_info(MediaRequest(URL, user_id=3))
 
     _, info_opts = _url_and_options(wire.session.get.call_args)
     assert info_opts["headers"]["authorization"] == "pinned"
@@ -172,7 +173,7 @@ def test_the_friendly_token_is_percent_encoded_in_the_info_path(monkeypatch):
     wire.session.post.return_value = _json({"token": "auth-tok"})
     wire.session.get.return_value = _json({})
 
-    provider._login_and_get_info(f"{BASE}/view?m=../../x%2Fy", user_id=3)
+    provider._login_and_get_info(MediaRequest(f"{BASE}/view?m=../../x%2Fy", user_id=3))
 
     assert wire.pins[1] == f"{BASE}/api/v1/media/..%2F..%2Fx%2Fy"
 
@@ -200,7 +201,9 @@ def test_request_credentials_beat_stored_ones_field_by_field(monkeypatch, given,
     wire.session.get.return_value = _json({})
 
     provider._login_and_get_info(
-        URL, credentials=MediaCredentials(username=given[0], password=given[1]), user_id=9
+        MediaRequest(
+            URL, user_id=9, credentials=MediaCredentials(username=given[0], password=given[1])
+        )
     )
 
     _, login_opts = _url_and_options(wire.session.post.call_args)
@@ -222,7 +225,7 @@ def test_complete_request_credentials_skip_the_stored_lookup(monkeypatch):
     wire.session.get.return_value = _json({})
 
     provider._login_and_get_info(
-        URL, credentials=MediaCredentials(username="u", password="p"), user_id=9
+        MediaRequest(URL, user_id=9, credentials=MediaCredentials(username="u", password="p"))
     )
 
     _, login_opts = _url_and_options(wire.session.post.call_args)
@@ -238,7 +241,9 @@ def test_missing_credentials_are_refused_before_anything_is_pinned(monkeypatch):
     with pytest.raises(InvalidInputError) as exc:
         # The host is not configured either; the credential check comes first.
         provider._login_and_get_info(
-            "https://elsewhere.example.com/view?m=x", credentials=MediaCredentials(username="u")
+            MediaRequest(
+                "https://elsewhere.example.com/view?m=x", credentials=MediaCredentials(username="u")
+            )
         )
 
     assert (exc.value.status_code, exc.value.detail) == (400, _NO_CREDS)
@@ -251,7 +256,7 @@ def test_an_empty_auth_token_is_a_502_and_the_info_leg_is_never_requested(monkey
     wire.session.post.return_value = _json({"token": ""})
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider._login_and_get_info(URL, user_id=3)
+        provider._login_and_get_info(MediaRequest(URL, user_id=3))
 
     assert (exc.value.status_code, exc.value.detail) == (
         502,
@@ -271,7 +276,7 @@ def test_a_rejected_login_is_an_opaque_502(monkeypatch):
     wire.session.post.return_value = login
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider._login_and_get_info(URL, user_id=3)
+        provider._login_and_get_info(MediaRequest(URL, user_id=3))
 
     assert (exc.value.status_code, exc.value.detail) == (502, _INFO_FAILED)
     assert isinstance(exc.value.__cause__, requests.exceptions.HTTPError)
@@ -288,7 +293,7 @@ def test_a_failed_info_response_is_an_opaque_502(monkeypatch):
     wire.session.get.return_value = info
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider._login_and_get_info(URL, user_id=3)
+        provider._login_and_get_info(MediaRequest(URL, user_id=3))
 
     assert (exc.value.status_code, exc.value.detail) == (502, _INFO_FAILED)
     assert "10.1.2.3" not in str(exc.value)
@@ -305,8 +310,8 @@ def _download_provider(monkeypatch, info: dict) -> tuple[MediacmsProvider, list,
     logins: list[tuple] = []
     tls: list[tuple] = []
 
-    def _login(url, credentials=None, user_id=None):
-        logins.append((url, credentials, user_id))
+    def _login(request):
+        logins.append(request)
         return "vid1", BASE, info, "tok"
 
     def _verify(hostname, user_id=None, scheme=None):
@@ -324,11 +329,10 @@ def test_download_request_shape(monkeypatch, tmp_path):
     resp = _stream([b"abc"], "3")
     wire.session.get.return_value = resp
 
-    result = provider.download(
-        URL, str(tmp_path), credentials=MediaCredentials(username="u", password="p"), user_id=5
-    )
+    request = MediaRequest(URL, user_id=5, credentials=MediaCredentials(username="u", password="p"))
+    result = provider.download(request, str(tmp_path))
 
-    assert logins == [(URL, MediaCredentials(username="u", password="p"), 5)]
+    assert logins == [request]
     assert tls == [("m.example.com:8443", 5, "https")]
     assert wire.pins == [f"{BASE}/media/original/v.mp4"]
     url, options = _url_and_options(wire.session.get.call_args)
@@ -371,7 +375,8 @@ def test_download_filename_rule(monkeypatch, tmp_path, info, filename):
     wire.session.get.return_value = _stream([b"abc"], None)
 
     result = provider.download(
-        URL, str(tmp_path), credentials=MediaCredentials(username="u", password="p"), user_id=5
+        MediaRequest(URL, user_id=5, credentials=MediaCredentials(username="u", password="p")),
+        str(tmp_path),
     )
 
     assert result.filename == filename
@@ -395,7 +400,9 @@ def test_download_progress(monkeypatch, tmp_path, chunks, length, progress):
     wire.session.get.return_value = _stream(chunks, length)
     seen: list[int] = []
 
-    provider.download(URL, str(tmp_path), progress_callback=lambda p, _m: seen.append(p), user_id=5)
+    provider.download(
+        MediaRequest(URL, user_id=5), str(tmp_path), progress_callback=lambda p, _m: seen.append(p)
+    )
 
     assert seen == progress
     assert (tmp_path / "Talk.mp4").read_bytes() == b"".join(chunks)
@@ -406,7 +413,7 @@ def test_download_without_a_progress_callback(monkeypatch, tmp_path):
     wire = _wire(monkeypatch)
     wire.session.get.return_value = _stream([b"ab"], "2")
 
-    result = provider.download(URL, str(tmp_path), user_id=5)
+    result = provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert Path(result.file_path).read_bytes() == b"ab"
 
@@ -416,7 +423,7 @@ def test_download_with_no_media_url_is_refused_before_any_pin(monkeypatch, tmp_p
     wire = _wire(monkeypatch)
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert (exc.value.status_code, exc.value.detail) == (
         502,
@@ -440,7 +447,7 @@ def test_a_download_interrupted_by_the_network_removes_the_partial_file(monkeypa
     wire.session.get.return_value = _stream(_broken_stream(cause), "100")
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert (exc.value.status_code, exc.value.detail) == (502, _DOWNLOAD_FAILED)
     assert exc.value.__cause__ is cause
@@ -456,7 +463,7 @@ def test_a_rejected_download_is_an_opaque_502_with_no_file(monkeypatch, tmp_path
     wire.session.get.return_value = resp
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert (exc.value.status_code, exc.value.detail) == (502, _DOWNLOAD_FAILED)
     assert list(tmp_path.iterdir()) == []
@@ -469,7 +476,7 @@ def test_a_non_numeric_content_length_escapes_unwrapped(monkeypatch, tmp_path):
     wire.session.get.return_value = _stream([b"ab"], "lots")
 
     with pytest.raises(ValueError, match="lots"):
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert list(tmp_path.iterdir()) == []
 
@@ -481,7 +488,7 @@ def test_a_local_write_failure_escapes_and_leaves_the_partial_file(monkeypatch, 
     wire.session.get.return_value = _stream(_broken_stream(OSError("disk full")), "100")
 
     with pytest.raises(OSError, match="disk full"):
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert (tmp_path / "Talk.mp4").read_bytes() == b"partial"
 
@@ -506,7 +513,7 @@ def test_download_leg_is_pinned_again_and_refused_on_its_own(monkeypatch, tmp_pa
     monkeypatch.setattr(media_origin, "resolve_pinned_target", _refuse_the_download)
 
     with caplog.at_level(logging.WARNING), pytest.raises(InvalidInputError) as exc:
-        provider.download(URL, str(tmp_path), user_id=5)
+        provider.download(MediaRequest(URL, user_id=5), str(tmp_path))
 
     assert (exc.value.status_code, exc.value.detail) == (400, _BAD_URL)
     assert checked == [
@@ -530,9 +537,10 @@ def test_credentials_never_reach_the_logs(monkeypatch, tmp_path, caplog):
 
     with caplog.at_level(logging.DEBUG), pytest.raises(UpstreamServiceError):
         provider.download(
-            URL,
+            MediaRequest(
+                URL, credentials=MediaCredentials(username="alice-login", password="pw-s3cret")
+            ),
             str(tmp_path),
-            credentials=MediaCredentials(username="alice-login", password="pw-s3cret"),
         )
 
     assert any(r.levelno >= logging.ERROR for r in caplog.records), "the failure was logged"

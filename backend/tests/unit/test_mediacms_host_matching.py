@@ -15,6 +15,7 @@ from unittest.mock import patch
 import pytest
 
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaRequest
 from app.utils.media_origin import host_matches
 
 _VECTORS = json.loads(
@@ -48,8 +49,14 @@ def test_all_four_decisions_use_the_same_rule():
         patch.object(provider, "_get_all_sources", return_value=sources),
         patch.object(provider, "_get_db_sources", return_value=[]),
     ):
-        assert provider.can_handle("https://m.example.com:8443/view?m=abc", user_id=1) is True
-        assert provider.can_handle("https://m.example.com/view?m=abc", user_id=1) is False
+        assert (
+            provider.can_handle(MediaRequest("https://m.example.com:8443/view?m=abc", user_id=1))
+            is True
+        )
+        assert (
+            provider.can_handle(MediaRequest("https://m.example.com/view?m=abc", user_id=1))
+            is False
+        )
         assert provider._get_stored_credentials(
             "m.example.com:8443", user_id=1, scheme="https"
         ) == (

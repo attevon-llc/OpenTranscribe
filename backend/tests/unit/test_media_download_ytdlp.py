@@ -7,6 +7,7 @@ import pytest
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
 from app.services import media_download_ytdlp as ytdlp
+from app.services.media_download_formats import DownloadOptions
 from app.services.protected_media_types import DownloadedMedia
 
 URL = "https://videos.example.com/watch?v=abc"
@@ -78,7 +79,7 @@ def test_audio_only_extracts_m4a(fake_ydl, tmp_path):
     _write(tmp_path, "Talk.m4a")
     fake_ydl.info = {**fake_ydl.info, "ext": "m4a"}
 
-    ytdlp.download(URL, str(tmp_path), audio_only=True)
+    ytdlp.download(URL, str(tmp_path), quality=DownloadOptions(audio_only=True))
 
     options = fake_ydl.instances[-1].options
     assert options["merge_output_format"] == "m4a"

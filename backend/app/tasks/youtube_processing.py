@@ -35,6 +35,7 @@ from app.models.user import User
 from app.services import youtube_policy
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.formatting_service import FormattingService
+from app.services.media_download_formats import DownloadOptions
 from app.services.media_download_playlist import DOWNLOAD_STARTED_KEY
 from app.services.media_download_playlist import DOWNLOAD_TASK_ID_KEY
 from app.services.media_download_service import MediaDownloadService
@@ -417,9 +418,7 @@ def process_youtube_url_task(
                     media_file=media_file,
                     progress_callback=progress_callback,
                     credentials=credentials,
-                    video_quality=video_quality,
-                    audio_only=audio_only,
-                    audio_quality=audio_quality,
+                    quality=DownloadOptions(video_quality, audio_only, audio_quality),
                     benchmark_task_id=task_id,
                 )
 

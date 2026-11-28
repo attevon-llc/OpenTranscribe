@@ -20,8 +20,10 @@ import yt_dlp
 from app.core.config import settings
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
+from app.services.media_download_formats import DEFAULT_DOWNLOAD_OPTIONS
 from app.services.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
 from app.services.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.media_download_formats import DownloadOptions
 from app.services.media_download_formats import _build_yt_dlp_format_string
 from app.services.media_download_formats import _select_quality_from_available_formats
 from app.services.protected_media_types import DownloadedMedia
@@ -80,13 +82,11 @@ def read_info(url: str) -> dict[str, Any]:
 
 def download(
     url: str,
-    output_path: str,
+    directory: str,
     progress_callback: Callable[[int, str], None] | None = None,
-    video_quality: str = "best",
-    audio_only: bool = False,
-    audio_quality: str = "best",
+    quality: DownloadOptions = DEFAULT_DOWNLOAD_OPTIONS,
 ) -> DownloadedMedia:
-    """Download ``url`` into ``output_path`` as MP4 (or M4A for audio only).
+    """Download ``url`` into ``directory`` as MP4 (or M4A for audio only).
 
     The quality choice is refined after a metadata pass, so the requested quality cascades to the
     best format the media really offers. Media longer than four hours is fetched as audio only.
@@ -95,7 +95,7 @@ def download(
         InvalidInputError: If yt-dlp refuses the URL or the download.
         OperationFailedError: On any other failure.
     """
-    options = _download_options(output_path, video_quality, audio_only, audio_quality)
+    options = _download_options(directory, quality)
     if progress_callback:
         options["progress_hooks"] = [_progress_hook(progress_callback)]
     _apply_cookies(options)
@@ -105,7 +105,10 @@ def download(
             info = ydl.extract_info(url, download=False)
 
         format_spec, description = _select_quality_from_available_formats(
-            info.get("formats", []), video_quality, audio_only, audio_quality
+            info.get("formats", []),
+            quality.video_quality,
+            quality.audio_only,
+            quality.audio_quality,
         )
         logger.info("Quality selection for %s: %s", url, description)
         options["format"] = format_spec
@@ -123,7 +126,7 @@ def download(
             ydl.download([url])
 
         clean_title = re.sub(r"[^\w\-_\.]", "_", info.get("title", "video"))[:100]
-        path = _find_downloaded_file(output_path, clean_title, info.get("ext", "mp4"))
+        path = _find_downloaded_file(directory, clean_title, info.get("ext", "mp4"))
         return DownloadedMedia(file_path=path, filename=os.path.basename(path), info=info)
     except yt_dlp.DownloadError as exc:
         logger.exception("yt-dlp download error for %s", url)
@@ -133,13 +136,13 @@ def download(
         raise OperationFailedError("The media download failed.") from exc
 
 
-def _download_options(
-    output_path: str, video_quality: str, audio_only: bool, audio_quality: str
-) -> dict[str, Any]:
+def _download_options(directory: str, quality: DownloadOptions) -> dict[str, Any]:
     options: dict[str, Any] = {
         **YT_DLP_BASE_OPTS,
-        "format": _build_yt_dlp_format_string(video_quality, audio_only, audio_quality),
-        "outtmpl": os.path.join(output_path, "%(title)s.%(ext)s"),
+        "format": _build_yt_dlp_format_string(
+            quality.video_quality, quality.audio_only, quality.audio_quality
+        ),
+        "outtmpl": os.path.join(directory, "%(title)s.%(ext)s"),
         "restrictfilenames": True,
         "no_warnings": True,
         "ignoreerrors": False,
@@ -147,12 +150,12 @@ def _download_options(
         "max_filesize": _MAX_FILESIZE_BYTES,
         "merge_output_format": "mp4",
         "cachedir": str(settings.TEMP_DIR / "yt-dlp-cache"),
-        "paths": {"temp": output_path},
+        "paths": {"temp": directory},
         "extractor_args": YOUTUBE_EXTRACTOR_ARGS,
         "http_headers": _BROWSER_HEADERS,
         "postprocessors": _VIDEO_POSTPROCESSORS,
     }
-    if audio_only:
+    if quality.audio_only:
         options.update(_audio_only_options(format_spec=False))
     return options
 
@@ -193,16 +196,16 @@ def _apply_cookies(options: dict[str, Any]) -> None:
         logger.info("Using cookies from browser: %s", settings.YOUTUBE_COOKIE_BROWSER)
 
 
-def _find_downloaded_file(output_path: str, clean_title: str, ext: str) -> str:
+def _find_downloaded_file(directory: str, clean_title: str, ext: str) -> str:
     """The file yt-dlp wrote: the expected name, else any video file in the directory.
 
     Raises:
         FileNotFoundError: If the directory holds no video file.
     """
-    expected = Path(output_path) / f"{clean_title}.{ext}"
+    expected = Path(directory) / f"{clean_title}.{ext}"
     if expected.exists():
         return str(expected)
-    for entry in sorted(os.listdir(output_path)):
+    for entry in sorted(os.listdir(directory)):
         if entry.endswith(_VIDEO_SUFFIXES):
-            return os.path.join(output_path, entry)
+            return os.path.join(directory, entry)
     raise FileNotFoundError("Downloaded file not found")

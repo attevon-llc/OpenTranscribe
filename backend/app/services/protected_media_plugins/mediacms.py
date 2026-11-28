@@ -35,6 +35,7 @@ from app.services.media_source_resolution import MediaSourceResolver
 from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.utils.media_origin import UrlOrigin
 from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
@@ -91,13 +92,13 @@ def _download_filename(info: dict[str, Any], token: str) -> str:
 class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
     """Reads and downloads media from a configured MediaCMS site."""
 
-    def can_handle(self, url: str, user_id: int | None = None) -> bool:
+    def can_handle(self, request: MediaRequest) -> bool:
         """True for an http(s) URL on a configured source that points at a media item."""
         try:
-            origin = url_origin(url)
-            if origin is None or not self._is_allowed_host(origin, user_id):
+            origin = url_origin(request.url)
+            if origin is None or not self._is_allowed_host(origin, request.user_id):
                 return False
-            parsed = urlparse(url)
+            parsed = urlparse(request.url)
             if parse_qs(parsed.query).get("m"):
                 return True
             return _path_segments(parsed)[:3] == _API_PREFIX
@@ -140,12 +141,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             raise InvalidInputError(_NO_CREDENTIALS)
         return credentials
 
-    def _login_and_get_info(
-        self,
-        url: str,
-        credentials: MediaCredentials | None = None,
-        user_id: int | None = None,
-    ) -> tuple[str, str, dict[str, Any], str]:
+    def _login_and_get_info(self, request: MediaRequest) -> tuple[str, str, dict[str, Any], str]:
         """Sign in to the MediaCMS site and read the media record.
 
         Returns:
@@ -156,11 +152,12 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
                 address.
             UpstreamServiceError: The site did not answer as expected.
         """
-        origin = url_origin(url)
-        site_login = self._resolve_credentials(origin, credentials, user_id)
+        user_id = request.user_id
+        origin = url_origin(request.url)
+        site_login = self._resolve_credentials(origin, request.credentials, user_id)
         if origin is None:
             raise InvalidInputError(_UNKNOWN_HOST)
-        token, base_url = self._get_token_and_base_url(url, user_id=user_id)
+        token, base_url = self._get_token_and_base_url(request.url, user_id=user_id)
         if base_url.startswith("http://"):
             logger.warning(
                 "MediaCMS source %s is configured for plain http; credentials are sent unencrypted",
@@ -235,34 +232,23 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             "mediacms_base_url": base_url,
         }
 
-    def extract_info(
-        self,
-        url: str,
-        credentials: MediaCredentials | None = None,
-        user_id: int | None = None,
-    ) -> dict[str, Any]:
+    def extract_info(self, request: MediaRequest) -> dict[str, Any]:
         """Read the media record without downloading the file."""
-        token, base_url, info, _auth_token = self._login_and_get_info(
-            url, credentials, user_id=user_id
-        )
-        return self._build_media_info(token, base_url, info, url)
+        token, base_url, info, _auth_token = self._login_and_get_info(request)
+        return self._build_media_info(token, base_url, info, request.url)
 
     def download(
         self,
-        url: str,
-        output_path: str,
+        request: MediaRequest,
+        directory: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        credentials: MediaCredentials | None = None,
-        user_id: int | None = None,
     ) -> DownloadedMedia:
-        """Download the original media file into ``output_path``.
+        """Download the original media file into ``directory``.
 
         Raises:
             UpstreamServiceError: The record has no usable download URL or the transfer failed.
         """
-        token, base_url, media_info, auth_token = self._login_and_get_info(
-            url, credentials, user_id=user_id
-        )
+        token, base_url, media_info, auth_token = self._login_and_get_info(request)
         original_media_url = media_info.get("original_media_url")
         if not original_media_url:
             raise UpstreamServiceError("MediaCMS media info is missing 'original_media_url'")
@@ -270,12 +256,12 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         if download_url is None:
             raise UpstreamServiceError("MediaCMS returned an invalid media URL")
 
-        verify = self._verify_ssl_for(url, user_id)
+        verify = self._verify_ssl_for(request.url, request.user_id)
         if progress_callback:
             progress_callback(_PROGRESS_START, "Starting authenticated media download...")
 
         filename = _download_filename(media_info, token)
-        file_path = os.path.join(output_path, filename)
+        file_path = os.path.join(directory, filename)
         try:
             # Re-checked rather than trusted from the login leg: `download_url` is built
             # from a path the MediaCMS server chose, and the host is resolved again here.
@@ -312,7 +298,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         return DownloadedMedia(
             file_path=file_path,
             filename=filename,
-            info=self._build_media_info(token, base_url, media_info, url),
+            info=self._build_media_info(token, base_url, media_info, request.url),
         )
 
     def _verify_ssl_for(self, url: str, user_id: int | None) -> bool:

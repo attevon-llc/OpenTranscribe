@@ -22,11 +22,13 @@ from app.models.user import User
 from app.services import media_download_service as mds
 from app.services import media_download_staging as staging
 from app.services import media_download_ytdlp as ytdlp
-from app.services import protected_media_providers
+from app.services.media_download_formats import DownloadOptions
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_protocol import ProtectedMediaProvider
+from app.services.protected_media_providers import ProviderRegistry
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from tests.helpers import stub_public_dns
 
 URL = "https://m.example.com/view?m=vid1"
@@ -40,32 +42,20 @@ class _Provider(ProtectedMediaProvider):
         self.claims = claims
         self.result = result if result is not None else {"id": "vid1"}
         self.error = error
-        self.calls: list[tuple[str, tuple, dict]] = []
+        self.calls: list[tuple[Any, ...]] = []
 
-    def can_handle(self, url, user_id=None):
-        self.calls.append(("can_handle", (url,), {"user_id": user_id}))
+    def can_handle(self, request):
+        self.calls.append(("can_handle", request))
         return self.claims
 
-    def extract_info(self, url, credentials=None, user_id=None):
-        self.calls.append(
-            ("extract_info", (url,), {"credentials": credentials, "user_id": user_id})
-        )
+    def extract_info(self, request):
+        self.calls.append(("extract_info", request))
         if self.error is not None:
             raise self.error
         return self.result
 
-    def download(self, url, output_path, progress_callback=None, credentials=None, user_id=None):
-        self.calls.append(
-            (
-                "download",
-                (url, output_path),
-                {
-                    "progress_callback": progress_callback,
-                    "credentials": credentials,
-                    "user_id": user_id,
-                },
-            )
-        )
+    def download(self, request, directory, progress_callback=None):
+        self.calls.append(("download", request, directory, progress_callback))
         return self.result
 
     def get_public_auth_config(self, user_id=None):
@@ -73,7 +63,7 @@ class _Provider(ProtectedMediaProvider):
 
 
 class _Raising(_Provider):
-    def can_handle(self, url, user_id=None):
+    def can_handle(self, request):
         raise RuntimeError("plugin bug")
 
 
@@ -86,7 +76,7 @@ def no_ytdlp(monkeypatch):
 
 
 def _registry(monkeypatch, providers: list) -> None:
-    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: providers)
+    monkeypatch.setattr(mds.registry, "providers", lambda: tuple(providers))
 
 
 # ---------------------------------------------------------------- provider selection
@@ -101,11 +91,12 @@ def test_the_first_claiming_provider_wins_and_a_raising_one_is_skipped(monkeypat
     )
     _registry(monkeypatch, [raising, declining, first, second])
 
-    with caplog.at_level(logging.WARNING, logger="app.services.media_download_service"):
-        chosen = MediaDownloadService()._get_protected_provider(URL, user_id=4)
+    request = MediaRequest(URL, user_id=4)
+    with caplog.at_level(logging.WARNING, logger="app.services.protected_media_providers"):
+        chosen = mds.registry.provider_for(request)
 
     assert chosen is first
-    assert declining.calls == [("can_handle", (URL,), {"user_id": 4})]
+    assert declining.calls == [("can_handle", request)]
     assert second.calls == []
     assert "_Raising" in caplog.text and URL in caplog.text and "plugin bug" in caplog.text
 
@@ -113,21 +104,19 @@ def test_the_first_claiming_provider_wins_and_a_raising_one_is_skipped(monkeypat
 @pytest.mark.parametrize("providers", [[], [_Provider(claims=False)]])
 def test_no_claiming_provider_means_none(monkeypatch, providers):
     _registry(monkeypatch, providers)
-    assert MediaDownloadService()._get_protected_provider(URL) is None
+    assert mds.registry.provider_for(MediaRequest(URL)) is None
 
 
 def test_the_service_sees_a_registry_reload(monkeypatch):
     first, second = _Provider(), _Provider()
     loads = iter([[first], [second]])
-    monkeypatch.setattr(protected_media_providers, "_load_providers", lambda: next(loads))
-    reload_registry = protected_media_providers.get_protected_media_providers.cache_clear
-    reload_registry()
-    try:
-        assert MediaDownloadService()._get_protected_provider(URL) is first
-        reload_registry()
-        assert MediaDownloadService()._get_protected_provider(URL) is second
-    finally:
-        reload_registry()
+    monkeypatch.setattr(mds, "registry", ProviderRegistry(lambda: next(loads)))
+    request = MediaRequest(URL)
+
+    assert mds.registry.provider_for(request) is first
+    assert mds.registry.provider_for(request) is first
+    mds.registry.reload()
+    assert mds.registry.provider_for(request) is second
 
 
 # ---------------------------------------------------------------- extract / download delegation
@@ -137,15 +126,11 @@ def test_extract_video_info_hands_a_claimed_url_to_the_provider(monkeypatch, no_
     provider = _Provider(result={"id": "vid1", "extractor": "mediacms"})
     _registry(monkeypatch, [provider])
 
-    info = MediaDownloadService().extract_video_info(URL, credentials=_LOGIN, user_id=7)
+    request = MediaRequest(URL, user_id=7, credentials=_LOGIN)
+    info = MediaDownloadService().extract_video_info(request)
 
     assert info is provider.result
-    assert provider.calls[-1] == (
-        "extract_info",
-        (URL,),
-        {"credentials": _LOGIN, "user_id": 7},
-    )
-    assert provider.calls[0] == ("can_handle", (URL,), {"user_id": 7})
+    assert provider.calls == [("can_handle", request), ("extract_info", request)]
 
 
 def test_a_provider_error_passes_through_extract_video_info(monkeypatch, no_ytdlp):
@@ -153,7 +138,7 @@ def test_a_provider_error_passes_through_extract_video_info(monkeypatch, no_ytdl
     _registry(monkeypatch, [_Provider(error=error)])
 
     with pytest.raises(UpstreamServiceError) as exc:
-        MediaDownloadService().extract_video_info(URL, user_id=7)
+        MediaDownloadService().extract_video_info(MediaRequest(URL, user_id=7))
 
     assert exc.value is error
 
@@ -163,7 +148,10 @@ def test_extract_video_info_does_not_recheck_the_url(monkeypatch, no_ytdlp):
     provider = _Provider()
     _registry(monkeypatch, [provider])
 
-    assert MediaDownloadService().extract_video_info("http://10.0.0.5/view?m=x") is provider.result
+    assert (
+        MediaDownloadService().extract_video_info(MediaRequest("http://10.0.0.5/view?m=x"))
+        is provider.result
+    )
 
 
 def test_download_video_hands_a_claimed_url_to_the_provider(monkeypatch, no_ytdlp, tmp_path):
@@ -174,23 +162,16 @@ def test_download_video_hands_a_claimed_url_to_the_provider(monkeypatch, no_ytdl
     def callback(_p, _m):
         return None
 
+    request = MediaRequest(URL, user_id=7, credentials=_LOGIN)
     result = MediaDownloadService().download_video(
-        URL,
+        request,
         str(tmp_path),
         progress_callback=callback,
-        credentials=_LOGIN,
-        video_quality="720p",
-        audio_only=True,
-        audio_quality="128",
-        user_id=7,
+        quality=DownloadOptions(video_quality="720p", audio_only=True, audio_quality="128"),
     )
 
     assert result is provider.result
-    assert provider.calls[-1] == (
-        "download",
-        (URL, str(tmp_path)),
-        {"progress_callback": callback, "credentials": _LOGIN, "user_id": 7},
-    )
+    assert provider.calls[-1] == ("download", request, str(tmp_path), callback)
 
 
 @pytest.mark.parametrize("url", ["http://10.0.0.5/view?m=x", "http://169.254.169.254/view?m=x"])
@@ -199,7 +180,7 @@ def test_download_video_rechecks_the_url_before_asking_any_provider(monkeypatch,
     _registry(monkeypatch, [provider])
 
     with pytest.raises(InvalidInputError) as exc:
-        MediaDownloadService().download_video(url, str(tmp_path), user_id=7)
+        MediaDownloadService().download_video(MediaRequest(url, user_id=7), str(tmp_path))
 
     assert (exc.value.status_code, exc.value.detail) == (
         400,
@@ -218,14 +199,14 @@ class _StopError(Exception):
 def test_staging_forwards_the_credentials_to_extract_and_download(monkeypatch, tmp_path):
     monkeypatch.setattr(staging.settings, "TEMP_DIR", tmp_path)
     service = MediaDownloadService()
-    calls: list[tuple[str, tuple, dict]] = []
+    calls: list[tuple[Any, ...]] = []
 
-    def _extract(url, **kw):
-        calls.append(("extract", (url,), kw))
+    def _extract(request):
+        calls.append(("extract", (request,), {}))
         return {"id": "vid1"}
 
-    def _download(url, output_path, **kw):
-        calls.append(("download", (url, output_path), kw))
+    def _download(request, directory, progress_callback=None, quality=None):
+        calls.append(("download", (request, directory), (progress_callback, quality)))
         raise _StopError
 
     monkeypatch.setattr(service, "extract_video_info", _extract)
@@ -234,39 +215,29 @@ def test_staging_forwards_the_credentials_to_extract_and_download(monkeypatch, t
     def callback(_p, _m):
         return None
 
+    request = MediaRequest(URL, user_id=7, credentials=_LOGIN)
+    quality = DownloadOptions(video_quality="720p", audio_only=True, audio_quality="128")
     with pytest.raises(_StopError):
         service._download_and_stage_media(
-            url=URL,
-            user_id=7,
-            file_id=11,
-            progress_callback=callback,
-            credentials=_LOGIN,
-            video_quality="720p",
-            audio_only=True,
-            audio_quality="128",
+            request, file_id=11, progress_callback=callback, quality=quality
         )
 
-    assert calls[0] == ("extract", (URL,), {"credentials": _LOGIN, "user_id": 7})
-    assert calls[1][0] == "download" and calls[1][1][0] == URL
-    assert calls[1][2] == {
-        "progress_callback": callback,
-        "credentials": _LOGIN,
-        "video_quality": "720p",
-        "audio_only": True,
-        "audio_quality": "128",
-        "user_id": 7,
-    }
+    assert calls[0] == ("extract", (request,), {})
+    assert calls[1][:2] == ("download", (request, calls[1][1][1]))
+    assert calls[1][2] == (callback, quality)
 
 
 def test_staging_without_a_video_id_never_downloads(monkeypatch, tmp_path):
     monkeypatch.setattr(staging.settings, "TEMP_DIR", tmp_path)
     service = MediaDownloadService()
     downloads: list[str] = []
-    monkeypatch.setattr(service, "extract_video_info", lambda url, **kw: {"title": "t"})
-    monkeypatch.setattr(service, "download_video", lambda url, *a, **kw: downloads.append(url))
+    monkeypatch.setattr(service, "extract_video_info", lambda request: {"title": "t"})
+    monkeypatch.setattr(
+        service, "download_video", lambda request, *a: downloads.append(request.url)
+    )
 
     with pytest.raises(InvalidInputError) as exc:
-        service._download_and_stage_media(url=URL, user_id=7, file_id=11)
+        service._download_and_stage_media(MediaRequest(URL, user_id=7), file_id=11)
 
     assert (exc.value.status_code, exc.value.detail) == (400, "Could not extract video ID from URL")
     assert downloads == []
@@ -275,10 +246,10 @@ def test_staging_without_a_video_id_never_downloads(monkeypatch, tmp_path):
 def test_process_media_url_sync_forwards_the_credentials_to_staging(monkeypatch):
     stub_public_dns(monkeypatch)
     service = MediaDownloadService()
-    seen: list[dict] = []
+    seen: list[tuple[MediaRequest, dict[str, Any]]] = []
 
-    def _stage(**kw):
-        seen.append(kw)
+    def _stage(request, **kw):
+        seen.append((request, kw))
         raise _StopError
 
     monkeypatch.setattr(service, "_download_and_stage_media", _stage)
@@ -295,22 +266,18 @@ def test_process_media_url_sync_forwards_the_credentials_to_staging(monkeypatch)
             media_file=MediaFile(id=11),
             progress_callback=callback,
             credentials=_LOGIN,
-            video_quality="720p",
-            audio_only=True,
-            audio_quality="128",
+            quality=DownloadOptions(video_quality="720p", audio_only=True, audio_quality="128"),
             benchmark_task_id="bench-1",
         )
 
     assert seen == [
-        {
-            "url": URL,
-            "user_id": 7,
-            "file_id": 11,
-            "progress_callback": callback,
-            "credentials": _LOGIN,
-            "video_quality": "720p",
-            "audio_only": True,
-            "audio_quality": "128",
-            "benchmark_task_id": "bench-1",
-        }
+        (
+            MediaRequest(URL, user_id=7, credentials=_LOGIN),
+            {
+                "file_id": 11,
+                "progress_callback": callback,
+                "quality": DownloadOptions("720p", True, "128"),
+                "benchmark_task_id": "bench-1",
+            },
+        )
     ]

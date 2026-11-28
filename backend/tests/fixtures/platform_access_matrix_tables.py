@@ -12,9 +12,11 @@ from __future__ import annotations
 #: ``bypass``: the handler itself consults the request bypass (checked against its code by
 #: ``test_platform_access_matrix.py``, so a docstring or comment cannot stand in for the call);
 #: ``caller``: the handler forwards the context or filters on the caller; the leak sweep in
-#: ``tests/api/test_support_access_matrix.py`` is the evidence for those. The tag routes are
-#: ``caller``: ``TagWriteRights.of(ctx)`` carries the deployment-scope right (the shared tag
-#: vocabulary), so the handler itself never reads the bypass.
+#: ``tests/api/test_support_access_matrix.py`` is the evidence for those.
+#: ``bypass-scope``: the same check for a route whose bypass question is the deployment scope
+#: (the shared tag vocabulary) rather than a loaded row. The code may read ``ctx.bypass`` itself
+#: or build a scope object from the context (``CTX_BYPASS_BUILDERS``), in the handler or in a
+#: helper it hands the context to.
 CONTENT_GUARDS: dict[str, str] = {
     "DELETE /api/collections/{collection_uuid}": "caller",
     "DELETE /api/collections/{collection_uuid}/media": "caller",
@@ -103,10 +105,10 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/tags": "caller",
     "GET /api/tags/collisions": "caller",
     "GET /api/tags/for-files": "bypass",
-    "GET /api/tags/impact": "caller",
+    "GET /api/tags/impact": "bypass-scope",
     "GET /api/tags/unused": "caller",
     "GET /api/tags/{tag_uuid}/files": "bypass",
-    "GET /api/tags/{tag_uuid}/shares": "caller",
+    "GET /api/tags/{tag_uuid}/shares": "bypass-scope",
     "GET /api/tasks": "bypass",
     "GET /api/tasks/progress/active": "bypass",
     "GET /api/tasks/{task_id}": "bypass",
@@ -186,8 +188,19 @@ CONTENT_GUARDS: dict[str, str] = {
     "PUT /api/watch-sources/{source_uuid}": "caller",
 }
 
+#: Classes whose ``.of(ctx)`` copies decisions out of ``ctx.bypass`` into a value the handler then
+#: authorizes with, so building one counts as reading the bypass. ``test_platform_access_matrix``
+#: checks that each one's ``of`` really reads it. ``TagScope.of`` is not here: it carries only the
+#: caller and the tenant.
+CTX_BYPASS_BUILDERS = frozenset({"TagWriteRights"})
+
 CONTENT_GUARD_TEXT = {
     "bypass": "bypass.allows on the loaded row, or sees_all_in_scope inside the tenant",
+    "bypass-scope": (
+        "tenant-owned tags are the caller's own inside the request tenant; the shared vocabulary "
+        "and deployment-wide sweeps are decided by ctx.bypass.deployment_scope_writable "
+        "(any admin in a single-tenant deployment, a super_admin otherwise, never a grant)"
+    ),
     "caller": "caller-scoped through the request context (ctx forwarded or user filter)",
 }
 

@@ -29,7 +29,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.chat.reranker_threads import describe_thread_cap
-from app.services.protected_media_providers import get_protected_media_auth_config
+from app.services.protected_media_providers import registry
 
 logger = logging.getLogger(__name__)
 
@@ -289,7 +289,7 @@ def get_protected_media_auth(
     descriptors are returned; no stored credential ever leaves the server.
     """
     try:
-        return get_protected_media_auth_config(user_id=current_user.id)
+        return registry.auth_configs(user_id=current_user.id)
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

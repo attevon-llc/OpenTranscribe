@@ -1,10 +1,6 @@
----
-sidebar_position: 3
----
-
 # GPU Setup
 
-OpenTranscribe delivers dramatic performance improvements with NVIDIA GPU acceleration. This guide covers GPU setup, configuration, and optimization for transcription workloads.
+This page covers NVIDIA GPU setup and the GPU environment variables. Commands use `./opentranscribe.sh` (installed deployments); in a source checkout use `./opentr.sh`.
 
 ## Performance Impact
 
@@ -16,7 +12,7 @@ OpenTranscribe delivers dramatic performance improvements with NVIDIA GPU accele
 | **NVIDIA GPU** | ~40x realtime | ~1.5 minutes | ~4.5 minutes |
 
 :::tip[About 40x faster]
-With GPU acceleration, OpenTranscribe processes audio/video roughly **40 times faster than realtime** end to end (transcription, speaker detection and speaker assignment). Measured on an RTX A6000 with `large-v3-turbo`: 37-40x for single files from 30 minutes to 4 hours, see `docs/BENCHMARK_RESULTS.md`. Your figure depends on the GPU, model and file length.
+With GPU acceleration, OpenTranscribe processes audio/video roughly **40 times faster than realtime** end to end (transcription, speaker detection and speaker assignment). Measured on an RTX A6000 with `large-v3-turbo`: 37-40x for single files from 30 minutes to 4 hours, see [`docs/BENCHMARK_RESULTS.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BENCHMARK_RESULTS.md). Your figure depends on the GPU, model and file length.
 :::
 
 ## Prerequisites
@@ -38,15 +34,16 @@ OpenTranscribe supports NVIDIA GPUs with CUDA capability:
 **Minimum VRAM**: 6GB (transcription only), 8GB (with speaker diarization)
 
 :::warning[macOS Note]
-NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). macOS users will use CPU-only mode or Apple Silicon optimizations (experimental).
+NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker on macOS has no GPU passthrough, so use the `--lite` image with cloud providers; see [Deployment Variants](./deployment-variants.md).
 :::
 
 ### Software Requirements
 
-- **NVIDIA Driver**: 525.60.13 or newer
+- **NVIDIA Driver**: 570 or newer (the image's CUDA 12.8 runtime needs it; see [Hardware Requirements](./hardware-requirements.md))
 - **CUDA Toolkit**: not needed on the host. The backend image bundles its own CUDA 12.8 runtime libraries (PyTorch `cu128`, cuDNN 9)
-- **Docker**: 24.0+ with NVIDIA Container Toolkit
+- **Docker**: with the NVIDIA Container Toolkit
 - **Operating System**: Linux (best), Windows with WSL2
+- **Blackwell cards** (GB10x/GB20x) need the `docker-compose.blackwell.yml` overlay; see [`docs/BLACKWELL_SETUP.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BLACKWELL_SETUP.md)
 
 ## Linux Installation
 
@@ -62,23 +59,13 @@ sudo apt update
 sudo ubuntu-drivers autoinstall
 
 # Or install specific version
-sudo apt install nvidia-driver-535
+sudo apt install nvidia-driver-570
 
 # Reboot required
 sudo reboot
 ```
 
-**RHEL/CentOS/Fedora**:
-```bash
-# Enable NVIDIA repository
-sudo dnf config-manager --add-repo https://developer.download.nvidia.com/compute/cuda/repos/rhel8/x86_64/cuda-rhel8.repo
-
-# Install driver
-sudo dnf install nvidia-driver nvidia-driver-cuda
-
-# Reboot required
-sudo reboot
-```
+For other distributions follow NVIDIA's [driver installation guide](https://docs.nvidia.com/datacenter/tesla/driver-installation-guide/).
 
 **Verify driver installation**:
 ```bash
@@ -88,7 +75,7 @@ nvidia-smi
 Expected output:
 ```
 +-----------------------------------------------------------------------------+
-| NVIDIA-SMI 535.129.03   Driver Version: 535.129.03   CUDA Version: 12.2    |
+| NVIDIA-SMI 570.86.15    Driver Version: 570.86.15    CUDA Version: 12.8    |
 |-------------------------------+----------------------+----------------------+
 | GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |
 | Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |
@@ -119,64 +106,20 @@ sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
 ```
 
-**RHEL/CentOS/Fedora**:
-```bash
-# Add NVIDIA Container Toolkit repository
-sudo dnf config-manager --add-repo https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo
-
-# Install toolkit
-sudo dnf install -y nvidia-container-toolkit
-
-# Configure Docker
-sudo nvidia-ctk runtime configure --runtime=docker
-sudo systemctl restart docker
-```
+For other distributions follow NVIDIA's [Container Toolkit installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 ### Step 3: Verify Docker GPU Access
 
 ```bash
 # Test GPU access in Docker container
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 ```
 
 If successful, you should see the same `nvidia-smi` output as before.
 
 ## Windows (WSL2) Installation
 
-### Step 1: Install WSL2
-
-```powershell
-# In PowerShell (Administrator)
-wsl --install
-wsl --set-default-version 2
-
-# Restart required
-```
-
-### Step 2: Install NVIDIA Driver (Windows)
-
-1. Download latest **Windows** driver from [NVIDIA Website](https://www.nvidia.com/download/index.aspx)
-2. Install driver on Windows (NOT inside WSL2)
-3. Reboot Windows
-
-:::warning[Important]
-Install the NVIDIA driver on **Windows host**, not inside WSL2. WSL2 will automatically detect and use the Windows driver.
-:::
-
-### Step 3: Verify GPU Access in WSL2
-
-```bash
-# Inside WSL2 Ubuntu
-nvidia-smi
-```
-
-If successful, GPU is accessible from WSL2.
-
-### Step 4: Install Docker Desktop
-
-1. Download [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop)
-2. Install with **WSL2 backend** enabled
-3. Enable GPU support in Docker Desktop settings
+Follow NVIDIA's [CUDA on WSL guide](https://docs.nvidia.com/cuda/wsl-user-guide/). In short: install the NVIDIA driver on the **Windows host** (never inside WSL2), install Docker Desktop with the WSL2 backend and GPU support enabled, and check that `nvidia-smi` works inside the WSL2 distribution.
 
 ## OpenTranscribe GPU Configuration
 
@@ -197,38 +140,20 @@ The installer will:
 
 ### Manual Configuration
 
-Edit `.env` file:
+The defaults detect the hardware at runtime; set a value only to override it. Edit `.env`:
 
 ```bash
-#=============================================================================
-# HARDWARE DETECTION & GPU CONFIGURATION
-#=============================================================================
-
-# Hardware Configuration
-# Options: auto, cuda, mps, cpu
-TORCH_DEVICE=cuda
-
-# Compute Type (precision)
-# Options: auto, float16, float32, int8
-# Recommended: float16 for GPUs with Tensor Cores
-COMPUTE_TYPE=float16
-
-# Enable GPU Usage (not listed in .env.example; the default is auto)
-# Options: auto, true, false
-USE_GPU=true
-
-# GPU Device Selection (for multi-GPU systems)
-# 0 = first GPU, 1 = second GPU, etc.
+# auto (default) | cuda | mps | cpu
+TORCH_DEVICE=auto
+# auto (default) | float16 | float32 | int8
+COMPUTE_TYPE=auto
+# auto (default) | true | false  (not listed in .env.example)
+USE_GPU=auto
+# Which GPU (0 = first)
 GPU_DEVICE_ID=0
-
-# Batch Size (larger = faster but more VRAM)
-# Options: auto, or specific number (1, 8, 16, 32)
-# Recommended: auto (optimal based on GPU memory)
+# auto (default) or a number such as 8, 16, 32
 BATCH_SIZE=auto
-
-# Whisper Model (larger = more accurate but slower)
-# Options: tiny, base, small, medium, large-v1, large-v2, large-v3, large-v3-turbo
-# Default and installer pick for GPUs with more than 8GB VRAM: large-v3-turbo
+# Default: large-v3-turbo
 WHISPER_MODEL=large-v3-turbo
 ```
 
@@ -243,16 +168,9 @@ For systems with multiple GPUs:
 nvidia-smi -L
 ```
 
-Output example:
-```
-GPU 0: NVIDIA RTX A6000 (UUID: GPU-12345678-1234-1234-1234-123456789abc)
-GPU 1: NVIDIA RTX 3080 Ti (UUID: GPU-87654321-4321-4321-4321-cba987654321)
-GPU 2: NVIDIA RTX A6000 (UUID: GPU-abcdefgh-abcd-abcd-abcd-abcdefghijkl)
-```
-
-Configure which GPU to use:
+`nvidia-smi -L` lists the cards by index. Configure which GPU to use:
 ```bash
-# Use GPU 1 (RTX 3080 Ti)
+# Use the second GPU
 GPU_DEVICE_ID=1
 ```
 
@@ -265,14 +183,9 @@ For high-throughput systems with multiple GPUs, enable parallel GPU workers:
 GPU_SCALE_DEVICE_ID=2       # Which GPU to use for scaled workers
 GPU_SCALE_WORKERS=4         # Number of parallel workers (if unset, follows DIAR_NATIVE_MAX_INFLIGHT, default 2)
 
-# The --gpu-scale flag is what enables scaling, not an env var
+# The --gpu-scale flag (source checkout) is what enables scaling, not an env var
 ./opentr.sh start dev --gpu-scale
 ```
-
-**Example hardware setup**:
-- GPU 0: NVIDIA RTX A6000 (49GB) - Local LLM model (vLLM/Ollama)
-- GPU 1: RTX 3080 Ti (12GB) - Default single worker (disabled when scaling)
-- GPU 2: NVIDIA RTX A6000 (49GB) - 4 parallel workers (processes 4 videos simultaneously)
 
 **Performance**: Process several transcriptions simultaneously. Throughput rises with the worker count but not linearly; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#performance) for measured figures.
 
@@ -289,6 +202,7 @@ See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for detailed conf
 | small | 2-3GB | 4-5GB |
 | medium | 3-5GB | 5-7GB |
 | large-v2 | 5-6GB | 7-8GB |
+| large-v3-turbo (default) | 5-6GB | 7-8GB |
 | large-v3 | 5-6GB | 7-8GB |
 
 :::tip[Recommended Settings]
@@ -363,10 +277,10 @@ docker stats opentranscribe-celery-worker
 nvidia-smi
 
 # 2. Check Docker GPU access
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 
 # 3. Check OpenTranscribe logs
-./opentr.sh logs celery-worker | grep -i cuda
+./opentranscribe.sh logs celery-worker | grep -i cuda
 ```
 
 **Solutions**:
@@ -387,7 +301,7 @@ docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
 
 2. Use smaller model:
    ```bash
-   WHISPER_MODEL=medium  # instead of large-v2
+   WHISPER_MODEL=medium  # instead of large-v3
    ```
 
 3. Reduce concurrent workers (multi-GPU scaling):
@@ -425,14 +339,7 @@ If GPU utilization is low (less than 50%):
 
 ### Mixed GPU/CPU Mode
 
-**Symptom**: Some tasks use GPU, others use CPU
-
-**Cause**: Insufficient VRAM for full GPU pipeline
-
-**Solution**:
-- Use smaller model for GPU with less than 8GB VRAM
-- Disable speaker diarization temporarily
-- Upgrade to GPU with more VRAM
+If the model does not fit the card, OpenTranscribe switches automatically to hybrid mode (transcription on CPU, speaker detection on GPU). See [Performance Tuning](../operations/performance-tuning.md#hybrid-mode).
 
 ## Verification
 
@@ -440,14 +347,14 @@ If GPU utilization is low (less than 50%):
 
 1. Start OpenTranscribe:
    ```bash
-   ./opentr.sh start dev
+   ./opentranscribe.sh start
    ```
 
 2. Upload a test file
 
 3. Check logs for GPU usage:
    ```bash
-   ./opentr.sh logs celery-worker | grep -i "cuda\|gpu"
+   ./opentranscribe.sh logs celery-worker | grep -i "cuda\|gpu"
    ```
 
 Success indicators:
@@ -462,39 +369,6 @@ Upload a 1-hour audio file and measure processing time:
 - **Expected with CPU**: 45-90 minutes (0.7-1.3x realtime)
 
 If GPU performance is significantly slower, review optimization settings.
-
-## Cloud GPU Setup
-
-### AWS EC2
-
-1. Launch GPU instance (g4dn.xlarge or better)
-2. Install NVIDIA drivers:
-   ```bash
-   sudo apt update
-   sudo apt install -y ubuntu-drivers-common
-   sudo ubuntu-drivers autoinstall
-   sudo reboot
-   ```
-3. Install Docker and NVIDIA Container Toolkit (see Linux installation)
-4. Run OpenTranscribe installer
-
-### Google Cloud (GCP)
-
-1. Create VM with GPU (T4, V100, or A100)
-2. Install NVIDIA drivers:
-   ```bash
-   curl https://raw.githubusercontent.com/GoogleCloudPlatform/compute-gpu-installation/main/linux/install_gpu_driver.py --output install_gpu_driver.py
-   sudo python3 install_gpu_driver.py
-   ```
-3. Install Docker and NVIDIA Container Toolkit
-4. Run OpenTranscribe installer
-
-### Azure
-
-1. Deploy GPU VM (NC or ND series)
-2. Install NVIDIA drivers (pre-installed on some images)
-3. Install Docker and NVIDIA Container Toolkit
-4. Run OpenTranscribe installer
 
 ## Next Steps
 

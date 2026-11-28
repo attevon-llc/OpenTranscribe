@@ -27,8 +27,12 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PIL import Image
+
+if TYPE_CHECKING:
+    from playwright.sync_api import FloatRect
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUT = REPO_ROOT / "docs-site" / "static" / "img" / "screenshots"
@@ -66,7 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--padding", type=int, default=24, help="px around --crop (default 24)")
     parser.add_argument("--theme", choices=("dark", "light"), default="dark")
     parser.add_argument("--max-kb", type=int, default=200)
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT, help="root dir; category is appended")
+    parser.add_argument(
+        "--out-dir", type=Path, default=DEFAULT_OUT, help="root dir; category is appended"
+    )
     parser.add_argument("--no-login", action="store_true", help="skip login (auth screens)")
     parser.add_argument("--headed", action="store_true", help="show the browser (needs DISPLAY)")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, launch nothing")
@@ -79,16 +85,16 @@ def shrink_png(raw: bytes, max_bytes: int) -> bytes:
     best = raw
     for colors in (256, 128, 64, 32):
         buf = io.BytesIO()
-        image.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(
-            buf, "PNG", optimize=True
-        )
+        image.quantize(
+            colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
+        ).save(buf, "PNG", optimize=True)
         best = buf.getvalue()
         if len(best) <= max_bytes:
             return best
     return best
 
 
-def padded_clip(box: dict[str, float], pad: int, viewport: tuple[int, int]) -> dict[str, float]:
+def padded_clip(box: FloatRect, pad: int) -> FloatRect:
     """Expand an element box by pad, clamped to the page's left/top edge."""
     x = max(box["x"] - pad, 0)
     y = max(box["y"] - pad, 0)
@@ -153,7 +159,7 @@ def capture(args: argparse.Namespace, steps: list[tuple[str, list[str]]], target
                 if box is None:
                     raise RuntimeError(f"--crop {args.crop!r} has no bounding box")
                 # Locator.screenshot() has no padding option; clip the page instead.
-                raw = page.screenshot(clip=padded_clip(box, args.padding, args.viewport), full_page=True)
+                raw = page.screenshot(clip=padded_clip(box, args.padding), full_page=True)
             else:
                 raw = page.screenshot()
         finally:

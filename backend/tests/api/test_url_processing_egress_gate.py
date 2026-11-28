@@ -21,6 +21,7 @@ import app.api.endpoints.files.url_video_import as url_video_import
 import app.utils.url_validation as url_validation
 from app.models.media import MediaFile
 from app.services.media_download_service import MediaDownloadService
+from app.services.protected_media_types import MediaRequest
 from tests.helpers import media_file_count
 from tests.helpers import set_youtube_policy
 
@@ -34,13 +35,13 @@ _real_getaddrinfo = socket.getaddrinfo
 def gate(monkeypatch):
     """Record extraction and both dispatch seams; let tests map test hostnames to IPs."""
     set_youtube_policy(monkeypatch, user_rate_limit_enabled=False)
-    extracted: list[str] = []
+    extracted: list[MediaRequest] = []
     tasks: list[dict] = []
     playlists: list[dict] = []
     dns: dict[str, list[str]] = {}
 
-    def _extract(self, url, **kwargs):
-        extracted.append(url)
+    def _extract(self, request):
+        extracted.append(request)
         return {"id": f"egress-{uuid.uuid4().hex[:10]}", "title": "t", "extractor": "youtube"}
 
     def _record(into: list[dict]):
@@ -159,13 +160,15 @@ def test_a_playlist_url_is_validated_before_the_playlist_task_is_dispatched(
 
 
 def test_the_validated_url_is_the_one_extracted_and_dispatched(
-    client, user_token_headers, db_session, gate
+    client, user_token_headers, normal_user, db_session, gate
 ):
     gate.dns["www.youtube.com"] = [PUBLIC_IP]
     response = _post(client, user_token_headers, "  https://youtu.be/egressAbc12  ")
     assert response.status_code == status.HTTP_200_OK, response.text
     normalized = "https://www.youtube.com/watch?v=egressAbc12"
-    assert gate.extracted == [normalized]
+    assert gate.extracted == [
+        MediaRequest(url=normalized, user_id=normal_user.id, credentials=None)
+    ]
     assert [t["url"] for t in gate.tasks] == [normalized]
     row = db_session.query(MediaFile).filter(MediaFile.uuid == response.json()["uuid"]).one()
     assert row.source_url == normalized

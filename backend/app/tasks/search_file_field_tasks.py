@@ -16,10 +16,49 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import UtilityPriority
 from app.services.post_processing_status import tracks_post_processing
-from app.services.search.availability_field import AVAILABILITY_FIELD
-from app.tasks.search_indexing_task import extract_file_index_metadata
+from app.services.search.file_index_metadata import FileIndexMetadata
 
 logger = logging.getLogger(__name__)
+
+
+def _rewrite_file_documents(
+    client: Any,
+    file_id: int,
+    *,
+    assignments: str,
+    params: dict[str, Any],
+    what: str,
+    refresh: bool = False,
+) -> tuple[int, bool]:
+    """Overwrite fields on every chunks-index document of one file.
+
+    One request per file keeps conflict counts attributable: ``conflicts="proceed"``
+    skips a document another writer changed, and a single request over many files
+    would report only a total, forcing a rebuild of all of them.
+
+    Args:
+        client: OpenSearch client.
+        file_id: File whose documents are rewritten.
+        assignments: Painless statements assigning ``ctx._source`` fields from ``params``.
+        params: Script parameters.
+        what: Label for the conflict-rebuild log line.
+        refresh: Make the rewrite visible to search before returning.
+
+    Returns:
+        ``(documents updated, whether a rebuild was queued for skipped ones)``.
+    """
+    from app.core.config import settings
+
+    response = client.update_by_query(
+        index=settings.OPENSEARCH_CHUNKS_INDEX,
+        body={
+            "query": {"term": {"file_id": file_id}},
+            "script": {"source": assignments, "lang": "painless", "params": params},
+        },
+        conflicts="proceed",
+        **({"refresh": True} if refresh else {}),
+    )
+    return int(response.get("updated", 0)), _rebuild_on_conflicts(response, file_id, what)
 
 
 def _rebuild_on_conflicts(response: dict[str, Any], file_id: int, what: str) -> bool:
@@ -69,7 +108,6 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
         caller can tell "this file has no rights to propagate" apart from "we
         never touched this file's ACL."
     """
-    from app.core.config import settings
     from app.db.session_utils import session_scope
     from app.models.collection import CollectionMember
     from app.services.opensearch_service import get_opensearch_client
@@ -83,7 +121,6 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
         logger.warning("OpenSearch client not available, skipping access index update")
         return {"status": "skipped", "reason": "no_opensearch"}
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
     updated = 0
     errors = 0
     missing_file_ids: list[int] = []
@@ -115,25 +152,19 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
                 )
                 continue
 
-            response = client.update_by_query(
-                index=index_name,
-                body={
-                    "query": {"term": {"file_id": file_id}},
-                    "script": {
-                        "source": (
-                            "ctx._source.accessible_user_ids = params.ids; "
-                            "ctx._source.collection_ids = params.cids"
-                        ),
-                        "lang": "painless",
-                        "params": {"ids": accessible_ids, "cids": collection_ids},
-                    },
-                },
+            file_updated, rebuilt = _rewrite_file_documents(
+                client,
+                int(file_id),
+                assignments=(
+                    "ctx._source.accessible_user_ids = params.ids; "
+                    "ctx._source.collection_ids = params.cids"
+                ),
+                params={"ids": accessible_ids, "cids": collection_ids},
+                what="Access index update",
                 refresh=True,
-                conflicts="proceed",
             )
-            file_updated = response.get("updated", 0)
             updated += file_updated
-            if _rebuild_on_conflicts(response, int(file_id), "Access index update"):
+            if rebuilt:
                 rebuild_queued.append(int(file_id))
             logger.debug(
                 f"Updated accessible_user_ids for file {file_id}: "
@@ -234,20 +265,15 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
     rebuild_queued: list[int] = []
     for file_id in file_ids:
         try:
-            response = client.update_by_query(
-                index=index_name,
-                body={
-                    "query": {"term": {"file_id": file_id}},
-                    "script": {
-                        "source": "ctx._source.tags = params.tags",
-                        "lang": "painless",
-                        "params": {"tags": names_by_file.get(int(file_id), [])},
-                    },
-                },
-                conflicts="proceed",
+            file_updated, rebuilt = _rewrite_file_documents(
+                client,
+                int(file_id),
+                assignments="ctx._source.tags = params.tags",
+                params={"tags": names_by_file.get(int(file_id), [])},
+                what="Tag index update",
             )
-            updated += int(response.get("updated", 0))
-            if _rebuild_on_conflicts(response, int(file_id), "Tag index update"):
+            updated += file_updated
+            if rebuilt:
                 rebuild_queued.append(int(file_id))
         except OpenSearchException as e:
             errors += 1
@@ -316,7 +342,7 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
             return {"status": "not_found", "summary_leaves": 0}
         file_uuid = media_file.uuid
         user_id = media_file.user_id
-        meta = extract_file_index_metadata(db, media_file, file_id)
+        meta = FileIndexMetadata.from_media_file(db, media_file)
 
     use_neural = is_neural_pipeline_available()
     provenance = active_embedding_model() if use_neural else None
@@ -325,26 +351,9 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
     leaves = indexing_service._index_summary_plane(
         file_id=file_id,
         file_uuid=str(file_uuid),
-        base_metadata={
-            "user_id": user_id,
-            "title": meta["title"],
-            "tags": meta["tag_names"],
-            "upload_time": meta["upload_time"],
-            "language": meta["language"],
-            "content_type": meta["content_type"],
-            "duration": meta["duration"],
-            "file_size": meta["file_size"],
-            "collection_ids": meta["collection_ids"],
-            "accessible_user_ids": meta["accessible_user_ids"],
-            AVAILABILITY_FIELD: meta["availability"],
-            "indexed_at": None,
-            "embedding_model": provenance,
-            **(
-                {}
-                if meta["organization_id"] is None
-                else {"organization_id": meta["organization_id"]}
-            ),
-        },
+        base_metadata=meta.plane_metadata(
+            user_id=user_id, indexed_at=None, embedding_model=provenance
+        ),
         use_neural=use_neural,
     )
     return {"status": "success", "summary_leaves": leaves}

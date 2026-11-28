@@ -170,7 +170,7 @@ def test_a_replayed_rename_writes_the_name_current_at_replay_time(client, monkey
 
 def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     from app.services.search import indexing_service as idx
-    from app.tasks import search_indexing_task
+    from app.services.search.file_index_metadata import FileIndexMetadata
     from app.tasks.rename_digest_task import regenerate_rename_digests
 
     calls: list[tuple[str, int, str]] = []
@@ -182,18 +182,19 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         def _index_summary_plane(self, *, file_id, file_uuid, **_kw):
             calls.append(("summary", file_id, file_uuid))
 
-    meta: dict[str, Any] = {
-        "title": "t",
-        "tag_names": [],
-        "upload_time": None,
-        "language": "en",
-        "content_type": "audio/wav",
-        "duration": 1.0,
-        "file_size": 1,
-        "collection_ids": [],
-        "accessible_user_ids": [],
-        "availability": "available",
-    }
+    meta = FileIndexMetadata(
+        title="t",
+        tag_names=(),
+        upload_time=None,
+        language="en",
+        content_type="audio/wav",
+        duration=1.0,
+        file_size=1,
+        collection_ids=(),
+        accessible_user_ids=(),
+        organization_id=None,
+        availability="available",
+    )
 
     class _Db:
         def query(self, *_a):
@@ -213,7 +214,7 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         (idx, "TranscriptIndexingService"): FakeIndexer,
         ("app.services.search.pipelines", "is_neural_pipeline_available"): lambda: False,
         ("app.db.session_utils", "session_scope"): scope,
-        (search_indexing_task, "extract_file_index_metadata"): lambda *_a: meta,
+        (FileIndexMetadata, "from_media_file"): lambda *_a: meta,
         ("app.services.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
         ("app.utils.websocket_notify", "send_ws_event_for_file"): lambda *_a, **_k: None,
     }

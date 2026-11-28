@@ -215,15 +215,13 @@ def _file(db, owner, *, trashed: bool) -> MediaFile:
 
 
 def test_the_index_metadata_reads_the_trash_state_from_the_row(db_session, normal_user):
-    from app.tasks.search_indexing_task import extract_file_index_metadata
+    from app.services.search.file_index_metadata import FileIndexMetadata
 
     trashed = _file(db_session, normal_user, trashed=True)
     live = _file(db_session, normal_user, trashed=False)
 
-    assert extract_file_index_metadata(db_session, trashed, trashed.id)["availability"] == (
-        "trashed"
-    )
-    assert extract_file_index_metadata(db_session, live, live.id)["availability"] == "available"
+    assert FileIndexMetadata.from_media_file(db_session, trashed).availability == "trashed"
+    assert FileIndexMetadata.from_media_file(db_session, live).availability == "available"
 
 
 # --- the voiceprint writers read it themselves ----------------------------------------------

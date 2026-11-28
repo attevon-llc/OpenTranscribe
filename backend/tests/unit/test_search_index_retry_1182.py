@@ -28,6 +28,7 @@ from app.core.queues import EmbeddingPriority
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
+from app.services.search.file_index_metadata import FileIndexMetadata
 
 pytestmark = pytest.mark.unit
 
@@ -214,19 +215,19 @@ def _task_harness(*, retries: int, index_error: Exception):
     def fake_scope():
         yield db
 
-    meta = {
-        "title": "t",
-        "tag_names": [],
-        "upload_time": None,
-        "language": "en",
-        "content_type": "audio/wav",
-        "duration": 1.0,
-        "file_size": 1,
-        "collection_ids": [],
-        "accessible_user_ids": [1],
-        "organization_id": None,
-        "availability": "available",
-    }
+    meta = FileIndexMetadata(
+        title="t",
+        tag_names=(),
+        upload_time=None,
+        language="en",
+        content_type="audio/wav",
+        duration=1.0,
+        file_size=1,
+        collection_ids=(),
+        accessible_user_ids=(1,),
+        organization_id=None,
+        availability="available",
+    )
     service = MagicMock()
     service.index_transcript_chunks.side_effect = index_error
 
@@ -239,7 +240,7 @@ def _task_harness(*, retries: int, index_error: Exception):
             patch("app.db.session_utils.get_refreshed_object", return_value=MagicMock()),
             patch("app.utils.task_utils.create_task_record"),
             patch("app.utils.task_utils.update_task_status", side_effect=fake_update),
-            patch.object(mod, "extract_file_index_metadata", return_value=meta),
+            patch.object(FileIndexMetadata, "from_media_file", return_value=meta),
             patch(
                 "app.services.search.indexing_service.TranscriptIndexingService",
                 return_value=service,

@@ -13,6 +13,7 @@ from app.core.enums import PostProcessingTask
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
 from app.services.post_processing_status import tracks_post_processing
+from app.services.search.file_index_metadata import FileIndexMetadata
 from app.utils import benchmark_timing
 
 logger = logging.getLogger(__name__)
@@ -55,46 +56,6 @@ def resolve_chunk_speaker_name(speaker: Any, *, voiceprint_names: bool) -> str:
     if speaker is None:
         return canonical_speaker_label(None)
     return canonical_speaker_label_for_row(speaker, voiceprint_names=voiceprint_names)
-
-
-def extract_file_index_metadata(db: Any, media_file: Any, file_id: int) -> dict[str, Any]:
-    """Gather the file-level fields stamped on every search document of one file.
-
-    Relationships are read here, so the session that loaded ``media_file`` has to
-    stay open. Tag names come from the ``file_tags`` association rows, since the
-    model exposes no direct ``tags`` relationship.
-
-    Args:
-        db: The open session that owns ``media_file``.
-        media_file: The ``MediaFile`` row being indexed.
-        file_id: Integer id of that file.
-
-    Returns:
-        Dict with ``title``, ``tag_names``, ``upload_time`` (ISO string or
-        None), ``language``, ``content_type``, ``duration``, ``file_size``,
-        ``collection_ids``, ``accessible_user_ids``, ``organization_id``
-        (None for a personal file) and ``availability`` (the value every document
-        of the file is stamped with, issue #1101).
-    """
-    from app.services.file_availability import index_availability
-    from app.services.permission_service import PermissionService
-
-    tag_names = [link.tag.name for link in media_file.file_tags if link.tag is not None]
-    # The container's own date describes the recording better than the upload.
-    when = media_file.creation_date or media_file.upload_time
-    return {
-        "title": media_file.title or media_file.filename or f"File {file_id}",
-        "tag_names": tag_names,
-        "upload_time": when.isoformat() if when else None,
-        "language": media_file.language or "en",
-        "content_type": media_file.content_type or "",
-        "duration": media_file.duration,
-        "file_size": media_file.file_size,
-        "collection_ids": [int(m.collection_id) for m in media_file.collection_memberships],
-        "accessible_user_ids": PermissionService.get_users_with_file_access(db, file_id),
-        "organization_id": media_file.organization_id,
-        "availability": index_availability(media_file),
-    }
 
 
 class FileGoneError(ValueError):
@@ -277,8 +238,7 @@ def index_transcript_search_task(
             # Extract per-file metadata from the MediaFile while the session
             # is still open — relationship access (tags, collections)
             # requires attached ORM state.
-            meta = extract_file_index_metadata(db, media_file, file_id)
-            title = meta["title"]
+            meta = FileIndexMetadata.from_media_file(db, media_file)
             # SORTED, not `list(set(...))` — see storage.get_unique_speaker_names
             # (issue #455). Python randomises string hashing per process unless
             # PYTHONHASHSEED is pinned (it is not, anywhere), so set iteration
@@ -297,8 +257,6 @@ def index_transcript_search_task(
             )
             update_task_status(db, task_id, "in_progress", progress=0.4)
 
-            doc_title = title  # captured before session close
-
         # Phase 2 PR #5: full-document transcript index runs here on the
         # embedding worker (moved off the CPU postprocess critical path).
         # Best-effort — a failure here must not block the chunk-level index.
@@ -311,9 +269,9 @@ def index_transcript_search_task(
                 user_id,
                 full_transcript,
                 doc_speaker_names,
-                doc_title,
-                organization_id=meta["organization_id"],
-                availability=meta["availability"],
+                meta.title,
+                organization_id=meta.organization_id,
+                availability=meta.availability,
             )
         except OpenSearchException as full_doc_err:
             logger.warning(
@@ -327,18 +285,8 @@ def index_transcript_search_task(
             file_uuid=file_uuid,
             user_id=user_id,
             segments=segment_dicts,
-            title=title,
             speakers=speaker_names,
-            tags=meta["tag_names"],
-            upload_time=meta["upload_time"],
-            language=meta["language"],
-            content_type=meta["content_type"],
-            duration=meta["duration"],
-            file_size=meta["file_size"],
-            collection_ids=meta["collection_ids"],
-            accessible_user_ids=meta["accessible_user_ids"],
-            organization_id=meta["organization_id"],
-            availability=meta["availability"],
+            **meta.chunk_fields(),
         )
 
         requeue_if_inputs_moved(

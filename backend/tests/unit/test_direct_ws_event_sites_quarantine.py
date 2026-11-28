@@ -467,8 +467,8 @@ class TestRenamePropagationMultiFile:
     def _run(self, db, file_uuids, monkeypatch, stamped=None):
         """Run the real task against real rows; only the OpenSearch writes are stood in.
 
-        ``extract_file_index_metadata`` is deliberately NOT stubbed: a hand-written copy of
-        its return dict went stale when the ``availability`` field was added (#1101), the
+        ``FileIndexMetadata.from_media_file`` is deliberately NOT stubbed: a hand-written copy of
+        its fields went stale when the ``availability`` field was added (#1101), the
         task's ``KeyError`` was swallowed by its per-file guard, and every digest silently
         stopped regenerating in this test. The real reader keeps the contract in sync.
         ``stamped`` (file_uuid -> {plane: availability}) records what each plane was told.

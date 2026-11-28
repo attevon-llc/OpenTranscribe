@@ -25,9 +25,16 @@ import types
 
 import pytest
 
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services import protected_media_providers as pmp
 
 PKG_NAME = "app.services.protected_media_plugins"
+
+
+def _form(*hosts: str, auth_type: str = "user_password") -> ProtectedMediaAuthConfig:
+    return ProtectedMediaAuthConfig(
+        hosts=list(hosts), hosts_with_stored_credentials=[], auth_type=auth_type, fields=[]
+    )
 
 
 def _install_fake_plugin_package(monkeypatch, tmp_path, files: dict[str, str]) -> None:
@@ -73,14 +80,14 @@ class TestLoadProvidersModuleVariableConvention:
                 "simple": (
                     "class _P:\n"
                     "    def get_public_auth_config(self):\n"
-                    "        return {'hosts': ['x.example.com']}\n"
+                    "        return 'form for x.example.com'\n"
                     "provider = _P()\n"
                 )
             },
         )
         providers = pmp._load_providers()
         assert len(providers) == 1
-        assert providers[0].get_public_auth_config() == {"hosts": ["x.example.com"]}
+        assert str(providers[0].get_public_auth_config()) == "form for x.example.com"
 
     def test_provider_convention_takes_priority_and_never_calls_get_provider(
         self, monkeypatch, tmp_path
@@ -185,7 +192,7 @@ class _FakeProvider:
     """Plain duck-typed stand-in for a ProtectedMediaProvider — no unittest.mock."""
 
     def __init__(self, config=None, *, raises: bool = False):
-        self._config = config or {}
+        self._config = config
         self._raises = raises
 
     def get_public_auth_config(self):
@@ -202,43 +209,43 @@ class _NoConfigMethodProvider:
 
 class TestGetProtectedMediaAuthConfig:
     def test_aggregates_configs_from_multiple_providers_in_order(self, monkeypatch):
-        p1 = _FakeProvider({"hosts": ["a.example.com"], "auth_type": "user_password"})
-        p2 = _FakeProvider({"hosts": ["b.example.com"], "auth_type": "api_key"})
+        p1 = _FakeProvider(_form("a.example.com"))
+        p2 = _FakeProvider(_form("b.example.com", auth_type="api_key"))
         monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
 
         assert configs == [
-            {"hosts": ["a.example.com"], "auth_type": "user_password"},
-            {"hosts": ["b.example.com"], "auth_type": "api_key"},
+            _form("a.example.com"),
+            _form("b.example.com", auth_type="api_key"),
         ]
 
-    def test_a_provider_returning_an_empty_dict_is_excluded(self, monkeypatch):
-        p1 = _FakeProvider({"hosts": ["a.example.com"]})
-        p2 = _FakeProvider({})  # opted out of public config
+    def test_a_provider_returning_nothing_is_excluded(self, monkeypatch):
+        p1 = _FakeProvider(_form("a.example.com"))
+        p2 = _FakeProvider(None)  # opted out of public config
         monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
-        assert configs == [{"hosts": ["a.example.com"]}]
+        assert configs == [_form("a.example.com")]
 
     def test_a_provider_with_no_get_public_auth_config_method_is_skipped(self, monkeypatch):
-        p1 = _FakeProvider({"hosts": ["a.example.com"]})
+        p1 = _FakeProvider(_form("a.example.com"))
         p2 = _NoConfigMethodProvider()
         monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
 
         configs = pmp.get_protected_media_auth_config()
-        assert configs == [{"hosts": ["a.example.com"]}]
+        assert configs == [_form("a.example.com")]
 
     def test_a_provider_whose_get_public_auth_config_raises_is_skipped_not_fatal(self, monkeypatch):
-        p1 = _FakeProvider({"hosts": ["a.example.com"]})
+        p1 = _FakeProvider(_form("a.example.com"))
         p2 = _FakeProvider(raises=True)
-        p3 = _FakeProvider({"hosts": ["c.example.com"]})
+        p3 = _FakeProvider(_form("c.example.com"))
         monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2, p3])
 
         configs = pmp.get_protected_media_auth_config()
         assert configs == [
-            {"hosts": ["a.example.com"]},
-            {"hosts": ["c.example.com"]},
+            _form("a.example.com"),
+            _form("c.example.com"),
         ]
 
     def test_empty_registry_returns_empty_list(self, monkeypatch):

@@ -1,41 +1,32 @@
-"""
-Media download service for downloading and processing media from various platforms.
+"""Fetching media from a URL: who handles it, and how an import is carried out.
 
-This service handles all media URL-related operations including URL validation,
-video downloading, metadata extraction, and integration with the media processing pipeline.
-Supports YouTube, Vimeo, Twitter/X, TikTok, and 1800+ other platforms via yt-dlp.
+``MediaDownloadService`` decides how a URL is read. A site that needs a login is served by the
+first protected-media provider that claims it (``protected_media_providers``); everything else
+goes to yt-dlp (``media_download_ytdlp``, 1800+ platforms). Storing the result is
+``media_download_staging``, playlists are ``media_download_playlist``.
 """
 
-import io
+from __future__ import annotations
+
 import logging
-import os
 import re
-import shutil
-import tempfile
-import uuid
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
-import yt_dlp
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.exceptions import InvalidInputError
-from app.core.exceptions import OperationFailedError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
-from app.services.media_download_formats import YT_DLP_BASE_OPTS
-from app.services.media_download_formats import _build_yt_dlp_format_string
-from app.services.media_download_formats import _select_quality_from_available_formats
+from app.services import media_download_ytdlp
 from app.services.media_download_metadata import MediaMetadataMixin
 from app.services.media_download_playlist import PlaylistMixin
-from app.services.media_download_thumbnails import _get_thumbnail_with_fallback
-from app.services.minio_service import upload_file_tuned
+from app.services.media_download_staging import MediaStagingMixin
+from app.services.media_download_staging import apply_download_to_media_file
 from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.services.protected_media_providers import get_protected_media_providers
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
 from app.utils.url_validation import is_safe_url
 
 logger = logging.getLogger(__name__)
@@ -53,125 +44,25 @@ YOUTUBE_PLAYLIST_PATTERN = re.compile(
     r"^https?://(www\.)?youtube\.com/playlist\?list=([\w\-_]+).*$"
 )
 
-
-def _find_downloaded_file(output_path: str, clean_title: str, ext: str) -> str:
-    """
-    Find the downloaded file in the output directory.
-
-    Args:
-        output_path: Directory where file was downloaded
-        clean_title: Cleaned title for expected filename
-        ext: Expected file extension
-
-    Returns:
-        Path to the downloaded file
-
-    Raises:
-        FileNotFoundError: If no video file is found
-    """
-    expected_filename = f"{clean_title}.{ext}"
-    downloaded_file = os.path.join(output_path, expected_filename)
-
-    if os.path.exists(downloaded_file):
-        return downloaded_file
-
-    # Look for any video file in the directory (yt-dlp might change the name)
-    for file in os.listdir(output_path):
-        if file.endswith((".mp4", ".webm", ".mkv", ".avi")):
-            return os.path.join(output_path, file)
-
-    raise FileNotFoundError("Downloaded file not found")
+_INVALID_URL = "Invalid URL. Please enter a valid HTTP or HTTPS URL."
 
 
-def _update_media_file_with_download_data(
-    media_file: MediaFile,
-    media_info: dict[str, Any],
-    media_metadata: dict[str, Any],
-    technical_metadata: dict[str, Any],
-    storage_path: str,
-    file_size: int,
-    thumbnail_path: str | None,
-    original_filename: str,
-    source_url: str,
-    imohash_value: str | None = None,
-) -> None:
-    """
-    Update MediaFile record with downloaded media and technical metadata.
-
-    Args:
-        media_file: MediaFile to update
-        media_info: Media video info from yt-dlp
-        media_metadata: Prepared media metadata dict
-        technical_metadata: Technical metadata from file
-        storage_path: Storage path in MinIO
-        file_size: File size in bytes
-        thumbnail_path: Path to thumbnail
-        original_filename: Original filename
-        source_url: Original media URL
-        imohash_value: Optional imohash fingerprint computed from the
-            downloaded file. Enables server-side duplicate detection and
-            artifact cache lookups across different source URLs pointing
-            at the same content.
-    """
-    media_file.filename = media_info.get("title", original_filename)[:255]
-    media_file.storage_path = storage_path
-    media_file.file_size = file_size
-    media_file.content_type = technical_metadata.get("content_type", "video/mp4")
-    media_file.duration = technical_metadata.get("duration") or media_info.get("duration")
-    media_file.status = FileStatus.PENDING
-    media_file.thumbnail_path = thumbnail_path
-    if imohash_value:
-        media_file.imohash = imohash_value
-
-    # Media-specific metadata
-    media_file.title = media_info.get("title")
-    media_file.author = media_info.get("uploader")
-    media_file.description = media_info.get("description")
-    media_file.source_url = source_url
-    media_file.metadata_raw = media_metadata
-    media_file.metadata_important = media_metadata
-
-    # Technical metadata from extraction
-    media_file.media_format = technical_metadata.get("format")
-    media_file.codec = technical_metadata.get("video_codec")
-    media_file.frame_rate = technical_metadata.get("frame_rate")
-    media_file.resolution_width = technical_metadata.get("width")
-    media_file.resolution_height = technical_metadata.get("height")
-    media_file.audio_channels = technical_metadata.get("audio_channels")
-    media_file.audio_sample_rate = technical_metadata.get("audio_sample_rate")
-
-
-class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
-    """Fetch media and its metadata from a URL.
-
-    Public platforms go through yt-dlp. Sites that need a login (for example a
-    self-hosted MediaCMS) are served by the protected-media providers registered in
-    ``app.services.protected_media_providers``; the first provider that claims a URL
-    handles both its metadata lookup and its download.
-    """
-
-    def __init__(self):
-        pass
+class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin):
+    """Fetch media and its metadata from a URL."""
 
     def _get_protected_provider(
         self, url: str, user_id: int | None = None
     ) -> ProtectedMediaProvider | None:
-        """Find the protected-media provider that claims ``url``, if any.
+        """The protected-media provider that claims ``url``, or None.
 
-        Providers are asked in registry order and the first one that claims the URL
-        wins. A provider that fails while deciding is logged and treated as declining,
-        so one broken plugin cannot block the others or the yt-dlp fallback.
-
-        Args:
-            url: The media URL to route.
-            user_id: The requesting user, so providers can consult per-user sources.
-
-        Returns:
-            The claiming provider, or None when no provider claims the URL.
+        Providers are asked in registry order and the first claim wins. A provider that fails
+        while deciding is logged and treated as declining, so one broken plugin cannot block
+        the others or the yt-dlp fallback.
         """
         for candidate in get_protected_media_providers():
             try:
-                claimed = candidate.can_handle(url, user_id=user_id)
+                if candidate.can_handle(url, user_id=user_id):
+                    return candidate
             except Exception as exc:
                 logger.warning(
                     "Ignoring protected-media provider %s for %s after an error: %s",
@@ -180,320 +71,84 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                     exc,
                     exc_info=True,
                 )
-                continue
-            if claimed:
-                return candidate
         return None
 
     def is_valid_media_url(self, url: str) -> bool:
-        """
-        Validate if URL is a valid and safe media URL.
+        """True for an http(s) URL that is safe to fetch.
 
-        Checks both URL format (HTTP/HTTPS) and SSRF safety
-        (blocks private IPs, localhost, cloud metadata endpoints).
-
-        Args:
-            url: URL to validate
-
-        Returns:
-            True if valid and safe media URL, False otherwise
+        Blocks private addresses, localhost and cloud metadata endpoints (SSRF).
         """
         if not GENERIC_URL_PATTERN.match(url.strip()):
             return False
         safe, reason = is_safe_url(url)
         if not safe:
             logger.warning("SSRF blocked: %s for URL: %s", reason, url[:200])
-            return False
-        return True
+        return safe
 
     def is_playlist_url(self, url: str) -> bool:
-        """
-        Check if URL is a YouTube playlist URL.
-
-        Args:
-            url: URL to validate
-
-        Returns:
-            True if URL is a playlist, False if it's a single video
-        """
+        """True for a YouTube playlist URL, False for a single video."""
         return bool(YOUTUBE_PLAYLIST_PATTERN.match(url.strip()))
 
     def extract_video_info(
         self,
         url: str,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
     ) -> dict[str, Any]:
-        """
-        Extract video metadata without downloading.
-
-        A URL claimed by a protected-media provider is looked up by that provider,
-        with the given site credentials; every other URL goes to yt-dlp.
+        """Read a URL's metadata without downloading.
 
         Args:
-            url: Media URL
-            media_username: Optional site username, used only by a protected-media provider
-            media_password: Optional site password, used only by a protected-media provider
-            user_id: Optional user ID for per-user credential resolution
-
-        Returns:
-            Dictionary with video information
+            url: Media URL.
+            credentials: Site login, used only when a protected-media provider claims the URL.
+            user_id: The requesting user, so providers can resolve per-user sources.
 
         Raises:
-            InvalidInputError: If unable to extract video information
+            InvalidInputError: If the metadata cannot be read.
         """
-        # A protected-media provider gets the first say; yt-dlp handles everything else.
         provider = self._get_protected_provider(url, user_id=user_id)
         if provider is not None:
-            return provider.extract_info(
-                url, username=media_username, password=media_password, user_id=user_id
-            )
-
-        ydl_opts = {
-            **YT_DLP_BASE_OPTS,
-            "quiet": True,
-            "no_warnings": True,
-            "extract_flat": False,
-            "extractor_args": YOUTUBE_EXTRACTOR_ARGS,
-        }
-
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-        except yt_dlp.DownloadError as e:
-            # The raw yt-dlp message can carry cookie/config paths or the URL
-            # itself, so it must never reach the response (#859). Log the real
-            # error with a traceback; return a fixed literal.
-            logger.exception(f"Error extracting video info from {url}")
-            raise InvalidInputError("Could not read information for that media URL.") from e
-        except Exception as e:
-            logger.exception(f"Error extracting video info from {url}")
-            raise InvalidInputError("Could not read information for that media URL.") from e
-        if not isinstance(info, dict):
-            raise InvalidInputError("Could not read information for that media URL.")
-        return info
+            return provider.extract_info(url, credentials=credentials, user_id=user_id)
+        return media_download_ytdlp.read_info(url)
 
     def download_video(
         self,
         url: str,
         output_path: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         video_quality: str = "best",
         audio_only: bool = False,
         audio_quality: str = "best",
         user_id: int | None = None,
-    ) -> dict[str, Any]:
-        """
-        Download video from media URL.
+    ) -> DownloadedMedia:
+        """Download a media URL into ``output_path``.
 
-        A URL claimed by a protected-media provider is downloaded by that provider with
-        the given site credentials; the quality options apply to yt-dlp only.
-
-        Args:
-            url: Media URL
-            output_path: Directory to save downloaded file
-            progress_callback: Optional callback for progress updates
-            media_username: Optional site username, used only by a protected-media provider
-            media_password: Optional site password, used only by a protected-media provider
-            user_id: Optional user ID for per-user credential resolution
-
-        Returns:
-            Dictionary with file path, filename, and video info
+        A protected-media provider that claims the URL downloads it with ``credentials``; the
+        quality options apply to yt-dlp only.
 
         Raises:
-            InvalidInputError: If the URL is refused or the download fails
-            OperationFailedError: On an unexpected download failure
+            InvalidInputError: If the URL is refused or the download fails.
+            OperationFailedError: On an unexpected download failure.
         """
-        # Re-validate at FETCH time, not just at submission (issue #284 A0.2).
-        # `is_valid_media_url` runs in the request handler, but the download executes
-        # later on a Celery worker — a submitter controlling the domain can repoint DNS
-        # in between and have the worker fetch an internal address. Re-checking here
-        # closes that queue-delay window, which in practice is the whole attack.
-        #
-        # It does NOT fully close TOCTOU: yt-dlp resolves DNS itself at connect time and
-        # follows redirects internally, so a sub-second rebind or a redirect to a private
-        # host still gets through. Closing that needs egress restriction on the download
-        # worker (deny RFC1918 + link-local at the network layer) — infrastructure, not
-        # something this process can enforce.
+        # Checked again at fetch time: the submission-time check ran in the request handler, but
+        # the download runs later on a worker, and a submitter who controls the domain can
+        # repoint DNS in between. This narrows that window; it cannot close a rebind that
+        # happens inside yt-dlp's own connect, which needs egress rules on the worker network.
         if not self.is_valid_media_url(url):
-            raise InvalidInputError("Invalid URL. Please enter a valid HTTP or HTTPS URL.")
+            raise InvalidInputError(_INVALID_URL)
 
-        # Providers are only consulted once the URL has passed the fetch-time check above.
         provider = self._get_protected_provider(url, user_id=user_id)
         if provider is not None:
             return provider.download(
                 url,
                 output_path,
                 progress_callback=progress_callback,
-                username=media_username,
-                password=media_password,
+                credentials=credentials,
                 user_id=user_id,
             )
-
-        # Create progress hook function
-        def progress_hook(d):
-            if progress_callback and d.get("status") == "downloading":
-                # Calculate progress percentage from downloaded_bytes and total_bytes
-                total_bytes = d.get("total_bytes") or d.get("total_bytes_estimate")
-                downloaded_bytes = d.get("downloaded_bytes", 0)
-
-                if total_bytes and total_bytes > 0:
-                    progress_percent = min(
-                        int((downloaded_bytes / total_bytes) * 40) + 20, 60
-                    )  # Map to 20-60% range
-                    progress_callback(progress_percent, "Downloading video...")
-
-        # Configure yt-dlp options for highest quality with web-compatible output
-        ydl_opts = {
-            **YT_DLP_BASE_OPTS,
-            # Initial format string — refined after extract_info reveals real availability
-            "format": _build_yt_dlp_format_string(video_quality, audio_only, audio_quality),
-            "outtmpl": os.path.join(output_path, "%(title)s.%(ext)s"),
-            "restrictfilenames": True,  # Safe filenames (no special chars)
-            "no_warnings": True,
-            "ignoreerrors": False,
-            "no_playlist": True,  # Single-video downloads only
-            "max_filesize": 15 * 1024 * 1024 * 1024,  # 15 GB — matches upload limit
-            # Always merge/remux to MP4 for broadest browser compatibility
-            "merge_output_format": "mp4",
-            # Cache and temp dirs
-            "cachedir": str(settings.TEMP_DIR / "yt-dlp-cache"),
-            "paths": {"temp": output_path},
-            # 2026 YouTube client rotation — avoids SABR blocking.
-            # 'android' and 'android_sdkless' are deprecated; ios_downgraded
-            # and android_vr bypass server-side restrictions on many networks.
-            "extractor_args": YOUTUBE_EXTRACTOR_ARGS,
-            # Browser impersonation headers (Chrome 131 — current stable Jan 2026)
-            "http_headers": {
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/131.0.0.0 Safari/537.36"
-                ),
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Accept-Language": "en-US,en;q=0.9",
-                "Accept-Encoding": "gzip, deflate, br",
-                "DNT": "1",
-                "Sec-Fetch-Mode": "navigate",
-            },
-            # FFmpegVideoRemuxer: fast, lossless container remux to MP4.
-            # Our format string already selects H.264+AAC streams so no
-            # re-encoding is needed; FFmpegMetadata embeds title/uploader info.
-            "postprocessors": [
-                {
-                    "key": "FFmpegVideoRemuxer",
-                    "preferedformat": "mp4",
-                },
-                {
-                    "key": "FFmpegMetadata",
-                    "add_metadata": True,
-                },
-            ],
-        }
-
-        # Audio-only mode adjustments
-        if audio_only:
-            ydl_opts["merge_output_format"] = "m4a"
-            ydl_opts["postprocessors"] = [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": "m4a",
-                }
-            ]
-
-        # Add progress hook if callback is provided
-        if progress_callback:
-            ydl_opts["progress_hooks"] = [progress_hook]
-
-        # Cookie authentication for sign-in required videos
-        if settings.YOUTUBE_COOKIE_FILE and os.path.exists(settings.YOUTUBE_COOKIE_FILE):
-            # Explicit cookie file (for headless servers)
-            ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIE_FILE
-            logger.info(f"Using cookie file: {settings.YOUTUBE_COOKIE_FILE}")
-        elif settings.YOUTUBE_COOKIE_BROWSER:
-            # Browser cookie extraction (for servers with browser installed)
-            ydl_opts["cookiesfrombrowser"] = (settings.YOUTUBE_COOKIE_BROWSER, None, None, None)
-            logger.info(f"Using cookies from browser: {settings.YOUTUBE_COOKIE_BROWSER}")
-
-        try:
-            # First context: extract info only (before download)
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-
-            # Refine format selection based on formats actually available for this video.
-            # This ensures we cascade from the user's preferred quality down to the best
-            # real match rather than relying solely on the yt-dlp selector string.
-            format_spec, quality_description = _select_quality_from_available_formats(
-                info.get("formats", []),
-                video_quality,
-                audio_only,
-                audio_quality,
-            )
-            logger.info("Quality selection for %s: %s", url, quality_description)
-            ydl_opts["format"] = format_spec
-
-            # Check duration - for very long videos (>4hr), switch to audio-only
-            duration = info.get("duration")
-            if duration and duration > 14400:  # 4 hours limit
-                logger.warning(
-                    f"Video duration {duration:.0f}s exceeds 4hr limit, "
-                    f"downloading audio-only for {url}"
-                )
-                ydl_opts["format"] = "bestaudio[ext=m4a]/bestaudio"
-                ydl_opts["merge_output_format"] = "m4a"
-                ydl_opts["postprocessors"] = [
-                    {
-                        "key": "FFmpegExtractAudio",
-                        "preferredcodec": "m4a",
-                    }
-                ]
-                quality_description = "audio only (video exceeds 4-hour limit)"
-
-            # Second context: download with refined format selection
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([url])
-
-            # Find the downloaded file
-            title = info.get("title", "video")
-            ext = info.get("ext", "mp4")
-            clean_title = re.sub(r"[^\w\-_\.]", "_", title)[:100]
-            downloaded_file = _find_downloaded_file(output_path, clean_title, ext)
-
-            # Detect actual file extension and content type
-            from pathlib import Path
-
-            actual_ext = Path(downloaded_file).suffix.lstrip(".")
-            content_type_by_ext = {  # no-dot ext; unknown -> application/<ext>, unlike other tables
-                "mp4": "video/mp4",
-                "webm": "video/webm",
-                "mkv": "video/x-matroska",
-                "m4a": "audio/mp4",
-                "mp3": "audio/mpeg",
-                "ogg": "audio/ogg",
-                "wav": "audio/wav",
-                "flac": "audio/flac",
-            }
-            actual_content_type = content_type_by_ext.get(actual_ext, f"application/{actual_ext}")
-
-            return {
-                "file_path": downloaded_file,
-                "filename": os.path.basename(downloaded_file),
-                "content_type": actual_content_type,
-                "info": info,
-                "quality_description": quality_description,
-            }
-
-        except yt_dlp.DownloadError as e:
-            # Same reasoning as extract_video_info above: never echo the raw
-            # yt-dlp message (#859).
-            logger.exception(f"yt-dlp download error for {url}")
-            raise InvalidInputError("The media could not be downloaded from that URL.") from e
-        except Exception as e:
-            logger.exception(f"Unexpected error downloading {url}")
-            raise OperationFailedError("The media download failed.") from e
+        return media_download_ytdlp.download(
+            url, output_path, progress_callback, video_quality, audio_only, audio_quality
+        )
 
     def process_media_url_sync(
         self,
@@ -502,57 +157,53 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         user: User,
         media_file: MediaFile,
         progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         video_quality: str = "best",
         audio_only: bool = False,
         audio_quality: str = "best",
         benchmark_task_id: str | None = None,
     ) -> MediaFile:
-        """
-        Process a media URL by downloading the video and updating the MediaFile record (synchronous).
+        """Download a media URL and fill the placeholder ``media_file`` from it.
 
         Args:
-            url: Media URL to process
-            db: Database session
-            user: User requesting the processing
-            media_file: Pre-created MediaFile to update
-            progress_callback: Optional callback for progress updates
-            benchmark_task_id: Optional application-level task_id minted upstream
-                (e.g., in ``process_youtube_url_task``) so per-stage wall-clock
-                markers join the same ``benchmark:{task_id}`` Redis hash as the
-                downstream transcription pipeline. No-op when falsy or when
+            url: Media URL to process.
+            db: Database session.
+            user: User requesting the import.
+            media_file: Pre-created MediaFile to update.
+            progress_callback: Optional ``(percent, message)`` callback.
+            credentials: Optional site login for a protected-media provider.
+            video_quality: yt-dlp video quality selector.
+            audio_only: Download audio only.
+            audio_quality: yt-dlp audio quality selector.
+            benchmark_task_id: Task id minted upstream so per-stage timing markers join the
+                downstream pipeline's ``benchmark:{task_id}`` hash. No-op when falsy or when
                 ``ENABLE_BENCHMARK_TIMING`` is off.
 
         Returns:
-            Updated MediaFile object
+            The updated MediaFile.
 
         Raises:
-            InvalidInputError: If the URL is refused
+            InvalidInputError: If the URL is refused.
         """
         from app.utils import benchmark_timing
 
         if not self.is_valid_media_url(url):
             raise InvalidInputError("Invalid media URL")
 
-        # Phase 1 — read the two identifiers the download phase needs, then END
-        # the caller's transaction. A yt-dlp download plus a multi-gigabyte MinIO
-        # upload used to run with it open, holding ACCESS SHARE on media_file for
-        # the whole ingest (``app/tasks/CLAUDE.md``). Committing here is safe:
-        # this method already commits below, so no caller relies on it leaving
-        # work pending.
-        resolve_user_id = int(user.id) if user else None
+        # Read the two ids the download needs, then end the caller's transaction: a download
+        # plus a multi-gigabyte upload used to run with it open, holding ACCESS SHARE on
+        # media_file for the whole import (app/tasks/CLAUDE.md). This method commits below
+        # anyway, so no caller relies on work staying pending.
+        user_id = int(user.id) if user else None
         file_id = int(media_file.id)
         db.commit()
 
-        # Phase 2 — download + upload. NO transaction is held.
         staged = self._download_and_stage_media(
             url=url,
-            user_id=resolve_user_id,
+            user_id=user_id,
             file_id=file_id,
             progress_callback=progress_callback,
-            media_username=media_username,
-            media_password=media_password,
+            credentials=credentials,
             video_quality=video_quality,
             audio_only=audio_only,
             audio_quality=audio_quality,
@@ -562,25 +213,11 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         if progress_callback:
             progress_callback(95, "Finalizing and updating database...")
 
-        # Phase 3 — write (DB only).
-        _update_media_file_with_download_data(
-            media_file=media_file,
-            media_info=staged["media_info"],
-            media_metadata=staged["media_metadata"],
-            technical_metadata=staged["technical_metadata"],
-            storage_path=staged["storage_path"],
-            file_size=staged["file_size"],
-            thumbnail_path=staged["thumbnail_path"],
-            original_filename=staged["original_filename"],
-            source_url=url,
-            imohash_value=staged["imohash_value"],
-        )
+        apply_download_to_media_file(media_file, staged, source_url=url)
         with benchmark_timing.stage(benchmark_task_id, "db_commit"):
             db.commit()
             db.refresh(media_file)
 
-        # Surface per-file context (size + MIME) so the analysis layer can
-        # slice timing by file characteristics later.
         benchmark_timing.set_context(
             benchmark_task_id,
             {
@@ -588,192 +225,5 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                 "content_type": staged["technical_metadata"].get("content_type") or "",
             },
         )
-
-        logger.info(f"Updated MediaFile record {media_file.id} for media video")
-
+        logger.info("Updated MediaFile record %s for media video", media_file.id)
         return media_file
-
-    def _download_and_stage_media(
-        self,
-        *,
-        url: str,
-        user_id: int | None,
-        file_id: int,
-        progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
-        video_quality: str = "best",
-        audio_only: bool = False,
-        audio_quality: str = "best",
-        benchmark_task_id: str | None = None,
-    ) -> dict[str, Any]:
-        """Download a media URL and stage it in object storage.
-
-        **Takes no DB session and opens none.** This is the slow half of
-        :meth:`process_media_url_sync` — yt-dlp extraction, the download itself,
-        ffprobe metadata, the imohash sample, the MinIO upload and the thumbnail
-        — and it must run with the caller's transaction closed.
-
-        Args:
-            url: Media URL to download.
-            user_id: Owner id; the storage key is namespaced by it.
-            file_id: Internal media file id, used for thumbnail naming.
-            progress_callback: Optional ``(percent, message)`` callback.
-            media_username: Optional site credential.
-            media_password: Optional site credential.
-            video_quality: yt-dlp video quality selector.
-            audio_only: Download audio only.
-            audio_quality: yt-dlp audio quality selector.
-            benchmark_task_id: Optional task id for per-stage timing markers.
-
-        Returns:
-            Plain data for the caller's write phase: ``media_info``,
-            ``media_metadata``, ``technical_metadata``, ``storage_path``,
-            ``file_size``, ``thumbnail_path``, ``original_filename`` and
-            ``imohash_value``.
-
-        Raises:
-            InvalidInputError: If the video id cannot be extracted.
-        """
-        from app.utils import benchmark_timing
-
-        resolve_user_id = user_id
-
-        # Extract video info first to get video ID
-        logger.debug(f"Extracting video information for URL: {url}")
-        video_info = self.extract_video_info(
-            url,
-            media_username=media_username,
-            media_password=media_password,
-            user_id=resolve_user_id,
-        )
-        video_id = video_info.get("id")
-
-        if not video_id:
-            raise InvalidInputError("Could not extract video ID from URL")
-
-        # Create temporary directory for download in configured TEMP_DIR
-        # This ensures the non-root container user has write permissions
-        temp_dir = tempfile.mkdtemp(prefix="media_download_", dir=str(settings.TEMP_DIR))
-
-        try:
-            if progress_callback:
-                progress_callback(15, "Preparing for download...")
-
-            # Download the video using the already extracted info (this will use 20-60% progress range)
-            logger.info(f"Starting media download for URL: {url}")
-            with benchmark_timing.stage(benchmark_task_id, "url_download"):
-                download_result = self.download_video(
-                    url,
-                    temp_dir,
-                    progress_callback=progress_callback,
-                    media_username=media_username,
-                    media_password=media_password,
-                    video_quality=video_quality,
-                    audio_only=audio_only,
-                    audio_quality=audio_quality,
-                    user_id=resolve_user_id,
-                )
-
-            if progress_callback:
-                progress_callback(65, "Video downloaded, processing metadata...")
-
-            downloaded_file = download_result["file_path"]
-            original_filename = download_result["filename"]
-            media_info = video_info  # Use the info we already extracted
-
-            # Get file stats
-            file_stats = os.stat(downloaded_file)
-            file_size = file_stats.st_size
-
-            # Extract technical metadata from downloaded file first
-            technical_metadata = self._extract_technical_metadata(downloaded_file)
-
-            if progress_callback:
-                progress_callback(75, "Uploading to storage...")
-
-            # Generate unique storage path
-            file_uuid = str(uuid.uuid4())
-            file_extension = Path(downloaded_file).suffix
-            storage_path = f"media/{resolve_user_id}/{file_uuid}{file_extension}"
-
-            # Compute imohash against the local downloaded file BEFORE the
-            # upload clears it from disk. imohash samples three small byte
-            # ranges (≤384 KiB total) — constant-time regardless of file
-            # size, and cheap enough to run on every URL ingest. Used for
-            # server-side duplicate detection + artifact cache keys
-            # (Phase 2 PR #9 — URL ingress parity with direct uploads).
-            imohash_value: str | None = None
-            try:
-                from app.services.imohash_service import compute_from_stream
-
-                with (
-                    benchmark_timing.stage(benchmark_task_id, "imohash"),
-                    open(downloaded_file, "rb") as imo_fp,
-                ):
-                    imohash_value = compute_from_stream(imo_fp, file_size)
-            except (OSError, ValueError) as imo_err:
-                logger.warning(
-                    f"imohash compute failed for {url} (non-fatal): {imo_err}", exc_info=True
-                )
-
-            # Upload to MinIO. Use the tuned uploader so large yt-dlp files
-            # use 64 MiB multipart parts (~12× fewer parts than the minio-py
-            # 5 MB default) — Phase 2 PR #6.
-            logger.info(f"Uploading downloaded video to MinIO: {storage_path}")
-            with (
-                benchmark_timing.stage(benchmark_task_id, "minio_put"),
-                open(downloaded_file, "rb") as f,
-            ):
-                file_content = io.BytesIO(f.read())
-                upload_file_tuned(
-                    file_content=file_content,
-                    file_size=file_size,
-                    object_name=storage_path,
-                    content_type=technical_metadata.get("content_type", "video/mp4"),
-                )
-
-            if progress_callback:
-                progress_callback(85, "Processing thumbnails...")
-
-            # Thumbnail derivation. If the source already provides a thumbnail
-            # URL (YouTube, Vimeo, etc.) we fetch it inline — a single ~60 KB
-            # HTTP GET is cheap and keeps the row usable immediately. Only the
-            # expensive FFmpeg-frame-extraction fallback is deferred to an
-            # async task (Phase 2 PR #9, item 3).
-            thumbnail_path: str | None = None
-            with benchmark_timing.stage(benchmark_task_id, "thumbnail"):
-                thumbnail_path = _get_thumbnail_with_fallback(
-                    media_info,
-                    int(resolve_user_id) if resolve_user_id is not None else 0,
-                    file_id,
-                    downloaded_file,
-                    defer_fallback_generation=True,
-                    storage_path=storage_path,
-                )
-
-            # Prepare media metadata for the caller's write phase.
-            media_metadata = self._prepare_media_metadata(url, media_info)
-
-            return {
-                "media_info": media_info,
-                "media_metadata": media_metadata,
-                "technical_metadata": technical_metadata,
-                "storage_path": storage_path,
-                "file_size": file_size,
-                "thumbnail_path": thumbnail_path,
-                "original_filename": original_filename,
-                "imohash_value": imohash_value,
-            }
-
-        finally:
-            # Clean up temporary files
-            try:
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                logger.debug(f"Cleaned up temporary directory: {temp_dir}")
-            except OSError as e:
-                logger.warning(f"Failed to clean up temp directory {temp_dir}: {e}", exc_info=True)
-
-
-# Backward compatibility alias
-YouTubeService = MediaDownloadService

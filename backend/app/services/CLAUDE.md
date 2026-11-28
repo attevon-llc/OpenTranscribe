@@ -375,7 +375,7 @@ where it ran. Steps: `transcription`, `diarization`, `voiceprints`, `summary`, `
 
 ## Media URL ingestion (yt-dlp)
 
-`media_download_service.py`. 1800+ platforms, no extra config — yt-dlp and a Deno runtime ship
+`media_download_service.py` (routing and the import flow; yt-dlp is `media_download_ytdlp.py`, storing the file is `media_download_staging.py`, a site login travels as `protected_media_types.MediaCredentials`). 1800+ platforms, no extra config — yt-dlp and a Deno runtime ship
 in the backend image (`js_runtimes` at `/usr/local/bin/deno`, required since yt-dlp 2025.11 for
 YouTube PO tokens; `YOUTUBE_EXTRACTOR_ARGS` rotates player clients).
 

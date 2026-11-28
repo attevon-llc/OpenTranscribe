@@ -25,9 +25,10 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
 from app.core.exceptions import UpstreamServiceError
 from app.main import app as real_app
-from app.services import media_download_service as mds
+from app.services import media_download_ytdlp as ytdlp
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaCredentials
 from app.utils import media_origin
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
@@ -93,7 +94,7 @@ def _ydl_raising(exc: Exception) -> type:
 
 @pytest.mark.parametrize("raised", [yt_dlp.DownloadError("boom /secret/path"), RuntimeError("x")])
 def test_extract_video_info_refuses_with_generic_400(service, monkeypatch, raised):
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.extract_video_info("https://example.com/v")
     _assert_refusal(exc.value, 400, _READ_INFO, InvalidInputError)
@@ -103,7 +104,7 @@ def test_extract_video_info_refuses_with_generic_400(service, monkeypatch, raise
 
 def test_extract_playlist_info_refuses_with_generic_400(service, monkeypatch):
     raised = RuntimeError("playlist boom")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.extract_playlist_info(_PLAYLIST_URL)
     _assert_refusal(exc.value, 400, _READ_PLAYLIST, InvalidInputError)
@@ -120,7 +121,7 @@ def test_download_video_refuses_an_invalid_url(service, tmp_path):
 
 def test_download_video_download_error_is_400(service, monkeypatch, tmp_path):
     raised = yt_dlp.DownloadError("leaky /etc/cookies")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     _assert_refusal(
@@ -131,7 +132,7 @@ def test_download_video_download_error_is_400(service, monkeypatch, tmp_path):
 
 def test_download_video_unexpected_error_is_500(service, monkeypatch, tmp_path):
     raised = RuntimeError("unexpected")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     _assert_refusal(exc.value, 500, "The media download failed.", OperationFailedError)
@@ -272,7 +273,10 @@ def test_login_without_token_is_502(provider, monkeypatch):
     stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, session)
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
-        provider._login_and_get_info("https://m.example.com/view?m=tok", username="u", password="p")
+        provider._login_and_get_info(
+            "https://m.example.com/view?m=tok",
+            credentials=MediaCredentials(username="u", password="p"),
+        )
     _assert_refusal(
         exc.value, 502, "MediaCMS login did not return an auth token", UpstreamServiceError
     )
@@ -285,7 +289,10 @@ def test_info_request_error_is_502(provider, monkeypatch):
     stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, session)
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
-        provider._login_and_get_info("https://m.example.com/view?m=tok", username="u", password="p")
+        provider._login_and_get_info(
+            "https://m.example.com/view?m=tok",
+            credentials=MediaCredentials(username="u", password="p"),
+        )
     _assert_refusal(
         exc.value,
         502,
@@ -310,7 +317,10 @@ def test_login_leg_refusal_passes_through_the_request_error_wrapper(provider, mo
         patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         pytest.raises((HTTPException, InvalidInputError)) as exc,
     ):
-        provider._login_and_get_info("https://m.example.com/view?m=tok", username="u", password="p")
+        provider._login_and_get_info(
+            "https://m.example.com/view?m=tok",
+            credentials=MediaCredentials(username="u", password="p"),
+        )
     _assert_refusal(exc.value, 400, _BAD_URL, InvalidInputError)
     session.post.assert_not_called()
 
@@ -333,7 +343,9 @@ def test_download_refuses_a_bad_media_info(provider, monkeypatch, tmp_path, info
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider.download(
-            "https://m.example.com/view?m=v", str(tmp_path), username="u", password="p"
+            "https://m.example.com/view?m=v",
+            str(tmp_path),
+            credentials=MediaCredentials(username="u", password="p"),
         )
     _assert_refusal(exc.value, 502, detail, UpstreamServiceError)
 
@@ -348,7 +360,9 @@ def test_download_request_error_is_502_and_cleans_up(provider, monkeypatch, tmp_
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider.download(
-            "https://m.example.com/view?m=v", str(tmp_path), username="u", password="p"
+            "https://m.example.com/view?m=v",
+            str(tmp_path),
+            credentials=MediaCredentials(username="u", password="p"),
         )
     _assert_refusal(
         exc.value,
@@ -392,7 +406,7 @@ def test_stored_text_and_category_of_a_url_validation_refusal():
 
 
 def test_stored_text_and_category_of_a_500_refusal(service, monkeypatch, tmp_path):
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(RuntimeError("x")))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(RuntimeError("x")))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     assert str(exc.value) == "500: The media download failed."
@@ -407,7 +421,10 @@ def test_mediacms_502_is_a_temporary_service_error(provider, monkeypatch):
     stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, session)
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
-        provider._login_and_get_info("https://m.example.com/view?m=tok", username="u", password="p")
+        provider._login_and_get_info(
+            "https://m.example.com/view?m=tok",
+            credentials=MediaCredentials(username="u", password="p"),
+        )
     assert str(exc.value) == "502: MediaCMS login did not return an auth token"
     assert categorize_error(str(exc.value)) is ErrorCategory.TEMPORARY_SERVICE_ERROR
 
@@ -438,7 +455,9 @@ def wire_client(monkeypatch: pytest.MonkeyPatch):
 
         @app.get("/probe")
         def probe(url: str) -> dict[str, Any]:
-            vid, title, _info = _extract_video_info(MediaDownloadService(), url, "u", "p")
+            vid, title, _info = _extract_video_info(
+                MediaDownloadService(), url, MediaCredentials(username="u", password="p")
+            )
             return {"id": vid, "title": title}
 
         return TestClient(app, raise_server_exceptions=False)

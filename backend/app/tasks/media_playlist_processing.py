@@ -478,7 +478,7 @@ def _handle_playlist_result(
     """Handle successful playlist extraction result.
 
     Args:
-        result: Result dict from YouTubeService.process_youtube_playlist_sync.
+        result: Result dict from MediaDownloadService.process_youtube_playlist_sync.
         user_id: User ID.
         db: Database session.
         collection_ids: Optional collection UUIDs to assign to each video.

@@ -27,6 +27,7 @@ from app.core.exceptions import DomainError
 from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.chat.reranker_threads import describe_thread_cap
 from app.services.protected_media_providers import get_protected_media_auth_config
 
@@ -277,10 +278,10 @@ def get_system_stats(
         ) from e
 
 
-@router.get("/config/protected-media-auth", response_model=list[dict[str, Any]])
+@router.get("/config/protected-media-auth", response_model=list[ProtectedMediaAuthConfig])
 def get_protected_media_auth(
     current_user: User = Depends(get_current_active_user),
-) -> list[dict[str, Any]]:
+) -> list[ProtectedMediaAuthConfig]:
     """List the protected-media login forms that apply to the caller.
 
     The upload dialog reads this to decide, per pasted URL, whether to ask for a

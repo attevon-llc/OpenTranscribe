@@ -19,6 +19,7 @@ import logging
 import pkgutil
 from typing import Any
 
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.protected_media_protocol import ProtectedMediaProvider
 
 logger = logging.getLogger(__name__)
@@ -88,11 +89,13 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def get_protected_media_auth_config(user_id: int | None = None) -> list[dict[str, Any]]:
+def get_protected_media_auth_config(
+    user_id: int | None = None,
+) -> list[ProtectedMediaAuthConfig]:
     """Collect the public login-form description of every registered provider.
 
-    Providers without a callable ``get_public_auth_config`` and providers that return an empty
-    description are left out. A provider that raises is logged and skipped.
+    Providers without a callable ``get_public_auth_config`` and providers that return nothing
+    are left out. A provider that raises is logged and skipped.
 
     Args:
         user_id: The requesting user, passed only to providers that accept ``user_id``.
@@ -100,7 +103,7 @@ def get_protected_media_auth_config(user_id: int | None = None) -> list[dict[str
     Returns:
         One description per contributing provider, in registry order.
     """
-    configs: list[dict[str, Any]] = []
+    configs: list[ProtectedMediaAuthConfig] = []
     for provider in get_protected_media_providers():
         try:
             getter = getattr(provider, "get_public_auth_config", None)

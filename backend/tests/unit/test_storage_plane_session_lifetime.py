@@ -703,8 +703,8 @@ def test_process_media_url_sync_downloads_after_ending_the_read(
     applied: dict = {}
     monkeypatch.setattr(
         mds,
-        "_update_media_file_with_download_data",
-        lambda **kwargs: applied.update(kwargs),
+        "apply_download_to_media_file",
+        lambda media_file, staged, **kwargs: applied.update(staged=staged, **kwargs),
     )
 
     service = mds.MediaDownloadService()
@@ -724,6 +724,6 @@ def test_process_media_url_sync_downloads_after_ending_the_read(
     assert received["user_id"] == int(normal_user.id)
     assert received["file_id"] == int(media_file.id)
     # ...and the write phase applied what the download produced.
-    assert applied["storage_path"] == staged["storage_path"]
-    assert applied["imohash_value"] == "fp-url"
+    assert applied["staged"]["storage_path"] == staged["storage_path"]
+    assert applied["staged"]["imohash_value"] == "fp-url"
     assert applied["source_url"] == "https://www.example.com/watch?v=abc"

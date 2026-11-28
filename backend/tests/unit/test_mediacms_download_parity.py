@@ -35,7 +35,7 @@ def _provider_serving(monkeypatch, response):
     monkeypatch.setattr(
         provider,
         "_login_and_get_info",
-        lambda url, username=None, password=None, user_id=None: (
+        lambda url, credentials=None, user_id=None: (
             "tok",
             "https://m.example.com",
             {"title": "clip", "original_media_url": "/media/clip.mp4"},

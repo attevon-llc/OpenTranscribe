@@ -21,6 +21,8 @@ import requests
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
+from app.schemas.protected_media import AuthField
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services import media_download_service as mds
 from app.services import protected_media_providers as pmp
 from app.services.media_download_service import MediaDownloadService
@@ -199,15 +201,17 @@ def test_public_config_field_descriptors_are_fresh_per_call(monkeypatch):
     provider, _ = _provider(monkeypatch)
 
     first = provider.get_public_auth_config(user_id=1)
-    first["fields"][0]["label"] = "tampered"
-    first["fields"].append({"name": "extra"})
+    assert first is not None
+    first.fields[0].label = "tampered"
+    first.fields.append(AuthField(name="extra", label="Extra", type="text"))
     second = provider.get_public_auth_config(user_id=1)
 
-    assert second["fields"] == [
-        {"name": "media_username", "label": "Media username", "type": "text"},
-        {"name": "media_password", "label": "Media password", "type": "password"},
+    assert second is not None
+    assert second.fields == [
+        AuthField(name="media_username", label="Media username", type="text"),
+        AuthField(name="media_password", label="Media password", type="password"),
     ]
-    assert second["auth_type"] == "user_password"
+    assert second.auth_type == "user_password"
 
 
 # ---------------------------------------------------------------- G-6 / G-7 registry
@@ -251,8 +255,11 @@ def test_two_plugin_modules_load_in_iter_modules_order(monkeypatch, tmp_path):
 def test_a_signature_failure_is_skipped_inside_the_guarded_block(monkeypatch, caplog):
     import inspect
 
-    good = SimpleNamespace(get_public_auth_config=lambda: {"hosts": ["a"]})
-    bad = SimpleNamespace(get_public_auth_config=lambda: {"hosts": ["bad"]})
+    good_form = ProtectedMediaAuthConfig(
+        hosts=["a"], hosts_with_stored_credentials=[], auth_type="x", fields=[]
+    )
+    good = SimpleNamespace(get_public_auth_config=lambda: good_form)
+    bad = SimpleNamespace(get_public_auth_config=lambda: None)
     real_signature = inspect.signature
 
     def _fail_for_bad(fn, *a, **k):
@@ -266,7 +273,7 @@ def test_a_signature_failure_is_skipped_inside_the_guarded_block(monkeypatch, ca
     with caplog.at_level(logging.WARNING, logger=pmp.logger.name):
         configs = pmp.get_protected_media_auth_config()
 
-    assert configs == [{"hosts": ["a"]}]
+    assert configs == [good_form]
     assert any(
         "get_public_auth_config" in r.getMessage() and "SimpleNamespace" in r.getMessage()
         for r in caplog.records

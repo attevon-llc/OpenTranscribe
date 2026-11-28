@@ -3,7 +3,7 @@
 Characterization tests pinned before the rewrite of the protected-media code:
 
 * ``POST /api/files/process-url`` hands the request's site credentials to the synchronous
-  metadata lookup by keyword, and to the worker only as an opaque reference; a playlist
+  metadata lookup as one value, and to the worker only as an opaque reference; a playlist
   never carries them; a private address is refused before any provider is asked.
 * ``GET /api/system/config/protected-media-auth`` error mapping.
 * The MediaCMS plugin's per-user source rows and the caller-scoped public config, read from
@@ -34,9 +34,12 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.user import User
 from app.models.user_media_source import UserMediaSource
+from app.schemas.protected_media import AuthField
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services import media_download_service as mds
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaCredentials
 from app.utils.encryption import encrypt_api_key
 from tests.helpers import media_file_count
 from tests.helpers import set_youtube_policy
@@ -100,7 +103,7 @@ def _post(client, headers, body: dict):
     return client.post("/api/files/process-url", headers=headers, json=body)
 
 
-def test_credentials_reach_the_lookup_by_keyword_and_the_worker_only_by_reference(
+def test_credentials_reach_the_lookup_as_one_value_and_the_worker_only_by_reference(
     client, user_token_headers, normal_user, db_session, seams
 ):
     response = _post(
@@ -114,7 +117,10 @@ def test_credentials_reach_the_lookup_by_keyword_and_the_worker_only_by_referenc
     assert seams.extracted == [
         (
             MEDIA_URL,
-            {"media_username": LOGIN, "media_password": SECRET, "user_id": normal_user.id},
+            {
+                "credentials": MediaCredentials(username=LOGIN, password=SECRET),
+                "user_id": normal_user.id,
+            },
         )
     ]
     assert len(seams.tasks) == 1
@@ -141,9 +147,7 @@ def test_an_import_without_credentials_passes_no_reference(
     response = _post(client, user_token_headers, {"url": MEDIA_URL})
 
     assert response.status_code == status.HTTP_200_OK, response.text
-    assert seams.extracted == [
-        (MEDIA_URL, {"media_username": None, "media_password": None, "user_id": normal_user.id})
-    ]
+    assert seams.extracted == [(MEDIA_URL, {"credentials": None, "user_id": normal_user.id})]
     assert seams.tasks[0]["media_credentials_ref"] is None
     assert seams.redis.store == {}
 
@@ -215,6 +219,12 @@ def test_the_request_schema_lists_the_credential_fields_after_the_url():
 # ---------------------------------------------------------------- GET protected-media-auth
 
 _CONFIG_URL = "/api/system/config/protected-media-auth"
+_FORM = ProtectedMediaAuthConfig(
+    hosts=["h.example.com"],
+    hosts_with_stored_credentials=[],
+    auth_type="user_password",
+    fields=[AuthField(name="media_username", label="Media username", type="text")],
+)
 
 
 def test_the_config_route_resolves_for_the_caller(
@@ -224,15 +234,13 @@ def test_the_config_route_resolves_for_the_caller(
 
     def _config(user_id=None):
         seen.append(user_id)
-        return [{"hosts": ["h.example.com"], "auth_type": "user_password", "fields": []}]
+        return [_FORM]
 
     monkeypatch.setattr(system_endpoints, "get_protected_media_auth_config", _config)
     response = client.get(_CONFIG_URL, headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == [
-        {"hosts": ["h.example.com"], "auth_type": "user_password", "fields": []}
-    ]
+    assert response.json() == [_FORM.model_dump()]
     assert seen == [normal_user.id]
 
 
@@ -392,6 +400,7 @@ def test_public_config_follows_the_callers_tenant(plugin_db, monkeypatch):
     peer = provider.get_public_auth_config(user_id=personal_peer.id)
     other_tenant = provider.get_public_auth_config(user_id=member.id)
 
-    assert peer["hosts"] == [shared]
-    assert peer["hosts_with_stored_credentials"] == [shared]
-    assert other_tenant == {}
+    assert peer is not None
+    assert peer.hosts == [shared]
+    assert peer.hosts_with_stored_credentials == [shared]
+    assert other_tenant is None

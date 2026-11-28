@@ -15,6 +15,8 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import InvalidInputError
+from app.schemas.protected_media import AuthField
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services import protected_media_providers
 from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
@@ -276,8 +278,8 @@ def test_per_user_sources_read_failure_is_an_empty_list(monkeypatch):
 # ---------------------------------------------------------------- public auth config
 
 _FIELDS = [
-    {"name": "media_username", "label": "Media username", "type": "text"},
-    {"name": "media_password", "label": "Media password", "type": "password"},
+    AuthField(name="media_username", label="Media username", type="text"),
+    AuthField(name="media_password", label="Media password", type="password"),
 ]
 
 
@@ -293,24 +295,24 @@ def test_public_auth_config_shape_and_no_secret(monkeypatch):
         ],
     )
     config = provider.get_public_auth_config(user_id=1)
-    assert config == {
-        "hosts": ["e.example.com", "m.example.com", "n.example.com"],
-        "hosts_with_stored_credentials": [" m.example.com "],
-        "auth_type": "user_password",
-        "fields": _FIELDS,
-    }
+    assert config == ProtectedMediaAuthConfig(
+        hosts=["e.example.com", "m.example.com", "n.example.com"],
+        hosts_with_stored_credentials=[" m.example.com "],
+        auth_type="user_password",
+        fields=_FIELDS,
+    )
     assert "secret" not in repr(config)
 
 
 def test_public_auth_config_with_env_hosts_only(monkeypatch):
     monkeypatch.setenv("MEDIACMS_ALLOWED_HOSTS", "b.example.com,a.example.com")
     provider = _provider_with(monkeypatch, [])
-    assert provider.get_public_auth_config(user_id=None) == {
-        "hosts": ["a.example.com", "b.example.com"],
-        "hosts_with_stored_credentials": [],
-        "auth_type": "user_password",
-        "fields": _FIELDS,
-    }
+    assert provider.get_public_auth_config(user_id=None) == ProtectedMediaAuthConfig(
+        hosts=["a.example.com", "b.example.com"],
+        hosts_with_stored_credentials=[],
+        auth_type="user_password",
+        fields=_FIELDS,
+    )
 
 
 # ---------------------------------------------------------------- media-info mapping
@@ -378,10 +380,10 @@ def test_the_real_plugin_package_registers_the_mediacms_provider():
     ("method", "params"),
     [
         ("can_handle", ["url", "user_id"]),
-        ("extract_info", ["url", "username", "password", "user_id"]),
+        ("extract_info", ["url", "credentials", "user_id"]),
         (
             "download",
-            ["url", "output_path", "progress_callback", "username", "password", "user_id"],
+            ["url", "output_path", "progress_callback", "credentials", "user_id"],
         ),
         ("get_public_auth_config", ["user_id"]),
     ],

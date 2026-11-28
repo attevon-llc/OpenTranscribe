@@ -1,15 +1,10 @@
-"""Behavioral tests for issue #588: viewer-permission users mutating shared files.
+"""Who may mutate a shared file: viewers are refused, editors and owners get through.
 
-``get_file_by_uuid_with_permission`` (``app/services/uuid_helpers.py``) previously admitted
-*any* non-None permission returned by ``PermissionService.get_file_permission`` — including
-``viewer`` — onto endpoints that mutate the file (reprocess, summarize, retry, topic
-extraction). A read-only collaborator on a shared file could therefore trigger destructive
-work (re-transcription, LLM spend, task cancellation) despite having no write grant.
-
-The fix adds a keyword-only ``min_permission`` param (default ``"viewer"``, preserving
-existing behavior for read-only call sites) and updates the identified mutating call sites
-to require ``"editor"``. These tests prove the bug was real (red against the unfixed
-call sites) and that the fix closes it (green) without blocking editors/owners.
+``get_file_by_uuid_with_permission`` (``app/services/uuid_helpers.py``) takes a keyword-only
+``min_permission`` (default ``"viewer"``). Every endpoint that changes a file, spends LLM
+budget or cancels work passes ``"editor"``, so a read-only collaborator on a shared file
+cannot trigger destructive work. The route table below drives one refusal test and one
+admission test; the AST guard further down keeps the set of gated endpoints honest.
 """
 
 from __future__ import annotations
@@ -17,6 +12,8 @@ from __future__ import annotations
 import ast
 import pathlib
 from collections import Counter
+from dataclasses import dataclass
+from typing import Any
 
 import pytest
 from fixtures.media_rows import add_media_file
@@ -31,162 +28,202 @@ from app.services.video_processing_service import VideoProcessingService
 
 API_ENDPOINTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
 
+# An editor's request must get past the permission gate and must not crash. The exact status
+# depends on storage, ffmpeg or retry-ceiling state the test environment does not control.
+ADMITTED = "admitted"
 
-def _make_file(
-    db_session,
-    owner,
-    *,
-    with_segment: bool = False,
-    status: FileStatus = FileStatus.COMPLETED,
-    active_task_id: str | None = None,
-) -> MediaFile:
-    media_file: MediaFile = add_media_file(
-        db_session, owner.id, prefix="mutation_perm", status=status, active_task_id=active_task_id
+
+@dataclass(frozen=True)
+class Route:
+    """One mutating endpoint: how to call it, what it needs, and what an editor gets back."""
+
+    name: str
+    method: str
+    path: str
+    editor_status: int | str | None
+    body: dict[str, Any] | None = None
+    with_segment: bool = False
+    status: FileStatus = FileStatus.COMPLETED
+    active_task_id: str | None = None
+    editor_detail: str | None = None
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# ``editor_status=None`` means the editor case is not asserted for that route.
+ROUTES = [
+    Route("reprocess", "POST", "/api/files/{file}/reprocess", ADMITTED, body={}),
+    Route("my-files-retry", "POST", "/api/my-files/{file}/retry", None),
+    Route("retry-summary", "POST", "/api/files/{file}/retry-summary", None, with_segment=True),
+    Route("summarize", "POST", "/api/files/{file}/summarize", None, body={}, with_segment=True),
+    Route(
+        "identify-speakers",
+        "POST",
+        "/api/files/{file}/identify-speakers",
+        400,
+        with_segment=True,
+        editor_detail="No speakers",
+    ),
+    Route("auto-label", "POST", "/api/files/{file}/auto-label", None, with_segment=True),
+    Route("update", "PUT", "/api/files/{file}", 200, body={"title": "renamed-by-editor"}),
+    Route(
+        "edit-segment",
+        "PUT",
+        "/api/files/{file}/transcript/segments/{segment}",
+        200,
+        body={"text": "edited by editor"},
+        with_segment=True,
+    ),
+    Route(
+        "cancel",
+        "POST",
+        "/api/files/{file}/cancel",
+        200,
+        status=FileStatus.PROCESSING,
+        active_task_id="11111111-1111-1111-1111-111111111111",
+    ),
+    Route("retry", "POST", "/api/files/{file}/retry", 200, status=FileStatus.ERROR),
+    Route("recover", "POST", "/api/files/{file}/recover", ADMITTED, status=FileStatus.ERROR),
+    Route("clear-cache", "DELETE", "/api/files/{file}/cache", 204),
+    Route("refresh-analytics", "POST", "/api/files/{file}/analytics/refresh", ADMITTED),
+    Route("generate-waveform", "POST", "/api/files/{file}/waveform/generate", ADMITTED),
+]
+EDITOR_ROUTES = [r for r in ROUTES if r.editor_status is not None]
+OWNER_ROUTES = [r for r in ROUTES if r.name in {"reprocess", "update"}]
+
+
+@pytest.fixture(autouse=True)
+def deleted_keys(monkeypatch) -> list[list[str]]:
+    """Cut the two external seams a permitted request would otherwise reach.
+
+    ``cancel_active_task`` calls ``celery_app.control.revoke()``, a broker round trip that
+    SKIP_CELERY does not stub. ``clear_video_cache`` talks to MinIO through ``delete_objects``,
+    which CI has no server for; the recorded key batches are returned for the cache test.
+    """
+    from app.core.celery import celery_app
+
+    deleted: list[list[str]] = []
+
+    def fake_delete_objects(self, bucket, names):
+        deleted.append(list(names))
+        return RemovalResult(len(names))
+
+    monkeypatch.setattr(celery_app.control, "revoke", lambda *a, **k: None)
+    monkeypatch.setattr(VideoProcessingService, "_ensure_cache_bucket_exists", lambda self: None)
+    monkeypatch.setattr(MinIOService, "list_objects", lambda self, b, prefix, recursive=True: [])
+    monkeypatch.setattr(MinIOService, "delete_objects", fake_delete_objects)
+    return deleted
+
+
+def _seed(db, owner, route: Route) -> tuple[MediaFile, TranscriptSegment | None]:
+    media_file = add_media_file(
+        db,
+        owner.id,
+        prefix="mutation_perm",
+        status=route.status,
+        active_task_id=route.active_task_id,
     )
-
-    if with_segment:
+    segment = None
+    if route.with_segment:
         segment = TranscriptSegment(
-            media_file_id=media_file.id,
-            start_time=0.0,
-            end_time=1.0,
-            text="hello world",
+            media_file_id=media_file.id, start_time=0.0, end_time=1.0, text="hello world"
         )
-        db_session.add(segment)
-        db_session.commit()
-        db_session.refresh(media_file)
+        db.add(segment)
+        db.commit()
+        db.refresh(media_file)
+    return media_file, segment
 
-    return media_file
+
+def _call(actor, route: Route, media_file, segment):
+    url = route.path.format(file=media_file.uuid, segment=segment.uuid if segment else "")
+    kwargs = {} if route.body is None else {"json": route.body}
+    return actor.request(route.method, url, **kwargs)
 
 
-def test_viewer_cannot_reprocess_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
+def _outcome_matches(response, route: Route) -> bool:
+    if route.editor_status == ADMITTED:
+        matches = response.status_code not in (401, 403) and response.status_code < 500
+    else:
+        matches = response.status_code == route.editor_status
+    if matches and route.editor_detail:
+        matches = route.editor_detail in response.json()["detail"]
+    return matches
 
-    response = client.post(
-        f"/api/files/{media_file.uuid}/reprocess",
-        headers=other_user_auth_headers,
-        json={},
+
+@pytest.mark.parametrize("route", ROUTES, ids=str)
+def test_viewer_is_refused(route, as_owner, as_guest):
+    media_file, segment = _seed(as_owner.db, as_owner.user, route)
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission="viewer")
+
+    response = _call(as_guest, route, media_file, segment)
+
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.parametrize("route", EDITOR_ROUTES, ids=str)
+def test_editor_is_admitted(route, as_owner, as_guest):
+    media_file, segment = _seed(as_owner.db, as_owner.user, route)
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission="editor")
+
+    response = _call(as_guest, route, media_file, segment)
+
+    assert _outcome_matches(response, route), (
+        route.editor_status,
+        response.status_code,
+        response.text,
     )
+
+
+@pytest.mark.parametrize("route", OWNER_ROUTES, ids=str)
+def test_owner_is_admitted(route, as_owner):
+    media_file, segment = _seed(as_owner.db, as_owner.user, route)
+
+    response = _call(as_owner, route, media_file, segment)
+
+    assert _outcome_matches(response, route), (
+        route.editor_status,
+        response.status_code,
+        response.text,
+    )
+
+
+def test_editor_rename_is_stored(as_owner, as_guest):
+    route = next(r for r in ROUTES if r.name == "update")
+    media_file, _ = _seed(as_owner.db, as_owner.user, route)
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission="editor")
+
+    response = _call(as_guest, route, media_file, None)
+
+    assert response.json()["title"] == "renamed-by-editor"
+
+
+def test_editor_cache_clear_deletes_this_files_derived_keys(as_owner, as_guest, deleted_keys):
+    route = next(r for r in ROUTES if r.name == "clear-cache")
+    media_file, _ = _seed(as_owner.db, as_owner.user, route)
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission="editor")
+
+    _call(as_guest, route, media_file, None)
+
+    # One batch, holding this file's derived keys (plus legacy audio keys naming no file id).
+    assert len(deleted_keys) == 1
+    assert any(k.startswith(f"derived/{media_file.id}_") for k in deleted_keys[0])
+
+
+@pytest.mark.parametrize("permission", ["viewer", "editor"])
+def test_shared_file_survives_a_delete_attempt(permission, as_owner, as_guest):
+    """Delete is not an editor right (issue #1103): only the owner, an org admin of the file's
+    organization, or a platform admin may delete. Full matrix in ``test_delete_permissions.py``."""
+    media_file = add_media_file(as_owner.db, as_owner.user.id, prefix="mutation_perm")
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission=permission)
+
+    response = as_guest.delete(f"/api/files/{media_file.uuid}")
 
     assert response.status_code == 403
-
-
-def test_viewer_cannot_summarize_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/summarize",
-        headers=other_user_auth_headers,
-        json={},
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_can_reprocess_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/reprocess",
-        headers=other_user_auth_headers,
-        json={},
-    )
-
-    # May still fail on missing storage/other preconditions in the test env —
-    # what matters here is that permission itself is NOT what blocks it.
-    assert response.status_code != 403
-
-
-def test_owner_still_reprocesses(client, user_token_headers, normal_user, db_session):
-    media_file = _make_file(db_session, normal_user)
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/reprocess",
-        headers=user_token_headers,
-        json={},
-    )
-
-    assert response.status_code != 403
-
-
-def test_viewer_cannot_retry_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/my-files/{media_file.uuid}/retry",
-        headers=other_user_auth_headers,
-    )
-
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_retry_summary_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/retry-summary",
-        headers=other_user_auth_headers,
-    )
-
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_identify_speakers_on_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/identify-speakers",
-        headers=other_user_auth_headers,
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_identify_speakers_is_not_refused_on_permission(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/identify-speakers",
-        headers=other_user_auth_headers,
-    )
-
-    # The file has no speakers, so an editor gets past the permission check to the 400.
-    assert response.status_code == 400, response.text
-    assert "No speakers" in response.json()["detail"]
-
-
-def test_viewer_cannot_auto_label_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/auto-label",
-        headers=other_user_auth_headers,
-    )
-
-    assert response.status_code == 403
+    # ``client`` shares ``db_session`` (savepoint-isolated), so a re-fetch sees what the
+    # request did: a 403 that still removed the row would be worse than no check.
+    as_owner.db.expire_all()
+    assert as_owner.db.get(MediaFile, media_file.id) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -386,325 +423,10 @@ def test_min_permission_editor_sites_match_the_codebase():
 
 
 # ---------------------------------------------------------------------------
-# New call sites fixed by this change: crud.py (update/delete/segment-edit),
-# management.py (cancel/retry/recover/bulk-action), __init__.py
-# (cache-clear/analytics-refresh), waveform.py (waveform generation).
-# ---------------------------------------------------------------------------
-
-
-def test_viewer_cannot_update_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.put(
-        f"/api/files/{media_file.uuid}",
-        headers=other_user_auth_headers,
-        json={"title": "hijacked"},
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_can_update_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.put(
-        f"/api/files/{media_file.uuid}",
-        headers=other_user_auth_headers,
-        json={"title": "renamed-by-editor"},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["title"] == "renamed-by-editor"
-
-
-def test_owner_still_updates_own_file(client, user_token_headers, normal_user, db_session):
-    media_file = _make_file(db_session, normal_user)
-
-    response = client.put(
-        f"/api/files/{media_file.uuid}",
-        headers=user_token_headers,
-        json={"title": "owner-renamed"},
-    )
-
-    assert response.status_code == 200
-
-
-def test_viewer_cannot_delete_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.delete(f"/api/files/{media_file.uuid}", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-    # The file must still exist — a 403 that nonetheless deleted the row would be
-    # worse than useless. ``client`` shares ``db_session`` (savepoint-isolated) via
-    # the ``get_db`` override, so a plain re-fetch on the same session sees exactly
-    # what the request committed.
-    db_session.expire_all()
-    assert db_session.get(MediaFile, media_file.id) is not None
-
-
-def test_editor_cannot_delete_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    """Delete is not an editor right (issue #1103): only the owner, an org admin of
-    the file's organization, or a platform admin may delete. Full matrix in
-    ``test_delete_permissions.py``."""
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.delete(f"/api/files/{media_file.uuid}", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-    db_session.expire_all()
-    assert db_session.get(MediaFile, media_file.id) is not None
-
-
-def test_viewer_cannot_edit_transcript_segment(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-    segment = (
-        db_session.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == media_file.id)
-        .first()
-    )
-
-    response = client.put(
-        f"/api/files/{media_file.uuid}/transcript/segments/{segment.uuid}",
-        headers=other_user_auth_headers,
-        json={"text": "hijacked text"},
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_can_edit_transcript_segment(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, with_segment=True)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-    segment = (
-        db_session.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == media_file.id)
-        .first()
-    )
-
-    response = client.put(
-        f"/api/files/{media_file.uuid}/transcript/segments/{segment.uuid}",
-        headers=other_user_auth_headers,
-        json={"text": "edited by editor"},
-    )
-
-    assert response.status_code == 200
-
-
-def test_viewer_cannot_cancel_processing_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, status=FileStatus.PROCESSING)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(f"/api/files/{media_file.uuid}/cancel", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-
-
-def test_editor_can_cancel_processing_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session, monkeypatch
-):
-    media_file = _make_file(
-        db_session,
-        normal_user,
-        status=FileStatus.PROCESSING,
-        active_task_id="11111111-1111-1111-1111-111111111111",
-    )
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    # cancel_active_task calls celery_app.control.revoke(), a real broker round trip
-    # that SKIP_CELERY does not stub (only .delay()/.apply_async() are patched). Stub
-    # just that call so this test exercises the permission gate under test, not the
-    # test environment's broker reachability.
-    from app.core.celery import celery_app
-
-    monkeypatch.setattr(celery_app.control, "revoke", lambda *a, **k: None)
-
-    response = client.post(f"/api/files/{media_file.uuid}/cancel", headers=other_user_auth_headers)
-
-    assert response.status_code == 200
-
-
-def test_viewer_cannot_retry_shared_file_via_files_route(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    """The management-router ``POST /files/{uuid}/retry`` — distinct from the
-    already-fixed ``POST /my-files/{uuid}/retry``."""
-    media_file = _make_file(db_session, normal_user, status=FileStatus.ERROR)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-
-
-def test_editor_can_retry_shared_file_via_files_route(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, status=FileStatus.ERROR)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=other_user_auth_headers)
-
-    assert response.status_code == 200
-
-
-def test_viewer_cannot_recover_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, status=FileStatus.ERROR)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(f"/api/files/{media_file.uuid}/recover", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-
-
-def test_editor_can_recover_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user, status=FileStatus.ERROR)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(f"/api/files/{media_file.uuid}/recover", headers=other_user_auth_headers)
-
-    # recover_stuck_file's exact outcome depends on retry-ceiling state; the
-    # claim under test is only that permission does not block it.
-    assert response.status_code != 403
-    assert response.status_code < 500
-
-
-def test_viewer_cannot_clear_video_cache(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.delete(f"/api/files/{media_file.uuid}/cache", headers=other_user_auth_headers)
-
-    assert response.status_code == 403
-
-
-@pytest.fixture
-def _stub_object_storage(monkeypatch):
-    """Neutralize MinIO I/O (unreachable in CI, which runs no MinIO container).
-
-    This test only exercises the permission gate in front of ``clear_video_cache``,
-    not cache-key correctness, so a real bucket-existence check and delete round trip
-    are not part of the claim under test. The seam is ``MinIOService.delete_objects``
-    (what ``clear_derived_cache`` calls); it records its keys so the test can still
-    show the delete ran. Stubbing the older ``delete_object`` left ``delete_objects``
-    talking to a real server, which only a developer's local MinIO answered.
-    """
-    deleted: list[list[str]] = []
-
-    def fake_delete_objects(self, bucket, names):
-        deleted.append(list(names))
-        return RemovalResult(len(names))
-
-    monkeypatch.setattr(VideoProcessingService, "_ensure_cache_bucket_exists", lambda self: None)
-    monkeypatch.setattr(MinIOService, "list_objects", lambda self, b, prefix, recursive=True: [])
-    monkeypatch.setattr(MinIOService, "delete_objects", fake_delete_objects)
-    return deleted
-
-
-def test_editor_can_clear_video_cache(
-    client, other_user_auth_headers, other_user, normal_user, db_session, _stub_object_storage
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.delete(f"/api/files/{media_file.uuid}/cache", headers=other_user_auth_headers)
-
-    assert response.status_code == 204
-    # The editor's request reached the delete, for this file's own derived keys. (The list
-    # also carries the three legacy audio keys that name no file id, so not every key does.)
-    assert len(_stub_object_storage) == 1
-    assert any(k.startswith(f"derived/{media_file.id}_") for k in _stub_object_storage[0])
-
-
-def test_viewer_cannot_refresh_analytics(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/analytics/refresh", headers=other_user_auth_headers
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_can_refresh_analytics(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/analytics/refresh", headers=other_user_auth_headers
-    )
-
-    # AnalyticsService.refresh_analytics may still fail on a file with no
-    # transcript segments in the test environment; permission is not the gate.
-    assert response.status_code != 403
-    assert response.status_code < 500
-
-
-def test_viewer_cannot_generate_waveform(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="viewer")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/waveform/generate", headers=other_user_auth_headers
-    )
-
-    assert response.status_code == 403
-
-
-def test_editor_can_generate_waveform(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    share_file(db_session, normal_user, other_user, media_file, permission="editor")
-
-    response = client.post(
-        f"/api/files/{media_file.uuid}/waveform/generate", headers=other_user_auth_headers
-    )
-
-    # Real waveform extraction depends on ffmpeg/storage in the test environment;
-    # permission is not the gate under test.
-    assert response.status_code != 403
-    assert response.status_code < 500
-
-
-# ---------------------------------------------------------------------------
-# Bulk action funnel: POST /files/management/bulk-action routes every one of
-# nine actions through a single get_media_file_by_uuid(min_permission="editor")
-# call in _process_single_file_action. A viewer must get a per-file soft
-# failure (not a top-level 403 — see files/management.py's docstring) for
-# every action, and — specifically for "delete" — the file must survive.
+# Bulk action funnel: ``POST /files/management/bulk-action`` sends every action through one
+# ``min_permission="editor"`` call in ``_process_single_file_action``. A viewer gets a per-file
+# soft failure (not a top-level 403, see files/management.py) for each action, and a file
+# targeted by "delete" survives.
 # ---------------------------------------------------------------------------
 
 BULK_ACTIONS = [
@@ -721,38 +443,25 @@ BULK_ACTIONS = [
 ]
 
 
-def test_viewer_cannot_bulk_act_on_shared_file(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    assert len(BULK_ACTIONS) == 10  # sanity: the loop below must actually run all nine+ actions
+def test_the_bulk_action_table_lists_every_action():
+    assert len(BULK_ACTIONS) == len(set(BULK_ACTIONS)) == 10
 
-    checked_actions = []
-    for action in BULK_ACTIONS:
-        media_file = _make_file(db_session, normal_user, with_segment=True)
-        share_file(db_session, normal_user, other_user, media_file, permission="viewer")
 
-        body = {"file_uuids": [str(media_file.uuid)], "action": action}
-        if action in ("add_tag", "remove_tag"):
-            body["tag_name"] = "some-tag"
+@pytest.mark.parametrize("action", BULK_ACTIONS)
+def test_viewer_cannot_bulk_act_on_shared_file(action, as_owner, as_guest):
+    route = Route("bulk", "POST", "", None, with_segment=True)
+    media_file, _ = _seed(as_owner.db, as_owner.user, route)
+    share_file(as_owner.db, as_owner.user, as_guest.user, media_file, permission="viewer")
+    body: dict[str, Any] = {"file_uuids": [str(media_file.uuid)], "action": action}
+    if action.endswith("_tag"):
+        body["tag_name"] = "some-tag"
 
-        response = client.post(
-            "/api/files/management/bulk-action",
-            headers=other_user_auth_headers,
-            json=body,
-        )
+    response = as_guest.post("/api/files/management/bulk-action", json=body)
 
-        assert response.status_code == 200, f"action={action}"
-        result = response.json()[0]
-        assert result["success"] is False, f"action={action}"
-        # Delete has its own permission rule and a per-file FORBIDDEN code (#1103).
-        expected_error = "FORBIDDEN" if action == "delete" else "HTTP_ERROR"
-        assert result["error"] == expected_error, f"action={action}"
-
-        if action == "delete":
-            db_session.expire_all()
-            assert db_session.get(MediaFile, media_file.id) is not None
-
-        checked_actions.append(action)
-
-    # Every action in the table was actually exercised, not skipped by an empty loop.
-    assert checked_actions == BULK_ACTIONS
+    assert response.status_code == 200, response.text
+    result = response.json()[0]
+    assert result["success"] is False
+    # Delete has its own permission rule and a per-file FORBIDDEN code (#1103).
+    assert result["error"] == ("FORBIDDEN" if action == "delete" else "HTTP_ERROR")
+    as_owner.db.expire_all()
+    assert as_owner.db.get(MediaFile, media_file.id) is not None

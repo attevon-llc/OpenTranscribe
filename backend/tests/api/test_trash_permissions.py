@@ -16,12 +16,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from fixtures.api_actor import ApiActor
 from fixtures.media_rows import add_collection_share
 from fixtures.media_rows import add_media_file
 from fixtures.media_rows import add_organization
 
 from app.models.media import MediaFile
-from app.models.organization import Organization
 from app.services import trash_service
 
 TRASH = "/api/files/trash"
@@ -37,20 +37,11 @@ def _no_external_destroy(monkeypatch):
     )
 
 
-def _org(db) -> Organization:
-    org: Organization = add_organization(db, "trash-perm")
-    return org
-
-
 def _file(db, owner, organization_id=None) -> MediaFile:
     row: MediaFile = add_media_file(
         db, owner.id, prefix="trash_perm", organization_id=organization_id
     )
     return row
-
-
-def _share(db, media_file, owner, grantee, permission="editor") -> None:
-    add_collection_share(db, owner, media_file, grantee, permission=permission)
 
 
 def _trashed(db, owner, organization_id=None) -> MediaFile:
@@ -59,8 +50,14 @@ def _trashed(db, owner, organization_id=None) -> MediaFile:
     return media_file
 
 
-def _listed(client, headers) -> set[str]:
-    response = client.get(TRASH, headers=headers)
+def _share(owner_actor, media_file, grantee_actor) -> None:
+    add_collection_share(
+        owner_actor.db, owner_actor.user, media_file, grantee_actor.user, permission="editor"
+    )
+
+
+def _listed(actor) -> set[str]:
+    response = actor.get(TRASH)
     assert response.status_code == 200, response.text
     return {item["uuid"] for item in response.json()["items"]}
 
@@ -71,45 +68,50 @@ def _is_trashed(db, media_file) -> bool:
     return row is not None and row.deleted_at is not None
 
 
+def _restore_and_purge(actor, media_file) -> tuple[int, int]:
+    restore = actor.post(f"/api/files/{media_file.uuid}/restore")
+    purge = actor.delete(f"/api/files/{media_file.uuid}/purge")
+    return restore.status_code, purge.status_code
+
+
+def _bulk(actor, action: str, *uuids):
+    return actor.post(
+        "/api/files/management/bulk-action",
+        json={"action": action, "file_uuids": [str(u) for u in uuids]},
+    )
+
+
 # --------------------------------------------------------------------------- personal scope
 
 
-def test_personal_owner_may_do_everything(client, user_token_headers, normal_user, db_session):
-    media_file = _file(db_session, normal_user)
-    uuid_ = media_file.uuid
+def test_personal_owner_may_do_everything(as_owner):
+    media_file = _file(as_owner.db, as_owner.user)
+    path = f"/api/files/{media_file.uuid}"
 
-    assert client.delete(f"/api/files/{uuid_}", headers=user_token_headers).status_code == 204
-    assert str(uuid_) in _listed(client, user_token_headers)
-    assert client.post(f"/api/files/{uuid_}/restore", headers=user_token_headers).status_code == 200
-    client.delete(f"/api/files/{uuid_}", headers=user_token_headers)
-    assert client.delete(f"/api/files/{uuid_}/purge", headers=user_token_headers).status_code == 202
-
-
-def test_an_editor_share_reaches_nothing_in_the_trash(
-    client, other_user_auth_headers, other_user, normal_user, db_session
-):
-    live = _file(db_session, normal_user)
-    _share(db_session, live, normal_user, other_user)
-    trashed = _trashed(db_session, normal_user)
-    _share(db_session, trashed, normal_user, other_user)
-
-    assert (
-        client.delete(f"/api/files/{live.uuid}", headers=other_user_auth_headers).status_code == 403
-    )
-    assert str(trashed.uuid) not in _listed(client, other_user_auth_headers)
-    restore = client.post(f"/api/files/{trashed.uuid}/restore", headers=other_user_auth_headers)
-    purge = client.delete(f"/api/files/{trashed.uuid}/purge", headers=other_user_auth_headers)
-    assert (restore.status_code, purge.status_code) == (404, 404)
-    assert _is_trashed(db_session, trashed)
+    assert as_owner.delete(path).status_code == 204
+    assert str(media_file.uuid) in _listed(as_owner)
+    assert as_owner.post(f"{path}/restore").status_code == 200
+    as_owner.delete(path)
+    assert as_owner.delete(f"{path}/purge").status_code == 202
 
 
-def test_a_stranger_cannot_purge_a_live_file_by_guessing(
-    client, other_user_auth_headers, normal_user, db_session
-):
+def test_an_editor_share_reaches_nothing_in_the_trash(as_owner, as_guest):
+    live = _file(as_owner.db, as_owner.user)
+    _share(as_owner, live, as_guest)
+    trashed = _trashed(as_owner.db, as_owner.user)
+    _share(as_owner, trashed, as_guest)
+
+    assert as_guest.delete(f"/api/files/{live.uuid}").status_code == 403
+    assert str(trashed.uuid) not in _listed(as_guest)
+    assert _restore_and_purge(as_guest, trashed) == (404, 404)
+    assert _is_trashed(as_owner.db, trashed)
+
+
+def test_a_stranger_cannot_purge_a_live_file_by_guessing(as_owner, as_guest):
     """A live file the caller may not delete answers 404, not FILE_NOT_IN_TRASH."""
-    media_file = _file(db_session, normal_user)
+    media_file = _file(as_owner.db, as_owner.user)
 
-    response = client.delete(f"/api/files/{media_file.uuid}/purge", headers=other_user_auth_headers)
+    response = as_guest.delete(f"/api/files/{media_file.uuid}/purge")
 
     assert response.status_code == 404
 
@@ -118,124 +120,84 @@ def test_a_stranger_cannot_purge_a_live_file_by_guessing(
 
 
 def test_an_org_member_trashes_and_restores_their_own_file_but_cannot_purge_it(
-    client, user_token_headers, normal_user, db_session, org_context
+    as_owner, org_context
 ):
-    org = _org(db_session)
-    media_file = _file(db_session, normal_user, org.id)
-    org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
+    org = add_organization(as_owner.db, "trash-perm")
+    media_file = _file(as_owner.db, as_owner.user, org.id)
+    org_context(org_id=org.id, org_role="org:member", only_for=as_owner.user.id)
+    path = f"/api/files/{media_file.uuid}"
 
-    assert (
-        client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers).status_code
-        == 204
-    )
-    assert str(media_file.uuid) in _listed(client, user_token_headers)
-    purge = client.delete(f"/api/files/{media_file.uuid}/purge", headers=user_token_headers)
-    assert purge.status_code == 403
-    assert client.post("/api/files/trash/empty", headers=user_token_headers).status_code == 403
-    assert _is_trashed(db_session, media_file), "a member's empty-trash purged org content"
-    row = next(
-        i
-        for i in client.get(TRASH, headers=user_token_headers).json()["items"]
-        if i["uuid"] == str(media_file.uuid)
-    )
+    assert as_owner.delete(path).status_code == 204
+    assert str(media_file.uuid) in _listed(as_owner)
+    assert as_owner.delete(f"{path}/purge").status_code == 403
+    assert as_owner.post("/api/files/trash/empty").status_code == 403
+    assert _is_trashed(as_owner.db, media_file), "a member's empty-trash purged org content"
+    row = next(i for i in as_owner.get(TRASH).json()["items"] if i["uuid"] == str(media_file.uuid))
     assert (row["can_restore"], row["can_purge"]) == (True, False)
-    restore = client.post(f"/api/files/{media_file.uuid}/restore", headers=user_token_headers)
-    assert restore.status_code == 200
+    assert as_owner.post(f"{path}/restore").status_code == 200
 
 
-def test_an_org_member_does_not_see_another_members_trash(
-    client, other_user_auth_headers, other_user, normal_user, db_session, org_context
-):
-    org = _org(db_session)
-    media_file = _trashed(db_session, normal_user, org.id)
-    org_context(org_id=org.id, org_role="org:member", only_for=other_user.id)
+def test_an_org_member_does_not_see_another_members_trash(as_owner, as_guest, org_context):
+    org = add_organization(as_owner.db, "trash-perm")
+    media_file = _trashed(as_owner.db, as_owner.user, org.id)
+    org_context(org_id=org.id, org_role="org:member", only_for=as_guest.user.id)
 
-    assert str(media_file.uuid) not in _listed(client, other_user_auth_headers)
-    restore = client.post(f"/api/files/{media_file.uuid}/restore", headers=other_user_auth_headers)
-    assert restore.status_code == 404
+    assert str(media_file.uuid) not in _listed(as_guest)
+    assert as_guest.post(f"/api/files/{media_file.uuid}/restore").status_code == 404
 
 
-def test_an_org_admin_manages_the_whole_org_trash(
-    client, other_user_auth_headers, other_user, normal_user, db_session, org_context
-):
-    org = _org(db_session)
-    to_restore = _file(db_session, normal_user, org.id)
-    to_purge = _trashed(db_session, normal_user, org.id)
-    to_empty = _trashed(db_session, normal_user, org.id)
-    org_context(org_id=org.id, org_role="org:admin", only_for=other_user.id)
+def test_an_org_admin_manages_the_whole_org_trash(as_owner, as_guest, org_context):
+    org = add_organization(as_owner.db, "trash-perm")
+    to_restore = _file(as_owner.db, as_owner.user, org.id)
+    to_purge = _trashed(as_owner.db, as_owner.user, org.id)
+    to_empty = _trashed(as_owner.db, as_owner.user, org.id)
+    org_context(org_id=org.id, org_role="org:admin", only_for=as_guest.user.id)
 
-    trash = client.delete(f"/api/files/{to_restore.uuid}", headers=other_user_auth_headers)
-    assert trash.status_code == 204
-    assert {str(to_restore.uuid), str(to_purge.uuid), str(to_empty.uuid)} <= _listed(
-        client, other_user_auth_headers
-    )
-    restore = client.post(f"/api/files/{to_restore.uuid}/restore", headers=other_user_auth_headers)
-    assert restore.status_code == 200
-    purge = client.delete(f"/api/files/{to_purge.uuid}/purge", headers=other_user_auth_headers)
-    assert purge.status_code == 202
-    empty = client.post("/api/files/trash/empty", headers=other_user_auth_headers)
+    assert as_guest.delete(f"/api/files/{to_restore.uuid}").status_code == 204
+    assert {str(to_restore.uuid), str(to_purge.uuid), str(to_empty.uuid)} <= _listed(as_guest)
+    assert as_guest.post(f"/api/files/{to_restore.uuid}/restore").status_code == 200
+    assert as_guest.delete(f"/api/files/{to_purge.uuid}/purge").status_code == 202
+    empty = as_guest.post("/api/files/trash/empty")
     # to_purge is already due but not yet destroyed (no worker here), so it is queued again.
     assert (empty.status_code, empty.json()) == (202, {"queued": 2})
 
 
-def test_an_org_admin_of_another_org_reaches_nothing(
-    client, other_user_auth_headers, other_user, normal_user, db_session, org_context
-):
-    org, other_org = _org(db_session), _org(db_session)
-    live = _file(db_session, normal_user, org.id)
-    trashed = _trashed(db_session, normal_user, org.id)
-    org_context(org_id=other_org.id, org_role="org:admin", only_for=other_user.id)
+def test_an_org_admin_of_another_org_reaches_nothing(as_owner, as_guest, org_context):
+    org = add_organization(as_owner.db, "trash-perm")
+    elsewhere = add_organization(as_owner.db, "trash-perm")
+    live = _file(as_owner.db, as_owner.user, org.id)
+    trashed = _trashed(as_owner.db, as_owner.user, org.id)
+    org_context(org_id=elsewhere.id, org_role="org:admin", only_for=as_guest.user.id)
 
-    assert (
-        client.delete(f"/api/files/{live.uuid}", headers=other_user_auth_headers).status_code == 403
-    )
-    assert str(trashed.uuid) not in _listed(client, other_user_auth_headers)
-    restore = client.post(f"/api/files/{trashed.uuid}/restore", headers=other_user_auth_headers)
-    purge = client.delete(f"/api/files/{trashed.uuid}/purge", headers=other_user_auth_headers)
-    assert (restore.status_code, purge.status_code) == (404, 404)
+    assert as_guest.delete(f"/api/files/{live.uuid}").status_code == 403
+    assert str(trashed.uuid) not in _listed(as_guest)
+    assert _restore_and_purge(as_guest, trashed) == (404, 404)
 
 
-def test_an_org_admin_cannot_reach_a_members_personal_trash(
-    client, other_user_auth_headers, other_user, normal_user, db_session, org_context
-):
-    org = _org(db_session)
-    personal = _trashed(db_session, normal_user, None)
-    org_context(org_id=org.id, org_role="org:admin", only_for=other_user.id)
+def test_an_org_admin_cannot_reach_a_members_personal_trash(as_owner, as_guest, org_context):
+    org = add_organization(as_owner.db, "trash-perm")
+    personal = _trashed(as_owner.db, as_owner.user, None)
+    org_context(org_id=org.id, org_role="org:admin", only_for=as_guest.user.id)
 
-    restore = client.post(f"/api/files/{personal.uuid}/restore", headers=other_user_auth_headers)
-    assert restore.status_code == 404
+    assert as_guest.post(f"/api/files/{personal.uuid}/restore").status_code == 404
 
 
-def test_the_bulk_trash_verbs_report_per_file(
-    client, user_token_headers, normal_user, db_session, org_context
-):
-    org = _org(db_session)
-    own_personal = _trashed(db_session, normal_user, None)
-    own_org = _trashed(db_session, normal_user, org.id)
+def test_the_bulk_trash_verbs_report_per_file(as_owner, org_context):
+    org = add_organization(as_owner.db, "trash-perm")
+    own_personal = _trashed(as_owner.db, as_owner.user, None)
+    own_org = _trashed(as_owner.db, as_owner.user, org.id)
 
-    personal = client.post(
-        "/api/files/management/bulk-action",
-        headers=user_token_headers,
-        json={"action": "purge", "file_uuids": [str(own_personal.uuid)]},
-    )
+    personal = _bulk(as_owner, "purge", own_personal.uuid)
     assert [r["success"] for r in personal.json()] == [True]
 
-    org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
-    bulk = client.post(
-        "/api/files/management/bulk-action",
-        headers=user_token_headers,
-        json={"action": "purge", "file_uuids": [str(own_org.uuid), str(uuid.uuid4())]},
-    )
-    assert bulk.status_code == 200
-    assert [(r["success"], r["error"]) for r in bulk.json()] == [
+    org_context(org_id=org.id, org_role="org:member", only_for=as_owner.user.id)
+    mixed = _bulk(as_owner, "purge", own_org.uuid, uuid.uuid4())
+    assert mixed.status_code == 200
+    assert [(r["success"], r["error"]) for r in mixed.json()] == [
         (False, "FORBIDDEN"),
         (False, "NOT_FOUND"),
     ]
-    restore = client.post(
-        "/api/files/management/bulk-action",
-        headers=user_token_headers,
-        json={"action": "restore", "file_uuids": [str(own_org.uuid)]},
-    )
+    restore = _bulk(as_owner, "restore", own_org.uuid)
     assert [r["success"] for r in restore.json()] == [True]
 
 
@@ -243,23 +205,22 @@ def test_the_bulk_trash_verbs_report_per_file(
 
 
 def test_a_single_tenant_platform_admin_reaches_every_trash(
-    client, admin_token_headers, normal_user, db_session
+    as_owner, client, admin_token_headers, db_session
 ):
-    trashed = _trashed(db_session, normal_user)
+    admin = ApiActor(client, None, admin_token_headers, db_session)
+    trashed = _trashed(db_session, as_owner.user)
 
-    assert str(trashed.uuid) in _listed(client, admin_token_headers)
-    restore = client.post(f"/api/files/{trashed.uuid}/restore", headers=admin_token_headers)
-    assert restore.status_code == 200
-    client.delete(f"/api/files/{trashed.uuid}", headers=admin_token_headers)
-    purge = client.delete(f"/api/files/{trashed.uuid}/purge", headers=admin_token_headers)
-    assert purge.status_code == 202
+    assert str(trashed.uuid) in _listed(admin)
+    assert admin.post(f"/api/files/{trashed.uuid}/restore").status_code == 200
+    admin.delete(f"/api/files/{trashed.uuid}")
+    assert admin.delete(f"/api/files/{trashed.uuid}/purge").status_code == 202
 
 
 def test_a_multi_tenant_admin_without_a_grant_reaches_no_tenant_trash(support_world):
     w = support_world
     trash_service.trash_files(w.db, [w.file], actor=w.owner, request=None, bypass=None)
 
-    assert str(w.file.uuid) not in _listed(w.client, w.admin_headers)
+    assert str(w.file.uuid) not in _listed(ApiActor(w.client, None, w.admin_headers, w.db))
     restore = w.client.post(f"/api/files/{w.file.uuid}/restore", headers=w.admin_headers)
     purge = w.client.delete(f"/api/files/{w.file.uuid}/purge", headers=w.admin_headers)
     assert (restore.status_code, purge.status_code) == (404, 404)
@@ -271,7 +232,7 @@ def test_a_read_grant_lists_the_tenant_trash_but_cannot_restore_or_purge(support
     trash_service.trash_files(w.db, [w.file], actor=w.owner, request=None, bypass=None)
     headers = w.with_grant(w.active_grant(level="read"))
 
-    assert str(w.file.uuid) in _listed(w.client, headers)
+    assert str(w.file.uuid) in _listed(ApiActor(w.client, None, headers, w.db))
     restore = w.client.post(f"/api/files/{w.file.uuid}/restore", headers=headers)
     purge = w.client.delete(f"/api/files/{w.file.uuid}/purge", headers=headers)
     assert (restore.status_code, purge.status_code) == (403, 403)
@@ -284,7 +245,7 @@ def test_a_write_grant_restores_and_purges_inside_its_tenant_only(support_world)
         trash_service.trash_files(w.db, [f], actor=w.owner, request=None, bypass=None)
     headers = w.with_grant(w.active_grant(level="write"))
 
-    listed = _listed(w.client, headers)
+    listed = _listed(ApiActor(w.client, None, headers, w.db))
     assert str(w.file.uuid) in listed
     assert str(w.other_org_file.uuid) not in listed
     other = w.client.post(f"/api/files/{w.other_org_file.uuid}/restore", headers=headers)

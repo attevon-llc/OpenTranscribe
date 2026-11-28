@@ -23,6 +23,10 @@ class ApiActor:
     headers: dict[str, str]
     db: Any
 
+    def __post_init__(self) -> None:
+        # The shared header fixtures carry a ``_test_user_email`` note for tests; it is not a header.
+        self.headers = {k: v for k, v in self.headers.items() if not k.startswith("_")}
+
     def request(self, method: str, url: str, **kwargs: Any):
         kwargs.setdefault("headers", self.headers)
         return self.client.request(method, url, **kwargs)

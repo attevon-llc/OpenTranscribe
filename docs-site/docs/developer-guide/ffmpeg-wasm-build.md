@@ -41,39 +41,12 @@ libwebp, freetype, fribidi, harfbuzz, libass, zimg) removed entirely, since none
 
 ## Alternative considered: Mediabunny
 
-[Mediabunny](https://mediabunny.dev/) (npm `mediabunny`, MPL-2.0) was evaluated side by side
-before settling on the self-compiled FFmpeg core, because it sidesteps the FFmpeg licensing
-question a different way: it's 100% TypeScript with **zero compiled WASM binary**, using the
-browser's native [WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)
-for decode/encode and implementing container demuxing/muxing itself in JS. No FFmpeg anywhere
-in the stack means no FFmpeg license question at all — genuinely appealing for exactly the
-reason this issue exists. Its `Conversion` API also does what this app needs: given
-`video: { discard: true }`, it copies audio without re-encoding whenever the source codec is
-compatible with the target container, falling back to a real WebCodecs transcode otherwise.
-
-It was implemented (`mediabunnyExtractionService.ts`, mirroring `audioExtractionService.ts`'s
-two operations) and run through the same 13-fixture matrix as the FFmpeg core, in the same
-real-browser E2E test, before being removed again. Two real gaps decided it, not vendor docs:
-
-| | Self-compiled FFmpeg core | Mediabunny |
-|---|---|---|
-| Container support | mov, matroska, avi, flv, mpegts, asf, ogg, wav, mp3, aac, flac | ISOBMFF/mov, Matroska/WebM, Ogg, MP3, WAV, ADTS, FLAC, MPEG-TS, HLS — **no AVI, FLV, or WMV/ASF** |
-| Runtime dependency | WebAssembly + Worker (near-universal) | [WebCodecs API](https://caniuse.com/webcodecs) — ~93.6% global support, but **missing entirely** on Firefox versions before 130 and Safari versions before 16.4 |
-| Compiled binary | ~2.4 MB, self-hosted | None — pure JS/TS |
-| License | LGPL 2.1+ (FFmpeg) | MPL-2.0 |
-
-The FFmpeg core has neither gap: it works in any WASM-capable browser regardless of WebCodecs
-support, and the AVI/FLV/WMV fixtures that fail against Mediabunny extract cleanly against it.
-Since this app doesn't restrict what video containers a user can upload, losing three real-world
-container formats was the deciding factor — **not** the WebCodecs browser-support gap alone,
-which is closing over time and would eventually be moot on its own.
-
-Given those gaps, Mediabunny was **removed from the codebase entirely** rather than kept as an
-unused, unwired option: no `mediabunny` dependency, no service module, and it isn't documented
-anywhere as something this app can use. If browser WebCodecs support and Mediabunny's own
-container coverage both broaden enough to close the gap above, it's worth re-evaluating — the
-comparison methodology (real fixtures, real browser, `backend/tests/e2e/test_audio_extraction.py`)
-is what to reuse, not just re-reading the vendor docs.
+[Mediabunny](https://mediabunny.dev/) (MPL-2.0, pure TypeScript on the browser's WebCodecs API) was
+implemented and run through the same 13-fixture matrix as the FFmpeg core in a real browser, then
+removed. It cannot demux AVI, FLV or WMV/ASF, and WebCodecs is missing on older Firefox and Safari
+versions. Because the app does not restrict which video containers a user uploads, losing three
+real-world formats decided it. If both gaps close, re-evaluate with the same method (real fixtures,
+real browser, `backend/tests/e2e/test_audio_extraction.py`) rather than vendor docs.
 
 ## License
 
@@ -98,9 +71,6 @@ raw-ADTS audio streams during demuxing, not to decode for output). The vendored 
 (`frontend/ffmpeg-wasm-build/src/bind/`) are MIT (from `ffmpegwasm/ffmpeg.wasm`); the vendored
 `src/fftools/` sources are FFmpeg's own code, unmodified license headers, LGPL 2.1+ — see
 `PROVENANCE.md` for the exact provenance of both.
-
-Full inventory entry: `.legal/02-licensing-ip/MASTER-LICENSE-INVENTORY.md` §8 (internal,
-gitignored — not published in this repo).
 
 ## What it can and can't do
 
@@ -131,23 +101,12 @@ silently producing an empty file.
 
 ## Size and build time
 
-| | This build | Previous (`@ffmpeg/core@0.12.6` CDN fetch) |
-|---|---|---|
-| `ffmpeg-core.js` | 207,778 bytes (~203 KB) | — |
-| `ffmpeg-core.wasm` | 2,246,577 bytes (~2.14 MB) | ~31 MB |
-| **Total** | **~2.4 MB** | **~31 MB (~13x larger)** |
-
-Compile time, measured on a 48-core / 503 GB RAM host:
-
-| Scenario | Time |
-|---|---|
-| Clean build (`docker buildx build --no-cache`), `emscripten/emsdk:3.1.40` base image already pulled | **~2m17s** |
-| Incremental rebuild, `ffmpeg-wasm-build/Dockerfile` unchanged (the normal case — Docker layer cache hits every stage) | **A few seconds** |
-| One-time cost on a machine that has never built this before | add the `emscripten/emsdk:3.1.40` base image pull, **~652 MB** compressed |
-
-Slower hosts (fewer cores, no local emsdk image, cold Docker Hub rate limits) will take longer,
-mainly in the FFmpeg `./configure`/`make` step (`build-scripts/ffmpeg.sh`) — CPU-bound and
-already using `emmake make -j` (all available cores).
+The shipped core is about 2.4 MB (`ffmpeg-core.js` about 200 KB plus `ffmpeg-core.wasm` about
+2.1 MB), against about 31 MB for the published `@ffmpeg/core` it replaced. A clean build takes a few
+minutes and is CPU-bound in the FFmpeg `./configure`/`make` step (`build-scripts/ffmpeg.sh`, which
+uses all available cores); with Docker's layer cache an unchanged rebuild takes seconds. The first
+build also pulls the emsdk base image (roughly 650 MB compressed). Sizes were measured on an older
+emsdk release; check the built files for current numbers.
 
 ## Where it's used
 
@@ -160,13 +119,8 @@ already using `emmake make -j` (all available cores).
 - **Production images**: `frontend/Dockerfile.prod` compiles the same FFmpeg configuration as its own
   early build stage (kept in sync by hand with `ffmpeg-wasm-build/Dockerfile` — see the comment
   at the top of each file). Both pin the same emsdk base image (`emscripten/emsdk:6.0.13`);
-  `backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py` fails if they drift. The sizes and timings on this
-  page were measured on `3.1.40` and have not been re-measured on `6.0.13`. The prod build `COPY`s the output into the image before `npm run build` runs.
+  `backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py` fails if they drift. The prod build `COPY`s the output into the image before `npm run build` runs.
   **No CDN fetch happens anywhere in the production build.**
-- Verified end to end for both paths: the dev container serves `/ffmpeg/ffmpeg-core.{js,wasm}`
-  at the sizes above via Vite, and `frontend/Dockerfile.prod` built standalone produces an image
-  where nginx serves the same files at the same sizes with the correct `application/wasm`
-  content type.
 
 ## Rebuilding after a configure-flag change
 

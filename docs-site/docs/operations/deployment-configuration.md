@@ -1,23 +1,26 @@
 ---
 sidebar_position: 2
 title: Deployment Configuration
-description: Every deployment type and its launch command, the first-init healthcheck model, the cross-worker scratch contract, GPU modes, security posture, and the storage overlay
+description: Every deployment type and its launch command, the first-init healthcheck model, the cross-worker scratch contract, GPU modes and the storage overlay
 ---
 
 # Deployment Configuration
 
 OpenTranscribe ships as a base `docker-compose.yml` plus a set of **overlay**
-files that are layered on for each deployment scenario. The `./opentr.sh` script
-composes the correct overlay set for you — **always launch the stack through it**
-rather than bare `docker compose`, so containers get the right database, storage,
-network, and environment.
+files that are layered on for each deployment scenario. The scripts compose the correct overlay
+set for you, so **always launch the stack through them** rather than bare `docker compose`:
+containers then get the right database, storage, network, and environment.
 
-:::tip[Use `./opentr.sh`]
-`./opentr.sh start dev` (and the flags below) selects the correct `-f` overlay
-chain. Bare `docker compose up` skips the overlays and can attach to a
-differently-configured stack — symptoms include schema errors, wrong storage, or
-workers that silently re-download every file. See
-[Fresh & Isolated Deployments](./fresh-deployments.md) for safe experimentation.
+:::tip[Which script?]
+An installed deployment uses `./opentranscribe.sh`. It picks the overlays itself (GPU, CPU-only,
+lite, NGINX, backup, GPU split) from your `.env` and the files next to the base compose file, and
+`./opentranscribe.sh compose-files` prints the chain it chose. The `--with-*`, `--nas`, `--fresh`
+and other flags in the table below belong to `./opentr.sh`, the script of a git checkout; the
+**Notes** column says what to set in `.env` for the installed equivalent where there is one.
+
+Bare `docker compose up` skips the overlays and can attach to a differently-configured stack:
+symptoms include schema errors, wrong storage, or workers that silently re-download every file.
+See [Fresh & Isolated Deployments](./fresh-deployments.md) for safe experimentation.
 :::
 
 ## Deployment types and launch commands
@@ -27,7 +30,7 @@ This table is about launch commands and overlays. For what each image can do (lo
 | Deployment | Command | Notes |
 |---|---|---|
 | **Dev (default)** | `./opentr.sh start dev` | Vite hot-reload, relaxed auth limits, auto-loads `docker-compose.override.yml`. |
-| **Production** | `./opentr.sh start prod --build` | Pre-built/local images, nginx, strict auth. |
+| **Production** | `./opentranscribe.sh start` (checkout: `./opentr.sh start prod`) | Docker Hub images, nginx when `NGINX_SERVER_NAME` is set, strict auth. Add `--build` to `./opentr.sh start prod` to build the images from source and start with those instead. |
 | **CPU-only** | `./opentr.sh start dev --cpu` | Full image, local transcription on CPU; skips the GPU overlay. Speaker detection is not switched off by this mode: when a user's speaker-detection choice puts it on this server, it runs on the CPU. To skip it, choose Off in Settings (the old `ENABLE_DIARIZATION` variable is gone; see [Environment Variables](../configuration/environment-variables.md)). |
 | **Lite (cloud only)** | `./opentr.sh start dev --lite` | No GPU. Transcription and speaker detection are done by cloud providers you configure; lite has no local Whisper and no local speaker detection (choosing either is refused with a clear message, issue #1228). Voiceprints for cross-file speaker identification are still computed on this server's CPU, by the diar-native sidecar's CPU build (`--with-diar-native`) or, as a fallback, the in-process WeSpeaker model; that is why the lite image still ships `pyannote.audio` and a CPU `torch`. Set `DIAR_NATIVE_MODELS_DIR` only if pointing the sidecar at a pre-made export instead of provisioning fresh. Which image each variant uses and what it can run: [Deployment Variants](../installation/deployment-variants.md). |
 | **GPU scale (dual-GPU)** | `./opentr.sh start dev --gpu-scale` | N parallel workers on `GPU_SCALE_DEVICE_ID`; keeps the default worker too when `GPU_SCALE_DEFAULT_WORKER=1`. |
@@ -43,10 +46,10 @@ This table is about launch commands and overlays. For what each image can do (lo
 | **Authentik test IdP** | `./opentr.sh start dev --with-authentik-test` | Authentik at `localhost:9022`. |
 | **Mock LLM / mock cloud ASR** | `./opentr.sh start dev --with-mock-llm` / `--with-mock-asr` | OpenAI-compatible mock at `localhost:5199`; Gladia stand-in at `localhost:5198`. Chat, summaries and cloud ASR work with no GPU, API key or vendor account. |
 | **SMB test share** | `./opentr.sh start dev --with-smb-test` | Samba share for watch-source testing. |
-| **PKI / mTLS** | `./opentr.sh start prod --build --with-pki` | mTLS at `https://localhost:5182`. **Production mode only** (Vite can't do mTLS). |
+| **PKI / mTLS** | `./opentr.sh start prod --build --with-pki` | mTLS at `https://localhost:5182`. **Production mode only** (Vite can't do mTLS). `--build` is there so the checkout's own code is what runs; see [PKI authentication](../authentication/pki.md) for an installed deployment. |
 | **Offline / air-gapped** | See `scripts/install-offline-package.sh` | Pre-downloaded models, `HF_HUB_OFFLINE=1`, no network calls. |
 | **Benchmark** | `./opentr.sh bench …` | Isolated `otbench-*` stack for performance measurement. |
-| **AWS (managed OpenSearch + S3)** | `./opentr.sh start prod --build` with `.env` set to [the AWS profile](../configuration/environment-variables.md#the-aws-profile) | No dedicated overlay/flag — SigV4 auth, a managed embedding model, native S3, and (on a multi-node domain) `OPENSEARCH_CHUNKS_INDEX_REPLICAS>0` are all plain env vars the existing seams already branch on. |
+| **AWS (managed OpenSearch + S3)** | `./opentranscribe.sh start` with `.env` set to [the AWS profile](../configuration/environment-variables.md#the-aws-profile) | No dedicated overlay/flag — SigV4 auth, a managed embedding model, native S3, and (on a multi-node domain) `OPENSEARCH_CHUNKS_INDEX_REPLICAS>0` are all plain env vars the existing seams already branch on. |
 
 Flags combine where they make sense (e.g. `--gpu-scale --nas`,
 `--with-monitoring --with-watch`). Mixing dev and prod overlays requires explicit
@@ -235,31 +238,10 @@ reservations in `docker-compose.gpu-split.yml`.
 
 ## Security posture
 
-The base and overlay compose files apply a defense-in-depth baseline:
-
-- **Loopback-only infrastructure ports**: `postgres`, `redis`, `opensearch`
-  (and its admin port), `minio` (API + console), and `flower` publish their host
-  ports as `127.0.0.1:<port>:<container>`, **not** `0.0.0.0`. These services are
-  reached internally over the compose network (`postgres:5432`, `minio:9000`,
-  etc.); the host ports exist only for local tooling and tests and are not
-  exposed to the LAN. The application frontend/nginx ports are unchanged.
-- **`no-new-privileges`** is set on the core services and on every auxiliary
-  container (nginx, keycloak, step-ca, lldap, samba), preventing setuid
-  privilege escalation inside the containers.
-- **Generated secrets**: the installers (`setup-opentranscribe.sh`,
-  `install-offline-package.sh`) generate strong random values for all
-  credentials — including `OPENSEARCH_ADMIN_PASSWORD` (complexity-compliant for
-  the OpenSearch security plugin) and the MinIO at-rest encryption key — using
-  `openssl` / `python3` / `/dev/urandom` (never a predictable timestamp). API
-  keys are read with `read -s` (no terminal echo), and the generated `.env` is
-  `chmod 600` (owner-only).
-- **`OPENSEARCH_ADMIN_PASSWORD`** is only consumed when the OpenSearch security
-  plugin is enabled (`OPENSEARCH_SECURITY_ENABLED=true` /
-  `OPENSEARCH_DISABLE_SECURITY=false`); leave it blank when security is disabled
-  (the dev default).
-
-See [Security Hardening](./security-hardening.md) for the full production
-checklist.
+The compose files bind infrastructure ports to loopback, set `no-new-privileges`, and the installers
+generate strong random secrets. What is exposed, how to widen it, and the full checklist are in
+[Production deployment](./production-deployment.md#restricting-exposed-ports) and
+[Security Hardening](./security-hardening.md).
 
 ## Storage overlay (NAS / NVMe)
 
@@ -276,15 +258,8 @@ OPENSEARCH_DATA_PATH=/mnt/nvme/opentranscribe/opensearch
 
 The overlay is **auto-loaded** when any of those paths is set (with a banner);
 `--no-nas` suppresses it (use named volumes; live bind data untouched) and
-`--nas` opts in explicitly.
-
-:::info[Schema is built by Alembic, not `init_db.sql`]
-The NAS overlay **no longer mounts the legacy `database/init_db.sql`**. The schema
-is built by Alembic/Python on backend startup (migrations run automatically), so
-the init script was redundant — and on a large bind mount it slowed the first
-boot enough to trigger the datastore healthcheck race described above.
-The legacy file itself was removed from the repo in v0.7.0.
-:::
+`--nas` opts in explicitly. The schema is built by the `migrate` step on start, not by a SQL file
+mounted into the database, so a large bind mount does not slow the first boot.
 
 :::warning[Protect live data]
 Every NAS-overlay start writes a `.opentranscribe-live-data` marker into each

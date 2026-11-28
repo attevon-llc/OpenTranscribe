@@ -224,18 +224,11 @@ def transcribed_file_uuid(owned_transcribed_file: dict[str, Any]) -> str:
       baseline a property of the seeding script rather than of the UI. ``owned_transcribed_file`` is the committed 10 s
       clip through the real pipeline: the same audio, the same transcript, on any stack.
 
-    ⚠️ **The committed ``file_detail-{light,dark}`` baselines predate this change** and
-    were captured from a seeded recording. Refresh them deliberately, with a human
-    looking at the images::
-
-        ./scripts/e2e/update-visual-baselines.sh \
-            --reason "file_detail now uses the owned 10s clip" --surface file_detail
-
-    which stands up the isolated stack this module requires, shows the diff, and
-    records the commit the image came from. Nothing goes red in the meantime:
-    ``_skip_unless_isolated_stack`` deselects ``file_detail`` on the shared dev stack
-    that ``scripts/e2e/run-e2e.sh`` drives, so no comparison against the stale baseline
-    happens there.
+    Refresh the ``file_detail-{light,dark}`` baselines with
+    ``./scripts/e2e/update-visual-baselines.sh --surface file_detail``, which stands up
+    the isolated stack this module requires, shows the diff, and records the commit the
+    image came from. ``_skip_unless_isolated_stack`` deselects ``file_detail`` on the
+    shared dev stack that ``scripts/e2e/run-e2e.sh`` drives.
     """
     return str(owned_transcribed_file["uuid"])
 
@@ -536,10 +529,12 @@ _VOLATILE_SELECTORS: dict[str, tuple[str, ...]] = {
     # counts (e.g. "12 found"), which move with corpus size between runs;
     # labels, outcome badges, and reasons stay unmasked as real semantic content.
     "chat_trace": (".trace-ms", ".trace-chip"),
-    # Shared navbar notification pill — the only volatile element on this
-    # surface; the two different-file problem (see issue #451 note in the
-    # module docstring) is not maskable and is handled by the skip guard below.
-    "file_detail": (".notifications-btn",),
+    # Shared navbar notification pill, and the file title: the captured file is the
+    # test-owned clip, whose name carries a per-run random suffix (`e2e-owned-<hex>`,
+    # required so a killed run's upload can be swept), so it differs on every capture.
+    # The two different-file problem (see issue #451 note in the module docstring) is
+    # not maskable and is handled by the skip guard below.
+    "file_detail": (".notifications-btn", ".title-display-container h1"),
     # The three privacy surfaces are element captures of the control itself, so nothing in
     # them depends on library content. The About header carries the build identity of the
     # stack that served it (version, commit, server version), which differs per build.

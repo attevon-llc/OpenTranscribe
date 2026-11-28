@@ -1,16 +1,17 @@
 """Merge, rename and delete at the service level: what moves, what is kept, what is announced.
 
-Each mutation commits once and then hands exactly the files whose tag set changed to the
-change hook. Merges keep one association per file carrying the more human origin and the
-higher confidence, endorse an ``auto_ai`` survivor, refuse to fold across tenants, and
-rewrite stored watch-source names. Every operation locks its rows in id order.
+Each mutation commits once and then announces exactly the files whose tag set changed.
+Merges keep one association per file carrying the more human origin and the higher
+confidence, endorse an ``auto_ai`` survivor, refuse to fold across tenants, and rewrite
+stored watch-source names. Every operation locks its rows in id order.
 """
 
 from __future__ import annotations
 
 import pytest
 from fixtures.tag_recorders import count_commits
-from fixtures.tag_recorders import record_hook
+from fixtures.tag_recorders import mutations_for
+from fixtures.tag_recorders import record_changes
 from fixtures.tag_recorders import record_reindex
 from fixtures.tag_world import attach
 from fixtures.tag_world import build_org_world
@@ -23,19 +24,19 @@ from sqlalchemy import event
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.watch_source import WatchSource
+from app.services.tag_fold import higher_confidence
+from app.services.tag_fold import stronger_origin
 from app.services.tag_operations import TAG_NOT_FOUND
 from app.services.tag_operations import TagNotFoundError
 from app.services.tag_operations import TagTenantMismatchError
-from app.services.tag_operations import _better_confidence
-from app.services.tag_operations import _promote_origin
-from app.services.tag_operations import delete_tags
-from app.services.tag_operations import merge_tags
-from app.services.tag_operations import promote_tags_to_shared
-from app.services.tag_operations import rename_tag
 from app.services.tag_service import InvalidTagNameError
 from app.services.tag_service import normalize_tag_name
 
-OPS = "app.services.tag_operations"
+
+@pytest.fixture
+def changes(monkeypatch):
+    """The tag-change announcements, captured instead of performed."""
+    return record_changes(monkeypatch)
 
 
 def _gone(db, tag_id: int) -> bool:
@@ -78,16 +79,16 @@ def _stored_names(db, source: WatchSource) -> list:
         ("auto_ai", "auto_ai", "auto_ai"),
     ],
 )
-def test_promote_origin_keeps_the_more_human_origin(keep, other, expected):
-    assert _promote_origin(keep, other) == expected
+def test_stronger_origin_keeps_the_more_human_origin(keep, other, expected):
+    assert stronger_origin(keep, other) == expected
 
 
 @pytest.mark.parametrize(
     ("a", "b", "expected"),
     [(0.2, 0.9, 0.9), (0.9, 0.2, 0.9), (None, 0.4, 0.4), (0.4, None, 0.4), (None, None, None)],
 )
-def test_better_confidence_is_the_larger_and_none_loses(a, b, expected):
-    assert _better_confidence(a, b) == expected
+def test_higher_confidence_is_the_larger_and_none_loses(a, b, expected):
+    assert higher_confidence(a, b) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -100,19 +101,16 @@ def test_better_confidence_is_the_larger_and_none_loses(a, b, expected):
     [("auto_ai", "manual", "manual"), ("auto_ai", None, "manual"), ("manual", "auto_ai", "manual")],
 )
 def test_merge_collapses_a_shared_file_onto_one_association(
-    db_session, normal_user, monkeypatch, survivor_origin, doomed_origin, kept_origin
+    db_session, normal_user, changes, survivor_origin, doomed_origin, kept_origin
 ):
-    record_hook(monkeypatch, OPS)
     survivor = make_tag(db_session, word("keep"), user_id=normal_user.id)
     doomed = make_tag(db_session, word("fold"), user_id=normal_user.id)
     both = make_file(db_session, normal_user)
-    kept_link = attach(db_session, both, survivor, source=survivor_origin)
-    other_link = attach(db_session, both, doomed, source=doomed_origin)
-    kept_link.ai_confidence = 0.3
-    other_link.ai_confidence = 0.8
+    attach(db_session, both, survivor, source=survivor_origin).ai_confidence = 0.3
+    attach(db_session, both, doomed, source=doomed_origin).ai_confidence = 0.8
     db_session.commit()
 
-    merge_tags(db_session, survivor.id, [doomed.id], user_id=normal_user.id)
+    mutations_for(db_session, normal_user.id).merge(survivor.id, [doomed.id])
 
     links = _links_of(db_session, survivor.id)
     assert [(link.media_file_id, link.source, link.ai_confidence) for link in links] == [
@@ -122,9 +120,8 @@ def test_merge_collapses_a_shared_file_onto_one_association(
 
 
 def test_merge_repoints_associations_and_reports_the_doomed_uuids_in_id_order(
-    db_session, normal_user, monkeypatch
+    db_session, normal_user, changes, monkeypatch
 ):
-    hook = record_hook(monkeypatch, OPS)
     commits = count_commits(monkeypatch, db_session)
     survivor = make_tag(db_session, word("t"), user_id=normal_user.id)
     second = make_tag(db_session, word("s2"), user_id=normal_user.id)
@@ -135,24 +132,24 @@ def test_merge_repoints_associations_and_reports_the_doomed_uuids_in_id_order(
     attach(db_session, f_first, first)
     commits.clear()
 
-    outcome = merge_tags(db_session, survivor.id, [first.id, second.id], user_id=normal_user.id)
+    result = mutations_for(db_session, normal_user.id).merge(survivor.id, [first.id, second.id])
 
-    assert outcome.merged is True
-    assert outcome.tag is not None and outcome.tag.id == survivor.id
-    assert outcome.deleted_uuids == [second.uuid, first.uuid]
-    assert {e.uuid: e.total_file_count for e in outcome.impact.tags} == {
+    assert result.merged is True
+    assert result.tag is not None and result.tag.uuid == survivor.uuid
+    assert result.deleted_uuids == [second.uuid, first.uuid]
+    assert {entry.uuid: entry.total_file_count for entry in result.impact.tags} == {
         second.uuid: 1,
         first.uuid: 1,
     }
-    assert outcome.impact.total_file_count == 2
-    carried = [link.media_file_id for link in _links_of(db_session, survivor.id)]
-    assert len(carried) == 3
-    assert set(carried) == {only_survivor.id, f_second.id, f_first.id}
+    assert result.impact.total_file_count == 2
+    carried = {link.media_file_id for link in _links_of(db_session, survivor.id)}
+    assert carried == {only_survivor.id, f_second.id, f_first.id}
+    assert len(_links_of(db_session, survivor.id)) == 3
     assert commits == [1]
-    assert len(hook.calls) == 1
-    assert sorted(hook.calls[0]["files"]) == sorted([f_second.id, f_first.id])
-    assert hook.calls[0]["user_id"] == normal_user.id
-    assert hook.calls[0]["system_scope"] is False
+    assert len(changes.calls) == 1
+    announced = changes.calls[0]
+    assert sorted(announced["files"]) == sorted([f_second.id, f_first.id])
+    assert (announced["actor_id"], announced["vocabulary_wide"]) == (normal_user.id, False)
 
 
 def test_merge_enqueues_one_reindex_of_exactly_the_affected_files(
@@ -165,87 +162,83 @@ def test_merge_enqueues_one_reindex_of_exactly_the_affected_files(
     attach(db_session, untouched, survivor)
     attach(db_session, moved, doomed)
 
-    merge_tags(db_session, survivor.id, [doomed.id], user_id=normal_user.id)
+    mutations_for(db_session, normal_user.id).merge(survivor.id, [doomed.id])
 
     assert reindex.calls == [[moved.id]]
 
 
 def test_the_second_of_two_opposite_merges_fails_and_keeps_the_first_survivor(
-    db_session, normal_user, monkeypatch
+    db_session, normal_user, changes
 ):
-    record_hook(monkeypatch, OPS)
     a = make_tag(db_session, word("a"), user_id=normal_user.id)
     b = make_tag(db_session, word("b"), user_id=normal_user.id)
-    merge_tags(db_session, a.id, [b.id], user_id=normal_user.id)
+    ops = mutations_for(db_session, normal_user.id)
+    ops.merge(a.id, [b.id])
 
     with pytest.raises(TagNotFoundError) as raised:
-        merge_tags(db_session, b.id, [a.id], user_id=normal_user.id)
+        ops.merge(b.id, [a.id])
 
     assert str(raised.value) == TAG_NOT_FOUND
     assert not _gone(db_session, a.id)
     assert _gone(db_session, b.id)
 
 
-def test_merge_with_a_vanished_source_raises_and_deletes_nothing(
-    db_session, normal_user, monkeypatch
-):
-    record_hook(monkeypatch, OPS)
+def test_merge_with_a_vanished_source_raises_and_deletes_nothing(db_session, normal_user, changes):
     a = make_tag(db_session, word("va"), user_id=normal_user.id)
     b = make_tag(db_session, word("vb"), user_id=normal_user.id)
+
     with pytest.raises(TagNotFoundError):
-        merge_tags(db_session, a.id, [b.id, 2_000_000_000], user_id=normal_user.id)
+        mutations_for(db_session, normal_user.id).merge(a.id, [b.id, 2_000_000_000])
+
     assert not _gone(db_session, b.id)
+    assert changes.calls == []
 
 
 @pytest.mark.parametrize(("origin", "endorsed"), [("auto_ai", "ai_accepted"), ("manual", "manual")])
-def test_merge_endorses_an_ai_survivor(db_session, normal_user, monkeypatch, origin, endorsed):
-    record_hook(monkeypatch, OPS)
+def test_merge_endorses_an_ai_survivor(db_session, normal_user, changes, origin, endorsed):
     survivor = make_tag(db_session, word("en"), user_id=normal_user.id, source=origin)
     doomed = make_tag(db_session, word("ed"), user_id=normal_user.id)
-    merge_tags(db_session, survivor.id, [doomed.id], user_id=normal_user.id)
+
+    mutations_for(db_session, normal_user.id).merge(survivor.id, [doomed.id])
+
     db_session.expire_all()
     assert db_session.get(Tag, survivor.id).source == endorsed
 
 
-def test_merge_refuses_to_fold_across_tenants_and_changes_nothing(db_session, monkeypatch):
-    hook = record_hook(monkeypatch, OPS)
+def test_merge_refuses_to_fold_across_tenants_and_changes_nothing(db_session, changes):
     w = build_org_world(db_session)
     org_a_tag = make_tag(db_session, word("oa"), user_id=w.alice.id, org_id=w.org_a.id)
     org_b_tag = make_tag(db_session, word("ob"), user_id=w.alice.id, org_id=w.org_b.id)
     personal = make_tag(db_session, word("pa"), user_id=w.alice.id)
     system = make_tag(db_session, word("sy"), user_id=None)
+    ops = mutations_for(db_session, w.alice.id, w.org_a.id)
 
     for doomed in (org_b_tag, personal, system):
         with pytest.raises(TagTenantMismatchError):
-            merge_tags(db_session, org_a_tag.id, [doomed.id], user_id=w.alice.id)
+            ops.merge(org_a_tag.id, [doomed.id])
 
-    assert [_gone(db_session, t.id) for t in (org_a_tag, org_b_tag, personal, system)] == [
-        False,
-        False,
-        False,
-        False,
-    ]
-    assert hook.calls == []
+    survivors = [not _gone(db_session, t.id) for t in (org_a_tag, org_b_tag, personal, system)]
+    assert survivors == [True, True, True, True]
+    assert changes.calls == []
 
 
-def test_anything_may_be_folded_into_a_system_tag(db_session, monkeypatch):
-    hook = record_hook(monkeypatch, OPS)
+def test_anything_may_be_folded_into_a_system_tag(db_session, changes):
     w = build_org_world(db_session)
     system = make_tag(db_session, word("sys"), user_id=None)
     org_tag = make_tag(db_session, word("org"), user_id=w.alice.id, org_id=w.org_a.id)
     personal = make_tag(db_session, word("own"), user_id=w.bob.id)
+    ops = mutations_for(db_session, w.alice.id, w.org_a.id, can_write_system=True)
 
-    outcome = merge_tags(db_session, system.id, [personal.id, org_tag.id], user_id=w.alice.id)
+    result = ops.merge(system.id, [personal.id, org_tag.id])
 
-    assert outcome.merged is True
-    assert outcome.deleted_uuids == [org_tag.uuid, personal.uuid]
-    assert hook.calls[0]["system_scope"] is True
+    assert result.merged is True
+    assert result.deleted_uuids == [org_tag.uuid, personal.uuid]
+    assert [call["vocabulary_wide"] for call in changes.calls] == [True]
 
 
 def test_merge_rewrites_stored_names_to_the_survivor_and_it_persists(
-    db_session, normal_user, monkeypatch
+    db_session, normal_user, changes
 ):
-    record_hook(monkeypatch, OPS)
     survivor = make_tag(db_session, word("Survivor"), user_id=normal_user.id)
     doomed = make_tag(db_session, word("Doomed"), user_id=normal_user.id)
     source = make_watch_source(
@@ -255,7 +248,7 @@ def test_merge_rewrites_stored_names_to_the_survivor_and_it_persists(
         names=["first", doomed.name.upper(), "last"],
     )
 
-    merge_tags(db_session, survivor.id, [doomed.id], user_id=normal_user.id)
+    mutations_for(db_session, normal_user.id).merge(survivor.id, [doomed.id])
 
     assert _stored_names(db_session, source) == ["first", survivor.name, "last"]
 
@@ -266,9 +259,8 @@ def test_merge_rewrites_stored_names_to_the_survivor_and_it_persists(
 
 
 def test_a_plain_rename_updates_name_normalization_and_stored_names(
-    db_session, normal_user, monkeypatch
+    db_session, normal_user, changes, monkeypatch
 ):
-    hook = record_hook(monkeypatch, OPS)
     commits = count_commits(monkeypatch, db_session)
     tag = make_tag(db_session, word("before"), user_id=normal_user.id)
     media_file = make_file(db_session, normal_user)
@@ -279,59 +271,66 @@ def test_a_plain_rename_updates_name_normalization_and_stored_names(
     new_name = f"  {word('After_Name')}  "
     commits.clear()
 
-    outcome = rename_tag(db_session, tag.id, new_name, user_id=normal_user.id)
+    result = mutations_for(db_session, normal_user.id).rename(tag.id, new_name, confirm_merge=False)
 
     db_session.expire_all()
     stored = db_session.get(Tag, tag.id)
     assert stored.name == new_name.strip()
     assert stored.normalized_name == normalize_tag_name(new_name)
-    assert outcome.tag is not None and outcome.tag.id == tag.id
-    assert (outcome.merged, outcome.requires_confirmation) == (False, False)
-    assert [(e.uuid, e.total_file_count) for e in outcome.impact.tags] == [(tag.uuid, 1)]
+    assert result.tag is not None and result.tag.uuid == tag.uuid
+    assert result.tag.name == new_name.strip()
+    assert (result.merged, result.requires_confirmation) == (False, False)
+    assert [(e.uuid, e.total_file_count) for e in result.impact.tags] == [(tag.uuid, 1)]
     assert _stored_names(db_session, source) == [new_name.strip(), "other"]
     assert commits == [1]
-    assert hook.calls == [
-        {"files": [media_file.id], "user_id": normal_user.id, "system_scope": False}
+    assert changes.calls == [
+        {"files": [media_file.id], "actor_id": normal_user.id, "vocabulary_wide": False}
     ]
 
 
-def test_a_held_rename_changes_nothing_and_a_confirmed_one_merges(
-    db_session, normal_user, monkeypatch
-):
-    hook = record_hook(monkeypatch, OPS)
+def test_a_held_rename_changes_nothing_and_a_confirmed_one_merges(db_session, normal_user, changes):
     existing = make_tag(db_session, word("Existing"), user_id=normal_user.id)
     renamed = make_tag(db_session, word("Renamed"), user_id=normal_user.id)
     media_file = make_file(db_session, normal_user)
     attach(db_session, media_file, renamed)
     old_name = renamed.name
+    renamed_uuid = renamed.uuid
+    ops = mutations_for(db_session, normal_user.id)
 
-    held = rename_tag(db_session, renamed.id, existing.name.lower(), user_id=normal_user.id)
+    held = ops.rename(renamed.id, existing.name.lower(), confirm_merge=False)
+
     assert held.requires_confirmation is True and held.merged is False
-    assert held.tag is not None and held.tag.id == existing.id
+    assert held.tag is not None and held.tag.uuid == existing.uuid
     assert held.impact.total_file_count == 1 and held.impact.accessible_file_count == 1
-    assert hook.calls == []
+    assert changes.calls == []
     db_session.expire_all()
     assert db_session.get(Tag, renamed.id).name == old_name
 
-    renamed_uuid = renamed.uuid
-    confirmed = rename_tag(
-        db_session, renamed.id, existing.name, confirm_merge=True, user_id=normal_user.id
-    )
+    confirmed = ops.rename(renamed.id, existing.name, confirm_merge=True)
+
     assert confirmed.merged is True
     assert confirmed.tag is not None and confirmed.tag.uuid == existing.uuid
     assert confirmed.deleted_uuids == [renamed_uuid]
     assert [link.media_file_id for link in _links_of(db_session, existing.id)] == [media_file.id]
 
 
-def test_rename_to_a_blank_name_raises_before_touching_anything(db_session, normal_user):
+def test_rename_to_a_blank_name_raises_before_touching_anything(db_session, normal_user, changes):
     tag = make_tag(db_session, word("keep"), user_id=normal_user.id)
+    old_name = tag.name
+
     with pytest.raises(InvalidTagNameError):
-        rename_tag(db_session, tag.id, " _ ", user_id=normal_user.id)
+        mutations_for(db_session, normal_user.id).rename(tag.id, " _ ", confirm_merge=False)
+
+    db_session.expire_all()
+    assert db_session.get(Tag, tag.id).name == old_name
+    assert changes.calls == []
 
 
 def test_rename_of_a_vanished_tag_raises_tag_not_found(db_session, normal_user):
     with pytest.raises(TagNotFoundError) as raised:
-        rename_tag(db_session, 2_000_000_000, word("x"), user_id=normal_user.id)
+        mutations_for(db_session, normal_user.id).rename(
+            2_000_000_000, word("x"), confirm_merge=False
+        )
     assert str(raised.value) == TAG_NOT_FOUND
 
 
@@ -341,9 +340,8 @@ def test_rename_of_a_vanished_tag_raises_tag_not_found(db_session, normal_user):
 
 
 def test_delete_measures_impact_first_and_removes_rows_and_associations(
-    db_session, normal_user, other_user, monkeypatch
+    db_session, normal_user, other_user, changes
 ):
-    hook = record_hook(monkeypatch, OPS)
     first = make_tag(db_session, word("d1"), user_id=normal_user.id)
     second = make_tag(db_session, word("d2"), user_id=normal_user.id)
     mine, theirs = make_file(db_session, normal_user), make_file(db_session, other_user)
@@ -354,39 +352,42 @@ def test_delete_measures_impact_first_and_removes_rows_and_associations(
         db_session, user_id=normal_user.id, org_id=None, names=["a", first.name, "b", second.name]
     )
 
-    outcome = delete_tags(db_session, [second.id, first.id, second.id], user_id=normal_user.id)
+    result = mutations_for(db_session, normal_user.id).delete([second.id, first.id, second.id])
 
-    assert outcome.deleted_uuids == [first.uuid, second.uuid]
-    assert outcome.tag is None and outcome.merged is False
-    assert (outcome.impact.accessible_file_count, outcome.impact.total_file_count) == (1, 2)
+    assert result.deleted_uuids == [first.uuid, second.uuid]
+    assert result.tag is None and result.merged is False
+    assert (result.impact.accessible_file_count, result.impact.total_file_count) == (1, 2)
     assert _gone(db_session, first.id) and _gone(db_session, second.id)
     assert _links_of(db_session, first.id) == [] and _links_of(db_session, second.id) == []
     assert _stored_names(db_session, source) == ["a", "b"]
-    assert len(hook.calls) == 1
-    assert sorted(hook.calls[0]["files"]) == sorted([mine.id, theirs.id])
-    assert hook.calls[0]["system_scope"] is False
+    assert len(changes.calls) == 1
+    assert sorted(changes.calls[0]["files"]) == sorted([mine.id, theirs.id])
+    assert changes.calls[0]["vocabulary_wide"] is False
 
 
-def test_deleting_a_system_tag_uses_the_global_cache_scope(db_session, admin_user, monkeypatch):
-    hook = record_hook(monkeypatch, OPS)
+def test_deleting_a_system_tag_uses_the_global_cache_scope(db_session, admin_user, changes):
     system = make_tag(db_session, word("dsys"), user_id=None)
-    delete_tags(db_session, [system.id], user_id=admin_user.id)
-    assert hook.calls[0]["system_scope"] is True
+
+    mutations_for(db_session, admin_user.id, can_write_system=True).delete([system.id])
+
+    assert [call["vocabulary_wide"] for call in changes.calls] == [True]
 
 
-def test_delete_of_nothing_is_an_empty_outcome(db_session, normal_user, monkeypatch):
-    hook = record_hook(monkeypatch, OPS)
-    outcome = delete_tags(db_session, [], user_id=normal_user.id)
-    assert outcome.deleted_uuids == [] and outcome.impact.tags == []
-    assert hook.calls == []
+def test_delete_of_nothing_is_an_empty_result(db_session, normal_user, changes):
+    result = mutations_for(db_session, normal_user.id).delete([])
+
+    assert result.deleted_uuids == [] and result.impact.tags == []
+    assert changes.calls == []
 
 
-def test_delete_with_a_vanished_id_raises_and_keeps_the_rest(db_session, normal_user, monkeypatch):
-    record_hook(monkeypatch, OPS)
+def test_delete_with_a_vanished_id_raises_and_keeps_the_rest(db_session, normal_user, changes):
     tag = make_tag(db_session, word("dk"), user_id=normal_user.id)
+
     with pytest.raises(TagNotFoundError):
-        delete_tags(db_session, [tag.id, 2_000_000_000], user_id=normal_user.id)
+        mutations_for(db_session, normal_user.id).delete([tag.id, 2_000_000_000])
+
     assert not _gone(db_session, tag.id)
+    assert changes.calls == []
 
 
 # ---------------------------------------------------------------------------
@@ -413,20 +414,20 @@ def _locks_in_id_order(seen: list[str]) -> bool:
 
 @pytest.mark.parametrize("operation", ["rename", "merge", "delete", "promote"])
 def test_every_mutation_locks_its_rows_in_id_order(
-    db_session, normal_user, monkeypatch, statements, operation
+    db_session, normal_user, changes, statements, operation
 ):
-    record_hook(monkeypatch, OPS)
     a = make_tag(db_session, word("la"), user_id=normal_user.id)
     b = make_tag(db_session, word("lb"), user_id=normal_user.id)
+    ops = mutations_for(db_session, normal_user.id)
     statements.clear()
 
     if operation == "rename":
-        rename_tag(db_session, a.id, word("lr"), user_id=normal_user.id)
+        ops.rename(a.id, word("lr"), confirm_merge=False)
     elif operation == "merge":
-        merge_tags(db_session, a.id, [b.id], user_id=normal_user.id)
+        ops.merge(a.id, [b.id])
     elif operation == "delete":
-        delete_tags(db_session, [b.id, a.id], user_id=normal_user.id)
+        ops.delete([b.id, a.id])
     else:
-        promote_tags_to_shared(db_session, [a.id], user_id=normal_user.id)
+        ops.promote([a.id], across_tenants=False)
 
     assert _locks_in_id_order(statements)

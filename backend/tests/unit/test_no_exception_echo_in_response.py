@@ -970,7 +970,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "OWN already-sanitized exception' shape as the raise-allowlist's "
         "model_switch.py::apply_embedding_model_switch entry above",
     ),
-    "services/tag_bulk.py::_require_editor": (
+    "services/tag_bulk.py::_refusal": (
         1,
         "our own HTTPException.detail from PermissionService.check_file_access, "
         "which raises only two fixed literals ('Not authorized to access this "

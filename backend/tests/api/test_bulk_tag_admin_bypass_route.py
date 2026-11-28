@@ -1,7 +1,7 @@
 """The bulk rail forwards the request's platform bypass to the per-file tag change.
 
 ``test_a_platform_admin_bypass_may_tag_any_users_file`` pins the bypass at the service
-(``apply_tag_to_file``); nothing pinned that the route's tag handler passes ``ctx.bypass``
+(``BulkTagger.apply``); nothing pinned that the route's tag handler passes ``ctx.bypass``
 through, so a handler that dropped it survived the whole bulk/tag/tenancy suite.
 """
 
@@ -12,6 +12,9 @@ from fixtures.tag_world import word
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.services.tag_bulk import BulkTagger
+from app.services.tag_bulk import BulkTagOutcome
+from app.services.tag_bulk import BulkTagResult
 from app.services.tag_service import normalize_tag_name
 
 BULK = "/api/files/management/bulk-action"
@@ -44,16 +47,14 @@ def test_a_platform_admin_bulk_tags_another_users_file_through_the_route(
 def test_a_failed_tag_result_reaches_the_row_field_for_field(
     client, db_session, normal_user, user_token_headers, monkeypatch
 ):
-    """A refusal returned (not raised) by ``apply_tag_to_file`` keeps ``success`` False."""
-    from app.services.tag_bulk import BulkTagOutcome
-    from app.services.tag_bulk import BulkTagResult
-
+    """A refusal returned (not raised) by ``BulkTagger.apply`` keeps ``success`` False."""
+    monkeypatch.setattr(BulkTagger, "finish", lambda self, changed_file_uuids: [])
     monkeypatch.setattr(
-        "app.api.endpoints.files.bulk_actions.refresh_tagged_files", lambda *a, **k: []
-    )
-    monkeypatch.setattr(
-        "app.api.endpoints.files.bulk_action_handlers.apply_tag_to_file",
-        lambda *a, **k: BulkTagResult(BulkTagOutcome.FAILED, message="refused", error="E_REFUSED"),
+        BulkTagger,
+        "apply",
+        lambda self, file_id, *, add: BulkTagResult(
+            BulkTagOutcome.FAILED, message="refused", error="E_REFUSED"
+        ),
     )
     own = make_file(db_session, normal_user)
 

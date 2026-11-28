@@ -7,8 +7,10 @@ they hold for any implementation that keeps the documented contract.
 from __future__ import annotations
 
 import pytest
+from fixtures.tag_recorders import catalog_for
 from fixtures.tag_recorders import count_commits
-from fixtures.tag_recorders import record_hook
+from fixtures.tag_recorders import mutations_for
+from fixtures.tag_recorders import record_changes
 from fixtures.tag_recorders import record_reindex
 from fixtures.tag_world import attach
 from fixtures.tag_world import build_org_world
@@ -22,14 +24,13 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services import tag_operations
 from app.services import tag_service
+from app.services.platform_bypass import PlatformBypass
+from app.services.tag_bulk import ADD_TAG_ACTION
+from app.services.tag_bulk import BulkTagger
 from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import apply_tag_to_file
-from app.services.tag_bulk import refresh_tagged_files
-from app.services.tag_collisions import list_tags_filtered
-from app.services.tag_operations import lock_tags
-from app.services.tag_operations import merge_tags
-from app.services.tag_operations import promote_tags_to_shared
-from app.services.tag_operations import rename_tag
+from app.services.tag_fold import lock_tags
+from app.services.tag_scope import TagScope
+from app.services.tag_service import TagChange
 
 
 def _hold(db, media_file) -> None:
@@ -43,21 +44,22 @@ def _links(db, media_file) -> list[FileTag]:
     return rows
 
 
-# --- tag_bulk.apply_tag_to_file / refresh_tagged_files ---------------------------------------
+# --- tag_bulk.BulkTagger.apply / finish ------------------------------------------------------
+
+
+def _tagger(db, user) -> BulkTagger:
+    return BulkTagger(db, TagScope(user.id, None), PlatformBypass.none())
 
 
 def test_applying_a_tag_to_a_held_file_fails_that_file_only(db_session, normal_user):
     held = make_file(db_session, normal_user)
     free = make_file(db_session, normal_user)
     _hold(db_session, held)
-    tag = make_tag(db_session, word("held"), user_id=normal_user.id)
+    tagger = _tagger(db_session, normal_user)
+    tagger.tag = make_tag(db_session, word("held"), user_id=normal_user.id)
 
-    refused = apply_tag_to_file(
-        db_session, file_id=held.id, tag=tag, add=True, user_id=normal_user.id
-    )
-    applied = apply_tag_to_file(
-        db_session, file_id=free.id, tag=tag, add=True, user_id=normal_user.id
-    )
+    refused = tagger.apply(held.id, add=True)
+    applied = tagger.apply(free.id, add=True)
 
     assert refused.outcome is BulkTagOutcome.FAILED
     assert refused.message == "Tag change failed (HoldRefusedError)"
@@ -68,11 +70,15 @@ def test_applying_a_tag_to_a_held_file_fails_that_file_only(db_session, normal_u
     assert len(_links(db_session, free)) == 1
 
 
-def test_refresh_keeps_a_created_tag_that_has_a_share_grant_and_always_commits(
+def test_finish_keeps_a_created_tag_that_has_a_share_grant_and_always_commits(
     db_session, normal_user, other_user, monkeypatch
 ):
     record_reindex(monkeypatch)
-    shared = make_tag(db_session, word("kept"), user_id=normal_user.id)
+    kept_tagger, dropped_tagger = _tagger(db_session, normal_user), _tagger(db_session, normal_user)
+    kept_tagger.prepare(ADD_TAG_ACTION, word("kept"))
+    dropped_tagger.prepare(ADD_TAG_ACTION, word("dropped"))
+    shared, orphan = kept_tagger.tag, dropped_tagger.tag
+    assert shared is not None and orphan is not None
     db_session.add(
         TagShare(
             tag_id=shared.id,
@@ -82,13 +88,12 @@ def test_refresh_keeps_a_created_tag_that_has_a_share_grant_and_always_commits(
         )
     )
     db_session.commit()
-    orphan = make_tag(db_session, word("dropped"), user_id=normal_user.id)
     shared_id, orphan_id = shared.id, orphan.id
     commits = count_commits(monkeypatch, db_session)
 
-    refresh_tagged_files(db_session, [], user_id=normal_user.id, created_tag_id=shared_id)
+    kept_tagger.finish([])
     kept_commits = len(commits)
-    refresh_tagged_files(db_session, [], user_id=normal_user.id, created_tag_id=orphan_id)
+    dropped_tagger.finish([])
 
     db_session.expire_all()
     assert db_session.get(Tag, shared_id) is not None
@@ -96,7 +101,7 @@ def test_refresh_keeps_a_created_tag_that_has_a_share_grant_and_always_commits(
     assert kept_commits >= 1, "the commit happens even when nothing was deleted"
 
 
-# --- tag_operations.lock_tags ----------------------------------------------------------------
+# --- tag_fold.lock_tags ----------------------------------------------------------------------
 
 
 def test_lock_tags_writes_pending_changes_before_it_re_reads(db_session, normal_user):
@@ -110,7 +115,7 @@ def test_lock_tags_writes_pending_changes_before_it_re_reads(db_session, normal_
     assert tag.name == pending
 
 
-# --- tag_service.on_tags_changed -------------------------------------------------------------
+# --- tag_service.TagChange.announce ----------------------------------------------------------
 
 
 class _OrderedCache:
@@ -148,7 +153,7 @@ def test_caches_drop_per_user_in_ascending_id_order_tags_before_files(db_session
     cache = _OrderedCache()
     _install_cache(monkeypatch, cache)
 
-    tag_service.on_tags_changed(db_session, [file_of_second.id, file_of_first.id])
+    TagChange([file_of_second.id, file_of_first.id]).announce(db_session)
 
     low, high = sorted((first.id, second.id))
     assert cache.events == [("tags", low), ("files", low), ("tags", high), ("files", high)]
@@ -163,7 +168,7 @@ def test_the_cache_step_stops_at_the_first_failure_but_the_reindex_still_runs(
     cache = _OrderedCache(fail_on=1)
     _install_cache(monkeypatch, cache)
 
-    result = tag_service.on_tags_changed(db_session, [f.id for f in files])
+    result = TagChange([f.id for f in files]).announce(db_session)
 
     assert len(cache.events) == 1
     assert result == [f.id for f in files]
@@ -180,7 +185,7 @@ def test_an_unexpected_cache_error_propagates(db_session, monkeypatch):
     record_reindex(monkeypatch)
 
     with pytest.raises(ValueError):
-        tag_service.on_tags_changed(db_session, None, user_id=1)
+        TagChange(actor_id=1).announce(db_session)
 
 
 def test_an_unexpected_broker_error_propagates(db_session, monkeypatch):
@@ -194,7 +199,7 @@ def test_an_unexpected_broker_error_propagates(db_session, monkeypatch):
     _install_cache(monkeypatch, _OrderedCache())
 
     with pytest.raises(ValueError):
-        tag_service.on_tags_changed(db_session, [1])
+        TagChange([1]).announce(db_session)
 
 
 # --- tag_operations: merge, promote, rename --------------------------------------------------
@@ -203,7 +208,7 @@ def test_an_unexpected_broker_error_propagates(db_session, monkeypatch):
 def test_merge_collapses_two_doomed_associations_on_one_file_to_one(
     db_session, normal_user, monkeypatch
 ):
-    record_hook(monkeypatch, "app.services.tag_operations")
+    record_changes(monkeypatch)
     target = make_tag(db_session, word("keep"), user_id=normal_user.id)
     weak = make_tag(db_session, word("weak"), user_id=normal_user.id)
     strong = make_tag(db_session, word("strong"), user_id=normal_user.id)
@@ -220,7 +225,7 @@ def test_merge_collapses_two_doomed_associations_on_one_file_to_one(
     )
     db_session.commit()
 
-    merge_tags(db_session, target.id, [weak.id, strong.id], user_id=normal_user.id)
+    mutations_for(db_session, normal_user.id).merge(target.id, [weak.id, strong.id])
 
     (link,) = _links(db_session, media_file)
     assert link.tag_id == target.id
@@ -229,7 +234,7 @@ def test_merge_collapses_two_doomed_associations_on_one_file_to_one(
 
 
 def test_promote_without_cross_tenant_folding_stays_in_the_original_tenant(db_session, monkeypatch):
-    record_hook(monkeypatch, "app.services.tag_operations")
+    record_changes(monkeypatch)
     world = build_org_world(db_session)
     stem = word("fold")
     mine = make_tag(db_session, f"{stem}-Tag", user_id=world.alice.id)
@@ -239,8 +244,8 @@ def test_promote_without_cross_tenant_folding_stays_in_the_original_tenant(db_se
     variant_uuid = mine_variant.uuid
     ids = {"mine": mine.id, "org": my_org_row.id, "bob": bobs.id, "variant": mine_variant.id}
 
-    outcome = promote_tags_to_shared(
-        db_session, [mine.id], user_id=world.alice.id, fold_across_tenants=False
+    result = mutations_for(db_session, world.alice.id, can_write_system=True).promote(
+        [mine.id], across_tenants=False
     )
 
     db_session.expire_all()
@@ -249,25 +254,25 @@ def test_promote_without_cross_tenant_folding_stays_in_the_original_tenant(db_se
     assert db_session.get(Tag, ids["variant"]) is None
     assert db_session.get(Tag, ids["org"]) is not None
     assert db_session.get(Tag, ids["bob"]) is not None
-    assert outcome.deleted_uuids == [variant_uuid]
+    assert result.deleted_uuids == [variant_uuid]
 
 
 def test_renaming_a_tag_to_its_own_name_is_a_plain_rename(db_session, normal_user, monkeypatch):
-    hook = record_hook(monkeypatch, "app.services.tag_operations")
+    changes = record_changes(monkeypatch)
     tag = make_tag(db_session, word("same"), user_id=normal_user.id)
     media_file = make_file(db_session, normal_user)
     attach(db_session, media_file, tag)
     commits = count_commits(monkeypatch, db_session)
 
-    outcome = rename_tag(db_session, tag.id, tag.name, user_id=normal_user.id)
+    result = mutations_for(db_session, normal_user.id).rename(tag.id, tag.name, confirm_merge=False)
 
-    assert outcome.requires_confirmation is False and outcome.merged is False
-    assert outcome.tag is not None and outcome.tag.id == tag.id
+    assert result.requires_confirmation is False and result.merged is False
+    assert result.tag is not None and result.tag.uuid == tag.uuid
     assert commits, "an unchanged rename still commits"
-    assert [c["files"] for c in hook.calls] == [[media_file.id]]
+    assert [c["files"] for c in changes.calls] == [[media_file.id]]
 
 
-# --- tag_collisions.list_tags_filtered -------------------------------------------------------
+# --- TagCatalog.listing ----------------------------------------------------------------------
 
 
 def test_colliding_filter_survives_the_repair_commit_it_triggers(db_session, normal_user):
@@ -278,9 +283,7 @@ def test_colliding_filter_survives_the_repair_commit_it_triggers(db_session, nor
     db_session.add_all([first, second])
     db_session.commit()
 
-    entries = list_tags_filtered(
-        db_session, user_id=normal_user.id, organization_id=None, colliding=True
-    )
+    entries = catalog_for(db_session, normal_user.id).listing(colliding=True)
 
     assert {entry.name for entry in entries} == {first.name, second.name}
     assert lonely.name not in {entry.name for entry in entries}
@@ -291,5 +294,5 @@ def test_colliding_filter_survives_the_repair_commit_it_triggers(db_session, nor
 
 
 def test_tag_operations_module_binds_the_names_the_rest_of_the_suite_patches():
-    for name in ("on_tags_changed", "lock_tags", "rewrite_stored_tag_names"):
+    for name in ("TagChange", "lock_tags", "rewrite_stored_tag_names"):
         assert hasattr(tag_operations, name)

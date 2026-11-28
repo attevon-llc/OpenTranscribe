@@ -1,4 +1,4 @@
-"""Characterization of ``resolve_or_create_tags`` (the batched resolver used by uploads).
+"""Characterization of ``TagResolver.resolve_all`` (the batched resolver used by uploads).
 
 Written before the tags backend rewrite. ``pins_current_behaviour`` names pin the
 exact-name fallback's limits: it repairs only an *empty* stored normalization, and a
@@ -15,7 +15,8 @@ from fixtures.tag_world import make_tag
 from fixtures.tag_world import word
 
 from app.models.tag import Tag
-from app.services.tag_service import resolve_or_create_tags
+from app.services.tag_scope import TagScope
+from app.services.tag_service import TagResolver
 
 
 @pytest.fixture
@@ -32,9 +33,8 @@ def commits(monkeypatch, db_session) -> list[int]:
 
 
 def _resolve(db, user, names: list[Any], **kwargs):
-    return resolve_or_create_tags(
-        db, names, user_id=user.id, organization_id=kwargs.pop("organization_id", None), **kwargs
-    )
+    scope = TagScope(user.id, kwargs.pop("organization_id", None))
+    return TagResolver(db, scope).resolve_all(names, **kwargs)
 
 
 def test_collapsed_variants_keep_the_first_spelling(db_session, normal_user):
@@ -136,12 +136,8 @@ def test_a_system_row_is_reused_rather_than_forked(db_session, normal_user):
 def test_new_rows_belong_to_the_given_tenant_and_carry_the_source(db_session):
     world = build_org_world(db_session)
 
-    (resolved,) = resolve_or_create_tags(
-        db_session,
-        [word("fresh")],
-        user_id=world.bob.id,
-        organization_id=world.org_a.id,
-        source="auto_ai",
+    (resolved,) = _resolve(
+        db_session, world.bob, [word("fresh")], organization_id=world.org_a.id, source="auto_ai"
     )
 
     assert (resolved.user_id, resolved.organization_id, resolved.source) == (

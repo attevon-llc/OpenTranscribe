@@ -1,4 +1,4 @@
-"""Shared pieces of the tag routes: the one router, write rights, and response building.
+"""Shared pieces of the tag routes: the one router, tag authorization and error translation.
 
 ``crud``, ``discovery``, ``operations`` and ``sharing`` all register onto the router defined
 here (see the package docstring for why it is one router). Reading and writing are separate
@@ -8,7 +8,6 @@ what they may change, and a tag they may not change is answered as missing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
@@ -19,87 +18,25 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.models.sharing import TagShare
-from app.models.tag import Tag
 from app.models.user import User
-from app.schemas.tag import Tag as TagSchema
-from app.schemas.tag import TagMutationResult
 from app.schemas.tag import TagShareTarget
 from app.services.request_context import RequestContext
 from app.services.tag_operations import TAG_NOT_FOUND
 from app.services.tag_operations import TAG_TENANT_MISMATCH as TENANT_MISMATCH
-from app.services.tag_operations import TagMutationOutcome
+from app.services.tag_operations import TagMutations
 from app.services.tag_operations import TagNotFoundError
 from app.services.tag_operations import TagTenantMismatchError
 from app.services.tag_scope import TagWriteRights
-from app.services.tag_scope import tag_ownership
 from app.services.tag_service import TAG_NAME_REQUIRED
 from app.services.tag_service import InvalidTagNameError
-from app.services.tag_service import tags_by_uuid
 
 router = APIRouter()
 
 
-def _write_rights(ctx: RequestContext, user_id: int) -> TagWriteRights:
-    """What this request may change: nothing under a support grant, else by role and tenant."""
-    return TagWriteRights(
-        user_id=user_id,
-        organization_id=ctx.org_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        is_org_admin=ctx.is_org_admin,
-        refused=ctx.bypass.under_grant,
-    )
-
-
-def _writable_tag_ids(
-    db: Session,
-    tag_uuids: list[UUID],
-    *,
-    user_id: int,
-    can_write_system: bool,
-    organization_id: int | None,
-    is_org_admin: bool = False,
-) -> list[int]:
-    """Internal ids for tags the caller may change, in request order.
-
-    Raises:
-        HTTPException: 404 for a tag that is unknown or not writable, so probing cannot tell
-            another account's tags from missing ones.
-    """
-    rights = TagWriteRights(user_id, organization_id, can_write_system, is_org_admin)
-    rows = tags_by_uuid(db, tag_uuids)
-    ids: list[int] = []
-    for tag_uuid in tag_uuids:
-        tag = rows.get(tag_uuid)
-        if tag is None or not rights.permits(tag):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, TAG_NOT_FOUND)
-        ids.append(tag.id)
-    return ids
-
-
-def _writable_uuids(db: Session, tag_uuids: Iterable[UUID], rights: TagWriteRights) -> set[UUID]:
-    """Which of these tags the caller may change, from one query."""
-    return {
-        tag_uuid for tag_uuid, tag in tags_by_uuid(db, tag_uuids).items() if rights.permits(tag)
-    }
-
-
-def _tag_response(tag: Tag, rights: TagWriteRights) -> TagSchema:
-    """The wire shape of a tag as this caller sees it."""
-    return TagSchema(
-        uuid=tag.uuid,
-        name=tag.name,
-        source=tag.source,
-        ownership=tag_ownership(tag, rights.user_id),
-        can_write=rights.permits(tag),
-    )
-
-
-def _mutation_response(outcome: TagMutationOutcome, rights: TagWriteRights) -> TagMutationResult:
-    """The wire shape of an operation's outcome, with its tag labelled for the caller."""
-    result = TagMutationResult.model_validate(outcome)
-    if outcome.tag is not None:
-        result.tag = _tag_response(outcome.tag, rights)
-    return result
+def _writable_tag_ids(db: Session, ctx: RequestContext, tag_uuids: list[UUID]) -> list[int]:
+    """Internal ids for the named tags when the request may change them; else a 404."""
+    with _tag_errors():
+        return TagMutations(db, TagWriteRights.of(ctx)).writable_ids(tag_uuids)
 
 
 def _person(user: User | None) -> str | None:

@@ -21,6 +21,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.services.platform_bypass import PlatformBypass
 from app.services.request_context import RequestContext
+from app.services.tag_operations import TagMutations
 
 _SECRET = "relation tags_secret_table does not exist"
 
@@ -47,10 +48,7 @@ def test_endpoint_using_internal_error_returns_opaque_500_bytes() -> None:
     app.dependency_overrides[get_current_active_user] = lambda: admin
     app.dependency_overrides[get_current_context] = lambda: ctx
 
-    with patch(
-        "app.api.endpoints.tags.crud.cleanup_unreferenced_tags",
-        side_effect=RuntimeError(_SECRET),
-    ):
+    with patch.object(TagMutations, "sweep_unused", side_effect=RuntimeError(_SECRET)):
         resp = TestClient(app).delete("/api/tags/cleanup")
 
     assert resp.status_code == 500

@@ -203,7 +203,7 @@ def _ensure_default_tags(db: Session) -> None:
 
     The rows are *system* tags: with neither ``user_id`` nor ``organization_id`` they
     appear in every tenant. This is the single place an ownerless tag is wanted, so
-    seeding bypasses ``resolve_or_create_tag`` (which always records an owner). The
+    seeding bypasses ``TagResolver`` (whose scope always names an owner). The
     lookup must carry the same predicate: a user's own "Meeting", or an organization's
     whose creator has gone (``user_id`` NULL, org set), must not satisfy the seeder and
     leave the shared row missing.

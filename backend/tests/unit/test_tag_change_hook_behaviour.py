@@ -1,4 +1,4 @@
-"""Characterization of ``on_tags_changed`` best-effort behaviour.
+"""Characterization of ``TagChange.announce`` best-effort behaviour.
 
 Written before the tags backend rewrite: Redis and the broker may each fail without failing
 the mutation that already committed, and the returned list is the deduplicated ids either way.
@@ -12,7 +12,7 @@ import pytest
 from fixtures.tag_recorders import record_reindex
 from fixtures.tag_world import make_file
 
-from app.services import tag_service
+from app.services.tag_service import TagChange
 
 
 class _Task:
@@ -46,6 +46,10 @@ class _Cache:
         self._record("files", uid)
 
 
+def _announce(db, files=(), *, user_id=None, system_scope=False):
+    return TagChange(files, user_id, system_scope).announce(db)
+
+
 @pytest.fixture
 def task(monkeypatch):
     return record_reindex(monkeypatch)
@@ -63,7 +67,7 @@ def cache(monkeypatch):
 
 def test_ids_are_deduplicated_in_first_seen_order_and_none_is_skipped(db_session, task, cache):
     mixed: list[Any] = [30, None, 10, 30, 20, 10]
-    result = tag_service.on_tags_changed(db_session, mixed)
+    result = _announce(db_session, mixed)
 
     assert result == [30, 10, 20]
     assert task.calls == [[30, 10, 20]]
@@ -71,15 +75,15 @@ def test_ids_are_deduplicated_in_first_seen_order_and_none_is_skipped(db_session
 
 def test_numeric_strings_are_coerced_to_int(db_session, task, cache):
     strings: list[Any] = ["7", 8, "7"]
-    assert tag_service.on_tags_changed(db_session, strings) == [7, 8]
+    assert _announce(db_session, strings) == [7, 8]
     assert task.calls == [[7, 8]]
 
 
 def test_no_files_enqueues_nothing_and_returns_an_empty_list(db_session, task, cache):
-    assert tag_service.on_tags_changed(db_session) == []
-    assert tag_service.on_tags_changed(db_session, []) == []
+    assert _announce(db_session) == []
+    assert _announce(db_session, []) == []
     only_none: list[Any] = [None]
-    assert tag_service.on_tags_changed(db_session, only_none) == []
+    assert _announce(db_session, only_none) == []
     assert task.calls == []
 
 
@@ -92,7 +96,7 @@ def test_a_redis_failure_is_swallowed_and_the_reindex_is_still_enqueued(
     for attr in ("invalidate_tags_global", "invalidate_tags", "invalidate_user_files"):
         monkeypatch.setattr(redis_cache_service.redis_cache, attr, getattr(broken, attr))
 
-    result = tag_service.on_tags_changed(db_session, [5, 6], user_id=1, system_scope=True)
+    result = _announce(db_session, [5, 6], user_id=1, system_scope=True)
 
     assert result == [5, 6]
     assert task.calls == [[5, 6]]
@@ -107,7 +111,7 @@ def test_an_enqueue_failure_is_swallowed_and_the_ids_are_still_returned(
     failing = _Task(fail=True)
     monkeypatch.setattr(search_file_field_tasks, "update_file_tags_index", failing)
 
-    result = tag_service.on_tags_changed(db_session, [4, 4, 9], user_id=1)
+    result = _announce(db_session, [4, 4, 9], user_id=1)
 
     assert result == [4, 9]
     assert failing.calls == [[4, 9]]
@@ -123,7 +127,7 @@ def test_both_failing_still_returns_the_ids(db_session, monkeypatch):
         monkeypatch.setattr(redis_cache_service.redis_cache, attr, getattr(broken, attr))
     monkeypatch.setattr(search_file_field_tasks, "update_file_tags_index", _Task(fail=True))
 
-    assert tag_service.on_tags_changed(db_session, [1, 2], user_id=3) == [1, 2]
+    assert _announce(db_session, [1, 2], user_id=3) == [1, 2]
 
 
 def test_the_actor_and_every_file_owner_have_their_caches_dropped(
@@ -131,7 +135,7 @@ def test_the_actor_and_every_file_owner_have_their_caches_dropped(
 ):
     shared = make_file(db_session, other_user)
 
-    tag_service.on_tags_changed(db_session, [shared.id], user_id=normal_user.id)
+    _announce(db_session, [shared.id], user_id=normal_user.id)
 
     assert {e for e in cache.events if e[0] in ("tags", "files")} == {
         ("tags", normal_user.id),
@@ -143,7 +147,7 @@ def test_the_actor_and_every_file_owner_have_their_caches_dropped(
 
 
 def test_system_scope_drops_the_global_tag_cache_first(db_session, normal_user, task, cache):
-    tag_service.on_tags_changed(db_session, user_id=normal_user.id, system_scope=True)
+    _announce(db_session, user_id=normal_user.id, system_scope=True)
 
     assert cache.events[0] == ("global", None)
     assert ("tags", normal_user.id) in cache.events
@@ -151,6 +155,6 @@ def test_system_scope_drops_the_global_tag_cache_first(db_session, normal_user, 
 
 
 def test_without_a_user_or_files_no_per_user_cache_is_touched(db_session, task, cache):
-    tag_service.on_tags_changed(db_session)
+    _announce(db_session)
 
     assert cache.events == []

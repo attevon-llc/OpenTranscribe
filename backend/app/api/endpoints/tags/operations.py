@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import UUID
 
 from fastapi import Depends
@@ -13,10 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.tags._common import _mutation_response
 from app.api.endpoints.tags._common import _tag_errors
-from app.api.endpoints.tags._common import _writable_tag_ids
-from app.api.endpoints.tags._common import _write_rights
 from app.api.endpoints.tags._common import router
 from app.api.hold_refusal import raise_hold_refusal
 from app.db.base import get_db
@@ -29,11 +28,8 @@ from app.schemas.tag import TagRenameRequest
 from app.services.hold_guard import HoldRefusedError
 from app.services.platform_access import TenancyMode
 from app.services.request_context import RequestContext
-from app.services.tag_operations import delete_tags
-from app.services.tag_operations import merge_tags
-from app.services.tag_operations import preview_tag_impact
-from app.services.tag_operations import promote_tags_to_shared
-from app.services.tag_operations import rename_tag
+from app.services.tag_operations import TagMutations
+from app.services.tag_scope import TagWriteRights
 
 
 @router.get("/impact", response_model=TagImpact)
@@ -47,17 +43,9 @@ def get_tag_impact(
 
     Reports the files you can open and the deployment-wide total separately.
     """
-    caller_id = current_user.id
-    tag_ids = _writable_tag_ids(
-        db,
-        tag_uuids,
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
-    report = preview_tag_impact(db, tag_ids, user_id=caller_id, organization_id=ctx.org_id)
-    return TagImpact.model_validate(report, from_attributes=True)
+    mutations = TagMutations(db, TagWriteRights.of(ctx))
+    with _tag_errors():
+        return mutations.preview(mutations.writable_ids(tag_uuids))
 
 
 @router.post(
@@ -78,27 +66,12 @@ def promote_tags_endpoint(
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only admin users can promote tags to the shared vocabulary"
         )
-    caller_id = current_user.id
-    tag_ids = _writable_tag_ids(
-        db,
-        payload.tag_uuids,
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
-    try:
-        with _tag_errors():
-            outcome = promote_tags_to_shared(
-                db,
-                tag_ids,
-                user_id=caller_id,
-                organization_id=ctx.org_id,
-                fold_across_tenants=ctx.bypass.mode is TenancyMode.SINGLE,
-            )
-    except HoldRefusedError as exc:
-        raise_hold_refusal(db, exc, actor=current_user, action="tag_merge")
-    return _mutation_response(outcome, _write_rights(ctx, caller_id))
+    mutations = TagMutations(db, TagWriteRights.of(ctx))
+    with _hold_refusal(db, current_user, "tag_merge"), _tag_errors():
+        return mutations.promote(
+            mutations.writable_ids(payload.tag_uuids),
+            across_tenants=ctx.bypass.mode is TenancyMode.SINGLE,
+        )
 
 
 @router.patch(
@@ -119,28 +92,10 @@ def rename_tag_endpoint(
     ``requires_confirmation`` is set, with that tag and the files affected;
     repeat with ``confirm_merge`` to fold this tag into it.
     """
-    caller_id = current_user.id
-    (tag_id,) = _writable_tag_ids(
-        db,
-        [tag_uuid],
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
-    try:
-        with _tag_errors():
-            outcome = rename_tag(
-                db,
-                tag_id,
-                payload.name,
-                confirm_merge=payload.confirm_merge,
-                user_id=caller_id,
-                organization_id=ctx.org_id,
-            )
-    except HoldRefusedError as exc:
-        raise_hold_refusal(db, exc, actor=current_user, action="tag_merge")
-    return _mutation_response(outcome, _write_rights(ctx, caller_id))
+    mutations = TagMutations(db, TagWriteRights.of(ctx))
+    with _hold_refusal(db, current_user, "tag_merge"), _tag_errors():
+        (renamed,) = mutations.writable_ids([tag_uuid])
+        return mutations.rename(renamed, payload.name, confirm_merge=payload.confirm_merge)
 
 
 @router.post(
@@ -156,31 +111,10 @@ def merge_tags_endpoint(
     ctx: RequestContext = Depends(get_current_context),
 ) -> TagMutationResult:
     """Fold the source tags into this tag; their files and grants move to it."""
-    caller_id = current_user.id
-    (target_id,) = _writable_tag_ids(
-        db,
-        [tag_uuid],
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
-    source_ids = _writable_tag_ids(
-        db,
-        payload.source_uuids,
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
-    try:
-        with _tag_errors():
-            outcome = merge_tags(
-                db, target_id, source_ids, user_id=caller_id, organization_id=ctx.org_id
-            )
-    except HoldRefusedError as exc:
-        raise_hold_refusal(db, exc, actor=current_user, action="tag_merge")
-    return _mutation_response(outcome, _write_rights(ctx, caller_id))
+    mutations = TagMutations(db, TagWriteRights.of(ctx))
+    with _hold_refusal(db, current_user, "tag_merge"), _tag_errors():
+        (target,) = mutations.writable_ids([tag_uuid])
+        return mutations.merge(target, mutations.writable_ids(payload.source_uuids))
 
 
 @router.delete(
@@ -193,18 +127,15 @@ def delete_tags_endpoint(
     ctx: RequestContext = Depends(get_current_context),
 ) -> TagMutationResult:
     """Delete tags. Their files lose them and their share grants go too."""
-    caller_id = current_user.id
-    tag_ids = _writable_tag_ids(
-        db,
-        tag_uuids,
-        user_id=caller_id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )
+    mutations = TagMutations(db, TagWriteRights.of(ctx))
+    with _hold_refusal(db, current_user, "tag_delete"), _tag_errors():
+        return mutations.delete(mutations.writable_ids(tag_uuids))
+
+
+@contextmanager
+def _hold_refusal(db: Session, actor: User, action: str) -> Iterator[None]:
+    """Answer a change that would touch a held file with the hold's 409, recorded as ``action``."""
     try:
-        with _tag_errors():
-            outcome = delete_tags(db, tag_ids, user_id=caller_id, organization_id=ctx.org_id)
+        yield
     except HoldRefusedError as exc:
-        raise_hold_refusal(db, exc, actor=current_user, action="tag_delete")
-    return _mutation_response(outcome, _write_rights(ctx, caller_id))
+        raise_hold_refusal(db, exc, actor=actor, action=action)

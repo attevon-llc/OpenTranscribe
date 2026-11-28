@@ -193,7 +193,7 @@ def _tag_file(db_session, user, media_file, name: str) -> None:
     is per-owner and `uq_tag_user_name` makes a second row an IntegrityError, so
     tagging two files with the same word — which is the whole point of a tag
     filter test — has to go through the same resolve-then-attach the product
-    does (``tag_service.resolve_or_create_tag``).
+    does (``TagResolver.resolve``).
     """
     tag = db_session.query(Tag).filter(Tag.user_id == user.id, Tag.name == name).first()
     if tag is None:

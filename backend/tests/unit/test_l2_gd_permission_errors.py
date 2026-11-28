@@ -328,21 +328,24 @@ def test_voiceprints_disabled_error_is_the_coded_409():
 # ---------------------------------------------------------------------------
 
 
-def test_require_editor_returns_the_refusal_detail_as_a_failed_result(
+def test_a_refused_file_returns_the_refusal_detail_as_a_failed_result(
     db_session, normal_user, other_user
 ):
     from app.services.tag_bulk import PERMISSION_ERROR
+    from app.services.tag_bulk import BulkTagger
     from app.services.tag_bulk import BulkTagOutcome
-    from app.services.tag_bulk import _require_editor
+    from app.services.tag_scope import TagScope
 
     media_file = _file(db_session, normal_user)
-    result = _require_editor(db_session, media_file.id, other_user.id, PlatformBypass.none())
+    stranger = BulkTagger(db_session, TagScope(other_user.id, None), PlatformBypass.none())
+    result = stranger._refusal(media_file.id)
     assert result is not None
     assert result.outcome is BulkTagOutcome.FAILED
     assert result.message == "Not authorized to access this file"
     assert result.error == PERMISSION_ERROR
     # Control: the owner is not refused.
-    assert _require_editor(db_session, media_file.id, normal_user.id, PlatformBypass.none()) is None
+    owner = BulkTagger(db_session, TagScope(normal_user.id, None), PlatformBypass.none())
+    assert owner._refusal(media_file.id) is None
 
 
 def test_bulk_tag_viewer_row_carries_the_editor_requirement_and_batch_continues(

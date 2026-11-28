@@ -215,10 +215,11 @@ class TestGuardDetector:
         assert find_role_derived_quarantine_args(src) == [(2, "conditional"), (3, "conditional")]
 
     def test_fires_on_a_service_function_keyword(self):
-        src = "def f(ctx, db):\n    return files_for_tag(db, 1, include_quarantined=ctx.bypass.user_is_admin)\n"
-        assert find_role_derived_quarantine_args(src) == [
-            (2, "files_for_tag(include_quarantined=)")
-        ]
+        src = (
+            "def f(ctx, catalog, tag_uuid):\n"
+            "    return catalog.files_of(tag_uuid, include_quarantined=ctx.bypass.user_is_admin)\n"
+        )
+        assert find_role_derived_quarantine_args(src) == [(2, "files_of(include_quarantined=)")]
 
     def test_fires_on_the_platform_reached_keyword(self):
         src = "def f(ctx, m):\n    return is_unavailable(m, platform_reached=ctx.bypass.user_is_admin)\n"

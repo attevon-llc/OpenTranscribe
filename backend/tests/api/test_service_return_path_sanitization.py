@@ -247,7 +247,7 @@ def test_batch_verify_speakers_per_speaker_failure_never_leaks_exception_text(
 
 
 # --------------------------------------------------------------------------- #
-# 4. tag_bulk.apply_tag_to_file -> POST /files/management/bulk-action
+# 4. tag_bulk.BulkTagger.apply -> POST /files/management/bulk-action
 # --------------------------------------------------------------------------- #
 
 
@@ -259,10 +259,10 @@ def test_bulk_tag_flush_failure_never_leaks_exception_text(
     # A blanket ``db_session.flush`` patch also catches SQLAlchemy's OWN
     # internal flush inside ``Session.begin_nested()`` (it snapshots pending
     # state before opening the savepoint) -- which fires before
-    # ``apply_tag_to_file``'s try/except is ever entered and turns this into
+    # ``BulkTagger.apply``'s try/except is ever entered and turns this into
     # an unhandled 500 that proves nothing about the sanitization. Only fail
-    # the deliberate ``db.flush()`` in ``tag_bulk``'s ``change`` closure (6380f279c
-    # moved it there from ``apply_tag_to_file``, which runs it through the savepoint helper).
+    # the deliberate ``db.flush()`` in ``tag_bulk``'s ``change`` closure, which
+    # ``BulkTagger.apply`` runs through the savepoint helper.
     _real_flush = db_session.flush
 
     def _raise_flush(*args, **kwargs):

@@ -36,10 +36,10 @@ from sqlalchemy.orm import Session
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.tag_operations import _better_confidence
-from app.services.tag_operations import _promote_origin
+from app.services.tag_fold import higher_confidence
+from app.services.tag_fold import stronger_origin
 from app.services.tag_scope import system_tag
-from app.services.tag_service import on_tags_changed
+from app.services.tag_service import TagChange
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,7 @@ def repair_cross_tenant_file_tags(
     """Move every cross-tenant ``file_tag`` row onto its file tenant's own tag.
 
     Walks the stray associations in ``file_tag.id`` order, ``batch_size`` at a time,
-    committing each batch, then fires one ``on_tags_changed`` for the touched files
+    committing each batch, then announces one ``TagChange`` for the touched files
     (cache invalidation; the indexed tag names are unchanged).
 
     Args:
@@ -140,8 +140,8 @@ def repair_cross_tenant_file_tags(
                 .first()
             )
             if kept is not None:
-                kept.source = _promote_origin(kept.source, link.source)
-                kept.ai_confidence = _better_confidence(kept.ai_confidence, link.ai_confidence)
+                kept.source = stronger_origin(kept.source, link.source)
+                kept.ai_confidence = higher_confidence(kept.ai_confidence, link.ai_confidence)
                 db.delete(link)
                 report.collapsed += 1
             else:
@@ -162,5 +162,5 @@ def repair_cross_tenant_file_tags(
             report.tags_created,
             len(report.file_ids),
         )
-        on_tags_changed(db, report.file_ids)
+        TagChange(report.file_ids).announce(db)
     return report

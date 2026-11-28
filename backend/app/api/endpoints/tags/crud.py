@@ -17,32 +17,28 @@ from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.tags._common import _tag_errors
-from app.api.endpoints.tags._common import _tag_response
-from app.api.endpoints.tags._common import _writable_uuids
-from app.api.endpoints.tags._common import _write_rights
 from app.api.endpoints.tags._common import router
 from app.api.hold_refusal import refuse_if_frozen
-from app.core.config import settings
+from app.core.constants import TAG_SOURCE_MANUAL
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.tag import Tag
 from app.schemas.tag import TagBase
 from app.schemas.tag import TagWithCount
-from app.services.redis_cache_service import TTL_TAGS
-from app.services.redis_cache_service import redis_cache
 from app.services.request_context import RequestContext
 from app.services.tag_bulk import REQUIRED_PERMISSION
-from app.services.tag_collisions import list_tags_filtered
-from app.services.tag_collisions import list_unused_tag_rows
-from app.services.tag_files import add_file_tag
+from app.services.tag_catalog import TagCatalog
+from app.services.tag_files import attach
 from app.services.tag_files import attached_tag_named
-from app.services.tag_files import remove_file_tag
+from app.services.tag_files import detach
 from app.services.tag_operations import TAG_NOT_FOUND
-from app.services.tag_operations import cleanup_unreferenced_tags
+from app.services.tag_operations import TagMutations
+from app.services.tag_scope import TagScope
+from app.services.tag_scope import TagWriteRights
 from app.services.tag_service import TAG_NAME_REQUIRED
-from app.services.tag_service import on_tags_changed
-from app.services.tag_service import resolve_or_create_tag
+from app.services.tag_service import TagChange
+from app.services.tag_service import TagResolver
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 
 logger = logging.getLogger(__name__)
@@ -60,13 +56,12 @@ def create_tag(
     Case, ``-``/``_`` and spacing variants resolve onto the existing tag; a
     merely similar name creates a new one. Names are clamped to 50 characters.
     """
-    caller_id = current_user.id
     with _tag_errors():
-        tag = resolve_or_create_tag(db, tag_in.name, user_id=caller_id, organization_id=ctx.org_id)
+        tag = TagResolver(db, TagScope.of(ctx)).resolve(tag_in.name)
     db.commit()
     db.refresh(tag)
-    on_tags_changed(db, user_id=caller_id)
-    return _tag_response(tag, _write_rights(ctx, caller_id))
+    TagChange(actor_id=current_user.id).announce(db)
+    return TagWriteRights.of(ctx).label(tag)
 
 
 @router.get("", response_model=list[TagWithCount])
@@ -86,39 +81,8 @@ def list_tags(
 
     The unfiltered personal list is served from a short-lived cache.
     """
-    caller_id = current_user.id
-    rights = _write_rights(ctx, caller_id)
-    cacheable = (
-        settings.READ_CACHE_ENABLED
-        and ctx.org_id is None
-        and not unused
-        and not colliding
-        and scope == "all"
-        and not rights.refused
-    )
-    cache_key = f"cache:tags:{caller_id}"
-    if cacheable:
-        cached = redis_cache.get(cache_key)
-        if cached is not None:
-            return list(cached)
-
-    entries = list_tags_filtered(
-        db,
-        user_id=caller_id,
-        organization_id=ctx.org_id,
-        unused=unused,
-        colliding=colliding,
-        scope=scope,
-    )
-    writable = _writable_uuids(db, [entry.uuid for entry in entries], rights)
-    rows = []
-    for entry in entries:
-        row = TagWithCount.model_validate(entry, from_attributes=True)
-        row.can_write = entry.uuid in writable
-        rows.append(row)
-    if cacheable:
-        redis_cache.set(cache_key, [row.model_dump(mode="json") for row in rows], ttl=TTL_TAGS)
-    return rows
+    catalog = TagCatalog(db, TagWriteRights.of(ctx))
+    return list(catalog.listing(unused=unused, colliding=colliding, kind=scope))
 
 
 @router.get("/unused", response_model=list[Tag])
@@ -128,10 +92,7 @@ def list_unused_tags(
     ctx: RequestContext = Depends(get_current_context),
 ) -> list[Tag]:
     """Your tenant's tags and system tags that none of your accessible files carry."""
-    caller_id = current_user.id
-    rights = _write_rights(ctx, caller_id)
-    rows = list_unused_tag_rows(db, user_id=caller_id, organization_id=ctx.org_id)
-    return [_tag_response(tag, rights) for tag in rows]
+    return TagCatalog(db, TagWriteRights.of(ctx)).unused()
 
 
 @router.delete(
@@ -162,9 +123,7 @@ def cleanup_unused_tags(
             "Retry with confirm=true, or use scope=mine.",
         )
     try:
-        deleted = cleanup_unreferenced_tags(
-            db, acting_user_id=current_user.id, organization_id=ctx.org_id, all_users=all_users
-        )
+        deleted = TagMutations(db, TagWriteRights.of(ctx)).sweep_unused(all_users=all_users)
     except (HTTPException, DomainError):
         raise
     except Exception:
@@ -197,30 +156,29 @@ def add_tag_to_file(
     Needs editor rights on the file. A file you cannot open is answered like an
     unknown uuid. Attaching a tag the file already carries changes nothing.
     """
-    caller_id = current_user.id
     media_file = get_file_by_uuid_with_permission(
         db,
         file_uuid,
-        caller_id,
+        current_user.id,
         bypass=ctx.bypass,
         organization_id=ctx.org_id,
         min_permission=REQUIRED_PERMISSION,
         conceal_inaccessible=True,
     )
-    file_id = media_file.id
-    file_org_id = media_file.organization_id
-    refuse_if_frozen(db, file_id, actor=current_user, action="tag_add")
+    target = int(media_file.id)
+    refuse_if_frozen(db, target, actor=current_user, action="tag_add")
     if "name" not in tag_data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, TAG_NAME_REQUIRED)
-    tag_in = TagBase(name=tag_data["name"])
+    # The tag lives in the FILE's tenant; the caller is its owner if it gets created.
+    file_scope = TagScope(current_user.id, media_file.organization_id)
     with _tag_errors():
-        tag = resolve_or_create_tag(db, tag_in.name, user_id=caller_id, organization_id=file_org_id)
-    added = add_file_tag(db, file_id, tag.id)
-    response = _tag_response(tag, _write_rights(ctx, caller_id))
+        tag = TagResolver(db, file_scope).resolve(TagBase(name=tag_data["name"]).name)
+    added = attach(db, target, tag.id, source=TAG_SOURCE_MANUAL)
+    shown = TagWriteRights.of(ctx).label(tag)
     db.commit()
     if added:
-        on_tags_changed(db, [file_id], user_id=caller_id)
-    return response
+        TagChange([target], current_user.id).announce(db)
+    return shown
 
 
 @router.delete(
@@ -240,22 +198,21 @@ def remove_tag_from_file(
     Needs editor rights on the file. A file you cannot open is answered like an
     unknown uuid.
     """
-    caller_id = current_user.id
     media_file = get_file_by_uuid_with_permission(
         db,
         file_uuid,
-        caller_id,
+        current_user.id,
         bypass=ctx.bypass,
         organization_id=ctx.org_id,
         min_permission=REQUIRED_PERMISSION,
         conceal_inaccessible=True,
     )
-    file_id = media_file.id
-    refuse_if_frozen(db, file_id, actor=current_user, action="tag_remove")
-    tag = attached_tag_named(db, file_id, tag_name)
+    target = int(media_file.id)
+    refuse_if_frozen(db, target, actor=current_user, action="tag_remove")
+    tag = attached_tag_named(db, target, tag_name)
     if tag is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, TAG_NOT_FOUND)
     logger.info("Detaching tag %s from file %s", tag.uuid, file_uuid)
-    remove_file_tag(db, file_id, tag.id)
+    detach(db, target, tag.id)
     db.commit()
-    on_tags_changed(db, [file_id], user_id=caller_id)
+    TagChange([target], current_user.id).announce(db)

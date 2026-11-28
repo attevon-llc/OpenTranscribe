@@ -7,6 +7,7 @@ route are in ``bulk_actions``.
 """
 
 import logging
+from dataclasses import asdict
 
 from fastapi import HTTPException
 from fastapi import Request
@@ -24,7 +25,6 @@ from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.tag import Tag
 from app.models.user import User
 from app.services.delete_permissions import DELETE_FORBIDDEN_DETAIL
 from app.services.dispatch_priority import nlp_priority
@@ -32,7 +32,7 @@ from app.services.file_route_queries import get_file_by_id
 from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.platform_bypass import PlatformBypass
 from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import apply_tag_to_file
+from app.services.tag_bulk import BulkTagResult
 from app.tasks.summarization import summarize_transcript_task
 from app.utils.db_helpers import file_has_transcript
 from app.utils.stuck_file_recovery import recover_stuck_file
@@ -49,6 +49,11 @@ class BulkActionResult(BaseModel):
     message: str
     error: str | None = None
     outcome: BulkTagOutcome | None = None
+
+    @classmethod
+    def from_tag_result(cls, file_uuid: str, result: BulkTagResult) -> "BulkActionResult":
+        """The row of one file of a tag batch: the tagger's answer under the file's public id."""
+        return cls(file_uuid=file_uuid, success=result.success, **asdict(result))
 
 
 #: Bulk verbs that change a file's content, and the ``content.hold.refused`` action each is
@@ -359,48 +364,6 @@ def _handle_redact_action(db: Session, file_uuid: str, file_id: int) -> BulkActi
         file_uuid=file_uuid,
         success=True,
         message=f"Redaction started (task: {dispatch.task_id})",
-    )
-
-
-def _apply_batch_tag(
-    db: Session,
-    file_uuid: str,
-    file_id: int,
-    tag: Tag | None,
-    *,
-    add: bool,
-    user_id: int,
-    bypass: PlatformBypass,
-) -> BulkActionResult:
-    """Attach (``add=True``) or detach the batch's tag on one file.
-
-    A thin adapter: ``tag_bulk.apply_tag_to_file`` owns the permission and tenant
-    checks, the per-file savepoint and the mapping of every failure onto a
-    ``failed`` outcome, so nothing is caught here. This only copies its result onto
-    the response row.
-
-    Args:
-        db: Database session.
-        file_uuid: Public id of the file, echoed on the row.
-        file_id: Internal id of the same file.
-        tag: The tag resolved once for the batch; None when a removal named a tag
-            that does not exist.
-        add: Attach when True, detach when False.
-        user_id: The caller.
-        bypass: The request's platform bypass.
-
-    Returns:
-        The file's row, carrying its ``BulkTagOutcome``.
-    """
-    applied = apply_tag_to_file(
-        db, file_id=file_id, tag=tag, add=add, user_id=user_id, bypass=bypass
-    )
-    return BulkActionResult(
-        file_uuid=file_uuid,
-        success=applied.success,
-        message=applied.message,
-        error=applied.error,
-        outcome=applied.outcome,
     )
 
 

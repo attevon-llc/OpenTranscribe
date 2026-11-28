@@ -2,7 +2,7 @@
 WHICH tags, collections and files an unattended LLM suggestion may touch.
 
 The tenancy suites exercise the happy path with a fresh service per call. These cover what
-they leave open: the per-instance caches are keyed by tenant (one instance serves several
+they leave open: the per-instance caches and pools are keyed by tenant (one instance serves several
 tenants within a task), a similar-named collection of ANOTHER tenant must not veto a create,
 a restricted match in a batch is skipped rather than fatal, the confidence/blank-name gates,
 and per-user scoping and validation of the persisted settings.
@@ -24,6 +24,7 @@ from app.models.upload_batch import UploadBatch
 from app.services.auto_label_service import AutoLabelService
 from app.services.auto_label_settings import get_user_auto_label_settings
 from app.services.auto_label_settings import save_user_auto_label_settings
+from app.services.tag_scope import TagScope
 
 
 def _u(prefix: str) -> str:
@@ -68,9 +69,9 @@ def test_tag_fuzzy_cache_is_keyed_by_tenant(gov):
     org_tag = _mk_tag(gov.db, base, gov.alice.id, gov.org.id)
     svc = AutoLabelService(gov.db)
 
-    assert svc.find_existing_similar_tag(base + "s", gov.alice.id, gov.org.id) == org_tag
-    # Same instance, personal tenant: the org's warm cache must not answer.
-    assert svc.find_existing_similar_tag(base + "s", gov.alice.id, None) is None
+    assert svc.matching_tag(base + "s", TagScope(gov.alice.id, gov.org.id)) == org_tag
+    # Same instance, personal tenant: the org's warm pool must not answer.
+    assert svc.matching_tag(base + "s", TagScope(gov.alice.id, None)) is None
 
 
 def test_collection_cache_is_keyed_by_tenant(gov):

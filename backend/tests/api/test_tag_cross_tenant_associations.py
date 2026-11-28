@@ -23,11 +23,13 @@ from fixtures.tag_world import word
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.services.platform_bypass import PlatformBypass
+from app.services.tag_bulk import BulkTagger
 from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import apply_tag_to_file
-from app.services.tag_service import lookup_tag_on_file
-from app.services.tag_service import normalize_tag_name
-from app.services.tag_service import resolve_or_create_tag
+from app.services.tag_bulk import BulkTagResult
+from app.services.tag_scope import TagScope
+from app.services.tag_service import TagName
+from app.services.tag_service import TagResolver
 
 
 def _tag_id_of(link) -> int:
@@ -57,6 +59,13 @@ def _links_on(db, media_file) -> list[FileTag]:
     return links
 
 
+def _bulk_apply(w, media_file, tag: Tag, *, add: bool) -> BulkTagResult:
+    """What the bulk rail answers for one file when alice applies ``tag`` to it."""
+    tagger = BulkTagger(w.db, TagScope(w.alice.id, None), PlatformBypass.none())
+    tagger.tag = tag
+    return tagger.apply(media_file.id, add=add)
+
+
 def repair_cross_tenant_file_tags(db, **kwargs):
     from app.services.tag_tenant_repair import repair_cross_tenant_file_tags as repair
 
@@ -80,10 +89,10 @@ def test_the_on_file_lookup_ignores_another_tenants_tag_on_the_file(w):
     stray = make_tag(w.db, name, user_id=w.alice.id)
     attach(w.db, org_file, stray)
 
-    found = lookup_tag_on_file(w.db, normalize_tag_name(name), org_file.id, w.org_a.id)
-    resolved = resolve_or_create_tag(
-        w.db, name, user_id=w.bob.id, organization_id=w.org_a.id, file_id=org_file.id
+    found = TagResolver(w.db, TagScope(w.bob.id, w.org_a.id)).carried_by(
+        org_file.id, TagName.parse(name)
     )
+    resolved = TagResolver(w.db, TagScope(w.bob.id, w.org_a.id)).resolve(name, file_id=org_file.id)
 
     assert found is None
     assert resolved.id != stray.id
@@ -98,13 +107,10 @@ def test_the_on_file_lookup_reuses_the_tenants_own_and_system_tags(w):
     attach(w.db, org_file, org_tag)
     attach(w.db, org_file, system)
 
-    assert (
-        lookup_tag_on_file(w.db, normalize_tag_name(org_tag.name), org_file.id, w.org_a.id)
-        == org_tag
-    )
-    assert (
-        lookup_tag_on_file(w.db, normalize_tag_name(system.name), org_file.id, w.org_a.id) == system
-    )
+    resolver = TagResolver(w.db, TagScope(w.alice.id, w.org_a.id))
+
+    assert resolver.carried_by(org_file.id, TagName.parse(org_tag.name)) == org_tag
+    assert resolver.carried_by(org_file.id, TagName.parse(system.name)) == system
 
 
 def test_the_on_file_lookup_prefers_the_tenant_row_over_a_same_named_system_row(w):
@@ -115,7 +121,8 @@ def test_the_on_file_lookup_prefers_the_tenant_row_over_a_same_named_system_row(
     attach(w.db, org_file, system)
     attach(w.db, org_file, org_tag)
 
-    assert lookup_tag_on_file(w.db, normalize_tag_name(name), org_file.id, w.org_a.id) == org_tag
+    resolver = TagResolver(w.db, TagScope(w.alice.id, w.org_a.id))
+    assert resolver.carried_by(org_file.id, TagName.parse(name)) == org_tag
 
 
 # ---------------------------------------------------------------------------
@@ -165,10 +172,7 @@ def test_bulk_attach_refuses_a_tag_of_another_tenant(w):
     personal = make_tag(w.db, word("personal"), user_id=w.alice.id)
     other_org = make_tag(w.db, word("org-b"), user_id=w.alice.id, org_id=w.org_b.id)
 
-    results = [
-        apply_tag_to_file(w.db, file_id=org_file.id, tag=tag, add=True, user_id=w.alice.id)
-        for tag in (personal, other_org)
-    ]
+    results = [_bulk_apply(w, org_file, tag, add=True) for tag in (personal, other_org)]
 
     for result in results:
         assert result.outcome is BulkTagOutcome.FAILED
@@ -186,7 +190,7 @@ def test_bulk_attach_accepts_the_files_own_tenant_and_system_tags(w):
     bobs_personal = make_tag(w.db, word("bobs"), user_id=w.bob.id)
 
     outcomes = [
-        apply_tag_to_file(w.db, file_id=f.id, tag=t, add=True, user_id=w.alice.id).outcome
+        _bulk_apply(w, f, t, add=True).outcome
         for f, t in (
             (org_file, org_tag),
             (org_file, system),
@@ -204,7 +208,7 @@ def test_bulk_detach_may_still_remove_a_stray_association(w):
     stray = make_tag(w.db, word("stray"), user_id=w.alice.id)
     attach(w.db, org_file, stray)
 
-    result = apply_tag_to_file(w.db, file_id=org_file.id, tag=stray, add=False, user_id=w.alice.id)
+    result = _bulk_apply(w, org_file, stray, add=False)
 
     assert result.outcome is BulkTagOutcome.REMOVED
     assert _tag_ids_on(w.db, org_file) == set()

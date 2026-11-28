@@ -163,7 +163,7 @@ def test_promotion_folds_every_tenant_in_a_single_tenant_deployment(single_tenan
 
 
 CLEANUP = "/api/tags/cleanup"
-SWEEP = "app.api.endpoints.tags.crud.cleanup_unreferenced_tags"
+SWEEP = "app.services.tag_operations.TagMutations.sweep_unused"
 
 
 def test_the_deployment_wide_sweep_needs_a_super_admin_in_a_multi_tenant_deployment(

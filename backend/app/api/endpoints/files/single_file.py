@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.tags._common import _write_rights
 from app.api.error_handlers import ErrorHandler
 from app.auth.audit_events import AuditEventType
 from app.core.env import env_bool
@@ -31,6 +30,7 @@ from app.services.content_audit import KIND_STREAM_URL
 from app.services.content_audit import record_file_event
 from app.services.playback_rendition import resolve_playback
 from app.services.request_context import RequestContext
+from app.services.tag_scope import TagWriteRights
 
 from .crud import get_media_file_by_uuid
 from .crud import update_media_file
@@ -94,7 +94,7 @@ def get_media_file(
         organization_id=ctx.org_id,
         bypass=ctx.bypass,
         reveal_hold_uuids=ctx.is_org_admin,
-        tag_rights=_write_rights(ctx, ctx.user.id),
+        tag_rights=TagWriteRights.of(ctx),
     )
     # After the read succeeded, so a refused or missing file is never recorded as viewed.
     # Thumbnails, captions, the waveform and segment pages are part of this view.

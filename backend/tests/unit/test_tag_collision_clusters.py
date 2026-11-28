@@ -7,8 +7,11 @@ seeded system tags and rows from other tests cannot satisfy or break an assertio
 from __future__ import annotations
 
 from difflib import SequenceMatcher
+from typing import Any
+from typing import get_args
 
 import pytest
+from fixtures.tag_recorders import catalog_for
 from fixtures.tag_recorders import count_commits
 from fixtures.tag_recorders import share_file
 from fixtures.tag_world import attach
@@ -16,17 +19,22 @@ from fixtures.tag_world import make_file
 from fixtures.tag_world import make_tag
 from fixtures.tag_world import word
 
+from app.core.config import settings
 from app.models.tag import Tag
-from app.services.tag_collisions import TAG_SCOPES
-from app.services.tag_collisions import accessible_usage_counts
-from app.services.tag_collisions import colliding_tag_ids
-from app.services.tag_collisions import files_for_tag
-from app.services.tag_collisions import find_tag_collisions
-from app.services.tag_collisions import list_tags_filtered
-from app.services.tag_collisions import list_unused_tag_rows
-from app.services.tag_collisions import refresh_stored_normalization
-from app.services.tag_collisions import tags_on_files
+from app.services.tag_catalog import TagKind
+from app.services.tag_collisions import colliding_ids
+from app.services.tag_collisions import repair_stored_forms
+from app.services.tag_operations import TagNotFoundError
+from app.services.tag_scope import TAG_OWNERSHIPS
+from app.services.tag_scope import TagScope
 from app.services.tag_service import normalize_tag_name
+
+
+@pytest.fixture(autouse=True)
+def _uncached_lists(monkeypatch):
+    """``TagCatalog.listing`` caches the unfiltered personal list per user in Redis; a list a
+    previous run left there would answer instead of the rows these tests create."""
+    monkeypatch.setattr(settings, "READ_CACHE_ENABLED", False)
 
 
 def _ours(clusters, stem: str):
@@ -37,8 +45,9 @@ def _named(entries, stem: str) -> list:
     return [e for e in entries if e.name.lower().startswith(stem)]
 
 
-def test_tag_scopes_are_the_list_vocabulary():
-    assert TAG_SCOPES == ("all", "mine", "system", "shared_with_me")
+def test_tag_kinds_are_the_list_vocabulary():
+    assert get_args(TagKind) == ("all", "mine", "system", "shared_with_me")
+    assert get_args(TagKind) == ("all", *TAG_OWNERSHIPS)
 
 
 # ---------------------------------------------------------------------------
@@ -58,9 +67,10 @@ def test_the_repair_fixes_null_and_stale_forms_commits_and_is_idempotent(
     db_session.commit()
     commits = count_commits(monkeypatch, db_session)
 
-    first = refresh_stored_normalization(db_session, user_id=normal_user.id, organization_id=None)
+    scope = TagScope(normal_user.id, None)
+    first = repair_stored_forms(db_session, scope)
     after_first = len(commits)
-    second = refresh_stored_normalization(db_session, user_id=normal_user.id, organization_id=None)
+    second = repair_stored_forms(db_session, scope)
 
     assert first >= 3
     assert second == 0
@@ -91,9 +101,7 @@ def test_variants_cluster_with_one_survivor_and_a_near_match_is_only_a_suggestio
     used = make_file(db_session, normal_user)
     attach(db_session, used, shouty)
 
-    clusters = _ours(
-        find_tag_collisions(db_session, user_id=normal_user.id, organization_id=None), stem
-    )
+    clusters = _ours(catalog_for(db_session, normal_user.id).collisions(), stem)
 
     assert len(clusters) == 1
     cluster = clusters[0]
@@ -120,9 +128,7 @@ def test_members_tied_on_usage_are_ordered_by_name(db_session, normal_user):
     stem = word("tie")
     underscore = make_tag(db_session, f"{stem}_alpha", user_id=normal_user.id)
     dash = make_tag(db_session, f"{stem}-Alpha", user_id=normal_user.id)
-    clusters = _ours(
-        find_tag_collisions(db_session, user_id=normal_user.id, organization_id=None), stem
-    )
+    clusters = _ours(catalog_for(db_session, normal_user.id).collisions(), stem)
     assert [m.uuid for m in clusters[0].members] == [dash.uuid, underscore.uuid]
     assert clusters[0].suggested_survivor_uuid == dash.uuid
 
@@ -132,12 +138,9 @@ def test_clusters_are_ordered_by_normalized_name_and_stable(db_session, normal_u
     for name in (f"{stem}-zeta", f"{stem}_ZETA", f"{stem}-alpha", f"{stem}_Alpha"):
         make_tag(db_session, name, user_id=normal_user.id)
 
-    first = _ours(
-        find_tag_collisions(db_session, user_id=normal_user.id, organization_id=None), stem
-    )
-    second = _ours(
-        find_tag_collisions(db_session, user_id=normal_user.id, organization_id=None), stem
-    )
+    catalog = catalog_for(db_session, normal_user.id)
+    first = _ours(catalog.collisions(), stem)
+    second = _ours(catalog.collisions(), stem)
 
     assert [c.normalized_name for c in first] == [
         f"{normalize_tag_name(stem)} alpha",
@@ -150,10 +153,7 @@ def test_another_accounts_same_named_tag_is_not_a_member(db_session, normal_user
     stem = word("own")
     make_tag(db_session, f"{stem}-solo", user_id=normal_user.id)
     make_tag(db_session, f"{stem}_SOLO", user_id=other_user.id)
-    assert (
-        _ours(find_tag_collisions(db_session, user_id=normal_user.id, organization_id=None), stem)
-        == []
-    )
+    assert _ours(catalog_for(db_session, normal_user.id).collisions(), stem) == []
 
 
 def test_colliding_ids_are_exactly_the_cluster_members(db_session, normal_user):
@@ -161,7 +161,7 @@ def test_colliding_ids_are_exactly_the_cluster_members(db_session, normal_user):
     a = make_tag(db_session, f"{stem}-pair", user_id=normal_user.id)
     b = make_tag(db_session, f"{stem} PAIR", user_id=normal_user.id)
     lone = make_tag(db_session, f"{stem}-lone", user_id=normal_user.id)
-    ids = colliding_tag_ids(db_session, user_id=normal_user.id, organization_id=None)
+    ids = colliding_ids(db_session, TagScope(normal_user.id, None))
     assert {a.id, b.id} <= ids
     assert lone.id not in ids
 
@@ -180,7 +180,7 @@ def test_usage_counts_distinct_accessible_files_only(db_session, normal_user, ot
         attach(db_session, media_file, tag)
     attach(db_session, theirs, hidden_only)
 
-    usage = accessible_usage_counts(db_session, user_id=normal_user.id, organization_id=None)
+    usage = catalog_for(db_session, normal_user.id).usage()
 
     assert usage[tag.id] == 2
     assert hidden_only.id not in usage
@@ -195,17 +195,10 @@ def test_scopes_partition_the_list_and_all_is_their_union(db_session, normal_use
     attach(db_session, shared_file, theirs)
     share_file(db_session, other_user, normal_user, shared_file)
 
+    catalog = catalog_for(db_session, normal_user.id)
     by_scope = {
-        scope: {
-            e.uuid: e.ownership
-            for e in _named(
-                list_tags_filtered(
-                    db_session, user_id=normal_user.id, organization_id=None, scope=scope
-                ),
-                stem,
-            )
-        }
-        for scope in TAG_SCOPES
+        kind: {e.uuid: e.ownership for e in _named(catalog.listing(kind=kind), stem)}
+        for kind in get_args(TagKind)
     }
 
     assert by_scope["mine"] == {mine.uuid: "mine"}
@@ -218,9 +211,10 @@ def test_scopes_partition_the_list_and_all_is_their_union(db_session, normal_use
     }
 
 
-def test_an_unknown_scope_is_rejected(db_session, normal_user):
+def test_an_unknown_kind_is_rejected(db_session, normal_user):
+    unknown: dict[str, Any] = {"kind": "ours"}
     with pytest.raises(ValueError):
-        list_tags_filtered(db_session, user_id=normal_user.id, organization_id=None, scope="ours")
+        catalog_for(db_session, normal_user.id).listing(**unknown)
 
 
 def test_unused_and_colliding_filters_combine(db_session, normal_user):
@@ -230,11 +224,10 @@ def test_unused_and_colliding_filters_combine(db_session, normal_user):
     lone = make_tag(db_session, f"{stem}-lone", user_id=normal_user.id)
     attach(db_session, make_file(db_session, normal_user), used_twin)
 
+    catalog = catalog_for(db_session, normal_user.id)
+
     def names(**filters) -> list[str]:
-        rows = list_tags_filtered(
-            db_session, user_id=normal_user.id, organization_id=None, **filters
-        )
-        return sorted(e.name for e in _named(rows, stem))
+        return sorted(e.name for e in _named(catalog.listing(**filters), stem))
 
     assert names(unused=True) == sorted([unused_twin.name, lone.name])
     assert names(colliding=True) == sorted([used_twin.name, unused_twin.name])
@@ -249,9 +242,7 @@ def test_the_list_orders_by_usage_then_name_and_reports_counts(db_session, norma
     for _ in range(2):
         attach(db_session, make_file(db_session, normal_user), heavy)
 
-    rows = _named(
-        list_tags_filtered(db_session, user_id=normal_user.id, organization_id=None), stem
-    )
+    rows = _named(catalog_for(db_session, normal_user.id).listing(), stem)
 
     assert [(e.uuid, e.usage_count) for e in rows] == [(heavy.uuid, 2), (a.uuid, 0), (b.uuid, 0)]
 
@@ -266,13 +257,9 @@ def test_unused_rows_count_only_accessible_files_and_are_ordered_by_name(
     attach(db_session, make_file(db_session, other_user), on_hidden_file)
     attach(db_session, make_file(db_session, normal_user), on_own_file)
 
-    rows = [
-        t
-        for t in list_unused_tag_rows(db_session, user_id=normal_user.id, organization_id=None)
-        if t.name.startswith(stem)
-    ]
+    rows = [t for t in catalog_for(db_session, normal_user.id).unused() if t.name.startswith(stem)]
 
-    assert [t.id for t in rows] == [never_used.id, on_hidden_file.id]
+    assert [t.uuid for t in rows] == [never_used.uuid, on_hidden_file.uuid]
 
 
 # ---------------------------------------------------------------------------
@@ -293,12 +280,14 @@ def test_tags_on_files_counts_only_accessible_files(db_session, normal_user, oth
     attach(db_session, f2, single)
     attach(db_session, theirs, hidden)
 
-    rows = tags_on_files(
-        db_session, [f1.id, f2.id, theirs.id], user_id=normal_user.id, organization_id=None
-    )
+    catalog = catalog_for(db_session, normal_user.id)
+    rows = catalog.on_files([f1.id, f2.id, theirs.id])
 
-    assert [(tag.id, count) for tag, count in rows] == [(common.id, 2), (single.id, 1)]
-    assert tags_on_files(db_session, [], user_id=normal_user.id, organization_id=None) == []
+    assert [(row.uuid, row.file_count, row.selection_size) for row in rows] == [
+        (common.uuid, 2, 3),
+        (single.uuid, 1, 3),
+    ]
+    assert catalog.on_files([]) == []
 
 
 def test_files_for_tag_lists_newest_first_with_the_true_total(db_session, normal_user, other_user):
@@ -308,13 +297,13 @@ def test_files_for_tag_lists_newest_first_with_the_true_total(db_session, normal
         attach(db_session, media_file, tag)
     attach(db_session, make_file(db_session, other_user), tag)
 
-    listed, total = files_for_tag(
-        db_session, tag.id, user_id=normal_user.id, organization_id=None, limit=2
+    listed = catalog_for(db_session, normal_user.id).files_of(
+        tag.uuid, limit=2, include_quarantined=False, hidden="exclude"
     )
 
-    assert total == 3
+    assert listed.total == 3
     newest_first = sorted(files, key=lambda f: (f.upload_time, f.id), reverse=True)
-    assert [f.id for f in listed] == [f.id for f in newest_first[:2]]
+    assert [f.uuid for f in listed.files] == [f.uuid for f in newest_first[:2]]
 
 
 def test_a_tag_reached_through_one_shared_file_lists_only_that_file(
@@ -326,6 +315,18 @@ def test_a_tag_reached_through_one_shared_file_lists_only_that_file(
     attach(db_session, private, tag)
     share_file(db_session, other_user, normal_user, shared)
 
-    listed, total = files_for_tag(db_session, tag.id, user_id=normal_user.id, organization_id=None)
+    listed = catalog_for(db_session, normal_user.id).files_of(
+        tag.uuid, limit=50, include_quarantined=False, hidden="exclude"
+    )
 
-    assert ([f.id for f in listed], total) == ([shared.id], 1)
+    assert ([f.uuid for f in listed.files], listed.total) == ([shared.uuid], 1)
+
+
+def test_files_of_a_tag_the_caller_cannot_see_is_not_found(db_session, normal_user, other_user):
+    tag = make_tag(db_session, word("inv"), user_id=other_user.id)
+    attach(db_session, make_file(db_session, other_user), tag)
+
+    with pytest.raises(TagNotFoundError):
+        catalog_for(db_session, normal_user.id).files_of(
+            tag.uuid, limit=50, include_quarantined=False, hidden="exclude"
+        )

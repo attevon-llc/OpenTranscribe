@@ -30,7 +30,7 @@ from app.models.user import User
 from app.schemas.tag import TagShareCreate
 from app.schemas.tag import TagShareTarget
 from app.services.request_context import RequestContext
-from app.services.tag_service import on_tags_changed
+from app.services.tag_service import TagChange
 from app.services.tag_sharing import TagShareError
 from app.services.tag_sharing import get_share
 from app.services.tag_sharing import get_tag
@@ -85,14 +85,7 @@ def list_tag_shares(
     Reuses the writable gate: who you have given a tag to is the owner's
     business, not every recipient's.
     """
-    tag_id = _writable_tag_ids(
-        db,
-        [tag_uuid],
-        user_id=current_user.id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )[0]
+    (tag_id,) = _writable_tag_ids(db, ctx, [tag_uuid])
     return [_share_target(share) for share in list_shares(db, tag_id)]
 
 
@@ -116,14 +109,7 @@ def create_tag_share(
     they use your word instead of coining a duplicate. Renaming, merging and
     deleting stay with you.
     """
-    tag_id = _writable_tag_ids(
-        db,
-        [tag_uuid],
-        user_id=current_user.id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )[0]
+    (tag_id,) = _writable_tag_ids(db, ctx, [tag_uuid])
     tag = get_tag(db, tag_id)
 
     target_user_id = None
@@ -152,7 +138,7 @@ def create_tag_share(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
 
-    on_tags_changed(db, user_id=current_user.id)
+    TagChange(actor_id=current_user.id).announce(db)
 
     _audit_tag_share(
         request,
@@ -186,20 +172,13 @@ def revoke_tag_share(
     media through the file arm of ``visible_to``. Only reaching it by name in
     the picker goes away.
     """
-    tag_id = _writable_tag_ids(
-        db,
-        [tag_uuid],
-        user_id=current_user.id,
-        can_write_system=ctx.bypass.deployment_scope_writable,
-        organization_id=ctx.org_id,
-        is_org_admin=ctx.is_org_admin,
-    )[0]
+    (tag_id,) = _writable_tag_ids(db, ctx, [tag_uuid])
     # Captured before revoke_share() deletes the row -- the audit event needs to
     # say WHO the grant was to, and that information is gone once it's gone.
     share = get_share(db, tag_id, share_uuid)
     if share is None or not revoke_share(db, tag_id, share_uuid):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share not found")
-    on_tags_changed(db, user_id=current_user.id)
+    TagChange(actor_id=current_user.id).announce(db)
 
     tag = get_tag(db, tag_id)
     _audit_tag_share(

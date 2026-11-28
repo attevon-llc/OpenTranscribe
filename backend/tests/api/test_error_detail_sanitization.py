@@ -79,7 +79,7 @@ def test_tag_cleanup_failure_does_not_echo_the_exception(
     def _raise(*args, **kwargs):
         raise RuntimeError(f"could not run SQL against {SENTINEL}")
 
-    monkeypatch.setattr("app.api.endpoints.tags.crud.cleanup_unreferenced_tags", _raise)
+    monkeypatch.setattr("app.services.tag_operations.TagMutations.sweep_unused", _raise)
 
     with caplog.at_level(logging.ERROR):
         response = client.delete("/api/tags/cleanup", headers=admin_token_headers)

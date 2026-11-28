@@ -15,7 +15,7 @@ import logging
 import uuid
 
 import pytest
-from fixtures.tag_recorders import record_hook
+from fixtures.tag_recorders import record_changes
 from sqlalchemy import text
 
 from app.models.collection import CollectionMember
@@ -46,20 +46,20 @@ def _suggestion(gov, media_file, *, tags=(), collections=()) -> TopicSuggestion:
 def failing_name(monkeypatch):
     """Make the tag/collection resolver hit a real database error for one name."""
     names: set[str] = set()
-    real_tag = AutoLabelService._get_or_create_tag_with_dedup
+    real_tag = AutoLabelService._suggested_tag
     real_coll = AutoLabelService._get_or_create_collection_with_dedup
 
-    def tag(self, name, *args, **kwargs):
+    def tag(self, media_file, name):
         if name in names:
             self.db.execute(text("SELECT 1/0"))
-        return real_tag(self, name, *args, **kwargs)
+        return real_tag(self, media_file, name)
 
     def coll(self, name, *args, **kwargs):
         if name in names:
             self.db.execute(text("SELECT 1/0"))
         return real_coll(self, name, *args, **kwargs)
 
-    monkeypatch.setattr(AutoLabelService, "_get_or_create_tag_with_dedup", tag)
+    monkeypatch.setattr(AutoLabelService, "_suggested_tag", tag)
     monkeypatch.setattr(AutoLabelService, "_get_or_create_collection_with_dedup", coll)
     return names
 
@@ -132,7 +132,7 @@ def test_a_clean_run_has_no_failures_and_is_stamped_complete(gov, failing_name):
 
 def test_the_change_hook_runs_once_per_batch_with_the_file_owner(gov, monkeypatch):
     """Two new tags on one file are one hook call, credited to the owner, not one per tag."""
-    hook = record_hook(monkeypatch, "app.services.auto_label_service")
+    hook = record_changes(monkeypatch)
     f = gov.file(gov.alice, org=None)
     suggestion = _suggestion(
         gov,
@@ -150,12 +150,12 @@ def test_the_change_hook_runs_once_per_batch_with_the_file_owner(gov, monkeypatc
     assert len(result["auto_applied_tags"]) == 2
     assert len(hook.calls) == 1
     assert set(hook.calls[0]["files"]) == {f.id}
-    assert hook.calls[0]["user_id"] == gov.alice.id
-    assert hook.calls[0]["system_scope"] is False
+    assert hook.calls[0]["actor_id"] == gov.alice.id
+    assert hook.calls[0]["vocabulary_wide"] is False
 
 
 def test_the_change_hook_is_skipped_when_every_tag_was_already_on_the_file(gov, monkeypatch):
-    hook = record_hook(monkeypatch, "app.services.auto_label_service")
+    hook = record_changes(monkeypatch)
     f = gov.file(gov.alice, org=None)
     names = [_u("Seen One"), _u("Seen Two")]
     suggestion = _suggestion(gov, f, tags=[{"name": n, "confidence": 0.9} for n in names])

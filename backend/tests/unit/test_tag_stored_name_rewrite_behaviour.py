@@ -12,7 +12,7 @@ from fixtures.tag_world import word
 from fixtures.tenant_rows import make_watch_source
 
 from app.models.watch_source import WatchSource
-from app.services.tag_operations import rewrite_stored_tag_names
+from app.services.tag_stored_names import rewrite_stored_tag_names
 
 
 def _stored(db, source: WatchSource):

@@ -19,13 +19,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
 from app.core.constants import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
-from app.core.constants import FUZZY_MATCH_THRESHOLD
 from app.core.constants import TAG_SOURCE_AUTO_AI
 from app.core.constants import TAG_SOURCE_BULK_GROUP
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
 from app.services import audit_outbox
@@ -35,14 +33,14 @@ from app.services.content_audit import stage_content_event
 from app.services.hold_guard import frozen_states
 from app.services.hold_guard import is_frozen
 from app.services.permission_service import PermissionService
-from app.services.tag_scope import owned_or_system
-from app.services.tag_scope import tenant_first
+from app.services.tag_files import attach
+from app.services.tag_scope import TagScope
 from app.services.tag_service import InvalidTagNameError
+from app.services.tag_service import TagChange
+from app.services.tag_service import TagName
+from app.services.tag_service import TagResolver
 from app.services.tag_service import names_are_similar
 from app.services.tag_service import normalize_tag_name
-from app.services.tag_service import on_tags_changed
-from app.services.tag_service import resolve_or_create_tag
-from app.services.tag_service import suggest_similar_tag
 
 logger = logging.getLogger(__name__)
 
@@ -56,51 +54,17 @@ class AutoLabelService:
 
     def __init__(self, db: Session):
         self.db = db
-        # Tags belong to a tenant since v420, so the fuzzy-match cache is keyed
-        # by (user id, organization id). A single flat list would match one
-        # tenant's suggestion against another tenant's vocabulary.
-        self._tag_cache: dict[tuple[int, int | None], list[Tag]] = {}
+        # The fuzzy-match pool per scope: one tenant's suggestion must never be matched
+        # against (and then attached from) another tenant's vocabulary (v420).
+        self._tag_pools: dict[TagScope, list[Tag]] = {}
         # Collections belong to a tenant since v422: keyed the same way, so an
         # org recording can never fuzzy-match (and join) a personal collection or
         # another org's.
         self._collection_cache: dict[tuple[int, int | None], list[Collection]] = {}
 
     # =========================================================================
-    # Name Normalization & Fuzzy Matching
+    # Matching suggestions to what exists
     # =========================================================================
-
-    @staticmethod
-    def normalize_name(name: str) -> str:
-        """Normalize a name for deduplication comparison.
-
-        A pass-through to ``tag_service.normalize_tag_name``, which is the only
-        place tag-name normalization is defined. It is kept as a method because
-        callers use it for more than tag lookup: the batch grouping keys the
-        collections it creates by the normalized name.
-        """
-        return normalize_tag_name(name)
-
-    @staticmethod
-    def are_names_similar(a: str, b: str, threshold: float = FUZZY_MATCH_THRESHOLD) -> bool:
-        """Report whether two names are close enough under SequenceMatcher.
-
-        The comparison itself is ``tag_service.names_are_similar``; this method
-        just forwards to it.
-        """
-        return names_are_similar(a, b, threshold)
-
-    def _get_all_tags_cached(self, user_id: int, organization_id: int | None) -> list[Tag]:
-        """Return the tenant's reusable tags, cached per instance to avoid N queries."""
-        key = (user_id, organization_id)
-        if key not in self._tag_cache:
-            self._tag_cache[key] = (
-                self.db.query(Tag).filter(owned_or_system(user_id, organization_id)).all()
-            )
-        return self._tag_cache[key]
-
-    def _invalidate_tag_cache(self, user_id: int, organization_id: int | None) -> None:
-        """Invalidate a tenant's tag cache after creating a new tag."""
-        self._tag_cache.pop((user_id, organization_id), None)
 
     def _get_user_collections_cached(
         self, user_id: int, organization_id: int | None = None
@@ -130,9 +94,7 @@ class AutoLabelService:
             .filter(PermissionService.collection_tenant_pred(user_id, organization_id))
             .all()
         )
-        return any(
-            cid not in usable_ids and self.are_names_similar(name, cname) for cid, cname in rows
-        )
+        return any(cid not in usable_ids and names_are_similar(name, cname) for cid, cname in rows)
 
     def _invalidate_collection_cache(
         self, user_id: int, organization_id: int | None = None
@@ -140,47 +102,25 @@ class AutoLabelService:
         """Invalidate a tenant's collection cache after creating a new collection."""
         self._collection_cache.pop((user_id, organization_id), None)
 
-    def find_existing_similar_tag(
-        self, suggested_name: str, user_id: int, organization_id: int | None = None
-    ) -> Tag | None:
-        """Find an existing tag of the tenant that matches the suggested name.
+    def matching_tag(self, suggested_name: str, scope: TagScope) -> Tag | None:
+        """The tag of ``scope`` a model's suggestion should reuse, or None.
 
-        Scoped to the tenant's tags (``organization_id``; ``None`` = the user's
-        personal ones) plus the system vocabulary — matching against every tag
-        in the deployment would both leak other tenants' names into this file
-        and attach their row across the tenant boundary.
+        The folded name decides first; failing that, the closest similar name in the scope's
+        own vocabulary (its tenant's tags and the system's, so no other tenant's row is ever
+        reused). Reusing a merely similar tag without asking anyone is reserved for this
+        service: the name came from a model, so there is no person to confirm it. Names a
+        person typed resolve on the folded name only.
 
-        1. Exact normalized_name match (uses index)
-        2. Fallback: SequenceMatcher scan of cached tags
-
-        Acting on step 2 without anyone confirming it is reserved for this
-        service: the name came from the model, so there is no person to ask.
-        Paths that receive a name a person typed stop at step 1 and match
-        normalized-exact only.
+        Raises:
+            InvalidTagNameError: The suggestion is empty once cleaned.
         """
-        normalized = self.normalize_name(suggested_name)
-
-        # Fast path: exact normalized match. tenant_first() puts a tenant row
-        # ahead of a same-named system row.
-        tag: Tag | None = (
-            self.db.query(Tag)
-            .filter(Tag.normalized_name == normalized, owned_or_system(user_id, organization_id))
-            .order_by(*tenant_first())
-            .first()
-        )
-        if tag:
-            return tag
-
-        # Slow path: fuzzy scan over the tenant-scoped tag cache. The cache is
-        # keyed by tenant, so one tenant's suggestion can never match — and
-        # then reuse — another tenant's row.
-        return suggest_similar_tag(
-            self.db,
-            suggested_name,
-            user_id=user_id,
-            organization_id=organization_id,
-            candidates=self._get_all_tags_cached(user_id, organization_id),
-        )
+        resolver = TagResolver(self.db, scope)
+        exact = resolver.find(TagName.parse(suggested_name))
+        if exact is not None:
+            return exact
+        if scope not in self._tag_pools:
+            self._tag_pools[scope] = resolver.candidates()
+        return resolver.closest(suggested_name, pool=self._tag_pools[scope])
 
     def find_existing_similar_collection(
         self, user_id: int, suggested_name: str, organization_id: int | None = None
@@ -193,7 +133,7 @@ class AutoLabelService:
         """
         user_collections = self._get_user_collections_cached(user_id, organization_id)
         for coll in user_collections:
-            if self.are_names_similar(suggested_name, coll.name):
+            if names_are_similar(suggested_name, coll.name):
                 return coll
         return None
 
@@ -232,18 +172,21 @@ class AutoLabelService:
             logger.info(f"Auto-label skipped for file {media_file.id}: under a legal hold")
             return result
 
+        file_id = int(media_file.id)
+
         def apply_tag(name: str, confidence: float) -> int | None:
-            # The tag lands in the FILE's tenant (issue #1050), credited to the file
-            # owner: this runs unattended, so there is no "current user" to attribute it to.
-            tag = self._get_or_create_tag_with_dedup(
-                name,
-                int(media_file.user_id),
-                organization_id=media_file.organization_id,
-                file_id=int(media_file.id),
+            tag = self._suggested_tag(media_file, name)
+            # Not hold-checked again: the frozen gate above already decided, and a file held
+            # while its first run is still in flight finishes that run.
+            linked = attach(
+                self.db,
+                file_id,
+                tag.id,
+                source=TAG_SOURCE_AUTO_AI,
+                confidence=confidence,
+                enforce_hold=False,
             )
-            return (
-                int(media_file.id) if self._add_tag_to_file(media_file, tag, confidence) else None
-            )
+            return file_id if linked else None
 
         def apply_collection(name: str, confidence: float) -> Collection | None:
             # Like tags: the collection is the FILE's tenant's, credited to the file owner (#1051).
@@ -253,15 +196,16 @@ class AutoLabelService:
             joined = self._add_file_to_collection(media_file, collection, confidence)
             return collection if joined else None
 
-        # Files whose tag set actually changed, flushed through ``on_tags_changed`` once
-        # after the commit: the hook drops every user's cached tag list and enqueues a
-        # search refresh, so calling it per applied tag re-did that work T times.
-        retagged_file_ids: list[int] = []
-        joined_collections: list[Collection] = []
-        if apply_tags:
-            retagged_file_ids = self._apply_each(
+        # One announcement after the commit for every file that gained a tag, not one per tag:
+        # each drops cached lists and queues a reindex.
+        tagged = (
+            self._apply_each(
                 "tags", suggestion.suggested_tags or [], confidence_threshold, apply_tag, result
             )
+            if apply_tags
+            else []
+        )
+        joined_collections: list[Collection] = []
         if apply_collections:
             joined_collections = self._apply_each(
                 "collections",
@@ -285,10 +229,9 @@ class AutoLabelService:
 
         self._announce_collection_joins(media_file, joined_collections)
 
-        if retagged_file_ids:
-            # No request user on this background path; the hook resolves the file owners on
-            # its own, so the owner's id stands in for the acting user.
-            on_tags_changed(self.db, retagged_file_ids, user_id=int(media_file.user_id))
+        if tagged:
+            # Unattended: the file owner stands in for the acting user.
+            TagChange(tagged, int(media_file.user_id)).announce(self.db)
 
         logger.info(
             f"Auto-applied {len(result['auto_applied_tags'])} tags and "
@@ -390,44 +333,23 @@ class AutoLabelService:
             update_file_access_index.delay([int(media_file.id)])
         audit_outbox.deliver_staged(self.db)
 
-    def _get_or_create_tag_with_dedup(
-        self,
-        name: str,
-        user_id: int,
-        *,
-        organization_id: int | None,
-        file_id: int | None = None,
-        source: str = TAG_SOURCE_AUTO_AI,
-    ) -> Tag:
-        """Get or create a tag in ``organization_id``'s tenant, fuzzy-matching to dedupe.
+    def _suggested_tag(self, media_file: MediaFile, name: str) -> Tag:
+        """The tag a suggestion for ``media_file`` lands on, reused or created.
 
-        ``user_id`` is the file owner and ``organization_id`` the file's tenant
-        on the background path, so an LLM-suggested tag derived from an org
-        recording lands in that org's shared vocabulary — never in the owner's
-        personal one, where it would follow them into every other tenant — and
-        never becomes an ownerless (deployment-visible) row.
-
-        A fuzzy hit is reused here with no confirmation step, which is allowed
-        only because this is the auto-labeling path (see
-        :meth:`find_existing_similar_tag`).
-        Creation itself delegates to the shared resolver so normalization, the
-        length clamp, and the SAVEPOINT-guarded insert stay identical across
-        every path.
+        The scope is the FILE's tenant credited to the file's owner (issue #1050): there is
+        no current user on this background path, and an organization recording's tag belongs
+        in that organization's vocabulary, never in the owner's personal one and never as a
+        system row. A tag the file already carries under the name wins over creating one.
         """
-        existing = self.find_existing_similar_tag(name, user_id, organization_id)
-        if existing:
-            return existing
-
-        tag = resolve_or_create_tag(
-            self.db,
-            name,
-            user_id=user_id,
-            organization_id=organization_id,
-            source=source,
-            file_id=file_id,
+        scope = TagScope(int(media_file.user_id), media_file.organization_id)
+        reused = self.matching_tag(name, scope)
+        if reused is not None:
+            return reused
+        created = TagResolver(self.db, scope).resolve(
+            name, source=TAG_SOURCE_AUTO_AI, file_id=int(media_file.id)
         )
-        self._invalidate_tag_cache(user_id, organization_id)
-        return tag
+        self._tag_pools.pop(scope, None)
+        return created
 
     def _get_or_create_collection_with_dedup(
         self,
@@ -480,39 +402,6 @@ class AutoLabelService:
                 return existing_collection, False
             raise
 
-    def _add_tag_to_file(self, media_file: MediaFile, tag: Tag, confidence: float) -> bool:
-        """Attach ``tag`` to the file unless the link already exists.
-
-        Returns:
-            True only when this call wrote a new file-tag row. The caller collects
-            the ids of files that got one and runs ``on_tags_changed`` once for the
-            whole batch; running it per tag repeated a global cache invalidation and
-            a reindex enqueue for the same file.
-        """
-        existing = (
-            self.db.query(FileTag)
-            .filter(FileTag.media_file_id == media_file.id, FileTag.tag_id == tag.id)
-            .first()
-        )
-        if existing:
-            return False
-
-        try:
-            nested = self.db.begin_nested()
-            file_tag = FileTag(
-                media_file_id=media_file.id,
-                tag_id=tag.id,
-                source=TAG_SOURCE_AUTO_AI,
-                ai_confidence=confidence,
-            )
-            self.db.add(file_tag)
-            self.db.flush()
-            return True
-        except IntegrityError:
-            nested.rollback()
-            logger.debug(f"Duplicate file_tag for file={media_file.id} tag={tag.id}, skipping")
-            return False
-
     def _add_file_to_collection(
         self, media_file: MediaFile, collection: Collection, confidence: float
     ) -> bool:
@@ -561,7 +450,7 @@ class AutoLabelService:
             if not suggestion or not suggestion.suggested_tags:
                 continue
             for tag_data in suggestion.suggested_tags:
-                normalized = self.normalize_name(tag_data.get("name", ""))
+                normalized = normalize_tag_name(tag_data.get("name", ""))
                 if not normalized:
                     continue
                 key = (mf.organization_id, normalized)

@@ -25,7 +25,6 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.files.bulk_action_handlers import HIDE_ACTIONS
 from app.api.endpoints.files.bulk_action_handlers import BulkActionResult
 from app.api.endpoints.files.bulk_action_handlers import RedactionNotEnabledError
-from app.api.endpoints.files.bulk_action_handlers import _apply_batch_tag
 from app.api.endpoints.files.bulk_action_handlers import _handle_cancel_action
 from app.api.endpoints.files.bulk_action_handlers import _handle_delete_action
 from app.api.endpoints.files.bulk_action_handlers import _handle_hide_action
@@ -44,16 +43,15 @@ from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
 from app.legal.processing_gate import check_processing_allowed_for_file
-from app.models.tag import Tag
 from app.models.user import User
 from app.services.platform_bypass import PlatformBypass
 from app.services.request_context import RequestContext
 from app.services.tag_bulk import CHANGED_OUTCOMES
 from app.services.tag_bulk import TAG_ACTIONS
+from app.services.tag_bulk import BulkTagger
 from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResolution
-from app.services.tag_bulk import refresh_tagged_files
-from app.services.tag_bulk import resolve_bulk_tag
+from app.services.tag_scope import TagScope
+from app.services.tag_service import TAG_NAME_REQUIRED
 from app.services.tag_service import InvalidTagNameError
 
 router = APIRouter()
@@ -121,7 +119,7 @@ def _process_single_file_action(
     num_speakers: int | None = None,
     disable_diarization: bool = False,
     organization_id: OrgScope = UNSCOPED,
-    tag: Tag | None = None,
+    tagger: BulkTagger | None = None,
     is_org_admin: bool = False,
     ctx: RequestContext | None = None,
     http_request: Request | None = None,
@@ -209,12 +207,8 @@ def _process_single_file_action(
         "identify_speakers": lambda: _handle_identify_speakers_action(
             db, file_uuid, file_id, current_user.id, bulk=bulk
         ),
-        "add_tag": lambda: _apply_batch_tag(
-            db, file_uuid, file_id, tag, add=True, user_id=current_user.id, bypass=bypass
-        ),
-        "remove_tag": lambda: _apply_batch_tag(
-            db, file_uuid, file_id, tag, add=False, user_id=current_user.id, bypass=bypass
-        ),
+        "add_tag": lambda: _tag_row(tagger, file_uuid, file_id, add=True),
+        "remove_tag": lambda: _tag_row(tagger, file_uuid, file_id, add=False),
     }
 
     handler = action_handlers.get(action)
@@ -229,6 +223,30 @@ def _process_single_file_action(
     )
 
 
+def _tag_row(
+    tagger: BulkTagger | None, file_uuid: str, file_id: int, *, add: bool
+) -> BulkActionResult:
+    """One file of a tag batch, as its response row."""
+    if tagger is None:  # the route prepares a tagger for every tag verb
+        raise RuntimeError("tag action without a prepared tagger")
+    return BulkActionResult.from_tag_result(file_uuid, tagger.apply(file_id, add=add))
+
+
+def _prepare_tagger(db: Session, ctx: RequestContext, request: BulkActionRequest) -> BulkTagger:
+    """The batch's tagger, its tag resolved (and for an add, created) before any file is touched.
+
+    A support grant is refused first: resolving an add inserts, and a grant must never leave
+    a new tag in the tenant's vocabulary.
+    """
+    refuse_under_support_grant(ctx)
+    tagger = BulkTagger(db, TagScope.of(ctx), ctx.bypass)
+    try:
+        tagger.prepare(request.action, request.tag_name)
+    except InvalidTagNameError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, TAG_NAME_REQUIRED) from exc
+    return tagger
+
+
 @router.post("/management/bulk-action", response_model=list[BulkActionResult])
 def bulk_file_action(
     request: BulkActionRequest,
@@ -238,25 +256,8 @@ def bulk_file_action(
     ctx: RequestContext = Depends(get_current_context),
 ):
     """Perform bulk actions on multiple files."""
-    is_tag_action = request.action in TAG_ACTIONS
-    resolution = BulkTagResolution(None)
-    if is_tag_action:
-        # Refused before resolving: adding resolves by inserting, and a support grant
-        # must never leave a new tag in the tenant's vocabulary.
-        refuse_under_support_grant(ctx)
-        try:
-            resolution = resolve_bulk_tag(
-                db,
-                request.action,
-                request.tag_name,
-                user_id=current_user.id,
-                organization_id=ctx.org_id,
-            )
-        except InvalidTagNameError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Tag name is required",
-            ) from exc
+    tagger = _prepare_tagger(db, ctx, request) if request.action in TAG_ACTIONS else None
+    is_tag_action = tagger is not None
 
     try:
         results = []
@@ -278,7 +279,7 @@ def bulk_file_action(
                     num_speakers=request.num_speakers,
                     disable_diarization=bool(request.disable_diarization),
                     organization_id=ctx.org_id,
-                    tag=resolution.tag,
+                    tagger=tagger,
                     is_org_admin=ctx.is_org_admin,
                     ctx=ctx,
                     http_request=http_request,
@@ -318,17 +319,12 @@ def bulk_file_action(
                     )
                 )
 
-        if is_tag_action:
-            changed_uuids = [r.file_uuid for r in results if r.outcome in CHANGED_OUTCOMES]
+        if tagger is not None:
+            changed = [row.file_uuid for row in results if row.outcome in CHANGED_OUTCOMES]
             # Every file's change is already committed and the reindex is idempotent, so a
             # failed refresh must not turn those committed results into an error response.
             try:
-                refresh_tagged_files(
-                    db,
-                    changed_uuids,
-                    user_id=current_user.id,
-                    created_tag_id=resolution.created_tag_id,
-                )
+                tagger.finish(changed)
             except Exception:
                 logger.exception(f"Post-batch tag refresh failed after bulk {request.action}")
 

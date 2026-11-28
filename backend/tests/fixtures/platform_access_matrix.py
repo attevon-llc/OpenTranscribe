@@ -36,6 +36,7 @@ from typing import Any
 
 from fixtures.platform_access_matrix_tables import CONTENT_GUARD_TEXT
 from fixtures.platform_access_matrix_tables import CONTENT_GUARDS
+from fixtures.platform_access_matrix_tables import CTX_BYPASS_BUILDERS
 from fixtures.platform_access_matrix_tables import INLINE_ROLE_ROUTES
 from fixtures.platform_access_matrix_tables import REVEAL_WIDENER_SITES
 from fixtures.platform_access_matrix_tables import SCOPE_WIDENER_SITES
@@ -273,6 +274,44 @@ def uses_bypass(source: str) -> bool:
         or (isinstance(n, ast.Attribute) and n.attr == "bypass")
         for n in ast.walk(tree)
     )
+
+
+def _builds_scope_from_context(tree: ast.AST) -> bool:
+    """Whether the code calls ``<Builder>.of(ctx)`` for a class in ``CTX_BYPASS_BUILDERS``."""
+    return any(
+        isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "of"
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id in CTX_BYPASS_BUILDERS
+        and any(_is_context(arg) for arg in n.args)
+        for n in ast.walk(tree)
+    )
+
+
+def reaches_bypass(source: str, helpers: dict[str, str] | None = None) -> bool:
+    """Whether the handler's CODE reads the bypass, directly or through a scope built from ctx.
+
+    A scope object built from the context (``TagWriteRights.of(ctx)``) carries the bypass
+    decision to whatever authorizes with it, so building one counts, in the handler or in a
+    module-level helper the handler hands the context to, one call deep (``helpers`` maps a
+    function name to its source).
+    """
+    tree = _handler_tree(source)
+    if tree is None:
+        return False
+    if uses_bypass(source) or _builds_scope_from_context(tree):
+        return True
+    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        helper_source = (helpers or {}).get(getattr(call.func, "id", None) or "", "")
+        helper_tree = _handler_tree(helper_source) if helper_source else None
+        if (
+            helper_tree is not None
+            and any(_is_context(arg) for arg in call.args)
+            and (uses_bypass(helper_source) or _builds_scope_from_context(helper_tree))
+        ):
+            return True
+    return False
 
 
 DEPLOYMENT_SCOPE_CALLS = frozenset({"require_deployment_scope", "deployment_scope_writable"})
@@ -570,18 +609,45 @@ def handler_sources(app: Any) -> dict[str, str]:
     return sources
 
 
-def module_helpers(endpoint: Any, cache: dict[str, dict[str, str]]) -> dict[str, str]:
-    """Source of every function defined in the handler's own module, for the one-call-deep scan."""
+def module_helpers(
+    endpoint: Any, cache: dict[str, dict[str, str]], *, siblings: bool = False
+) -> dict[str, str]:
+    """Source of every function defined in the handler's own module, for the one-call-deep scan.
+
+    ``siblings`` adds the functions the module imports from another module of the same package
+    (a router split across files shares helpers that way).
+    """
     module = inspect.getmodule(endpoint)
     if module is None:
         return {}
-    if module.__name__ not in cache:
-        cache[module.__name__] = {
+    key = f"{module.__name__}|{siblings}"
+    if key not in cache:
+        package = module.__name__.rpartition(".")[0]
+
+        def reachable(func: Any) -> bool:
+            if func.__module__ == module.__name__:
+                return True
+            return siblings and func.__module__.rpartition(".")[0] == package
+
+        cache[key] = {
             name: handler_source(func)
             for name, func in inspect.getmembers(module, inspect.isfunction)
-            if func.__module__ == module.__name__
+            if reachable(func)
         }
-    return cache[module.__name__]
+    return cache[key]
+
+
+def route_helpers(app: Any) -> dict[str, dict[str, str]]:
+    """``"METHOD path"`` -> the helpers its handler can reach (see ``module_helpers``)."""
+    from fastapi.routing import APIRoute
+
+    cache: dict[str, dict[str, str]] = {}
+    return {
+        f"{method} {route.path}": module_helpers(route.endpoint, cache, siblings=True)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in sorted(route.methods)
+    }
 
 
 def route_rows(app: Any) -> list[Row]:

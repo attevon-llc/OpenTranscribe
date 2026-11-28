@@ -210,17 +210,47 @@ def test_every_content_route_has_an_explicit_guard_that_its_code_bears_out(deriv
     from app.main import app
 
     sources = matrix.handler_sources(app)
+    helpers = matrix.route_helpers(app)
     content = {r.key for r in derived if r.kind == "route" and r.gate == "content"}
     assert content, "no content routes found"
     assert sorted(content - set(tables.CONTENT_GUARDS)) == [], "content routes without an entry"
     assert sorted(set(tables.CONTENT_GUARDS) - content) == [], "entries for routes that are gone"
-    wrong = [
-        key
-        for key in content
-        if (tables.CONTENT_GUARDS[key] in {"bypass", "bypass-scope"})
-        != matrix.uses_bypass(sources[key])
-    ]
+    # ``caller`` means the handler never reads the bypass itself (a scope object built from the
+    # context may still sit behind it, only labelling what the caller may write).
+    reads = {
+        "bypass": lambda key: matrix.uses_bypass(sources[key]),
+        "bypass-scope": lambda key: matrix.reaches_bypass(sources[key], helpers[key]),
+        "caller": lambda key: not matrix.uses_bypass(sources[key]),
+    }
+    wrong = [key for key in content if not reads[tables.CONTENT_GUARDS[key]](key)]
     assert not wrong, f"CONTENT_GUARDS disagrees with the handler's code for: {sorted(wrong)}"
+
+
+def test_the_scope_builders_that_carry_the_bypass_really_read_it():
+    """``CTX_BYPASS_BUILDERS`` is a claim about each class's ``of``; read its code to check it."""
+    from app.services import tag_scope
+
+    assert {"TagWriteRights"} == tables.CTX_BYPASS_BUILDERS
+    for name in tables.CTX_BYPASS_BUILDERS:
+        source = matrix.handler_source(getattr(tag_scope, name).of)
+        assert matrix.uses_bypass(source), f"{name}.of no longer reads ctx.bypass"
+    assert not matrix.uses_bypass(matrix.handler_source(tag_scope.TagScope.of))
+
+
+def test_a_scope_built_from_the_context_counts_as_reading_the_bypass():
+    direct = "def f(ctx):\n    return TagWriteRights.of(ctx).can_write_system\n"
+    other = "def f(ctx):\n    return TagScope.of(ctx)\n"
+    prose = 'def f(ctx):\n    """Uses TagWriteRights.of(ctx)."""\n    return 1\n'
+    via_helper = "def f(db, ctx):\n    return _gate(db, ctx)\n"
+    helper = {"_gate": "def _gate(db, ctx):\n    return TagWriteRights.of(ctx)\n"}
+    assert matrix.reaches_bypass(direct) is True
+    assert matrix.reaches_bypass(other) is False
+    assert matrix.reaches_bypass(prose) is False
+    assert matrix.reaches_bypass(via_helper) is False
+    assert matrix.reaches_bypass(via_helper, helper) is True
+    assert (
+        matrix.reaches_bypass(via_helper, {"_gate": "def _gate(db, ctx):\n    return 1\n"}) is False
+    )
 
 
 def test_inline_role_routes_table_has_no_stale_entries(derived):

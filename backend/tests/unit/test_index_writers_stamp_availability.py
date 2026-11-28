@@ -52,9 +52,31 @@ def _calls(tree: ast.AST) -> list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, 
     return found
 
 
+def _attr_call(node: ast.AST, method: str) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == method
+    )
+
+
+def _passes_availability(call: ast.Call) -> bool:
+    """``availability=`` or a ``**meta.chunk_fields()`` splat (which always carries it)."""
+    return any(
+        kw.arg == "availability" or (kw.arg is None and _attr_call(kw.value, "chunk_fields"))
+        for kw in call.keywords
+    )
+
+
 def _names_availability(func: ast.AST) -> bool:
-    """A dict literal in ``func`` keyed by ``AVAILABILITY_FIELD`` or ``"availability"``."""
+    """``func`` builds its metadata with ``FileIndexMetadata.plane_metadata`` or a dict literal.
+
+    ``plane_metadata`` always stamps ``AVAILABILITY_FIELD`` (pinned in
+    ``test_file_index_metadata``); a hand-built dict must name the field itself.
+    """
     for node in ast.walk(func):
+        if _attr_call(node, "plane_metadata"):
+            return True
         if isinstance(node, ast.Dict):
             for key in node.keys:
                 if isinstance(key, ast.Name) and key.id == "AVAILABILITY_FIELD":
@@ -69,11 +91,7 @@ def scan(source: str, relpath: str) -> list[str]:
     offenders = []
     for func, call in _calls(ast.parse(source)):
         name = getattr(call.func, "attr", None) or getattr(call.func, "id", None)
-        if name in _WRITERS:
-            ok = any(kw.arg == "availability" for kw in call.keywords)
-        else:
-            ok = _names_availability(func)
-        if not ok:
+        if not (_passes_availability(call) if name in _WRITERS else _names_availability(func)):
             offenders.append(f"{relpath}::{func.name}")
     return offenders
 
@@ -109,9 +127,18 @@ def test_the_scanner_fires_on_a_call_without_it_and_stays_clean_with_it():
     plane_good = (
         "def f(s, m):\n    s._index_summary_plane(base_metadata={AVAILABILITY_FIELD: m['a']})\n"
     )
+    chunk_splat = "def f(s, m):\n    s.index_transcript_chunks(file_id=1, **m.chunk_fields())\n"
+    other_splat = "def f(s, m):\n    s.index_transcript_chunks(file_id=1, **m.other_fields())\n"
+    plane_builder = (
+        "def f(s, m):\n"
+        "    b = m.plane_metadata(user_id=1, indexed_at=None, embedding_model=None)\n"
+        "    s._index_digest_plane(base_metadata=b)\n"
+    )
     assert scan(bad, "x.py") == ["x.py::f"]
     assert scan(plane_bad, "x.py") == ["x.py::f"]
+    assert scan(other_splat, "x.py") == ["x.py::f"]
     assert scan(good, "x.py") == [] and scan(plane_good, "x.py") == []
+    assert scan(chunk_splat, "x.py") == [] and scan(plane_builder, "x.py") == []
 
 
 # --- the chunk plane writes what it is given ------------------------------------------------

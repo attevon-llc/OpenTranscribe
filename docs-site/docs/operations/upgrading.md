@@ -164,7 +164,7 @@ in order, the same way a run through each intermediate version would.
 
 "Supported in principle" and "tested" are different claims, though. **The upgrade paths the release
 rehearsal exercises are jumps from the newest published release of each of the last 2 minor series
-below the target.** Every other starting version is untested: not unsupported (the migration chain
+below the target** (`OT_UPGRADE_SOURCE_MINORS`, default `2`, in `scripts/release-tests/lib/versions.sh`). Every other starting version is untested: not unsupported (the migration chain
 does not care where it starts), but never run by anyone before you, so it can surface a migration
 ordering issue or an old schema shape nothing has looked at recently. In a git clone,
 `./scripts/release-tests/test-upgrade.sh --list-sources` prints the exact sources a release

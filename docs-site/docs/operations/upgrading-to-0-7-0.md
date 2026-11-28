@@ -269,7 +269,7 @@ ordinary roles. If your `.env` was copied from an older `.env.example`, it still
 `WORKER_DB_MAX_OVERFLOW=3`, which overrides the new default: change it to `0`, and add
 `THREADED_WORKER_DB_MAX_OVERFLOW=3`. Each extra prefork child costs two connections, so raise
 `PG_MAX_CONNECTIONS` with any concurrency you raise. See
-[Performance Tuning](./performance-tuning.md#connection-budget).
+[Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget).
 
 ### API capacity and overload limits
 

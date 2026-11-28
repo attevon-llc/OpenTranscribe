@@ -64,6 +64,14 @@ def test_the_api_runs_in_demo_mode_with_the_lite_image_semantics():
     assert env["API_MEDIATED_UPLOAD_ENABLED"] == "false"
 
 
+def test_the_usage_report_demo_switch_is_set_where_a_report_could_run():
+    services = _compose(DEMO)["services"]
+
+    for name in ("backend", "celery-cpu-worker", "celery-nlp-worker"):
+        env = services[name]["environment"]
+        assert env["OPENTRANSCRIBE_DEMO_MODE"] == "true", name
+
+
 def test_demo_mode_is_a_literal_not_read_from_the_project_env():
     """.env.example ships DEMO_MODE=false, and compose interpolates from .env."""
     values = {

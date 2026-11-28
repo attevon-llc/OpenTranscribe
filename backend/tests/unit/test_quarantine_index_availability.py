@@ -44,19 +44,43 @@ SPEAKERS = "speakers_q_v4"
 # --- an in-memory cluster that obeys the bodies ------------------------------------------------
 
 
+class _IndicesClient:
+    """The ``client.indices`` surface a stamp touches, shaped like opensearch-py's
+    ``IndicesClient`` (``exists``/``get_mapping``/``put_mapping``, keyword ``index``).
+
+    The stamp verifies the ``availability`` mapping before its first write, so a stand-in
+    without ``get_mapping`` makes the stamp fail the way a cluster that cannot answer would.
+    Each existing index here already maps ``availability`` as a keyword, so no write is needed.
+    """
+
+    def __init__(self, existing: Any) -> None:
+        self._existing = existing
+
+    def exists(self, index: str) -> bool:
+        return index in self._existing
+
+    def get_mapping(self, index: str) -> dict[str, Any]:
+        return {index: {"mappings": {"properties": {"availability": {"type": "keyword"}}}}}
+
+    def put_mapping(self, index: str, body: dict[str, Any]) -> None:
+        raise AssertionError(f"{index} already maps availability; nothing should be added")
+
+
+@pytest.fixture(autouse=True)
+def _fresh_mapping_memo(monkeypatch):
+    """The once-per-process mapping verification must not carry between tests."""
+    from app.services.opensearch_service import indices
+
+    monkeypatch.setattr(indices, "_availability_mapping_checked", set())
+
+
 class InMemoryCluster:
     """Holds documents per index; answers ``search`` (plain or kNN) and ``update_by_query``."""
 
     def __init__(self, indices: dict[str, list[dict[str, Any]]]) -> None:
         self.docs = indices
         self.bodies: list[dict[str, Any]] = []
-        outer = self
-
-        class _Indices:
-            def exists(self, index: str) -> bool:
-                return index in outer.docs
-
-        self.indices = _Indices()
+        self.indices = _IndicesClient(self.docs)
 
     def search(self, index: str, body: dict[str, Any], **_kw: Any) -> dict[str, Any]:
         self.bodies.append(body)
@@ -253,7 +277,7 @@ def test_the_stamp_rewrites_only_documents_not_already_quarantined(monkeypatch):
         return {"updated": 2, "version_conflicts": 0, "failures": []}
 
     recording = SimpleNamespace(
-        indices=SimpleNamespace(exists=lambda index: index == "chunks_r"),
+        indices=_IndicesClient({"chunks_r"}),
         update_by_query=_update_by_query,
     )
     monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_r")

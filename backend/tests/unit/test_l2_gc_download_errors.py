@@ -25,7 +25,7 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
 from app.core.exceptions import UpstreamServiceError
 from app.main import app as real_app
-from app.services import media_download_service as mds
+from app.services import media_download_ytdlp as ytdlp
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.protected_media_types import MediaCredentials
@@ -94,7 +94,7 @@ def _ydl_raising(exc: Exception) -> type:
 
 @pytest.mark.parametrize("raised", [yt_dlp.DownloadError("boom /secret/path"), RuntimeError("x")])
 def test_extract_video_info_refuses_with_generic_400(service, monkeypatch, raised):
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.extract_video_info("https://example.com/v")
     _assert_refusal(exc.value, 400, _READ_INFO, InvalidInputError)
@@ -104,7 +104,7 @@ def test_extract_video_info_refuses_with_generic_400(service, monkeypatch, raise
 
 def test_extract_playlist_info_refuses_with_generic_400(service, monkeypatch):
     raised = RuntimeError("playlist boom")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.extract_playlist_info(_PLAYLIST_URL)
     _assert_refusal(exc.value, 400, _READ_PLAYLIST, InvalidInputError)
@@ -121,7 +121,7 @@ def test_download_video_refuses_an_invalid_url(service, tmp_path):
 
 def test_download_video_download_error_is_400(service, monkeypatch, tmp_path):
     raised = yt_dlp.DownloadError("leaky /etc/cookies")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     _assert_refusal(
@@ -132,7 +132,7 @@ def test_download_video_download_error_is_400(service, monkeypatch, tmp_path):
 
 def test_download_video_unexpected_error_is_500(service, monkeypatch, tmp_path):
     raised = RuntimeError("unexpected")
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(raised))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     _assert_refusal(exc.value, 500, "The media download failed.", OperationFailedError)
@@ -406,7 +406,7 @@ def test_stored_text_and_category_of_a_url_validation_refusal():
 
 
 def test_stored_text_and_category_of_a_500_refusal(service, monkeypatch, tmp_path):
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _ydl_raising(RuntimeError("x")))
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(RuntimeError("x")))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
         service.download_video("https://example.com/v", str(tmp_path))
     assert str(exc.value) == "500: The media download failed."

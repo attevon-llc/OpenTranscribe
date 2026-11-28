@@ -20,6 +20,8 @@ from app.core.exceptions import UpstreamServiceError
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import media_download_service as mds
+from app.services import media_download_staging as staging
+from app.services import media_download_ytdlp as ytdlp
 from app.services import protected_media_providers
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_protocol import ProtectedMediaProvider
@@ -80,7 +82,7 @@ def no_ytdlp(monkeypatch):
     def _forbidden(*_a, **_k):
         raise AssertionError("yt-dlp must not be used for a protected URL")
 
-    monkeypatch.setattr(mds.yt_dlp, "YoutubeDL", _forbidden)
+    monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _forbidden)
 
 
 def _registry(monkeypatch, providers: list) -> None:
@@ -214,7 +216,7 @@ class _StopError(Exception):
 
 
 def test_staging_forwards_the_credentials_to_extract_and_download(monkeypatch, tmp_path):
-    monkeypatch.setattr(mds.settings, "TEMP_DIR", tmp_path)
+    monkeypatch.setattr(staging.settings, "TEMP_DIR", tmp_path)
     service = MediaDownloadService()
     calls: list[tuple[str, tuple, dict]] = []
 
@@ -257,7 +259,7 @@ def test_staging_forwards_the_credentials_to_extract_and_download(monkeypatch, t
 
 
 def test_staging_without_a_video_id_never_downloads(monkeypatch, tmp_path):
-    monkeypatch.setattr(mds.settings, "TEMP_DIR", tmp_path)
+    monkeypatch.setattr(staging.settings, "TEMP_DIR", tmp_path)
     service = MediaDownloadService()
     downloads: list[str] = []
     monkeypatch.setattr(service, "extract_video_info", lambda url, **kw: {"title": "t"})

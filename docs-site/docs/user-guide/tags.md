@@ -50,7 +50,7 @@ The manager's tools combine:
 
 - **Search** narrows the list as you type.
 - **Sort** by most-used or by name.
-- **Views** — All, Unused (no file you can see carries it), and Collisions (tags that
+- **Tag filters** — **All**, **Not in use** (no file you can see carries it), and **Duplicates** (tags that
   normalize to the same name, grouped with a suggested survivor).
 - **Tag ownership** filters by who the tag belongs to (below).
 
@@ -130,12 +130,6 @@ merge a collision cluster the surviving name is always chosen explicitly.
 ## Files under a legal hold
 
 A file under a [legal hold](./legal-holds.md) is listed under a locked **Legal hold** entry that the application works out for you. It is not a real tag: you cannot rename, delete or apply it, and it goes away when the last hold is released. You also cannot add tags to, or remove tags from, a held file, and a tag that a held file carries cannot be merged away or deleted.
-
-## Tags and search
-
-Filtering by a tag and searching for it return the same files. If they ever disagree
-after a large merge, the search index refresh is still catching up; it converges on
-its own.
 
 ## Related
 

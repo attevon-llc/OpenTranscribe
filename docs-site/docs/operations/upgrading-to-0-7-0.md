@@ -6,11 +6,14 @@ description: What to expect when you upgrade an existing OpenTranscribe install 
 
 # Upgrading to 0.7.0
 
-Back up, update, and the backend brings the database up to date on its own when it starts.
-This page lists the changes that can stop an existing install from working until you adjust a
-setting, so that nothing surprises you. They are marked **Check this if...**.
+Back up, update, and the `migrate` step brings the database up to date before the backend
+starts. This page lists the changes that can stop an existing install from working until you
+adjust a setting, so that nothing surprises you. They are marked **Check this if...**. The full
+list of changes is in the [changelog](https://github.com/davidamacey/OpenTranscribe/blob/master/CHANGELOG.md).
 
-## Before you upgrade: back up
+## Do this first
+
+### Before you upgrade: back up
 
 ```bash
 # An installed deployment
@@ -27,30 +30,7 @@ See [Backup & Restore](./backup-restore.md). Then update:
 ./opentranscribe.sh update --version v0.7.0   # or pin this release explicitly
 ```
 
-## Migrations run in their own step
-
-**Check this if...** you run OpenTranscribe from your own compose files, or on Kubernetes or ECS.
-
-The compose files now contain a one-shot `migrate` service. It applies the migrations and
-exits, and only then do `backend` and the Celery workers start. The backend no longer migrates
-itself in the shipped production, lite and offline files (`RUN_MIGRATIONS_ON_STARTUP=false`
-there). Nothing changes for you if you use `./opentranscribe.sh update`: it installs the new
-compose files and the migration runs first, as before. A failed migration is now visible in
-`./opentranscribe.sh logs migrate`, and the backend is not started.
-
-- **Own compose files without a `migrate` service:** they keep working. The backend defaults to
-  `RUN_MIGRATIONS_ON_STARTUP=true` and migrates when it starts.
-- **Orchestrated deploys:** run `python -m app.startup.migrate` as a Job before the rollout and
-  start the API with `RUN_MIGRATIONS_ON_STARTUP=false`. If your Job ran `alembic upgrade head`,
-  switch it: the new command also does the post-upgrade work `alembic` alone skips (deferred
-  index builds, database role grants) and seeds the initial data.
-- **A migration lock that is never released** used to make every backend wait forever. A runner
-  now gives up after `MIGRATION_LOCK_TIMEOUT_S` (default 900 s), names the session that holds
-  the lock, and exits with code `3`.
-
-See [How migrations run](./upgrading.md#how-migrations-run).
-
-## Hardened startup checks
+### Hardened startup checks
 
 **Check this if...** your `.env` predates the current installer, or you wrote it by hand.
 
@@ -82,14 +62,46 @@ stay readable. To keep storing objects unencrypted on purpose, set
 encryption lines. See [environment variables](../configuration/environment-variables.md).
 
 Object-store encryption is now **on by default** in every install, development included:
-`MINIO_KMS_AUTO_ENCRYPTION` counts as `on` when `.env` does not set it, and MinIO cannot start
-without `MINIO_KMS_SECRET_KEY`. An `.env` with neither line (written by hand, or trimmed) now
-needs the key, or the two opt-out lines above. From 0.7.0 on, `./opentranscribe.sh start` (and
-`update` on a production install) stops with these instructions before MinIO is started. It never
-invents a key for an existing install, because a key you have not backed up puts every object
-written with it at risk.
+`MINIO_KMS_AUTO_ENCRYPTION` counts as `on` when `.env` does not set it, and the object store
+(Silo, see [Object storage](./object-storage.md)) cannot start without `MINIO_KMS_SECRET_KEY`. An
+`.env` with neither line needs the key or the two opt-out lines above. From 0.7.0 on,
+`./opentranscribe.sh start` (and `update` on a production install) stops with these instructions
+before the object store is started. It never invents a key for an existing install, because a key
+you have not backed up puts every object written with it at risk. The same checks are described
+in [Production deployment](./production-deployment.md).
 
-## LDAP certificate verification
+### OpenSearch moves from 3.4.0 to 3.10.1
+
+**Check this if...** you run your own compose files, pin the OpenSearch image yourself, or run
+an external OpenSearch cluster.
+
+The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `3.4.0`). This is
+an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
+by the new version, and the transcript, speaker and voiceprint indices keep working without a
+reindex. `./opentranscribe.sh update` pulls the new image and restarts the container; nothing
+else is needed.
+
+- **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
+  going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.
+  The speaker and voiceprint indices are **not** rebuildable from the database, so use the
+  backup that exports them (`./opentranscribe.sh backup`; see [Backup & Restore](./backup-restore.md)).
+- **Reindex is a fallback, not a step.** If search results look wrong after the upgrade (for
+  example, neural search answers with keyword-only results), run **Settings > Data & Storage >
+  Search & Indexing > Reindex**, or `POST /api/search/reindex` as an administrator. The backend
+  re-checks the embedding model and the search pipelines every time it starts.
+- **Cluster settings are unchanged.** The compose file still sets the ML Commons options for CPU
+  inference and model registration. 3.10 tightens the ML Commons connector address checks
+  (link-local and cloud metadata addresses are always refused). The app registers no remote
+  connectors, so it is unaffected; if you registered your own, read the
+  [OpenSearch breaking changes](https://docs.opensearch.org/latest/breaking-changes/) page.
+- **Your own cluster:** OpenSearch 3.4.0 or newer still satisfies the application, and the
+  client library is unchanged (`opensearch-py` 3.x supports every 3.x server).
+- **Single node only:** the shipped deployment restarts once. Do not mix 3.4 and 3.10 nodes in
+  one cluster.
+
+## Check this if you sign in with LDAP, PKI or a proxy, or use a load balancer
+
+### LDAP certificate verification
 
 **Check this if...** you sign in through LDAP over `ldaps://` or StartTLS.
 
@@ -109,7 +121,30 @@ panel keeps the `.env` value, and saving other LDAP fields no longer clears it.
 LDAP referrals are no longer followed. See [LDAP authentication](../authentication/ldap.md)
 for the full setting list.
 
-## MediaCMS sources and plain HTTP
+### PKI and trusted-header sign-in
+
+**Check this if...** you use PKI / mTLS sign-in, or header-based sign-in behind your own
+authenticating proxy (`PROXY_ENABLED`), and the proxy does not run as a container on the same
+Docker network as the backend.
+
+The backend no longer accepts identity headers from its own default gateway, even when
+`PKI_TRUSTED_PROXIES` or `PROXY_TRUSTED_PROXIES` covers that address. On Docker the gateway is the
+host itself and every client the Docker userland proxy relays to a published port, so a header
+sent to the backend port from the host could sign in as any user, an administrator included. After
+the upgrade:
+
+- **PKI:** the proxy that verifies client certificates must be a container on the backend's
+  network, as the shipped `--with-pki` setup is. PKI has no shared secret, so a PKI proxy on the
+  host is refused.
+- **Trusted-header sign-in:** a proxy on the host that reaches the published backend port keeps
+  working only when `PROXY_SHARED_SECRET` is set; the proxy sends it in
+  `X-OpenTranscribe-Proxy-Secret` (see [Proxy authentication](../authentication/proxy.md)).
+  Without a secret it is refused.
+
+A refused request is logged by the backend with the words `this container's default gateway`;
+sign-in then fails or falls through to the other methods until you fix the proxy.
+
+### MediaCMS sources and plain HTTP
 
 **Check this if...** you import from a MediaCMS server that is served over plain `http://`.
 
@@ -123,7 +158,7 @@ form warns while you type an `http://` address, and the saved source shows an
 If two older sources point at the same server, the address of either can only be changed after
 one of them is deleted. Their other fields stay editable.
 
-## Which network addresses the ports listen on
+### Which network addresses the ports listen on
 
 **Check this if...** another machine reaches OpenTranscribe through port 5174 (the API),
 5183 (the docs) or 5173 (the web UI) instead of the HTTPS address.
@@ -151,7 +186,7 @@ New installs ask "Expose directly on your LAN without HTTPS?" when HTTPS is not 
 answer defaults to no, which keeps the web UI on the server only; answer yes, or set
 `FRONTEND_BIND_HOST=0.0.0.0` later, to use plain HTTP from other devices.
 
-## A load balancer in front of nginx
+### A load balancer in front of nginx
 
 **Check this if...** a load balancer, CDN or another reverse proxy sits in front of
 OpenTranscribe's own nginx, and you listed it in `RATE_LIMIT_TRUSTED_PROXIES`.
@@ -169,140 +204,49 @@ The API server now believes forwarding headers (`X-Forwarded-For`, `X-Forwarded-
 changed Docker's address pool (`default-address-pools`) so nginx is not in `172.16.0.0/12`, set
 `RATE_LIMIT_TRUSTED_PROXIES` to nginx's network in `.env`.
 
-## Governance audit events are kept in the database until delivered
+### Stored secrets that cannot be decrypted
 
-**Check this if...** you alert on Prometheus metrics, or you rely on the audit log as the record
-of legal holds.
+If `ENCRYPTION_KEY` was rotated or a stored secret is corrupt, reading it now fails with
+`SecretDecryptionError` instead of acting as if no secret was set. Provider screens list the
+entry without its credential; re-enter the key. Back up `ENCRYPTION_KEY` with the rest of `.env`.
 
-Placing or releasing a legal hold, editing the transcript of a held file, and changing a
-collection's visibility or membership now write their audit event in the same database
-transaction as the change (a new `audit_outbox` table, created automatically on upgrade). Before
-0.7.0 these events were written after the change, and an audit log outage lost them. Now the
-event waits in the database and is delivered when the audit log is back, by the existing
-background scheduler (`celery-beat`) and the utility worker, so keep both running.
+#### Stored secrets use a faster key derivation
 
-Two things you may notice:
+Secrets you save from 0.7.0 on (provider API keys, MFA secrets, watch-source and backup
+credentials) are stored as `v4:`, with the key derived by HKDF-SHA256. Secrets saved by 0.6.x
+(`v3:`, PBKDF2-SHA256) still decrypt and need nothing from you; each one turns into `v4:` the
+next time you save it. Nothing is rewritten in the background.
 
-- If the database cannot store the event, the change itself fails too, instead of succeeding
-  without a record.
-- Add an alert on `audit_outbox_stuck_events > 0` (see
-  [Monitoring](./monitoring.md#governance-audit-outbox)).
+**If you roll back to 0.6.x**, a secret saved under 0.7.0 cannot be decrypted by the older
+version: it answers as an unreadable stored secret. Re-enter that credential after the
+rollback. Secrets you did not save under 0.7.0 are unaffected.
 
-All other audit events (failed sign-ins, lockouts, MFA, administrative actions) are now also
-recorded in that table first and indexed into OpenSearch in the background, so a slow
-OpenSearch no longer slows requests. They appear in the audit viewer a moment after the
-request. `AUDIT_LOG_ASYNC_INDEXING=false` in `.env` goes back to indexing on the request.
+## Check this if you run your own compose files or a busy server
 
-Migration `v472` adds one column to `audit_outbox` and runs by itself on upgrade; it does not
-rewrite the table, so there is nothing to do. **Action for monitoring:** load the new
-`AuditSpoolDegraded` alert (it ships in `monitoring/prometheus/rules/opentranscribe.yml`). It fires
-when an event could not be stored in the outbox and was indexed on the request instead, which
-points at PostgreSQL or its connection pool. See [Monitoring](./monitoring.md).
+### Migrations run in their own step
 
-## Settings that moved into the admin UI
+**Check this if...** you run OpenTranscribe from your own compose files, or on Kubernetes or ECS.
 
-Some settings moved from `.env` to the admin UI (**Settings**), so an administrator can change
-them without editing a file or restarting. Nothing you configured changes on upgrade.
+The compose files now contain a one-shot `migrate` service. It applies the migrations and
+exits, and only then do `backend` and the Celery workers start. The backend no longer migrates
+itself in the shipped production, lite and offline files (`RUN_MIGRATIONS_ON_STARTUP=false`
+there). Nothing changes for you if you use `./opentranscribe.sh update`: it installs the new
+compose files and the migration runs first, as before. A failed migration is now visible in
+`./opentranscribe.sh logs migrate`, and the backend is not started.
 
-### What happens to your existing `.env` value
+- **Own compose files without a `migrate` service:** they keep working. The backend defaults to
+  `RUN_MIGRATIONS_ON_STARTUP=true` and migrates when it starts.
+- **Orchestrated deploys:** run `python -m app.startup.migrate` as a Job before the rollout and
+  start the API with `RUN_MIGRATIONS_ON_STARTUP=false`. If your Job ran `alembic upgrade head`,
+  switch it: the new command also does the post-upgrade work `alembic` alone skips (deferred
+  index builds, database role grants) and seeds the initial data.
+- **A migration lock that is never released** used to make every backend wait forever. A runner
+  now gives up after `MIGRATION_LOCK_TIMEOUT_S` (default 900 s), names the session that holds
+  the lock, and exits with code `3`.
 
-The first time 0.7.0 starts, each variable below that is **set** in your environment is copied
-into the database once, and a warning naming the variable appears in the backend log
-("`<NAME>` is deprecated"). After that the stored value is the one in use and the variable is
-ignored: change it in the UI, not in `.env`. A variable that is not set keeps the built-in
-default. The environment read is removed completely in v0.8.0, so delete these lines from
-`.env` at your convenience.
+See [How migrations run](./upgrading.md#how-migrations-run).
 
-| Variable (deprecated) | Now set in | Default |
-|---|---|---|
-| `YOUTUBE_USER_RATE_LIMIT_ENABLED` | Settings > File status > Recovery > YouTube downloads | on |
-| `YOUTUBE_USER_RATE_LIMIT_PER_HOUR` | same | 50 |
-| `YOUTUBE_USER_RATE_LIMIT_PER_DAY` | same | 500 |
-| `YOUTUBE_AUTO_RETRY_ENABLED` | same | on |
-| `YOUTUBE_RECOVERY_BATCH_SIZE` | same | 3 |
-
-Transcript chunk sizing (`SEARCH_CHUNK_TARGET_WORDS`, `SEARCH_CHUNK_OVERLAP_WORDS`) is an
-expert setting that changes search results for the whole library; it stays an advanced
-environment setting.
-
-### Variables removed because they never had any effect
-
-These were read, then replaced by the per-user or per-deployment value on every transcription,
-so setting them did nothing. They are gone from `.env.example` and the compose files; delete
-them from your `.env`.
-
-- `VAD_THRESHOLD`, `VAD_MIN_SILENCE_MS`, `VAD_MIN_SPEECH_MS`, `VAD_SPEECH_PAD_MS`: speech
-  detection is set per user under Settings > Transcription, and the deployment-wide defaults
-  an administrator can change in the same panel (new in 0.7.0).
-- `WHISPER_HALLUCINATION_THRESHOLD`, `WHISPER_REPETITION_PENALTY`: same panel.
-- `SOURCE_LANGUAGE`: the language is chosen per user and per file.
-- `MODELS_DIRECTORY`: no code read it (the model cache is `MODEL_CACHE_DIR`).
-- The `FLOWER_USER` and `REDACTION_CONCURRENCY` lines inside the compose `environment:` blocks.
-  Both variables still work: they are read by the compose file itself (Flower's login and the
-  redaction worker's concurrency).
-- The `engine.gpu_split`, `engine.precompute_vad` and `engine.shared_volume_path` database keys
-  were never writable from the UI and are no longer read. `ENGINE_GPU_SPLIT` (environment) is
-  what decides the split-GPU layout.
-
-### Boolean variables now accept one set of spellings
-
-Every on/off environment variable accepts `true`, `1`, `yes`, `on` and `false`, `0`, `no`,
-`off` (any case). Before, about twenty-five of them (for example `ENABLE_OVERLAP_DETECTION`,
-`USE_NATIVE_SPEAKER_EMBEDDINGS`, `PIPELINE_SCRATCH_SHARED`, `PRELOAD_GPU_MODELS`,
-`ENABLE_API_DOCS`) accepted only the exact word `true` or `false`, so `1` or `no` silently did
-the opposite of what was meant. An unrecognised value now logs a warning that names the variable
-and uses the documented default. Two keep a deliberately strict reading: `ENGINE_GPU_SPLIT` is
-on only for `true` (the start script that adds the split-GPU workers reads the same word), and
-`MEDIACMS_VERIFY_SSL` turns certificate verification off only for `false`, `0` or `no`.
-
-### Offline installs: documentation port
-
-`docker-compose.offline.yml` now publishes the documentation on `DOCS_PORT` with default
-`5183`, like every other deployment (it was `3030`). Set `DOCS_PORT=3030` to keep the old port.
-
-### Media sources on a private network
-
-A MediaCMS server on a private address (for example `http://10.0.0.5:8080`) is refused by
-default, so a user cannot use the server to probe your network. A **super administrator** can
-list the exact origins to allow under Settings > Media Sources > Private media hosts. The list
-is empty after upgrade, and the cloud-metadata addresses stay blocked whatever it contains. The
-old `MEDIACMS_ALLOWED_HOSTS` environment variable only chose which hosts count as MediaCMS
-sources (a value without a scheme means `https`); it never permitted a private address and still
-does not.
-
-## Speaker list API is paged
-
-`GET /api/speakers` without `file_uuid` (an account's whole speaker list) now returns at most
-1,000 speakers per call, ordered by speaker number. Pass `skip` and `limit` (up to 5,000) to read
-further pages. Before 0.7.0 it returned every speaker in one response, which took minutes on
-large libraries. Calls with `file_uuid`, and the `for_filter` picker, are unchanged.
-
-## AI token limits
-
-**Check this if...** you want to limit how much your AI features can spend, or you see "token
-limit" messages after an administrator sets one.
-
-0.7.0 adds limits on the AI tokens used by every AI feature (chat, summaries, topics, speaker
-identification and AI redaction): one per user per day and one for the whole server per month,
-both in UTC. They are off after the upgrade (0 means unlimited), so nothing changes until an
-administrator sets them in **Settings -> AI usage**. Models running on your own server are
-counted too; tick "Do not limit models that run on this server" to exempt them.
-
-A request that would go over a limit is refused before it is sent. Chat shows a message, and a
-summary, topic or speaker-identification job is marked failed with the reason. Set the daily
-limit higher than one long summary, or long recordings can never be summarized.
-
-The same page shows each user their tokens today and over the last 30 days by feature, with an
-estimated cost where the model's price is known. Models on your own server show as free; a
-`vllm` or `ollama` address on another company's server now shows as "not priced" rather than
-free.
-
-Administrators also see a **Spend per user** table on that page: each person's tokens today
-and this month (UTC) and an estimated cost, heaviest first. A `*` marks a cost that leaves out
-models with no known price. It shows counts and money only, never conversation content. The
-same data is at `GET /api/admin/llm-budget/users` (administrators only).
-
-## Celery worker database pools are sized per process
+### Celery worker database pools are sized per process
 
 **Check this if...** your `.env` sets `WORKER_DB_MAX_OVERFLOW`, or you raised a worker's
 concurrency (for example `CLOUD_ASR_CONCURRENCY`) or `PG_MAX_CONNECTIONS`.
@@ -327,7 +271,390 @@ ordinary roles. If your `.env` was copied from an older `.env.example`, it still
 `PG_MAX_CONNECTIONS` with any concurrency you raise. See
 [Performance Tuning](./performance-tuning.md#connection-budget).
 
-## Transcriptions are shared fairly between users
+### API capacity and overload limits
+
+**Check this if...** your host has less than 8 GB of memory, or you saw 503 answers under load.
+
+The API now runs `UVICORN_WORKERS` processes (default 2; each loads its own models, roughly
+1 to 1.8 GB). Set `UVICORN_WORKERS=1` on a small host. An overloaded API answers 503 rather than
+stalling: it waits at most 5 s for a database connection (`DB_POOL_TIMEOUT_SECONDS`), bounds each
+statement to 30 s (`DB_STATEMENT_TIMEOUT_MS`), gives up on a request after 55 s of work
+(`REQUEST_DEADLINE_SECONDS`, 0 turns it off), and accepts at most `UVICORN_LIMIT_CONCURRENCY`
+open connections per process (512). Chat has a deployment-wide cap on replies streaming at once
+(`CHAT_MAX_CONCURRENT_STREAMS_GLOBAL`, 64). See [Scaling and Sizing](./scaling-and-sizing.md).
+
+### Settings that moved into the admin UI
+
+Some settings moved from `.env` to the admin UI (**Settings**), so an administrator can change
+them without editing a file or restarting. Nothing you configured changes on upgrade.
+
+#### What happens to your existing `.env` value
+
+The first time 0.7.0 starts, each variable below that is **set** in your environment is copied
+into the database once, and a warning naming the variable appears in the backend log
+("`<NAME>` is deprecated"). After that the stored value is the one in use and the variable is
+ignored: change it in the UI, not in `.env`. A variable that is not set keeps the built-in
+default. The environment read is removed completely in v0.8.0, so delete these lines from
+`.env` at your convenience.
+
+| Variable (deprecated) | Now set in | Default |
+|---|---|---|
+| `YOUTUBE_USER_RATE_LIMIT_ENABLED` | Settings > File status > Recovery > YouTube downloads | on |
+| `YOUTUBE_USER_RATE_LIMIT_PER_HOUR` | same | 50 |
+| `YOUTUBE_USER_RATE_LIMIT_PER_DAY` | same | 500 |
+| `YOUTUBE_AUTO_RETRY_ENABLED` | same | on |
+| `YOUTUBE_RECOVERY_BATCH_SIZE` | same | 3 |
+
+Transcript chunk sizing (`SEARCH_CHUNK_TARGET_WORDS`, `SEARCH_CHUNK_OVERLAP_WORDS`) is an
+expert setting that changes search results for the whole library; it stays an advanced
+environment setting.
+
+#### Variables removed because they never had any effect
+
+These were read, then replaced by the per-user or per-deployment value on every transcription,
+so setting them did nothing. They are gone from `.env.example` and the compose files; delete
+them from your `.env`.
+
+- `VAD_THRESHOLD`, `VAD_MIN_SILENCE_MS`, `VAD_MIN_SPEECH_MS`, `VAD_SPEECH_PAD_MS`: speech
+  detection is set per user under Settings > Transcription, and the deployment-wide defaults
+  an administrator can change in the same panel (new in 0.7.0).
+- `WHISPER_HALLUCINATION_THRESHOLD`, `WHISPER_REPETITION_PENALTY`: same panel.
+- `SOURCE_LANGUAGE`: the language is chosen per user and per file.
+- `MODELS_DIRECTORY`: no code read it (the model cache is `MODEL_CACHE_DIR`).
+- The `FLOWER_USER` and `REDACTION_CONCURRENCY` lines inside the compose `environment:` blocks.
+  Both variables still work: they are read by the compose file itself (Flower's login and the
+  redaction worker's concurrency).
+- The `engine.gpu_split`, `engine.precompute_vad` and `engine.shared_volume_path` database keys
+  were never writable from the UI and are no longer read. `ENGINE_GPU_SPLIT` (environment) is
+  what decides the split-GPU layout.
+
+#### Boolean variables now accept one set of spellings
+
+Every on/off environment variable accepts `true`, `1`, `yes`, `on` and `false`, `0`, `no`,
+`off` (any case). Before, about twenty-five of them (for example `ENABLE_OVERLAP_DETECTION`,
+`USE_NATIVE_SPEAKER_EMBEDDINGS`, `PIPELINE_SCRATCH_SHARED`, `PRELOAD_GPU_MODELS`,
+`ENABLE_API_DOCS`) accepted only the exact word `true` or `false`, so `1` or `no` silently did
+the opposite of what was meant. An unrecognised value now logs a warning that names the variable
+and uses the documented default. Two keep a deliberately strict reading: `ENGINE_GPU_SPLIT` is
+on only for `true` (the start script that adds the split-GPU workers reads the same word), and
+`MEDIACMS_VERIFY_SSL` turns certificate verification off only for `false`, `0` or `no`.
+
+#### Offline installs: documentation port
+
+`docker-compose.offline.yml` now publishes the documentation on `DOCS_PORT` with default
+`5183`, like every other deployment (it was `3030`). Set `DOCS_PORT=3030` to keep the old port.
+
+#### Media sources on a private network
+
+A MediaCMS server on a private address (for example `http://10.0.0.5:8080`) is refused by
+default, so a user cannot use the server to probe your network. A **super administrator** can
+list the exact origins to allow under Settings > Media Sources > Private media hosts. The list
+is empty after upgrade, and the cloud-metadata addresses stay blocked whatever it contains. The
+old `MEDIACMS_ALLOWED_HOSTS` environment variable only chose which hosts count as MediaCMS
+sources (a value without a scheme means `https`); it never permitted a private address and still
+does not.
+
+### Updates are signed and verified
+
+**Check this if...** you update with `./opentranscribe.sh update-full`, install with
+`setup-opentranscribe.sh`, or script either one.
+
+Each release carries a signed list of every file the installer and `update-full` download, and
+both scripts refuse any file that is missing from the list or differs from it. Releases before
+0.7.0 and branch installs have no signed list: add `--allow-unsigned` for that single run. To go
+back to an older signed release on purpose, add `--allow-downgrade`. Neither flag overrides an
+invalid signature or a changed file. The full rules are in
+[Upgrading](./upgrading.md#signed-downloads-from-v070). Restoring an older release also means
+restoring a backup taken before the upgrade: the search engine and the database do not downgrade.
+
+Published images are signed with cosign too; see [Verify our container images](./verify-images.md).
+
+### Optional: anonymous usage report, demo mode
+
+Both are off after the upgrade and need nothing from you. The images ship `DO_NOT_TRACK=1`; see
+[Telemetry](./telemetry.md) to opt in. `DEMO_MODE=true` turns an install into a public read-only
+demo (writes are refused with `403 demo_read_only`); see [Public demo](./public-demo.md). Do not set
+it on an install people use.
+
+## Check this if you script against the API
+
+### Invitation and email-verification errors
+
+**Check this if...** a script or client calls `POST /api/auth/invitations/lookup`,
+`POST /api/auth/invitations/accept` or `POST /api/auth/verify-email`.
+
+A bad, expired, revoked or used token still answers `400`, but `detail` is now an object,
+`{"code": "...", "message": "..."}`, not a string. The codes are `invitation_invalid` (invitation
+routes) and `verification_link_invalid` (verify-email); `message` is the same English sentence as
+before, and every bad-token state still gets one identical answer. Read `detail.message`, or
+translate from `detail.code` as the web app does. A password-policy refusal on accept is still a
+plain string.
+
+### File analytics can be null for a moment
+
+**Check this if...** a script reads `analytics` from `GET /api/files/{uuid}` or
+`GET /api/files/{uuid}/analytics` right after a speaker change.
+
+These routes no longer compute a missing analytics row while answering. They queue the
+`analytics.analyze_transcript` task (debounced per file) and answer `analytics: null` until it has
+stored the row; `PUT /api/transcripts/segments/{uuid}/speaker` no longer recomputes analytics
+inline either. A client should treat `null` as "not ready yet" and read again.
+
+### Request bodies are limited
+
+**Check this if...** an API client posts large JSON bodies.
+
+Every route except the file-upload routes now refuses a request body over `MAX_REQUEST_BODY_BYTES`
+(default 1 MiB) with `413`. Upload routes keep their own, larger ceilings. Raise the variable in
+`.env` only if a legitimate client needs it.
+
+### Adding a tag that is already on the file
+
+**Check this if...** two clients or a bulk action can add the same tag to the same file at once.
+
+Manual adds, bulk tag actions and auto-labelling now share one attach step. When two requests race,
+the second no longer fails: it reports that the file already carries the tag.
+
+### Speaker list API is paged
+
+`GET /api/speakers` without `file_uuid` (an account's whole speaker list) now returns at most
+1,000 speakers per call, ordered by speaker number. Pass `skip` and `limit` (up to 5,000) to read
+further pages. Before 0.7.0 it returned every speaker in one response, which took minutes on
+large libraries. Calls with `file_uuid`, and the `for_filter` picker, are unchanged.
+
+### Outages now answer with an error, not an empty result
+
+**Check this if...** a script or monitor reads status codes from the API.
+
+0.7.0 stops reading a dependency outage as "nothing there". Each case below used to succeed or
+come back empty; it now fails visibly and can be retried.
+
+| Situation | Answer |
+|---|---|
+| The database has no free connection, a statement runs too long, or a request exceeds its deadline | `503` with `Retry-After` and `{"code": "server_busy"}`; at sign-in too, never `401` |
+| A stored secret cannot be decrypted (`ENCRYPTION_KEY` was changed or is wrong, or the stored value is damaged) | `409` with code `stored_value_unreadable`. Re-enter the credential in its settings page. Nothing connects without credentials or overwrites the stored value |
+| Revealing redacted content (transcript view, subtitles, transcript and document export) when its `transcript.view_unredacted` audit record cannot be written | `503`; the content is not shown |
+| `POST /api/files/complete` when the uploaded file's header cannot be read for the content check | `503` with `Retry-After`; the upload row is kept, so retry the call. The file is not accepted unchecked |
+| `GET /api/admin/timing/{task_id}` while Redis is down | `503` (was `404` "no timing data") |
+| ASR local-model restart while the task broker is unreachable | `503` `worker_broker_unavailable` (was `409`) |
+| `POST /embedding-migration/start` when the migration lock cannot be read | `503`; an unreadable lock counts as held, so a second migration never starts |
+| An OpenSearch outage reached a speaker, voiceprint, cluster or index lookup | `503` with a fixed message (it never quotes the cluster's error text); was `500` |
+| An LDAP sign-in when the directory cannot answer (unreachable, timed out, service-account bind or StartTLS refused, unusable CA file or search filter) | `503` with `Retry-After`, audited as `DIRECTORY_UNAVAILABLE`. It does not count toward lockout. A wrong password, a missing user or required group stays `401` and counts. During the outage every sign-in that did not succeed answers the same `503`, including a local account's wrong password, so the answer never reveals whether an account exists; that wrong local password still counts toward the account's lockout, and a correct one still signs in. A monitor that expected `401` during a directory outage will now see `503`. Accounts that may sign in with a local password keep that fallback |
+| A sign-in through OpenID Connect whose ID token has no `sub` claim | Refused as an invalid token (the claim is now required); was an internal error |
+| A Microsoft 365 email source whose token request is refused | Reported as a failed send or connection test; was an unhandled error |
+
+Two response bodies gained fields: the three migration `stop` endpoints add
+`"warnings": ["batch_task_revocation_failed"]` to a `stopped` answer when in-flight batch tasks
+could not be revoked, and the embedding-migration status adds `stalled_check_failed: true` when
+the stalled check could not read the database or OpenSearch. The web app retries a read answered
+`503` with `Retry-After` once and shows "The server is busy" for writes; it never signs the user
+out for a `503`. It also replays a read once when the request got no response at all (the
+browser reports a network error when the host's network interfaces change while a request is
+queued); writes are never replayed, so an upload or an edit is never sent twice.
+
+`GET /api/admin/engine-settings/metrics` now answers `{"metrics_collected": false, "workers": {}}`
+with an explanation instead of an unexplained `{}`; live worker metrics are the Prometheus
+endpoints (see [Monitoring](./monitoring.md)).
+
+### Organization erasures are scheduled, not immediate
+
+**Check this if...** you run organizations and call `POST /api/org-admin/gdpr/erase-user/{uuid}`
+or `POST /api/org-admin/gdpr/erase-organization` from a script.
+
+Both routes used to erase at once and answer `200` with the erasure summary. In 0.7.0 they
+answer `202` with a request receipt and the erasure runs 72 hours later (24 to 168, set by a
+super_admin), unless an organization admin cancels it with
+`POST /api/org-admin/gdpr/erasures/{ledger_uuid}/cancel`. The request now needs the admin's
+password or authenticator code in the body (`{"password": "..."}` or `{"mfa_code": "..."}`) and
+is refused under a support access grant. Read the result later from the erasure receipt. The
+super_admin erasure routes are unchanged.
+
+Before downgrading past this release, cancel any open organization or member erasure (migration
+`v464`); the downgrade refuses otherwise.
+
+#### Removing a member now waits before erasing their personal files
+
+`DELETE /api/users/{uuid}` and `DELETE /api/admin/users/{uuid}` still hand an organization's
+content to an administrator first. For an account that belongs to an organization they now switch
+the account off and schedule the erase of its personal files `gdpr.removed_member_grace_days` later
+(default 14, 0 to 21) instead of erasing at once; the answer is still `204` (admin route: `200` with
+`scheduled_for`). Restore the account in that window under Settings, Privacy & Redaction, Removed
+members. Set the setting to 0 to keep the old immediate erase. Accounts in no organization, which is
+every community-edition account, are unchanged.
+
+### Deleting a file now moves it to the trash
+
+**Check this if...** you delete files through the API or a script, rely on a delete freeing
+storage straight away, or use `DELETE /api/files/{uuid}/force`.
+
+Before 0.7.0 a delete destroyed the file at once: the media in object storage, its search and
+chat documents, and its database row, with no way back. From 0.7.0 every delete a person makes
+moves the file to the trash instead.
+The file disappears from the gallery, search, chat, exports and every other view straight away,
+but nothing is destroyed until its time in the trash ends: 30 days by default. Change it in
+**Settings -> Data & Storage -> File Retention** (1 to 90 days). The new length applies to files
+deleted from then on; a file already in the trash keeps the date it was given. Deleted files are
+listed, restored and deleted forever on the new **Trash** page, linked from the gallery toolbar
+(see [Trash](../user-guide/trash-and-hidden-files.md)).
+
+What changes for API clients and scripts:
+
+- `DELETE /api/files/{uuid}` keeps its route and its `204` answer, but now moves the file to the
+  trash. Storage is freed when the file is destroyed, not when it is deleted. A file whose
+  processing is still running is no longer refused with `409 FILE_NOT_SAFE_TO_DELETE`: the
+  processing is cancelled and the file goes to the trash; if it is restored it comes back as
+  cancelled, and reprocessing it finishes the job.
+- `DELETE /api/files/{uuid}/force` (administrators) also moves the file to the trash; it no
+  longer destroys anything.
+- The bulk action `delete` moves each file to the trash. Its `force` field is no longer used.
+- To destroy a file now, delete it and then call `DELETE /api/files/{uuid}/purge`. It answers
+  `202`, and the file is destroyed within moments by a background job. The bulk actions
+  `restore` and `purge` and the routes below do the same for many files.
+- New: `GET /api/files/trash` (list), `POST /api/files/{uuid}/restore`,
+  `DELETE /api/files/{uuid}/purge` and `POST /api/files/trash/empty`.
+- An upload you cancel while it is still uploading is destroyed at once, as before.
+
+Who may do what: the file's owner may move it to the trash, restore it and destroy it. In an
+organization, the owner and the organization's administrators may move it to the trash and
+restore it, but only an organization administrator may destroy it, so a member's mistake stays
+recoverable. A shared file cannot be deleted, restored or destroyed by the people it is shared
+with.
+
+Legal holds and takedowns come first. A file under a legal or organization hold cannot be moved
+to the trash. A file placed under a hold while it is in the trash stays there, can still be
+restored, and is never destroyed while the hold lasts; once the hold is released it is destroyed
+on the next hourly check if its time is up. A file under takedown review is never destroyed from
+the trash either.
+
+What does not change:
+
+- Retention (**Settings -> Data & Storage -> File Retention**) still deletes expired files
+  permanently at the end of the retention period, without passing through the trash. It skips
+  files that are already in the trash, which are destroyed when their own time ends.
+- A GDPR erasure or an account deletion destroys the person's files at once, including any in
+  the trash. It does not wait for the trash period.
+
+Trashed files keep their storage until they are destroyed. The administrator dashboard's file
+statistics now show how many files are in the trash and how much space they use
+(`trashed_files`, `trashed_bytes`).
+
+### A legal hold now freezes the file's content
+
+**Check this if...** you edit files through the API or a script, or anyone edits recordings that
+an administrator has placed under a legal hold (an organization hold, or the hold that comes with
+a takedown).
+
+Before 0.7.0 a legal hold blocked deleting and reprocessing a file, but its transcript, speakers,
+title, tags and the rest could still be edited; a transcript edit was recorded as
+`content.transcript.edit`. This deployment keeps no earlier versions of a transcript, so such an
+edit overwrote the only copy of what was held. From 0.7.0 a hold preserves the file exactly as it
+was: every change to a held file's content is refused with `409` and
+`detail.error = "FILE_UNDER_LEGAL_HOLD"` (the same answer a delete of a held file already gave),
+and each refusal is recorded as `content.hold.refused` with the action that was tried.
+
+For what a hold means for users and administrators, see [Legal holds](../user-guide/legal-holds.md).
+
+Routes that used to succeed on a held file and now answer `409 FILE_UNDER_LEGAL_HOLD`:
+
+- Transcript and speakers: segment text and speaker edits (`PUT /api/files/{uuid}/transcript/segments/...`,
+  `PUT /api/transcripts/segments/{uuid}/speaker`), creating, editing, merging, verifying and
+  gender-confirming speakers, and assigning or deleting a speaker profile that is linked to a speaker
+  on a held file.
+- File details: `PUT /api/files/{uuid}` (every field).
+- AI features: summarize, retry-summary, identify-speakers, extract, apply, delete suggestions and
+  auto-label on a held file. `POST /api/files/batch-extract` skips held files (its answer gains
+  `held_skipped`) and answers 409 only when every file asked for is held.
+- Tags: adding or removing a tag on a held file, and merging, deleting, promoting or renaming with
+  `confirm_merge` a tag that would remove or fold a tag on a held file. A plain tag rename still works.
+- Collections: adding or removing a held file, and deleting a collection that contains one.
+- Comments: editing or deleting a comment on a held file.
+- Recovery: `POST /api/files/{uuid}/recover`, `POST /api/tasks/retry/{uuid}` and
+  `POST /api/my-files/{uuid}/retry` answer 409 up front instead of failing later.
+- The bulk action (`POST /api/files/management/bulk-action`) answers `200` as before; a held file's
+  row carries `error: "FILE_UNDER_LEGAL_HOLD"`.
+
+Operations that span many files leave a held file's speaker as it was instead of refusing (renaming
+a speaker profile, confirming a profile's gender, and the speaker-cluster batch operations); their
+answers gain `held_skipped`.
+
+Background work skips a held file once its first processing run has finished: automatic summary,
+topic extraction, auto-labelling, LLM speaker identification, gender detection, voice matching from
+another file, a redaction rescan and the admin redaction reindex. A file held while it is still
+being processed finishes that run, and its first redaction scan still runs, so a held file stays
+readable where masking is required.
+
+Still allowed on a held file: reading, searching, playing, exporting and downloading it, rebuilding
+its search index and other derived copies, and adding a new comment, which is recorded as the new
+`content.hold.annotation` event. `content.transcript.edit` is no longer written; earlier rows stay
+in the audit log and keep their label.
+
+An account cannot be deleted (`DELETE /api/admin/users/{uuid}`, `DELETE /api/users/{uuid}`, a SCIM
+delete) while it has commented on someone else's held file: the answer is the existing
+`409 FILE_UNDER_LEGAL_HOLD`, with a new `commented_files_under_legal_hold` count. A GDPR erasure of
+such an account keeps those comments and the account row, and finishes once the hold is released,
+as it already did for the account's own held files.
+
+**What to do:** a script that changes a held file must have an administrator release the hold
+first. Handle `409` with `FILE_UNDER_LEGAL_HOLD` as "this file is preserved", not as a transient
+error to retry.
+
+## Behaviour changes that need no action
+
+### Governance audit events are kept in the database until delivered
+
+**Check this if...** you alert on Prometheus metrics, or you rely on the audit log as the record
+of legal holds.
+
+Placing or releasing a legal hold, editing the transcript of a held file, and changing a
+collection's visibility or membership now write their audit event in the same database
+transaction as the change (a new `audit_outbox` table). Before
+0.7.0 these events were written after the change, and an audit log outage lost them. Now the
+event waits in the database and is delivered when the audit log is back, by the existing
+background scheduler (`celery-beat`) and the utility worker, so keep both running.
+
+Two things you may notice:
+
+- If the database cannot store the event, the change itself fails too, instead of succeeding
+  without a record.
+- Add an alert on `audit_outbox_stuck_events > 0` (see
+  [Monitoring](./monitoring.md#governance-audit-outbox)).
+
+All other audit events (failed sign-ins, lockouts, MFA, administrative actions) are now also
+recorded in that table first and indexed into OpenSearch in the background, so a slow
+OpenSearch no longer slows requests. They appear in the audit viewer a moment after the
+request. `AUDIT_LOG_ASYNC_INDEXING=false` in `.env` goes back to indexing on the request.
+
+**Action for monitoring:** load the new
+`AuditSpoolDegraded` alert (it ships in `monitoring/prometheus/rules/opentranscribe.yml`). It fires
+when an event could not be stored in the outbox and was indexed on the request instead, which
+points at PostgreSQL or its connection pool. See [Monitoring](./monitoring.md).
+
+### AI token limits
+
+**Check this if...** you want to limit how much your AI features can spend, or you see "token
+limit" messages after an administrator sets one.
+
+0.7.0 adds limits on the AI tokens used by every AI feature (chat, summaries, topics, speaker
+identification and AI redaction): one per user per day and one for the whole server per month,
+both in UTC. They are off after the upgrade (0 means unlimited), so nothing changes until an
+administrator sets them in **Settings -> AI usage**. Models running on your own server are
+counted too; tick "Do not limit models that run on this server" to exempt them.
+
+A request that would go over a limit is refused before it is sent. Chat shows a message, and a
+summary, topic or speaker-identification job is marked failed with the reason. Set the daily
+limit higher than one long summary, or long recordings can never be summarized.
+
+The same page shows each user their tokens today and over the last 30 days by feature, with an
+estimated cost where the model's price is known. Models on your own server show as free; a
+`vllm` or `ollama` address on another company's server now shows as "not priced" rather than
+free.
+
+Administrators also see a **Spend per user** table on that page: each person's tokens today
+and this month (UTC) and an estimated cost, heaviest first. A `*` marks a cost that leaves out
+models with no known price. It shows counts and money only, never conversation content. The
+same data is at `GET /api/admin/llm-budget/users` (administrators only).
+
+### Transcriptions are shared fairly between users
 
 **Check this if...** one user uploads many files at once, or you rely on strictly
 first-uploaded, first-transcribed order.
@@ -343,100 +670,54 @@ The limit is set in **Settings -> File status -> Recovery -> Fair sharing betwee
 upgrade keep their place. See
 [Performance Tuning](./performance-tuning.md#fair-sharing-between-users).
 
-## Multi-track files: choose the audio track
+### Multi-track files: choose the audio track
 
 **Check this if...** you transcribe videos that carry more than one audio track (dubs,
 commentary).
 
-Revision `v469_add_media_file_audio_streams` adds two nullable columns to `media_file`:
-`audio_streams` (what ffprobe found) and `audio_stream_index` (the track a user chose). It
-rewrites nothing and needs no action. Existing files have no track list until they are next
-processed; they keep transcribing the first audio track, which is what they always did.
-
-One behaviour change: speaker voiceprints and gender estimates on a multi-track file are now
-computed from the same track that was transcribed (the first, unless chosen). Before, they could
-be taken from a different track than the transcript. Nothing is recomputed automatically; re-run
-**Re-diarize Only** on an affected file if its speakers matter. See
-[Files with more than one audio track](../user-guide/uploading-files.md#files-with-more-than-one-audio-track).
-
-## Forcing the transcription language on reprocess
-
-**Check this if...** you want to know what changed in the database for the forced-language option.
-
-Revision `v470_add_requested_source_language` adds one nullable `media_file.requested_source_language`
-column (an ISO code or `auto`) with a `CHECK` on its shape. It rewrites nothing and needs no
-action: NULL means "use the user's saved language", which is what every existing file did. The
-column is part of the file's stored request, so retries and stuck-file recovery replay a forced
-language. Downgrading drops the column and discards stored choices. See
+Existing files have no track list until they are next processed; they keep transcribing the first
+audio track, which is what they always did. One behaviour change: speaker voiceprints and gender
+estimates on a multi-track file are now computed from the same track that was transcribed (the
+first, unless chosen). Before, they could be taken from a different track than the transcript.
+Nothing is recomputed automatically; re-run **Re-diarize Only** on an affected file if its
+speakers matter. See
+[Files with more than one audio track](../user-guide/uploading-files.md#files-with-more-than-one-audio-track)
+and, for the forced-language option on reprocess,
 [Forcing the transcription language](../user-guide/uploading-files.md#forcing-the-transcription-language).
 
-## Organization erasures are scheduled, not immediate
+### Voiceprint purges that were interrupted
 
-**Check this if...** you run organizations and call `POST /api/org-admin/gdpr/erase-user/{uuid}`
-or `POST /api/org-admin/gdpr/erase-organization` from a script.
+**Check this if...** you run voiceprint or gender purges (Settings -> Privacy & redaction, or
+Settings -> Speaker identification for your own voiceprints), or a purge you started earlier still
+shows as in progress.
 
-Both routes used to erase at once and answer `200` with the erasure summary. In 0.7.0 they
-answer `202` with a request receipt and the erasure runs 72 hours later (24 to 168, set by a
-super_admin), unless an organization admin cancels it with
-`POST /api/org-admin/gdpr/erasures/{ledger_uuid}/cancel`. The request now needs the admin's
-password or authenticator code in the body (`{"password": "..."}` or `{"mfa_code": "..."}`) and
-is refused under a support access grant. Read the result later from the erasure receipt. The
-super_admin erasure routes are unchanged.
+A voiceprint purge deletes in two passes a minute apart. Before 0.7.0, a worker stopped between
+the passes (a crash, an out-of-memory kill, a restart at the wrong moment) could leave voice-cluster
+data in the search index with nothing to retry it, and a later purge of the same scope reported
+success while that data was still there.
 
-Migration `v464_generalise_erasure_grace_index` replaces the "one open request per user" index
-with "one open request per subject", so a member erasure and the same person's own erasure
-request no longer block each other. It needs nothing from you. Before downgrading past it,
-cancel any open organization or member erasure; the downgrade refuses otherwise.
+0.7.0 records the unfinished work in the database when the first pass commits. A scheduled check
+every 15 minutes finishes any purge left more than an hour: it deletes and re-measures what was
+left, records an audit event, and marks a purge that never reached its second pass as failed with
+the reason `interrupted`. If you see that reason, run the purge again.
 
-
-### Removing a member now waits before erasing their personal files
-
-`DELETE /api/users/{uuid}` and `DELETE /api/admin/users/{uuid}` still hand an organization's
-content to an administrator first. For an account that belongs to an organization they now switch
-the account off and schedule the erase of its personal files `gdpr.removed_member_grace_days` later
-(default 14, 0 to 21) instead of erasing at once; the answer is still `204` (admin route: `200` with
-`scheduled_for`). Restore the account in that window under Settings, Privacy & Redaction, Removed
-members. Set the setting to 0 to keep the old immediate erase. Accounts in no organization, which is
-every community-edition account, are unchanged. No migration.
-
-## Voiceprint purges that were interrupted
-
-**Check this if...** you run voiceprint or gender purges (Settings -> Privacy & redaction, or Settings -> Speaker identification for your own voiceprints), or a purge you
-started earlier still shows as in progress.
-
-A voiceprint purge deletes in two passes a minute apart. Before 0.7.0, if the worker running a
-purge was stopped between the two passes (a crash, an out-of-memory kill, a restart at the wrong
-moment), some voice-cluster data in the search index could be left behind with nothing to retry
-it. A later purge of the same scope then reported success while that data was still there.
-
-0.7.0 records that unfinished work in the database (migration `v461_add_privacy_purge_pending`)
-at the same moment the first pass commits. A scheduled check every 15 minutes finishes any purge
-left more than an hour: it deletes and re-measures what was left, records an audit event for it,
-and marks a purge that never reached its second pass as failed with the reason `interrupted`
-instead of leaving it in progress. If you see that reason, run the purge again.
-
-To run that check now instead of waiting for the next tick, a super admin can call
-`POST /api/admin/privacy-policy/purge-reverify`. The optional body `{"older_than_seconds": 3600}`
-sets how old a purge's record must be before it is touched (at least 300; the default is the
-scheduled check's hour), so a purge that is still running is not marked interrupted. It answers
+To run the check now, a super admin can call `POST /api/admin/privacy-policy/purge-reverify`. The
+optional body `{"older_than_seconds": 3600}` sets how old a purge's record must be before it is
+touched (at least 300), so a purge that is still running is not marked interrupted. It answers
 202 with a task id, and each purge it handles is audited under its own purge id. Repeating it is
-safe. Only one check runs at a time: a run that starts while another is still going (the
-scheduled one and yours, say) does nothing and returns `skipped: 1`, so no purge is handled,
-audited or marked interrupted twice. The lock is held in Redis; while Redis is unreachable the
-check does not run and the unfinished work waits for the next tick.
+safe. Only one check runs at a time (a lock in Redis): a run that starts while another is going
+does nothing and returns `skipped: 1`. While Redis is unreachable the check does not run and the
+work waits for the next tick.
 
-The upgrade itself needs nothing from you. A purge interrupted before the upgrade is not in the
-new table, so the scheduled check cannot find it. The voiceprint orphan sweep removes those
-leftovers: it deletes any voice-cluster entry in the search index whose cluster no longer exists
-in the database, for personal and organization purges alike. It does not run on a schedule; run
-it once after upgrading, from a backend container:
-`python -m app.scripts.sweep_orphan_voiceprints` for a dry run that only counts, then
-`python -m app.scripts.sweep_orphan_voiceprints --apply` to delete. If the database cannot be
-read, the sweep stops without deleting anything. It never deletes a voiceprint written while it runs:
-before deleting it reads the database again and skips any entry that has gained a row, or that
-was written after the sweep started (reported as `skipped_recent`).
+A purge interrupted before the upgrade is not in the new table, so the scheduled check cannot find
+it. Remove its leftovers once after upgrading with the voiceprint orphan sweep, from a backend
+container: `python -m app.scripts.sweep_orphan_voiceprints` is a dry run that only counts, and
+`python -m app.scripts.sweep_orphan_voiceprints --apply` deletes every voice-cluster entry in the
+search index whose cluster no longer exists in the database. If the database cannot be read, the
+sweep stops without deleting anything. It skips any entry written while it runs
+(`skipped_recent`).
 
-## Re-check the speaker names the 0.6.0 upgrade marked as voiceprint-made
+### Re-check the speaker names the 0.6.0 upgrade marked as voiceprint-made
 
 The 0.6.0 upgrade (migration `v449`) marked an existing speaker name as made by a voiceprint
 only when the database held positive evidence (see
@@ -493,289 +774,36 @@ stored text, and nothing rewrites it. `summary_file_uuids` lists the recordings 
 apply. To remove the name from a stored summary, turn voiceprints off and regenerate that
 recording's summary.
 
-## Deleting a file now moves it to the trash
+## Migrations in this release
 
-**Check this if...** you delete files through the API or a script, rely on a delete freeing
-storage straight away, or use `DELETE /api/files/{uuid}/force`.
+All of these run by themselves in the `migrate` step, and none rewrites a large table. The last
+column names the section that asks something of you. There is no `v466`: that number was never
+used.
 
-Before 0.7.0 a delete destroyed the file at once: the media in object storage, its search and
-chat documents, and its database row, with no way back. From 0.7.0 every delete a person makes
-moves the file to the trash instead (migration `v463_add_media_file_trash` added the columns).
-The file disappears from the gallery, search, chat, exports and every other view straight away,
-but nothing is destroyed until its time in the trash ends: 30 days by default. Change it in
-**Settings -> Data & Storage -> File Retention** (1 to 90 days). The new length applies to files
-deleted from then on; a file already in the trash keeps the date it was given. Deleted files are
-listed, restored and deleted forever on the new **Trash** page, linked from the gallery toolbar
-(see [Trash](../user-guide/trash-and-hidden-files.md)).
+| Revision | What it adds | Action |
+|---|---|---|
+| `v459` | `audit_outbox` for governance audit events | [Audit events](#governance-audit-events-are-kept-in-the-database-until-delivered) |
+| `v460` | `llm_token_budget` counters for the AI token limits | None; limits stay off |
+| `v461` | `privacy_purge_pending` for interrupted voiceprint purges | [Purges](#voiceprint-purges-that-were-interrupted) |
+| `v462` | `speaker_identity_event`, the history of speaker name changes | None |
+| `v463` | Trash columns on `media_file` | [Trash](#deleting-a-file-now-moves-it-to-the-trash) |
+| `v464` | One open erasure request per subject, not per user | Cancel open erasures before a downgrade |
+| `v465` | `user_hidden_media`, a per-user hide of media files | None |
+| `v467` | `content_hold.authority`, so an administrator can place a platform hold | [Legal holds](#a-legal-hold-now-freezes-the-files-content) |
+| `v468` | `organization.owner_user_id` (managed editions) | None |
+| `v469` | `media_file.audio_streams` and `audio_stream_index` | [Multi-track files](#multi-track-files-choose-the-audio-track) |
+| `v470` | `media_file.requested_source_language` (NULL means the user's saved language) | None; a downgrade discards stored choices |
+| `v471` | `owner_since` on rows an organization content transfer moves (managed editions) | None |
+| `v472` | `audit_outbox.line_written` | Load the `AuditSpoolDegraded` alert |
 
-What changes for API clients and scripts:
-
-- `DELETE /api/files/{uuid}` keeps its route and its `204` answer, but now moves the file to the
-  trash. Storage is freed when the file is destroyed, not when it is deleted. A file whose
-  processing is still running is no longer refused with `409 FILE_NOT_SAFE_TO_DELETE`: the
-  processing is cancelled and the file goes to the trash; if it is restored it comes back as
-  cancelled, and reprocessing it finishes the job.
-- `DELETE /api/files/{uuid}/force` (administrators) also moves the file to the trash; it no
-  longer destroys anything.
-- The bulk action `delete` moves each file to the trash. Its `force` field is no longer used.
-- To destroy a file now, delete it and then call `DELETE /api/files/{uuid}/purge`. It answers
-  `202`, and the file is destroyed within moments by a background job. The bulk actions
-  `restore` and `purge` and the routes below do the same for many files.
-- New: `GET /api/files/trash` (list), `POST /api/files/{uuid}/restore`,
-  `DELETE /api/files/{uuid}/purge` and `POST /api/files/trash/empty`.
-- An upload you cancel while it is still uploading is destroyed at once, as before.
-
-Who may do what: the file's owner may move it to the trash, restore it and destroy it. In an
-organization, the owner and the organization's administrators may move it to the trash and
-restore it, but only an organization administrator may destroy it, so a member's mistake stays
-recoverable. A shared file cannot be deleted, restored or destroyed by the people it is shared
-with.
-
-Legal holds and takedowns come first. A file under a legal or organization hold cannot be moved
-to the trash. A file placed under a hold while it is in the trash stays there, can still be
-restored, and is never destroyed while the hold lasts; once the hold is released it is destroyed
-on the next hourly check if its time is up. A file under takedown review is never destroyed from
-the trash either.
-
-What does not change:
-
-- Retention (**Settings -> Data & Storage -> File Retention**) still deletes expired files
-  permanently at the end of the retention period, without passing through the trash. It skips
-  files that are already in the trash, which are destroyed when their own time ends.
-- A GDPR erasure or an account deletion destroys the person's files at once, including any in
-  the trash. It does not wait for the trash period.
-
-Trashed files keep their storage until they are destroyed. The administrator dashboard's file
-statistics now show how many files are in the trash and how much space they use
-(`trashed_files`, `trashed_bytes`).
-
-## A legal hold now freezes the file's content
-
-**Check this if...** you edit files through the API or a script, or anyone edits recordings that
-an administrator has placed under a legal hold (an organization hold, or the hold that comes with
-a takedown).
-
-Before 0.7.0 a legal hold blocked deleting and reprocessing a file, but its transcript, speakers,
-title, tags and the rest could still be edited; a transcript edit was recorded as
-`content.transcript.edit`. This deployment keeps no earlier versions of a transcript, so such an
-edit overwrote the only copy of what was held. From 0.7.0 a hold preserves the file exactly as it
-was: every change to a held file's content is refused with `409` and
-`detail.error = "FILE_UNDER_LEGAL_HOLD"` (the same answer a delete of a held file already gave),
-and each refusal is recorded as `content.hold.refused` with the action that was tried.
-
-For what a hold means for users and administrators, see [Legal holds](../user-guide/legal-holds.md).
-
-Routes that used to succeed on a held file and now answer `409 FILE_UNDER_LEGAL_HOLD`:
-
-- Transcript: `PUT /api/files/{uuid}/transcript/segments/{segment_uuid}`,
-  `PUT /api/transcripts/segments/{segment_uuid}/speaker`.
-- Speakers: `POST /api/speakers`, `PUT /api/speakers/{uuid}`,
-  `POST /api/speakers/{uuid}/merge/{target_uuid}` (either speaker's file held),
-  `POST /api/speakers/{uuid}/verify`, `POST /api/speakers/{uuid}/confirm-gender`,
-  `POST /api/speaker-profiles/speakers/{uuid}/assign-profile`, and
-  `DELETE /api/speaker-profiles/profiles/{uuid}` when a speaker linked to the profile is on a
-  held file.
-- File details: `PUT /api/files/{uuid}` (title, filename, recorded date, language and every other
-  field).
-- AI features: `POST /api/files/{uuid}/summarize`, `POST /api/files/{uuid}/retry-summary`,
-  `POST /api/files/{uuid}/identify-speakers`, `POST /api/files/{uuid}/extract`,
-  `POST /api/files/{uuid}/apply`, `DELETE /api/files/{uuid}/suggestions`,
-  `POST /api/files/{uuid}/auto-label`. `POST /api/files/batch-extract` skips held files (its
-  answer gains `held_skipped`) and answers 409 only when every file asked for is held.
-- Tags: `POST /api/tags/files/{uuid}/tags`, `DELETE /api/tags/files/{uuid}/tags/{name}`, and
-  `POST /api/tags/{uuid}/merge`, `DELETE /api/tags`, `POST /api/tags/promote` and a rename with
-  `confirm_merge` (`PATCH /api/tags/{uuid}`) when a tag they would remove or fold is on a held
-  file. A plain tag rename still works.
-- Collections: `POST /api/collections/{uuid}/media` and `DELETE /api/collections/{uuid}/media`
-  for a held file (before, only a hold on the collection itself refused the removal), and
-  `DELETE /api/collections/{uuid}` when the collection contains a held file.
-- Comments: `PUT /api/comments/{uuid}` and `DELETE /api/comments/{uuid}` on a held file.
-- Recovery: `POST /api/files/{uuid}/recover`, `POST /api/tasks/retry/{uuid}` and
-  `POST /api/my-files/{uuid}/retry` now answer 409 up front instead of failing later.
-- The bulk action (`POST /api/files/management/bulk-action`) answers `200` as before; a held file's
-  row now carries `error: "FILE_UNDER_LEGAL_HOLD"` for `summarize`, `identify_speakers`, `redact`,
-  `add_tag`, `remove_tag` and `recover`, as it already did for `retry` and `reprocess`.
-
-Operations that span many files leave a held file's speaker as it was instead of refusing: renaming
-a speaker profile (`PUT /api/speaker-profiles/profiles/{uuid}`, whose answer gains
-`held_skipped`), confirming a profile's gender, and the speaker-cluster batch verify (answer gains
-`held_skipped`), unassign, promote, merge and split.
-
-Background work skips a held file once its first processing run has finished: an automatic or
-queued summary, topic extraction and auto-labelling, LLM speaker identification, speaker gender
-detection, voice matching from another file, a redaction rescan and the admin redaction reindex.
-A file that is held while it is still being processed finishes that run. Its first redaction scan
-still runs, so a held file stays readable where masking is required.
-
-Still allowed on a held file: reading, searching, playing, exporting and downloading it, rebuilding
-its search index and other derived copies, and adding a new comment, which is recorded as the new
-`content.hold.annotation` event. `content.transcript.edit` is no longer written; earlier rows stay
-in the audit log and keep their label.
-
-An account cannot be deleted (`DELETE /api/admin/users/{uuid}`, `DELETE /api/users/{uuid}`, a SCIM
-delete) while it has commented on someone else's held file: the answer is the existing
-`409 FILE_UNDER_LEGAL_HOLD`, with a new `commented_files_under_legal_hold` count. A GDPR erasure of
-such an account keeps those comments and the account row, and finishes once the hold is released,
-as it already did for the account's own held files.
-
-**What to do:** a script that changes a held file must have an administrator release the hold
-first. Handle `409` with `FILE_UNDER_LEGAL_HOLD` as "this file is preserved", not as a transient
-error to retry.
-
-## Outages now answer with an error, not an empty result
-
-**Check this if...** a script or monitor reads status codes from the API.
-
-0.7.0 stops reading a dependency outage as "nothing there". Each case below used to succeed or
-come back empty; it now fails visibly and can be retried.
-
-| Situation | Answer |
-|---|---|
-| The database has no free connection, a statement runs too long, or a request exceeds its deadline | `503` with `Retry-After` and `{"code": "server_busy"}`; at sign-in too, never `401` |
-| A stored secret cannot be decrypted (`ENCRYPTION_KEY` was changed or is wrong, or the stored value is damaged) | `409` with code `stored_value_unreadable`. Re-enter the credential in its settings page. Nothing connects without credentials or overwrites the stored value |
-| Revealing redacted content (transcript view, subtitles, transcript and document export) when its `transcript.view_unredacted` audit record cannot be written | `503`; the content is not shown |
-| `POST /api/files/complete` when the uploaded file's header cannot be read for the content check | `503` with `Retry-After`; the upload row is kept, so retry the call. The file is not accepted unchecked |
-| `GET /api/admin/timing/{task_id}` while Redis is down | `503` (was `404` "no timing data") |
-| ASR local-model restart while the task broker is unreachable | `503` `worker_broker_unavailable` (was `409`) |
-| `POST /embedding-migration/start` when the migration lock cannot be read | `503`; an unreadable lock counts as held, so a second migration never starts |
-| An OpenSearch outage reached a speaker, voiceprint, cluster or index lookup | `503` with a fixed message (it never quotes the cluster's error text); was `500` |
-| An LDAP sign-in when the directory cannot answer (unreachable, timed out, service-account bind or StartTLS refused, unusable CA file or search filter) | `503` with `Retry-After`, audited as `DIRECTORY_UNAVAILABLE`. It does not count toward lockout. A wrong password, a missing user or required group stays `401` and counts. During the outage every sign-in that did not succeed answers the same `503`, including a local account's wrong password, so the answer never reveals whether an account exists; that wrong local password still counts toward the account's lockout, and a correct one still signs in. A monitor that expected `401` during a directory outage will now see `503`. Accounts that may sign in with a local password keep that fallback |
-| A sign-in through OpenID Connect whose ID token has no `sub` claim | Refused as an invalid token (the claim is now required); was an internal error |
-| A Microsoft 365 email source whose token request is refused | Reported as a failed send or connection test; was an unhandled error |
-
-Two response bodies gained fields: the three migration `stop` endpoints add
-`"warnings": ["batch_task_revocation_failed"]` to a `stopped` answer when in-flight batch tasks
-could not be revoked, and the embedding-migration status adds `stalled_check_failed: true` when
-the stalled check could not read the database or OpenSearch. The web app retries a read answered
-`503` with `Retry-After` once and shows "The server is busy" for writes; it never signs the user
-out for a `503`. It also replays a read once when the request got no response at all (the
-browser reports a network error when the host's network interfaces change while a request is
-queued); writes are never replayed, so an upload or an edit is never sent twice.
-
-`GET /api/admin/engine-settings/metrics` now answers `{"metrics_collected": false, "workers": {}}`
-with an explanation instead of an unexplained `{}`; live worker metrics are the Prometheus
-endpoints (see [Monitoring](./monitoring.md)).
-
-## `opentr.sh` is stricter
-
-Development and operator scripting only. `./opentr.sh` now exits with the status of the command
-it ran (it used to end in `exit 0`, so `healthcheck-all` always looked healthy). An unknown flag
-to `start` or `reset` is an error rather than being ignored (a mistyped `--fresh` used to run
-against the live stack), `rebuild-frontend` and `rebuild-backend` refuse options they do not
-implement, and a declined `reset`, `remove` or `purge` confirmation exits `1`. `start` and `reset`
-warn when a GPU device id you exported in your shell (for example `GPU_SCALE_DEVICE_ID=2`) is
-replaced by `.env` or by a flag, and name `--gpu-device` and `--diar-native-gpu`; before, the
-workers started silently on the card `.env` named. `--dry-run` writes
-nothing, including with `--with-pki`, and does not build or pull images.
-
-## API capacity and overload limits
-
-**Check this if...** your host has less than 8 GB of memory, or you saw 503 answers under load.
-
-The API now runs `UVICORN_WORKERS` processes (default 2; each loads its own models, roughly
-1 to 1.8 GB). Set `UVICORN_WORKERS=1` on a small host. An overloaded API answers 503 rather than
-stalling: it waits at most 5 s for a database connection (`DB_POOL_TIMEOUT_SECONDS`), bounds each
-statement to 30 s (`DB_STATEMENT_TIMEOUT_MS`), gives up on a request after 55 s of work
-(`REQUEST_DEADLINE_SECONDS`, 0 turns it off), and accepts at most `UVICORN_LIMIT_CONCURRENCY`
-open connections per process (512). Chat has a deployment-wide cap on replies streaming at once
-(`CHAT_MAX_CONCURRENT_STREAMS_GLOBAL`, 64). See [Scaling and Sizing](./scaling-and-sizing.md).
-
-## Optional: anonymous usage report, demo mode
-
-Both are off after the upgrade and need nothing from you. The images ship `DO_NOT_TRACK=1`; see
-[Telemetry](./telemetry.md) to opt in. `DEMO_MODE=true` turns an install into a public read-only
-demo (writes are refused with `403 demo_read_only`); see [Public demo](./public-demo.md). Do not set
-it on an install people use.
-
-## Stored secrets that cannot be decrypted
-
-If `ENCRYPTION_KEY` was rotated or a stored secret is corrupt, reading it now fails with
-`SecretDecryptionError` instead of acting as if no secret was set. Provider screens list the
-entry without its credential; re-enter the key. Back up `ENCRYPTION_KEY` with the rest of `.env`.
-
-### Stored secrets use a faster key derivation
-
-Secrets you save from 0.7.0 on (provider API keys, MFA secrets, watch-source and backup
-credentials) are stored as `v4:`, with the key derived by HKDF-SHA256. Secrets saved by 0.6.x
-(`v3:`, PBKDF2-SHA256) still decrypt and need nothing from you; each one turns into `v4:` the
-next time you save it. Nothing is rewritten in the background.
-
-**If you roll back to 0.6.x**, a secret saved under 0.7.0 cannot be decrypted by the older
-version: it answers as an unreadable stored secret. Re-enter that credential after the
-rollback. Secrets you did not save under 0.7.0 are unaffected.
-
-## OpenSearch moves from 3.4.0 to 3.10.1
-
-**Check this if...** you run your own compose files, pin the OpenSearch image yourself, or run
-an external OpenSearch cluster.
-
-The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `3.4.0`). This is
-an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
-by the new version, and the transcript, speaker and voiceprint indices keep working without a
-reindex. `./opentranscribe.sh update` pulls the new image and restarts the container; nothing
-else is needed.
-
-- **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
-  going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.
-  The speaker and voiceprint indices are **not** rebuildable from the database, so use the
-  backup that exports them (`./opentranscribe.sh backup`, or `./opentr.sh backup` from a clone;
-  see [Backup & Restore](./backup-restore.md)).
-- **Reindex is a fallback, not a step.** If search results look wrong after the upgrade (for
-  example, neural search answers with keyword-only results), run **Settings > Data & Storage >
-  Search & Indexing > Reindex**, or `POST /api/search/reindex` as an administrator. The backend
-  re-checks the embedding model and the search pipelines every time it starts.
-- **Cluster settings are unchanged.** The compose file still sets the ML Commons options for CPU
-  inference and model registration. 3.10 tightens the ML Commons connector address checks
-  (link-local and cloud metadata addresses are always refused). The app registers no remote
-  connectors, so it is unaffected; if you registered your own, read the
-  [OpenSearch breaking changes](https://docs.opensearch.org/latest/breaking-changes/) page.
-- **Your own cluster:** OpenSearch 3.4.0 or newer still satisfies the application, and the
-  client library is unchanged (`opensearch-py` 3.x supports every 3.x server).
-- **Single node only:** the shipped deployment restarts once. Do not mix 3.4 and 3.10 nodes in
-  one cluster.
-
-## Updates are signed and verified
-
-**Check this if...** you update with `./opentranscribe.sh update-full`, install with
-`setup-opentranscribe.sh`, or script either one.
-
-Each release now carries a signed list of every file the installer and `update-full` download.
-Both scripts check the signature with a public key built into the script, and they refuse any
-file that is missing from the list or differs from it. Nothing is installed unless every file
-passes, so a failed update leaves your install as it was. Details: [Upgrading](./upgrading.md).
-
-- **Older or unsigned releases need a flag.** Releases before 0.7.0 and branch installs have no
-  signed list. To move to one on purpose, add `--allow-unsigned` for that single run. It is never
-  accepted for an invalid signature or a changed file.
-- **No silent rollback.** `update-full` refuses a signed release older than the one you have
-  installed. To go back on purpose, add `--allow-downgrade`.
-- Restoring an older release also means restoring a backup taken before the upgrade. The search
-  engine and the database do not downgrade (see the OpenSearch section above).
-
-```bash
-./opentranscribe.sh update-full --allow-unsigned     # a release before 0.7.0, or a branch
-./opentranscribe.sh update-full --allow-downgrade    # an older signed release, deliberately
-```
-
-## Verify the container images (optional)
-
-Every published image is signed with cosign, and each signature is recorded in the public
-Rekor transparency log. The public key is `security/keys/cosign.pub` in the repository. You need
-cosign v3 or newer.
-
-```bash
-cosign verify --key cosign.pub davidamacey/opentranscribe-backend:v0.7.0
-```
-
-Pull by digest if you want the exact image you verified. The full steps, including the software
-bill of materials, are in [Verify our container images](./verify-images.md).
+The revisions themselves are in
+[`backend/alembic/versions/`](https://github.com/davidamacey/OpenTranscribe/tree/master/backend/alembic/versions).
 
 ## Smaller changes
 
 - The video and audio player is Video.js 10 (Plyr is gone); the frontend builds on SvelteKit 3.
   Custom CSS that targeted `.plyr` selectors no longer applies.
-- `./opentr.sh backup` and `restore` accept `--fresh <name>` and then touch only that
-  deployment; `remove`, `purge`, `health` and `build` refuse arguments they ignore.
+- The thumbnail of an imported video is a representative frame, not a black opening frame.
 - Base images moved to PostgreSQL 17.12, Redis 8.2.11 and nginx 1.31.10 (minor updates inside
   the same major versions). Backend and frontend dependencies were refreshed. Builds install npm
   packages with `--ignore-scripts`.
@@ -788,14 +816,21 @@ bill of materials, are in [Verify our container images](./verify-images.md).
   `services.organization_owner.set_owner`, or organization erasure answers 409
   `org_owner_required`.
 
-## Extensions that import OpenTranscribe modules
+## For developers and extension authors
+
+`./opentr.sh` (the checkout script) is stricter. It exits with the status of the command it ran
+(it used to end in `exit 0`, so `healthcheck-all` always looked healthy), an unknown flag to `start`
+or `reset` is an error, `rebuild-frontend` and `rebuild-backend` refuse options they do not
+implement, and a declined `reset`, `remove` or `purge` exits `1`. `start` and `reset` warn when a
+GPU device id you exported in your shell is replaced by `.env` or a flag. `--dry-run` writes
+nothing and does not build or pull images.
 
 **Check this if...** you run your own Python package on top of the backend image (extra routers,
-a capability resolver, custom sign-in) and it imports from `app.*`.
+a capability resolver, custom sign-in, a protected-media plugin) and it imports from `app.*`.
 
-`CLOUD_SEAM_VERSION` (`backend/app/auth/constants.py`) is now `14` (it was `13`). Several large
-modules were split by concern and no compatibility aliases were kept, so an extension that
-imports a moved name fails when it is imported, not when a request arrives.
+`CLOUD_SEAM_VERSION` (`backend/app/auth/constants.py`) is `14` (it was `13`). Several large modules
+were split by concern and no compatibility aliases were kept, so an extension that imports a moved
+name fails when it is imported, not when a request arrives.
 
 | Old import | New import |
 |---|---|
@@ -812,6 +847,14 @@ The second access-token issuer was removed. Call
 your values for them, and tokens no longer carry an `alg_version` claim. Code that read the
 client address from `app.api.endpoints.auth.lifecycle_gates._get_client_info` should call
 `app.utils.client_ip.resolve_client_ip(request)` instead.
+
+Protected-media plugins (modules in `app.services.protected_media_plugins`) now implement a
+contract in which a fetch is one value, `MediaRequest(url, user_id, credentials)`: `can_handle`,
+`extract_info` and `download` take it instead of separate `url`, `credentials` and `user_id`
+arguments (`app/services/protected_media_protocol.py`). The registry discovers plugins on first
+use and no longer depends on import order. Tag services take a required
+`TagScope(user_id, organization_id)` instead of loose `user_id` and `organization_id` arguments, so
+a caller that omits the scope fails at once instead of working in the wrong tenant.
 
 After updating the imports, run `python -c "import <your_extension>"` in the new backend image
 before you deploy. The names an extension may rely on are listed in

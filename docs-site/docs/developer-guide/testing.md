@@ -11,9 +11,8 @@ OpenTranscribe has comprehensive testing at multiple levels: unit tests, integra
 **Production code ships with tests that would actually fail if the code were wrong.** Not tests
 that execute the code — tests that *notice*. The difference is the subject of
 [Test quality](#test-quality-a-test-that-cannot-fail-is-worse-than-no-test) below, and it is not
-theoretical here: this repo has shipped an assertion that passed against an empty index, a marker
-that selected nothing, 240 security tests gated off behind stale environment variables, and a
-parser reporting `14/14 ok` while extracting two characters per document.
+theoretical: a suite can carry an assertion that passes against an empty index or a marker that
+selects nothing.
 
 Three rules follow from that:
 
@@ -25,8 +24,7 @@ Three rules follow from that:
    code* — something a broken implementation could not produce.
 3. **Never loosen a test to make it pass, and never allowlist a finding you could fix.** If the
    test is wrong, fix it for the stated reason. If the product is wrong, fix the product. See
-   [Fix the finding, never silence it](https://github.com/attevon-llc/OpenTranscribe/blob/master/CLAUDE.md)
-   in the repository guide.
+   the "Fix the finding, never silence it" rule in the repository's `CLAUDE.md`.
 
 :::tip[Quick prototypes and spikes are explicitly exempt]
 Throwaway code exploring whether an approach works does **not** need a test harness, and imposing
@@ -44,10 +42,7 @@ backend/tests/
 ├── unit/                    # Unit tests
 ├── integration/             # Tests that need a live service
 ├── e2e/                     # End-to-end browser tests
-│   ├── conftest.py          # E2E fixtures
-│   ├── test_login.py        # Login tests
-│   ├── test_registration.py # Registration tests
-│   └── test_auth_flow.py    # Combined auth flow tests
+│   └── conftest.py          # E2E fixtures (many suites live beside it; `ls backend/tests/e2e`)
 └── test_*.py                # Other top-level tests
 ```
 
@@ -78,11 +73,8 @@ test matrix use are passed straight through: `--e2e-smoke`, `--export-capability
 `--search-quality` and `--no-coverage` (see `./scripts/run-dev-tests.sh` with no arguments
 for what each does).
 
-Measured on this host: `--fast` ≈ 22 minutes end to end (integration-marked tests dominate at
-~9 min; e2e-smoke, GPU-marked tests, and the unit/API suite are each 2–3 min; everything else
-combined is under a minute). `--full` runs the entire e2e suite instead of the smoke subset and
-takes correspondingly longer. These numbers rot — re-run and read the per-phase report rather
-than trusting them.
+`--full` runs the entire e2e suite instead of the smoke subset. Read the per-phase report the
+script prints for timings; they depend on the host.
 
 #### Overlay auto-orchestration
 
@@ -139,11 +131,10 @@ on its own (a bare `--with-mutation-tests` is a complete invocation):
 Never `--all` (hours) through `--with-mutation-tests` — run `scripts/run-mutation-tests.sh --all`
 by hand for that. All three need the live stack's `.env`, and GPU diarization additionally needs
 the gitignored `benchmark/test_audio/*.wav` fixtures and a populated `MODEL_CACHE_DIR` — none of
-these are checked into git, so a fresh worktree needs them symlinked in (same as `.env` and
-`backend/venv`) or the wrapped script's own precondition check fails cleanly rather than
-silently measuring nothing. To target a non-default GPU (e.g. this project's card is already
-busy), the wrapped script honors `DIARIZATION_PROBE_GPU`:
-`DIARIZATION_PROBE_GPU=2 ./scripts/run-dev-tests.sh --with-gpu-diarization`.
+these are checked into git, so a second checkout needs them linked in or the wrapped script's own
+precondition check fails cleanly rather than silently measuring nothing. To target a specific GPU,
+the wrapped script honors `DIARIZATION_PROBE_GPU`, for example
+`DIARIZATION_PROBE_GPU=<index> ./scripts/run-dev-tests.sh --with-gpu-diarization`.
 
 **`--with-pipeline-smoke` exists because nothing else in the suite proves the pipeline actually
 works end to end.** Every other e2e test either checks an upload merely *lands* in the backend
@@ -155,8 +146,7 @@ file that was *already* `status == "completed"` from an earlier session
 pipeline to finish, pulls a word out of the *actual* transcript and confirms search finds it, then
 asks a real local model (not the deterministic `--with-mock-llm`) a real question about the file
 through the real chat UI. It brings up `--with-llm-test` itself if not already running (a real
-GPU-backed vLLM on `LLM_TEST_GPU_DEVICE_ID`, default GPU 2 — several minutes cold, measured ~99s
-once warm) and stops it again on exit if this run was the one that started it.
+GPU-backed vLLM on `LLM_TEST_GPU_DEVICE_ID`; it takes several minutes cold) and stops it again on exit if this run was the one that started it.
 
 Per-phase logs are written to a fresh `/tmp/ot-run-dev-tests.*` directory and the path is
 printed in the final report. Exit codes follow `scripts/release.sh`'s convention: `0` pass, `1`
@@ -168,7 +158,7 @@ abort in the release contract.
 
 `./scripts/run-backend-tests.sh` writes its log, JUnit XML and metadata to
 `$OT_TEST_OUT_DIR/<checkout-hash>/` (default `/tmp/ot-backend-tests/<checkout-hash>/`), where the hash
-identifies the checkout. Runs from different git worktrees therefore never overwrite each other, and
+identifies the checkout, so runs from different checkouts never overwrite each other, and
 `--summary`, `--failures` and `--log` describe only the last run of the checkout you are in.
 The newest 10 runs per checkout are kept (`OT_TEST_KEEP_RUNS`).
 
@@ -196,12 +186,13 @@ calls, so 3 to 4 is the useful range there; higher only queues (see
 
 ### Prerequisites
 
-```bash
-# Activate virtual environment
-source backend/venv/bin/activate
+Use the backend virtual environment, installing the pinned test dependencies into it (never into
+the host Python):
 
-# Install test dependencies (if needed)
-pip install pytest pytest-asyncio pytest-cov pytest-playwright
+```bash
+cd backend && python3 -m venv venv   # once; see the repository CLAUDE.md for the full install
+source venv/bin/activate
+pip install -r requirements-dev.txt
 playwright install chromium
 ```
 
@@ -234,8 +225,8 @@ End-to-end tests require the dev environment running:
 # Or call pytest directly
 pytest backend/tests/e2e/ -v
 
-# Run with visible browser (for debugging)
-DISPLAY=:11 pytest backend/tests/e2e/ -v --headed
+# Run with a visible browser (needs a desktop display; set DISPLAY accordingly)
+pytest backend/tests/e2e/ -v --headed
 
 # Run specific test
 pytest backend/tests/e2e/test_login.py::TestLoginSuccess -v
@@ -300,108 +291,32 @@ provenance sidecar per image, and stops the stack again. `--keep` leaves it runn
 (useful for the verification re-run it prints); `--destroy` also removes its volumes;
 `--rebuild` destroys the project *before* starting, for a pristine stack.
 
-### The seed corpus is neutral, licensed demo content
+### What keeps a baseline honest
 
-Every committed baseline is a public image, so the library it photographs is a fixed
-slice of the public demo's seed bundle, never the benchmark recordings:
-`scripts/e2e/visual-seed-corpus.json` names five US-government public-domain items (one
-to four speakers, audio and video, 2 to 13 minutes) and pins the bundle version they were
-chosen from. Point the wrapper at the bundle with `DEMO_SEED_BUNDLE=/path/to/bundle`. It
-validates the slice before starting anything (`python -m app.scripts.demo_seed subset`:
-licence, provenance and media digest of each item), then imports it into the capture
-stack's admin account with the precomputed transcripts and conversations
-(`demo_seed import --if-empty`), so the seed needs no transcription. A rebuilt bundle of
-another version is refused until the corpus file is updated on purpose; bump its
-`corpus_version` and recapture every baseline when you do. Each sidecar records
-`corpus_id`, `corpus_version` and `bundle_version`.
-
-### The image must measure the UI, not the stack's history
-
-The gallery's card count cannot be masked, so a baseline silently encodes however many
-files the capture stack held. Until #1238 the seeder uploaded its media on **every**
-start while the capture stack kept its volumes, so four starts left 12 files and a
-gallery baseline taken at 9 failed a compare at 12 (6.8% against a 0.5% tolerance).
-Two layers now stop that, doing different jobs:
-
-- **Prevention.** The import runs only into an account that owns no file
-  (`--if-empty`), so a reused capture stack is never seeded twice. The expected
-  `<filename><TAB><bytes>` pairs come from `demo_seed subset` over the bundle itself,
-  never from a copy of the names. (`scripts/seed-fresh-deployment.sh`, behind
-  `--seed-benchmark`, is idempotent per file in the same way, but it is not used for
-  baselines.)
-- **Detection.** Before photographing anything the wrapper requires the library to equal
-  that manifest: every file exactly once, with the recorded size, `completed`, and
-  **nothing else** (a leaked `e2e-owned-*` row counts as history). It compares
-  multisets, reads every page of `/api/files`, treats an empty or synthetic manifest as
-  a failure rather than a vacuous pass, and names the remedy
+- **A neutral, licensed seed corpus.** Every committed baseline is a public image, so the library
+  it photographs is the fixed slice of the demo seed bundle named in
+  `scripts/e2e/visual-seed-corpus.json` (public-domain items, imported with precomputed
+  transcripts so nothing is transcribed). Point the wrapper at the bundle with
+  `DEMO_SEED_BUNDLE=/path/to/bundle`; a bundle of another version is refused until the corpus file
+  is updated on purpose.
+- **The library must equal the corpus.** Before photographing, the wrapper requires every seed file
+  exactly once, `completed`, and nothing else, because a gallery baseline silently encodes however
+  many files the capture stack held. It names the remedy
   (`./opentr.sh fresh-destroy visual --yes`, or `--rebuild`) when it refuses.
-
-`--destroy` and `--rebuild` go through `opentr.sh fresh-destroy --yes` and then verify
-that no `otfresh-<name>_*` volume remains, because the prompt used to treat "no tty" as
-"cancelled" with exit 0. Each sidecar records the corpus (`corpus.files`: names and
-sizes) the image was taken against.
-
-### Why not `UPDATE_SCREENSHOTS=1`
-
-That env var is the raw mechanism the test module implements, and it is **not** the
-supported path. It writes whatever the stack in front of it renders — so against the
-shared dev stack it records the developer's own library content as the reference image.
-Measured on `chat_trace`, 2026-09-07:
-
-| comparison | differs |
-|---|---|
-| shared-stack run 1 vs shared-stack run 2 | 0.0253% |
-| shared-stack run vs committed baseline | **3.06%** |
-
-A surface reproducing *itself* to 0.03% is not flaky. The 3.06% was entirely the corpus:
-masked chips carrying real retrieval counts have different digit widths on different
-libraries, which moved the `flex-wrap` point of their row and shifted every row below it.
-The suite's own history is the same story four more times — a `settings` baseline that
-was really photographing the gallery *behind* the modal, `gallery`/`speakers` baselines
-bound to one deployment's upload dates, and 28 frontend commits of drift that nothing
-reported.
-
-### What the script refuses, and why each check exists
-
-| Refusal | Because |
-|---|---|
-| `--port-offset 0`, or a resolved port matching `_SHARED_STACK_HOSTS` | those *are* the shared dev stack's ports |
-| a compose project in `OPENTR_LIVE_PROJECTS` | `opentranscribe` / `transcribe-app` are the live stack |
-| the capture ports being owned by some *other* compose project | the two checks above are statements of intent; only this one observes what is actually listening, and it is what catches a `--fresh` stack that failed to start while something else holds the port |
-| a stack with no bind mount of **this** checkout at `/app` | prod / nginx / PKI overlays serve pre-built `davidamacey/opentranscribe-*` images, so a capture there photographs the *published* UI while every other symptom of success is present |
-| `--gpu-device 0` | GPU 0 runs unrelated work on this host |
-
-The port and surface constants are **read out of** `test_visual_regression.py` and
-`opentr.sh` at run time rather than copied, so the script and the suite cannot come to
-disagree about which ports are "shared" or which surfaces exist.
-`backend/tests/unit/test_visual_baseline_update_tool.py` drives each of these functions
-directly (with a stubbed `docker` for the two observation checks) and asserts they are
-invoked from `main` — a check that is defined but never called is indistinguishable, in
-every log the tool produces, from a check that passed.
-
-### Provenance: which code produced this image
-
-Each accepted baseline gets a JSON sidecar at
-`backend/tests/e2e/screenshot-provenance/<surface>-<theme>.json` recording the reason,
-the `HEAD` sha, the branch, whether the working tree was **dirty** at capture, the stack
-it was captured on, and how much it differed from the image it replaced. Commit the PNG
-and its sidecar together.
-
-Two deliberate choices:
-
-- **Per surface, not one manifest for the set.** `--surface` makes subset capture a
-  first-class operation, and a set-wide manifest would restate a sha for the nine images
-  that were *not* recaptured — lying about exactly the thing it exists to record.
-- **Outside `__screenshots__/`.** The release gate `visual-baselines-fresh`
-  (`scripts/release/30-verify.sh`) reads `git log -1 -- backend/tests/e2e/__screenshots__`,
-  so a text file committed in that directory could clear a staleness gate with no pixel
-  recaptured.
-
-A dirty tree is warned about loudly and recorded, not refused: the normal shape of this
-work is "change the UI, look at it, recapture", and demanding a commit first only
-encourages a throwaway one. But a baseline captured from uncommitted source cannot be
-regenerated by anyone else — the sha in its sidecar does not describe the pixels — so it
-must never be silently indistinguishable from a clean capture.
+- **No `UPDATE_SCREENSHOTS=1`.** That variable is the raw mechanism the test module implements and
+  is not the supported path: against a shared dev stack it records that library's content as the
+  reference image.
+- **The script refuses unsafe targets**: the shared dev stack's ports, a live compose project, a
+  capture port owned by another project, and a stack with no bind mount of this checkout at `/app`
+  (prod overlays serve pre-built images, so a capture there photographs the published UI). The
+  port and surface constants are read out of `test_visual_regression.py` and `opentr.sh` at run
+  time, and `backend/tests/unit/test_visual_baseline_update_tool.py` asserts every check is
+  actually invoked.
+- **Provenance per surface.** Each accepted baseline gets a JSON sidecar at
+  `backend/tests/e2e/screenshot-provenance/<surface>-<theme>.json` with the reason, the commit,
+  whether the tree was dirty, and how much the image changed. Commit the PNG and its sidecar
+  together. The sidecar lives outside `__screenshots__/` because the release gate
+  `visual-baselines-fresh` reads that directory's git history.
 
 ### Do not widen `DIFF_TOLERANCE`
 
@@ -498,8 +413,7 @@ Both cost a debugging cycle, and both make an auditor over-report by a third:
 `.env` variable is not a style nit: it is a hard abort. `common.sh` read a bare
 `[ -n "$GPU_DEVICE_ID" ]` while `opentr.sh` defaulted five *other* optional variables and not
 that one, so `./opentr.sh` died with `GPU_DEVICE_ID: unbound variable` in **any checkout
-without a `.env`** — every git worktree, since `.env` is gitignored and never comes along. The
-crash therefore blocked precisely the isolated-worktree workflow it was needed for.
+without a `.env`** (for example a fresh clone or a second checkout, since `.env` is gitignored).
 
 It is static (a parse, not an execution), so it costs milliseconds and runs in the fast unit
 suite before anything tries to start a stack. Exemptions live in a `_ALLOWLIST` dict keyed
@@ -598,25 +512,6 @@ class TestMyFeature:
 | `base_url` | Frontend URL (localhost:5173) |
 | `backend_url` | Backend URL (localhost:5174) |
 
-## Browser Automation (Claude Code)
-
-For ad-hoc browser testing and debugging, Claude Code can use:
-
-```bash
-# Open browser and take screenshot
-node ~/bin/browser-tools/browse.js http://localhost:5173
-
-# With visible browser on XRDP
-node ~/bin/browser-tools/browse.js http://localhost:5173 --display=:13
-
-# Perform actions
-node ~/bin/browser-tools/browse.js http://localhost:5173 \
-  'fill:#email:admin@example.com' \
-  'fill:#password:password' \
-  'click:button[type=submit]' \
-  'screenshot:result'
-```
-
 ## Test Credentials
 
 - **Admin user:** `admin@example.com` / `password`
@@ -630,9 +525,9 @@ unit/API suite (job "Backend Tests (pytest)", against a fresh Postgres with the 
 The complete suite, including E2E, needs the live stack and runs locally — see
 `./scripts/run-integration-tests.sh` and `./scripts/run-dev-tests.sh` above.
 
-### How the CI jobs are split (issue #1099)
+### How the CI jobs are split
 
-The suite is ~29,000 tests and about 100 CPU-minutes, so CI runs it in parallel pieces. Every
+The suite is large, so CI runs it in parallel pieces. Every
 test and every hook still runs; only the wall clock changes.
 
 - **Backend tests are sharded** into 8 matrix legs ("Backend test shard N/8") with
@@ -665,15 +560,8 @@ test and every hook still runs; only the wall clock changes.
 - Runs for a superseded commit are cancelled (`concurrency`), and the pip cache is keyed on
   `requirements-ci.txt`.
 
-Measured before (master PR runs, GitHub-hosted 4 vCPU): total 33-44 min, `Backend Tests
-(pytest)` 42 min of which the pytest step was 36 min, `Run Pre-commit Hooks` 17-18 min (commit
-tier 8-9, push tier 7-8). The suite is 29,207 tests and 6,259 CPU-seconds of recorded test time
-plus about 2 minutes of collection that every leg repeats. Estimate after (not yet measured on
-GitHub): each of 8 legs carries about 784 CPU-seconds (about 4 min of test time on 4 workers
-at the observed 1.29x coverage overhead) plus about 4.5 min of install and 2.6 min of
-collection, so about 12 min for the backend and about 10 min for pre-commit in parallel. The
-fixed install and collection costs, not the tests, are what keep this above the 8-minute
-goal; shrinking them (a prebuilt CI image, a collection cache) is the next step.
+The fixed install and collection costs, not the tests, dominate each leg; shrinking them (a
+prebuilt CI image, a collection cache) is the next lever.
 
 Three further cuts, wired in `pre-commit.yml` and pinned by `test_ci_sharding.py`:
 
@@ -686,18 +574,14 @@ Three further cuts, wired in `pre-commit.yml` and pinned by `test_ci_sharding.py
   are passed to pre-commit's `SKIP`, so npm and the vite build are not run. The filter also
   matches `.pre-commit-config.yaml` and `scripts/guards/**`, so changing a hook still runs it.
 
-The under-15-minute target for a backend-only PR is still to be measured on GitHub after the
-push.
-
-To compare after a push, from the PR's runs:
+To compare timings after a change, use the PR's runs:
 
 ```bash
 gh run list --workflow pre-commit.yml --limit 10 --json databaseId,conclusion,startedAt,updatedAt
 gh run view <id> --json jobs   # per-job and per-step startedAt/completedAt
 ```
 
-Look at the slowest "Backend test shard N/8" (it sets the wall clock), the time of the
-"Backend Tests (pytest)" aggregate, and the cache-hit line of "Cache pre-commit environments".
+The slowest "Backend test shard N/8" sets the wall clock.
 
 To add a shard, change `--splits`, the `group` list and the manifest names in the workflow
 together; `test_ci_sharding.py` fails if they disagree.
@@ -744,7 +628,7 @@ a stale entry fails, and `--tighten` never edits an allowlist.
 `test:audit`) in parallel and prints one `PASS`/`FAIL` line per guard, exiting 1 on any failure.
 Each guard runs its pre-commit hook's own `entry`, read from `.pre-commit-config.yaml`, so the two
 cannot drift; a renamed hook makes it exit 2. It is not pre-commit, so it never stashes the
-worktree and is safe to run beside other writers. `--only`, `--skip` and `--list` select guards.
+working tree. `--only`, `--skip` and `--list` select guards.
 It runs no build, no `bandit -r` and no test suite: it is the pre-report check, not the gate.
 
 ### Redis in the integration gate
@@ -807,6 +691,6 @@ raise them when coverage rises, with `FLOOR_TABLE` in `backend/tests/unit/test_f
 
 1. **Use `--headed` flag** to watch browser tests
 2. **Add `page.wait_for_timeout(5000)`** to pause and inspect
-3. **Check `~/bin/browser-tools/screenshots/`** for screenshots
+3. **Use `--video retain-on-failure`** to keep a recording of a failing run
 4. **Use `--screenshot only-on-failure`** for failed test screenshots
 5. **Check browser console** with `console_errors` fixture

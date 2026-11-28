@@ -43,7 +43,9 @@ TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-fresh}"
 # run's root, which gr_check_test_root records (issue #1195); see gr_cleanup.
 TEST_ROOT_DEFAULTED=0
 [[ -n "${TEST_ROOT:-}" ]] || TEST_ROOT_DEFAULTED=1
-TEST_ROOT="${TEST_ROOT:-/mnt/nvm/opentranscribe-test-runs/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
+# shellcheck source=lib/test-runs-dir.sh
+source "$LIB_DIR/test-runs-dir.sh"
+TEST_ROOT="${TEST_ROOT:-$OT_TEST_RUNS_DIR/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
 TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 
 TO_BRANCH="${TO_BRANCH:-master}"
@@ -118,7 +120,7 @@ mode you were using).
 
 Env:
   TEST_PROJECT_NAME      default ot-reltest-fresh  (used as label namespace)
-  TEST_ROOT              default /mnt/nvm/opentranscribe-test-runs/<name>-<ts>
+  TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
   TO_BRANCH              default master  (branch the one-liner pulls files from)
   LOCAL_IMAGE_TAG        default 0.4.0   (locally built tag the test pins)
   USE_HUB_IMAGES         default false   (true = skip local build, pull from Docker Hub)
@@ -405,7 +407,7 @@ phase_03_pin_local_image() {
     # In hub mode (USE_HUB_IMAGES=true) we intentionally skip the shared cache
     # so models download from HuggingFace exactly as a fresh user would experience.
     # Set SEED_MODEL_CACHE=true to opt into the fast path even in hub mode.
-    local shared_cache="/mnt/nvm/opentranscribe-test-runs/.shared-model-cache"
+    local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ "$USE_HUB_IMAGES" == "true" && "${SEED_MODEL_CACHE:-false}" != "true" ]]; then
         # Verify the model directory is truly empty so models download fresh.
         # TEST_ROOT is timestamped so this directory should not exist yet.

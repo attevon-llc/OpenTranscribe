@@ -183,7 +183,9 @@ backend_image_id() { docker image inspect --format '{{.Id}}' "$BACKEND_IMAGE" 2>
 # suspect, would hand A the gap. Sets cold_rc and, on all-pass, OT_COLD_CACHE_SEED.
 scenario_d_run() {
     echo -e "${BLUE}Scenario D — cold-cache model download (CPU, empty cache, the image under test)${NC}" >&2
-    COLD_CACHE_ROOT="${COLD_CACHE_ROOT:-/mnt/nvm/opentranscribe-test-runs/ot-reltest-coldcache-$(date +%Y%m%d-%H%M%S)}"
+    # shellcheck source=scripts/release-tests/lib/test-runs-dir.sh
+    source "$SCRIPT_DIR/../release-tests/lib/test-runs-dir.sh"
+    COLD_CACHE_ROOT="${COLD_CACHE_ROOT:-$OT_TEST_RUNS_DIR/ot-reltest-coldcache-$(date +%Y%m%d-%H%M%S)}"
     TEST_ROOT="$COLD_CACHE_ROOT" ./scripts/release-tests/test-cold-model-download.sh --yes || cold_rc=$?
     local cold_all_pass=true cold_criterion cold_seen
     for cold_criterion in download weights nltk-hardlink; do

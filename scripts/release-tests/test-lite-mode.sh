@@ -84,11 +84,11 @@ TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-lite}"
 # scopes every `docker ps` lookup below to THIS rehearsal's stack, never whatever
 # unrelated stack (e.g. the live dev one) happens to be running on the same host.
 export COMPOSE_PROJECT_NAME="$TEST_PROJECT_NAME"
-# Defaulted = "this run picks a fresh timestamped root". `--cleanup` then means the LAST
-# run's root, which gr_check_test_root records (issue #1195); see gr_cleanup.
 TEST_ROOT_DEFAULTED=0
 [[ -n "${TEST_ROOT:-}" ]] || TEST_ROOT_DEFAULTED=1
-TEST_ROOT="${TEST_ROOT:-/mnt/nvm/opentranscribe-test-runs/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
+# shellcheck source=lib/test-runs-dir.sh
+source "$LIB_DIR/test-runs-dir.sh"
+TEST_ROOT="${TEST_ROOT:-$OT_TEST_RUNS_DIR/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
 TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 
 TO_BRANCH="${TO_BRANCH:-master}"
@@ -137,7 +137,7 @@ mode you were using).
 
 Env:
   TEST_PROJECT_NAME      default ot-reltest-lite  (used as label namespace)
-  TEST_ROOT              default /mnt/nvm/opentranscribe-test-runs/<name>-<ts>
+  TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
   TO_BRANCH               default master  (branch the one-liner pulls files from)
   LOCAL_IMAGE_TAG         default from VERSION file
 EOF
@@ -392,7 +392,7 @@ phase_03_pin_and_layer_overlays() {
     # speaker-attribute task died with PermissionError on ~/.cache/huggingface (v0.6.0 rehearsal).
     mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,opensearch-ml,diar-native}
 
-    local shared_cache="/mnt/nvm/opentranscribe-test-runs/.shared-model-cache"
+    local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
         # Repair the SHARED cache first — see the same call in test-fresh-install.sh. Without
         # it, `diar-native` was absent from the shared cache and this scenario's sidecar

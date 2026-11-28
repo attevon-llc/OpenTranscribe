@@ -79,7 +79,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 TEST_SCENARIO="cold-model-download"
 TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-coldcache}"
-TEST_ROOT="${TEST_ROOT:-/mnt/nvm/opentranscribe-test-runs/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
+# shellcheck source=lib/test-runs-dir.sh
+source "$LIB_DIR/test-runs-dir.sh"
+TEST_ROOT="${TEST_ROOT:-$OT_TEST_RUNS_DIR/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
 TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 LOCAL_IMAGE_TAG="${LOCAL_IMAGE_TAG:-}"
 WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}"
@@ -125,7 +127,7 @@ fi
 
 assert_own_root() {
     case "$(gr_realpath "$1")" in
-        /mnt/nvm/opentranscribe-test-runs/"${TEST_PROJECT_NAME}"-*|/tmp/ot-reltest-*) ;;
+        "$OT_TEST_RUNS_DIR"/"${TEST_PROJECT_NAME}"-*|/tmp/ot-reltest-*) ;;
         *) gr_die "refusing to remove under '$1': not a ${TEST_PROJECT_NAME} test root" ;;
     esac
 }

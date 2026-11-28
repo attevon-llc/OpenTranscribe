@@ -1,22 +1,22 @@
 #!/bin/bash
 # Release-test safety harness.
 #
-# This file is sourced by every test script BEFORE any docker/filesystem
-# action is taken. Its only job is to abort loudly if the test could possibly
-# touch a production path, volume, container, or network.
+# Sourced by every test script BEFORE any docker/filesystem action. Its only job is to abort
+# loudly if the test could possibly touch a production path, volume, container, or network.
 #
 # If you find yourself relaxing one of these checks to "get a test to run",
-# stop and re-read the plan instead. The production MinIO dataset at
-# /mnt/nas/opentranscribe-minio is 483 GB of irreplaceable material.
+# stop and re-read the plan instead. /mnt/nas/opentranscribe-minio is 483 GB of irreplaceable data.
 #
 # Contract: callers must set these variables BEFORE sourcing this file:
 #   TEST_SCENARIO          e.g. "fresh-install" or "upgrade"
 #   TEST_PROJECT_NAME      e.g. "ot-reltest-fresh"  (must start with ot-reltest-)
-#   TEST_ROOT              e.g. "/mnt/nvm/opentranscribe-test-runs/fresh-20260407"
+#   TEST_ROOT              e.g. "$OT_TEST_RUNS_DIR/fresh-20260407"
 #   TEST_LABEL             e.g. "com.opentranscribe.release-test=fresh-install"
 #   TEST_PORTS             space-separated list of host ports we will bind
 
 set -euo pipefail
+# shellcheck source=test-runs-dir.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test-runs-dir.sh"
 
 # ─── Styling ────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -190,11 +190,11 @@ gr_check_test_root() {
     done
     # Also refuse to place test root directly under / or /home without an explicit escape hatch
     case "$resolved" in
-        /mnt/nvm/opentranscribe-test-runs/*) ;;
+        "$OT_TEST_RUNS_DIR"/*) ;;
         /tmp/ot-reltest-*) ;;
         *)
             if [[ -z "${OT_RELEASE_TEST_ALLOW_PATH:-}" ]]; then
-                gr_die "TEST_ROOT '$resolved' is not under /mnt/nvm/opentranscribe-test-runs or /tmp/ot-reltest-; set OT_RELEASE_TEST_ALLOW_PATH=1 to override"
+                gr_die "TEST_ROOT '$resolved' is not under $OT_TEST_RUNS_DIR or /tmp/ot-reltest-; set OT_RELEASE_TEST_ALLOW_PATH=1 to override"
             fi
             ;;
     esac
@@ -542,7 +542,7 @@ gr_cleanup() {
             fi
         done
         case "$resolved" in
-            /mnt/nvm/opentranscribe-test-runs/*|/tmp/ot-reltest-*)
+            "$OT_TEST_RUNS_DIR"/*|/tmp/ot-reltest-*)
                 ok=1 ;;
         esac
         if (( ok == 0 )) && [[ -z "${OT_RELEASE_TEST_ALLOW_PATH:-}" ]]; then
@@ -743,7 +743,7 @@ gr_reclaim_aborted_run_holders() {
 #
 # The stamp lives outside TEST_ROOT because gr_cleanup deletes TEST_ROOT, and a
 # standalone `--cleanup` invocation needs to read it after the fact.
-GR_OWNED_STAMP="${GR_OWNED_STAMP:-/mnt/nvm/opentranscribe-test-runs/.owned-stock-resources}"
+GR_OWNED_STAMP="${GR_OWNED_STAMP:-$OT_TEST_RUNS_DIR/.owned-stock-resources}"
 
 # Does this volume carry the live-data marker?
 #

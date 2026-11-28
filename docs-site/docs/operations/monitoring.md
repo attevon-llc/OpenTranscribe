@@ -308,63 +308,13 @@ In `text` mode (the default) the same fields are folded into a human-readable on
 
 ### AWS / cloud notes
 
-The built-in stack is portable to managed AWS services with no code change:
-
-- **Amazon Managed Prometheus (AMP)** scrapes the identical `backend:8080/metrics` endpoint — point an AMP scraper or an ADOT/Prometheus agent (or a Kubernetes `podMonitor`) at it. Keep `/metrics` off any public Ingress; it is internal-only by design.
-- **Amazon Managed Grafana (AMG)**: import both dashboard JSONs as-is. The Ops dashboard is pure PromQL (fully portable); the Product dashboard's PostgreSQL panels just need an AMG PostgreSQL datasource pointed at your RDS instance (use the read-only role above on RDS).
-- **CloudWatch Logs**: set `LOG_FORMAT=json` and let Fluent Bit / the CloudWatch agent ship the structured access lines. **CloudWatch Logs Insights** then queries `user_id` / `org_id` / `route` / `duration_ms` directly for DAU/WAU and funnels.
-- **Readiness**: switch your load balancer / Kubernetes `readinessProbe` from `/health` to `/health/ready` so traffic is only routed once Postgres and Redis are actually reachable. Keep `livenessProbe` on `/health`: it depends on nothing, so an overloaded replica is not restarted.
-
-:::tip[Future tweak: uvicorn emits its own access log line next to OpenTranscribe's structured one (duplicate request lines). This is left as-is because changing the container `CMD` is a behavior change for existing log consumers; in production you can add `--no-access-log` to the uvicorn command to drop the duplicate and rely solely on the structured access logger.]
-:::
-
-## Monitoring Architecture
-
-```mermaid
-flowchart TB
-    subgraph Services
-        FE[Frontend]
-        BE[Backend API]
-        GW[GPU Worker]
-        DW[Download Worker]
-        CW[CPU Worker]
-        NW[NLP Worker]
-        EW[Embedding Worker]
-        CB[Celery Beat]
-    end
-
-    subgraph Data Stores
-        PG[(PostgreSQL)]
-        OS[(OpenSearch)]
-        RD[(Redis)]
-        MN[(MinIO)]
-    end
-
-    subgraph Monitoring
-        FL[Flower Dashboard]
-        HC[Health Checks]
-        DK[Docker Stats]
-        NV[nvidia-smi]
-        LG[Container Logs]
-    end
-
-    BE --> HC
-    GW --> FL
-    DW --> FL
-    CW --> FL
-    NW --> FL
-    EW --> FL
-    CB --> FL
-
-    PG --> HC
-    OS --> HC
-    RD --> HC
-    MN --> HC
-
-    Services --> DK
-    Services --> LG
-    GW --> NV
-```
+The built-in stack is portable to managed AWS services with no code change: Amazon Managed Prometheus
+scrapes the same internal `backend:8080/metrics` endpoint (keep `/metrics` off any public ingress),
+Amazon Managed Grafana imports both dashboard JSONs as they are (the Product dashboard's PostgreSQL
+panels need a PostgreSQL datasource with the read-only role above), and CloudWatch Logs Insights
+queries the `LOG_FORMAT=json` access lines (`user_id`, `org_id`, `route`, `duration_ms`). Point a load
+balancer or Kubernetes `readinessProbe` at `/health/ready` and the `livenessProbe` at `/health`, which
+depends on nothing, so an overloaded replica is not restarted.
 
 ## Service Health Checks
 
@@ -376,7 +326,7 @@ Every service in OpenTranscribe has a Docker health check. These are defined in 
 | MinIO | `opentranscribe-minio` | `curl -f http://localhost:9000/minio/health/live` | 5s | Object storage API is responsive |
 | Redis | `opentranscribe-redis` | `redis-cli ping` (with auth if configured) | 5s | Cache/broker responds to PING |
 | OpenSearch | `opentranscribe-opensearch` | `curl -sS http://localhost:9200` | 5s | Search cluster is reachable |
-| Backend | `opentranscribe-backend` | `curl -f http://localhost:8080/health` | 10s | FastAPI app is serving requests |
+| Backend | `opentranscribe-backend` | `curl -sf http://localhost:8080/health/ready` | 10s | The API is serving, PostgreSQL and Redis answer, and the database schema is at head |
 | GPU Worker | `opentranscribe-celery-worker` | `python3 scripts/celery_pool_healthcheck.py gpu-transcription@$HOSTNAME` | 30s | Worker answers `inspect stats` **and** its child pool is alive (not a dead pool or respawn storm, issue #631) |
 | Download Worker | `opentranscribe-celery-download-worker` | `python3 scripts/celery_pool_healthcheck.py media-downloader@$HOSTNAME` | 30s | Worker is connected and processing downloads |
 | CPU Worker | `opentranscribe-celery-cpu-worker` | `python3 scripts/celery_pool_healthcheck.py cpu-processor@$HOSTNAME` | 30s | Worker handles CPU-bound tasks |
@@ -414,20 +364,10 @@ The frontend container reads `FLOWER_USER` and `FLOWER_PASSWORD` when it starts 
 
 ### Queue Architecture
 
-OpenTranscribe uses dedicated queues for different workload types:
-
-| Queue | Worker | Concurrency (default) | Purpose |
-|-------|--------|-------------|---------|
-| `gpu` | `celery-worker` | 1 (`GPU_CONCURRENT_REQUESTS`) | Transcription + diarization (GPU-bound) |
-| `download` | `celery-download-worker` | 5 (`DOWNLOAD_CONCURRENCY`) | Media URL downloads (I/O-bound) |
-| `cpu,utility,cpu-transcribe` | `celery-cpu-worker` | 8 (`CPU_WORKER_CONCURRENCY`) | CPU-bound processing tasks |
-| `redaction` | `celery-redaction` | 2 (`REDACTION_CONCURRENCY`) | Content-redaction scans |
-| `cloud-asr` | `celery-cloud-asr-worker` | 16 (`CLOUD_ASR_CONCURRENCY`) | Cloud ASR provider calls |
-| `nlp,celery` | `celery-nlp-worker` | 4 (`NLP_CONCURRENCY`) | LLM summarization, speaker ID |
-| `embedding` | `celery-embedding-worker` | 1 | Search index embedding generation |
-
-With the `--with-gpu-split` overlay the `gpu` queue is replaced by `gpu-transcribe` and `gpu-diarize`
-(one worker each).
+Each workload type has its own queue and worker (`gpu`, `download`, `cpu`, `redaction`, `cloud-asr`,
+`nlp`, `embedding`, and `gpu-transcribe` / `gpu-diarize` with the GPU-split overlay). The queue-to-worker
+table with default concurrency is in
+[Performance Tuning: Worker Configuration](./performance-tuning.md#worker-configuration).
 
 ### Flower Configuration
 
@@ -587,7 +527,7 @@ curl -s http://localhost:5180/_plugins/_ml/models/_search -H 'Content-Type: appl
 
 ### Log Locations
 
-All services log to Docker's logging driver (default: `json-file`). Access logs via `docker compose logs` or `docker logs`.
+All services log to Docker's logging driver (default: `json-file`). Read them with `./opentranscribe.sh logs <service>`, `docker compose logs`, or `docker logs`.
 
 ```bash
 # All services
@@ -599,9 +539,9 @@ docker compose logs -f --timestamps backend
 # Last 100 lines from GPU worker
 docker logs --tail 100 opentranscribe-celery-worker
 
-# Using opentr.sh
-./opentr.sh logs backend
-./opentr.sh logs celery-worker
+# With the management script (checkout: ./opentr.sh logs ...)
+./opentranscribe.sh logs backend
+./opentranscribe.sh logs celery-worker
 ```
 
 ### Log Levels
@@ -696,26 +636,12 @@ OpenTranscribe ships with a built-in Prometheus + Grafana stack for application-
 - **Flower**: Flower exposes a JSON API at `/api/workers` and `/api/tasks` that can be scraped by a custom exporter. ⚠️ **`/api/workers` without `?refresh=1` is a one-shot snapshot cached at Flower's own process startup and is never refreshed on a timer** (issue [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)) — a worker that was still starting up when Flower booted (importing torch/whisperx, or preloading GPU models) is absent from the unrefreshed endpoint permanently, so a scraper that never passes `refresh=1` will under-report the worker fleet forever, not just during a brief startup race. A scraper polling on an interval should pass `?refresh=1` on every poll (Flower awaits the broadcast server-side before responding, up to `--inspect_timeout`, 10 s by default here) rather than trusting the cache.
 - **Docker**: Use [cAdvisor](https://github.com/google/cadvisor) for per-container resource metrics
 
-### Datadog / New Relic / Similar
+### Other monitoring stacks
 
-- Use the vendor's Docker integration for container metrics
-- Point database integrations at exposed ports (PostgreSQL 5176, Redis 5177, OpenSearch 5180)
-- Use the NVIDIA GPU integration for GPU metrics
-- Configure log collection from Docker's json-file driver
-
-### Syslog / ELK
-
-Configure Docker's logging driver to forward to syslog or a centralized log collector:
-
-```json
-{
-  "log-driver": "syslog",
-  "log-opts": {
-    "syslog-address": "tcp://logserver:514",
-    "tag": "opentranscribe/{{.Name}}"
-  }
-}
-```
+Use the vendor's Docker integration for container metrics and its NVIDIA GPU integration for GPU
+metrics, and point database integrations at the loopback-published ports (PostgreSQL 5176, Redis 5177,
+OpenSearch 5180). To ship logs, set `LOG_FORMAT=json` and collect Docker's `json-file` output with
+your agent, or configure Docker's `syslog` logging driver to forward to a central collector.
 
 ## Alerting rules and Alertmanager
 
@@ -757,19 +683,17 @@ unhealthy when PostgreSQL or Redis is unreachable, not only when the process is 
 **Request ids in logs.** Every log line carries the request id, in both `LOG_FORMAT=text`
 (`[<request id>]`, `-` outside a request) and `LOG_FORMAT=json` (`request_id`).
 
-## Alerting Recommendations
+## Not covered by a shipped alert
 
-Set up alerts for these critical conditions:
+The overlay's rules above cover backend, host, queue, error-rate, backup and audit conditions. These
+conditions have no shipped rule; alert on them with your own rules or exporters:
 
 | Condition | Severity | Detection | Recommended Action |
 |-----------|----------|-----------|-------------------|
-| Service container down | Critical | Docker health check fails 3x | Auto-restart (Docker handles this), page if persists >5 min |
 | GPU OOM | High | `torch.cuda.OutOfMemoryError` in GPU worker logs | Reduce `BATCH_SIZE`, check for concurrent diarization |
-| Disk space under 10% | High | `df -h` or node exporter | Archive media, expand storage |
-| `gpu` queue >50 tasks | Medium | `celery_queue_depth{queue="gpu"} > 50` (the `CeleryQueueBacklog` rule) | Scale GPU workers, prioritize batches |
 | OpenSearch red status | Critical | `_cluster/health` API | Check disk space, review shard allocation |
-| PostgreSQL connections >80% | Medium | `pg_stat_activity` | Increase `PG_MAX_CONNECTIONS`, check connection leaks |
-| Redis memory >80% | Medium | `redis-cli info memory` | Increase maxmemory, review eviction policy |
+| PostgreSQL connections >80% of `PG_MAX_CONNECTIONS` | Medium | `pg_stat_activity` (postgres exporter) | See [Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget); check connection leaks |
+| Redis memory >80% | Medium | `redis-cli info memory` (redis exporter) | Increase maxmemory, review eviction policy |
 | Task failure rate >5% | Medium | Flower dashboard | Review failed task exceptions |
-| GPU temperature >85 C | High | `nvidia-smi` | Improve cooling, throttle workload |
-| Celery worker offline >5 min | High | Flower workers tab | Check container logs, restart worker |
+| GPU temperature >85 C | High | `nvidia-smi` or dcgm-exporter | Improve cooling, throttle workload |
+| Celery worker offline >5 min | High | Flower workers tab (`WorkerMetricsTargetDown` only fires when `WORKER_METRICS_PORT` is enabled) | Check container logs, restart worker |

@@ -6,7 +6,6 @@
   import DateRangePicker from '$components/ui/DateRangePicker.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
   import {
-    latestFacetLoad,
     loadLibraryMetadata,
     loadOwners,
     loadSpeakers,
@@ -17,6 +16,7 @@
     type FilterSpeaker,
     type OwnerOption
   } from '$lib/gallery/filterData';
+  import { latestOnly } from '$lib/utils/latestOnly';
   import {
     isDurationChipActive as chipActive,
     rangeFromValues,
@@ -223,12 +223,12 @@
   $: applyLanguageChange(selectedLanguage, isInitialized);
   $: applyCollectionChange(selectedCollectionId, isInitialized);
 
-  // Each facet keeps only its newest load's outcome (`latestFacetLoad`): a superseded load
+  // Each facet keeps only its newest load's outcome (`latestOnly`): a superseded load
   // leaves the section to the newer one, and a cancelled one is not an error.
-  const tagsLoad = latestFacetLoad(loadTags);
-  const ownersLoad = latestFacetLoad(loadOwners);
-  const speakersLoad = latestFacetLoad(loadSpeakers);
-  const metadataLoad = latestFacetLoad(loadLibraryMetadata);
+  const tagsLoad = latestOnly(loadTags);
+  const ownersLoad = latestOnly(loadOwners);
+  const speakersLoad = latestOnly(loadSpeakers);
+  const metadataLoad = latestOnly(loadLibraryMetadata);
 
   async function fetchTags() {
     loadingTags = true;

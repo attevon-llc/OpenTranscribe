@@ -10,7 +10,7 @@
 import { isRequestCancelled } from '$lib/axios';
 
 /** What one call means for the caller that started it. */
-export type LatestOutcome<T> =
+type LatestOutcome<T> =
   | { kind: 'ok'; value: T }
   | { kind: 'error'; message: string; cause: unknown }
   | { kind: 'cancelled' }

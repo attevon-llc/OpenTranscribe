@@ -19,9 +19,15 @@
   const canPromote = $derived(canWriteSystemTags($user?.role, $capabilities.tenancyMode));
   const emptyCopy = $derived(
     {
-      all: ['tags.manager.empty.allTitle', 'tags.manager.empty.allDescription'],
-      unused: ['tags.manager.empty.unusedTitle', 'tags.manager.empty.unusedDescription'],
-      colliding: ['tags.manager.empty.collisionsTitle', 'tags.manager.empty.collisionsDescription'],
+      all: { title: 'tags.manager.empty.allTitle', body: 'tags.manager.empty.allDescription' },
+      unused: {
+        title: 'tags.manager.empty.unusedTitle',
+        body: 'tags.manager.empty.unusedDescription',
+      },
+      colliding: {
+        title: 'tags.manager.empty.collisionsTitle',
+        body: 'tags.manager.empty.collisionsDescription',
+      },
     }[manager.filter]
   );
 
@@ -172,8 +178,8 @@
       {:else if manager.libraryEmpty}
         <EmptyState
           icon="tag"
-          title={$t(emptyCopy[0])}
-          description={$t(emptyCopy[1])}
+          title={$t(emptyCopy.title)}
+          description={$t(emptyCopy.body)}
         />
       {:else if manager.noMatch}
         <EmptyState title={$t('tags.manager.empty.noMatchTitle', { query: manager.search.trim() })}>

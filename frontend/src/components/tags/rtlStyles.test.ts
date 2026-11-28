@@ -13,13 +13,21 @@ const SRC = path.resolve(__dirname, '..', '..');
 const FILES = [
   'components/tags/TagList.svelte',
   'components/tags/TagManagerModal.svelte',
+  'components/tags/TagDetailPanel.svelte',
+  'components/tags/TagBulkSummary.svelte',
+  'components/tags/ImpactConfirm.svelte',
+  'components/tags/tag-panels.css',
   'components/TagsEditor.svelte',
+  'components/tagsEditor/AppliedTags.svelte',
+  'components/tagsEditor/NearMatchPrompt.svelte',
+  'components/tagsEditor/LibraryPicker.svelte',
 ];
 
-/** The `<style>` block of a Svelte component, comments stripped. */
+/** The `<style>` block of a Svelte component (the whole file for a stylesheet), comments stripped. */
 function styleOf(rel: string): string {
   const src = fs.readFileSync(path.join(SRC, rel), 'utf8');
-  return src.slice(src.indexOf('<style')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const start = src.indexOf('<style');
+  return (start === -1 ? src : src.slice(start)).replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 /** Physical side properties, `left`/`right` offsets and text alignment. */

@@ -804,7 +804,7 @@ each credential, from the compose files (`docker-compose.yml` and its overlays):
 | `POSTGRES_APP_PASSWORD` (database role split) | `migrate` and every service above except `postgres`; they connect as that role and have `POSTGRES_PASSWORD` blanked |
 | `REDIS_PASSWORD` | `redis`, `backend`, every Celery service, `flower` (its broker URL), and the redis exporter with the monitoring overlay |
 | `JWT_SECRET_KEY` | `backend`, and every Celery service (they load the same settings) |
-| `FLOWER_PASSWORD` | `flower` and, with HTTPS, the `nginx` service that builds the Flower login header |
+| `FLOWER_PASSWORD` | `flower`, the `frontend` (it writes the login header nginx sends to Flower), and, with HTTPS, the `nginx` service that builds the same header |
 
 Because that is nearly every container, rotate by recreating the whole stack with
 `./opentranscribe.sh restart` (checkout: `./opentr.sh stop`, then `./opentr.sh start dev|prod`).
@@ -885,7 +885,7 @@ The bundled object store (Silo, see [Object storage](./object-storage.md)) keeps
 ### Rotate the Flower Password
 
 Set a new `FLOWER_PASSWORD` in `.env` (production refuses a default or empty value) and recreate the
-stack. Flower is the only service that needs it, plus `nginx` when HTTPS is set up.
+stack. `flower` and `frontend` (and `nginx` when HTTPS is set up) must agree, or `/flower/` answers 401.
 
 ### Do not rotate `ENCRYPTION_KEY`
 

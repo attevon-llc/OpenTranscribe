@@ -83,7 +83,6 @@ backend/tests/test_chat_context_resolver.py	1	pre-existing duplicated blocks of 
 backend/tests/test_chat_permissions_context_resolver.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_chat_scope_digest_permissions.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_fedramp_controls.py	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/test_mediacms_provider.py	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_org_admin_gdpr.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_speaker_tenant_gating.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_tenant_isolation.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

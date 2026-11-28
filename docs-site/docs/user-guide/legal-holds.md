@@ -14,21 +14,7 @@ product documentation, not legal advice. Ask your counsel what your own preserva
 
 ## Why a hold exists
 
-When a party reasonably expects litigation, an investigation or a regulatory request, it generally
-has a duty to preserve the information that may be relevant. In United States federal courts,
-[Federal Rule of Civil Procedure 37(e)](https://www.law.cornell.edu/rules/frcp/rule_37) lets a
-court impose remedies when electronically stored information that should have been preserved is
-lost because a party did not take reasonable steps. The Sedona Conference publishes widely used
-guidance on [legal holds](https://thesedonaconference.org/publication/Commentary_on_Legal_Holds)
-(when the duty starts, and how to document the hold and its release). A transcript, its speaker
-names and its edit state are all electronically stored information.
-
-OpenTranscribe does not keep earlier versions of a transcript. If a held recording could still be
-edited, the edit would overwrite the only copy of what was held, and the audit log could say that
-an edit happened but could not bring the old text back. So a hold **freezes** the recording
-instead of recording edits. Under European data protection law, the right to erasure does not apply
-to the extent the data is needed for the establishment, exercise or defence of legal claims
-(GDPR Article 17(3)(e)), which is why an erasure request waits while a hold is in force.
+A party that expects litigation or an investigation generally has a duty to preserve relevant information, transcripts included ([FRCP 37(e)](https://www.law.cornell.edu/rules/frcp/rule_37); the Sedona Conference's [guidance on legal holds](https://thesedonaconference.org/publication/Commentary_on_Legal_Holds)). OpenTranscribe keeps no earlier versions of a transcript, so a hold **freezes** the recording rather than recording edits. Under GDPR Article 17(3)(e) erasure does not apply to data needed for legal claims, which is why an erasure request waits while a hold is in force.
 
 ## For everyone: what a hold means for a recording
 
@@ -135,8 +121,8 @@ reason. Who can act depends on the edition:
 
 | Edition | Who places and releases | Where |
 |---|---|---|
-| Self-hosted (community) | Platform administrators (`admin` or `super_admin`), the **operator hold** | Settings > Legal holds, and `/api/admin/holds` |
-| Deployments with organizations | Organization administrators, for their own organization's files and collections | Settings > Legal holds, and `/api/org-admin/holds` |
+| Self-hosted (community) | Platform administrators (`admin` or `super_admin`), the **operator hold** | Settings > Legal holds |
+| Deployments with organizations | Organization administrators, for their own organization's files and collections | Settings > Legal holds |
 
 A hold needs a **reason** (10 to 2,000 characters) and may have a **matter reference** (a case or
 matter number, up to 255 characters). A hold names up to 500 files at once, or one collection. A
@@ -172,40 +158,6 @@ for releasing; the record is kept (**Show released holds**). A file that another
 takedown's hold, still covers stays held. Releasing the last hold on a file makes it editable and
 deletable again, retries any account deletion or erasure request that was waiting on it, and lets an
 overdue file in the trash be deleted forever within the hour.
-
-### Placing and releasing a hold through the API
-
-| Edition | Routes |
-|---|---|
-| Self-hosted operator hold | `GET /api/admin/holds`, `GET /api/admin/holds/{uuid}`, `POST /api/admin/holds`, `POST /api/admin/holds/{uuid}/release`, `GET /api/admin/holds/files/search` |
-| Organization hold | `GET /api/org-admin/holds`, `GET /api/org-admin/holds/{uuid}`, `POST /api/org-admin/holds`, `POST /api/org-admin/holds/{uuid}/release`, `GET /api/org-admin/holds/files/search` |
-
-`GET .../holds/files/search?q=<text>&limit=<1-50>&offset=<n>` finds files whose title or file name
-contains `q`, newest first, with the owner, the upload time, whether the file is `available`,
-`trashed` or `quarantined`, and who already holds it (never why). The organization route covers
-every file of the caller's organization; the operator route covers every tenant, adds each file's
-organization and is audited as a cross-tenant metadata read. Both answer 403 to anyone who is not
-that kind of administrator and are rate-limited like search.
-
-Place a hold on files:
-
-```json
-POST /api/admin/holds
-{
-  "scope": "file",
-  "file_uuids": ["<file id>", "<file id>"],
-  "reason": "Preservation notice received 2026-11-07",
-  "matter_ref": "Matter 2026-014"
-}
-```
-
-Place a hold on a collection by sending `"scope": "collection"` with `"collection_uuid"` and no
-`file_uuids`. Release with `POST /api/admin/holds/{uuid}/release` and `{"reason": "..."}`. A hold
-that is already released answers 409; a reason outside 10 to 2,000 characters, no files, or more than
-500 files answers 422; an unknown file or collection answers 404. Placing and releasing share a
-rate limit (`ADMIN_HOLD_RATE_LIMIT`, 30 per hour per user by default). Each hold record says
-whether it was placed by the `platform` (operator) or an `organization`. Rejections of changes to a
-held file are described in [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md#a-legal-hold-now-freezes-the-files-content).
 
 ### Operator holds in a self-hosted install
 
@@ -243,7 +195,7 @@ the audit log by its file ID (see [Audit Log Viewer](./admin-authentication-sett
 
 ## Related
 
-- [Admin panel: organization legal holds](./admin-panel.md#organization-legal-holds)
+- [Admin panel](./admin-panel.md)
 - [Trash and hidden files](./trash-and-hidden-files.md)
 - [Collections](./collections.md) and [Tags](./tags.md)
 - [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md)

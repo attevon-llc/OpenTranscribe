@@ -115,7 +115,7 @@ Users can lower **Excerpts per answer** and turn **Rerank excerpts** off for the
 Settings, Chat; both are ceilings, never overrides of what you allow. Query trace availability is a
 setting in the same tab.
 
-**Reranking.** Rerank excerpts is on by default, using `cross-encoder/ms-marco-MiniLM-L-6-v2`
+**Reranking.** Rerank excerpts is off by default (a value an administrator saved is kept), and uses `cross-encoder/ms-marco-MiniLM-L-6-v2`
 (about 90 MB, downloaded by `scripts/download-models.py`; if absent, reranking disables itself with a
 warning and chat continues). The project's retrieval evaluation is mixed: giving the reranker more
 candidates to promote made ranking quality (nDCG@10) steadily worse, while the larger -20.6% / -32.7%

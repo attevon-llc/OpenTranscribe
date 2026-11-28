@@ -282,6 +282,16 @@ statement to 30 s (`DB_STATEMENT_TIMEOUT_MS`), gives up on a request after 55 s 
 open connections per process (512). Chat has a deployment-wide cap on replies streaming at once
 (`CHAT_MAX_CONCURRENT_STREAMS_GLOBAL`, 64). See [Scaling and Sizing](./scaling-and-sizing.md).
 
+### Chat reranking is off unless you set it
+
+**Check this if...** your chats relied on the cross-encoder reranker.
+
+**Rerank excerpts** now defaults to off. The default applies wherever no value was ever saved: new
+installs, and upgraded installs whose administrator never changed the setting. A value saved in
+Settings, Chat, Advanced features is kept as it is; nothing is rewritten. The evaluation behind the
+change is in [RAG evaluation](../developer-guide/rag-evaluation.md). To turn it back on, tick **Rerank
+excerpts** there.
+
 ### Settings that moved into the admin UI
 
 Some settings moved from `.env` to the admin UI (**Settings**), so an administrator can change

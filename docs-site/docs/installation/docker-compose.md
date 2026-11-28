@@ -1,5 +1,4 @@
 ---
-sidebar_position: 1
 title: Docker Compose Installation
 ---
 
@@ -25,22 +24,17 @@ The installer sets up the **full** image by default (local transcription and spe
 
 ### Required Software
 
-**Docker Engine** (v24.0+)
+**Docker Engine**
 ```bash
 # Check Docker version
 docker --version
 
-# Expected output
-Docker version 24.0.x or higher
 ```
 
 **Docker Compose** (v2.0+)
 ```bash
 # Check Docker Compose version
 docker compose version
-
-# Expected output
-Docker Compose version v2.x.x or higher
 ```
 
 :::warning[Important]
@@ -54,29 +48,15 @@ Use `docker compose` (with space), not `docker-compose` (with hyphen). OpenTrans
 
 ### System Requirements
 
-See [Hardware Requirements](./hardware-requirements.md) for detailed specs.
-
-**Minimum:**
-- 8GB RAM
-- 4 CPU cores
-- 50GB disk space
-- Internet connection (for initial setup)
-
-**Recommended:**
-- 16GB+ RAM
-- 8+ CPU cores
-- 100GB+ SSD storage
-- NVIDIA GPU with 8GB+ VRAM
+RAM, CPU and disk depend on the variant; see [Hardware Requirements](./hardware-requirements.md).
 
 ### Optional: NVIDIA GPU
 
 For GPU acceleration with the full image (recommended; the lite image never uses a GPU):
 
-1. **NVIDIA GPU** with CUDA support (GTX 1060 or better)
-2. **NVIDIA Driver** (525.60.13 or higher, because the image uses CUDA 12; Blackwell / RTX 50-series cards need 570+)
-3. **NVIDIA Container Toolkit** installed
+1. An **NVIDIA GPU** (6GB+ VRAM; see [GPU Setup](./gpu-setup.md))
+2. A current **NVIDIA driver** and the **NVIDIA Container Toolkit**
 
-See [GPU Setup Guide](./gpu-setup.md) for installation instructions.
 
 ## Manual Installation
 
@@ -173,13 +153,9 @@ See [Authentication Overview](../authentication/overview.md) for setup guides.
 
 ### Step 4: Set Up HuggingFace
 
-**This step is required for speaker detection on this server** (the full image's default). Speakers detected by a cloud provider (a transcription model that returns speakers, or the pyannote.ai cloud service) do not use this token. The diar-native sidecar's models (speaker detection and voiceprints) are exported on this server from the same gated repository, so a lite install that runs the sidecar for voiceprints needs the token too.
+Required for speaker detection on this server (the full image's default); cloud-detected speakers do not use it.
 
-1. **Get a token** at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-2. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — the only repo OpenTranscribe actually gates on
-3. **Add to .env**: `HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxx`
-
-See [HuggingFace Setup](./huggingface-setup.md) for detailed instructions.
+See [HuggingFace Setup](./huggingface-setup.md) for the token, the one required model agreement and the optional ones.
 
 ### Step 5: Download AI Models (Optional but Recommended)
 
@@ -190,21 +166,16 @@ Pre-download models to avoid first-use delays:
 bash scripts/download-models.sh         # source checkout
 ```
 
-Either fetches the whole set (transcription, speaker detection, gender classifier,
-NLTK, embeddings, chat reranker, neural search, and content redaction) using the
-**image version your deployment is pinned to**. This downloads several GB of AI
-models. The exact total depends on which `WHISPER_MODEL` you selected and how
-many neural-search models you enable — see
-[HuggingFace setup](./huggingface-setup.md).
+Either fetches the whole set (several GB; the total depends on `WHISPER_MODEL`). See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
 
 ### Step 6: Start OpenTranscribe
 
-**For Development (source code):**
+**For development (source checkout only):**
 ```bash
 ./opentr.sh start dev
 ```
 
-**For Production (Docker Hub images):**
+**For an installed deployment (Docker Hub images):**
 ```bash
 ./opentranscribe.sh start
 ```
@@ -252,7 +223,7 @@ To sign in the first time, use the bootstrap administrator: `admin@example.com` 
 
 ## Docker Compose Structure
 
-OpenTranscribe uses a base + override pattern:
+OpenTranscribe uses a base + override pattern. The main overlays:
 
 ### File Structure
 
@@ -265,6 +236,8 @@ docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
 docker-compose.diar-native.yml # Native diarization sidecar (+ -gpu.yml for its GPU reservation)
 docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
 docker-compose.offline.yml  # Offline/airgapped overrides
+docker-compose.watch.yml    # Watch sources (see Watch Sources)
+docker-compose.monitoring.yml # Prometheus and Grafana
 docker-compose.gpu-scale.yml # Multi-GPU scaling overrides
 docker-compose.gpu-split.yml # Transcription and diarization on separate GPUs
 docker-compose.backup.yml   # Scheduled in-app backups
@@ -324,7 +297,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 
 ### Storage Services
 
-**minio** (MinIO)
+**minio** (the bundled S3 store; Silo since 0.6.0, see [Object Storage](../operations/object-storage.md))
 - S3-compatible object storage
 - Media files, audio, waveforms
 - Host ports: 5178 (API, `MINIO_PORT`), 5179 (Console, `MINIO_CONSOLE_PORT`), both loopback only
@@ -339,7 +312,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 
 All workers run the backend image and differ by the queues they consume.
 
-- **celery-worker** - GPU queue: transcription and local speaker detection (3-stage pipeline: preprocess, transcribe, postprocess)
+- **celery-worker** - GPU queue: transcription and local speaker detection
 - **celery-cpu-worker** - CPU, utility and CPU-transcribe queues
 - **celery-nlp-worker** - NLP (summaries, topics) queue
 - **celery-embedding-worker** - search indexing and embeddings
@@ -462,128 +435,24 @@ docker volume ls | grep opentranscribe
 ./opentranscribe.sh backup --encrypt   # GPG AES-256, no plaintext on disk
 
 # Restore it (replaces the current database)
-./opentranscribe.sh restore ./backups/<backup-file>
+./opentranscribe.sh restore --yes ./backups/<backup-file>
 ```
 
 Copying a live PostgreSQL volume with `tar` can capture an inconsistent state, so use `backup` and `restore` for the database. Media lives in the `minio_data` volume and the search index in `opensearch_data`.
 
 ## Troubleshooting
 
-### Services Won't Start
-
-```bash
-# Check Docker is running
-systemctl status docker
-
-# Check Docker Compose version
-docker compose version
-
-# Check for port conflicts
-ss -tulpn | grep -E '5173|5174|5175|5176|5177|5178|5179|5180'
-
-# Check logs
-./opentranscribe.sh logs
-```
-
-### Out of Memory
-
-```bash
-# Check Docker resources
-docker stats
-
-# Reduce model size in .env
-WHISPER_MODEL=medium  # or base
-BATCH_SIZE=8          # or lower
-
-# Increase Docker memory limit (Docker Desktop)
-# Docker Desktop → Settings → Resources → Memory
-```
-
-### GPU Not Working
-
-```bash
-# Check NVIDIA driver
-nvidia-smi
-
-# Check NVIDIA Container Toolkit
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
-
-# Check GPU is visible to the worker container
-./opentranscribe.sh shell celery-worker
-nvidia-smi
-```
-
-### Permission Errors
-
-```bash
-# Fix model cache permissions
-./scripts/fix-model-permissions.sh
-
-# Or manually
-sudo chown -R 1000:999 ./models
-```
+Port conflicts, out-of-memory errors, GPU detection and permission problems are covered in [Troubleshooting](./troubleshooting.md) and [GPU Setup](./gpu-setup.md). Start with `./opentranscribe.sh logs`.
 
 ## HTTPS/SSL Setup
 
-HTTPS is required for browser microphone recording when accessing from devices other than localhost (browser security requirement).
-
-### Quick Setup
-
-```bash
-# Run the SSL setup command
-./opentranscribe.sh setup-ssl
-```
-
-This interactive command will:
-1. Prompt for your hostname (e.g., `opentranscribe.local`)
-2. Generate self-signed SSL certificates
-3. Configure NGINX reverse proxy
-4. Update your `.env` file
-
-### DNS Configuration
-
-After SSL setup, configure DNS:
-
-**Router DNS:** Add a DNS entry pointing your hostname to your server's IP.
-
-**Local hosts file:** Add to `/etc/hosts` (Linux/Mac) or `C:\Windows\System32\drivers\etc\hosts` (Windows):
-```
-192.168.1.100  opentranscribe.local
-```
-
-### Trust the Certificate
-
-Import `nginx/ssl/server.crt` on each client device:
-
-- **Windows:** Double-click → Install Certificate → Trusted Root CAs
-- **macOS:** Double-click → Keychain → Always Trust
-- **Linux Chrome:** `chrome://settings/certificates` → Import
-- **iOS:** Install profile → Settings → Certificate Trust Settings
-- **Android:** Settings → Security → Install certificate
-
-### Restart with HTTPS
-
-```bash
-./opentranscribe.sh restart
-```
-
-Access at `https://your-hostname`. All services are available through the reverse proxy:
-- Frontend: `https://your-hostname`
-- API: `https://your-hostname/api`
-- Flower: `https://your-hostname/flower/`
-- MinIO Console: `https://your-hostname/minio/`
-
-See [NGINX Setup Guide](/docs/configuration/nginx-setup) for advanced configuration including Let's Encrypt certificates.
+Browser microphone recording needs HTTPS when you reach the server from another device. Run `./opentranscribe.sh setup-ssl` (it asks for a hostname, generates a certificate and configures NGINX), then `./opentranscribe.sh restart`. For an office network with a local CA, follow [Small Business LAN](./small-business-lan.md); for Let's Encrypt and other options see [NGINX Setup](../configuration/nginx-setup.md).
 
 ## Updating OpenTranscribe
 
 ### Check for Updates
 
-```bash
-./opentranscribe.sh version
-```
-
-Shows current version and checks GitHub for newer releases.
+`./opentranscribe.sh version` shows the current version and checks GitHub for newer releases.
 
 ### Update Containers Only
 

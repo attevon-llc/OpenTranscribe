@@ -1,48 +1,46 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   export type TagFilterId = 'all' | 'unused' | 'colliding';
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import type { TagScope } from '$lib/types/tag';
 
-  export let filter: TagFilterId = 'all';
-  /** Rows in the current view; shown on the active tab only, and not at all while null. */
-  export let count: number | null = null;
-  export let scope: TagScope = 'all';
-
-  const dispatch = createEventDispatcher<{ change: TagFilterId; scopeChange: TagScope }>();
-
-  const SCOPE_SELECT_ID = 'tag-scope-select';
-  const FILTER_IDS: readonly TagFilterId[] = ['all', 'unused', 'colliding'];
-  const SCOPES: readonly TagScope[] = ['all', 'mine', 'system', 'shared_with_me'];
-
-  $: tabLabels = {
-    all: $t('tags.manager.filter.all'),
-    unused: $t('tags.manager.filter.unused'),
-    colliding: $t('tags.manager.filter.collisions'),
-  };
-  $: scopeLabels = {
-    all: $t('tags.manager.scope.all'),
-    mine: $t('tags.manager.scope.mine'),
-    system: $t('tags.manager.scope.system'),
-    shared_with_me: $t('tags.manager.scope.shared_with_me'),
-  };
-  $: tabs = FILTER_IDS.map(
-    (id): TabItem => ({ id, label: tabLabels[id], badge: id === filter ? count : null })
-  );
-
-  function onTabChange(event: CustomEvent<string>) {
-    const id = FILTER_IDS.find((candidate) => candidate === event.detail);
-    if (id) dispatch('change', id);
+  interface Props {
+    filter?: TagFilterId;
+    /** Rows in the current view; shown on the active tab only, and not at all while null. */
+    count?: number | null;
+    scope?: TagScope;
+    onchange?: (filter: TagFilterId) => void;
+    onscopechange?: (scope: TagScope) => void;
   }
 
-  function onScopeChange(event: Event) {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    const next = SCOPES.find((candidate) => candidate === value);
-    if (next) dispatch('scopeChange', next);
+  const { filter = 'all', count = null, scope = 'all', onchange, onscopechange }: Props = $props();
+
+  const SCOPE_SELECT_ID = 'tag-scope-select';
+  const FILTER_LABELS: Record<TagFilterId, string> = {
+    all: 'tags.manager.filter.all',
+    unused: 'tags.manager.filter.unused',
+    colliding: 'tags.manager.filter.collisions',
+  };
+  const SCOPE_LABELS: Record<TagScope, string> = {
+    all: 'tags.manager.scope.all',
+    mine: 'tags.manager.scope.mine',
+    system: 'tags.manager.scope.system',
+    shared_with_me: 'tags.manager.scope.shared_with_me',
+  };
+  const filterIds = Object.keys(FILTER_LABELS) as TagFilterId[];
+  const scopes = Object.keys(SCOPE_LABELS) as TagScope[];
+
+  const tabs = $derived(
+    filterIds.map(
+      (id): TabItem => ({ id, label: $t(FILTER_LABELS[id]), badge: id === filter ? count : null })
+    )
+  );
+
+  function pick<V extends string>(options: readonly V[], value: string): V | undefined {
+    return options.find((option) => option === value);
   }
 </script>
 
@@ -52,7 +50,10 @@
       {tabs}
       activeId={filter}
       ariaLabel={$t('tags.manager.filterLabel')}
-      on:change={onTabChange}
+      on:change={(event) => {
+        const next = pick(filterIds, event.detail);
+        if (next) onchange?.(next);
+      }}
     />
   </div>
   <div class="scope-picker">
@@ -62,10 +63,13 @@
       class="scope-select"
       value={scope}
       disabled={filter === 'colliding'}
-      on:change={onScopeChange}
+      onchange={(event) => {
+        const next = pick(scopes, event.currentTarget.value);
+        if (next) onscopechange?.(next);
+      }}
     >
-      {#each SCOPES as option (option)}
-        <option value={option}>{scopeLabels[option]}</option>
+      {#each scopes as option (option)}
+        <option value={option}>{$t(SCOPE_LABELS[option])}</option>
       {/each}
     </select>
   </div>

@@ -109,10 +109,10 @@ describe('TagBulkSummary survivor picker', () => {
 describe('TagBulkSummary actions', () => {
   it('previews a merge with the picked survivor', async () => {
     const previewMerge = vi.fn();
-    render(TagBulkSummary, { props: { tags }, events: { previewMerge } });
+    render(TagBulkSummary, { props: { tags, onpreviewmerge: previewMerge } });
     await fireEvent.click(radios().find((r) => r.value === C)!);
     await fireEvent.click(btn('tags.manager.action.merge')!);
-    expect(previewMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ survivorUuid: C }]);
+    expect(previewMerge.mock.calls.map((c) => c[0])).toEqual([C]);
   });
 
   it('cannot merge a single tag', () => {
@@ -125,8 +125,13 @@ describe('TagBulkSummary actions', () => {
     const promote = vi.fn();
     const clear = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, canPromote: true },
-      events: { previewDelete, promote, clear },
+      props: {
+        tags,
+        canPromote: true,
+        onpreviewdelete: previewDelete,
+        onpromote: promote,
+        onclear: clear,
+      },
     });
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await fireEvent.click(btn('tags.manager.action.promote')!);
@@ -195,8 +200,12 @@ describe('TagBulkSummary merge preview', () => {
     const confirmMerge = vi.fn();
     const cancelMerge = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, mergePreview: impact },
-      events: { confirmMerge, cancelMerge },
+      props: {
+        tags,
+        mergePreview: impact,
+        onconfirmmerge: confirmMerge,
+        oncancelmerge: cancelMerge,
+      },
     });
 
     expect(
@@ -211,7 +220,7 @@ describe('TagBulkSummary merge preview', () => {
     expect(screen.getByText('tags.manager.bulk.mergeInto {"name":"alpha"}')).toBeInTheDocument();
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'tags.manager.action.merge' })[1]);
-    expect(confirmMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ survivorUuid: A }]);
+    expect(confirmMerge.mock.calls.map((c) => c[0])).toEqual([A]);
 
     await fireEvent.click(btn('tags.manager.action.cancel')!);
     expect(cancelMerge).toHaveBeenCalledTimes(1);
@@ -245,8 +254,12 @@ describe('TagBulkSummary delete preview', () => {
     const confirmDelete = vi.fn();
     const cancelDelete = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, deletePreview: impact },
-      events: { confirmDelete, cancelDelete },
+      props: {
+        tags,
+        deletePreview: impact,
+        onconfirmdelete: confirmDelete,
+        oncanceldelete: cancelDelete,
+      },
     });
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
@@ -265,8 +278,12 @@ describe('TagBulkSummary delete preview', () => {
     const confirmDelete = vi.fn();
     const cancelDelete = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, deletePreview: impact },
-      events: { confirmDelete, cancelDelete },
+      props: {
+        tags,
+        deletePreview: impact,
+        onconfirmdelete: confirmDelete,
+        oncanceldelete: cancelDelete,
+      },
     });
 
     await fireEvent.click(modalCancel());
@@ -288,8 +305,7 @@ describe('TagBulkSummary delete preview', () => {
   it('shows the dialog again when a new preview arrives after Cancel', async () => {
     const cancelDelete = vi.fn();
     const view = render(TagBulkSummary, {
-      props: { tags, deletePreview: impact },
-      events: { cancelDelete },
+      props: { tags, deletePreview: impact, oncanceldelete: cancelDelete },
     });
     await fireEvent.click(modalCancel());
     expect(modalConfirm()).toBeNull();
@@ -304,8 +320,7 @@ describe('TagBulkSummary delete preview', () => {
   it('ignores a confirm while a delete is already running', async () => {
     const confirmDelete = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, deletePreview: impact, busy: 'delete' },
-      events: { confirmDelete },
+      props: { tags, deletePreview: impact, busy: 'delete', onconfirmdelete: confirmDelete },
     });
     await fireEvent.click(modalConfirm());
     expect(confirmDelete).not.toHaveBeenCalled();

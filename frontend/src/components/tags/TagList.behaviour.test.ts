@@ -51,8 +51,7 @@ const grouped: TagCollisionCluster[] = [
 ];
 
 const options = () => screen.getAllByRole('option');
-const details = (select: ReturnType<typeof vi.fn>) =>
-  select.mock.calls.map((call) => call[0].detail);
+const details = (select: ReturnType<typeof vi.fn>) => select.mock.calls.map((call) => call[0]);
 
 describe('row state follows the props after mount', () => {
   it('moves aria-selected and the selected class as selectedUuids changes', async () => {
@@ -107,8 +106,7 @@ describe('row state follows the props after mount', () => {
   it('lets a row that stopped being pending be clicked again', async () => {
     const select = vi.fn();
     const view = render(TagList, {
-      props: { tags: five, label: 'tags', pendingUuids: [U2] },
-      events: { select },
+      props: { tags: five, label: 'tags', pendingUuids: [U2], onselect: select },
     });
     await fireEvent.click(options()[1]);
     expect(select).not.toHaveBeenCalled();
@@ -137,7 +135,7 @@ describe('row state follows the props after mount', () => {
 describe('keyboard ranges', () => {
   it('anchors at the row Shift+ArrowDown started from when nothing was activated', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: five, label: 'tags' }, events: { select } });
+    render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
     await fireEvent.keyDown(options()[0], { key: 'ArrowDown' });
     await fireEvent.keyDown(options()[1], { key: 'ArrowDown', shiftKey: true });
     await fireEvent.keyDown(options()[2], { key: 'ArrowDown', shiftKey: true });
@@ -149,7 +147,7 @@ describe('keyboard ranges', () => {
 
   it('shrinks the range back towards the anchor with Shift+ArrowUp', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: five, label: 'tags' }, events: { select } });
+    render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
     await fireEvent.keyDown(options()[3], { key: ' ' });
     await fireEvent.keyDown(options()[3], { key: 'ArrowUp', shiftKey: true });
     await fireEvent.keyDown(options()[2], { key: 'ArrowUp', shiftKey: true });
@@ -164,7 +162,7 @@ describe('keyboard ranges', () => {
 
   it('keeps the anchor through plain arrow moves, so a later shift+click spans from it', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: five, label: 'tags' }, events: { select } });
+    render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
     await fireEvent.click(options()[1]);
     await fireEvent.keyDown(options()[1], { key: 'ArrowDown' });
     await fireEvent.keyDown(options()[2], { key: 'ArrowDown' });
@@ -186,8 +184,7 @@ describe('keyboard ranges', () => {
   it('moves focus onto a pending row with Shift held but emits nothing for it', async () => {
     const select = vi.fn();
     render(TagList, {
-      props: { tags: five, label: 'tags', pendingUuids: [U2] },
-      events: { select },
+      props: { tags: five, label: 'tags', pendingUuids: [U2], onselect: select },
     });
     await fireEvent.keyDown(options()[0], { key: 'ArrowDown', shiftKey: true });
     expect(select).not.toHaveBeenCalled();
@@ -196,7 +193,7 @@ describe('keyboard ranges', () => {
 
   it('expands a cluster header inside a keyboard range', async () => {
     const select = vi.fn();
-    render(TagList, { props: { clusters: grouped }, events: { select } });
+    render(TagList, { props: { clusters: grouped, onselect: select } });
     // Rows: [header sales call, U1, U2, U3, header q3, U4, U5].
     await fireEvent.keyDown(options()[3], { key: 'Enter' });
     await fireEvent.keyDown(options()[3], { key: 'ArrowDown', shiftKey: true });
@@ -241,8 +238,7 @@ describe('suggestions of a cluster', () => {
   it('disables a pending suggestion and does not emit for it', async () => {
     const select = vi.fn();
     render(TagList, {
-      props: { clusters: grouped, pendingUuids: [U6] },
-      events: { select },
+      props: { clusters: grouped, pendingUuids: [U6], onselect: select },
     });
     await fireEvent.click(screen.getByRole('button', { name: /alsoSimilar/ }));
     const suggestion = screen.getByRole('button', { name: /sales calls/ });

@@ -106,8 +106,13 @@ describe('TagDetailPanel write controls', () => {
     const promote = vi.fn();
     const previewDelete = vi.fn();
     render(TagDetailPanel, {
-      props: { tag: tagWith({ ownership: 'mine' }), canPromote: true },
-      events: { share, promote, previewDelete },
+      props: {
+        tag: tagWith({ ownership: 'mine' }),
+        canPromote: true,
+        onshare: share,
+        onpromote: promote,
+        onpreviewdelete: previewDelete,
+      },
     });
 
     await fireEvent.click(label('tags.manager.share.button')!);
@@ -172,10 +177,10 @@ describe('TagDetailPanel write controls', () => {
 
 describe('TagDetailPanel inline rename', () => {
   async function startEditing(
-    events: Record<string, (event: CustomEvent) => void> = {},
+    callbacks: Record<string, (...args: never[]) => void> = {},
     props = {}
   ) {
-    const view = render(TagDetailPanel, { props: { tag: tagWith(), ...props }, events });
+    const view = render(TagDetailPanel, { props: { tag: tagWith(), ...callbacks, ...props } });
     await fireEvent.click(label('tags.manager.detail.rename')!);
     return view;
   }
@@ -190,17 +195,17 @@ describe('TagDetailPanel inline rename', () => {
 
   it('submits the trimmed value on Enter', async () => {
     const rename = vi.fn();
-    await startEditing({ rename });
+    await startEditing({ onrename: rename });
     const input = screen.getByLabelText('tags.manager.detail.renameLabel');
     await fireEvent.input(input, { target: { value: '  Interview  ' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(rename).toHaveBeenCalledTimes(1);
-    expect(rename.mock.calls[0][0].detail).toEqual({ name: 'Interview' });
+    expect(rename.mock.calls[0][0]).toBe('Interview');
   });
 
   it('cancels on Escape without emitting rename', async () => {
     const rename = vi.fn();
-    await startEditing({ rename });
+    await startEditing({ onrename: rename });
     const input = screen.getByLabelText('tags.manager.detail.renameLabel');
     await fireEvent.input(input, { target: { value: 'something else' } });
     await fireEvent.keyDown(input, { key: 'Escape' });
@@ -216,7 +221,7 @@ describe('TagDetailPanel inline rename', () => {
   ])('closes without an event for %s', async (_what, typed) => {
     const rename = vi.fn();
     const cancelRenameMerge = vi.fn();
-    await startEditing({ rename, cancelRenameMerge });
+    await startEditing({ onrename: rename, oncancelrenamemerge: cancelRenameMerge });
     const input = screen.getByLabelText('tags.manager.detail.renameLabel');
     await fireEvent.input(input, { target: { value: typed } });
     await fireEvent.keyDown(input, { key: 'Enter' });
@@ -227,12 +232,12 @@ describe('TagDetailPanel inline rename', () => {
 
   it('submits through the Rename button inside the editor, and cancel does not emit rename', async () => {
     const rename = vi.fn();
-    await startEditing({ rename });
+    await startEditing({ onrename: rename });
     await fireEvent.input(screen.getByLabelText('tags.manager.detail.renameLabel'), {
       target: { value: 'Calls' },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.detail.rename' }));
-    expect(rename.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
+    expect(rename.mock.calls.map((c) => c[0])).toEqual(['Calls']);
 
     await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.action.cancel' }));
     expect(rename).toHaveBeenCalledTimes(1);
@@ -253,7 +258,7 @@ describe('TagDetailPanel inline rename', () => {
 
   it('cancelling the editor with a merge warning up also cancels the warning', async () => {
     const cancelRenameMerge = vi.fn();
-    const view = await startEditing({ cancelRenameMerge });
+    const view = await startEditing({ oncancelrenamemerge: cancelRenameMerge });
     await view.rerender({ tag: tagWith(), renameMergeImpact: impact });
     await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.action.cancel' }));
     expect(cancelRenameMerge).toHaveBeenCalledTimes(1);
@@ -261,7 +266,7 @@ describe('TagDetailPanel inline rename', () => {
 
   it('cancelling the editor with no warning does not emit cancelRenameMerge', async () => {
     const cancelRenameMerge = vi.fn();
-    await startEditing({ cancelRenameMerge });
+    await startEditing({ oncancelrenamemerge: cancelRenameMerge });
     await fireEvent.click(screen.getByRole('button', { name: 'tags.manager.action.cancel' }));
     expect(cancelRenameMerge).not.toHaveBeenCalled();
   });
@@ -295,11 +300,15 @@ describe('TagDetailPanel merge-on-rename warning', () => {
   it('keep editing emits cancelRenameMerge and confirm emits confirmRenameMerge for the submitted name', async () => {
     const [rename, cancelRenameMerge, confirmRenameMerge] = [vi.fn(), vi.fn(), vi.fn()];
     const view = render(TagDetailPanel, {
-      props: { tag: tagWith() },
-      events: { rename, cancelRenameMerge, confirmRenameMerge },
+      props: {
+        tag: tagWith(),
+        onrename: rename,
+        oncancelrenamemerge: cancelRenameMerge,
+        onconfirmrenamemerge: confirmRenameMerge,
+      },
     });
     await submitRename('Calls');
-    expect(rename.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
+    expect(rename.mock.calls.map((c) => c[0])).toEqual(['Calls']);
     await view.rerender({ tag: tagWith(), renameMergeImpact: impact });
 
     await fireEvent.click(label('tags.manager.detail.keepEditing')!);
@@ -307,14 +316,17 @@ describe('TagDetailPanel merge-on-rename warning', () => {
     expect(confirmRenameMerge.mock.calls).toEqual([]);
 
     await fireEvent.click(label('tags.manager.detail.confirmMergeRename')!);
-    expect(confirmRenameMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
+    expect(confirmRenameMerge.mock.calls.map((c) => c[0])).toEqual(['Calls']);
   });
 
   it('confirms the previewed name, not text typed after the warning appeared', async () => {
     const [cancelRenameMerge, confirmRenameMerge] = [vi.fn(), vi.fn()];
     const view = render(TagDetailPanel, {
-      props: { tag: tagWith() },
-      events: { cancelRenameMerge, confirmRenameMerge },
+      props: {
+        tag: tagWith(),
+        oncancelrenamemerge: cancelRenameMerge,
+        onconfirmrenamemerge: confirmRenameMerge,
+      },
     });
     const field = await submitRename('Calls');
     await view.rerender({ tag: tagWith(), renameMergeImpact: impact });
@@ -323,14 +335,17 @@ describe('TagDetailPanel merge-on-rename warning', () => {
     expect(cancelRenameMerge.mock.calls).toHaveLength(1);
 
     await fireEvent.click(label('tags.manager.detail.confirmMergeRename')!);
-    expect(confirmRenameMerge.mock.calls.map((c) => c[0].detail)).toEqual([{ name: 'Calls' }]);
+    expect(confirmRenameMerge.mock.calls.map((c) => c[0])).toEqual(['Calls']);
   });
 
   it('confirm emits nothing when no rename was submitted', async () => {
     const confirmRenameMerge = vi.fn();
     render(TagDetailPanel, {
-      props: { tag: tagWith(), renameMergeImpact: impact },
-      events: { confirmRenameMerge },
+      props: {
+        tag: tagWith(),
+        renameMergeImpact: impact,
+        onconfirmrenamemerge: confirmRenameMerge,
+      },
     });
     await fireEvent.click(label('tags.manager.detail.confirmMergeRename')!);
     expect(confirmRenameMerge).not.toHaveBeenCalled();
@@ -404,8 +419,12 @@ describe('TagDetailPanel previews', () => {
     const confirmDelete = vi.fn();
     const cancelDelete = vi.fn();
     render(TagDetailPanel, {
-      props: { tag: tagWith(), deletePreview: impact },
-      events: { confirmDelete, cancelDelete },
+      props: {
+        tag: tagWith(),
+        deletePreview: impact,
+        onconfirmdelete: confirmDelete,
+        oncanceldelete: cancelDelete,
+      },
     });
     const confirm = document.querySelector('[data-testid="confirm-dialog-confirm"]') as HTMLElement;
     const cancel = document.querySelector('[data-testid="confirm-dialog-cancel"]') as HTMLElement;
@@ -420,8 +439,12 @@ describe('TagDetailPanel previews', () => {
   it('wires Delete to confirmDelete and does not report a cancel', async () => {
     const [confirmDelete, cancelDelete] = [vi.fn(), vi.fn()];
     render(TagDetailPanel, {
-      props: { tag: tagWith(), deletePreview: impact },
-      events: { confirmDelete, cancelDelete },
+      props: {
+        tag: tagWith(),
+        deletePreview: impact,
+        onconfirmdelete: confirmDelete,
+        oncanceldelete: cancelDelete,
+      },
     });
     const confirm = document.querySelector<HTMLElement>('[data-testid="confirm-dialog-confirm"]');
     await fireEvent.click(confirm!);

@@ -33,8 +33,8 @@ const confirmButton = () =>
 const cancelButton = () =>
   document.querySelector('[data-testid="confirm-dialog-cancel"]') as HTMLElement | null;
 
-async function openEditor(props: Record<string, unknown> = {}, events = {}) {
-  const view = render(TagDetailPanel, { props: { tag: roadmap, ...props }, events });
+async function openEditor(props: Record<string, unknown> = {}, callbacks = {}) {
+  const view = render(TagDetailPanel, { props: { tag: roadmap, ...callbacks, ...props } });
   await fireEvent.click(renameButton());
   return view;
 }
@@ -42,7 +42,7 @@ async function openEditor(props: Record<string, unknown> = {}, events = {}) {
 describe('a name that normalizes to nothing', () => {
   it('is refused locally with an alert that the field points at', async () => {
     const rename = vi.fn();
-    await openEditor({}, { rename });
+    await openEditor({}, { onrename: rename });
     await fireEvent.input(field()!, { target: { value: ' -_- ' } });
     await fireEvent.keyDown(field()!, { key: 'Enter' });
 
@@ -82,13 +82,11 @@ describe('a name that normalizes to nothing', () => {
 describe('the field clamps to 50 code points', () => {
   it('cuts pasted emoji to 50 and sends that many', async () => {
     const rename = vi.fn();
-    await openEditor({}, { rename });
+    await openEditor({}, { onrename: rename });
     await fireEvent.input(field()!, { target: { value: '\u{1F680}'.repeat(70) } });
     expect(field()!.value).toBe('\u{1F680}'.repeat(50));
     await fireEvent.keyDown(field()!, { key: 'Enter' });
-    expect(rename.mock.calls.map((call) => call[0].detail)).toEqual([
-      { name: '\u{1F680}'.repeat(50) },
-    ]);
+    expect(rename.mock.calls.map((call) => call[0])).toEqual(['\u{1F680}'.repeat(50)]);
   });
 
   it('carries no native maxlength', async () => {
@@ -100,7 +98,7 @@ describe('the field clamps to 50 code points', () => {
 describe('moving to another tag', () => {
   it('closes the editor and forgets the text typed for the previous tag', async () => {
     const rename = vi.fn();
-    const view = await openEditor({}, { rename });
+    const view = await openEditor({}, { onrename: rename });
     await fireEvent.input(field()!, { target: { value: 'Typed for roadmap' } });
 
     await view.rerender({ tag: hiring });
@@ -115,7 +113,7 @@ describe('moving to another tag', () => {
 
   it('drops the remembered submitted name, so a later confirm sends nothing', async () => {
     const confirmRenameMerge = vi.fn();
-    const view = await openEditor({}, { confirmRenameMerge });
+    const view = await openEditor({}, { onconfirmrenamemerge: confirmRenameMerge });
     await fireEvent.input(field()!, { target: { value: 'Budget' } });
     await fireEvent.click(renameButton());
 
@@ -156,7 +154,7 @@ describe('merge warning and the editor', () => {
 
   it('typing with no warning up emits no cancelRenameMerge', async () => {
     const cancelRenameMerge = vi.fn();
-    await openEditor({}, { cancelRenameMerge });
+    await openEditor({}, { oncancelrenamemerge: cancelRenameMerge });
     await fireEvent.input(field()!, { target: { value: 'Other' } });
     expect(cancelRenameMerge).not.toHaveBeenCalled();
   });
@@ -173,8 +171,7 @@ describe('the shared delete dialog', () => {
   it('opens again for a new preview after a confirm closed it', async () => {
     const confirmDelete = vi.fn();
     const view = render(TagDetailPanel, {
-      props: { tag: roadmap, deletePreview: preview },
-      events: { confirmDelete },
+      props: { tag: roadmap, deletePreview: preview, onconfirmdelete: confirmDelete },
     });
     await fireEvent.click(confirmButton()!);
     expect(confirmDelete.mock.calls).toHaveLength(1);
@@ -201,8 +198,12 @@ describe('the shared delete dialog', () => {
   it('ignores a confirm while busy and takes it once the panel is idle again', async () => {
     const confirmDelete = vi.fn();
     const view = render(TagDetailPanel, {
-      props: { tag: roadmap, deletePreview: preview, busy: 'promote' },
-      events: { confirmDelete },
+      props: {
+        tag: roadmap,
+        deletePreview: preview,
+        busy: 'promote',
+        onconfirmdelete: confirmDelete,
+      },
     });
     await fireEvent.click(confirmButton()!);
     expect(confirmDelete.mock.calls).toEqual([]);

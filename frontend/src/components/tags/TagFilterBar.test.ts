@@ -47,12 +47,12 @@ describe('TagFilterBar', () => {
 
   it('emits change with the id of the clicked tab', async () => {
     const change = vi.fn();
-    render(TagFilterBar, { props: { filter: 'all' }, events: { change } });
+    render(TagFilterBar, { props: { filter: 'all', onchange: change } });
 
     await fireEvent.click(screen.getAllByRole('tab')[2]);
     await fireEvent.click(screen.getAllByRole('tab')[1]);
 
-    expect(change.mock.calls.map((call) => call[0].detail)).toEqual(['colliding', 'unused']);
+    expect(change.mock.calls.map(([id]) => id)).toEqual(['colliding', 'unused']);
   });
 
   it('offers the four ownership scopes, in order, valued with the API strings', () => {
@@ -81,14 +81,14 @@ describe('TagFilterBar', () => {
 
   it('emits scopeChange carrying each of the four values', async () => {
     const scopeChange = vi.fn();
-    render(TagFilterBar, { events: { scopeChange } });
+    render(TagFilterBar, { props: { onscopechange: scopeChange } });
     const select = screen.getByLabelText('tags.manager.scopeLabel');
 
     for (const value of ['mine', 'system', 'shared_with_me', 'all']) {
       await fireEvent.change(select, { target: { value } });
     }
 
-    expect(scopeChange.mock.calls.map((call) => call[0].detail)).toEqual([
+    expect(scopeChange.mock.calls.map(([scope]) => scope)).toEqual([
       'mine',
       'system',
       'shared_with_me',
@@ -98,7 +98,7 @@ describe('TagFilterBar', () => {
 
   it('does not emit change when only the scope changes', async () => {
     const change = vi.fn();
-    render(TagFilterBar, { events: { change } });
+    render(TagFilterBar, { props: { onchange: change } });
     await fireEvent.change(screen.getByLabelText('tags.manager.scopeLabel'), {
       target: { value: 'mine' },
     });

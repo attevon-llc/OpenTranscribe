@@ -1,0 +1,44 @@
+/* Layout shared by the one-tag and several-tags panels (unscoped; import it from the component). */
+.tag-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--text-color);
+}
+
+.tag-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tag-panel-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.tag-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tag-panel-hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.tag-panel .tag-danger-outline {
+  border: 1px solid var(--error-border);
+  background: transparent;
+  color: var(--error-text);
+}
+
+.tag-panel .tag-danger-outline:hover:not(:disabled) {
+  background: rgba(var(--error-color-rgb), 0.08);
+}

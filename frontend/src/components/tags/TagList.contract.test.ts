@@ -95,7 +95,7 @@ const clusters: TagCollisionCluster[] = [
 ];
 
 function lastDetail(select: ReturnType<typeof vi.fn>) {
-  return select.mock.calls[select.mock.calls.length - 1][0].detail;
+  return select.mock.calls[select.mock.calls.length - 1][0];
 }
 
 describe('tagOriginKey', () => {
@@ -158,7 +158,7 @@ describe('TagList flat rows', () => {
 
   it('renders nothing selectable for an empty list and never emits', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: [], label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: [], label: 'l', onselect: select } });
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByRole('listbox', { name: 'l' })).toBeInTheDocument();
   });
@@ -201,14 +201,14 @@ describe('TagList selection state', () => {
 describe('TagList pointer', () => {
   it('replaces on a plain click', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     await fireEvent.click(screen.getAllByRole('option')[2]);
     expect(lastDetail(select)).toEqual({ mode: 'replace', uuids: [C] });
   });
 
   it('toggles on ctrl+click and on meta+click', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     await fireEvent.click(screen.getAllByRole('option')[0], { ctrlKey: true });
     expect(lastDetail(select)).toEqual({ mode: 'toggle', uuids: [A] });
     await fireEvent.click(screen.getAllByRole('option')[1], { metaKey: true });
@@ -217,7 +217,7 @@ describe('TagList pointer', () => {
 
   it('shift+click spans from the anchor to the clicked row, in either direction', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     const rows = () => screen.getAllByRole('option');
 
     await fireEvent.click(rows()[1]);
@@ -230,7 +230,7 @@ describe('TagList pointer', () => {
 
   it('a ctrl+click moves the anchor that the next shift+click uses', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     const rows = () => screen.getAllByRole('option');
 
     await fireEvent.click(rows()[0]);
@@ -242,8 +242,7 @@ describe('TagList pointer', () => {
   it('does nothing for a click or shift+click on a pending row', async () => {
     const select = vi.fn();
     render(TagList, {
-      props: { tags: flat, pendingUuids: [B], label: 'l' },
-      events: { select },
+      props: { tags: flat, pendingUuids: [B], label: 'l', onselect: select },
     });
     await fireEvent.click(screen.getAllByRole('option')[1]);
     await fireEvent.click(screen.getAllByRole('option')[1], { shiftKey: true });
@@ -255,7 +254,7 @@ describe('TagList pointer', () => {
 describe('TagList keyboard', () => {
   it('moves focus by one and clamps at both ends without selecting', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     const tabbable = () =>
       screen.getAllByRole('option').findIndex((r) => r.getAttribute('tabindex') === '0');
 
@@ -279,7 +278,7 @@ describe('TagList keyboard', () => {
 
   it('jumps to the last and first row with End and Home', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     await fireEvent.keyDown(screen.getAllByRole('option')[0], { key: 'End' });
     expect(screen.getAllByRole('option')[3]).toHaveAttribute('tabindex', '0');
     await fireEvent.keyDown(screen.getAllByRole('option')[3], { key: 'Home' });
@@ -289,7 +288,7 @@ describe('TagList keyboard', () => {
 
   it('shift+End and shift+Home extend a range from the anchor', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     await fireEvent.click(screen.getAllByRole('option')[1]);
     select.mockClear();
 
@@ -301,7 +300,7 @@ describe('TagList keyboard', () => {
 
   it('Space toggles and Enter replaces', async () => {
     const select = vi.fn();
-    render(TagList, { props: { tags: flat, label: 'l' }, events: { select } });
+    render(TagList, { props: { tags: flat, label: 'l', onselect: select } });
     await fireEvent.keyDown(screen.getAllByRole('option')[2], { key: ' ' });
     expect(lastDetail(select)).toEqual({ mode: 'toggle', uuids: [C] });
     await fireEvent.keyDown(screen.getAllByRole('option')[1], { key: 'Enter' });
@@ -322,8 +321,7 @@ describe('TagList keyboard', () => {
   it('ignores Space and Enter on a pending row', async () => {
     const select = vi.fn();
     render(TagList, {
-      props: { tags: flat, pendingUuids: [A], label: 'l' },
-      events: { select },
+      props: { tags: flat, pendingUuids: [A], label: 'l', onselect: select },
     });
     await fireEvent.keyDown(screen.getAllByRole('option')[0], { key: ' ' });
     await fireEvent.keyDown(screen.getAllByRole('option')[0], { key: 'Enter' });
@@ -382,7 +380,7 @@ describe('TagList cluster mode', () => {
 
   it('emits group with every member for click, ctrl+click, Space and Enter on a header', async () => {
     const select = vi.fn();
-    render(TagList, { props: { clusters }, events: { select } });
+    render(TagList, { props: { clusters, onselect: select } });
     const header = () =>
       within(screen.getByRole('listbox', { name: 'two' })).getAllByRole('option')[0];
 
@@ -391,14 +389,14 @@ describe('TagList cluster mode', () => {
     await fireEvent.keyDown(header(), { key: ' ' });
     await fireEvent.keyDown(header(), { key: 'Enter' });
 
-    expect(select.mock.calls.map((call) => call[0].detail)).toEqual(
+    expect(select.mock.calls.map((call) => call[0])).toEqual(
       Array(4).fill({ mode: 'group', uuids: [C, D] })
     );
   });
 
   it('emits a plain replace for a member row', async () => {
     const select = vi.fn();
-    render(TagList, { props: { clusters }, events: { select } });
+    render(TagList, { props: { clusters, onselect: select } });
     await fireEvent.click(
       within(screen.getByRole('listbox', { name: 'one' })).getAllByRole('option')[2]
     );
@@ -407,7 +405,7 @@ describe('TagList cluster mode', () => {
 
   it('expands a header into its members and de-duplicates when a range crosses clusters', async () => {
     const select = vi.fn();
-    render(TagList, { props: { clusters }, events: { select } });
+    render(TagList, { props: { clusters, onselect: select } });
     const one = within(screen.getByRole('listbox', { name: 'one' })).getAllByRole('option');
     const two = within(screen.getByRole('listbox', { name: 'two' })).getAllByRole('option');
 
@@ -433,7 +431,7 @@ describe('TagList cluster mode', () => {
 
   it('lists suggestions in a collapsed section that is not part of the listbox', async () => {
     const select = vi.fn();
-    render(TagList, { props: { clusters }, events: { select } });
+    render(TagList, { props: { clusters, onselect: select } });
 
     const toggle = screen.getByRole('button', {
       name: /tags\.manager\.cluster\.alsoSimilar \{"count":1\}/,

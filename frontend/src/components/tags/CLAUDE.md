@@ -13,17 +13,21 @@ selection is not here — that is `gallery/BulkTagModal.svelte`.
   `ui/BaseModal`, the same chrome the collections dialog uses, so the two siblings cannot
   drift on backdrop, radius, header or close affordance. Opened from the gallery's
   **Tags** button when nothing is selected (a selection opens the bulk flow instead),
-  mirroring `CollectionsPanel`'s `viewMode`. Owns the selection and the mutation
-  lifecycle; the other components here are presentational and dispatch intent up.
+  mirroring `CollectionsPanel`'s `viewMode`. It is layout only: the state and the
+  actions live in `tagManagerState.svelte.ts` (`TagManagerState`, a class of `$state`
+  fields, unit-tested without rendering); the other components here are presentational and
+  call callback props (`onselect`, `onconfirmmerge`, ...) to hand intent up.
 - `TagShareModal.svelte` — grants to users/groups (`v386`), reusing
   `sharing/ShareTargetSearch` so finding a target works as it does for a collection. Owns its own share
   requests (`listTagShares` / `shareTag` / `revokeTagShare`); opened from
-  `TagManagerModal`, which reloads the tag list on its `changed` event.
+  `TagManagerModal`, which reloads the tag list from its `onchanged` callback.
 - `TagList.svelte` — the listbox, in flat or collision-cluster mode. Exports
   `TagListEntry`, `TagSelectDetail` and `tagOriginKey` from its module script.
   Owns roving tabindex, Shift-range and cluster-group selection.
 - `TagDetailPanel.svelte` — one selected tag. `TagBulkSummary.svelte` — several,
-  including the survivor picker that fronts a merge.
+  including the survivor picker that fronts a merge. Both ask before a destructive change
+  through `ImpactConfirm.svelte` (a warning panel for a merge or a rename that folds into
+  another tag, a confirmation dialog for a delete) and share `tag-panels.css`.
 - `TagFilterBar.svelte` — the three view tabs (all / unused / colliding) plus the ownership scope picker.
 
 ## Conventions / patterns
@@ -31,8 +35,13 @@ selection is not here — that is `gallery/BulkTagModal.svelte`.
 - **Nothing here recomputes what the backend ships.** Usage counts, collision
   clustering, ranked near matches and the suggested survivor
   all arrive decided and are rendered as received.
-- The coordinator owns state; children take props and `dispatch`. Don't move
+- The coordinator owns state; children take props and callback props. Don't move
   fetches down into a child.
+- **Latest request wins.** Loads that can overlap (the library, an impact preview, one tag's
+  files) go through `latestOnly` (`$lib/utils/latestOnly`); `dropPreviews()` calls its
+  `invalidate()` so a preview still in flight when the selection changes is discarded.
+- Arrays and API rows in the state class are `$state.raw`: they are only ever replaced, so they
+  need no deep proxy. `ImpactConfirm` re-arms its dialog on every new impact object.
 
 ## Gotchas
 

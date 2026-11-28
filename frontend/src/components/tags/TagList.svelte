@@ -1,4 +1,4 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   import type { Tag, TagCollisionCluster } from '$lib/types/tag';
 
   export interface TagListEntry extends Tag {
@@ -25,7 +25,7 @@
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher, tick } from 'svelte';
+  import { tick } from 'svelte';
   import { t } from '$stores/locale';
   import Badge from '$components/ui/Badge.svelte';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
@@ -34,9 +34,8 @@
   interface Row {
     index: number;
     entry: TagListEntry | null;
-    isHeader: boolean;
-    isSuggestedSurvivor: boolean;
     uuids: string[];
+    suggestedSurvivor: boolean;
     selected: boolean;
     pending: boolean;
   }
@@ -47,139 +46,123 @@
     rows: Row[];
   }
 
-  export let tags: TagListEntry[] = [];
-  /** A non-empty list switches to cluster mode and `tags` is ignored. */
-  export let clusters: TagCollisionCluster[] = [];
-  export let selectedUuids: string[] = [];
-  export let pendingUuids: string[] = [];
-  export let label = '';
+  interface Props {
+    tags?: TagListEntry[];
+    /** A non-empty list switches to cluster mode and `tags` is ignored. */
+    clusters?: TagCollisionCluster[];
+    selectedUuids?: string[];
+    pendingUuids?: string[];
+    label?: string;
+    onselect?: (detail: TagSelectDetail) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ select: TagSelectDetail }>();
+  const {
+    tags = [],
+    clusters = [],
+    selectedUuids = [],
+    pendingUuids = [],
+    label = '',
+    onselect,
+  }: Props = $props();
 
-  let focusIndex = 0;
-  let anchorIndex: number | null = null;
+  let focusIndex = $state(0);
+  let anchorIndex = $state<number | null>(null);
   const rowElements: HTMLElement[] = [];
 
-  function makeRow(
-    index: number,
-    entry: TagListEntry | null,
-    uuids: string[],
-    selection: Set<string>,
-    pending: Set<string>,
-    isSuggestedSurvivor = false
-  ): Row {
-    return {
-      index,
+  const groups = $derived.by((): Group[] => {
+    const chosen = new Set(selectedUuids);
+    const inFlight = new Set(pendingUuids);
+    let position = 0;
+    const rowOf = (entry: TagListEntry | null, uuids: string[], suggestedSurvivor = false): Row => ({
+      index: position++,
       entry,
-      isHeader: entry === null,
-      isSuggestedSurvivor,
       uuids,
-      selected: uuids.length > 0 && uuids.every((uuid) => selection.has(uuid)),
-      pending: uuids.some((uuid) => pending.has(uuid)),
-    };
-  }
-
-  // Computed here, not in a function called from the markup: in legacy mode a template call is
-  // not tracked, so rows would keep the state they rendered with.
-  function buildGroups(
-    flat: TagListEntry[],
-    grouped: TagCollisionCluster[],
-    selected: string[],
-    pending: string[]
-  ): Group[] {
-    const selection = new Set(selected);
-    const busy = new Set(pending);
-    let next = 0;
-    if (grouped.length === 0) {
-      const rows = flat.map((entry) =>
-        makeRow(next++, entry, [entry.uuid], selection, busy)
-      );
-      return [{ key: 'all', cluster: null, rows }];
-    }
-    return grouped.map((cluster) => {
-      const rows = [
-        makeRow(next++, null, cluster.members.map((member) => member.uuid), selection, busy),
-        ...cluster.members.map((member) =>
-          makeRow(next++, member, [member.uuid], selection, busy, member.suggested_survivor)
-        ),
-      ];
-      return { key: cluster.normalized_name, cluster, rows };
+      suggestedSurvivor,
+      selected: uuids.length > 0 && uuids.every((uuid) => chosen.has(uuid)),
+      pending: uuids.some((uuid) => inFlight.has(uuid)),
     });
-  }
 
-  $: groups = buildGroups(tags, clusters, selectedUuids, pendingUuids);
-  $: rows = groups.flatMap((group) => group.rows);
-  $: if (focusIndex > rows.length - 1) focusIndex = Math.max(rows.length - 1, 0);
-  $: announcement =
+    if (clusters.length === 0) {
+      return [{ key: 'all', cluster: null, rows: tags.map((tag) => rowOf(tag, [tag.uuid])) }];
+    }
+    return clusters.map((cluster) => ({
+      key: cluster.normalized_name,
+      cluster,
+      rows: [
+        rowOf(
+          null,
+          cluster.members.map((member) => member.uuid)
+        ),
+        ...cluster.members.map((member) =>
+          rowOf(member, [member.uuid], member.suggested_survivor)
+        ),
+      ],
+    }));
+  });
+  const rows = $derived(groups.flatMap((group) => group.rows));
+  // The row count can shrink under the cursor (a filter, a reload): keep the tab stop on a real row.
+  const tabStop = $derived(Math.min(focusIndex, Math.max(rows.length - 1, 0)));
+  const announcement = $derived(
     selectedUuids.length === 0
       ? $t('tags.manager.selectionNone')
-      : $t('tags.manager.selectionCount', { count: selectedUuids.length });
+      : $t('tags.manager.selectionCount', { count: selectedUuids.length })
+  );
 
-  function emit(mode: TagSelectMode, uuids: string[]) {
-    if (uuids.length > 0) dispatch('select', { mode, uuids });
+  function select(mode: TagSelectMode, uuids: string[]) {
+    if (uuids.length > 0) onselect?.({ mode, uuids });
   }
 
-  function emitRange(from: number, to: number) {
-    const [low, high] = from <= to ? [from, to] : [to, from];
-    const uuids = rows.slice(low, high + 1).flatMap((row) => row.uuids);
-    emit('range', Array.from(new Set(uuids)));
+  function selectRange(from: number, to: number) {
+    const span = rows.slice(Math.min(from, to), Math.max(from, to) + 1);
+    select('range', [...new Set(span.flatMap((row) => row.uuids))]);
   }
 
   function activate(row: Row, additive: boolean) {
-    anchorIndex = row.index;
-    focusIndex = row.index;
-    emit(row.isHeader ? 'group' : additive ? 'toggle' : 'replace', row.uuids);
+    anchorIndex = focusIndex = row.index;
+    select(row.entry === null ? 'group' : additive ? 'toggle' : 'replace', row.uuids);
   }
 
-  function onClick(event: MouseEvent, row: Row) {
+  function click(event: MouseEvent, row: Row) {
     if (row.pending) return;
     focusIndex = row.index;
-    if (event.shiftKey) {
-      emitRange(anchorIndex ?? row.index, row.index);
-      return;
-    }
-    activate(row, event.ctrlKey || event.metaKey);
+    if (event.shiftKey) selectRange(anchorIndex ?? row.index, row.index);
+    else activate(row, event.ctrlKey || event.metaKey);
   }
 
   function addSuggestion(uuid: string) {
-    if (!pendingUuids.includes(uuid)) emit('add', [uuid]);
+    if (!pendingUuids.includes(uuid)) select('add', [uuid]);
   }
 
-  function moveTarget(key: string, from: number): number | null {
+  /** Where an arrow, Home or End key sends focus from `from`, or null for any other key. */
+  function destination(key: string, from: number): number | null {
     const last = rows.length - 1;
-    switch (key) {
-      case 'ArrowDown':
-        return Math.min(from + 1, last);
-      case 'ArrowUp':
-        return Math.max(from - 1, 0);
-      case 'Home':
-        return 0;
-      case 'End':
-        return last;
-      default:
-        return null;
-    }
+    if (key === 'ArrowDown') return Math.min(from + 1, last);
+    if (key === 'ArrowUp') return Math.max(from - 1, 0);
+    if (key === 'Home') return 0;
+    if (key === 'End') return last;
+    return null;
   }
 
   async function moveFocus(event: KeyboardEvent, row: Row, target: number) {
     focusIndex = target;
     if (event.shiftKey) {
       anchorIndex ??= row.index;
-      if (!rows[target]?.pending) emitRange(anchorIndex, target);
+      if (!rows[target]?.pending) selectRange(anchorIndex, target);
     }
     await tick();
     rowElements[target]?.focus();
   }
 
-  function onKeydown(event: KeyboardEvent, row: Row) {
-    const target = moveTarget(event.key, row.index);
+  function keydown(event: KeyboardEvent, row: Row) {
+    const target = destination(event.key, row.index);
     if (target !== null) {
       event.preventDefault();
       void moveFocus(event, row, target);
-    } else if (event.key === ' ' || event.key === 'Enter') {
-      event.preventDefault();
-      if (!row.pending) activate(row, event.key === ' ');
+      return;
     }
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!row.pending) activate(row, event.key === ' ');
   }
 </script>
 
@@ -205,25 +188,25 @@
 
 {#snippet listbox(group: Group)}
   <div class="listbox" role="listbox" aria-multiselectable="true" aria-label={group.cluster?.normalized_name ?? label}>
-    {#each group.rows as row (row.isHeader ? `header:${group.key}` : row.entry?.uuid)}
+    {#each group.rows as row (row.entry ? row.entry.uuid : `header:${group.key}`)}
       <div
         class="row"
-        class:cluster-header={row.isHeader}
-        class:cluster-member={group.cluster !== null && !row.isHeader}
+        class:cluster-header={row.entry === null}
+        class:cluster-member={group.cluster !== null && row.entry !== null}
         class:is-selected={row.selected}
         class:is-pending={row.pending}
         role="option"
-        tabindex={row.index === focusIndex ? 0 : -1}
+        tabindex={row.index === tabStop ? 0 : -1}
         aria-selected={row.selected ? 'true' : 'false'}
         aria-disabled={row.pending ? 'true' : 'false'}
         bind:this={rowElements[row.index]}
-        on:click={(event) => onClick(event, row)}
-        on:keydown={(event) => onKeydown(event, row)}
+        onclick={(event) => click(event, row)}
+        onkeydown={(event) => keydown(event, row)}
       >
         {#if row.entry}
           <span class="row-head">
             <span class="row-name">{row.entry.name}</span>
-            {#if row.isSuggestedSurvivor}
+            {#if row.suggestedSurvivor}
               <Badge variant="info">{$t('tags.manager.cluster.suggested')}</Badge>
             {/if}
             {@render ownershipBadge(row.entry)}
@@ -263,7 +246,7 @@
                       type="button"
                       class="suggestion"
                       disabled={pendingUuids.includes(suggestion.uuid)}
-                      on:click={() => addSuggestion(suggestion.uuid)}
+                      onclick={() => addSuggestion(suggestion.uuid)}
                     >
                       <span class="row-head">
                         <span class="row-name">{suggestion.name}</span>

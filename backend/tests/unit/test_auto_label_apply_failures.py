@@ -162,7 +162,7 @@ def test_the_change_hook_is_skipped_when_every_tag_was_already_on_the_file(gov, 
     service = AutoLabelService(gov.db)
     first = service.auto_apply_suggestions(f, suggestion, gov.alice.id, confidence_threshold=0.5)
     assert len(hook.calls) == 1
-    hook.calls.clear()
+    hook.changes.clear()
 
     again = service.auto_apply_suggestions(f, suggestion, gov.alice.id, confidence_threshold=0.5)
 

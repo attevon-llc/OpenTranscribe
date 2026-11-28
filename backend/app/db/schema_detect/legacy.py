@@ -12,14 +12,10 @@ in ``migrations._detect_schema_version``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
-from app.db.schema_detect.probe import check_exists
-
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
 
 
@@ -73,186 +69,65 @@ class LegacyFacts:
     has_watch_sources: bool
 
 
-def probe(conn: Connection, tables: list[str]) -> LegacyFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str]) -> LegacyFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
     return LegacyFacts(
-        has_ldap=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE "
-            "table_name='user' AND column_name='auth_type')"
-        ),
+        has_ldap=cat.has_column("user", "auth_type"),
         # NOTE ON THE RETIRED SPELLING IN THIS FILE. Every probe below describes a
         # schema *as it was at some past revision*, so the pre-v378 column names are the
         # correct — and only possible — fingerprints for those revisions. This module,
         # schema_detect/auth_identity.py (v379's data marker) and core/legacy_auth_env.py are
         # the modules under backend/app permitted to name the old provider at all; see
         # tests/unit/test_oidc_naming_invariant.py.
-        has_keycloak_pki=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='user' AND column_name='keycloak_id')"
-        ),
-        has_fedramp=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name='user_mfa')"
-        ),
+        has_keycloak_pki=cat.has_column("user", "keycloak_id"),
+        has_fedramp="user_mfa" in tables,
         has_search_settings="system_settings" in tables
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM system_settings WHERE key = 'search.embedding_model')"
-        ),
-        has_overlap_column=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='transcript_segment' AND column_name='is_overlap')"
-        ),
-        has_pki_fingerprint=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='user' AND column_name='pki_fingerprint_sha256')"
-        ),
+        and cat.has_setting("search.embedding_model"),
+        has_overlap_column=cat.has_column("transcript_segment", "is_overlap"),
+        has_pki_fingerprint=cat.has_column("user", "pki_fingerprint_sha256"),
         has_auth_config="auth_config" in tables,
-        has_error_category=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='media_file' AND column_name='error_category')"
-        ),
-        has_suggestion_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='speaker' AND column_name='suggestion_source')"
-        ),
-        has_perf_indexes=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-            "WHERE indexname='idx_media_file_user_status_upload')"
-        ),
-        has_fk_indexes=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname='idx_comment_media_file_id')"
-        ),
-        has_remaining_fk_indexes=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname='idx_speaker_user_id')"
-        ),
-        has_model_tracking=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='media_file' AND column_name='whisper_model')"
-        ),
-        has_segment_unique_constraint=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='uq_transcript_segment_content')"
-        ),
-        has_queued_downloading_statuses=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_enum e "
-            "JOIN pg_type t ON e.enumtypid = t.oid "
-            "WHERE t.typname = 'filestatus' AND e.enumlabel = 'queued')"
-        ),
-        # v073: filestatus native enum was converted to VARCHAR(50)
-        # If the status column is VARCHAR and no native enum exists, we're at v073+
-        has_varchar_status=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'status' "
-            "AND data_type = 'character varying')"
-        ),
-        filestatus_enum_exists=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_type WHERE typname = 'filestatus')"
-        ),
-        has_word_timestamps=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'transcript_segment' AND column_name = 'words')"
-        ),
-        has_allow_local_fallback=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'allow_local_fallback')"
-        ),
-        has_keycloak_refresh_token=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'keycloak_refresh_token')"
-        ),
-        has_speaker_attributes=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker' AND column_name = 'predicted_gender')"
-        ),
-        has_collection_default_prompt=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'collection' AND column_name = 'default_summary_prompt_id')"
-        ),
-        has_refresh_token_jti=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='refresh_token' AND column_name='jti')"
-        ),
-        has_mfa_uuid=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name='user_mfa' AND column_name='uuid')"
-        ),
+        has_error_category=cat.has_column("media_file", "error_category"),
+        has_suggestion_source=cat.has_column("speaker", "suggestion_source"),
+        has_perf_indexes=cat.has_index("idx_media_file_user_status_upload"),
+        has_fk_indexes=cat.has_index("idx_comment_media_file_id"),
+        has_remaining_fk_indexes=cat.has_index("idx_speaker_user_id"),
+        has_model_tracking=cat.has_column("media_file", "whisper_model"),
+        has_segment_unique_constraint=cat.has_constraint("uq_transcript_segment_content"),
+        has_queued_downloading_statuses=cat.has_enum_label("filestatus", "queued"),
+        # v073: the filestatus native enum was converted to VARCHAR(50). A VARCHAR status
+        # column with no native enum left means the database is at v073 or later.
+        has_varchar_status=cat.has_varchar_column("media_file", "status"),
+        filestatus_enum_exists=cat.has_type("filestatus"),
+        has_word_timestamps=cat.has_column("transcript_segment", "words"),
+        has_allow_local_fallback=cat.has_column("user", "allow_local_fallback"),
+        has_keycloak_refresh_token=cat.has_column("user", "keycloak_refresh_token"),
+        has_speaker_attributes=cat.has_column("speaker", "predicted_gender"),
+        has_collection_default_prompt=cat.has_column("collection", "default_summary_prompt_id"),
+        has_refresh_token_jti=cat.has_column("refresh_token", "jti"),
+        has_mfa_uuid=cat.has_column("user_mfa", "uuid"),
         has_user_group="user_group" in tables
         and "user_group_member" in tables
         and "collection_share" in tables,
-        has_sharing_constraints=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = '_collection_share_permission_check')"
-        ),
-        has_speaker_cluster=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'speaker_cluster')"
-        ),
-        has_speaker_clustering_indexes=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-            "WHERE indexname = 'idx_speaker_cluster_member_speaker_id')"
-        ),
-        has_cluster_quality_metrics=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker_cluster' AND column_name = 'min_similarity')"
-        ),
-        has_avatar_path=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker_profile' AND column_name = 'avatar_path')"
-        ),
-        has_password_reset_token=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'password_reset_token')"
-        ),
-        has_auto_labeling=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'tag' AND column_name = 'normalized_name')"
-        ),
-        has_asr_settings=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'user_asr_settings')"
-        ),
-        has_gender_confirmed=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker' AND column_name = 'gender_confirmed_by_user')"
-        ),
-        has_speaker_cannot_link=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'speaker_cannot_link')"
-        ),
-        has_cluster_suggested_name=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker_cluster' AND column_name = 'suggested_name')"
-        ),
-        has_shared_configs=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user_llm_settings' AND column_name = 'is_shared')"
-        ),
-        has_user_media_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'user_media_source')"
-        ),
-        has_diarization_disabled=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'diarization_disabled')"
-        ),
+        has_sharing_constraints=cat.has_constraint("_collection_share_permission_check"),
+        has_speaker_cluster="speaker_cluster" in tables,
+        has_speaker_clustering_indexes=cat.has_index("idx_speaker_cluster_member_speaker_id"),
+        has_cluster_quality_metrics=cat.has_column("speaker_cluster", "min_similarity"),
+        has_avatar_path=cat.has_column("speaker_profile", "avatar_path"),
+        has_password_reset_token=("password_reset_token" in tables),
+        has_auto_labeling=cat.has_column("tag", "normalized_name"),
+        has_asr_settings="user_asr_settings" in tables,
+        has_gender_confirmed=cat.has_column("speaker", "gender_confirmed_by_user"),
+        has_speaker_cannot_link="speaker_cannot_link" in tables,
+        has_cluster_suggested_name=cat.has_column("speaker_cluster", "suggested_name"),
+        has_shared_configs=cat.has_column("user_llm_settings", "is_shared"),
+        has_user_media_source="user_media_source" in tables,
+        has_diarization_disabled=cat.has_column("media_file", "diarization_disabled"),
         has_ai_summary_setting="system_settings" in tables
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM system_settings WHERE key = 'ai.summary_enabled')"
-        ),
-        has_requested_whisper_model=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'requested_whisper_model')"
-        ),
-        has_content_redaction=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'transcript_segment' AND column_name = 'redactions')"
-        ),
-        has_prompt_shared_by=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'summary_prompt' AND column_name = 'shared_by')"
-        ),
-        has_watch_sources=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name = 'watch_source')"
-        ),
+        and cat.has_setting("ai.summary_enabled"),
+        has_requested_whisper_model=cat.has_column("media_file", "requested_whisper_model"),
+        has_content_redaction=cat.has_column("transcript_segment", "redactions"),
+        has_prompt_shared_by=cat.has_column("summary_prompt", "shared_by"),
+        has_watch_sources="watch_source" in tables,
     )
 
 

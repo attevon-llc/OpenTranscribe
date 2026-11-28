@@ -12,15 +12,12 @@ era's slice of the newest-first ladder (``ladder.py``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
 from app.db.schema_detect.cloud_seams import matches_v376
-from app.db.schema_detect.probe import check_exists
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
     from app.db.schema_detect.ladder import SchemaFacts
 
@@ -44,9 +41,8 @@ class IngestTenancyFacts:
     has_requested_options: bool
 
 
-def probe(conn: Connection, tables: list[str]) -> IngestTenancyFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str]) -> IngestTenancyFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
     return IngestTenancyFacts(
         # v389: the GDPR Art. 17 erasure ledger. Probed on the CHECK rather than on the
         # table, because the constraint is the part that carries the guarantee — a hand-made
@@ -54,10 +50,7 @@ def probe(conn: Connection, tables: list[str]) -> IngestTenancyFacts:
         # store the personal data the ledger exists not to retain, and re-running the
         # revision is exactly the right repair for it.
         has_erasure_ledger="erasure_ledger" in tables
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_erasure_ledger_counters_numeric')"
-        ),
+        and cat.has_constraint("ck_erasure_ledger_counters_numeric"),
         # v390: file_facts — the deterministic ingest artifacts (#383 Phase 2). Probed on the
         # table rather than on a column, because the whole revision is one CREATE TABLE.
         has_file_facts="file_facts" in tables,
@@ -67,81 +60,52 @@ def probe(conn: Connection, tables: list[str]) -> IngestTenancyFacts:
         # database left with the columns but not the CHECKs by a partial run falls through to
         # v390 and re-runs v391, which the idempotent DDL handles. Keying on the column would
         # stamp that database as done and leave the rule unenforced.
-        has_recorded_date_provenance=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_media_file_recorded_date_provenance')"
-        ),
+        has_recorded_date_provenance=cat.has_constraint("ck_media_file_recorded_date_provenance"),
         # v392: media_file.redaction_coverage — which detectors a finished scan actually ran.
         # Single-marker revision (one ADD COLUMN, no constraint), so unlike v391 there is no
         # rule to key on and the column IS the fingerprint.
-        has_redaction_coverage=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'redaction_coverage')"
-        ),
+        has_redaction_coverage=cat.has_column("media_file", "redaction_coverage"),
         # v393: file_pipeline_timing's transcribe/diarize overlap markers. Three ADD COLUMNs,
         # no constraint, so a column IS the fingerprint — the same shape v392's
         # has_redaction_coverage uses. `transcript_ready_ms` is the probe rather than one of
         # the two diarize columns only because it is the one the revision's own docstring
         # calls the perceived-latency marker; all three land in one statement, so any of them
         # would do.
-        has_overlap_timing_columns=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'file_pipeline_timing' AND column_name = 'transcript_ready_ms')"
-        ),
+        has_overlap_timing_columns=cat.has_column("file_pipeline_timing", "transcript_ready_ms"),
         # v397: user.platform_super_admin_link_authorized — the escape hatch for
         # account_linking's super_admin JIT-link refusal (issue #993). Single ADD
         # COLUMN, no constraint, so the column is the fingerprint — same shape as v392's
         # has_redaction_coverage / v393's has_overlap_timing_columns. Numbered v397, not
         # v394: see the revision file's docstring for why (a reserved-but-unmerged range).
-        has_platform_super_admin_link_authorized=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'platform_super_admin_link_authorized')"
+        has_platform_super_admin_link_authorized=cat.has_column(
+            "user", "platform_super_admin_link_authorized"
         ),
         # v420: tenant-owned tags (issue #1050). Keyed on uq_tag_org_name rather than on
         # tag.organization_id: the index is created LAST, after the backfill, so a run that
         # died mid-backfill leaves the column without it and correctly re-runs v420.
-        has_tag_org_unique=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'uq_tag_org_name')"
-        ),
+        has_tag_org_unique=cat.has_index("uq_tag_org_name"),
         # v421: media_file.playback_path, the browser-playable rendition of an original no
         # browser decodes. Single ADD COLUMN, so the column is the fingerprint.
-        has_media_playback_path=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'playback_path')"
-        ),
+        has_media_playback_path=cat.has_column("media_file", "playback_path"),
         # v422: tenant-owned collections (issue #1051). Keyed on uq_collection_org_name,
         # created LAST (after the backfill), for the same reason as v420's marker.
-        has_collection_org_unique=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'uq_collection_org_name')"
-        ),
+        has_collection_org_unique=cat.has_index("uq_collection_org_name"),
         # v430: per-tenant unique names on speaker profiles, speaker collections and
         # vocabulary (issue #1110). Keyed on uq_speaker_profile_user_tenant_name, the index
         # the revision creates LAST (after the tenant-stamp backfill).
-        has_speaker_profile_tenant_unique=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-            "WHERE indexname = 'uq_speaker_profile_user_tenant_name')"
-        ),
+        has_speaker_profile_tenant_unique=cat.has_index("uq_speaker_profile_user_tenant_name"),
         # v431: media_file.duration_source — where `duration` came from (issue #969).
         # Single-marker revision (one ADD COLUMN plus one CHECK, no backfill), so the
         # column IS the fingerprint — the same shape v392/v393 use.
-        has_duration_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'duration_source')"
-        ),
+        has_duration_source=cat.has_column("media_file", "duration_source"),
         # v432: support-access grants (issue #1122). Keyed on the CHECK the revision creates
         # LAST, so a database interrupted part-way through the revision does not look finished
         # and is re-run (every statement in it is idempotent).
         has_support_access_grant="support_access_grant" in tables
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_support_access_grant_target_kind')"
-        ),
+        and cat.has_constraint("ck_support_access_grant_target_kind"),
         # v433: the per-file transcription request (issues #1203, #1202, #1198). Keyed on the
         # last column the revision adds; the watch-source default drop has no marker of its own.
-        has_requested_options=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'requested_disable_diarization')"
-        ),
+        has_requested_options=cat.has_column("media_file", "requested_disable_diarization"),
     )
 
 

@@ -24,8 +24,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from alembic import command
 from app.db.migration_connection import create_migration_engine
 from app.db.migration_connection import migration_database_url
-from app.db.schema_detect.ladder import LADDER
-from app.db.schema_detect.ladder import collect_facts
+from app.db.schema_detect.catalog import PgCatalog
+from app.db.schema_detect.ladder import detect_version
 
 logger = logging.getLogger(__name__)
 
@@ -59,18 +59,10 @@ def get_alembic_head() -> str | None:
 def _detect_schema_version(conn: Connection, tables: list[str]) -> str | None:
     """Detect the schema version of an existing untracked database.
 
-    Returns the Alembic revision to stamp, or None if no user table exists. Every probe runs
-    first; then the newest-first ladder returns the FIRST arm that matches (see
-    ``app/db/schema_detect/ladder.py``), and ``v010_baseline`` when none does.
+    Returns the Alembic revision to stamp, or None if no user table exists (the ladder and
+    its ordering live in ``app/db/schema_detect/ladder.py``).
     """
-    if "user" not in tables:
-        return None
-
-    facts = collect_facts(conn, tables)
-    for matches, revision in LADDER:
-        if matches(facts):
-            return revision
-    return "v010_baseline"
+    return detect_version(PgCatalog(conn), tables)
 
 
 def _repair_skipped_v230(config: Config) -> None:
@@ -91,7 +83,7 @@ def _repair_skipped_v230(config: Config) -> None:
     engine = create_migration_engine()
     try:
         with engine.connect() as conn:
-            if _check_column_exists(conn, "media_file", "upload_batch_id"):
+            if PgCatalog(conn).has_column("media_file", "upload_batch_id"):
                 return
 
         logger.info("Detected missing v230 schema changes — applying repair...")
@@ -164,13 +156,14 @@ def _retry_concurrent_indexes() -> None:
         with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             # (table, specs, a column the specs need): a database the upgrade did not reach
             # (a failed migration) has no column to index, so the build is skipped, not failed.
+            catalog = PgCatalog(conn)
             for table, specs, column in (
                 ("speaker", SPEAKER_INDEXES, "identity_source"),
                 ("media_file", TRASH_INDEXES, "deleted_at"),
                 ("content_hold", HOLD_INDEXES, "authority"),
                 ("chat_message", CHAT_INDEXES, "citations"),
             ):
-                if not _check_column_exists(conn, table, column):
+                if not catalog.has_column(table, column):
                     continue
                 outcome = concurrent_indexes.ensure_concurrently(conn, specs)
                 pending = sorted(n for n, o in outcome.items() if o not in ("exists", "built"))
@@ -182,18 +175,6 @@ def _retry_concurrent_indexes() -> None:
         logger.error("Could not check the post-upgrade indexes", exc_info=True)
     finally:
         engine.dispose()
-
-
-def _check_column_exists(conn: Connection, table: str, column: str) -> bool:
-    """Check if a column exists in a table."""
-    result = conn.execute(
-        text(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = :table AND column_name = :column)"
-        ),
-        {"table": table, "column": column},
-    )
-    return bool(result.scalar())
 
 
 #: How long to wait for Postgres to accept TCP before treating it as a real failure.

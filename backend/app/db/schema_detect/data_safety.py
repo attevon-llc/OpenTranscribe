@@ -13,15 +13,12 @@ are not probes at all; their detection keys on a CHECK the revision itself creat
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
 from app.db.schema_detect.governance import matches_v462
-from app.db.schema_detect.probe import check_exists
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
     from app.db.schema_detect.ladder import SchemaFacts
 
@@ -41,59 +38,36 @@ class DataSafetyFacts:
     has_audit_outbox_line_written: bool
 
 
-def probe(conn: Connection, tables: list[str]) -> DataSafetyFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    del tables  # every probe here reads a pg catalog, which always exists
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
+    del tables  # the catalog answers False for anything a database lacks
     return DataSafetyFacts(
         # v463: the trash state on media_file (issue #1101). Keyed on the all-or-nothing CHECK,
         # the last thing the revision creates.
-        has_media_file_trash=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_media_file_trash_state')"
-        ),
+        has_media_file_trash=cat.has_constraint("ck_media_file_trash_state"),
         # v464: one open scheduled erasure per subject (issue #1105). Keyed on the index it
         # creates; v455's probe accepts it too, because v464 drops v455's index.
-        has_erasure_grace_subject_index=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE tablename = 'erasure_ledger' "
-            "AND indexname = 'uq_erasure_ledger_open_grace_subject')"
+        has_erasure_grace_subject_index=cat.has_index(
+            "uq_erasure_ledger_open_grace_subject", table="erasure_ledger"
         ),
         # v465: per-user hide of media files (issue #1102). Keyed on the primary key the
         # CREATE TABLE names; a catalog probe, so a database without the table answers False.
-        has_user_hidden_media=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'pk_user_hidden_media')"
-        ),
+        has_user_hidden_media=cat.has_constraint("pk_user_hidden_media"),
         # v467: who placed a content hold (organization or platform). Keyed on the CHECK the
         # revision creates last; v467's partial index is built after the upgrade, never probed.
-        has_content_hold_authority=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_content_hold_authority_org')"
-        ),
+        has_content_hold_authority=cat.has_constraint("ck_content_hold_authority_org"),
         # v468: the organization's owner. Keyed on the FK the revision creates last.
-        has_organization_owner=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'fk_organization_owner_user')"
-        ),
+        has_organization_owner=cat.has_constraint("fk_organization_owner_user"),
         # v469: the audio tracks of a media file and the chosen one (issue #1263). Keyed on the
         # CHECK the revision creates last.
-        has_media_file_audio_streams=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_media_file_audio_stream_index')"
-        ),
+        has_media_file_audio_streams=cat.has_constraint("ck_media_file_audio_stream_index"),
         # v470: the language forced for one run (issue #1263). Keyed on its CHECK.
-        has_requested_source_language=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_media_file_requested_source_language')"
-        ),
+        has_requested_source_language=cat.has_constraint("ck_media_file_requested_source_language"),
         # v471: when a transferred row's current owner got it. Keyed on the column the
         # revision adds last.
-        has_owner_since=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user_group' AND column_name = 'owner_since')"
-        ),
+        has_owner_since=cat.has_column("user_group", "owner_since"),
         # v472: whether an outbox row's audit line is already written. Keyed on the column.
-        has_audit_outbox_line_written=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'audit_outbox' AND column_name = 'line_written')"
-        ),
+        has_audit_outbox_line_written=cat.has_column("audit_outbox", "line_written"),
     )
 
 

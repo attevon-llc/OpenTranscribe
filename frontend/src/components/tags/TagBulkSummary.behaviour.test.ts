@@ -65,8 +65,7 @@ describe('the whole selection decides which actions exist', () => {
     const clear = vi.fn();
     const locked = writable.map((entry) => ({ ...entry, can_write: false, ownership: 'system' }));
     render(TagBulkSummary, {
-      props: { tags: locked as TagListEntry[] },
-      events: { clear },
+      props: { tags: locked as TagListEntry[], onclear: clear },
     });
     expect(button('tags.manager.action.merge')).toBeNull();
     expect(button('tags.manager.action.promote')).toBeNull();
@@ -77,7 +76,7 @@ describe('the whole selection decides which actions exist', () => {
 
   it('puts the actions in the order merge, promote, delete', () => {
     render(TagBulkSummary, { props: { tags: writable, canPromote: true } });
-    const labels = Array.from(document.querySelectorAll('.actions button')).map(
+    const labels = Array.from(document.querySelectorAll('.tag-panel-actions button')).map(
       (b) => b.textContent?.trim()
     );
     expect(labels).toEqual([
@@ -108,9 +107,9 @@ describe('survivor preselection', () => {
 
   it('previews the merge with the preselected survivor when the user picks nothing', async () => {
     const previewMerge = vi.fn();
-    render(TagBulkSummary, { props: { tags: writable }, events: { previewMerge } });
+    render(TagBulkSummary, { props: { tags: writable, onpreviewmerge: previewMerge } });
     await fireEvent.click(button('tags.manager.action.merge')!);
-    expect(previewMerge.mock.calls.map((call) => call[0].detail)).toEqual([{ survivorUuid: Q }]);
+    expect(previewMerge.mock.calls.map((call) => call[0])).toEqual([Q]);
   });
 });
 
@@ -127,8 +126,7 @@ describe('the shared delete dialog', () => {
   it('opens again for a new preview after a confirm closed it', async () => {
     const confirmDelete = vi.fn();
     const view = render(TagBulkSummary, {
-      props: { tags: writable, deletePreview: preview },
-      events: { confirmDelete },
+      props: { tags: writable, deletePreview: preview, onconfirmdelete: confirmDelete },
     });
     expect(confirmButton()).not.toBeNull();
 
@@ -155,8 +153,7 @@ describe('the shared delete dialog', () => {
     async (busy) => {
       const confirmDelete = vi.fn();
       const view = render(TagBulkSummary, {
-        props: { tags: writable, deletePreview: preview, busy },
-        events: { confirmDelete },
+        props: { tags: writable, deletePreview: preview, busy, onconfirmdelete: confirmDelete },
       });
       await fireEvent.click(confirmButton()!);
       expect(confirmDelete.mock.calls).toEqual([]);
@@ -172,14 +169,13 @@ describe('merge preview confirm', () => {
   it('sends the survivor picked after the preview appeared', async () => {
     const confirmMerge = vi.fn();
     render(TagBulkSummary, {
-      props: { tags: writable, mergePreview: preview },
-      events: { confirmMerge },
+      props: { tags: writable, mergePreview: preview, onconfirmmerge: confirmMerge },
     });
     await fireEvent.click(
       screen.getAllByRole('radio').find((r) => (r as HTMLInputElement).value === P)!
     );
-    const confirm = document.querySelector('.merge-preview .btn-danger') as HTMLElement;
+    const confirm = document.querySelector('.impact-panel .btn-danger') as HTMLElement;
     await fireEvent.click(confirm);
-    expect(confirmMerge.mock.calls.map((call) => call[0].detail)).toEqual([{ survivorUuid: P }]);
+    expect(confirmMerge.mock.calls.map((call) => call[0])).toEqual([P]);
   });
 });

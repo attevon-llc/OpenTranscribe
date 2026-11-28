@@ -24,7 +24,7 @@
     speakerPrefill
   } from '$lib/api/transcriptionSettings';
   import { warrantsLargeUploadWarning } from '$lib/utils/uploadLimits';
-  import { listTags } from '$lib/api/tags';
+  import { loadTags } from '$lib/gallery/filterData';
 
   import {
     defaultSteps, withExtractionStep, withoutExtractionStep, shouldOfferExtraction,
@@ -183,7 +183,7 @@
       try {
         const [collectionsRes, tags] = await Promise.all([
           axiosInstance.get('/collections'),
-          listTags(),
+          loadTags(),
         ]);
         availableCollections = collectionsRes.data;
         availableTags = tags;

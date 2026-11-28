@@ -12,7 +12,7 @@
    * Reuses `ShareTargetSearch` so finding a user or group works exactly as it
    * does when sharing a collection.
    */
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -23,18 +23,24 @@
   import ShareTargetSearch from '$components/sharing/ShareTargetSearch.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 
-  export let tagUuid: string;
-  export let tagName: string;
+  interface Props {
+    tagUuid: string;
+    tagName: string;
+    onclose?: () => void;
+    /** Fired after a grant or revoke went through, so the owner can refresh its list. */
+    onchanged?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; changed: void }>();
+  const { tagUuid, tagName, onclose, onchanged }: Props = $props();
 
-  let shares: TagShareTarget[] = [];
-  let loading = true;
-  let busy = false;
+  let shares = $state<TagShareTarget[]>([]);
+  let loading = $state(true);
+  let busy = $state(false);
 
-  // Feeds the search's own de-duplication, so an existing recipient is not
-  // offered again.
-  $: existingTargets = shares.map((share) => ({ type: share.target_type, uuid: share.uuid }));
+  // Feeds the search's own de-duplication, so an existing recipient is not offered again.
+  const existingTargets = $derived(
+    shares.map((share) => ({ type: share.target_type, uuid: share.uuid }))
+  );
 
   async function load() {
     loading = true;
@@ -50,49 +56,50 @@
 
   onMount(load);
 
-  async function addTarget(event: CustomEvent<ShareTargetSearchResult>) {
-    const target = event.detail;
+  /** One grant or revoke: toast the outcome, then reload the recipients and tell the owner. */
+  async function change(request: () => Promise<unknown>, done: string, failed: string) {
     busy = true;
     try {
-      await shareTag(tagUuid, {
-        target_user_uuid: target.type === 'user' ? target.uuid : undefined,
-        target_group_uuid: target.type === 'group' ? target.uuid : undefined,
-      });
-      toastStore.success($t('tags.manager.share.added', { name: target.name }));
+      await request();
+      toastStore.success(done);
       await load();
-      dispatch('changed');
+      onchanged?.();
     } catch (error: unknown) {
-      toastStore.error(getErrorMessage(error, $t('tags.manager.share.addFailed')));
+      toastStore.error(getErrorMessage(error, failed));
     } finally {
       busy = false;
     }
   }
 
-  async function revoke(share: TagShareTarget) {
-    busy = true;
-    try {
-      await revokeTagShare(tagUuid, share.uuid);
-      toastStore.success($t('tags.manager.share.revoked', { name: share.display_name }));
-      await load();
-      dispatch('changed');
-    } catch (error: unknown) {
-      toastStore.error(getErrorMessage(error, $t('tags.manager.share.revokeFailed')));
-    } finally {
-      busy = false;
-    }
-  }
+  const addTarget = (target: ShareTargetSearchResult) =>
+    change(
+      () =>
+        shareTag(tagUuid, {
+          target_user_uuid: target.type === 'user' ? target.uuid : undefined,
+          target_group_uuid: target.type === 'group' ? target.uuid : undefined,
+        }),
+      $t('tags.manager.share.added', { name: target.name }),
+      $t('tags.manager.share.addFailed')
+    );
+
+  const revoke = (share: TagShareTarget) =>
+    change(
+      () => revokeTagShare(tagUuid, share.uuid),
+      $t('tags.manager.share.revoked', { name: share.display_name }),
+      $t('tags.manager.share.revokeFailed')
+    );
 </script>
 
 <BaseModal
   isOpen
   size="sm"
   title={$t('tags.manager.share.title', { name: tagName })}
-  onClose={() => dispatch('close')}
+  onClose={() => onclose?.()}
 >
   <div class="tag-share">
     <p class="share-note">{$t('tags.manager.share.description')}</p>
 
-    <ShareTargetSearch existingShareTargets={existingTargets} on:select={addTarget} />
+    <ShareTargetSearch existingShareTargets={existingTargets} on:select={(event) => addTarget(event.detail)} />
 
     {#if loading}
       <div class="share-loading"><Spinner size="small" /></div>
@@ -113,7 +120,7 @@
             <button
               type="button"
               class="btn btn-ghost"
-              on:click={() => revoke(share)}
+              onclick={() => revoke(share)}
               disabled={busy}
               title={$t('tags.manager.share.revokeTooltip')}
             >

@@ -1,3 +1,4 @@
+import axios, { type AxiosRequestConfig } from 'axios';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockInstance = vi.hoisted(() => ({
@@ -24,11 +25,12 @@ beforeEach(() => {
   mockInstance.delete.mockResolvedValue({ data: 'DELETE' });
 });
 
-/** The query string a repeated-key call sent, whichever container axios was given. */
+/** The query string axios builds from the config a repeated-key call sent. */
 function queryOf(call: unknown[]): string {
-  const config = call[call.length - 1] as { params: URLSearchParams };
-  expect(config.params).toBeInstanceOf(URLSearchParams);
-  return config.params.toString();
+  const config = call[call.length - 1] as AxiosRequestConfig;
+  return axios
+    .getUri({ params: config.params, paramsSerializer: config.paramsSerializer })
+    .replace(/^\?/, '');
 }
 
 describe('listTags query building', () => {

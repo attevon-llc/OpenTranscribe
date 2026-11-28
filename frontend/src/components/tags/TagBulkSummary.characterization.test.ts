@@ -20,8 +20,7 @@ describe('the delete confirmation', () => {
   it('reports cancelDelete when the modal is closed with Escape', async () => {
     const cancelDelete = vi.fn();
     render(TagBulkSummary, {
-      props: { tags, deletePreview: preview },
-      events: { cancelDelete },
+      props: { tags, deletePreview: preview, oncanceldelete: cancelDelete },
     });
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
 

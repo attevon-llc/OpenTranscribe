@@ -45,11 +45,10 @@ beforeEach(() => {
 
 async function mounted(
   props: Record<string, unknown> = {},
-  events: Record<string, (event: CustomEvent) => void> = {}
+  callbacks: Record<string, (...args: never[]) => void> = {}
 ) {
   const view = render(TagsEditor, {
-    props: { fileId: 'file-1', tags: [], aiSuggestions: [], ...props },
-    events,
+    props: { fileId: 'file-1', tags: [], aiSuggestions: [], ...callbacks, ...props },
   });
   await waitFor(() => expect(api.listTags).toHaveBeenCalledTimes(1));
   await Promise.resolve();
@@ -59,7 +58,7 @@ async function mounted(
 const input = () => document.querySelector('.tag-input') as HTMLInputElement;
 const typeIn = (value: string) => fireEvent.input(input(), { target: { value } });
 const addButton = () => document.querySelector('.tag-add-button') as HTMLButtonElement | null;
-const detail = (fn: ReturnType<typeof vi.fn>, call = 0) => fn.mock.calls[call][0].detail;
+const firstArg = (fn: ReturnType<typeof vi.fn>, call = 0) => fn.mock.calls[call][0];
 
 async function submit(value: string) {
   await typeIn(value);
@@ -172,10 +171,10 @@ describe('typed names', () => {
 
   it('appends the returned tag, emits the new list and clears the input', async () => {
     const tagsUpdated = vi.fn();
-    await mounted({ tags: [row('old', 'old')] }, { tagsUpdated });
+    await mounted({ tags: [row('old', 'old')] }, { ontagsupdated: tagsUpdated });
     await submit('fresh');
     await waitFor(() => expect(tagsUpdated).toHaveBeenCalledTimes(1));
-    expect(detail(tagsUpdated).tags.map((t: Row) => t.name)).toEqual(['old', 'fresh']);
+    expect(firstArg(tagsUpdated).map((t: Row) => t.name)).toEqual(['old', 'fresh']);
     expect(input().value).toBe('');
     expect(screen.queryByRole('status')).toBeNull();
     expect(toast.info).not.toHaveBeenCalled();
@@ -201,7 +200,7 @@ describe('typed names', () => {
   it('announces a tag already on the file as a no-op, without emitting', async () => {
     api.addTagToFile.mockResolvedValue(row('a', 'interview'));
     const tagsUpdated = vi.fn();
-    await mounted({ tags: [row('a', 'interview')] }, { tagsUpdated });
+    await mounted({ tags: [row('a', 'interview')] }, { ontagsupdated: tagsUpdated });
     await submit('INTERVIEW');
     const text = 'tags.alreadyOnFile {"name":"interview"}';
     expect(await screen.findByRole('status')).toHaveTextContent(text);
@@ -218,7 +217,7 @@ describe('typed names', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     api.addTagToFile.mockResolvedValue(response);
     const tagsUpdated = vi.fn();
-    await mounted({}, { tagsUpdated });
+    await mounted({}, { ontagsupdated: tagsUpdated });
     await submit('thing');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('tags.failedToCreate'));
     expect(tagsUpdated).not.toHaveBeenCalled();
@@ -317,18 +316,18 @@ describe('near match prompt', () => {
 describe('removing a tag', () => {
   it('detaches by name, drops the chip and emits the remaining list', async () => {
     const tagsUpdated = vi.fn();
-    await mounted({ tags: [row('a', 'alpha'), row('b', 'bravo')] }, { tagsUpdated });
+    await mounted({ tags: [row('a', 'alpha'), row('b', 'bravo')] }, { ontagsupdated: tagsUpdated });
     await fireEvent.click(document.querySelectorAll('.tag-remove')[0]);
     await waitFor(() => expect(api.removeTagFromFile).toHaveBeenCalledWith('file-1', 'alpha'));
     await waitFor(() => expect(tagsUpdated).toHaveBeenCalledTimes(1));
-    expect(detail(tagsUpdated).tags.map((t: Row) => t.name)).toEqual(['bravo']);
+    expect(firstArg(tagsUpdated).map((t: Row) => t.name)).toEqual(['bravo']);
     expect(document.querySelectorAll('.tags-list .tag')).toHaveLength(1);
   });
 
   it('keeps the tag and toasts by error kind when detaching fails', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const tagsUpdated = vi.fn();
-    await mounted({ tags: [row('a', 'alpha')] }, { tagsUpdated });
+    await mounted({ tags: [row('a', 'alpha')] }, { ontagsupdated: tagsUpdated });
 
     for (const [error, key] of [
       [{ response: { status: 401 } }, 'tags.unauthorizedLogin'],
@@ -414,11 +413,11 @@ describe('library suggestions', () => {
     library(row('1', 'roadmap', 9));
     api.addTagToFile.mockResolvedValue(row('1', 'roadmap'));
     const tagsUpdated = vi.fn();
-    await mounted({}, { tagsUpdated });
+    await mounted({}, { ontagsupdated: tagsUpdated });
     await fireEvent.click(await screen.findByRole('button', { name: 'roadmap' }));
     await waitFor(() => expect(api.addTagToFile).toHaveBeenCalledWith('file-1', 'roadmap'));
     await waitFor(() => expect(tagsUpdated).toHaveBeenCalledTimes(1));
-    expect(detail(tagsUpdated).tags).toEqual([row('1', 'roadmap')]);
+    expect(firstArg(tagsUpdated)).toEqual([row('1', 'roadmap')]);
     expect(toast.info).not.toHaveBeenCalled();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('button', { name: 'roadmap' })).toBeNull();
@@ -428,7 +427,7 @@ describe('library suggestions', () => {
     library(row('1', 'roadmap', 9));
     api.addTagToFile.mockResolvedValue(row('9', 'elsewhere'));
     const tagsUpdated = vi.fn();
-    await mounted({ tags: [row('9', 'elsewhere')] }, { tagsUpdated });
+    await mounted({ tags: [row('9', 'elsewhere')] }, { ontagsupdated: tagsUpdated });
     await fireEvent.click(await screen.findByRole('button', { name: 'roadmap' }));
     await waitFor(() => expect(api.addTagToFile).toHaveBeenCalled());
     await Promise.resolve();
@@ -452,7 +451,7 @@ describe('library suggestions', () => {
     library(row('1', 'roadmap', 9), row('2', 'budget', 3));
     api.addTagToFile.mockResolvedValue(row('2', 'budget'));
     const tagsUpdated = vi.fn();
-    await mounted({}, { tagsUpdated });
+    await mounted({}, { ontagsupdated: tagsUpdated });
     expect(await screen.findByText('tags.selectFromAllTags')).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole('button', { name: 'tags.addFromLibraryPlaceholder' }));
@@ -503,11 +502,14 @@ describe('AI suggestions', () => {
     const aiSuggestionAccepted = vi.fn();
     const tagsUpdated = vi.fn();
     const suggestion = { name: 'fresh', confidence: 0.8 };
-    await mounted({ aiSuggestions: [suggestion] }, { aiSuggestionAccepted, tagsUpdated });
+    await mounted(
+      { aiSuggestions: [suggestion] },
+      { onaisuggestionaccepted: aiSuggestionAccepted, ontagsupdated: tagsUpdated }
+    );
     await accept('fresh');
     await waitFor(() => expect(api.addTagToFile).toHaveBeenCalledWith('file-1', 'fresh'));
     await waitFor(() => expect(aiSuggestionAccepted).toHaveBeenCalledTimes(1));
-    expect(detail(aiSuggestionAccepted)).toEqual({ suggestion });
+    expect(firstArg(aiSuggestionAccepted)).toEqual(suggestion);
     expect(tagsUpdated).toHaveBeenCalledTimes(1);
   });
 

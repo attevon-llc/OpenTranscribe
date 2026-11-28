@@ -23,11 +23,11 @@ describe('TagFilterBar', () => {
 
   it('emits each ownership value the server accepts', async () => {
     const scopeChange = vi.fn();
-    render(TagFilterBar, { events: { scopeChange } });
+    render(TagFilterBar, { props: { onscopechange: scopeChange } });
     for (const value of ['mine', 'system', 'shared_with_me', 'all']) {
       await fireEvent.change(screen.getByLabelText('Tag ownership'), { target: { value } });
     }
-    expect(scopeChange.mock.calls.map(([event]) => event.detail)).toEqual([
+    expect(scopeChange.mock.calls.map(([scope]) => scope)).toEqual([
       'mine',
       'system',
       'shared_with_me',

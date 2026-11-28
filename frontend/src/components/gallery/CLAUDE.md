@@ -21,7 +21,7 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
   file-size filter** in the UI (owner decision 2026-10-11); `min_file_size`/`max_file_size`
   stay on the backend API only, so don't re-add a `fileSizeRange` to the stores or the
   `filter` event. Every facet load (tags, speakers, owners, ranges, and `CollectionsFilter`) goes
-  through `latestFacetLoad` (`$lib/gallery/filterData`): loads overlap (mount, push invalidation,
+  through `latestOnly` (`$lib/utils/latestOnly`): loads overlap (mount, push invalidation,
   search), so only the newest one's outcome lands, a cancelled request is not an error, and a
   real failure shows the facet's error state with a retry, never an empty list.
 - `GalleryGrid.svelte` — switches between `VirtualGrid`/`VirtualList`; empty/skeleton/loading
@@ -60,7 +60,8 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
   selection and tells the page which rows to badge. Query params are built by
   `$lib/gallery/galleryQuery` (`buildGalleryQuery`), not inline in the page.
 - `BulkTagModal.svelte` — adds or removes one tag across the selection. Reached from the
-  Organize menu, and from the **Tags** button when files are selected.
+  Organize menu, and from the **Tags** button when files are selected. Runes mode with callback props (`onapplied`, `onclose`);
+  the result block is `BulkTagResult.svelte`, and the selection lookup is a `latestOnly` load.
 - The **Tags** button (`GalleryPrimaryActions`) sits beside Collections and picks its mode
   from the selection, exactly as Collections does: a selection opens this modal, nothing
   selected opens `components/tags/TagManagerModal.svelte`. There is no `/tags` route —

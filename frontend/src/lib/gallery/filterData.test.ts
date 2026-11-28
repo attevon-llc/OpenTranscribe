@@ -23,8 +23,6 @@ vi.mock('$lib/apiCache', () => ({
 
 import {
   SPEAKER_FILTER_PAGE_SIZE,
-  describeError,
-  latestFacetLoad,
   loadLibraryMetadata,
   loadOwners,
   loadSpeakers,
@@ -40,11 +38,6 @@ describe('labels', () => {
     expect(ownerLabel({ uuid: 'u', full_name: 'Ann', masked_email: 'a***@x.io' })).toBe('Ann');
     expect(speakerLabel({ name: 'SPEAKER_00', display_name: 'Bo' })).toBe('Bo');
     expect(speakerLabel({ name: 'SPEAKER_00', display_name: null })).toBe('SPEAKER_00');
-  });
-
-  it('renders a non-Error throw', () => {
-    expect(describeError(new Error('boom'))).toBe('boom');
-    expect(describeError('plain')).toBe('plain');
   });
 });
 
@@ -98,64 +91,5 @@ describe('loadOwners / loadLibraryMetadata', () => {
     expect(await loadLibraryMetadata()).toEqual({ durationBounds: null, languages: [] });
     h.fetchMetadataFilters.mockRejectedValue(new Error('500'));
     await expect(loadLibraryMetadata()).rejects.toThrow('500');
-  });
-});
-
-/** A promise the test settles by hand, so two loads can finish in either order. */
-function deferred<T>() {
-  let resolve!: (v: T) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-describe('latestFacetLoad', () => {
-  it('passes through a single load: value, or the error with its message', async () => {
-    const ok = latestFacetLoad(async (q: string) => `rows for ${q}`);
-    expect(await ok('a')).toEqual({ kind: 'ok', value: 'rows for a' });
-    const boom = new Error('500');
-    const failing = latestFacetLoad(() => Promise.reject(boom));
-    expect(await failing()).toEqual({ kind: 'error', message: '500', cause: boom });
-  });
-
-  it('an older load that settles last is superseded, whether it succeeded or failed', async () => {
-    const calls = [deferred<string>(), deferred<string>(), deferred<string>()];
-    let n = 0;
-    const load = latestFacetLoad(() => calls[n++]!.promise);
-
-    const first = load();
-    const second = load();
-    calls[1]!.resolve('new');
-    calls[0]!.resolve('stale');
-    expect(await second).toEqual({ kind: 'ok', value: 'new' });
-    expect(await first).toEqual({ kind: 'superseded' });
-
-    const third = load();
-    calls[2]!.reject(new Error('late failure'));
-    expect(await third).toMatchObject({ kind: 'error' });
-  });
-
-  it('a superseded load that FAILS never reports an error', async () => {
-    const calls = [deferred<string>(), deferred<string>()];
-    let n = 0;
-    const load = latestFacetLoad(() => calls[n++]!.promise);
-    const first = load();
-    const second = load();
-    calls[1]!.resolve('fresh');
-    calls[0]!.reject(new Error('Network Error'));
-    expect(await first).toEqual({ kind: 'superseded' });
-    expect(await second).toEqual({ kind: 'ok', value: 'fresh' });
-  });
-
-  it('a cancelled request is not an error', async () => {
-    const cancelled = Object.assign(new Error('canceled'), {
-      code: 'ERR_CANCELED',
-      name: 'CanceledError',
-    });
-    const load = latestFacetLoad(() => Promise.reject(cancelled));
-    expect(await load()).toEqual({ kind: 'cancelled' });
   });
 });

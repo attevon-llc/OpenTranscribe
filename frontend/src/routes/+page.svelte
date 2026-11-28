@@ -28,7 +28,7 @@
   import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';
   import GalleryHeader from '$components/gallery/GalleryHeader.svelte';
   import GalleryGrid from '$components/gallery/GalleryGrid.svelte';
-  import TagSelectionDialog from '$components/gallery/BulkTagModal.svelte';
+  import TagSelectionDialog, { type BulkTagApplied } from '$components/gallery/BulkTagModal.svelte';
   import QuarantineModal from '$components/gallery/QuarantineModal.svelte';
   import GalleryLegalHold from '$components/gallery/GalleryLegalHold.svelte';
   import { buildGalleryQuery, hasActiveFilters, type FilterPanelDetail } from '$lib/gallery/galleryQuery';
@@ -443,9 +443,9 @@
   }
 
   // Rows carry no tags, so only an active tag filter can change; a refetch resets pagination.
-  const refreshAfterBulkTag = ({ detail }: CustomEvent<{ changed: number }>) => {
+  const refreshAfterBulkTag = ({ changed }: BulkTagApplied) => {
     const tagFilterActive = selectedTags.length > 0;
-    if (detail.changed > 0 && tagFilterActive) throttledRefresh('bulk-tag', 300);
+    if (changed > 0 && tagFilterActive) throttledRefresh('bulk-tag', 300);
   };
 
   const selectedUuids = () => $galleryState.selectedFiles;
@@ -751,9 +751,9 @@
   isOpen={tagDialogOpen}
   action={tagDialogMode}
   fileUuids={Array.from($galleryState.selectedFiles)}
-  on:applied={refreshAfterBulkTag}
-  on:close={() => (tagDialogOpen = false)}
-></TagSelectionDialog>
+  onapplied={refreshAfterBulkTag}
+  onclose={() => (tagDialogOpen = false)}
+/>
 
 <!-- Place legal hold on the selection — admins only (legal-hold plan, Lane D) -->
 <GalleryLegalHold {files} on:placed={handleHoldPlaced} />

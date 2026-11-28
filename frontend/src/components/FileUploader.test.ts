@@ -74,6 +74,8 @@ vi.mock('$lib/api/asrSettings', async () =>
 vi.mock('$lib/api/tags', async () => (await import('$testMocks/fileUploaderMocks')).tagsApiMock());
 
 import FileUploader from './FileUploader.svelte';
+import { apiCache } from '$lib/apiCache';
+import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
@@ -107,6 +109,23 @@ describe('protected media', () => {
 
     expect(loadProtectedMediaAuthConfig).toHaveBeenCalledTimes(1);
     expect(loadProtectedMediaAuthConfig).toHaveBeenCalledWith();
+  });
+});
+
+describe('tag library', () => {
+  it('reads the tags through the shared cache, so a second wizard does not ask again', async () => {
+    apiCache.clear();
+    const first = render(FileUploader);
+    await waitFor(() => expect(listTags).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    const second = render(FileUploader);
+    await waitFor(() =>
+      expect(second.container.querySelector('input[type="file"]')).not.toBeNull()
+    );
+    await tick();
+
+    expect(listTags).toHaveBeenCalledTimes(1);
   });
 });
 

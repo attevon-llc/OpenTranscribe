@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
-  import { latestFacetLoad } from '$lib/gallery/filterData';
+  import { latestOnly } from '$lib/utils/latestOnly';
   import { t } from '$stores/locale';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import SearchableMultiSelect from './SearchableMultiSelect.svelte';
@@ -25,7 +25,7 @@
   // Reactive: Convert selected collection ID to array for multiselect (single selection mode)
   $: selectedCollectionIds = selectedCollectionId ? [selectedCollectionId] : [];
 
-  const collectionsLoad = latestFacetLoad(() =>
+  const collectionsLoad = latestOnly(() =>
     apiCache.getOrFetch(
       cacheKey.collections(),
       async (): Promise<Collection[]> => {

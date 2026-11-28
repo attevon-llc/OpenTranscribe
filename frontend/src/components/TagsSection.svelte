@@ -30,8 +30,8 @@
 
   // The file-detail page owns `file`; forward the editor's update instead of
   // mutating the prop, so the page's own `file` assignment drives the re-render.
-  function forwardTagsUpdated(event: CustomEvent<{ tags: Tag[] }>) {
-    dispatch('tagsUpdated', event.detail);
+  function forwardTagsUpdated(tags: Tag[]) {
+    dispatch('tagsUpdated', { tags });
   }
 </script>
 
@@ -81,7 +81,7 @@
           fileId={String(file.uuid)}
           tags={file.tags || []}
           aiSuggestions={aiTagSuggestions}
-          on:tagsUpdated={forwardTagsUpdated}
+          ontagsupdated={forwardTagsUpdated}
         />
       {:else}
         <p>{$t('tags.loadingTags')}</p>

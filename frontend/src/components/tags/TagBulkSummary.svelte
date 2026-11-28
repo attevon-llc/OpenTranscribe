@@ -1,94 +1,89 @@
-<script context="module" lang="ts">
-  let instanceCount = 0;
-</script>
-
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import './tag-panels.css';
   import { t } from '$stores/locale';
   import type { TagImpact } from '$lib/types/tag';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import Spinner from '$components/ui/Spinner.svelte';
+  import ImpactConfirm from './ImpactConfirm.svelte';
   import { tagOriginKey, type TagListEntry } from './TagList.svelte';
 
-  /** The selected tags, in list order. */
-  export let tags: TagListEntry[] = [];
-  export let suggestedSurvivorUuid: string | null = null;
-  export let busy: 'merge' | 'delete' | 'promote' | null = null;
-  export let canPromote = false;
-  export let previewLoading = false;
-  export let mergePreview: TagImpact | null = null;
-  export let deletePreview: TagImpact | null = null;
+  interface Props {
+    /** The selected tags, in list order. */
+    tags?: TagListEntry[];
+    suggestedSurvivorUuid?: string | null;
+    busy?: 'merge' | 'delete' | 'promote' | null;
+    canPromote?: boolean;
+    previewLoading?: boolean;
+    mergePreview?: TagImpact | null;
+    deletePreview?: TagImpact | null;
+    onpreviewmerge?: (survivorUuid: string) => void;
+    onconfirmmerge?: (survivorUuid: string) => void;
+    oncancelmerge?: () => void;
+    onpreviewdelete?: () => void;
+    onconfirmdelete?: () => void;
+    oncanceldelete?: () => void;
+    onpromote?: () => void;
+    onclear?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{
-    previewMerge: { survivorUuid: string };
-    confirmMerge: { survivorUuid: string };
-    cancelMerge: void;
-    previewDelete: void;
-    confirmDelete: void;
-    cancelDelete: void;
-    promote: void;
-    clear: void;
-  }>();
+  const {
+    tags = [],
+    suggestedSurvivorUuid = null,
+    busy = null,
+    canPromote = false,
+    previewLoading = false,
+    mergePreview = null,
+    deletePreview = null,
+    onpreviewmerge,
+    onconfirmmerge,
+    oncancelmerge,
+    onpreviewdelete,
+    onconfirmdelete,
+    oncanceldelete,
+    onpromote,
+    onclear,
+  }: Props = $props();
 
-  instanceCount += 1;
-  const survivorGroup = `tag-survivor-${instanceCount}`;
+  const uid = $props.id();
+  const groupName = `tag-survivor-${uid}`;
 
-  let survivorUuid: string | null = null;
-  let seenSelection: string | null = null;
-  let deleteOpen = false;
-
-  $: locked = busy !== null;
-  $: allWritable = tags.length > 0 && tags.every((tag) => tag.can_write);
-  $: allPromotable =
-    canPromote && tags.length > 0 && tags.every((tag) => (tag.ownership ?? 'mine') === 'mine');
-  $: candidates = [...tags].sort(
-    (a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name)
+  const locked = $derived(busy !== null);
+  const allWritable = $derived(tags.length > 0 && tags.every((tag) => tag.can_write));
+  const allPromotable = $derived(
+    canPromote && tags.length > 0 && tags.every((tag) => (tag.ownership ?? 'mine') === 'mine')
+  );
+  const candidates = $derived(
+    [...tags].sort((a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name))
   );
 
-  // A pick is kept while only counts or order change; a different set of tags starts over.
-  $: selectionKey = tags
-    .map((tag) => tag.uuid)
-    .sort()
-    .join('|');
-  $: preselect(selectionKey);
-  $: survivor = tags.find((tag) => tag.uuid === survivorUuid) ?? null;
+  // The person's pick survives count and order changes, but a different set of tags starts over.
+  const selectionKey = $derived(
+    tags
+      .map((tag) => tag.uuid)
+      .sort()
+      .join('|')
+  );
+  let picked = $state<string | null>(null);
+  $effect.pre(() => {
+    void selectionKey;
+    picked = null;
+  });
 
-  function preselect(key: string) {
-    if (key === seenSelection) return;
-    seenSelection = key;
-    const suggested = tags.find((tag) => tag.uuid === suggestedSurvivorUuid);
-    survivorUuid = (suggested ?? candidates[0])?.uuid ?? null;
-  }
-
-  $: deleteNames = tags.map((tag) => tag.name).join(', ');
-  $: deleteMessage = deletePreview
-    ? $t('tags.manager.impact.deleteMessage', {
-        name: deleteNames,
-        accessible: deletePreview.accessible_file_count,
-        total: deletePreview.total_file_count,
-      })
-    : '';
-
-  // Keyed on the preview alone: the modal closes itself on Cancel and Delete, so a later
-  // preview has to reopen it even when the coordinator never passed null in between.
-  function syncDeleteOpen(preview: TagImpact | null) {
-    deleteOpen = preview !== null;
-  }
-  $: syncDeleteOpen(deletePreview);
-
-  function confirmDelete() {
-    if (!locked) dispatch('confirmDelete');
-  }
+  const survivorUuid = $derived(
+    tags.find((tag) => tag.uuid === picked)?.uuid ??
+      tags.find((tag) => tag.uuid === suggestedSurvivorUuid)?.uuid ??
+      candidates[0]?.uuid ??
+      null
+  );
+  const survivor = $derived(tags.find((tag) => tag.uuid === survivorUuid) ?? null);
 </script>
 
-<div class="tag-bulk">
-  <header class="bulk-header">
-    <h2>{$t('tags.manager.bulk.title', { count: tags.length })}</h2>
+<div class="tag-panel">
+  <header class="tag-panel-header">
+    <h2 class="tag-panel-title">{$t('tags.manager.bulk.title', { count: tags.length })}</h2>
     <button
       type="button"
       class="btn btn-secondary btn-sm"
       disabled={locked}
-      on:click={() => dispatch('clear')}
+      onclick={() => onclear?.()}
     >
       {$t('tags.manager.action.clearSelection')}
     </button>
@@ -97,15 +92,16 @@
   {#if allWritable}
     <fieldset class="survivor-picker">
       <legend>{$t('tags.manager.bulk.survivorLegend')}</legend>
-      <p class="hint">{$t('tags.manager.bulk.survivorHint')}</p>
+      <p class="tag-panel-hint">{$t('tags.manager.bulk.survivorHint')}</p>
       {#each candidates as candidate (candidate.uuid)}
         <label class="survivor-option" class:is-chosen={candidate.uuid === survivorUuid}>
           <input
             type="radio"
-            name={survivorGroup}
+            name={groupName}
             value={candidate.uuid}
-            bind:group={survivorUuid}
+            checked={candidate.uuid === survivorUuid}
             disabled={locked}
+            onchange={() => (picked = candidate.uuid)}
           />
           <span class="option-body">
             <span class="option-name">{candidate.name}</span>
@@ -120,13 +116,13 @@
     </fieldset>
   {/if}
 
-  <div class="actions">
+  <div class="tag-panel-actions">
     {#if allWritable}
       <button
         type="button"
         class="btn btn-primary"
         disabled={locked || tags.length < 2 || !survivorUuid}
-        on:click={() => survivorUuid && dispatch('previewMerge', { survivorUuid })}
+        onclick={() => survivorUuid && onpreviewmerge?.(survivorUuid)}
       >
         {$t('tags.manager.action.merge')}
       </button>
@@ -137,7 +133,7 @@
         class="btn btn-secondary"
         title={$t('tags.manager.promote.description')}
         disabled={locked}
-        on:click={() => dispatch('promote')}
+        onclick={() => onpromote?.()}
       >
         {busy === 'promote' ? $t('tags.manager.action.promoting') : $t('tags.manager.action.promote')}
       </button>
@@ -145,91 +141,40 @@
     {#if allWritable}
       <button
         type="button"
-        class="btn danger-outline"
+        class="btn tag-danger-outline"
         disabled={locked}
-        on:click={() => dispatch('previewDelete')}
+        onclick={() => onpreviewdelete?.()}
       >
         {$t('tags.manager.action.delete')}
       </button>
     {/if}
   </div>
 
-  {#if previewLoading}
-    <div class="preview-loading">
-      <Spinner size="small" />
-      <span>{$t('tags.manager.impact.loading')}</span>
-    </div>
-  {/if}
+  <ImpactConfirm
+    impact={mergePreview}
+    loading={previewLoading}
+    description={survivor ? $t('tags.manager.bulk.mergeInto', { name: survivor.name }) : undefined}
+    confirmLabel={busy === 'merge' ? $t('tags.manager.action.merging') : $t('tags.manager.action.merge')}
+    cancelLabel={$t('tags.manager.action.cancel')}
+    confirmDisabled={locked || !survivorUuid}
+    cancelDisabled={locked}
+    onconfirm={() => survivorUuid && onconfirmmerge?.(survivorUuid)}
+    oncancel={() => oncancelmerge?.()}
+  />
 
-  {#if mergePreview}
-    <section class="merge-preview">
-      <h3>{$t('tags.manager.impact.title')}</h3>
-      {#if survivor}
-        <p>{$t('tags.manager.bulk.mergeInto', { name: survivor.name })}</p>
-      {/if}
-      <div class="impact-counts">
-        <span>{$t('tags.manager.impact.accessible', { count: mergePreview.accessible_file_count })}</span>
-        <span>{$t('tags.manager.impact.total', { count: mergePreview.total_file_count })}</span>
-      </div>
-      <p class="hint">{$t('tags.manager.impact.totalNote', { count: mergePreview.total_file_count })}</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="btn btn-danger"
-          disabled={locked || !survivorUuid}
-          on:click={() => survivorUuid && dispatch('confirmMerge', { survivorUuid })}
-        >
-          {busy === 'merge' ? $t('tags.manager.action.merging') : $t('tags.manager.action.merge')}
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          disabled={locked}
-          on:click={() => dispatch('cancelMerge')}
-        >
-          {$t('tags.manager.action.cancel')}
-        </button>
-      </div>
-    </section>
-  {/if}
+  <ImpactConfirm
+    impact={deletePreview}
+    presentation="dialog"
+    subject={tags.map((tag) => tag.name).join(', ')}
+    confirmLabel={busy === 'delete' ? $t('tags.manager.action.deleting') : $t('tags.manager.action.delete')}
+    cancelLabel={$t('tags.manager.action.cancel')}
+    confirmDisabled={locked}
+    onconfirm={() => onconfirmdelete?.()}
+    oncancel={() => oncanceldelete?.()}
+  />
 </div>
 
-<ConfirmationModal
-  bind:isOpen={deleteOpen}
-  variant="danger"
-  title={$t('tags.manager.impact.title')}
-  message={deleteMessage}
-  confirmText={busy === 'delete'
-    ? $t('tags.manager.action.deleting')
-    : $t('tags.manager.action.delete')}
-  cancelText={$t('tags.manager.action.cancel')}
-  on:confirm={confirmDelete}
-  on:cancel={() => dispatch('cancelDelete')}
-  on:close={() => dispatch('cancelDelete')}
-/>
-
 <style>
-  .tag-bulk {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    color: var(--text-color);
-  }
-
-  .bulk-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .bulk-header h2 {
-    margin: 0;
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-  }
-
   .survivor-picker {
     display: flex;
     flex-direction: column;
@@ -244,12 +189,6 @@
     padding-inline: var(--space-1);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
-  }
-
-  .hint {
-    margin: 0;
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
   }
 
   .survivor-option {
@@ -289,57 +228,5 @@
     gap: var(--space-1);
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .preview-loading {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  .merge-preview {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--warning-border);
-    border-radius: var(--radius-lg);
-    background: var(--warning-bg);
-  }
-
-  .merge-preview h3,
-  .merge-preview p {
-    margin: 0;
-  }
-
-  .merge-preview h3 {
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-semibold);
-    color: var(--warning-text);
-  }
-
-  .impact-counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    font-weight: var(--font-weight-medium);
-  }
-
-  .danger-outline {
-    border: 1px solid var(--error-border);
-    background: transparent;
-    color: var(--error-text);
-  }
-
-  .danger-outline:hover:not(:disabled) {
-    background: rgba(var(--error-color-rgb), 0.08);
   }
 </style>

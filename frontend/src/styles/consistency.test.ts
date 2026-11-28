@@ -120,7 +120,7 @@ describe('panel section headings are sentence-case muted labels', () => {
     ['components/SpeakerStats.svelte', '.card-label'],
     ['components/SpeakerStats.svelte', '.stat-label'],
     ['components/CollectionsPanel.svelte', '.current-label'],
-    ['components/gallery/BulkTagModal.svelte', '.current-label'],
+    ['components/gallery/BulkTagModal.svelte', '.field-label'],
     ['components/collections/CollectionsList.svelte', '.section-label'],
     ['components/collections/SharedCollectionsSection.svelte', '.section-label'],
     ['components/groups/GroupsOverview.svelte', '.groups-section-title'],

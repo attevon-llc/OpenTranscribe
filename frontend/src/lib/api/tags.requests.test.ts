@@ -1,3 +1,4 @@
+import axios, { type AxiosRequestConfig } from 'axios';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const transport = vi.hoisted(() => ({
@@ -15,11 +16,12 @@ const TAG = '0f0f0f0f-1111-2222-3333-444444444444';
 const OTHER = '9e9e9e9e-5555-6666-7777-888888888888';
 const FILE = 'f00dface-0000-4000-8000-000000000001';
 
-/** The `params` a call handed to the transport, as the query string it becomes. */
+/** The query string axios itself builds from the config a call handed to the transport. */
 function sentQuery(mock: ReturnType<typeof vi.fn>): string {
-  const [, config] = mock.mock.calls[0];
-  expect(config.params).toBeInstanceOf(URLSearchParams);
-  return (config.params as URLSearchParams).toString();
+  const [, config] = mock.mock.calls[0] as [string, AxiosRequestConfig];
+  return axios
+    .getUri({ params: config.params, paramsSerializer: config.paramsSerializer })
+    .replace(/^\?/, '');
 }
 
 beforeEach(() => {
@@ -80,7 +82,10 @@ describe('repeated-key query parameters', () => {
     await tagsApi.deleteTags([TAG, OTHER]);
     expect(transport.delete.mock.calls[0][0]).toBe('/tags');
     expect(sentQuery(transport.delete)).toBe(`tag_uuids=${TAG}&tag_uuids=${OTHER}`);
-    expect(Object.keys(transport.delete.mock.calls[0][1])).toEqual(['params']);
+    expect(Object.keys(transport.delete.mock.calls[0][1]).sort()).toEqual([
+      'params',
+      'paramsSerializer',
+    ]);
   });
 
   it('sends a single uuid once, with no bracket suffix', async () => {

@@ -127,6 +127,10 @@ Sessions, lockout, MFA and the login banner are in the
 [overview](../authentication/overview.md); the variables are in `.env.example`
 (`SESSION_*`, `ACCOUNT_LOCKOUT_*`, `MFA_*`, `LOGIN_BANNER_*`, `AUDIT_LOG_*`).
 
+`PASSWORD_MIN_AGE_HOURS` (default `24`, `0` turns it off) is the number of hours a password must be
+kept before it can be changed again. It applies to the `hardened` and `custom` password profiles
+only; see [password policy](./password-policy.md).
+
 ### Rate limits
 
 | Variable | Default | Effect |

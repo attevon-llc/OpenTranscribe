@@ -54,10 +54,10 @@ Import a `.p12` from `scripts/pki/test-certs/clients/` (password `changeit`) and
 - **macOS**:
   `security import scripts/pki/test-certs/clients/pkiadmin.p12 -k ~/Library/Keychains/login.keychain-db -P changeit -A`,
   then in Keychain Access set the private key's Access Control to allow all applications.
-- **Chrome (Windows/Linux)**: Settings → Privacy and security → Security → Manage certificates
-  → Import.
-- **Firefox**: Settings → Privacy & Security → Certificates → View Certificates → Your
-  Certificates → Import.
+- **Chrome (Windows/Linux)**: in the browser's own preferences, open Privacy and security →
+  Security → Manage certificates → Import.
+- **Firefox**: in the browser's own preferences, open Privacy & Security → Certificates → View
+  Certificates → Your Certificates → Import.
 
 | Certificate | Email | Role |
 |---|---|---|

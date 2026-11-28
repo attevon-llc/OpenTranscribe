@@ -64,6 +64,85 @@ def assert_detected_at_or_after(conn, tables: list[str], revision: str) -> str:
     return detected
 
 
+class _NamedObjectsCatalog:
+    """A ``Catalog`` that holds exactly the named objects, so a probe's keys can be read off.
+
+    Every question is answered from the sets handed in; anything not named is absent. No
+    database is involved: what is checked is WHICH object a probe asks for.
+    """
+
+    def __init__(
+        self,
+        *,
+        constraints: frozenset[str],
+        indexes: frozenset[str],
+        triggers: frozenset[str],
+        functions: frozenset[str],
+    ) -> None:
+        self._constraints = constraints
+        self._indexes = indexes
+        self._triggers = triggers
+        self._functions = functions
+
+    def has_column(self, table: str, column: str) -> bool:
+        return False
+
+    def has_varchar_column(self, table: str, column: str) -> bool:
+        return False
+
+    def has_non_native_uuid_column(self) -> bool:
+        return False
+
+    def has_index(self, name: str, *, table: str | None = None) -> bool:
+        return name in self._indexes
+
+    def has_constraint(
+        self,
+        name: str,
+        *,
+        definition_contains: str | None = None,
+        on_delete_set_null: bool = False,
+    ) -> bool:
+        return name in self._constraints
+
+    def has_set_null_foreign_key(self, table: str, referenced: str) -> bool:
+        return False
+
+    def has_trigger(self, name: str, *, definition_contains: str | None = None) -> bool:
+        return name in self._triggers
+
+    def has_function(self, name: str) -> bool:
+        return name in self._functions
+
+    def has_type(self, name: str) -> bool:
+        return False
+
+    def has_enum_label(self, type_name: str, label: str) -> bool:
+        return False
+
+    def has_setting(self, key: str) -> bool:
+        return False
+
+    def has_row(self, sql: str, params=None) -> bool:
+        return False
+
+
+def governance_facts_with(
+    *,
+    constraints: frozenset[str] = frozenset(),
+    indexes: frozenset[str] = frozenset(),
+    triggers: frozenset[str] = frozenset(),
+    functions: frozenset[str] = frozenset(),
+):
+    """The governance-era detection facts for a database holding only the named objects."""
+    from app.db.schema_detect import governance
+
+    catalog = _NamedObjectsCatalog(
+        constraints=constraints, indexes=indexes, triggers=triggers, functions=functions
+    )
+    return governance.probe(catalog, [])
+
+
 def load_revision_module(revision: str) -> ModuleType:
     """Import an alembic revision file by id, to read its ``UPGRADE_SQL`` and friends."""
     spec = importlib.util.spec_from_file_location(revision, _VERSIONS / f"{revision}.py")

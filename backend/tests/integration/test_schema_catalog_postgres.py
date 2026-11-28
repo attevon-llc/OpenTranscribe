@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db.schema_detect.catalog import PgCatalog
+from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.integration import test_v436_lite_settings_migration as _pg_harness
 
 pytestmark = pytest.mark.integration
@@ -64,6 +65,7 @@ def test_varchar_and_native_uuid_are_told_apart_from_their_lookalikes(conn):
     assert not cat.has_varchar_column("user", "note"), "text is not character varying"
     assert not cat.has_varchar_column("widget", "mood"), "a native enum is not character varying"
     assert cat.has_non_native_uuid_column(), "user.uuid is still varchar"
+    acquire_ddl_lock_exclusive(conn)
     conn.execute(text('ALTER TABLE "user" DROP COLUMN uuid'))
     conn.commit()
     assert not PgCatalog(conn).has_non_native_uuid_column()

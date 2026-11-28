@@ -40,6 +40,7 @@ from app.services import media_download_service as mds
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.utils.encryption import encrypt_api_key
 from tests.helpers import media_file_count
 from tests.helpers import set_youtube_policy
@@ -72,12 +73,12 @@ def seams(monkeypatch):
     set_youtube_policy(monkeypatch, user_rate_limit_enabled=False)
     redis = _FakeRedis()
     monkeypatch.setattr(handoff, "get_request_redis", lambda: redis)
-    extracted: list[tuple[str, dict]] = []
+    extracted: list[MediaRequest] = []
     tasks: list[dict] = []
     playlists: list[dict] = []
 
-    def _extract(self, url, **kwargs):
-        extracted.append((url, kwargs))
+    def _extract(self, request):
+        extracted.append(request)
         return {"id": f"prot-{uuid_pkg.uuid4().hex[:10]}", "title": "t", "extractor": "mediacms"}
 
     def _record(into: list[dict]):
@@ -115,12 +116,10 @@ def test_credentials_reach_the_lookup_as_one_value_and_the_worker_only_by_refere
     assert response.status_code == status.HTTP_200_OK, response.text
     assert SECRET not in response.text and LOGIN not in response.text
     assert seams.extracted == [
-        (
-            MEDIA_URL,
-            {
-                "credentials": MediaCredentials(username=LOGIN, password=SECRET),
-                "user_id": normal_user.id,
-            },
+        MediaRequest(
+            url=MEDIA_URL,
+            user_id=normal_user.id,
+            credentials=MediaCredentials(username=LOGIN, password=SECRET),
         )
     ]
     assert len(seams.tasks) == 1
@@ -147,7 +146,9 @@ def test_an_import_without_credentials_passes_no_reference(
     response = _post(client, user_token_headers, {"url": MEDIA_URL})
 
     assert response.status_code == status.HTTP_200_OK, response.text
-    assert seams.extracted == [(MEDIA_URL, {"credentials": None, "user_id": normal_user.id})]
+    assert seams.extracted == [
+        MediaRequest(url=MEDIA_URL, user_id=normal_user.id, credentials=None)
+    ]
     assert seams.tasks[0]["media_credentials_ref"] is None
     assert seams.redis.store == {}
 

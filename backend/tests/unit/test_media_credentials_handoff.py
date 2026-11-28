@@ -271,7 +271,9 @@ def test_retry_within_ttl_still_has_the_credentials_and_terminal_failure_deletes
     monkeypatch.setattr(Task, "retry", _spy)
     result = _run(mf, normal_user, ref)
     assert result["status"] == "error"
-    assert len(svc.calls) == 4 and all(c["media_password"] == SECRET for c in svc.calls)
+    assert len(svc.calls) == 4 and all(
+        c["credentials"] == MediaCredentials(password=SECRET) for c in svc.calls
+    )
     assert seen_after_first and all(seen_after_first), "kept while a retry is pending"
     assert fake_redis.store == {}, "removed once the failure is terminal"
 

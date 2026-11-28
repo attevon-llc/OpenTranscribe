@@ -615,8 +615,8 @@ or downgrading the migration that added it (`v455`).
 **Why it matters**: older code ignores the new ledger columns and treats a waiting self-service
 request as an ordinary deferred erasure, so it would erase the account **early**.
 
-1. Turn the feature off: switch off **Self-service account erasure** in **Settings > Privacy &
-   Redaction** (super administrator), or `PUT /api/admin/self-erasure` with `{"enabled": false}`.
+1. Turn the feature off: switch off **Self-service account erasure** in
+   **Settings > Privacy & Redaction** (super administrator), or `PUT /api/admin/self-erasure` with `{"enabled": false}`.
    New requests are refused (404).
 2. List the open requests (ledger entries with `status = deferred` and `deferred_reason =
    grace_period`) and either let them run or ask the people to cancel from **Settings > Profile & Security**.

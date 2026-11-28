@@ -8,6 +8,7 @@ those itself; any OTHER missing chain file must still fail.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -56,10 +57,13 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return root
 
 
-def _run(root: Path, only: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    root: Path, only: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", "scripts/validate-deployments.sh", "--only", only],
         cwd=root,
+        env=env,
         capture_output=True,
         text=True,
         timeout=300,
@@ -74,6 +78,13 @@ def test_generated_overlays_do_not_fail_a_fresh_checkout(tree: Path, name: str) 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "FAIL" not in result.stdout
     assert "PASS" in result.stdout and name in result.stdout
+
+
+def test_an_inherited_nginx_server_name_does_not_fail_a_fresh_checkout(tree: Path) -> None:
+    """A gate shell that sourced a real env file exports NGINX_SERVER_NAME into the validator."""
+    result = _run(tree, "prod-nginx-pki", env={**os.environ, "NGINX_SERVER_NAME": "host.example"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "SSL certificates not found" not in result.stdout + result.stderr
 
 
 def test_a_genuinely_missing_chain_file_still_fails(tree: Path) -> None:

@@ -240,8 +240,6 @@ Temperature controls randomness in outputs. Lower values produce more determinis
 |------|------------------------|-----------|
 | Summarization | 0.1 | Maximum consistency and factual accuracy |
 | Speaker Identification | 0.2 | Consistent analytical reasoning |
-| Data Extraction | 0.1 | Deterministic, structured outputs |
-| Creative Writing | 0.7-1.0 | Allow variety and expressiveness |
 
 OpenTranscribe sets 0.1 for summarization and topic extraction and 0.2 for speaker identification in the calls themselves. The **Temperature** field under **Settings → LLM Provider Configuration** is only the fallback for calls that do not set their own, so changing it does not change those three.
 
@@ -258,22 +256,19 @@ Max tokens controls the maximum length of the model's response. For most transcr
 ### vLLM (Self-Hosted)
 
 - Best for privacy-sensitive deployments where data cannot leave your network
-- Supports response prefilling (forcing JSON output format)
+- OpenTranscribe enforces JSON output on providers that support it
 - Configure the endpoint as `http://<host>:<port>/v1`
 - See the [Security Hardening guide](./security-hardening.md#network-security) if containers cannot reach your vLLM server
 
 ### OpenAI
 
-- GPT-4o recommended for best quality-to-cost ratio
-- Supports function/tool calling for guaranteed JSON schema compliance
+- Supports function/tool calling for JSON schema compliance
 - API key required; set in **Settings → LLM Provider Configuration**
 
 ### Anthropic (Claude)
 
-- A current Claude Sonnet or Opus model is recommended
-- Excellent at following XML-structured prompts
-- Strong performance on long transcripts (200K+ token context)
-- Supports response prefilling for reliable JSON output
+- Follows XML-structured prompts well
+- OpenTranscribe enforces JSON output; you do not need to ask for a prefill in your prompt
 
 ### Ollama (Local)
 
@@ -333,7 +328,8 @@ Use legal terminology appropriately. Flag any testimony that
 contradicts previously established facts.
 ```
 
-### Medical Dictation
+<details>
+<summary>Medical dictation</summary>
 
 ```
 You are a medical transcription analyst with clinical terminology
@@ -350,6 +346,8 @@ IMPORTANT: Flag any medication interactions or contraindications
 mentioned. Use ICD-10 codes where diagnosis is clearly stated.
 Do not infer diagnoses not explicitly stated by the provider.
 ```
+
+</details>
 
 ### Podcast Episode
 
@@ -368,10 +366,10 @@ podcast directories. Keep action items focused on content the
 production team needs to follow up on (fact-checking, links, etc.).
 ```
 
-### Q&A Panel Extraction (community contribution)
+<details>
+<summary>Q&amp;A panel extraction</summary>
 
-Contributed in [issue #136](https://github.com/attevon-llc/OpenTranscribe/issues/136). This one
-targets a recurring panel that answers audience-submitted questions, and produces a clickable
+This one targets a recurring panel that answers audience-submitted questions, and produces a clickable
 index of question → answer → where in the timeline it was answered.
 
 It is a good worked example of three techniques from earlier in this page at once: XML tags for
@@ -444,6 +442,8 @@ Python's `str.format`, so a single `{` starts a placeholder — `{transcript}` a
 `{speaker_data}` are real substitutions, and every *literal* brace must be doubled or
 summarization fails with a `KeyError` on whatever word follows it.
 
+</details>
+
 ## Troubleshooting
 
 ### Summaries Are Too Verbose
@@ -462,9 +462,9 @@ summarization fails with a `KeyError` on whatever word follows it.
 
 ### JSON Parsing Errors
 
-OpenTranscribe uses response prefilling to force JSON output. If you still see parsing errors:
+OpenTranscribe asks the provider for JSON output. If you still see parsing errors:
 
-- Check backend logs: `docker logs opentranscribe-backend | grep "Failed to parse"`
+- Check backend logs: `./opentranscribe.sh logs backend | grep "Failed to parse"`
 - Verify the prompt does not contain instructions that conflict with JSON output
 - Ensure few-shot examples use valid JSON
 
@@ -488,5 +488,5 @@ If summaries never appear after triggering them:
 
 1. Verify LLM provider is configured in **Settings → LLM Provider Configuration**
 2. Test the connection using the **Test Connection** button
-3. Check celery worker logs: `./opentr.sh logs celery-nlp-worker`
+3. Check celery worker logs: `./opentranscribe.sh logs celery-nlp-worker`
 4. If using a self-hosted model (vLLM/Ollama), verify network connectivity from Docker containers -- see the [LLM Integration](../features/llm-integration.md) docs for firewall configuration

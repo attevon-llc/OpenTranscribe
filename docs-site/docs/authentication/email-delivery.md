@@ -56,40 +56,19 @@ button on the saved email configuration, then send yourself an invitation.
 
 ## Why a relay or your own mail provider is needed
 
-It is tempting to point the application at the internet and let it deliver mail directly. That
-rarely works well for authentication mail:
+Send through a **mail relay or your organisation's own mail platform** (Google Workspace,
+Microsoft 365, an SMTP relay service), from an address on a domain you control:
 
-- **Outbound port 25 is commonly blocked.** Many cloud platforms and residential or office
-  networks block or throttle outbound SMTP on port 25 to stop spam. Check your host's current
-  policy; do not assume it is open.
-- **Receiving servers judge the sender.** A message from an unknown address that is not covered
-  by the sending domain's DNS records, or that comes from an address with no sending history, is
-  often rejected or filed as spam. A password-reset mail that lands in spam is, to the user,
-  the same as one that was never sent.
-- **Reputation is earned by the sender.** A mail provider or relay your organisation already
-  uses has an established reputation and handles retries and bounces.
-
-So send through a **mail relay or the organisation's own mail platform** (Google Workspace,
-Microsoft 365, or an SMTP relay service), using an address on a domain you control.
-
-### Publish SPF, DKIM and DMARC for the sending domain
-
-These DNS records tell receiving servers that your sender is allowed to use your domain:
-
-- **SPF** lists the servers permitted to send for the domain.
-- **DKIM** signs messages so the receiver can check they were not altered and came from the
-  domain.
-- **DMARC** tells receivers what to do when SPF or DKIM checks fail, and where to report.
-
-The **From address** of the email configuration must be on the domain you published these for.
-Your mail provider's documentation gives the exact records; follow their current instructions
-rather than copying values from an old guide.
+- Outbound port 25 is commonly blocked; do not assume it is open.
+- Receiving servers judge the sender, and a reset mail filed as spam is the same as one never sent.
+- A provider you already use has an established reputation and handles retries and bounces.
+- Publish **SPF**, **DKIM** and **DMARC** records for the sending domain, and use that domain in the configuration's **From address**. Your provider's documentation gives the exact records.
 
 ## Set it up
 
 Authentication mail needs two things: an email configuration, and the choice to use it.
 
-1. **Create the configuration** at **Settings → Watch Sources → Email configurations**. The
+1. **Create the configuration** at **Settings → Watch Sources** (**Add Email Config**). The
    provider rows live here for historical reasons; they are also used by watch-source
    notifications.
 2. **Designate it** at **Settings → Authentication → Auth Email** (super admin). Nothing is

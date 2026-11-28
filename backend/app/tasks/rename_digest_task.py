@@ -14,7 +14,6 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
-from app.services.search.availability_field import AVAILABILITY_FIELD
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +80,9 @@ def regenerate_rename_digests(
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
     from app.services.search.embedding_provenance import active_embedding_model
+    from app.services.search.file_index_metadata import FileIndexMetadata
     from app.services.search.indexing_service import TranscriptIndexingService
     from app.services.search.pipelines import is_neural_pipeline_available
-    from app.tasks.search_indexing_task import extract_file_index_metadata
     from app.utils.websocket_notify import send_ws_event_for_file
 
     uuids = sorted({str(u) for u in (file_uuids or []) if u})
@@ -107,28 +106,14 @@ def regenerate_rename_digests(
                     continue
                 file_id = int(media_file.id)
                 user_id = int(media_file.user_id)
-                meta = extract_file_index_metadata(db, media_file, file_id)
+                meta = FileIndexMetadata.from_media_file(db, media_file)
 
-            base_metadata: dict[str, Any] = {
-                "user_id": user_id,
-                "title": meta["title"],
-                "tags": meta["tag_names"],
-                "upload_time": meta["upload_time"],
-                "language": meta["language"],
-                "content_type": meta["content_type"],
-                "duration": meta["duration"],
-                "file_size": meta["file_size"],
-                "collection_ids": meta["collection_ids"],
-                "accessible_user_ids": meta["accessible_user_ids"] or [user_id],
-                AVAILABILITY_FIELD: meta["availability"],
-                "indexed_at": now,
-                "embedding_model": provenance,
-                **(
-                    {}
-                    if meta.get("organization_id") is None
-                    else {"organization_id": meta["organization_id"]}
-                ),
-            }
+            base_metadata = meta.plane_metadata(
+                user_id=user_id,
+                indexed_at=now,
+                embedding_model=provenance,
+                fallback_readers=True,
+            )
 
             indexing_service._index_digest_plane(
                 file_id=file_id,

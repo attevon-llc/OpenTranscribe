@@ -185,10 +185,10 @@ class TestAuthenticateLdapUser:
         assert any("alice" in m for m in warnings)
 
 
-def test_build_user_data_holds_exactly_the_token_fields():
+def test_token_user_data_holds_exactly_the_token_fields():
     row = _row(role="super_admin", is_superuser=True, is_active=False)
 
-    assert authenticators._build_user_data(cast(User, row)) == {
+    assert authenticators._TokenUserData.of(cast(User, row)) == {
         "uuid": USER_UUID,
         "email": "alice@test.example",
         "full_name": "Alice",

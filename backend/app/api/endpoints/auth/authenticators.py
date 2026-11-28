@@ -5,10 +5,13 @@ shared user-record shaping helpers.
 """
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
 from fastapi import status
+from pydantic import BaseModel
+from pydantic import ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
@@ -121,19 +124,32 @@ def _authenticate_ldap_user(db: Session, username: str, password: str) -> tuple[
     if not user.is_active:
         logger.warning("Directory login for %s refused: the account is inactive", username)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user account")
-    return str(user.uuid), _build_user_data(user)
+    return str(user.uuid), _TokenUserData.of(user)
 
 
-def _build_user_data(user: User) -> dict:
-    """The user fields a login hands to token creation."""
-    return {
-        "uuid": str(user.uuid),
-        "email": user.email,
-        "full_name": user.full_name,
-        "role": user.role,
-        "is_active": user.is_active,
-        "is_superuser": user.is_superuser,
-    }
+class _TokenUserData(BaseModel):
+    """The user fields a login hands to token creation; field names are the dict keys."""
+
+    model_config = ConfigDict(frozen=True)
+
+    uuid: str
+    email: str
+    full_name: str | None
+    role: str
+    is_active: bool
+    is_superuser: bool
+
+    @classmethod
+    def of(cls, user: User) -> dict[str, Any]:
+        """The fields of ``user`` as the plain dict the login flow passes around."""
+        return cls(
+            uuid=str(user.uuid),
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            is_active=user.is_active,
+            is_superuser=user.is_superuser,
+        ).model_dump()
 
 
 def _ensure_user_uuid(db: Session, user_data: dict) -> str:
@@ -232,7 +248,7 @@ def _authenticate_local_user(db: Session, username: str, password: str) -> tuple
 
     assert_email_verified_for_local_login(db, str(user.uuid))
 
-    return str(user.uuid), _build_user_data(user)
+    return str(user.uuid), _TokenUserData.of(user)
 
 
 def _local_auth_permitted(db: Session, user: User | None) -> bool:

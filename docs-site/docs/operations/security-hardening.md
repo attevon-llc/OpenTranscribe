@@ -1,5 +1,4 @@
 ---
-sidebar_position: 7
 title: Security Hardening
 description: Security best practices and compliance checklist
 ---
@@ -355,7 +354,7 @@ All authentication events are logged for security monitoring:
 - Administrative actions (user management, settings changes)
 
 Events are written to PostgreSQL first and indexed into OpenSearch in the background
-([how](./monitoring.md#governance-audit-outbox)), so a slow or unavailable OpenSearch neither
+([how](./audit-integrity.md#governance-audit-outbox)), so a slow or unavailable OpenSearch neither
 slows requests nor loses events.
 
 Events are viewable and exportable (CSV or JSON) in **Settings > Audit Logs**; an organization admin can export their own organization's events. Log format supports integration with SIEM systems (Splunk, ELK, etc.).

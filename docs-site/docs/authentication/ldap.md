@@ -79,12 +79,10 @@ is the same one local accounts use, which is why turning off `local_enabled` doe
 ```bash
 # Directory username
 curl -X POST https://yourdomain.com/api/auth/token \
-  -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=john.doe&password=<directory-password>"
 
 # Email address
 curl -X POST https://yourdomain.com/api/auth/token \
-  -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=john.doe@example.com&password=<directory-password>"
 ```
 

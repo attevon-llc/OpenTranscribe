@@ -5,7 +5,7 @@ title: Quick Start
 
 # Quick Start Guide
 
-Get OpenTranscribe up and running in less than 5 minutes with our one-line installer.
+Install OpenTranscribe with the one-line installer. Allow a few minutes plus the model downloads, which are several GB.
 
 ## One-Line Installation
 
@@ -15,12 +15,7 @@ Run this single command on any platform (Linux, macOS, Windows WSL2):
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
 ```
 
-The installer will:
-✅ Detect your hardware automatically (NVIDIA GPU, Apple Silicon, CPU)
-✅ Configure optimal settings for your platform
-✅ Download Docker images from Docker Hub
-✅ Generate secure configuration
-✅ Set up management scripts
+The installer will detect your hardware (NVIDIA GPU, Apple Silicon, CPU), write a secure configuration, download the Docker images and set up the `opentranscribe.sh` management script. It verifies the signed release checksums of what it downloads; `--allow-unsigned` accepts a release that publishes none, for that run only.
 
 By default it installs the **full** image (local transcription and speaker detection, on the GPU when one is found). Without an NVIDIA GPU, choose `--lite` (cloud provider for transcription and speaker detection: needs a provider account, audio leaves the machine, small and fast) or `--cpu` (`curl ... | bash -s -- --cpu`: the full image runs everything locally on the CPU, fully private with no provider account, but much slower; a CPU-optimised pipeline is planned, see the [Roadmap](/roadmap)). On an arm64 host such as Apple Silicon it defaults to the lite image, the only one published for arm64. Add `--version vX.Y.Z` to install a specific release instead of the latest one. See [Deployment Variants](../installation/deployment-variants.md) to choose.
 
@@ -30,10 +25,10 @@ Before running the installer, ensure you have:
 
 1. **Docker & Docker Compose** installed and running
 2. **Internet connection** for downloading images and models
-3. **8GB+ RAM** (16GB+ recommended)
+3. Enough RAM and disk for your variant; see [Hardware Requirements](../installation/hardware-requirements.md)
 
-:::info[HuggingFace Token Required]
-For speaker detection on this server (the full image's default), you'll need a **free HuggingFace token**. The installer will prompt you for it. Speakers detected by a cloud provider do not need it, but the voiceprint model is exported from the same gated repository, so set it on a lite install too if you run the diar-native sidecar. See [HuggingFace Setup](../installation/huggingface-setup.md) for details.
+:::info[HuggingFace token]
+Speaker detection on this server needs a **free HuggingFace token** and one accepted model agreement; the installer asks for it. Cloud-detected speakers do not need it. Without it transcription still works. See [HuggingFace Setup](../installation/huggingface-setup.md).
 :::
 
 ## Installation Steps
@@ -48,9 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 
 The installer will ask for:
 
-1. **HuggingFace Token** (optional but recommended)
-   - Used for the speaker-detection and voiceprint models that run on this server
-   - Get a free token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
+1. **HuggingFace Token** ("Do you have a HuggingFace token to enter now?"; answer `n` to add it later). Required for speaker detection on this server, optional otherwise. See [HuggingFace Setup](../installation/huggingface-setup.md).
 
 2. **Whisper Model Size** (default: `large-v3-turbo` — auto-detected based on hardware)
    - `large-v3-turbo` - much faster than `large-v3`, excellent accuracy (default, NVIDIA GPU recommended)
@@ -98,175 +91,31 @@ Other people can create their own accounts from the registration page (email, pa
 "Create Account") unless self-registration is turned off (`ALLOW_OPEN_REGISTRATION=false`, or
 Settings → Authentication). Administrators can also require approval of new accounts.
 
-### Guided First-Run Setup Wizard
-
-The bootstrap `super_admin` sees a one-time guided setup wizard on first login instead of the
-empty gallery. Rather
-than leaving you to discover dozens of auth-related environment variables and several admin
-tabs on your own, it surfaces the three things a first-time operator actually needs:
-
-- **Change your password** from whatever was used during account creation
-- **Deployment type**, which points you at SSO (OIDC) or LDAP setup if you're connecting an identity provider
-- **Security defaults** — MFA-required, login banner, and approval-on-signup
-
-The wizard presents OpenTranscribe's real settings screens rather than a separate duplicate
-flow, so anything you configure here is the same configuration you'd reach from **Settings →
-Authentication** later. It's shown once; skipping or finishing it won't bring it back automatically, but you can run it again from Settings → Authentication.
+The bootstrap `super_admin` also sees a one-time guided setup wizard (change password, deployment type, security defaults); it can be run again from **Settings → Authentication**.
 
 ### 2. Upload a Media File
 
-1. Click the **"Add Media"** button in the gallery
-2. Drag and drop a file or click to browse
-3. Supported formats: MP3, WAV, MP4, MOV, etc.
-4. Files up to 15 GB are supported by default (`MAX_UPLOAD_BYTES`)
-
-### 3. Monitor Processing
-
-Watch the progress in real-time:
-
-- **Upload progress** shows in the floating upload manager
-- **Processing stages** show the current step (see [Your First Transcription](./first-transcription.md#step-3-monitor-processing))
-- **Notifications** appear when transcription completes
-
-### 4. View Your Transcript
-
-Once processing completes:
-
-1. Click on the file in your library
-2. View the interactive transcript with speaker labels
-3. Click on any word to jump to that moment in the audio
-4. Use the waveform visualization for precise navigation
+Click **Add Media** in the gallery, drop a file (up to 15 GB by default, `MAX_UPLOAD_BYTES`) and finish the wizard. Progress shows in the floating upload manager and a notification appears when the transcript is ready; click the file to open it. The full walkthrough is in [Your First Transcription](./first-transcription.md).
 
 ## What's Next?
 
-Now that you have OpenTranscribe running, explore these features:
-
-### Configure AI Features
-
-Set up LLM integration for AI-powered summarization:
-
-- Go to **Settings** → **AI & Chat** → **LLM Provider Configuration**
-- Choose a provider (OpenAI, Claude, vLLM, Ollama)
-- Enter your API key
-- Test the connection
-
-See [LLM Integration](../features/llm-integration.md) for details.
-
-### Enterprise Authentication (Optional)
-
-For enterprise deployments, OpenTranscribe supports:
-
-- **LDAP/Active Directory** - Integrate with existing AD
-- **Keycloak/OIDC** - Single Sign-On
-- **PKI/X.509** - Certificate-based authentication
-- **MFA** - TOTP-based multi-factor authentication
-
-See [Authentication Overview](../authentication/overview.md) for setup guides.
-
-### Manage Speakers
-
-OpenTranscribe automatically detects speakers, but you can improve accuracy:
-
-- Edit speaker names in any transcript
-- Create global speaker profiles
-- Let AI suggest speaker identities across videos
-
-See [Speaker Management](../user-guide/speaker-management.md) for more.
-
-### Organize with Collections
-
-Group related media files:
-
-- Create collections for projects, topics, or events
-- Add files to multiple collections
-- Filter your library by collection
-
-See [Collections](../user-guide/collections.md) for details.
-
-### Advanced Search
-
-Find content across all your transcriptions:
-
-- **Keyword search** - Find exact words or phrases
-- **Semantic search** - Find similar concepts
-- **Filters** - By speaker, date, duration, tags
-- **Speaker analytics** - See who speaks most across your library
-
-See [Search & Filters](../user-guide/search-and-filters.md) for tips.
+- [LLM Integration](../features/llm-integration.md): add a provider under **Settings → AI & Chat → LLM Provider Configuration** for summaries and chat
+- [Authentication Overview](../authentication/overview.md): LDAP, OIDC, SAML, PKI and MFA
+- [Speaker Management](../user-guide/speaker-management.md)
+- [Collections](../user-guide/collections.md)
+- [Search & Filters](../user-guide/search-and-filters.md)
 
 ## Common Commands
 
-### Management Commands
-
 ```bash
-# Start OpenTranscribe
-./opentranscribe.sh start
-
-# Stop all services
-./opentranscribe.sh stop
-
-# View logs
-./opentranscribe.sh logs
-
-# Check status
-./opentranscribe.sh status
-
-# Restart services
-./opentranscribe.sh restart
-
-# Access database
-./opentranscribe.sh shell postgres
+./opentranscribe.sh start     # start
+./opentranscribe.sh stop      # stop
+./opentranscribe.sh logs      # view logs
+./opentranscribe.sh status    # service status
+./opentranscribe.sh update    # update containers
 ```
 
-### Updating OpenTranscribe
-
-```bash
-# Check current version and available updates
-./opentranscribe.sh version
-
-# Update containers only (quick)
-./opentranscribe.sh update
-
-# Full update including config files (recommended)
-./opentranscribe.sh update-full
-```
-
-## Troubleshooting
-
-### Services Won't Start
-
-```bash
-# Check Docker is running
-docker ps
-
-# Check logs for errors
-./opentranscribe.sh logs backend
-```
-
-### GPU Not Detected
-
-```bash
-# Check GPU availability
-nvidia-smi
-
-# Test GPU in Docker
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
-```
-
-### Permission Errors
-
-```bash
-# Fix model cache permissions
-./scripts/fix-model-permissions.sh
-```
-
-### Slow Transcription
-
-- Ensure GPU acceleration is enabled: `./opentranscribe.sh compose-files` should list `docker-compose.gpu.yml`, and `FORCE_CPU_MODE` in `.env` should not be `true`
-- Reduce model size if running out of memory
-- Check GPU memory usage with `nvidia-smi`
-
-See [Troubleshooting Guide](../installation/troubleshooting.md) for more solutions.
+All commands, including updates, backups and `update-full`, are in the [Docker Compose Installation](../installation/docker-compose.md) guide. If something fails, see [Troubleshooting](../installation/troubleshooting.md).
 
 ## Getting Help
 
@@ -275,7 +124,6 @@ If you encounter issues:
 1. Check the [FAQ](../faq.md)
 2. Search [GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues)
 3. Ask in [GitHub Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions)
-4. Read the [Installation Guide](../installation/docker-compose.md) for detailed setup
 
 ## Next Steps
 

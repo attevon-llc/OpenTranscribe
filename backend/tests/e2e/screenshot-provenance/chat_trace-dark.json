@@ -1,16 +1,16 @@
 {
   "baseline": "__screenshots__/chat_trace-dark.png",
-  "captured_at": "2026-11-14T20:43:21Z",
-  "git_sha": "0b45e71dabf5973e7fa0a967412abadc90fe067d",
-  "git_branch": "v070/neutralcap",
+  "captured_at": "2026-11-28T02:36:30Z",
+  "git_sha": "713c3f308f4fd642d739ce78d71d0924e87314e9",
+  "git_branch": "release/v0.7.0",
   "git_dirty": false,
   "git_dirty_paths": 0,
-  "reason": "v0.7.0 neutral licensed corpus (#43), translated speaker labels",
+  "reason": "v0.7.0 milestone visual pass: 51 frontend commits since the last capture",
   "captured_by": "scripts/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,
-    "gpu_device": 1,
+    "gpu_device": null,
     "seeded": true,
     "mode": "dev (local source bind-mounted)"
   },

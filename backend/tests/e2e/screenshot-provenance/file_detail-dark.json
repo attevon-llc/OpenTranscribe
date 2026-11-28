@@ -1,22 +1,22 @@
 {
   "baseline": "__screenshots__/file_detail-dark.png",
-  "captured_at": "2026-11-14T20:43:21Z",
-  "git_sha": "0b45e71dabf5973e7fa0a967412abadc90fe067d",
-  "git_branch": "v070/neutralcap",
+  "captured_at": "2026-11-28T02:36:30Z",
+  "git_sha": "713c3f308f4fd642d739ce78d71d0924e87314e9",
+  "git_branch": "release/v0.7.0",
   "git_dirty": false,
   "git_dirty_paths": 0,
-  "reason": "v0.7.0 neutral licensed corpus (#43), translated speaker labels",
+  "reason": "v0.7.0 milestone visual pass: 51 frontend commits since the last capture",
   "captured_by": "scripts/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,
-    "gpu_device": 1,
+    "gpu_device": null,
     "seeded": true,
     "mode": "dev (local source bind-mounted)"
   },
   "corpus": {"seed_source": "neutral-visual", "corpus_id": "neutral-visual", "corpus_version": 1, "bundle_version": "2026.11.1", "files": [{"filename": "fema-flood-insurance-advocate.mp4", "size": 4800324}, {"filename": "fema-emergency-kit.mp4", "size": 8391745}, {"filename": "voa-en-7897488.mp3", "size": 2336644}, {"filename": "usgs-lecture-geology-up-close-2017.mp4", "size": 15908459}, {"filename": "nasa-escapade-mars-space-weather.mp4", "size": 16950618}], "library_total": 5},
   "change_from_previous": {
-    "status": "changed (within tolerance)",
-    "differing_pixels": "0.2502%"
+    "status": "CHANGED",
+    "differing_pixels": "0.5944%"
   }
 }

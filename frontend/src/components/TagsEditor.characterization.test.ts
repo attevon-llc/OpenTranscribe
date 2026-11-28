@@ -18,6 +18,7 @@ vi.mock('$stores/toast', () => ({ toastStore: notify }));
 
 const tagsApi = vi.hoisted(() => ({
   listTags: vi.fn(),
+  findSimilarTag: vi.fn(),
   addTagToFile: vi.fn(),
   removeTagFromFile: vi.fn(),
 }));
@@ -45,6 +46,7 @@ beforeEach(() => {
     tag(`made-${name}`, name)
   );
   tagsApi.removeTagFromFile.mockResolvedValue(undefined);
+  tagsApi.findSimilarTag.mockResolvedValue(null);
 });
 
 afterEach(() => {

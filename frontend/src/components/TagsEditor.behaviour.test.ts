@@ -33,6 +33,7 @@ beforeEach(() => {
     tag(`made-${name}`, name)
   );
   tagsApi.removeTagFromFile.mockResolvedValue(undefined);
+  tagsApi.findSimilarTag.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -49,6 +50,11 @@ async function editor(
   await waitFor(() => expect(tagsApi.listTags).toHaveBeenCalledTimes(1));
   await Promise.resolve();
   return view;
+}
+
+/** The server answers that the library's `quarterly-review` is what the typed name is close to. */
+function serverSuggestsQuarterlyReview() {
+  tagsApi.findSimilarTag.mockResolvedValue(tag('lib-1', 'quarterly-review'));
 }
 
 const field = () => document.querySelector('.tag-input') as HTMLInputElement;
@@ -84,6 +90,7 @@ describe('chip remove buttons', () => {
   });
 
   it('removing a tag also withdraws a pending near-match question', async () => {
+    serverSuggestsQuarterlyReview();
     await editor({ tags: [tag('t1', 'Budget')] });
     await typeAndEnter('quarterly-reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
@@ -98,6 +105,7 @@ describe('chip remove buttons', () => {
 
 describe('near match', () => {
   it('asks only when the name is not a normalized-exact hit and is close to one', async () => {
+    serverSuggestsQuarterlyReview();
     await editor();
     await typeAndEnter('Quarterly Reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
@@ -111,10 +119,48 @@ describe('near match', () => {
     await editor();
     await typeAndEnter('hiring');
     await waitFor(() => expect(tagsApi.addTagToFile).toHaveBeenCalledWith(FILE, 'hiring'));
+    expect(tagsApi.findSimilarTag).toHaveBeenCalledWith('hiring');
     expect(nearMatch()).toBeNull();
   });
 
+  it('asks the server with the cleaned name, not the raw input', async () => {
+    await editor();
+    await typeAndEnter('   hiring   ');
+    await waitFor(() => expect(tagsApi.findSimilarTag).toHaveBeenCalledWith('hiring'));
+  });
+
+  it('does not ask the server when the library already holds the name', async () => {
+    await editor();
+    await typeAndEnter('Quarterly_Review');
+    await waitFor(() =>
+      expect(tagsApi.addTagToFile).toHaveBeenCalledWith(FILE, 'Quarterly_Review')
+    );
+    expect(tagsApi.findSimilarTag).not.toHaveBeenCalled();
+  });
+
+  it('applies straight away when the server answers a tag that folds to the typed name', async () => {
+    serverSuggestsQuarterlyReview();
+    tagsApi.listTags.mockResolvedValue([]);
+    await editor();
+    await typeAndEnter('QUARTERLY review');
+    await waitFor(() =>
+      expect(tagsApi.addTagToFile).toHaveBeenCalledWith(FILE, 'QUARTERLY review')
+    );
+    expect(nearMatch()).toBeNull();
+  });
+
+  it('creates nothing and reports the failure when the similar-tag question fails', async () => {
+    tagsApi.findSimilarTag.mockRejectedValue({ response: { status: 500, data: {} } });
+    await editor();
+    await typeAndEnter('hiring');
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('tags.failedToCreate'));
+    expect(tagsApi.addTagToFile).not.toHaveBeenCalled();
+    expect(field().value).toBe('hiring');
+    expect(field()).toBeEnabled();
+  });
+
   it('keeps the question open when the chosen apply fails', async () => {
+    serverSuggestsQuarterlyReview();
     await editor();
     await typeAndEnter('quarterly-reviews');
     await waitFor(() => expect(nearMatch()).not.toBeNull());
@@ -126,6 +172,7 @@ describe('near match', () => {
   });
 
   it('disables both answers while the chosen apply runs', async () => {
+    serverSuggestsQuarterlyReview();
     let finish!: (value: unknown) => void;
     await editor();
     await typeAndEnter('quarterly-reviews');
@@ -142,6 +189,7 @@ describe('near match', () => {
 
 describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
   it('waits for the near-match answer, then reports the suggestion after accept', async () => {
+    serverSuggestsQuarterlyReview();
     const aiSuggestionAccepted = vi.fn();
     const suggestion = { name: 'quarterly reviews', confidence: 0.7 };
     await editor({ aiSuggestions: [suggestion] }, { onaisuggestionaccepted: aiSuggestionAccepted });
@@ -157,6 +205,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
   });
 
   it('reports the suggestion after decline too', async () => {
+    serverSuggestsQuarterlyReview();
     const aiSuggestionAccepted = vi.fn();
     const suggestion = { name: 'quarterly reviews', confidence: 0.7 };
     await editor({ aiSuggestions: [suggestion] }, { onaisuggestionaccepted: aiSuggestionAccepted });
@@ -168,6 +217,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
   });
 
   it('stays silent when the near-match apply fails', async () => {
+    serverSuggestsQuarterlyReview();
     const aiSuggestionAccepted = vi.fn();
     await editor(
       { aiSuggestions: [{ name: 'quarterly reviews', confidence: 0.7 }] },

@@ -45,6 +45,10 @@ export const listTags = (filters: TagListFilters = {}): Promise<TagWithCount[]> 
     })
     .then(bodyOf);
 
+/** The existing tag a typed name most likely means (same folded name or a near miss), or null. */
+export const findSimilarTag = (name: string): Promise<Tag | null> =>
+  axiosInstance.get<Tag | null>('/tags/similar', { params: { name } }).then(bodyOf);
+
 export const createTag = (name: string): Promise<Tag> =>
   axiosInstance.post<Tag>('/tags', { name }).then(bodyOf);
 

@@ -41,6 +41,7 @@ beforeEach(() => {
   library();
   api.addTagToFile.mockImplementation(async (_f: string, name: string) => row('new', name));
   api.removeTagFromFile.mockResolvedValue(undefined);
+  api.findSimilarTag.mockResolvedValue(null);
 });
 
 async function mounted(
@@ -186,6 +187,7 @@ describe('typed names', () => {
     await submit('q3-earnings');
     await waitFor(() => expect(api.addTagToFile).toHaveBeenCalledWith('file-1', 'q3-earnings'));
     expect(document.querySelector('.near-match')).toBeNull();
+    expect(api.findSimilarTag).not.toHaveBeenCalled();
   });
 
   it('announces a different resolved name in a live region and a toast', async () => {
@@ -258,7 +260,10 @@ describe('typed names', () => {
 });
 
 describe('near match prompt', () => {
-  beforeEach(() => library(row('q3', 'q3-earnings', 9)));
+  beforeEach(() => {
+    library(row('q3', 'q3-earnings', 9));
+    api.findSimilarTag.mockResolvedValue(row('q3', 'q3-earnings', 9));
+  });
 
   async function prompt() {
     await mounted();
@@ -515,6 +520,7 @@ describe('AI suggestions', () => {
 
   it('asks about a near match instead of substituting it', async () => {
     library(row('q3', 'q3-earnings', 9));
+    api.findSimilarTag.mockResolvedValue(row('q3', 'q3-earnings', 9));
     await mounted({ aiSuggestions: [{ name: 'q4-earnings', confidence: 0.8 }] });
     await accept('q4-earnings');
 

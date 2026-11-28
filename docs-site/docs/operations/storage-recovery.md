@@ -1,26 +1,26 @@
 ---
 sidebar_position: 4
 title: Storage Recovery
-description: Rebuild the database from surviving MinIO media when the database is lost but the object storage is intact
+description: Rebuild the database from surviving object-storage media when the database is lost but the object storage is intact
 ---
 
 # Storage Recovery
 
-OpenTranscribe keeps your **media** in object storage (MinIO) and all the
-**derived data** — transcripts, segments, speakers, search indices — in
-PostgreSQL and OpenSearch. If you ever lose the database but the media in MinIO
+OpenTranscribe keeps your **media** in object storage (the bundled Silo store, or your own S3; see
+[Object storage](./object-storage.md)) and all the **derived data** — transcripts, segments, speakers, search indices — in
+PostgreSQL and OpenSearch. If you ever lose the database but the media in the object store
 survives, you can **rebuild the catalog in place** without re-downloading or
 re-uploading a single file.
 
 :::info[When you'd use this]
-- A database volume was deleted, corrupted, or restored from a stale backup, but the MinIO bucket is intact.
+- A database volume was deleted, corrupted, or restored from a stale backup, but the media bucket is intact.
 - You're migrating to a fresh database and want to re-attach existing media.
 - Restoring a Postgres backup is always the **first** choice (it preserves transcripts, speakers, and edits). Storage recovery is for when no good database backup exists — it re-derives everything by reprocessing the media.
 :::
 
 ## How it works
 
-The re-ingestion tool scans the MinIO `media/<user_id>/` prefix and,
+The re-ingestion tool scans the `media/<user_id>/` prefix of the media bucket and,
 for every media object there that has **no** corresponding `MediaFile` row, creates one
 whose `storage_path` points at the **existing object key**. Nothing is copied
 or moved — the new row simply re-attaches to the bytes already in the bucket.
@@ -44,11 +44,11 @@ since the last run).
 
 ## Running it
 
-Run inside the backend container so it reaches the configured MinIO and
+Run inside the backend container so it reaches the configured object store and
 PostgreSQL:
 
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend      # a git checkout: ./opentr.sh shell backend
 # then, in the container:
 python -m app.scripts.reingest_minio [--dry-run] [--limit N] \
     [--user-email admin@example.com] [--no-dispatch] [--throttle N]
@@ -89,7 +89,7 @@ video** (so there's no risk of rate-limiting or IP blocks):
 
 - `recovery.youtube_metadata_fetch` — fetches title/duration per surviving
   video ID via metadata-only requests (rate-limited, ~1 every 5 s, resumable
-  via a sidecar object in MinIO).
+  via a sidecar object in the object store).
 - `recovery.youtube_metadata_backfill` — re-attaches titles to recovered files
   by matching on duration (±2 s, unique-match-only in both directions, so an
   ambiguous match is left untitled rather than mistitled).
@@ -105,4 +105,4 @@ its object-key filename as a placeholder title — lossless, just unlabelled.
 Storage recovery is a safety net, not a substitute for backups. Pair it with:
 
 - **[Scheduled database backups](./backup-restore.md#automated-backups-in-app-recommended)** — the in-app, no-cron backup system (local folder or off-host S3 bucket).
-- **[Fresh / isolated deployments](./fresh-deployments.md)** — never experiment against live data; `./opentr.sh data-paths` shows exactly which host paths hold live data, and live-data marker files guard the bind mounts against accidental cleanup.
+- **[Fresh / isolated deployments](./fresh-deployments.md)** — never experiment against live data; a checkout's `./opentr.sh data-paths` shows exactly which host paths hold live data, and live-data marker files guard the bind mounts against accidental cleanup.

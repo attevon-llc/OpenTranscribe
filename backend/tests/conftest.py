@@ -511,6 +511,9 @@ pytest_plugins = [
     # `resident_pii_analyzer`: the startup warm-up a deployment runs, so a test driving live
     # detection through an endpoint is not refused a request-thread model build. Opt-in.
     "fixtures.resident_detectors",
+    # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
+    # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
+    "fixtures.api_actor",
     # pytest's own bundled plugin, enabling the `pytester` fixture — used by
     # unit/test_e2e_base_url_precedence.py to run a real, isolated pytest subprocess
     # against a copy of tests/e2e/pytest.ini (issue #965). It contributes no fixtures

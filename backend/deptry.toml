@@ -152,4 +152,9 @@ DEP002 = [
   "tzdata",  # via rb=[kombu
   "tzlocal",  # via rb=[celery
   "weasel",  # via rb=[spacy
+  # transitive pins added so the venv and the image resolve the same release (2026-11-27)
+  "packaging",  # via many; pinned to the release the dev pin and the mypy hook mirror
+  "ml-dtypes",  # via rb=[onnx, onnx-ir, onnxscript, onnxslim
+  "optuna",  # via rb=[pyannote-pipeline
+  "pyyaml",  # via rb=[huggingface_hub, transformers, omegaconf
 ]

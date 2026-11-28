@@ -44,7 +44,7 @@ MEASURES = ("rougeL_f", "rouge1_f", "token_f1", "answered")
 OPTIONAL_MEASURES = ("bertscore_f1",)
 
 #: The BERTScore model + settings, pinned at every call site (never the package's own
-#: moving default). ``lang="en"``: QMSum is English-only (rag-evaluation.md's
+#: moving default). ``lang="en"``: QMSum is English-only (docs/rag-results/rag-evaluation-record.md's
 #: multilingual coverage table documents this as a stated scope limit, not a silent one).
 BERTSCORE_MODEL = "microsoft/deberta-large-mnli"
 

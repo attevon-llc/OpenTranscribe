@@ -3,7 +3,7 @@
 Found while measuring the lite image for #660. The file listed `venv/`, `venv.bak/` and
 `.venv/` — but not `venv-eval/`, which is not a stray directory someone happened to make: it is
 one this repo's own documentation instructs you to create
-(``docs-site/docs/developer-guide/rag-evaluation.md``: *"python3.12 -m venv backend/venv-eval"*),
+(``docs/rag-results/rag-evaluation-record.md``: *"python3.12 -m venv backend/venv-eval"*),
 for the RAGAS judge tier that must stay out of the app's dependency tree.
 
 It is gitignored, so no git-facing check could see it, and `Dockerfile.lite`'s `COPY . .` put

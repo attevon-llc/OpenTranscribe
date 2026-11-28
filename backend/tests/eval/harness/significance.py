@@ -44,7 +44,7 @@ is checkable from the query count already in the row — Wilcoxon buys no advant
 either that would justify the rank transform's cost.
 
 **The ``lookup`` query class is always broken out as its own row**, never folded only
-into an ``all`` aggregate — see rag-evaluation.md's Stage 5 analysis, where a
+into an ``all`` aggregate — see docs/rag-results/rag-evaluation-record.md's Stage 5 analysis, where a
 corpus-level aggregate agreed far more often (62.5% signs) than the ``lookup`` class
 alone (40.0%), and ``lookup`` is the class the #461 gate protects. An aggregate that
 looks stable can still hide a lookup regression inside gains elsewhere.

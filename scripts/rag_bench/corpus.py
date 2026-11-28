@@ -92,7 +92,7 @@ def scan_injection_identity(
     with the same scored corpus and a different distractor composition are not
     comparable, and nothing about ``metrics.json`` would show that on its own; this is
     what ``--compare-only`` refuses on rather than warns about (see ``run_compare_only``
-    and ``rag-evaluation.md``'s "AMI distractor haystack" section).
+    and ``docs/rag-results/rag-evaluation-record.md``'s "AMI distractor haystack" section).
 
     Recorded in ``runinfo.json``, never ``metrics.json`` — like every other
     run-circumstance field, it is not part of the deterministic scoring claim.

@@ -940,7 +940,7 @@ Before the fix, the overview was composed from the *ranked* digest leg. Asked fo
 a 25-file scope it returned 50 sections drawn from **8 files**, the block was headed
 `recordings: 8`, and the model faithfully reported *"8 vendor review board sessions"* over a scope
 of twenty-five. **Ranking picks the best passages; mapping covers every document** — see
-[the prior-art page](rag-prior-art-and-packages.md#ranking-picks-the-best-passages-mapping-covers-every-document).
+[the design page](../../docs-site/docs/developer-guide/rag-design-and-validation.md).
 No unit test would have caught it: every unit test hands the composer the summaries it was supposed
 to have.
 :::

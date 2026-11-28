@@ -15,6 +15,7 @@ import pytest
 from app.core.exceptions import DomainError
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
@@ -86,41 +87,50 @@ class TestCanHandle:
     def test_query_param_url(self, provider, _clear_mediacms_env):
         """URLs with ?m=<token> on allowed hosts are handled."""
         with patch.object(provider, "_get_allowed_hosts", return_value={"media.example.com"}):
-            assert provider.can_handle("https://media.example.com/view?m=abc123") is True
+            assert (
+                provider.can_handle(MediaRequest("https://media.example.com/view?m=abc123")) is True
+            )
 
     def test_api_path_url(self, provider, _clear_mediacms_env):
         """URLs with /api/v1/media/<token> on allowed hosts are handled."""
         with patch.object(provider, "_get_allowed_hosts", return_value={"media.example.com"}):
-            assert provider.can_handle("https://media.example.com/api/v1/media/abc123") is True
+            assert (
+                provider.can_handle(MediaRequest("https://media.example.com/api/v1/media/abc123"))
+                is True
+            )
 
     def test_unknown_host_rejected(self, provider, _clear_mediacms_env):
         """URLs from unknown hosts are not handled."""
         with patch.object(provider, "_get_allowed_hosts", return_value={"media.example.com"}):
-            assert provider.can_handle("https://other.example.com/view?m=abc") is False
+            assert (
+                provider.can_handle(MediaRequest("https://other.example.com/view?m=abc")) is False
+            )
 
     def test_no_token_rejected(self, provider, _clear_mediacms_env):
         """URLs without a media token are not handled."""
         with patch.object(provider, "_get_allowed_hosts", return_value={"media.example.com"}):
-            assert provider.can_handle("https://media.example.com/about") is False
+            assert provider.can_handle(MediaRequest("https://media.example.com/about")) is False
 
     def test_non_http_rejected(self, provider, _clear_mediacms_env):
         """Non-HTTP(S) schemes are rejected."""
         with patch.object(provider, "_get_allowed_hosts", return_value={"media.example.com"}):
-            assert provider.can_handle("ftp://media.example.com/view?m=abc") is False
+            assert provider.can_handle(MediaRequest("ftp://media.example.com/view?m=abc")) is False
 
     def test_can_handle_with_user_id(self, provider, _clear_mediacms_env):
         """can_handle passes user_id through to _get_allowed_hosts."""
         with patch.object(
             provider, "_get_allowed_hosts", return_value={"user-media.example.com"}
         ) as mock_hosts:
-            result = provider.can_handle("https://user-media.example.com/view?m=tok", user_id=42)
+            result = provider.can_handle(
+                MediaRequest("https://user-media.example.com/view?m=tok", user_id=42)
+            )
             assert result is True
             mock_hosts.assert_called_once_with(42)
 
     def test_malformed_url_returns_false(self, provider, _clear_mediacms_env):
         """Badly formed URLs should return False, not raise."""
         with patch.object(provider, "_get_allowed_hosts", return_value=set()):
-            assert provider.can_handle("not a url at all") is False
+            assert provider.can_handle(MediaRequest("not a url at all")) is False
 
 
 # ===================================================================
@@ -441,8 +451,10 @@ class TestLoginAndGetInfo:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             token, base, info, auth = provider._login_and_get_info(
-                "https://m.example.com/view?m=vid123",
-                credentials=MediaCredentials(username="alice", password="secret"),
+                MediaRequest(
+                    "https://m.example.com/view?m=vid123",
+                    credentials=MediaCredentials(username="alice", password="secret"),
+                )
             )
             assert token == "vid123"
             assert base == "https://m.example.com"
@@ -481,7 +493,9 @@ class TestLoginAndGetInfo:
             patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
         ):
             token, _, _, _ = provider._login_and_get_info(
-                page_url, credentials=MediaCredentials(username="alice", password="secret")
+                MediaRequest(
+                    page_url, credentials=MediaCredentials(username="alice", password="secret")
+                )
             )
 
         assert token == "a&b#c/d e"
@@ -507,7 +521,7 @@ class TestLoginAndGetInfo:
                 provider, "_get_stored_credentials", return_value=("stored-user", "stored-pass")
             ),
         ):
-            provider._login_and_get_info("https://m.example.com/view?m=tok")
+            provider._login_and_get_info(MediaRequest("https://m.example.com/view?m=tok"))
 
         call_kwargs = mock_session.post.call_args
         assert call_kwargs.kwargs["data"]["username"] == "stored-user"
@@ -522,7 +536,7 @@ class TestLoginAndGetInfo:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             with pytest.raises(DomainError) as exc:
-                provider._login_and_get_info("https://m.example.com/view?m=tok")
+                provider._login_and_get_info(MediaRequest("https://m.example.com/view?m=tok"))
             assert exc.value.status_code == 400
             assert "Credentials" in str(exc.value.detail)
 
@@ -545,8 +559,10 @@ class TestLoginAndGetInfo:
         ):
             with pytest.raises(DomainError) as exc:
                 provider._login_and_get_info(
-                    "https://m.example.com/view?m=tok",
-                    credentials=MediaCredentials(username="u", password="p"),
+                    MediaRequest(
+                        "https://m.example.com/view?m=tok",
+                        credentials=MediaCredentials(username="u", password="p"),
+                    )
                 )
             assert exc.value.status_code == 502
             assert "auth token" in str(exc.value.detail)
@@ -568,8 +584,10 @@ class TestLoginAndGetInfo:
         ):
             with pytest.raises(DomainError) as exc:
                 provider._login_and_get_info(
-                    "https://m.example.com/view?m=tok",
-                    credentials=MediaCredentials(username="u", password="p"),
+                    MediaRequest(
+                        "https://m.example.com/view?m=tok",
+                        credentials=MediaCredentials(username="u", password="p"),
+                    )
                 )
             assert exc.value.status_code == 502
 
@@ -605,9 +623,11 @@ class TestExtractInfo:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             result = provider.extract_info(
-                "https://m.example.com/view?m=vid1",
-                credentials=MediaCredentials(username="u", password="p"),
-                user_id=5,
+                MediaRequest(
+                    "https://m.example.com/view?m=vid1",
+                    user_id=5,
+                    credentials=MediaCredentials(username="u", password="p"),
+                )
             )
             assert result["title"] == "Info Video"
             assert result["extractor"] == "mediacms"
@@ -660,9 +680,11 @@ class TestDownload:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             result = provider.download(
-                "https://m.example.com/view?m=vid1",
+                MediaRequest(
+                    "https://m.example.com/view?m=vid1",
+                    credentials=MediaCredentials(username="u", password="p"),
+                ),
                 str(tmp_path),
-                credentials=MediaCredentials(username="u", password="p"),
             )
             assert result.file_path.endswith(result.filename)
             assert result.info["title"] == "Download Test"
@@ -698,9 +720,11 @@ class TestDownload:
         ):
             with pytest.raises(DomainError) as exc:
                 provider.download(
-                    "https://m.example.com/view?m=vid1",
+                    MediaRequest(
+                        "https://m.example.com/view?m=vid1",
+                        credentials=MediaCredentials(username="u", password="p"),
+                    ),
                     str(tmp_path),
-                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
             assert "original_media_url" in str(exc.value.detail)
@@ -734,9 +758,11 @@ class TestDownload:
         ):
             with pytest.raises(DomainError) as exc:
                 provider.download(
-                    "https://m.example.com/view?m=vid1",
+                    MediaRequest(
+                        "https://m.example.com/view?m=vid1",
+                        credentials=MediaCredentials(username="u", password="p"),
+                    ),
                     str(tmp_path),
-                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
             assert "invalid media URL" in str(exc.value.detail)
@@ -770,9 +796,11 @@ class TestDownload:
         ):
             with pytest.raises(DomainError) as exc:
                 provider.download(
-                    "https://m.example.com/view?m=vid1",
+                    MediaRequest(
+                        "https://m.example.com/view?m=vid1",
+                        credentials=MediaCredentials(username="u", password="p"),
+                    ),
                     str(tmp_path),
-                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
 
@@ -824,8 +852,10 @@ class TestDownload:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             provider.extract_info(
-                "https://m.example.com/view?m=vid1",
-                credentials=MediaCredentials(username="u", password="p"),
+                MediaRequest(
+                    "https://m.example.com/view?m=vid1",
+                    credentials=MediaCredentials(username="u", password="p"),
+                )
             )
 
         info_call = mock_session.get.call_args

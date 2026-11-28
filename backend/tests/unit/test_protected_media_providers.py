@@ -2,15 +2,15 @@
 
 Two things with zero prior coverage:
 
-1. ``_load_providers()`` — the ``pkgutil``-based plugin discovery that scans
+1. ``discover_plugins()`` — the ``pkgutil``-based plugin discovery that scans
    ``app.services.protected_media_plugins`` for the two supported conventions
    (module-level ``provider``, or callable ``get_provider()``) and must never let one
    broken plugin module take the whole registry down.
-2. ``get_protected_media_auth_config()`` — the aggregator that walks
-   ``PROTECTED_MEDIA_PROVIDERS`` and must skip a provider that has no (callable)
+2. ``ProviderRegistry.auth_configs()`` — the aggregator that walks
+   the registered providers and must skip a provider that has no (callable)
    ``get_public_auth_config``, drop an empty config, and swallow a provider that raises.
 
-``_load_providers`` is exercised against a REAL temporary plugin package on disk (real
+``discover_plugins`` is exercised against a REAL temporary plugin package on disk (real
 ``.py`` files, real ``pkgutil.iter_modules`` + ``importlib.import_module``) rather than a
 mocked ``pkgutil`` — that is the only way to prove the dynamic-loading contract actually
 works end to end. The aggregator tests use plain duck-typed objects (not ``unittest.mock``)
@@ -85,7 +85,7 @@ class TestLoadProvidersModuleVariableConvention:
                 )
             },
         )
-        providers = pmp._load_providers()
+        providers = pmp.discover_plugins()
         assert len(providers) == 1
         assert str(providers[0].get_public_auth_config()) == "form for x.example.com"
 
@@ -108,7 +108,7 @@ class TestLoadProvidersModuleVariableConvention:
                 )
             },
         )
-        providers = pmp._load_providers()
+        providers = pmp.discover_plugins()
         assert len(providers) == 1
         assert getattr(providers[0], "name", None) == "from-provider-var"
 
@@ -124,7 +124,7 @@ class TestLoadProvidersGetProviderConvention:
                 )
             },
         )
-        providers = pmp._load_providers()
+        providers = pmp.discover_plugins()
         assert len(providers) == 1
         assert getattr(providers[0], "name", None) == "from-factory"
 
@@ -139,7 +139,7 @@ class TestLoadProvidersGetProviderConvention:
                 ),
             },
         )
-        providers = pmp._load_providers()
+        providers = pmp.discover_plugins()
         names = [getattr(p, "name", None) for p in providers]
         assert names == ["still-loaded"]
 
@@ -154,7 +154,7 @@ class TestLoadProvidersRobustness:
                 "good": ("class _P:\n    name = 'survivor'\nprovider = _P()\n"),
             },
         )
-        providers = pmp._load_providers()
+        providers = pmp.discover_plugins()
         names = [getattr(p, "name", None) for p in providers]
         assert names == ["survivor"]
 
@@ -164,11 +164,11 @@ class TestLoadProvidersRobustness:
             tmp_path,
             {"irrelevant": "SOME_CONSTANT = 42\n"},
         )
-        assert pmp._load_providers() == []
+        assert pmp.discover_plugins() == []
 
     def test_empty_plugin_package_returns_empty_list(self, monkeypatch, tmp_path):
         _install_fake_plugin_package(monkeypatch, tmp_path, {})
-        assert pmp._load_providers() == []
+        assert pmp.discover_plugins() == []
 
     def test_package_missing_a_path_attribute_returns_empty_list(self, monkeypatch, tmp_path):
         # A plain (non-package) module has no `__path__` at all — the loader must
@@ -178,14 +178,14 @@ class TestLoadProvidersRobustness:
         fake_mod = types.ModuleType(PKG_NAME)
         monkeypatch.setitem(sys.modules, PKG_NAME, fake_mod)
         monkeypatch.setattr(_parent_pkg, "protected_media_plugins", fake_mod, raising=False)
-        assert pmp._load_providers() == []
+        assert pmp.discover_plugins() == []
 
     def test_package_that_cannot_be_imported_at_all_returns_empty_list(self, monkeypatch):
         # `sys.modules[name] = None` is the documented CPython mechanism to force
         # `import x` to raise ImportError ("import of x halted; None in sys.modules")
         # without needing to actually delete the real package from disk.
         monkeypatch.setitem(sys.modules, PKG_NAME, None)
-        assert pmp._load_providers() == []
+        assert pmp.discover_plugins() == []
 
 
 class _FakeProvider:
@@ -211,9 +211,9 @@ class TestGetProtectedMediaAuthConfig:
     def test_aggregates_configs_from_multiple_providers_in_order(self, monkeypatch):
         p1 = _FakeProvider(_form("a.example.com"))
         p2 = _FakeProvider(_form("b.example.com", auth_type="api_key"))
-        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
+        monkeypatch.setattr(pmp.registry, "providers", lambda: [p1, p2])
 
-        configs = pmp.get_protected_media_auth_config()
+        configs = pmp.registry.auth_configs()
 
         assert configs == [
             _form("a.example.com"),
@@ -223,43 +223,43 @@ class TestGetProtectedMediaAuthConfig:
     def test_a_provider_returning_nothing_is_excluded(self, monkeypatch):
         p1 = _FakeProvider(_form("a.example.com"))
         p2 = _FakeProvider(None)  # opted out of public config
-        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
+        monkeypatch.setattr(pmp.registry, "providers", lambda: [p1, p2])
 
-        configs = pmp.get_protected_media_auth_config()
+        configs = pmp.registry.auth_configs()
         assert configs == [_form("a.example.com")]
 
     def test_a_provider_with_no_get_public_auth_config_method_is_skipped(self, monkeypatch):
         p1 = _FakeProvider(_form("a.example.com"))
         p2 = _NoConfigMethodProvider()
-        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2])
+        monkeypatch.setattr(pmp.registry, "providers", lambda: [p1, p2])
 
-        configs = pmp.get_protected_media_auth_config()
+        configs = pmp.registry.auth_configs()
         assert configs == [_form("a.example.com")]
 
     def test_a_provider_whose_get_public_auth_config_raises_is_skipped_not_fatal(self, monkeypatch):
         p1 = _FakeProvider(_form("a.example.com"))
         p2 = _FakeProvider(raises=True)
         p3 = _FakeProvider(_form("c.example.com"))
-        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1, p2, p3])
+        monkeypatch.setattr(pmp.registry, "providers", lambda: [p1, p2, p3])
 
-        configs = pmp.get_protected_media_auth_config()
+        configs = pmp.registry.auth_configs()
         assert configs == [
             _form("a.example.com"),
             _form("c.example.com"),
         ]
 
     def test_empty_registry_returns_empty_list(self, monkeypatch):
-        monkeypatch.setattr(pmp, "get_protected_media_providers", list)
-        assert pmp.get_protected_media_auth_config() == []
+        monkeypatch.setattr(pmp.registry, "providers", tuple)
+        assert pmp.registry.auth_configs() == []
 
     def test_raising_provider_is_logged(self, monkeypatch, caplog):
         import logging
 
         p1 = _FakeProvider(raises=True)
-        monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [p1])
+        monkeypatch.setattr(pmp.registry, "providers", lambda: [p1])
 
         with caplog.at_level(logging.WARNING, logger="app.services.protected_media_providers"):
-            configs = pmp.get_protected_media_auth_config()
+            configs = pmp.registry.auth_configs()
 
         assert configs == []
         assert any("get_public_auth_config" in r.message for r in caplog.records)
@@ -267,3 +267,25 @@ class TestGetProtectedMediaAuthConfig:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestProviderRegistryCaching:
+    """The registry discovers lazily, once, and again only after a reload."""
+
+    def test_discovery_runs_once_until_reload(self):
+        found = iter([[object()], [object(), object()]])
+        calls: list[int] = []
+
+        def _discover():
+            calls.append(1)
+            return next(found)
+
+        registry = pmp.ProviderRegistry(_discover)
+        assert calls == []  # nothing is discovered at construction
+        assert len(registry.providers()) == 1
+        assert len(registry.providers()) == 1
+        assert len(calls) == 1
+
+        registry.reload()
+        assert len(registry.providers()) == 2
+        assert len(calls) == 2

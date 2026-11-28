@@ -276,6 +276,6 @@ def test_protected_media_auth_config_is_resolved_for_the_caller(monkeypatch):
             seen.append(user_id)
             return form
 
-    monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [_Provider()])
-    assert pmp.get_protected_media_auth_config(user_id=42) == [form]
+    monkeypatch.setattr(pmp.registry, "providers", lambda: [_Provider()])
+    assert pmp.registry.auth_configs(user_id=42) == [form]
     assert seen == [42]

@@ -10,6 +10,7 @@ import types
 import pytest
 
 from app.services.protected_media_plugins import mediacms
+from app.services.protected_media_types import MediaRequest
 
 
 class _StreamedResponse:
@@ -61,7 +62,7 @@ def test_a_negative_content_length_reports_no_download_progress(monkeypatch, tmp
     reported: list[int] = []
 
     provider.download(
-        "https://m.example.com/view?m=tok",
+        MediaRequest("https://m.example.com/view?m=tok"),
         str(tmp_path),
         progress_callback=lambda percent, _message: reported.append(percent),
     )

@@ -17,6 +17,7 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import UpstreamServiceError
 from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaRequest
 from app.utils.media_origin import resolve_same_origin_url
 
 BASE = "https://m.example.com"
@@ -93,7 +94,9 @@ def test_download_only_requests_the_configured_origin(returned, ok, tmp_path, mo
         patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
         pytest.raises((HTTPException, DomainError)) as exc,
     ):
-        provider.download("https://m.example.com/view?m=vid1", str(tmp_path), user_id=1)
+        provider.download(
+            MediaRequest("https://m.example.com/view?m=vid1", user_id=1), str(tmp_path)
+        )
     raised = exc.value
     if ok:
         assert isinstance(raised, HTTPException) and raised.status_code == 599

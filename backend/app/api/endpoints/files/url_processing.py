@@ -34,6 +34,7 @@ from app.legal.processing_gate import require_processing_allowed
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
+from app.services.protected_media_types import MediaRequest
 from app.services.request_context import RequestContext
 from app.tasks.media_playlist_processing import process_youtube_playlist_task
 from app.tasks.transcription.requested_options import apply_requested_options
@@ -289,12 +290,10 @@ def process_media_url(
         credentials = request_data.media_credentials()
 
         # Extract video info
-        video_id, video_title, video_info = _extract_video_info(
-            media_service,
-            normalized_url,
-            credentials=credentials,
-            user_id=current_user.id,
+        media_request = MediaRequest(
+            url=normalized_url, user_id=current_user.id, credentials=credentials
         )
+        video_id, video_title, video_info = _extract_video_info(media_service, media_request)
 
         # Check for duplicate video
         _check_duplicate_video(db, current_user.id, video_id, normalized_url, ctx.org_id)
@@ -318,9 +317,7 @@ def process_media_url(
         _dispatch_url_video_task(
             db,
             media_file,
-            normalized_url,
-            current_user.id,
-            credentials=credentials,
+            media_request,
             collection_ids=request_data.collection_ids,
             tag_names=request_data.tag_names,
             video_quality=request_data.video_quality,

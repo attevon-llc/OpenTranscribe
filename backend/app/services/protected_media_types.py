@@ -60,6 +60,19 @@ class MediaCredentials:
 
 
 @dataclass(frozen=True)
+class MediaRequest:
+    """One fetch: the URL to read, on behalf of whom, and with which login.
+
+    The provider contract and the download path pass this single value instead of repeating
+    the same three arguments at every hop.
+    """
+
+    url: str
+    user_id: int | None = None
+    credentials: MediaCredentials | None = None
+
+
+@dataclass(frozen=True)
 class DownloadedMedia:
     """A media file written to disk, with the metadata it was resolved from.
 

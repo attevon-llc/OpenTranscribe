@@ -23,11 +23,10 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services import media_download_service as mds
 from app.services import protected_media_providers as pmp
-from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaRequest
 
 BASE = "https://m.example.com"
 URL = f"{BASE}/view?m=vid1"
@@ -103,7 +102,7 @@ def test_progress_messages_and_the_twenty_percent_report_precedes_the_download_p
         reports.append((pct, msg))
 
     with pytest.raises(InvalidInputError):
-        provider.download(URL, str(tmp_path), progress_callback=_progress, user_id=1)
+        provider.download(MediaRequest(URL, user_id=1), str(tmp_path), progress_callback=_progress)
 
     assert reports == [(20, "Starting authenticated media download...")]
     assert events == ["progress", "pin"]
@@ -119,7 +118,9 @@ def test_download_progress_messages(monkeypatch, tmp_path):
     wire.session.get.return_value = _stream([b"ab", b"cd"], "4")
     reports: list[tuple[int, str]] = []
 
-    provider.download(URL, str(tmp_path), progress_callback=lambda p, m: reports.append((p, m)))
+    provider.download(
+        MediaRequest(URL), str(tmp_path), progress_callback=lambda p, m: reports.append((p, m))
+    )
 
     assert reports == [
         (20, "Starting authenticated media download..."),
@@ -138,7 +139,7 @@ def test_a_login_body_that_is_not_json_is_the_opaque_502(monkeypatch):
     wire.session.post.return_value = login
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider._login_and_get_info(URL, user_id=1)
+        provider._login_and_get_info(MediaRequest(URL, user_id=1))
 
     assert exc.value.detail == "Could not fetch media information from the configured media source."
     assert isinstance(exc.value.__cause__, requests.exceptions.JSONDecodeError)
@@ -152,7 +153,7 @@ def test_an_info_body_that_is_not_json_is_the_opaque_502(monkeypatch):
     wire.session.get.return_value = info
 
     with pytest.raises(UpstreamServiceError) as exc:
-        provider._login_and_get_info(URL, user_id=1)
+        provider._login_and_get_info(MediaRequest(URL, user_id=1))
 
     assert exc.value.detail == "Could not fetch media information from the configured media source."
 
@@ -162,7 +163,7 @@ def test_a_login_body_that_is_not_an_object_escapes_unwrapped(monkeypatch):
     wire.session.post.return_value = _json(["not", "an", "object"])
 
     with pytest.raises(AttributeError):
-        provider._login_and_get_info(URL, user_id=1)
+        provider._login_and_get_info(MediaRequest(URL, user_id=1))
 
 
 def test_a_non_string_auth_token_is_sent_and_returned_as_text(monkeypatch):
@@ -170,7 +171,7 @@ def test_a_non_string_auth_token_is_sent_and_returned_as_text(monkeypatch):
     wire.session.post.return_value = _json({"token": 12345})
     wire.session.get.return_value = _json({"title": "T"})
 
-    result = provider._login_and_get_info(URL, user_id=1)
+    result = provider._login_and_get_info(MediaRequest(URL, user_id=1))
 
     assert result[3] == "12345"
     assert wire.session.get.call_args.kwargs["headers"]["authorization"] == "Token 12345"
@@ -189,7 +190,7 @@ def test_a_non_string_original_media_url_is_stringified_before_resolution(monkey
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     wire.session.get.return_value = _stream([b"x"], None)
 
-    provider.download(URL, str(tmp_path))
+    provider.download(MediaRequest(URL), str(tmp_path))
 
     assert wire.pins == [f"{BASE}/42"]
 
@@ -236,7 +237,7 @@ def _install_package(monkeypatch, tmp_path, files: dict[str, str]) -> None:
 def test_get_provider_returning_none_contributes_nothing(monkeypatch, tmp_path):
     _install_package(monkeypatch, tmp_path, {"nothing": "def get_provider():\n    return None\n"})
 
-    assert pmp._load_providers() == []
+    assert pmp.discover_plugins() == []
 
 
 def test_two_plugin_modules_load_in_iter_modules_order(monkeypatch, tmp_path):
@@ -249,7 +250,7 @@ def test_two_plugin_modules_load_in_iter_modules_order(monkeypatch, tmp_path):
         },
     )
 
-    assert [getattr(p, "name", None) for p in pmp._load_providers()] == ["a", "b"]
+    assert [getattr(p, "name", None) for p in pmp.discover_plugins()] == ["a", "b"]
 
 
 def test_a_signature_failure_is_skipped_inside_the_guarded_block(monkeypatch, caplog):
@@ -268,10 +269,10 @@ def test_a_signature_failure_is_skipped_inside_the_guarded_block(monkeypatch, ca
         return real_signature(fn, *a, **k)
 
     monkeypatch.setattr(inspect, "signature", _fail_for_bad)
-    monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [bad, good])
+    monkeypatch.setattr(pmp.registry, "providers", lambda: [bad, good])
 
     with caplog.at_level(logging.WARNING, logger=pmp.logger.name):
-        configs = pmp.get_protected_media_auth_config()
+        configs = pmp.registry.auth_configs()
 
     assert configs == [good_form]
     assert any(
@@ -291,7 +292,7 @@ def test_load_warnings_name_the_plugin_module(monkeypatch, tmp_path, caplog):
     )
 
     with caplog.at_level(logging.WARNING, logger=pmp.logger.name):
-        assert pmp._load_providers() == []
+        assert pmp.discover_plugins() == []
 
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert any("explodes_on_import" in r.getMessage() for r in warnings)
@@ -314,7 +315,7 @@ def test_login_tls_lookup_receives_netloc_user_and_scheme(monkeypatch):
     wire.session.post.return_value = _json({"token": "a"})
     wire.session.get.return_value = _json({})
 
-    provider._login_and_get_info("https://m.example.com:8443/view?m=v", user_id=7)
+    provider._login_and_get_info(MediaRequest("https://m.example.com:8443/view?m=v", user_id=7))
 
     assert seen == [("m.example.com:8443", 7, "https")]
 
@@ -327,7 +328,9 @@ def test_the_plain_http_warning_is_emitted_once_per_login_on_the_download_path(
     wire.session.get.side_effect = [_json(_INFO), _stream([b"x"], None)]
 
     with caplog.at_level(logging.WARNING, logger=mediacms.logger.name):
-        provider.download("http://m.example.com:8080/view?m=v", str(tmp_path), user_id=1)
+        provider.download(
+            MediaRequest("http://m.example.com:8080/view?m=v", user_id=1), str(tmp_path)
+        )
 
     hits = [
         r
@@ -343,13 +346,13 @@ def test_the_plain_http_warning_is_emitted_once_per_login_on_the_download_path(
 
 def test_a_raising_can_handle_is_logged_with_a_traceback(monkeypatch, caplog):
     class _Raising:
-        def can_handle(self, url, user_id=None):
+        def can_handle(self, request):
             raise RuntimeError("plugin bug")
 
-    monkeypatch.setattr(mds, "get_protected_media_providers", lambda: [_Raising()])
+    monkeypatch.setattr(pmp.registry, "providers", lambda: [_Raising()])
 
-    with caplog.at_level(logging.WARNING, logger="app.services.media_download_service"):
-        assert MediaDownloadService()._get_protected_provider(URL, user_id=1) is None
+    with caplog.at_level(logging.WARNING, logger=pmp.logger.name):
+        assert pmp.registry.provider_for(MediaRequest(URL, user_id=1)) is None
 
     records = [r for r in caplog.records if "_Raising" in r.getMessage()]
     assert len(records) == 1

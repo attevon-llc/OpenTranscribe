@@ -19,14 +19,16 @@ from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import media_download_ytdlp
+from app.services.media_download_formats import DEFAULT_DOWNLOAD_OPTIONS
+from app.services.media_download_formats import DownloadOptions
 from app.services.media_download_metadata import MediaMetadataMixin
 from app.services.media_download_playlist import PlaylistMixin
 from app.services.media_download_staging import MediaStagingMixin
 from app.services.media_download_staging import apply_download_to_media_file
-from app.services.protected_media_protocol import ProtectedMediaProvider
-from app.services.protected_media_providers import get_protected_media_providers
+from app.services.protected_media_providers import registry
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.utils.url_validation import is_safe_url
 
 logger = logging.getLogger(__name__)
@@ -50,29 +52,6 @@ _INVALID_URL = "Invalid URL. Please enter a valid HTTP or HTTPS URL."
 class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin):
     """Fetch media and its metadata from a URL."""
 
-    def _get_protected_provider(
-        self, url: str, user_id: int | None = None
-    ) -> ProtectedMediaProvider | None:
-        """The protected-media provider that claims ``url``, or None.
-
-        Providers are asked in registry order and the first claim wins. A provider that fails
-        while deciding is logged and treated as declining, so one broken plugin cannot block
-        the others or the yt-dlp fallback.
-        """
-        for candidate in get_protected_media_providers():
-            try:
-                if candidate.can_handle(url, user_id=user_id):
-                    return candidate
-            except Exception as exc:
-                logger.warning(
-                    "Ignoring protected-media provider %s for %s after an error: %s",
-                    type(candidate).__name__,
-                    url,
-                    exc,
-                    exc_info=True,
-                )
-        return None
-
     def is_valid_media_url(self, url: str) -> bool:
         """True for an http(s) URL that is safe to fetch.
 
@@ -89,42 +68,30 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         """True for a YouTube playlist URL, False for a single video."""
         return bool(YOUTUBE_PLAYLIST_PATTERN.match(url.strip()))
 
-    def extract_video_info(
-        self,
-        url: str,
-        credentials: MediaCredentials | None = None,
-        user_id: int | None = None,
-    ) -> dict[str, Any]:
+    def extract_video_info(self, request: MediaRequest) -> dict[str, Any]:
         """Read a URL's metadata without downloading.
 
-        Args:
-            url: Media URL.
-            credentials: Site login, used only when a protected-media provider claims the URL.
-            user_id: The requesting user, so providers can resolve per-user sources.
+        The request's login is used only when a protected-media provider claims the URL.
 
         Raises:
             InvalidInputError: If the metadata cannot be read.
         """
-        provider = self._get_protected_provider(url, user_id=user_id)
+        provider = registry.provider_for(request)
         if provider is not None:
-            return provider.extract_info(url, credentials=credentials, user_id=user_id)
-        return media_download_ytdlp.read_info(url)
+            return provider.extract_info(request)
+        return media_download_ytdlp.read_info(request.url)
 
     def download_video(
         self,
-        url: str,
-        output_path: str,
+        request: MediaRequest,
+        directory: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        credentials: MediaCredentials | None = None,
-        video_quality: str = "best",
-        audio_only: bool = False,
-        audio_quality: str = "best",
-        user_id: int | None = None,
+        quality: DownloadOptions = DEFAULT_DOWNLOAD_OPTIONS,
     ) -> DownloadedMedia:
-        """Download a media URL into ``output_path``.
+        """Download a media URL into ``directory``.
 
-        A protected-media provider that claims the URL downloads it with ``credentials``; the
-        quality options apply to yt-dlp only.
+        A protected-media provider that claims the URL downloads it with the request's login;
+        ``quality`` applies to yt-dlp only.
 
         Raises:
             InvalidInputError: If the URL is refused or the download fails.
@@ -134,21 +101,13 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         # the download runs later on a worker, and a submitter who controls the domain can
         # repoint DNS in between. This narrows that window; it cannot close a rebind that
         # happens inside yt-dlp's own connect, which needs egress rules on the worker network.
-        if not self.is_valid_media_url(url):
+        if not self.is_valid_media_url(request.url):
             raise InvalidInputError(_INVALID_URL)
 
-        provider = self._get_protected_provider(url, user_id=user_id)
+        provider = registry.provider_for(request)
         if provider is not None:
-            return provider.download(
-                url,
-                output_path,
-                progress_callback=progress_callback,
-                credentials=credentials,
-                user_id=user_id,
-            )
-        return media_download_ytdlp.download(
-            url, output_path, progress_callback, video_quality, audio_only, audio_quality
-        )
+            return provider.download(request, directory, progress_callback)
+        return media_download_ytdlp.download(request.url, directory, progress_callback, quality)
 
     def process_media_url_sync(
         self,
@@ -158,9 +117,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         media_file: MediaFile,
         progress_callback: Callable[[int, str], None] | None = None,
         credentials: MediaCredentials | None = None,
-        video_quality: str = "best",
-        audio_only: bool = False,
-        audio_quality: str = "best",
+        quality: DownloadOptions = DEFAULT_DOWNLOAD_OPTIONS,
         benchmark_task_id: str | None = None,
     ) -> MediaFile:
         """Download a media URL and fill the placeholder ``media_file`` from it.
@@ -172,9 +129,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
             media_file: Pre-created MediaFile to update.
             progress_callback: Optional ``(percent, message)`` callback.
             credentials: Optional site login for a protected-media provider.
-            video_quality: yt-dlp video quality selector.
-            audio_only: Download audio only.
-            audio_quality: yt-dlp audio quality selector.
+            quality: yt-dlp quality choices.
             benchmark_task_id: Task id minted upstream so per-stage timing markers join the
                 downstream pipeline's ``benchmark:{task_id}`` hash. No-op when falsy or when
                 ``ENABLE_BENCHMARK_TIMING`` is off.
@@ -199,14 +154,10 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         db.commit()
 
         staged = self._download_and_stage_media(
-            url=url,
-            user_id=user_id,
+            MediaRequest(url=url, user_id=user_id, credentials=credentials),
             file_id=file_id,
             progress_callback=progress_callback,
-            credentials=credentials,
-            video_quality=video_quality,
-            audio_only=audio_only,
-            audio_quality=audio_quality,
+            quality=quality,
             benchmark_task_id=benchmark_task_id,
         )
 

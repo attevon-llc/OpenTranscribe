@@ -16,7 +16,7 @@ from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.file_route_queries import find_imported_duplicate
 from app.services.formatting_service import FormattingService
 from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.tasks.youtube_processing import process_youtube_url_task
 from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import media_credentials_context
@@ -26,18 +26,13 @@ logger = logging.getLogger(__name__)
 
 
 def _extract_video_info(
-    media_service: MediaDownloadService,
-    normalized_url: str,
-    credentials: MediaCredentials | None = None,
-    user_id: int | None = None,
+    media_service: MediaDownloadService, request: MediaRequest
 ) -> tuple[str, str, dict[str, Any]]:
     """Extract video ID and title from a media URL.
 
     Args:
         media_service: MediaDownloadService instance.
-        normalized_url: Normalized media URL.
-        credentials: Optional site login supplied with the request.
-        user_id: Optional user ID for per-user credential resolution.
+        request: The normalized URL, the requesting user and any site login they supplied.
 
     Returns:
         Tuple of (video_id, video_title, video_info).
@@ -46,9 +41,7 @@ def _extract_video_info(
         HTTPException: If video info extraction fails.
     """
     try:
-        video_info = media_service.extract_video_info(
-            normalized_url, credentials=credentials, user_id=user_id
-        )
+        video_info = media_service.extract_video_info(request)
         video_id = video_info.get("id")
         video_title = video_info.get("title", "Media Video")
     except (HTTPException, DomainError):
@@ -57,7 +50,7 @@ def _extract_video_info(
     except Exception as e:
         # The raw yt-dlp message can carry cookie/config paths or the URL itself
         # (#859). Log the real error; return a fixed, caller-safe literal.
-        logger.exception(f"Error extracting video info from {normalized_url}")
+        logger.exception(f"Error extracting video info from {request.url}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Could not read information for that media URL.",
@@ -210,9 +203,7 @@ def _create_media_file_record(
 def _dispatch_url_video_task(
     db: Session,
     media_file: MediaFile,
-    normalized_url: str,
-    user_id: int,
-    credentials: MediaCredentials | None = None,
+    request: MediaRequest,
     collection_ids: list[str] | None = None,
     tag_names: list[str] | None = None,
     video_quality: str | None = None,
@@ -224,9 +215,7 @@ def _dispatch_url_video_task(
     Args:
         db: Database session.
         media_file: MediaFile record to process.
-        normalized_url: Normalized media URL.
-        user_id: User ID.
-        credentials: Optional site login for authenticated downloads.
+        request: Normalized URL and an optional site login; the task runs as the file's owner.
         collection_ids: Optional collection UUIDs to assign after processing.
         tag_names: Optional tag names to apply after processing.
         video_quality: Optional video quality override for this download.
@@ -236,15 +225,16 @@ def _dispatch_url_video_task(
     Raises:
         HTTPException: If task dispatch fails.
     """
+    user_id = int(media_file.user_id)
     credentials_ref: str | None = None
     try:
         credentials_ref = stash_task_secret(
-            credentials.to_handoff() if credentials else {},
+            request.credentials.to_handoff() if request.credentials else {},
             context=media_credentials_context(user_id, str(media_file.uuid)),
         )
         task_result = process_youtube_url_task.apply_async(
             kwargs={
-                "url": normalized_url,
+                "url": request.url,
                 "user_id": user_id,
                 "file_uuid": str(media_file.uuid),
                 "media_credentials_ref": credentials_ref,

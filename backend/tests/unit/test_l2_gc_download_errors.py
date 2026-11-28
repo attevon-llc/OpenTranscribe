@@ -25,10 +25,12 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
 from app.core.exceptions import UpstreamServiceError
 from app.main import app as real_app
+from app.services import media_download_service as mds
 from app.services import media_download_ytdlp as ytdlp
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.utils import media_origin
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
@@ -63,7 +65,7 @@ def _public_dns(monkeypatch: pytest.MonkeyPatch) -> None:
 def service(monkeypatch: pytest.MonkeyPatch) -> MediaDownloadService:
     svc = MediaDownloadService()
     # No protected provider: force the yt-dlp branch.
-    monkeypatch.setattr(svc, "_get_protected_provider", lambda url, user_id=None: None)
+    monkeypatch.setattr(mds.registry, "providers", tuple)
     return svc
 
 
@@ -96,7 +98,7 @@ def _ydl_raising(exc: Exception) -> type:
 def test_extract_video_info_refuses_with_generic_400(service, monkeypatch, raised):
     monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
-        service.extract_video_info("https://example.com/v")
+        service.extract_video_info(MediaRequest("https://example.com/v"))
     _assert_refusal(exc.value, 400, _READ_INFO, InvalidInputError)
     assert "secret" not in str(exc.value)
     assert exc.value.__cause__ is raised
@@ -113,7 +115,7 @@ def test_extract_playlist_info_refuses_with_generic_400(service, monkeypatch):
 
 def test_download_video_refuses_an_invalid_url(service, tmp_path):
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
-        service.download_video("not a url", str(tmp_path))
+        service.download_video(MediaRequest("not a url"), str(tmp_path))
     _assert_refusal(
         exc.value, 400, "Invalid URL. Please enter a valid HTTP or HTTPS URL.", InvalidInputError
     )
@@ -123,7 +125,7 @@ def test_download_video_download_error_is_400(service, monkeypatch, tmp_path):
     raised = yt_dlp.DownloadError("leaky /etc/cookies")
     monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
-        service.download_video("https://example.com/v", str(tmp_path))
+        service.download_video(MediaRequest("https://example.com/v"), str(tmp_path))
     _assert_refusal(
         exc.value, 400, "The media could not be downloaded from that URL.", InvalidInputError
     )
@@ -134,7 +136,7 @@ def test_download_video_unexpected_error_is_500(service, monkeypatch, tmp_path):
     raised = RuntimeError("unexpected")
     monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(raised))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
-        service.download_video("https://example.com/v", str(tmp_path))
+        service.download_video(MediaRequest("https://example.com/v"), str(tmp_path))
     _assert_refusal(exc.value, 500, "The media download failed.", OperationFailedError)
     assert exc.value.__cause__ is raised
 
@@ -146,9 +148,11 @@ def test_process_media_url_sync_refuses_an_invalid_url(service):
 
 
 def test_download_and_stage_media_requires_a_video_id(service, monkeypatch):
-    monkeypatch.setattr(service, "extract_video_info", lambda *a, **k: {"title": "no id"})
+    monkeypatch.setattr(service, "extract_video_info", lambda request: {"title": "no id"})
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
-        service._download_and_stage_media(url="https://example.com/v", user_id=1, file_id=1)
+        service._download_and_stage_media(
+            MediaRequest("https://example.com/v", user_id=1), file_id=1
+        )
     _assert_refusal(exc.value, 400, "Could not extract video ID from URL", InvalidInputError)
 
 
@@ -254,7 +258,7 @@ def test_missing_credentials_is_400(provider):
         patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         pytest.raises((HTTPException, InvalidInputError)) as exc,
     ):
-        provider._login_and_get_info("https://m.example.com/view?m=tok")
+        provider._login_and_get_info(MediaRequest("https://m.example.com/view?m=tok"))
     _assert_refusal(
         exc.value,
         400,
@@ -274,8 +278,10 @@ def test_login_without_token_is_502(provider, monkeypatch):
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider._login_and_get_info(
-            "https://m.example.com/view?m=tok",
-            credentials=MediaCredentials(username="u", password="p"),
+            MediaRequest(
+                "https://m.example.com/view?m=tok",
+                credentials=MediaCredentials(username="u", password="p"),
+            )
         )
     _assert_refusal(
         exc.value, 502, "MediaCMS login did not return an auth token", UpstreamServiceError
@@ -290,8 +296,10 @@ def test_info_request_error_is_502(provider, monkeypatch):
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider._login_and_get_info(
-            "https://m.example.com/view?m=tok",
-            credentials=MediaCredentials(username="u", password="p"),
+            MediaRequest(
+                "https://m.example.com/view?m=tok",
+                credentials=MediaCredentials(username="u", password="p"),
+            )
         )
     _assert_refusal(
         exc.value,
@@ -318,8 +326,10 @@ def test_login_leg_refusal_passes_through_the_request_error_wrapper(provider, mo
         pytest.raises((HTTPException, InvalidInputError)) as exc,
     ):
         provider._login_and_get_info(
-            "https://m.example.com/view?m=tok",
-            credentials=MediaCredentials(username="u", password="p"),
+            MediaRequest(
+                "https://m.example.com/view?m=tok",
+                credentials=MediaCredentials(username="u", password="p"),
+            )
         )
     _assert_refusal(exc.value, 400, _BAD_URL, InvalidInputError)
     session.post.assert_not_called()
@@ -343,9 +353,11 @@ def test_download_refuses_a_bad_media_info(provider, monkeypatch, tmp_path, info
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider.download(
-            "https://m.example.com/view?m=v",
+            MediaRequest(
+                "https://m.example.com/view?m=v",
+                credentials=MediaCredentials(username="u", password="p"),
+            ),
             str(tmp_path),
-            credentials=MediaCredentials(username="u", password="p"),
         )
     _assert_refusal(exc.value, 502, detail, UpstreamServiceError)
 
@@ -360,9 +372,11 @@ def test_download_request_error_is_502_and_cleans_up(provider, monkeypatch, tmp_
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider.download(
-            "https://m.example.com/view?m=v",
+            MediaRequest(
+                "https://m.example.com/view?m=v",
+                credentials=MediaCredentials(username="u", password="p"),
+            ),
             str(tmp_path),
-            credentials=MediaCredentials(username="u", password="p"),
         )
     _assert_refusal(
         exc.value,
@@ -408,7 +422,7 @@ def test_stored_text_and_category_of_a_url_validation_refusal():
 def test_stored_text_and_category_of_a_500_refusal(service, monkeypatch, tmp_path):
     monkeypatch.setattr(ytdlp.yt_dlp, "YoutubeDL", _ydl_raising(RuntimeError("x")))
     with pytest.raises((HTTPException, OperationFailedError)) as exc:
-        service.download_video("https://example.com/v", str(tmp_path))
+        service.download_video(MediaRequest("https://example.com/v"), str(tmp_path))
     assert str(exc.value) == "500: The media download failed."
     assert categorize_error(str(exc.value)) is ErrorCategory.UNKNOWN
 
@@ -422,8 +436,10 @@ def test_mediacms_502_is_a_temporary_service_error(provider, monkeypatch):
     p1, p2, p3 = _patched(provider)
     with p1, p2, p3, pytest.raises((HTTPException, UpstreamServiceError)) as exc:
         provider._login_and_get_info(
-            "https://m.example.com/view?m=tok",
-            credentials=MediaCredentials(username="u", password="p"),
+            MediaRequest(
+                "https://m.example.com/view?m=tok",
+                credentials=MediaCredentials(username="u", password="p"),
+            )
         )
     assert str(exc.value) == "502: MediaCMS login did not return an auth token"
     assert categorize_error(str(exc.value)) is ErrorCategory.TEMPORARY_SERVICE_ERROR
@@ -444,11 +460,7 @@ def wire_client(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(provider, "_get_allowed_hosts", lambda user_id=None: allowed_hosts)
         monkeypatch.setattr(provider, "_get_verify_ssl_for_host", lambda *a, **k: True)
         monkeypatch.setattr(provider, "_get_stored_credentials", lambda *a, **k: (None, None))
-        monkeypatch.setattr(
-            MediaDownloadService,
-            "_get_protected_provider",
-            lambda self, url, user_id=None: provider,
-        )
+        monkeypatch.setattr(mds.registry, "provider_for", lambda request: provider)
         stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, session)
 
         app = FastAPI(exception_handlers=dict(real_app.exception_handlers))
@@ -456,7 +468,8 @@ def wire_client(monkeypatch: pytest.MonkeyPatch):
         @app.get("/probe")
         def probe(url: str) -> dict[str, Any]:
             vid, title, _info = _extract_video_info(
-                MediaDownloadService(), url, MediaCredentials(username="u", password="p")
+                MediaDownloadService(),
+                MediaRequest(url, credentials=MediaCredentials(username="u", password="p")),
             )
             return {"id": vid, "title": title}
 

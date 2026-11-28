@@ -18,14 +18,14 @@ _BACKEND = Path(__file__).resolve().parents[2]
 
 _PLUGIN_FIRST = """
 from app.services.protected_media_plugins import mediacms
-from app.services import protected_media_providers as registry
-print([type(p).__name__ for p in registry.PROTECTED_MEDIA_PROVIDERS])
+from app.services import protected_media_providers as pmp
+print([type(p).__name__ for p in pmp.registry.providers()])
 """
 
 _REGISTRY_FIRST = """
-from app.services import protected_media_providers as registry
+from app.services import protected_media_providers as pmp
 from app.services.protected_media_plugins import mediacms
-print([type(p).__name__ for p in registry.PROTECTED_MEDIA_PROVIDERS])
+print([type(p).__name__ for p in pmp.registry.providers()])
 """
 
 _PROTOCOL_ONLY = """

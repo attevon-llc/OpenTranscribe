@@ -24,6 +24,8 @@ from app.api.endpoints.files.url_video_import import _dispatch_url_video_task
 from app.core.constants import TASK_SECRET_HANDOFF_TTL_SECONDS
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.protected_media_types import MediaCredentials
+from app.services.protected_media_types import MediaRequest
 from app.tasks import youtube_processing
 from app.tasks.youtube_processing import process_youtube_url_task
 from tests.helpers import set_youtube_policy
@@ -136,10 +138,11 @@ def test_dispatch_passes_only_a_reference_to_the_broker(
     _dispatch_url_video_task(
         db_session,
         mf,
-        "https://m.example.com/view?m=abc",
-        normal_user.id,
-        media_username=USER,
-        media_password=SECRET,
+        MediaRequest(
+            "https://m.example.com/view?m=abc",
+            user_id=normal_user.id,
+            credentials=MediaCredentials(username=USER, password=SECRET),
+        ),
     )
     assert len(sent) == 1
     assert SECRET not in repr(sent) and USER not in repr(sent)
@@ -161,7 +164,13 @@ def test_failed_dispatch_does_not_leave_the_secret_behind(
     monkeypatch.setattr(process_youtube_url_task, "apply_async", _boom)
     with pytest.raises(HTTPException):
         _dispatch_url_video_task(
-            db_session, mf, "https://m.example.com/x", normal_user.id, media_password=SECRET
+            db_session,
+            mf,
+            MediaRequest(
+                "https://m.example.com/x",
+                user_id=normal_user.id,
+                credentials=MediaCredentials(password=SECRET),
+            ),
         )
     assert fake_redis.store == {}
 
@@ -236,8 +245,7 @@ def test_task_uses_the_stored_credentials_and_deletes_them_on_success(
     )
     assert ref is not None
     _run(mf, normal_user, ref)
-    assert svc.calls[0]["media_password"] == SECRET
-    assert svc.calls[0]["media_username"] == USER
+    assert svc.calls[0]["credentials"] == MediaCredentials(username=USER, password=SECRET)
     assert fake_redis.store == {}
 
 

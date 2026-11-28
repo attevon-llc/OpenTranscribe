@@ -27,8 +27,8 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
     Generate and upload a WebP thumbnail for a video file.
 
     This task runs asynchronously after upload completion to avoid blocking
-    the upload response. It generates a thumbnail from the first second of the
-    video and stores it in MinIO.
+    the upload response. It generates a thumbnail from a representative non-black frame near the
+    start of the video and stores it in MinIO.
 
     Args:
         file_id: MediaFile ID
@@ -67,9 +67,11 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
 
         # Generate thumbnail using ffmpeg with range request support
         try:
+            with session_scope() as db:
+                duration = db.query(MediaFile.duration).filter(MediaFile.id == file_id).scalar()
             thumbnail_bytes = generate_thumbnail_from_url(
                 presigned_url=presigned_url,
-                timestamp=1.0,
+                duration=duration,
             )
 
             if not thumbnail_bytes:

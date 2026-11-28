@@ -10,11 +10,7 @@ microphone. It uses a certificate authority (CA) that the installer creates on t
 name is needed.
 
 :::info What has been checked
-The certificate, the nginx redirect and the installer prompts on this page are covered by automated
-tests (`backend/tests/unit/test_lan_*.py`). Trusting the CA on a phone or tablet
-(iOS and Android) and recording from a real phone microphone have **not** yet been confirmed on real
-devices; the steps for those follow the vendors' documented flows. If one of them does not work for
-you, please open an issue with the device, browser and version.
+The certificate, the nginx redirect and the installer prompts on this page are covered by automated tests. The iOS and Android steps follow the vendors' documented flows and are not verified on devices. If one does not work for you, please open an issue with the device, browser and version.
 :::
 
 ## What you need
@@ -173,19 +169,13 @@ is read-only and never signs in. It needs `bash`, `curl` and `openssl`.
    Add `--https-port 8443` if you changed `NGINX_HTTPS_PORT`.
 
 It checks that HTTPS answers with the certificate chaining to `ca.crt`, that the certificate names
-the address you used, that port 80 only redirects, that the plain app port (5173), the API port
-(8080) and the docs port (5183) are **not** reachable from the network, and that cookies carry
+the address you used, that port 80 only redirects, that the plain app port (5173), port 8080 and the docs port (5183) are **not** reachable from the network, and that cookies carry
 `Secure`. `--expect-untrusted` adds a control: without `ca.crt` the certificate must be rejected,
 which shows the CA is not already trusted by accident. Exit code 0 means every check passed.
 
 The script cannot see a phone's trust store or microphone prompt. It prints a short checklist for
 those: install `ca.crt`, open the address with no warning, sign in, reload and stay signed in, and
 confirm the Record page asks for microphone access.
-
-:::note
-Validated on real devices: **pending owner run** (iOS, Android, macOS, Windows). The script's
-verdict logic is unit-tested; the device flows above are not yet confirmed on hardware.
-:::
 
 ## If the server's address changes
 
@@ -204,9 +194,6 @@ certificate trusted.
 **The browser says the connection is not private.** The certificate is not trusted on that device
 (Step 4: is `ca.crt` installed and trusted?), or you opened an address the certificate does not cover (for example a new IP). Check what it
 covers with `openssl x509 -in nginx/ssl/server.crt -noout -ext subjectAltName`.
-
-**Visiting `http://` goes to a page that will not load.** In versions before 0.6.0 the redirect always
-pointed to port 443, even when `NGINX_HTTPS_PORT` was different. Update, or open the `https://` address with your port directly.
 
 **Nothing answers on 443.** Check the container: `./opentranscribe.sh status` and
 `./opentranscribe.sh logs nginx`. The start output tells you whether the nginx overlay was loaded.

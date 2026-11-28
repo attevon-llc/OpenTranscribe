@@ -35,6 +35,7 @@ import requests
 from conftest import unique_conversation_title
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from privacy_ui import open_settings_section
 from timeouts import APP_SHELL_READY_MS
 
 pytestmark = pytest.mark.chat
@@ -660,18 +661,14 @@ def test_chat_settings_section_saves(gallery_page: Page, base_url: str):
     gallery_page.goto(f"{base_url}/chat")
     gallery_page.wait_for_selector('[data-testid="chat-composer-input"]', timeout=30_000)
 
-    # Reach the settings modal the same way a user does.
+    # Reach the settings modal the same way a user does: the user menu, then the sidebar row.
     gallery_page.goto(f"{base_url}/")
     gallery_page.wait_for_selector(".gallery-action-buttons", timeout=APP_SHELL_READY_MS)
-    gallery_page.evaluate(
-        "() => window.dispatchEvent(new CustomEvent('open-settings', { detail: 'chat' }))"
-    )
+    open_settings_section(gallery_page, "Chat", exact=True)
 
     section = gallery_page.locator('[data-testid="chat-settings"]')
-    if section.count() == 0:
-        pytest.skip("Settings modal could not be opened programmatically in this build")
-
     expect(section).to_be_visible(timeout=15_000)
+    expect(section.locator('[data-testid="chat-settings-search-mode"]')).to_be_visible()
 
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,8 @@ login + download flow (mocked HTTP).
 
 from __future__ import annotations
 
+from contextlib import ExitStack
+from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -407,6 +409,49 @@ class TestBuildMediaInfo:
         assert info["mediacms_base_url"] == "https://m.example.com"
 
 
+def _session_with(
+    monkeypatch, info_body=None, *, login_body=None, info_status=200, info_extra=None
+):
+    """Stub the pinned session: login POST then media-info GET, both mocked responses."""
+    login_resp = MagicMock()
+    login_resp.status_code = 200
+    login_resp.json.return_value = {"token": "auth-tok"} if login_body is None else login_body
+    info_resp = MagicMock()
+    info_resp.status_code = info_status
+    info_resp.json.return_value = info_body if info_body is not None else {}
+    for key, value in (info_extra or {}).items():
+        setattr(info_resp, key, value)
+    session = MagicMock()
+    session.post.return_value = login_resp
+    session.get.return_value = info_resp
+    stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, session)
+    return session
+
+
+@contextmanager
+def _provider_stubs(provider, *, token_base=None, hosts=None, stored=(None, None), verify=True):
+    """Patch host/credential/SSL lookups so a test drives only the HTTP legs."""
+    with ExitStack() as stack:
+        if token_base is not None:
+            stack.enter_context(
+                patch.object(provider, "_get_token_and_base_url", return_value=token_base)
+            )
+        if hosts is not None:
+            stack.enter_context(patch.object(provider, "_get_allowed_hosts", return_value=hosts))
+        stack.enter_context(patch.object(provider, "_get_verify_ssl_for_host", return_value=verify))
+        stack.enter_context(patch.object(provider, "_get_stored_credentials", return_value=stored))
+        yield
+
+
+def _request(token: str = "vid1", **kwargs) -> MediaRequest:
+    return MediaRequest(f"https://m.example.com/view?m={token}", **kwargs)
+
+
+def _with_creds(token: str = "vid1", **kwargs) -> MediaRequest:
+    creds = MediaCredentials(username="u", password="p")
+    return _request(token, credentials=creds, **kwargs)
+
+
 # ===================================================================
 # Login and Get Info (mocked HTTP)
 # ===================================================================
@@ -415,56 +460,26 @@ class TestBuildMediaInfo:
 class TestLoginAndGetInfo:
     """_login_and_get_info with mocked requests."""
 
-    def _mock_login_success(self, base_url: str, token: str, media_info: dict):
-        """Return a side_effect function for requests.post/get mocking."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok-123"}
-        login_resp.raise_for_status = MagicMock()
-
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = media_info
-        info_resp.raise_for_status = MagicMock()
-
-        return login_resp, info_resp
-
     def test_successful_login_and_info(self, provider, _clear_mediacms_env, monkeypatch):
         """Successful login returns token, base_url, info, and auth_token."""
-        login_resp, info_resp = self._mock_login_success(
-            "https://m.example.com",
-            "vid123",
-            {"title": "Test Video", "duration": 60},
-        )
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        session = _session_with(monkeypatch, {"title": "Test Video", "duration": 60})
 
-        with (
-            patch.object(
-                provider,
-                "_get_token_and_base_url",
-                return_value=("vid123", "https://m.example.com"),
-            ),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
+        with _provider_stubs(provider, token_base=("vid123", "https://m.example.com")):
             token, base, info, auth = provider._login_and_get_info(
-                MediaRequest(
-                    "https://m.example.com/view?m=vid123",
+                _request(
+                    "vid123",
                     credentials=MediaCredentials(username="alice", password="secret"),
                 )
             )
             assert token == "vid123"
             assert base == "https://m.example.com"
             assert info["title"] == "Test Video"
-            assert auth == "auth-tok-123"
+            assert auth == "auth-tok"
 
         # Verify login was called with correct credentials, and that the redirect guard
         # (SSRF audit) is present on the pinned request.
-        mock_session.post.assert_called_once()
-        call_kwargs = mock_session.post.call_args
+        session.post.assert_called_once()
+        call_kwargs = session.post.call_args
         assert call_kwargs.kwargs["data"]["username"] == "alice"
         assert call_kwargs.kwargs["data"]["password"] == "secret"
         assert call_kwargs.kwargs["allow_redirects"] is False
@@ -480,13 +495,7 @@ class TestLoginAndGetInfo:
         self, provider, _clear_mediacms_env, monkeypatch, page_url, encoded
     ):
         """A token holding ``&``, ``#``, ``/`` or a space must stay one path segment."""
-        login_resp, info_resp = self._mock_login_success(
-            "https://m.example.com", "x", {"title": "Test Video"}
-        )
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        session = _session_with(monkeypatch, {"title": "Test Video"})
 
         with (
             patch.object(provider, "_configured_base_url", return_value="https://m.example.com"),
@@ -499,31 +508,21 @@ class TestLoginAndGetInfo:
             )
 
         assert token == "a&b#c/d e"
-        requested = mock_session.get.call_args.args[0]
+        requested = session.get.call_args.args[0]
         assert requested.endswith(f"/api/v1/media/{encoded}"), requested
 
     def test_falls_back_to_stored_credentials(self, provider, _clear_mediacms_env, monkeypatch):
         """When no credentials provided, falls back to stored."""
-        login_resp, info_resp = self._mock_login_success(
-            "https://m.example.com", "tok", {"title": "V"}
-        )
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        session = _session_with(monkeypatch, {"title": "V"})
 
-        with (
-            patch.object(
-                provider, "_get_token_and_base_url", return_value=("tok", "https://m.example.com")
-            ),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(
-                provider, "_get_stored_credentials", return_value=("stored-user", "stored-pass")
-            ),
+        with _provider_stubs(
+            provider,
+            token_base=("tok", "https://m.example.com"),
+            stored=("stored-user", "stored-pass"),
         ):
-            provider._login_and_get_info(MediaRequest("https://m.example.com/view?m=tok"))
+            provider._login_and_get_info(_request("tok"))
 
-        call_kwargs = mock_session.post.call_args
+        call_kwargs = session.post.call_args
         assert call_kwargs.kwargs["data"]["username"] == "stored-user"
         assert call_kwargs.kwargs["data"]["password"] == "stored-pass"
 
@@ -536,34 +535,17 @@ class TestLoginAndGetInfo:
             patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
         ):
             with pytest.raises(DomainError) as exc:
-                provider._login_and_get_info(MediaRequest("https://m.example.com/view?m=tok"))
+                provider._login_and_get_info(_request("tok"))
             assert exc.value.status_code == 400
             assert "Credentials" in str(exc.value.detail)
 
     def test_login_no_token_raises(self, provider, _clear_mediacms_env, monkeypatch):
         """Raises 502 when login response has no token."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {}  # No token
-        login_resp.raise_for_status = MagicMock()
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        _session_with(monkeypatch, login_body={})
 
-        with (
-            patch.object(
-                provider, "_get_token_and_base_url", return_value=("tok", "https://m.example.com")
-            ),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
+        with _provider_stubs(provider, token_base=("tok", "https://m.example.com")):
             with pytest.raises(DomainError) as exc:
-                provider._login_and_get_info(
-                    MediaRequest(
-                        "https://m.example.com/view?m=tok",
-                        credentials=MediaCredentials(username="u", password="p"),
-                    )
-                )
+                provider._login_and_get_info(_with_creds("tok"))
             assert exc.value.status_code == 502
             assert "auth token" in str(exc.value.detail)
 
@@ -571,24 +553,12 @@ class TestLoginAndGetInfo:
         """Network errors during login are wrapped as 502."""
         import requests
 
-        mock_session = MagicMock()
-        mock_session.post.side_effect = requests.exceptions.ConnectionError("Connection refused")
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        session = _session_with(monkeypatch)
+        session.post.side_effect = requests.exceptions.ConnectionError("Connection refused")
 
-        with (
-            patch.object(
-                provider, "_get_token_and_base_url", return_value=("tok", "https://m.example.com")
-            ),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
+        with _provider_stubs(provider, token_base=("tok", "https://m.example.com")):
             with pytest.raises(DomainError) as exc:
-                provider._login_and_get_info(
-                    MediaRequest(
-                        "https://m.example.com/view?m=tok",
-                        credentials=MediaCredentials(username="u", password="p"),
-                    )
-                )
+                provider._login_and_get_info(_with_creds("tok"))
             assert exc.value.status_code == 502
 
 
@@ -602,35 +572,41 @@ class TestExtractInfo:
 
     def test_extract_info_returns_media_dict(self, provider, _clear_mediacms_env, monkeypatch):
         """extract_info returns a complete media info dict."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
+        _session_with(monkeypatch, {"title": "Info Video", "duration": 90})
 
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = {"title": "Info Video", "duration": 90}
-        info_resp.raise_for_status = MagicMock()
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
-
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
-            result = provider.extract_info(
-                MediaRequest(
-                    "https://m.example.com/view?m=vid1",
-                    user_id=5,
-                    credentials=MediaCredentials(username="u", password="p"),
-                )
-            )
+        with _provider_stubs(provider, hosts={"m.example.com"}):
+            result = provider.extract_info(_with_creds(user_id=5))
             assert result["title"] == "Info Video"
             assert result["extractor"] == "mediacms"
+
+    def test_the_media_info_leg_does_not_follow_a_redirect_to_a_private_target(
+        self, provider, _clear_mediacms_env, monkeypatch
+    ):
+        """The concrete exploit from the SSRF audit: a 302 on the media-info leg to a
+        private/link-local target must never be followed.
+
+        A mocked session can't literally "follow" a redirect (that's real `requests`
+        client behaviour), so this proves the thing that stops it: the request that
+        would receive the redirect is issued with ``allow_redirects=False``. Without
+        it, `requests` (default ``allow_redirects=True``) chases the ``Location``
+        header to the attacker's chosen target and returns ITS body.
+        """
+        session = _session_with(
+            monkeypatch,
+            {"title": "redirected"},
+            info_status=302,
+            info_extra={"headers": {"Location": "http://169.254.169.254/latest/meta-data/iam/"}},
+        )
+
+        with _provider_stubs(provider, hosts={"m.example.com"}):
+            provider.extract_info(_with_creds())
+
+        info_call = session.get.call_args
+        assert info_call.kwargs.get("allow_redirects") is False, (
+            "the media-info request must refuse to follow a redirect — a mock session "
+            "cannot simulate the real client silently chasing one, but the missing "
+            "`allow_redirects=False` kwarg is exactly what lets that happen for real"
+        )
 
 
 # ===================================================================
@@ -643,227 +619,61 @@ class TestDownload:
 
     def test_download_success(self, provider, tmp_path, _clear_mediacms_env, monkeypatch):
         """Successful download writes file and returns info."""
-        # Login mock
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
-
-        # Info mock
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = {
-            "title": "Download Test",
-            "original_media_url": "/media/original/video.mp4",
-            "duration": 45,
-        }
-        info_resp.raise_for_status = MagicMock()
-
-        # Download mock (streaming)
+        session = _session_with(
+            monkeypatch,
+            {
+                "title": "Download Test",
+                "original_media_url": "/media/original/video.mp4",
+                "duration": 45,
+            },
+        )
+        info_resp = session.get.return_value
         download_resp = MagicMock()
         download_resp.status_code = 200
         download_resp.headers = {"Content-Length": "1024"}
         download_resp.iter_content.return_value = [b"x" * 1024]
-        download_resp.raise_for_status = MagicMock()
         download_resp.__enter__ = MagicMock(return_value=download_resp)
         download_resp.__exit__ = MagicMock(return_value=False)
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
         # First .get call is info, second is download (via context manager)
-        mock_session.get.side_effect = [info_resp, download_resp]
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+        session.get.side_effect = [info_resp, download_resp]
 
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
-            result = provider.download(
-                MediaRequest(
-                    "https://m.example.com/view?m=vid1",
-                    credentials=MediaCredentials(username="u", password="p"),
-                ),
-                str(tmp_path),
-            )
+        with _provider_stubs(provider, hosts={"m.example.com"}):
+            result = provider.download(_with_creds(), str(tmp_path))
             assert result.file_path.endswith(result.filename)
             assert result.info["title"] == "Download Test"
 
         # The download leg carries the same redirect guard as login/info (SSRF audit) —
         # a 302 here would write the redirected body to a file the user then owns.
-        download_call = mock_session.get.call_args_list[1]
+        download_call = session.get.call_args_list[1]
         assert download_call.kwargs["allow_redirects"] is False
 
-    def test_download_missing_original_url_raises(
-        self, provider, tmp_path, _clear_mediacms_env, monkeypatch
+    @pytest.mark.parametrize(
+        ("info_body", "detail"),
+        [
+            pytest.param({"title": "No URL"}, "original_media_url", id="missing-original-url"),
+            pytest.param(
+                {"title": "SSRF", "original_media_url": "http://evil.com/steal"},
+                "invalid media URL",
+                id="absolute-url",
+            ),
+            pytest.param(
+                {"title": "SSRF2", "original_media_url": "//evil.com/steal"},
+                "invalid media URL",
+                id="protocol-relative-url",
+            ),
+        ],
+    )
+    def test_download_rejects_a_bad_original_media_url(
+        self, provider, tmp_path, _clear_mediacms_env, monkeypatch, info_body, detail
     ):
-        """Raises 502 when original_media_url is missing from info."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
+        """A missing, absolute (SSRF) or protocol-relative original_media_url is a 502."""
+        _session_with(monkeypatch, info_body)
 
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = {"title": "No URL"}  # Missing original_media_url
-        info_resp.raise_for_status = MagicMock()
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
-
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
+        with _provider_stubs(provider, hosts={"m.example.com"}):
             with pytest.raises(DomainError) as exc:
-                provider.download(
-                    MediaRequest(
-                        "https://m.example.com/view?m=vid1",
-                        credentials=MediaCredentials(username="u", password="p"),
-                    ),
-                    str(tmp_path),
-                )
+                provider.download(_with_creds(), str(tmp_path))
             assert exc.value.status_code == 502
-            assert "original_media_url" in str(exc.value.detail)
-
-    def test_download_ssrf_absolute_url_rejected(
-        self, provider, tmp_path, _clear_mediacms_env, monkeypatch
-    ):
-        """Absolute original_media_url (potential SSRF) is rejected."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
-
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = {
-            "title": "SSRF",
-            "original_media_url": "http://evil.com/steal",  # Absolute URL = SSRF
-        }
-        info_resp.raise_for_status = MagicMock()
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
-
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
-            with pytest.raises(DomainError) as exc:
-                provider.download(
-                    MediaRequest(
-                        "https://m.example.com/view?m=vid1",
-                        credentials=MediaCredentials(username="u", password="p"),
-                    ),
-                    str(tmp_path),
-                )
-            assert exc.value.status_code == 502
-            assert "invalid media URL" in str(exc.value.detail)
-
-    def test_download_protocol_relative_url_rejected(
-        self, provider, tmp_path, _clear_mediacms_env, monkeypatch
-    ):
-        """Protocol-relative original_media_url (//) is rejected as SSRF."""
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
-
-        info_resp = MagicMock()
-        info_resp.status_code = 200
-        info_resp.json.return_value = {
-            "title": "SSRF2",
-            "original_media_url": "//evil.com/steal",
-        }
-        info_resp.raise_for_status = MagicMock()
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
-
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
-            with pytest.raises(DomainError) as exc:
-                provider.download(
-                    MediaRequest(
-                        "https://m.example.com/view?m=vid1",
-                        credentials=MediaCredentials(username="u", password="p"),
-                    ),
-                    str(tmp_path),
-                )
-            assert exc.value.status_code == 502
-
-    def test_download_login_leg_does_not_follow_a_redirect_to_a_private_target(
-        self, provider, tmp_path, _clear_mediacms_env, monkeypatch
-    ):
-        """The concrete exploit from the SSRF audit: a 302 on the media-info leg to a
-        private/link-local target must never be followed.
-
-        Before ``allow_redirects=False`` was added, ``requests`` followed a redirect
-        transparently: the login leg (validated, public) succeeds, and the media-info leg
-        responds with a 302 to ``http://169.254.169.254/latest/meta-data/...``. Because
-        ``requests`` resolves and dials that Location header itself, nothing in the old
-        code ever saw or judged the redirect target — it just returned whatever the
-        metadata endpoint said, stored under ``media_info["mediacms_raw"]``.
-
-        A mocked session can't literally "follow" a redirect (that's a real `requests`
-        client behaviour, not something a fake session does), so this test proves the
-        thing that actually stops it: the request that would receive that redirect is
-        issued with ``allow_redirects=False``. Watched red against ``git archive HEAD``
-        (pre-fix): the assertion below failed because the kwarg was entirely absent from
-        the call — this test used the mock's own default of not being called with that
-        kwarg at all, i.e. `allow_redirects` was never even sent, which is the same bug
-        `requests`' default (`allow_redirects=True`) produces at the real HTTP layer.
-        """
-        login_resp = MagicMock()
-        login_resp.status_code = 200
-        login_resp.json.return_value = {"token": "auth-tok"}
-        login_resp.raise_for_status = MagicMock()
-
-        # Simulate what a compromised/malicious MediaCMS host would answer with: a
-        # redirect response object. `raise_for_status` on a 3xx does not raise, and a real
-        # `requests.Session.get(..., allow_redirects=True)` would silently chase the
-        # `Location` header to the attacker's chosen target and return ITS body here.
-        info_resp = MagicMock()
-        info_resp.status_code = 302
-        info_resp.headers = {"Location": "http://169.254.169.254/latest/meta-data/iam/"}
-        info_resp.json.return_value = {"title": "redirected"}
-        info_resp.raise_for_status = MagicMock()
-
-        mock_session = MagicMock()
-        mock_session.post.return_value = login_resp
-        mock_session.get.return_value = info_resp
-        stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
-
-        with (
-            patch.object(provider, "_get_allowed_hosts", return_value={"m.example.com"}),
-            patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
-            patch.object(provider, "_get_stored_credentials", return_value=(None, None)),
-        ):
-            provider.extract_info(
-                MediaRequest(
-                    "https://m.example.com/view?m=vid1",
-                    credentials=MediaCredentials(username="u", password="p"),
-                )
-            )
-
-        info_call = mock_session.get.call_args
-        assert info_call.kwargs.get("allow_redirects") is False, (
-            "the media-info request must refuse to follow a redirect — a mock session "
-            "cannot simulate the real client silently chasing one, but the missing "
-            "`allow_redirects=False` kwarg is exactly what lets that happen for real"
-        )
+            assert detail in str(exc.value.detail)
 
 
 # ===================================================================

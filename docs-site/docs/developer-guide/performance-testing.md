@@ -67,7 +67,7 @@ activity rows with `--activity-only`, realigning every id sequence and making `p
 admin):
 
 ```bash
-export PERF_DIR=.claude/tmp/perf && mkdir -p "$PERF_DIR"
+export PERF_DIR=perf-data && mkdir -p "$PERF_DIR"
 docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > $PERF_DIR/seed-perf1337.dump
 sha256sum $PERF_DIR/seed-perf1337.dump
 # restore for a run, then ANALYZE:
@@ -155,9 +155,9 @@ It uses the same isolated `--fresh` stack and seed as above and refuses anything
 needs its own venv (it patches the standard library with gevent):
 
 ```bash
-python3 -m venv .claude/tmp/locust-venv
-.claude/tmp/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
-export LOCUST=.claude/tmp/locust-venv/bin/locust
+python3 -m venv locust-venv
+locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
+export LOCUST=locust-venv/bin/locust
 ```
 
 Start the stack with the per-IP development limits raised and the mock LLM, seed it, restore the

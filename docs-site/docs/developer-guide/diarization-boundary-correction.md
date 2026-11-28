@@ -164,21 +164,15 @@ split-pipeline stages reconstruct them from pinned values without re-reading the
 
 ## Configuration surface
 
-All boundary settings are DB-backed `SystemSettings` and exposed through the admin API and
-UI. No `.env` variables are *required* — env is fallback-only.
+All boundary settings are DB-backed `SystemSettings` (env is fallback only). The user-facing
+toggles and their effect are in the [features page](../features/boundary-correction.md).
 
 - **API:** `backend/app/api/endpoints/engine_settings.py` — `GET ""`, `POST "/update"`,
-  `DELETE "/{key}"` (reset to env/default). Each value is returned with its `source`
-  (`db` / `env` / `default`). The update model validates `boundary_acoustic_cosine_margin`
-  ∈ [0, 1] and `boundary_acoustic_max_word_dur` ∈ [0.1, 5.0].
-- **UI:** `frontend/src/components/settings/EngineSettings.svelte` — Settings → Speaker Identification →
-  Speaker Engine. Toggles for smoothing and acoustic re-check, plus the cosine-margin and
-  max-word-duration inputs.
-
-The admin-facing keys (`engine.boundary_smoothing_enabled`,
-`engine.boundary_acoustic_recheck_enabled`, `engine.boundary_acoustic_cosine_margin`,
-`engine.boundary_acoustic_max_word_dur`) are the ones surfaced in the UI; the advanced
-smoother knobs (`engine.boundary_max_island_words`, etc.) are DB-overridable but not shown.
+  `DELETE "/{key}"` (reset to env/default) and `GET "/metrics"`. Each value is returned with its
+  `source` (`db` / `env` / `default`). The update model validates `boundary_acoustic_cosine_margin`
+  in [0, 1] and `boundary_acoustic_max_word_dur` in [0.1, 5.0].
+- **UI:** `frontend/src/components/settings/EngineSettings.svelte`. The advanced smoother knobs
+  (`engine.boundary_max_island_words`, etc.) are DB-overridable but not shown.
 
 ## Metrics module
 
@@ -220,10 +214,8 @@ python /app/scripts/benchmark_boundary.py \
     --models large-v3 --sample 5 --smoothing on --out <output dir>
 ```
 
-In dev the container's `/app` is the repo's `backend/` directory, so the script is
-`/app/scripts/benchmark_boundary.py`. The repo's `docs/benchmark-corpus/corpus.json` is outside
-that bind mount: copy it (and the media it lists) somewhere under `backend/`, or add a bind mount,
-and pass that path. `--out` is required; `--cache-dir` defaults to `<out>/cache`.
+The script path is `/app/scripts/benchmark_boundary.py`; the corpus file must be visible inside the
+container. `--out` is required; `--cache-dir` defaults to `<out>/cache`.
 
 Reference resolution (`--reference auto`): a positional `*.words.json` is used exactly
 (no mapping); otherwise a `*.ref.rttm` is midpoint-mapped via `assign_words_from_turns`.

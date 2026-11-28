@@ -11,18 +11,10 @@ driven by `scripts/release.sh`. Nothing here is a checklist you follow by hand;
 the mechanics are code, and the gates fail loudly.
 
 :::info[Why it works this way]
-The process used to be three markdown checklists that disagreed with each other.
-The most recent release proved the cost: one of them documented "append a row to
-`expected-schemas.tsv`", nothing enforced it, and the row was silently skipped —
-so the file that called itself "the single source of truth for the schema version
-of each release" was wrong and no one noticed for four months.
-
-Every rule below is either **derived at run time** or **enforced by a check**.
-Nothing depends on remembering. The same failure shape recurred once more
-(issue #783): `FROM_VERSIONS` was documented as running the upgrade scenario
-once per source, and did nothing — assigned into a variable, read by no loop.
-It is now the derivation described under [The rehearsal scenarios](#the-rehearsal-scenarios)
-below, guarded by a test that fails on any documented knob nothing reads.
+The process used to be three markdown checklists that disagreed with each other, and a rule
+nothing enforced was silently skipped. Every rule below is therefore either **derived at run
+time** or **enforced by a check**, so nothing depends on remembering. A test fails on any
+documented knob that nothing reads.
 :::
 
 ## The command
@@ -60,7 +52,7 @@ were implemented, stages still `pending` whose work was done by hand. `reset`
 clears `.release/<version>/` and nothing else: no artifact, image, or tag is
 touched. It prints what it will clear and asks first.
 
-### Driving it from a script or an agent
+### Driving it from a script or CI
 
 Exit codes are stable, so nothing has to parse prose to know what happened:
 
@@ -88,11 +80,11 @@ and JSON to **stdout**, so they never interleave:
  "next":["--force-scan \"reason\"","fix the findings and re-run"]}
 ```
 
-`next[]` enumerates the **legal moves** from that state — it exists so an agent
+`next[]` enumerates the **legal moves** from that state — it exists so automation
 recovers with a supported action instead of inventing one.
 
 `./scripts/release.sh status --json` returns the whole ledger, which is the
-resume point for an agent that lost its context.
+resume point after an interrupted run.
 
 ### Overriding a gate
 
@@ -105,8 +97,8 @@ A gate can be overridden, never silently:
 The reason is **mandatory** — there is deliberately no bare `--force`, because an
 override with no recorded justification is the thing the mechanism exists to
 prevent. The stage is recorded as `overridden` with the operator and the reason,
-not as a pass, and it surfaces in the readiness report. The Fortune-100 posture
-is not "no exceptions"; it is "no *undocumented* exceptions".
+not as a pass, and it surfaces in the readiness report.  The posture is not "no
+exceptions"; it is "no *undocumented* exceptions".
 
 `--force-<stage>` works for any stage, and an unknown stage name is rejected
 rather than silently ignored.
@@ -175,7 +167,7 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 ## How `run` schedules the stages
 
 `run` executes the selected stages in order, with one overlap: when `test` and `build` are both selected,
-`test` (its own fresh stack, GPU 1) runs in the background beside `build` then `scan`. The stage scripts and
+`test` (its own fresh stack) runs in the background beside `build` then `scan`. The stage scripts and
 their arguments are unchanged; only the schedule is. Output of the background `test` goes to
 `.release/<version>/logs/test.log` (`test.json` with `--json`). Both branches always finish and every
 failure is reported, not only the first; `rehearse` and the later stages start only after both. `--serial`
@@ -193,10 +185,10 @@ stack when that marker exists. A stack you stopped by hand has no marker and is 
 release. Opt out with `RELEASE_DEFER_STACK_RESTORE=0`. The shared logic is
 `scripts/release/live-stack-lib.sh`.
 
-**The final wave gate is `release.sh test`.** For a release candidate the wave's backend phase is
+**The final gate is `release.sh test`.** For a release candidate the backend phase is
 `./scripts/release.sh test <version>` run in the checkout the release is cut from, not a separate
-`run-integration-tests.sh` pass: the release test's flags are a superset of the wave's, so running it once
-covers both. Then `./scripts/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
+`run-integration-tests.sh` pass: the release test's flags are a superset, so running it once covers
+both. Then `./scripts/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
 at an ancestor with only evidence-neutral changes since.
 
 **What `test` does and does not cover.** `test` exercises the dev images (bind-mounted source), not the
@@ -207,32 +199,12 @@ pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm6
 
 ## Running the test stage
 
-The `test` stage runs the dev gate against its own isolated `--fresh` stack, never the dev stack or the NAS
-data, so its verdict does not depend on what a long-lived database happens to hold. The flow, the
-preflight, the parallelism rule (`test` may run beside `build` then `scan`), detached runs, waivers and the
-evidence-neutral rules are in the release skill, `.claude/skills/release/SKILL.md` ("Running the stages");
-this page keeps the explanations. Closing a release (git, docker, scratch, records, milestone) is the skill's
-"Closing the release" checklist; its mechanical half is `scripts/release-tidy.sh`, which lists by default and acts only with `--yes`, delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only) and `./opentr.sh test-cleanup`.
-
-### Lessons learned (v0.6.1)
-
-- **NAS-backed docker volumes make OpenSearch slow.** Here the docker root is network storage; a named
-  volume's fsync took seconds and OpenSearch answered 503 `process_cluster_event_timeout_exception` on every
-  create-index. The test stack keeps OpenSearch and Postgres data on tmpfs.
-- **The tmpfs must exceed the compose disk watermarks.** `docker-compose.yml` uses absolute free-space
-  watermarks (low 30 GB, high 20 GB, flood 10 GB); a smaller volume made OpenSearch block index creation
-  cluster-wide at boot (`index_create_block_exception`). A test pins the size above the watermark.
-- **A fresh admin gets the first-run setup wizard.** Its modal backdrop intercepts every click, so browser
-  tests timed out. The stage completes it once through the same endpoint the UI uses. No browser test
-  exercises the wizard's terms step; only its component test does.
-- **Mock ports versus the opentr offset.** `opentr.sh` treats an exported `<NAME>_PORT` as a base and
-  offsets it again, so resolved mock ports travel as `OT_RESOLVED_MOCK_*_PORT`, and the container-side port
-  (what the backend reaches) never follows the host offset.
-- **Warm the frontend before browser tests.** A cold Vite dev server compiles each route on first request;
-  three parallel browsers hit "500 / Internal Error" on different pages each run. `warm_frontend.py` visits
-  every discovered route once.
-- **Rehearsal premises must be derived.** A check seeding data for a migration that the FROM release already
-  shipped (v448 in 0.6.0) failed for a reason unrelated to the product. Such checks are now `N/A` by rule.
+The `test` stage runs the dev gate against its own isolated `--fresh` stack, never the dev stack or
+live data, so its verdict does not depend on what a long-lived database happens to hold. It may run
+beside `build` then `scan`. Closing a release (git, docker, scratch, records, milestone) has a
+mechanical half in `scripts/release-tidy.sh`, which lists by default and acts only with `--yes`,
+delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only) and
+`./opentr.sh test-cleanup`.
 
 ## Cutting a patch release
 
@@ -645,7 +617,7 @@ manifest for an architecture string, which a *degraded but present* arm64 leg pa
 ## Signing the published images
 
 Published images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/)
-using a key the project owner holds (keyed signing; signing from a CI workflow identity is a later
+using a key held by the release operator (keyed signing; signing from a CI workflow identity is a later
 step). Design, the measured behaviour of the pinned cosign and every flag's source:
 `docs/design/container_image_signing_plan.md`. What users do with the result:
 [Verify our container images](../operations/verify-images.md). The key itself, and the one
@@ -710,7 +682,7 @@ How it fits the stages:
 attestations) and the update file list with the same key, through the same pinned cosign
 (`scripts/lib/cosign.pin`, installed by `scripts/install-cosign.sh`) and the same default signing
 config, so both signatures are also recorded in the public Rekor log. The private key is held by the
-owner, never stored in the repository, and supplied as **one variable pair**:
+release operator, never stored in the repository, and supplied as **one variable pair**:
 
 ```bash
 export COSIGN_KEY=~/secure-dir/cosign.key     # path, mode 0600, outside every checkout
@@ -730,7 +702,7 @@ FIPS-approved, no download of a verifier); the same signature is also in Rekor, 
 uploads it to, so it is publicly auditable but the updater does not depend on the log. Design and tool
 choice: `docs/design/update_signing_plan.md`.
 
-**One-time setup (owner):**
+**One-time setup (release operator):**
 
 ```bash
 scripts/install-cosign.sh                       # the pinned cosign (checksum-verified)
@@ -841,6 +813,4 @@ matrix runs the release twice.
 | `scripts/lib/release-verify.sh` | The verifier (sourced by `opentranscribe.sh`, embedded verbatim in `setup-opentranscribe.sh`) |
 | `scripts/release-tests/` | The four rehearsal scenarios + `lib/guardrails.sh` |
 | `scripts/release-tests/selftest-cleanup.sh` | Numbered cases over the harness's own destructive paths; prints a pass/fail tally — **run after any `guardrails.sh` change** |
-| `.claude/skills/release/SKILL.md` | The agent-facing interface |
 | `docs/RELEASE_PROCESS.md` | Historical pointer — superseded by this page |
-| `CLAUDE.md` → "Cutting a release" | The short version agents read first |

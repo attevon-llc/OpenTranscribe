@@ -52,7 +52,9 @@ no" and "the rehearsal found a regression" look identical. `gr_confirmation_gate
 nobody agreed to run is no longer recorded as a rehearsal that failed.
 
 **Exit codes are the shared contract** with `scripts/release.sh`: `0` pass, `1` gate failed,
-`2` misuse, `3` precondition unmet, `4` operator abort. Stage 3 legs additionally require
+`2` misuse, `3` precondition unmet, `4` operator abort. `test-matrix.sh` itself adds `5`
+(`EXIT_NOT_MEASURED`): every leg that ran passed, but a smoke leg reported NOT MEASURED, which
+must not share an exit code with a fully measured pass. Stage 3 legs additionally require
 `--yes`, because they rebuild images and rehearse real deployments for hours.
 
 ⚠️ **This repo has two exit-code conventions**, and each leg declares which one its command
@@ -81,9 +83,9 @@ login) and asserts on outcome, not just that a command exited 0.
 
 | Mode | Stage / leg | Coverage | Known gaps |
 |---|---|---|---|
-| Dev — baseline | Stage 2A | Real: upload, e2e, chat vs mock + real vLLM, all 3 auth IdPs | Leg 4 (real vLLM) is **not reproducible on a single 12 GB GPU** — the default model does not fit at any documented setting ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608)); see Cycle 2A below for the numbers and the (unverified) `--enforce-eager` escape hatch |
+| Dev — baseline | Stage 2A | Real: upload, e2e, chat vs mock + real vLLM, all 3 auth IdPs | Leg 4 (real vLLM) is **not reproducible on a 12 GB GPU** — the default model does not fit at any documented setting ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608)); see Cycle 2A below for the numbers and the (unverified) `--enforce-eager` escape hatch |
 | Dev — GPU scaling | Stage 2B | Real: N-worker topology, concurrent uploads, OOM check | [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609): the Flower leg only proves the worker answered a `?refresh=1` broadcast, not that N workers are registered in the plain `/api/workers` snapshot — that endpoint is a one-shot cache taken at Flower's own process startup and is never refreshed on a timer, so an unrefreshed read can omit a healthy worker forever |
-| Dev — diarization | Stage 2C | Real: diar-native default path. PyAnnote fallback coverage is **partial** — see gaps | `diar-native-smoke.sh` exits `4` (NOT MEASURED) when no sidecar container is found. `test-matrix.sh` now exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED, and `run-integration-tests.sh` treats it as a non-fatal skip **only when the sidecar was not expected** (`diar_native_sidecar_expected()`: engine.diarizer_backend resolves to native AND weights-or-token are configured) — when it WAS expected, NOT MEASURED is filed as a FAILURE, not a skip (issue #669). Of the four suites this leg leans on: `test_native_embedding_equivalence.py`'s core sidecar-vs-PyAnnote equivalence claim is now asserted against a **frozen, committed reference vector** (`tests/fixtures/embeddings/pyannote_v4_reference_vectors.json`) and needs no `pyannote.audio` import, so it survives PyAnnote's absence — one PyAnnote-requiring re-validation test remains inside it and is separately named. The `karpathy_10m.*` PyAnnote fixture trio is still live (PyAnnote is not being removed on this branch) with a corrected, per-trio-verified regeneration procedure. `test_diarizer_lifecycle.py` is untouched by this pass and remains PyAnnote-pinned. `test_diarization_perf_gates.py` measures **PyAnnote-on-A6000 timings only** — it does not gate diar-native's own performance at all, and its docstring now says so explicitly rather than implying native coverage; no native perf gate exists yet (issue #669) |
+| Dev — diarization | Stage 2C | Real: diar-native default path. PyAnnote fallback coverage is **partial** — see gaps | `diar-native-smoke.sh` exits `4` (NOT MEASURED) when no sidecar container is found. `test-matrix.sh` now exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED, and `run-integration-tests.sh` treats it as a non-fatal skip **only when the sidecar was not expected** (`diar_native_sidecar_expected()`: engine.diarizer_backend resolves to native AND weights-or-token are configured) — when it WAS expected, NOT MEASURED is filed as a FAILURE, not a skip (issue #669). Of the four suites this leg leans on: `test_native_embedding_equivalence.py`'s core sidecar-vs-PyAnnote equivalence claim is now asserted against a **frozen, committed reference vector** (`tests/fixtures/embeddings/pyannote_v4_reference_vectors.json`) and needs no `pyannote.audio` import, so it survives PyAnnote's absence — one PyAnnote-requiring re-validation test remains inside it and is separately named. The `karpathy_10m.*` PyAnnote fixture trio is still live (PyAnnote is not being removed on this branch) with a corrected, per-trio-verified regeneration procedure. `test_diarizer_lifecycle.py` is untouched by this pass and remains PyAnnote-pinned. `test_diarization_perf_gates.py` measures **PyAnnote timings on one reference GPU only** — it does not gate diar-native's own performance at all, and its docstring now says so explicitly rather than implying native coverage; no native perf gate exists yet (issue #669) |
 | Dev — lite/CPU | Stage 2D | **Topology-only** — proves no GPU worker/memory, uploads nothing | The pipeline itself (ASR/search/chat) is NOT exercised here — see the lite-mode rehearsal row below |
 | Prod — model downloader, cold cache | Stage 3, Scenario D (`test-cold-model-download.sh`, criteria `cold-cache-*`) | Real: every `download-models.py` group, each in its own container, from an empty cache, CPU-only (no `--gpus`, `torch.cuda.is_available()` asserted False), in the image under test with the release checkout's script mounted; weights checked on disk independently of exit codes; nltk run on a `cp -al` copy must fail naming pathsec or leave a loadable corpus. A passing run becomes Scenario A's model cache. v0.6.0's image fails it (`pyannote(rc=1)`) | **Does not prove**: the downloader on a GPU (the v0.6.0 failure was identical on GPU 1, so CPU is the deterministic leg; `--gpus` code paths such as float16 are not exercised); `download-models.sh` itself (its mounts are unit-tested equal, its GPU detection and token prompt are not run); the whole script in ONE process (each group is its own `--only` run); a network-restricted host; the lite image (no lite install runs `download-models.py`). Needs `HUGGINGFACE_TOKEN`, else not-measured |
 | Prod — fresh install | Stage 3 | Real: full install against a built image, model cache seeded from Scenario D's cold download when it passed (else the warm shared cache; `model-cache-source.txt` says which) | The installer's own `download_ai_models` is still skipped (`OPENTRANSCRIBE_UNATTENDED=1`); Scenario D is what runs the downloader |
@@ -111,7 +113,7 @@ still exits 0?" and write that test first.
 | # | Command | Pass criterion |
 |---|---|---|
 | 1 | `scripts/safe-precommit.sh run --all-files` | Exit 0, no `files were modified by this hook` |
-| 2 | `./scripts/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml` (per-checkout since 2026-11-09). `--require-fresh` (added 2026-09-07) refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/run-backend-tests.sh` |
+| 2 | `./scripts/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/run-backend-tests.sh` |
 | 3 | `python3 scripts/audit-tests.py backend/tests` + `python3 scripts/audit-tests.py --selftest`; `cd frontend && npm run test:audit && npm run test:audit:selftest` | Exit 0, no `SELF-TEST BROKEN`, DEFERRED (backlog) count not increased vs the prior run |
 | 4 | `./scripts/frontend-check.sh --no-claude --check-only` | Exit 0 |
 | 5 | `cd docs-site && npm run build` | Exit 0 |
@@ -143,7 +145,7 @@ none of them touches Celery worker scaling or `COMPOSE_PROFILES` (that's Cycle 2
 
 ⚠️ **`LLM_TEST_VLLM_GPU_UTIL <= 0.45` alone does NOT make the default model fit a 12 GB card — it
 does not fit at ALL, at any tested setting** ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608)).
-Measured on an idle RTX 3080 Ti (11.62 GiB visible to the container, every other GPU-resident
+Measured on an idle 12 GB card (11.62 GiB visible to the container, every other GPU-resident
 container stopped first so the *entire* card was free):
 
 - Loading the model's weights alone (`--dtype float16 --quantization awq`, both hardcoded in
@@ -156,7 +158,7 @@ container stopped first so the *entire* card was free):
   against the 11.62 GiB visible, and this crash is not bounded by `--max-num-batched-tokens`,
   `--max-num-seqs`, or `--max-model-len` either.
 
-So on a single-usable-12GB-GPU host, leg 4 (real vLLM) of this cycle is currently **⊘ NOT
+So on a host whose only usable GPU has 12 GB, leg 4 (real vLLM) of this cycle is currently **⊘ NOT
 MEASURED** — do not spend time chasing a `GPU_UTIL` value that will fit; none does. Two options,
 neither verified yet:
 
@@ -167,11 +169,9 @@ neither verified yet:
    trusting it as the new guidance.
 2. Point `LLM_TEST_MODEL` at a smaller model that is known to fit instead.
 
-On a **multi-GPU** host (this project's documented reference hardware: GPU 1 for
-transcription/diarization, GPUs 0/2 reserved A6000s with 49 GiB each), point
-`LLM_TEST_GPU_DEVICE_ID` at one of the larger idle cards — the default model is proven there
-(compose file header) — or sequence the LLM legs (3-4 below) after the transcription-heavy legs
-(1-2) finish if only the transcription GPU is available.
+On a **multi-GPU** host, point `LLM_TEST_GPU_DEVICE_ID` at a larger idle card (the default model is
+proven on a 48 GB card; see the compose file header), or sequence the LLM legs (3-4 below) after
+the transcription-heavy legs (1-2) finish if only the transcription GPU is available.
 
 Run these legs serially against that one stack. LLM provider and auth method are both
 single-valued DB-backed `SystemSettings`, so concurrent legs would race each other's config —
@@ -234,7 +234,7 @@ still importing torch/whisperx when Flower booted is absent from it forever; see
 `celery-worker-gpu-scaled` logs during the run, and batch wall-clock is less than N times a
 single-file baseline.
 
-#### diar-native routing under gpu-scale / gpu-split — HARDWARE-GATED, last verified 2026-09-05
+#### diar-native routing under gpu-scale / gpu-split — hardware-gated
 
 These two rows cannot be cleared by `docker compose config` or by "a job completed": the
 PyAnnote fallback is silent by design, so an unreachable sidecar still yields correct
@@ -255,62 +255,45 @@ cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
 `celery-worker-gpu-diarize` both up, the broker picks the worker and the result is
 unattributable; the probe skips as NOT MEASURED rather than passing.
 
-| Row | Last verified | Evidence |
-|---|---|---|
-| `--gpu-scale` reaches diar-native | 2026-09-05 | `celery-worker-gpu-scaled`: `native diarization done in 2.8s`, `diarization_provider == "native"`, 0 fallback lines |
-| `--with-gpu-split` reaches diar-native | 2026-09-05 | `celery-worker-gpu-diarize`: `native diarization done in 3.3s`, 0 fallback lines; `celery-worker-gpu-transcribe` diarized nothing, i.e. it forwarded |
+| Row | Evidence |
+|---|---|
+| `--gpu-scale` reaches diar-native | `celery-worker-gpu-scaled`: `native diarization done in 2.8s`, `diarization_provider == "native"`, 0 fallback lines |
+| `--with-gpu-split` reaches diar-native | `celery-worker-gpu-diarize`: `native diarization done in 3.3s`, 0 fallback lines; `celery-worker-gpu-transcribe` diarized nothing, i.e. it forwarded |
 
-**Criterion 5 of #711 — VERIFIED on real hardware, 2026-09-05 (cross-card).** The *device*
-relationship between the sidecar and the gpu-scale worker was the one remaining unmet
-criterion: `GPU_SCALE_DEVICE_ID` defaults to `2` while the sidecar defaults to
+**Cross-card placement.** `GPU_SCALE_DEVICE_ID` defaults to `2` while the sidecar defaults to
 `DIAR_NATIVE_GPU:-${GPU_DEVICE_ID:-0}`, so the shipped defaults describe a **cross-card**
-arrangement. The earlier 2026-09-05 run above had both on one card (GPU 1) because the host
-was believed to have only one usable GPU for this project; that was out of date — a second
-RTX A6000 (GPU 2) is idle and available (GPU 0 stays off limits: `tritonserver` +
-an unrelated container).
+arrangement, and it must be verified on two different physical cards, not on one.
 
-`opentr.sh` gained a `--diar-native-gpu N` flag for this (applied *after* `--gpu-device`, so
-the two can differ — `--gpu-device` alone pins every `GPU_DEVICE_VARS` entry, including
-`DIAR_NATIVE_GPU`, to the same value). Use the flags, not exports: `opentr.sh` sources `.env`
-after your environment, so `GPU_SCALE_DEVICE_ID=2 ./opentr.sh start ...` starts the scaled
-workers on whatever card `.env` names. It now prints a warning for each exported device id that
-lost and the flag that does what you meant:
+`opentr.sh` has a `--diar-native-gpu N` flag for this (applied *after* `--gpu-device`, so the two
+can differ; `--gpu-device` alone pins every `GPU_DEVICE_VARS` entry, including `DIAR_NATIVE_GPU`,
+to the same value). Use the flags, not exports: `opentr.sh` sources `.env` after your environment,
+so an exported `GPU_SCALE_DEVICE_ID` is overridden, and it prints a warning for each exported
+device id that lost.
 
 ```bash
-./opentr.sh start dev --fresh xcard711 --gpu-scale --port-offset 300 \
-  --gpu-device 2 --diar-native-gpu 1
-# resolves to: GPU_SCALE_DEVICE_ID=2 (RTX A6000), DIAR_NATIVE_GPU=1 (RTX 3080 Ti)
+./opentr.sh start dev --fresh xcard --gpu-scale --port-offset 300 \
+  --gpu-device <worker-gpu> --diar-native-gpu <sidecar-gpu>
 
-cd backend && POSTGRES_PORT=5476 BACKEND_PORT=5474 \
+cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
   venv/bin/python -m pytest tests/integration/test_diar_native_cross_card_placement_live.py \
   --override-ini="addopts=" -m "integration or gpu" -v
 ```
 
-Ground truth was taken by PID, not by the `device_ids:` reservation alone: `docker top
-otfresh-xcard711-diar-native` (pid 3559215) and `docker top
-otfresh-xcard711-celery-worker-gpu-scaled` (pid 3558939) were cross-referenced against
-`nvidia-smi --query-compute-apps=pid,gpu_uuid` + `nvidia-smi --query-gpu=index,uuid` —
-the sidecar's pid held a CUDA context on `GPU-272aeadc…` (nvidia-smi index 1, RTX 3080 Ti,
-808 MiB) and the worker's pid on `GPU-5933f022…` (index 2, RTX A6000, 1318 MiB): two
-different physical cards, confirmed. Two diarizations in that arrangement both went
-through `otfresh-xcard711-celery-worker-gpu-scaled`, logged `native diarization done in
-2.6s` / `1.5s` (a third run afterward: `0.7s` / `0.6s`), `diarization_provider ==
-"native"` on both rows, and zero `falling back to pyannote` lines.
+Take ground truth by process, not by the `device_ids:` reservation alone: cross-reference
+`docker top` of the sidecar and of the worker against
+`nvidia-smi --query-compute-apps=pid,gpu_uuid` and `nvidia-smi --query-gpu=index,uuid`, and confirm
+the two processes hold CUDA contexts on different cards. Then check the job logs show
+`native diarization done` and no `falling back to pyannote` lines.
 
-**Finding: cross-card WORKS and is not measurably slower.** All four cross-card runs
-(0.6–2.6s) overlap the same-card baseline above (2.8s) — the loopback hop between two
-containers on the compose bridge network costs nothing next to GPU compute time on this
-host. This is one measurement on one host under light load, not a general throughput claim
-under contention. New live probe: `test_diar_native_cross_card_placement_live.py`
-(integration/gpu-marked, same CI exemption as its sibling); unmarked companion guard:
-`test_opentr_diar_native_gpu_override.py`.
+Cross-card placement works and was not measurably slower than same-card: the loopback hop between
+two containers on the compose bridge costs nothing next to GPU compute. That is one measurement
+under light load, not a throughput claim under contention. The live probe is
+`test_diar_native_cross_card_placement_live.py` (integration/gpu-marked, so never run in CI); the
+unmarked companion guard is `test_opentr_diar_native_gpu_override.py`.
 
-The default worker (`celery-worker`, scaled up via `GPU_SCALE_DEFAULT_WORKER=1`) is ALSO
-diarize-capable and was up alongside `celery-worker-gpu-scaled` in this environment,
-which reproduces the same broker-picks-the-worker ambiguity #764 already documented for
-gpu-scale vs. gpu-split — it was stopped with `docker stop
-otfresh-xcard711-celery-worker` (not signaled, not reconfigured) before the measurement
-above so the result stayed attributable.
+The default worker (`celery-worker`, scaled up via `GPU_SCALE_DEFAULT_WORKER=1`) is also
+diarize-capable; when it is up beside `celery-worker-gpu-scaled` the broker picks the worker and
+the result is unattributable. Stop it with `docker stop` (not a signal) before measuring.
 
 ### Cycle 2C — diarization providers (~20 min, can fold into 2A if VRAM allows)
 
@@ -439,7 +422,7 @@ release-test stack still holding the stock `opentranscribe-*` names from an earl
 the CA, brings up prod+nginx+PKI, waits for the mTLS listener on 5182, runs the suite with
 `RUN_PKI_E2E=true` (without which `test_pki.py` skips wholesale and the leg would "pass" having
 run nothing), and stops the stack again. `--keep-stack` leaves it up for inspection. It follows
-the standard exit contract: `0`/`1`/`2`/`3`/`4`.
+the standard exit contract: `0`/`1`/`2`/`3`/`4`/`5`.
 
 **Scope decisions, stated explicitly:**
 
@@ -554,7 +537,8 @@ change, and don't add a leg to the dispatcher without a row here.
 
 - Every leg is non-interactive (`--yes` bypasses confirmation prompts).
 - Exit codes follow `release.sh`'s stable contract: `0` pass, `1` gate failed, `2` misuse, `3`
-  precondition unmet, `4` operator abort.
+  precondition unmet, `4` operator abort, `5` NOT MEASURED (every leg that ran passed, but at
+  least one reported it could not measure).
 - `--json` output matches `release.sh`'s shape: `{stage, leg, status, criteria[], next[]}`.
 - State is held in a gitignored per-run ledger; nothing persists across invocations except that.
 - Stage 1 needs no GPU and is the CI-safe subset. Stages 2-4 need a GPU runner and a stack that

@@ -6,7 +6,7 @@ description: Architecture decision record for replacing MinIO with Silo as OpenT
 
 # Decision record: the bundled object store
 
-Status: accepted by the project owner, 2026-10-31. Revisit: 2027-04-30 (six months).
+Status: accepted, 2026-10-31. Revisit: 2027-04-30 (six months).
 
 Evidence lives in two research reports in the repository:
 [`docs/design/s3_object_store_alternatives_v060.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/design/s3_object_store_alternatives_v060.md)
@@ -51,38 +51,17 @@ Zenko CloudServer (no arm64), LocalStack (a test emulator), Apache Ozone (multi-
 the Bitnami image (gone) were also disqualified. Full table with image refs and probe results:
 the alternatives report, section 2.
 
-## What comparable projects chose
-
-| Project | Choice | Reference |
-|---|---|---|
-| Grafana Loki | Silo (compose stacks and Helm) | [loki#25393](https://github.com/grafana/loki/pull/25393) |
-| Grafana Mimir | Silo | [mimir#16604](https://github.com/grafana/mimir/pull/16604) |
-| Argo Workflows | Silo | [argo-workflows#17073](https://github.com/argoproj/argo-workflows/pull/17073) |
-| Plane | Silo | [plane#9963](https://github.com/makeplane/plane/pull/9963) |
-| RAGFlow | Silo | [ragflow#18231](https://github.com/infiniflow/ragflow/pull/18231) |
-| Coolify | Silo (one-click template) | `templates/compose/minio.yaml` in coollabsio/coolify |
-| Testcontainers-java | Accepts Silo as a compatible image | [testcontainers-java#12113](https://github.com/testcontainers/testcontainers-java/pull/12113) |
-| Langfuse | Chainguard MinIO | [langfuse#10585](https://github.com/langfuse/langfuse/pull/10585) |
-| Supabase (self-hosted) | Chainguard MinIO | `docker-compose.s3.yml` in supabase/supabase |
-| Mattermost | Chainguard MinIO | [mattermost#38495](https://github.com/mattermost/mattermost/pull/38495) |
-| Kubeflow Pipelines | SeaweedFS (default since 2.15) | [pipelines#11965](https://github.com/kubeflow/pipelines/pull/11965) |
-| Sentry self-hosted | SeaweedFS | [self-hosted#3498](https://github.com/getsentry/self-hosted/pull/3498) |
-| PostHog | SeaweedFS, data copied to a new volume | [posthog#100887](https://github.com/PostHog/posthog/pull/100887) |
-| Onyx | SeaweedFS, copy job | [onyx#15249](https://github.com/onyx-dot-app/onyx/pull/15249) |
-| MLflow, LobeHub | RustFS (examples and dev stacks) | [mlflow#21099](https://github.com/mlflow/mlflow/pull/21099), [lobehub#19572](https://github.com/lobehub/lobehub/pull/19572) |
-| Milvus, Airbyte, Budibase | Rehosted a frozen old MinIO | [milvus#53889](https://github.com/milvus-io/milvus/pull/53889) |
-
 Projects that must keep their data in place mostly chose a patched MinIO fork. Every project that
-left the MinIO on-disk format copied its data side by side into a new volume. None did it in place.
+left the MinIO on-disk format copied its data side by side into a new volume; none did it in place.
+The per-project evidence is in the adoption survey linked above.
 
 ## Decision
 
-For 0.6.0, the `minio` service runs
-`docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7`.
-The service name, volume, ports and environment are unchanged, so existing installs upgrade
-without moving any data.
+The `minio` service runs the pinned Silo image (the exact tag and digest are in
+`docker-compose.yml`). The service name, volume, ports and environment are unchanged, so existing
+installs upgrade without moving any data.
 
-After the release:
+Follow-up work, not yet done:
 
 1. Mirror the pinned Silo digest into our own Docker Hub namespace under a non-"minio" name.
 2. Make the backend S3-generic by putting the presign identity behind an interface.
@@ -112,24 +91,12 @@ After the release:
 - **Fallback if Silo stalls.** Chainguard maintains a company-staffed public fork
   (`chainguard-forks/minio`) of the same on-disk format with the same advisory fixes. Its tags are
   public AGPL source, so we could build it ourselves.
-- **Unverified compatibility.** The in-place claim comes from PGSTY's documentation and is being
-  tested against our data, including encrypted objects, before release.
+- **In-place compatibility.** The claim comes from PGSTY's documentation; upgrade notes ask for a
+  backup first for that reason.
 
-## SeaweedFS adoption caveats
-
-If we evaluate SeaweedFS as the long-term default, the survey found these to plan for:
-
-- **Anonymous by default.** Without credentials it starts in an allow-all mode. Always set
-  credentials.
-- **Telemetry on by default.** The master reports to the project unless disabled explicitly.
-- **Data directory defaults to `/tmp`** under `weed server`, which lost Sentry users' data on
-  restart. Set the data directory explicitly.
-- **Advisories.** Many 2026 advisories target its internal gRPC, volume, filer and SFTP surfaces.
-  Publish only the S3 port.
-- **Space reclamation.** Sentry users reported storage that did not shrink after deletes and
-  cleanup. OpenTranscribe deletes media for takedowns, so vacuum behaviour must be rehearsed.
-- **No in-place migration from MinIO.** A side-by-side copy is required.
-- **Single-maintainer risk** is lower than Silo's but still present.
+If SeaweedFS is evaluated as the long-term default, the adoption survey lists the caveats to plan for
+(anonymous default, telemetry default, `/tmp` data directory, space reclamation, no in-place
+migration from MinIO).
 
 ## Revisit
 

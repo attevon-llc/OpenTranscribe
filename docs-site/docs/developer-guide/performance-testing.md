@@ -8,18 +8,18 @@ How to find out whether a database query is slow at scale, prove a fix made it f
 fast. Everything here runs on a local, isolated `--fresh` stack seeded with synthetic data; it never
 touches the shared dev stack or real data.
 
-The method was built for the query review (issue #1337). The tools live in
+The tools live in
 `scripts/perf/query-review/`, `scripts/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
 and `backend/tests/query_budget.py`.
 
 ## The method, in order
 
-1. **Measure first (M1).** Seed a large synthetic dataset, drive the real endpoints, rank the
+1. **Measure first.** Seed a large synthetic dataset, drive the real endpoints, rank the
    statements, then replay the top ones under `EXPLAIN (ANALYZE, BUFFERS)`. A hypothesis only counts
    once a measurement confirms it; a guessed index is not a fix.
 2. **Fix one thing.** A query rewrite, a loader change, or (only when the plan shows a scan the
    rewrite cannot remove) an index.
-3. **Measure again (M2)** on the same snapshot with the same settings, and compare.
+3. **Measure again** on the same snapshot with the same settings, and compare.
 4. **Lock it in** with a regression check that fails if the problem comes back.
 
 ## 1. An isolated stack
@@ -47,7 +47,6 @@ python3 scripts/lib/stack_target.py prepare --fresh perf1337 --pg-stat-statement
 
 The SQL lives in `PGSS_SETTINGS` in `scripts/lib/stack_target.py`. The library list is written
 **unquoted**; a quoted `'a,b'` is stored as one library name and Postgres then fails to start.
-The full list of settings is in `docs/design/1337_query_review_plan.md` section 4.1.
 
 ## 2. Seed and snapshot
 
@@ -59,7 +58,7 @@ The full list of settings is in `docs/design/1337_query_review_plan.md` section 
 The default shape is 100,000 files, 1,000,000 speakers and 10,000,000 segments (about 30 minutes;
 the segments are 80% of that, so `--segments-per-file` is the lever for a quick run). Data is derived
 deterministically, so two seeds are identical. Identities: `perf-1@loadtest.invalid` (admin),
-`perf-2@...` (heavy owner, 20,000 files), `perf-3@...` (ordinary user), password `loadtest-password`.
+`perf-2@...` (heavy owner, 20,000 files), `perf-3@...` (ordinary user), password `loadtest-password` (synthetic identities, valid only on the isolated stack).
 
 Snapshot straight after seeding so every comparison starts from identical data
 (`scripts/perf/load/tools/build_snapshot.sh FRESH OUT.dump` does the seed, `ANALYZE`, dump and
@@ -68,10 +67,11 @@ activity rows with `--activity-only`, realigning every id sequence and making `p
 admin):
 
 ```bash
-docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > ~/ot-cleanup-work/1337/perf/seed-perf1337.dump
-sha256sum ~/ot-cleanup-work/1337/perf/seed-perf1337.dump
+export PERF_DIR=perf-data && mkdir -p "$PERF_DIR"
+docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > $PERF_DIR/seed-perf1337.dump
+sha256sum $PERF_DIR/seed-perf1337.dump
 # restore for a run, then ANALYZE:
-docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < ~/ot-cleanup-work/1337/perf/seed-perf1337.dump
+docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < $PERF_DIR/seed-perf1337.dump
 ```
 
 (`PG` is the stack's Postgres container, found by compose project label, never by a name grep.)
@@ -145,72 +145,34 @@ compile the statement and assert plan node types (`Anti Join` present, no `SubPl
 
 ## Concurrent users
 
-The steps above measure what one request costs at data scale. A concurrent-user run measures what
-many requests at once do to each other: the database pool, the API's worker threads, the event
-loop, Redis, the Celery queues, the GPU workers and WebSocket fan-out. The scenario is
-`scripts/perf/load/` ([Locust](https://docs.locust.io/en/stable/)); the full runbook, with one
-command per profile, is `scripts/perf/load/README.md`, and the audit it checks is
-`docs/design/concurrency_foundations_plan.md`.
+A concurrent-user run measures what many requests at once do to each other: the database pool, the
+API's worker threads, Redis, the Celery queues, the GPU workers and WebSocket fan-out. The scenario
+is [Locust](https://docs.locust.io/en/stable/) under `scripts/perf/load/`; the runbook, with one
+command per profile, the personas, the thresholds and the sampler, is
+[`scripts/perf/load/README.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/perf/load/README.md).
 
-It uses the same isolated stack and seed as above, and refuses anything else: `--fresh NAME` is
-required, the port comes from `.fresh/NAME.offset`, and the dev stack's ports are refused.
-Locust lives in its own venv (it patches the standard library with gevent when imported):
+It uses the same isolated `--fresh` stack and seed as above and refuses anything else. Locust
+needs its own venv (it patches the standard library with gevent):
 
 ```bash
-python3 -m venv ~/ot-cleanup-work/concurrency/locust-venv
-~/ot-cleanup-work/concurrency/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
-export LOCUST=~/ot-cleanup-work/concurrency/locust-venv/bin/locust
+python3 -m venv locust-venv
+locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
+export LOCUST=locust-venv/bin/locust
 ```
 
-Start the stack with the per-IP development limits raised (hundreds of simulated users share one
-client IP) and the mock LLM, seed it with cached waveforms, restore the snapshot and `ANALYZE`,
-then run a profile on a quiet host:
+Start the stack with the per-IP development limits raised and the mock LLM, seed it, restore the
+snapshot and `ANALYZE`, then run a profile on a quiet host:
 
 ```bash
 export DEV_RATE_LIMIT_AUTH_PER_MINUTE=100000 DEV_RATE_LIMIT_DIRECTORY_PER_MINUTE=100000 \
        DEV_RATE_LIMIT_AUTH_METHODS_PER_MINUTE=100000 DEV_RATE_LIMIT_SEARCH_PER_MINUTE=100000
 ./opentr.sh start dev --fresh perf1337 --port-offset 300 --with-mock-llm
 ./scripts/seed-query-review.sh --fresh perf1337 --waveform-pm 1000
-scripts/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, knee, waves, herd, hot-file, egress, leak, soak-8h, soak-24h
+scripts/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, ...
 ```
 
-Simulated people sign in as the seeded `perf-N` identities and act as one of eight personas:
-viewers (gallery and every filter, file pages, transcript paging, exports, waveform and media
-links, search, speakers, settings), editors (comments, tags, collections, segment and speaker
-edits, hide, reprocess, uploads), chat users (streams against the mock LLM), the administrator,
-the organization administrator, browser tabs holding the live socket, and, for the `pipeline`
-profile only, uploaders that follow a real recording through the GPU workers to "completed".
-Every write cleans up after itself. `--mix read-only` excludes every write.
-
-Profiles (`scripts/perf/load/profiles.py`, a Locust `LoadTestShape`): `smoke` (a few people for
-a minute), `steady` (N held), `ramp` (100, 250, 500, 1,000, each held), `spike` (0 to N to 0),
-`soak` (moderate load for 90 minutes) and `pipeline` (N concurrent real uploads, end-to-end time
-and queue depth). The realistic-people shapes are `knee`, `waves`, `herd`, `hot-file`, `egress`,
-`leak` and the ready-but-not-routinely-run `soak-8h` / `soak-24h`; the roles, weights and the
-reasons for them are in the runbook's "Who the people are".
-
-Each run directory holds Locust's per-endpoint percentiles, failures by cause and percentile
-history, the sampler's 5-second CSV (`pg_stat_activity` states including idle in transaction,
-`db_pool_*`, Celery queue depths, CPU and memory of the stack's containers, the project GPUs'
-memory and utilisation), and `summary.md`, a report with a pass/fail verdict against
-`scripts/perf/load/thresholds.toml` (the issue #1174 SLOs: reads p95 300 ms, writes 500 ms, login 800 ms, errors 0.1%, plus search, deadlock and cross-tenant checks).
-
+Each run directory holds per-endpoint percentiles, a 5-second resource sampler CSV and
+`summary.md`, a report with a pass/fail verdict against `scripts/perf/load/thresholds.toml`.
 Compare runs only on the same snapshot, settings and host load. A p95 that climbs while Postgres is
-idle and the API's `pg_stat_activity` connections sit at the pool capacity is pool or thread saturation, not slow SQL; a p95
-that climbs with the backend container at one full core is the single API process.
-
-`backend/tests/unit/test_load_scenario_routes.py` runs every persona against a recording client:
-each request must be a route in `backend/openapi.json` with its required parameters, every API
-group must be covered by a persona or excluded with a reason, and every write must be undone.
-`test_load_profiles.py` steps through the profiles, `test_load_seed_needs.py` checks the seed
-gives each persona the data it uses, and `test_load_sampler_summary.py` covers the sampler and
-the verdict.
-
-The sampler judges pool saturation from `pg_stat_activity` (the API container's non-idle connections, asked
-of Postgres directly, against `UVICORN_WORKERS x (pool + overflow + 1)`), because the API's own `/metrics` goes missing exactly when the pool is
-saturated. `summarize.py` also fails a run when fewer than `min_sample_coverage` (0.8) of the
-sampler's sweeps produced those rows, so a run that sampled almost nothing cannot pass. The side
-tools that make a recorded run repeatable are in `scripts/perf/load/tools/` (`chain.sh`,
-`run_profile.sh`, `pg_probe.sh`, `report_table.py`, `ramp_stages.py`, `access_stats.py`,
-`build_snapshot.sh`). `holders.csv` names who holds a transaction or waits on a lock, and the run directory keeps the worker logs and host pressure so a stall can be attributed. Memory is judged along the second half of the run, not first against last. To turn results into a sizing decision, see
-[Scaling and Sizing](../operations/scaling-and-sizing.md).
+idle and connections sit at pool capacity is pool or thread saturation, not slow SQL. To turn
+results into a sizing decision, see [Scaling and Sizing](../operations/scaling-and-sizing.md).

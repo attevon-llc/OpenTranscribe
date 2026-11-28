@@ -279,7 +279,7 @@ any personal details used to show redaction must be invented and marked `synthet
 host:
 
 ```bash
-./opentranscribe.sh shell backend      # a checkout: ./opentr.sh shell backend
+./opentr.sh shell backend
 python -m app.scripts.demo_seed validate --bundle /path/to/bundle
 ```
 
@@ -290,7 +290,7 @@ so it is transcribed and diarized. Name each upload with the item's `title` or m
 `transcripts/<item>.json` (segments in time order, plus the speakers' display names):
 
 ```bash
-./opentranscribe.sh shell backend      # a checkout: ./opentr.sh shell backend
+./opentr.sh shell backend
 python -m app.scripts.demo_seed export --bundle /path/to/bundle --manifest /path/to/manifest.json
 ```
 

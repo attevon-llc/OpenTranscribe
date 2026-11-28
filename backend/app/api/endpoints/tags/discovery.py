@@ -14,6 +14,7 @@ from app.api.endpoints.tags._common import _tag_errors
 from app.api.endpoints.tags._common import router
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.tag import Tag
 from app.schemas.tag import TagCollisionCluster
 from app.schemas.tag import TagFileList
 from app.schemas.tag import TagOnSelection
@@ -21,8 +22,14 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
 from app.services.request_context import RequestContext
 from app.services.tag_catalog import TagCatalog
+from app.services.tag_scope import TagScope
 from app.services.tag_scope import TagWriteRights
+from app.services.tag_service import TagResolver
+from app.services.tag_service import clean_tag_name
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
+
+# A bound on the query string only; the name is cut to the stored length before it is compared.
+SIMILAR_NAME_MAX_LENGTH = 500
 
 
 @router.get("/collisions", response_model=list[TagCollisionCluster])
@@ -37,6 +44,29 @@ def list_tag_collisions(
     distinct names as suggestions. Repairs stale stored normalizations first.
     """
     return TagCatalog(db, TagWriteRights.of(ctx)).collisions()
+
+
+@router.get("/similar", response_model=Tag | None)
+def find_similar_tag(
+    name: str = Query(
+        ...,
+        min_length=1,
+        max_length=SIMILAR_NAME_MAX_LENGTH,
+        description="A tag name as typed; the name is cleaned the way a created tag's is.",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Tag | None:
+    """The existing tag a typed name most likely means, or null.
+
+    Looks only at tags the caller could attach (their tenant's and the shared vocabulary),
+    in the order a name resolves onto them. A name that already folds onto a tag, or is a
+    near miss of one, answers with that tag; a name with nothing alike answers null.
+    """
+    resolver = TagResolver(db, TagScope.of(ctx))
+    found = resolver.closest(clean_tag_name(name))
+    return None if found is None else TagWriteRights.of(ctx).label(found)
 
 
 @router.get("/for-files", response_model=list[TagOnSelection])

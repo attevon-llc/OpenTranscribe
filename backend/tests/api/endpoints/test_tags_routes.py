@@ -64,6 +64,7 @@ def single_tenant(monkeypatch):
         ("get", "/api/tags", {}),
         ("post", "/api/tags", {"json": {"name": "x"}}),
         ("get", "/api/tags/collisions", {}),
+        ("get", "/api/tags/similar?name=x", {}),
         ("get", f"/api/tags/impact?tag_uuids={_ANY_UUID}", {}),
         ("patch", f"/api/tags/{_ANY_UUID}", {"json": {"name": "x"}}),
         (

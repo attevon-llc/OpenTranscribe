@@ -14,7 +14,14 @@ const UUID = '7e3a9c10-5b2d-4f68-a1c4-0d9e8b7a6f53';
 
 const tagWith = (extra: Partial<TagListEntry> = {}): TagListEntry =>
   Object.assign(
-    { uuid: UUID, name: 'interviews', source: 'manual', usage_count: 12, can_write: true },
+    {
+      uuid: UUID,
+      name: 'interviews',
+      source: 'manual',
+      usage_count: 12,
+      can_write: true,
+      ownership: 'mine',
+    },
     extra
   );
 

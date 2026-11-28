@@ -2,15 +2,10 @@
   import { onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
-  import { addTagToFile, listTags, removeTagFromFile } from '$lib/api/tags';
+  import { addTagToFile, findSimilarTag, listTags, removeTagFromFile } from '$lib/api/tags';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
   import { getErrorCode, getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
-  import {
-    cleanTagName,
-    clampTagNameInput,
-    findSimilarTagName,
-    normalizeTagName,
-  } from '$lib/utils/tagName';
+  import { cleanTagName, clampTagNameInput, normalizeTagName } from '$lib/utils/tagName';
   import type { Tag, TagWithCount } from '$lib/types/tag';
   import AISuggestionsDropdown from '$components/AISuggestionsDropdown.svelte';
   import AppliedTags from './tagsEditor/AppliedTags.svelte';
@@ -162,6 +157,23 @@
     }
   }
 
+  /**
+   * The server's closest existing tag for `name`, null when none is close, or undefined when
+   * the question failed (already reported), so nothing is created without that answer.
+   */
+  async function lookUpSimilar(name: string): Promise<Tag | null | undefined> {
+    busy = true;
+    try {
+      return await findSimilarTag(name);
+    } catch (err) {
+      console.error('Failed to look for a similar tag:', err);
+      reportCreateFailure(err);
+      return undefined;
+    } finally {
+      busy = false;
+    }
+  }
+
   /** Returns whether the name was applied now (a near-match question defers it). */
   async function submitTyped(suggestion: AiSuggestion | null = null): Promise<boolean> {
     if (busy) return false;
@@ -174,12 +186,10 @@
     notice = '';
     nearMatch = null;
     if (!library.some((tag) => normalizeTagName(tag.name) === key)) {
-      const similar = findSimilarTagName(
-        cleaned,
-        library.map((tag) => tag.name)
-      );
-      if (similar !== null) {
-        nearMatch = { typed: cleaned, name: similar, suggestion };
+      const similar = await lookUpSimilar(cleaned);
+      if (similar === undefined) return false;
+      if (similar !== null && normalizeTagName(similar.name) !== key) {
+        nearMatch = { typed: cleaned, name: similar.name, suggestion };
         return false;
       }
     }

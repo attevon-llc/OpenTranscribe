@@ -32,6 +32,8 @@ export default tseslint.config(
       'ffmpeg-wasm-build/test/node_modules/',
       'ffmpeg-wasm-build/test/fixtures/',
       'ffmpeg-wasm-build/src/',
+      // Generated from backend/openapi.json (`npm run generate:api-types`).
+      'src/lib/api/generated/',
     ],
   },
   {

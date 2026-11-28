@@ -28,7 +28,14 @@ function outcomes(...kinds: (BulkTagOutcome | 'refused')[]): BulkTagActionResult
 }
 
 function carried(name: string, file_count = 1, selection_size = 2): TagOnSelection {
-  return { uuid: `on-${name}`, name, can_write: true, file_count, selection_size };
+  return {
+    uuid: `on-${name}`,
+    name,
+    can_write: true,
+    ownership: 'mine',
+    file_count,
+    selection_size,
+  };
 }
 
 function pending<V>() {

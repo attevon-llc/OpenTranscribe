@@ -4,12 +4,11 @@ import * as tagName from './tagName';
 /**
  * The rules where JavaScript and Python disagree: the whitespace class
  * (`str.isspace`, not `\s`) and length in code points, not UTF-16 units. Every
- * expected value here was produced by Python (`str.isspace`, `difflib`), which is
+ * expected value here was produced by Python (`str.isspace`), which is
  * what the backend's `tag_service.py` runs.
  */
 
 const GRIN = '\u{1F600}';
-const GRIN_BEAM = '\u{1F601}';
 
 describe('Python whitespace in normalizeTagName', () => {
   it.each([
@@ -136,62 +135,5 @@ describe('clampTagNameInput', () => {
     const run = fireOn('  draft ');
     expect(run.returned).toBe('  draft ');
     expect(run.writes).not.toHaveBeenCalled();
-  });
-});
-
-describe('similarityRatio against Python difflib', () => {
-  it.each([
-    { a: 'q3 earnings', b: 'q4 earnings', expected: 0.909091 },
-    { a: 'interview', b: 'interviews', expected: 0.947368 },
-    { a: '2024 review', b: '2025 review', expected: 0.909091 },
-    { a: 'team alpha', b: 'team alpha 2', expected: 0.909091 },
-    { a: 'meeting', b: 'meetings', expected: 0.933333 },
-    { a: 'standup', b: 'stand up', expected: 0.933333 },
-    { a: 'roadmap', b: 'budget', expected: 0.153846 },
-  ])('pins $a / $b at $expected', ({ a, b, expected }) => {
-    expect(tagName.similarityRatio(a, b)).toBeCloseTo(expected, 6);
-  });
-
-  it.each([
-    // The longest block is taken earliest in `a`; a later pick would score higher.
-    ['aba', 'bca', 0.333333],
-    ['aaaa', 'abaa', 0.5],
-    ['abcxbc', 'bcabc', 0.545455],
-    ['abab', 'baba', 0.75],
-  ])('breaks ties as find_longest_match does: %s / %s is %s', (a, b, expected) => {
-    expect(tagName.similarityRatio(a, b)).toBeCloseTo(expected, 6);
-  });
-
-  it('scores two empty strings 1', () => {
-    expect(tagName.similarityRatio('', '')).toBe(1);
-  });
-
-  it('does not let two different emoji match on their shared high surrogate', () => {
-    expect(tagName.similarityRatio(GRIN, GRIN_BEAM)).toBe(0);
-    expect(tagName.similarityRatio(`a${GRIN}`, `a${GRIN_BEAM}`)).toBeCloseTo(0.5, 6);
-    expect(tagName.similarityRatio(`${GRIN}${GRIN}x`, `${GRIN}x`)).toBeCloseTo(0.8, 6);
-  });
-});
-
-describe('namesAreSimilar and findSimilarTagName with the pinned pairs', () => {
-  it('treats the 0.9+ pairs as similar and the unrelated pair as not', () => {
-    expect(tagName.namesAreSimilar('Interview', 'interviews')).toBe(true);
-    expect(tagName.namesAreSimilar('Stand-Up', 'standup')).toBe(true);
-    expect(tagName.namesAreSimilar('roadmap', 'budget')).toBe(false);
-  });
-
-  it('is false for a name made only of Python whitespace', () => {
-    expect(tagName.namesAreSimilar('\u0085\u001f', '\u0085\u001f')).toBe(false);
-    expect(tagName.findSimilarTagName('\u3000\u0085', ['anything'])).toBeNull();
-  });
-
-  it('compares a U+FEFF name as a real character', () => {
-    expect(tagName.findSimilarTagName('\ufeff', ['\ufeff'])).toBe('\ufeff');
-  });
-
-  it('returns the first of several similar candidates', () => {
-    expect(tagName.findSimilarTagName('meeting', ['roadmap', 'Meetings', 'meeting'])).toBe(
-      'Meetings'
-    );
   });
 });

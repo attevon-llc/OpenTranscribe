@@ -52670,6 +52670,66 @@
         ]
       }
     },
+    "/api/tags/similar": {
+      "get": {
+        "description": "The existing tag a typed name most likely means, or null.\n\nLooks only at tags the caller could attach (their tenant's and the shared vocabulary),\nin the order a name resolves onto them. A name that already folds onto a tag, or is a\nnear miss of one, answers with that tag; a name with nothing alike answers null.",
+        "operationId": "find_similar_tag_api_tags_similar_get",
+        "parameters": [
+          {
+            "description": "A tag name as typed; the name is cleaned the way a created tag's is.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "A tag name as typed; the name is cleaned the way a created tag's is.",
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Tag"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Find Similar Tag Api Tags Similar Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Find Similar Tag",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
     "/api/tags/unused": {
       "get": {
         "description": "Your tenant's tags and system tags that none of your accessible files carry.",

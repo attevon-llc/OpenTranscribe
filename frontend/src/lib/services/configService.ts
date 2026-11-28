@@ -1,12 +1,8 @@
 import axiosInstance from '$lib/axios';
+import type { components } from '$lib/api/generated/openapi';
 import { hostIdentity, sourceOrigin } from '$lib/utils/mediaHost';
 
-export type ProtectedMediaAuthConfig = {
-  hosts: string[];
-  hosts_with_stored_credentials?: string[];
-  auth_type: string;
-  fields: { name: string; label: string; type: string }[];
-};
+export type ProtectedMediaAuthConfig = components['schemas']['ProtectedMediaAuthConfig'];
 
 // Session cache. `generation` lets a reset invalidate a request that is still in flight.
 let cachedConfigs: ProtectedMediaAuthConfig[] = [];
@@ -26,7 +22,7 @@ export function loadProtectedMediaAuthConfig(): Promise<void> {
   const isCurrent = () => startedAt === generation;
 
   pendingLoad = axiosInstance
-    .get('/system/config/protected-media-auth')
+    .get<ProtectedMediaAuthConfig[]>('/system/config/protected-media-auth')
     .then((response) => {
       if (isCurrent()) {
         cachedConfigs = response.data ?? [];

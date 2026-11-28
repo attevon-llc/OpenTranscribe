@@ -106,6 +106,7 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/tags/collisions": "caller",
     "GET /api/tags/for-files": "bypass",
     "GET /api/tags/impact": "bypass-scope",
+    "GET /api/tags/similar": "caller",
     "GET /api/tags/unused": "caller",
     "GET /api/tags/{tag_uuid}/files": "bypass",
     "GET /api/tags/{tag_uuid}/shares": "bypass-scope",

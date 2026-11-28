@@ -6,8 +6,9 @@ description: What to expect when you upgrade an existing OpenTranscribe install 
 
 # Upgrading to 0.6.1
 
-Upgrading to 0.6.1 is a standard upgrade: back up, update, and the backend applies the migrations
-(through v457) when it starts. Two things can need action first.
+Upgrading to 0.6.1 is a standard upgrade: back up, update. The same notes are in
+[Upgrading to 0.6.x](./upgrading-to-0-6-0.md#upgrading-from-060-to-061), which also covers
+0.6.0. Two things can need action first.
 
 ## LDAP
 

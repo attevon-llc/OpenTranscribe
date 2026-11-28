@@ -98,6 +98,15 @@ only exists in a git clone of the repository; it shares the exact same `backup`/
 identically for either script — only the leading command name differs.
 :::
 
+Docker Compose commands on this page are written with `$DC`, short for
+`docker compose $(./opentranscribe.sh compose-files 2>/dev/null)`: Docker Compose run against the
+exact files your stack was started with (a bare `docker compose` can miss overlays). Define it once
+per shell:
+
+```bash
+DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"
+```
+
 ### Backing up or restoring a `--fresh` stack (developers)
 
 In a git clone, `./opentr.sh backup` and `./opentr.sh restore` accept `--fresh <name>` and then address only that
@@ -141,15 +150,15 @@ For more control over the backup process:
 
 ```bash
 # Full database dump
-docker compose exec -T postgres pg_dump -U postgres opentranscribe > backup.sql
+$DC exec -T postgres pg_dump -U postgres opentranscribe > backup.sql
 
 # Compressed backup (recommended for large databases)
-docker compose exec -T postgres pg_dump -U postgres opentranscribe | gzip > backup.sql.gz
+$DC exec -T postgres pg_dump -U postgres opentranscribe | gzip > backup.sql.gz
 
 # Custom format (supports parallel restore for a manual pg_restore — but see the
 # --single-transaction/-j note under Restore Procedures: ./opentranscribe.sh restore's safe path
 # deliberately does NOT use -j, so it does not get that parallelism)
-docker compose exec -T postgres pg_dump -U postgres -Fc opentranscribe > backup.dump
+$DC exec -T postgres pg_dump -U postgres -Fc opentranscribe > backup.dump
 ```
 
 ### Automated Backups (in-app, recommended)
@@ -404,60 +413,23 @@ proactively:
   error message, prune warnings, OpenSearch snapshot status, and the recovery
   companion status.
 
-### Automated Backup with Cron (alternative)
+### Scheduling outside the app
 
-If you prefer OS-level scheduling instead of the in-app scheduler, set up
-automatic daily backups with cron:
+Prefer the in-app scheduler above. If you schedule from the OS instead, run the same command; the
+rotation line deletes by the shared prefix so each dump goes together with its
+`.voiceprints.ndjson` artifact, which must never be separated from it:
 
 ```bash
-# Edit crontab
-crontab -e
-
-# Add daily backup at 2:00 AM
-0 2 * * * cd /opt/opentranscribe && ./opentranscribe.sh backup
-
-# With rotation (keep last 30 days; matching on the shared prefix removes each dump together
-# with its .voiceprints.ndjson artifact, which must never be separated from it)
+# crontab -e: daily at 02:00, keep 30 days
 0 2 * * * cd /opt/opentranscribe && ./opentranscribe.sh backup && find ./backups -name "opentranscribe_backup_*" -mtime +30 -delete
 ```
 
-### Automated Backup with systemd Timer
-
-For systems using systemd:
-
-```ini
-# /etc/systemd/system/opentranscribe-backup.service
-[Unit]
-Description=OpenTranscribe Database Backup
-
-[Service]
-Type=oneshot
-WorkingDirectory=/opt/opentranscribe
-ExecStart=/opt/opentranscribe/opentranscribe.sh backup
-ExecStartPost=/usr/bin/find /opt/opentranscribe/backups -name "opentranscribe_backup_*" -mtime +30 -delete
-```
-
-```ini
-# /etc/systemd/system/opentranscribe-backup.timer
-[Unit]
-Description=Daily OpenTranscribe Backup
-
-[Timer]
-OnCalendar=*-*-* 02:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-```bash
-# Enable the timer
-sudo systemctl daemon-reload
-sudo systemctl enable --now opentranscribe-backup.timer
-
-# Check timer status
-sudo systemctl list-timers opentranscribe-backup.timer
-```
+For systemd, a `oneshot` service with `WorkingDirectory=/opt/opentranscribe` and
+`ExecStart=/opt/opentranscribe/opentranscribe.sh backup`, triggered by a timer with
+`OnCalendar=*-*-* 02:00:00` and `Persistent=true`, does the same job
+(`systemctl enable --now <name>.timer`; `systemctl list-timers` shows the next run). A weekly job
+that also archives `.env`, the object store volume and the model cache (see the sections below) gives
+you the full set described in [What to Back Up](#what-to-back-up).
 
 ## MinIO / Storage Backup
 
@@ -473,10 +445,10 @@ media files. Back up using its bundled client (`mc`, an alias for `mcli`):
 
 ```bash
 # Use mc from within the object store container (no install needed)
-docker compose exec minio mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
+$DC exec minio mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
 
 # Mirror all buckets to a local directory
-docker compose exec minio mc mirror local/ /backup-destination/
+$DC exec minio mc mirror local/ /backup-destination/
 
 # Or run the client from the same image, on the compose network
 #   docker run --rm -it --network <project>_default --entrypoint /bin/sh <image ref from the minio service>
@@ -491,14 +463,14 @@ Alternatively, back up the Docker volume directly:
 
 ```bash
 # Stop MinIO to ensure consistency
-docker compose stop minio
+$DC stop minio
 
 # Copy volume data
 docker run --rm -v opentranscribe_minio_data:/data -v $(pwd)/backups:/backup \
   alpine tar czf /backup/minio_data_$(date +%Y%m%d).tar.gz -C /data .
 
 # Restart MinIO
-docker compose start minio
+$DC start minio
 ```
 
 :::warning
@@ -563,50 +535,6 @@ The model cache (`${MODEL_CACHE_DIR:-./models}/`) contains downloaded AI model w
 ```bash
 # Only needed for offline deployments
 tar czf backups/models_$(date +%Y%m%d).tar.gz -C ${MODEL_CACHE_DIR:-./models} .
-```
-
-## Automated Backup Schedule
-
-Here is a recommended backup schedule combining all components:
-
-```bash
-#!/bin/bash
-# /opt/opentranscribe/scripts/full-backup.sh
-set -euo pipefail
-
-BACKUP_DIR="/opt/opentranscribe/backups/$(date +%Y%m%d_%H%M%S)"
-mkdir -p "$BACKUP_DIR"
-
-cd /opt/opentranscribe
-
-# 1. Database + speaker voiceprints (critical). Use the script, not a bare pg_dump: it also
-#    writes the .voiceprints.ndjson artifact, which PostgreSQL does not contain.
-./opentranscribe.sh backup
-cp backups/opentranscribe_backup_* "$BACKUP_DIR/"   # the dump and its artifact travel together
-echo "Database backup complete."
-
-# 2. Configuration (critical)
-cp .env "$BACKUP_DIR/.env"
-cp docker-compose.local.yml "$BACKUP_DIR/" 2>/dev/null || true
-
-# 3. MinIO media files (critical, can be large)
-docker run --rm -v opentranscribe_minio_data:/data -v "$BACKUP_DIR":/backup \
-  alpine tar czf /backup/minio_data.tar.gz -C /data .
-echo "MinIO backup complete."
-
-# 4. Cleanup old backups (keep 30 days)
-find /opt/opentranscribe/backups -maxdepth 1 -type d -mtime +30 -exec rm -rf {} +
-
-echo "Full backup complete: $BACKUP_DIR"
-```
-
-```bash
-# Cron: run full backup weekly, database-only backup daily
-# Daily database backup at 2:00 AM
-0 2 * * * cd /opt/opentranscribe && ./opentranscribe.sh backup
-
-# Weekly full backup at 3:00 AM on Sundays
-0 3 * * 0 /opt/opentranscribe/scripts/full-backup.sh
 ```
 
 ## Restore Procedures
@@ -684,16 +612,11 @@ confirm / safety-dump / drop-recreate / verify sequence described above (issue #
 ./opentranscribe.sh restore backups/opentranscribe-20260827-030000.dump.gpg
 ```
 
-:::danger[Do not "fix" a missing stdin redirect by hand]
-An earlier version of this page showed `docker compose exec -T postgres pg_restore -U
-postgres -d opentranscribe backup.dump` — that fails outright (`could not open input file`,
-the path resolves *inside* the postgres container). Adding `< backup.dump` to fix the
-redirect reproduces issue #599's exact silent-corruption bug for `pg_restore`: drifted data
-survives, and `alembic_version` ends with two conflicting rows. Unlike `psql`, `pg_restore`
-does exit nonzero here (`warning: errors ignored on restore: N`) — but it has **already
-committed the partial damage** by the time it prints that, so the nonzero exit is not the
-safety net it looks like. Use `./opentranscribe.sh restore` above; it guarantees an empty target
-before replaying, exactly like the plain-SQL path.
+:::danger[Restore with the script, not a hand-piped `pg_restore`]
+Piping a dump into `pg_restore` or `psql` by hand does not guarantee an empty target: drifted data
+survives, `alembic_version` can end with two conflicting rows, and `pg_restore` has already
+committed the partial damage by the time it reports `errors ignored on restore`. Use
+`./opentranscribe.sh restore` above; it guarantees an empty target before replaying.
 :::
 
 #### Restoring an S3-destination backup
@@ -716,8 +639,8 @@ is available) into `${BACKUP_HOST_PATH:-./backups}`, verifying its size and magi
 the backend container isn't running. Manual fallback:
 
 ```bash
-docker compose exec -T backend python -m app.scripts.fetch_backup --list
-docker compose exec -T backend python -m app.scripts.fetch_backup opentranscribe-20260827-030000.dump
+$DC exec -T backend python -m app.scripts.fetch_backup --list
+$DC exec -T backend python -m app.scripts.fetch_backup opentranscribe-20260827-030000.dump
 ./opentranscribe.sh restore "${BACKUP_HOST_PATH:-./backups}/opentranscribe-20260827-030000.dump"
 ```
 
@@ -732,23 +655,23 @@ tradeoff explicitly:
 
 ```bash
 # Stop services that use the database
-docker compose stop backend celery-worker celery-download-worker \
+$DC stop backend celery-worker celery-download-worker \
   celery-cpu-worker celery-redaction celery-cloud-asr-worker \
   celery-nlp-worker celery-embedding-worker celery-beat
 
 # Guarantee an empty target first — pg_restore --clean is NOT enough (it only drops
 # objects the dump itself knows about, so a later migration's table would survive).
-docker compose exec -T postgres psql -U postgres -d postgres \
+$DC exec -T postgres psql -U postgres -d postgres \
   -c 'DROP DATABASE IF EXISTS "opentranscribe" WITH (FORCE);' \
   -c 'CREATE DATABASE "opentranscribe" OWNER "postgres";'
 
 # Parallel restore — no atomicity guarantee: a failure partway through leaves a
 # hybrid schema, not a clean rollback.
-docker compose exec -T postgres pg_restore -U postgres -d opentranscribe -j 4 \
+$DC exec -T postgres pg_restore -U postgres -d opentranscribe -j 4 \
   --no-owner --no-privileges < backup.dump
 
 # Restart services
-docker compose start backend celery-worker celery-download-worker \
+$DC start backend celery-worker celery-download-worker \
   celery-cpu-worker celery-redaction celery-cloud-asr-worker \
   celery-nlp-worker celery-embedding-worker celery-beat
 ```
@@ -757,14 +680,14 @@ docker compose start backend celery-worker celery-download-worker \
 
 ```bash
 # Stop MinIO
-docker compose stop minio
+$DC stop minio
 
 # Restore volume from tar backup
 docker run --rm -v opentranscribe_minio_data:/data -v $(pwd)/backups:/backup \
   alpine sh -c "rm -rf /data/* && tar xzf /backup/minio_data.tar.gz -C /data"
 
 # Start MinIO
-docker compose start minio
+$DC start minio
 ```
 
 ### Restoring OpenSearch
@@ -787,9 +710,8 @@ If you do not have a snapshot, reindex from the database using the Admin UI afte
 # Restore .env (review before applying - may contain stale values)
 cp backups/.env /opt/opentranscribe/.env
 
-# Restart all services to pick up configuration
-docker compose down
-docker compose up -d
+# Recreate all services to pick up configuration
+./opentranscribe.sh restart
 ```
 
 ## Erased data after a restore
@@ -820,44 +742,26 @@ Things to know:
 
 ## Disaster Recovery
 
-### Full System Recovery from Scratch
+Rebuilding from nothing on a new server uses the same restore procedures as above, in this order:
 
-If you need to rebuild the entire system from backups:
-
-```bash
-# 1. Install Docker and Docker Compose on the new server
-
-# 2. Clone or copy the OpenTranscribe repository
-git clone https://github.com/attevon-llc/OpenTranscribe.git /opt/opentranscribe
-cd /opt/opentranscribe
-
-# 3. Restore configuration
-cp /path/to/backup/.env .env
-
-# 4. Start infrastructure services only
-docker compose up -d postgres minio redis opensearch
-
-# 5. Wait for PostgreSQL to be ready
-until docker compose exec postgres pg_isready -U postgres; do sleep 2; done
-
-# 6. Restore the database (and the voiceprints artifact that sits beside the dump).
-#    The restore command drops and recreates the database, replays the dump atomically
-#    and verifies the result; do not pipe the dump into psql by hand.
-./opentranscribe.sh restore /path/to/backup/opentranscribe_backup_YYYYMMDD_HHMMSS.sql
-
-# 7. Restore MinIO data
-docker run --rm -v opentranscribe_minio_data:/data -v /path/to/backup:/backup \
-  alpine sh -c "tar xzf /backup/minio_data.tar.gz -C /data"
-
-# 8. Start all remaining services
-docker compose up -d
-
-# 9. Reindex OpenSearch (via Admin UI or API)
-# The one-shot migrate service applies any pending Alembic migrations before the backend starts
-
-# 10. Verify the system
-curl -f http://localhost:5174/health
-```
+1. Install Docker and Docker Compose, then install OpenTranscribe (the installer, or a clone of the
+   repository) in `/opt/opentranscribe`.
+2. Restore the configuration ([Restoring Configuration](#restoring-configuration)): `.env` first,
+   including `ENCRYPTION_KEY` and `MINIO_KMS_SECRET_KEY`, without which stored secrets and encrypted
+   media are unreadable.
+3. Start the data services only: `$DC up -d postgres minio redis opensearch`, and wait for
+   `$DC exec postgres pg_isready -U postgres`.
+4. Restore the database and its voiceprints artifact
+   ([Restoring the Database](#restoring-the-database)): `./opentranscribe.sh restore <dump>`. It
+   drops and recreates the database, replays the dump atomically and verifies the result; do not
+   pipe the dump into `psql` by hand.
+5. Restore the object store ([Restoring MinIO Data](#restoring-minio-data)), or, if media was lost,
+   see [Storage recovery](./storage-recovery.md).
+6. Start everything with `./opentranscribe.sh start`. The one-shot `migrate` service applies any
+   pending migrations before the backend starts.
+7. Rebuild the search index from the database (**Settings > Data & Storage > Search & Indexing**, or
+   `POST /api/search/reindex`) unless you restored an OpenSearch snapshot, then check
+   `curl -f http://localhost:5174/health/ready`.
 
 ### RTO/RPO Considerations
 
@@ -872,18 +776,18 @@ For lower RPO, consider PostgreSQL WAL (Write-Ahead Log) archiving for point-in-
 
 ## Testing Backups
 
-Untested backups are not backups. Verify your backups regularly:
+Untested backups are not backups. The real check is to restore onto a throwaway deployment:
+`./opentranscribe.sh restore` handles both dump formats, recreates the database, replays it
+atomically and verifies the result. To check a plain SQL dump without touching the live database,
+replay it into an empty scratch database and compare row counts:
 
 ```bash
-# 1. Create a test database
-docker compose exec postgres createdb -U postgres opentranscribe_test
+$DC exec postgres createdb -U postgres opentranscribe_test
 
-# 2. Restore backup into test database (ON_ERROR_STOP so a replay failure is loud, not
-#    silent — see issue #599. No DROP needed: opentranscribe_test is already empty.)
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres opentranscribe_test < backups/opentranscribe_backup_latest.sql
+# ON_ERROR_STOP so a replay failure is loud, not silent. No DROP needed: the database is empty.
+$DC exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres opentranscribe_test < backups/opentranscribe_backup_latest.sql
 
-# 3. Verify row counts
-docker compose exec postgres psql -U postgres opentranscribe_test -c "
+$DC exec postgres psql -U postgres opentranscribe_test -c "
   SELECT 'users' as table_name, count(*) FROM \"user\"
   UNION ALL
   SELECT 'media_files', count(*) FROM media_file
@@ -891,38 +795,12 @@ docker compose exec postgres psql -U postgres opentranscribe_test -c "
   SELECT 'transcripts', count(*) FROM transcript_segment;
 "
 
-# 4. Clean up test database
-docker compose exec postgres dropdb -U postgres opentranscribe_test
+$DC exec postgres dropdb -U postgres opentranscribe_test
 ```
 
-The same drill for a custom-format (`-Fc`) or scheduled-backup artifact, using
-`pg_restore` (issue #600):
-
-```bash
-# 1. Create a test database
-docker compose exec postgres createdb -U postgres opentranscribe_test
-
-# 2. Restore into it — --exit-on-error --single-transaction so a replay failure rolls
-#    back to nothing rather than a hybrid schema. No drop/--clean needed:
-#    opentranscribe_test is already empty.
-docker compose exec -T postgres pg_restore -U postgres -d opentranscribe_test \
-  --exit-on-error --single-transaction --no-owner --no-privileges < backups/opentranscribe-latest.dump
-
-# 3. Verify — same query as above
-docker compose exec postgres psql -U postgres opentranscribe_test -c "
-  SELECT 'users' as table_name, count(*) FROM \"user\"
-  UNION ALL
-  SELECT 'media_files', count(*) FROM media_file
-  UNION ALL
-  SELECT 'transcripts', count(*) FROM transcript_segment;
-"
-
-# 4. Clean up test database
-docker compose exec postgres dropdb -U postgres opentranscribe_test
-```
-
-Or skip both hand-rolled drills and just run the real thing against a throwaway copy —
-`./opentranscribe.sh restore` handles both formats and does the drop/recreate + verify for you.
+For a custom-format (`-Fc`) or scheduled-backup dump use `pg_restore` in place of the replay, with
+`--exit-on-error --single-transaction --no-owner --no-privileges`, so a failure rolls back to
+nothing instead of leaving a hybrid schema.
 
 :::tip
 Schedule a quarterly disaster recovery drill where you restore from backup onto a separate machine to validate the entire recovery process end-to-end.

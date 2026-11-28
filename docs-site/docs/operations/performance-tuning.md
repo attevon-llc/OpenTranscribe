@@ -133,17 +133,11 @@ The transcription pipeline runs in sequential mode -- the transcriber is loaded,
 
 ### Diarization VRAM Scaling
 
-Diarization is the primary VRAM consumer and scales with audio duration:
-
-| Audio Duration | Diarization VRAM Overhead | Peak Device VRAM |
-|---------------|--------------------------|------------------|
-| 0.5 hours | +1 GB | ~3 GB |
-| 1.0 hours | +11.5 GB | ~19.5 GB |
-| 2.2 hours | +9.2 GB | ~11.3 GB |
-| 3.2 hours | +0.9 GB | ~3 GB |
-| 4.7 hours | +11.1 GB | ~25.8 GB |
-
-VRAM variability is caused by PyTorch's caching allocator timing -- the allocator holds freed memory as "reserved" until `torch.cuda.empty_cache()` is called. Actual peak during processing is often higher than post-stage snapshots.
+Diarization is the primary VRAM consumer. In measurements on files from 0.5 to 4.7 hours its overhead
+ranged from about 1 GB to 11.5 GB and did not rise steadily with duration, because PyTorch's caching
+allocator holds freed memory as "reserved" until `torch.cuda.empty_cache()` is called, so the actual
+peak during processing is often higher than a post-stage snapshot. Plan VRAM headroom for the upper
+end of that range, not for the typical file.
 
 ### Concurrent Processing
 
@@ -225,36 +219,11 @@ OpenTranscribe configures PostgreSQL with tuning parameters optimized for transc
 
 ### Connection budget
 
-Every pool belongs to one process, not one container. The API is `UVICORN_WORKERS` processes
-(default 2), each with a pool of `DB_POOL_SIZE + DB_MAX_OVERFLOW` (15 + 15) and one more connection
-for the readiness probe, so `(15 + 15 + 1) x 2 = 62`. A prefork Celery worker (download, cpu,
-cloud-asr, nlp, embedding) is a main process plus one child per `--concurrency`, and each builds
-its own pool of `WORKER_DB_POOL_SIZE + WORKER_DB_MAX_OVERFLOW` (2 + 0). The threads-pool workers
-(GPU, redaction) are one process whose task threads share
-`WORKER_DB_POOL_SIZE + THREADED_WORKER_DB_MAX_OVERFLOW` (2 + 3). The worst case is the sum over
-services of pool capacity times processes, about 172 with the defaults, and it must stay below
-`PG_MAX_CONNECTIONS` minus the 3 slots PostgreSQL reserves for superusers (197 of 200).
-`backend/tests/unit/test_db_connection_budget.py` recomputes it from `docker-compose.yml`. If you
-raise a worker's concurrency (for example `CLOUD_ASR_CONCURRENCY`), a pool, or `UVICORN_WORKERS`,
-raise `PG_MAX_CONNECTIONS` with it; each extra prefork child costs two connections and each extra
-API worker about 30. At 4 API workers use a 10 + 10 pool and `PG_MAX_CONNECTIONS=300`.
-
-### API workers versus replicas
-
-One Python process serves one event loop and one GIL, so a single API process tops out near one CPU
-core however idle Postgres is. `UVICORN_WORKERS` (default 2, set in `.env`) runs that many uvicorn
-processes in the backend container behind one port, started by `backend/scripts/api-start.sh`.
-Each worker loads its own models (embedding, PII and reranker), roughly 1 to 1.8 GB each, so two
-workers suit an 8 GB host; raise it only with the RAM and with `PG_MAX_CONNECTIONS`. Everything
-described as "per process" is multiplied by the worker count: the database pool,
-`UVICORN_LIMIT_CONCURRENCY` (open sockets, WebSockets and SSE included; total is workers times the
-limit), the API threadpool, and the per-user WebSocket cap. The supervisor restarts a dead worker;
-`UVICORN_TIMEOUT_WORKER_HEALTHCHECK` (30 s) is how long a busy worker may take to answer its ping
-before it is killed, and `UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN` (30 s) bounds the WebSocket drain on
-stop. Under Kubernetes or another orchestrator, run one process per container
-(`UVICORN_WORKERS=1`) and scale by replicas instead. Development always runs one process because
-uvicorn's `--reload` and `--workers` are mutually exclusive. If you put a proxy with upstream
-keep-alive in front, keep its idle timeout below uvicorn's keep-alive (5 s default).
+Every pool belongs to one process, and the worst case across the API and every worker must stay below
+`PG_MAX_CONNECTIONS` minus 3 reserved slots. If you raise a worker's concurrency (for example
+`CLOUD_ASR_CONCURRENCY`), a pool, or `UVICORN_WORKERS`, raise `PG_MAX_CONNECTIONS` with it. The
+formula, the sizing table, API workers versus replicas, and probe settings are in
+[Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget).
 
 Additional hardcoded tuning (in `docker-compose.yml`):
 
@@ -276,7 +245,7 @@ Additional hardcoded tuning (in `docker-compose.yml`):
 Monitor cache hit ratio -- it should be above 95%:
 
 ```bash
-docker exec opentranscribe-postgres psql -U postgres -d opentranscribe -c \
+docker compose $(./opentranscribe.sh compose-files 2>/dev/null) exec postgres psql -U postgres -d opentranscribe -c \
   "SELECT round(100.0 * sum(blks_hit) / nullif(sum(blks_hit + blks_read), 0), 2) AS cache_hit_ratio
    FROM pg_stat_database WHERE datname = 'opentranscribe';"
 ```
@@ -341,15 +310,6 @@ is healthy — that number is mostly uncollected garbage, not live data. See
 adding heap that will not help.
 
 ## OpenSearch Tuning
-
-### JVM Heap Sizing
-
-The default is **4 GB** (`docker-compose.yml`), and heap is sized for the embedding model
-rather than for the number of transcripts — see
-[OpenSearch Heap: What It Is Actually For](#opensearch-heap-what-it-is-actually-for) above
-for the measured floors.
-
-**Rule of thumb:** Never set heap above 50% of available RAM, and never above ~30 GB (JVM compressed OOPs threshold).
 
 ### Refresh Interval
 
@@ -430,7 +390,7 @@ to any vLLM you point OpenTranscribe at.
 Read the numbers vLLM actually gave you in its startup log instead of guessing:
 
 ```bash
-./opentr.sh logs <your-vllm-service> | rg "GPU KV cache size|Maximum concurrency"
+docker logs <your-vllm-container> 2>&1 | rg "GPU KV cache size|Maximum concurrency"
 ```
 
 `GPU KV cache size` is the total token budget; `Maximum concurrency for N tokens per request` is how
@@ -453,6 +413,9 @@ Worked example: with `--max-num-seqs 16`, the NLP worker at 4 and 4 slices per s
 up to 16 sequences, exactly the server ceiling. Raise `NLP_CONCURRENCY` past 4 only after raising
 `--max-num-seqs` (and checking "Maximum concurrency" above still covers it); otherwise the extra
 tasks just queue inside vLLM and per-summary latency rises with no throughput gain.
+
+If vLLM runs out of memory, reduce `--max-num-seqs` or `--gpu-memory-utilization`. For slow first
+tokens add `--enable-prefix-caching`, and for requests that time out raise `--swap-space`.
 
 For evaluation runs, `scripts/run-summary-eval.sh --concurrency N` applies the same reasoning to the
 summary-quality harness. See [Testing](../developer-guide/testing.md#summary-evaluation-concurrency).
@@ -493,76 +456,16 @@ CLOUD_ASR_CONCURRENCY=16    # Cloud ASR worker concurrency
 
 Celery prefetches tasks by default, which causes uneven distribution for long-running GPU tasks. OpenTranscribe already sets `worker_prefetch_multiplier=1` in `backend/app/core/celery.py` for every worker; there is nothing to configure.
 
-## LLM/vLLM Optimization
-
-If you use a self-hosted vLLM server for summarization and speaker identification, concurrent request handling is the key bottleneck.
-
-### Concurrent Request Tuning
-
-OpenTranscribe can send up to 6 concurrent LLM requests per file (4 summary chunks + topics + speaker ID). If your vLLM server limits concurrent sequences, requests queue and wait.
-
-| vLLM Setting | Before | After (Recommended) |
-|-------------|--------|---------------------|
-| `--max-num-seqs` | 2 | 6 |
-| `--enable-chunked-prefill` | No | Yes |
-
-### Expected Performance Impact
-
-These figures are illustrative, from one self-hosted setup, and not a guarantee; measure on your own model and hardware.
-
-| Metric | max-num-seqs=2 | max-num-seqs=6 |
-|--------|---------------|---------------|
-| Concurrent requests | 2 | 6 |
-| Summary (4 chunks) time | ~40s sequential | ~10s parallel |
-| Total LLM time per file | ~60s | ~15-20s |
-| Throughput | ~1 file/min | ~3-4 files/min |
-
-### VRAM Budget for vLLM
-
-For a 20B parameter model at FP16:
-
-| State | VRAM Usage |
-|-------|-----------|
-| Model weights (idle) | ~40 GB |
-| 2 concurrent requests | ~42-44 GB |
-| 6 concurrent requests | ~44-47 GB |
-
-If OOM errors occur, reduce `--max-num-seqs` or lower `--gpu-memory-utilization`.
-
-### Tuning Checklist
-
-| Observation | Action |
-|-------------|--------|
-| Memory stays under 45 GB with 6 seqs | Try `--max-num-seqs 8` |
-| OOM errors with 6 seqs | Reduce to `--max-num-seqs 4` |
-| Slow first-token latency | Add `--enable-prefix-caching` |
-| Requests time out | Increase `--swap-space` to 48-64 |
-
-### Alternative: SGLang
-
-If vLLM bottlenecks under load, [SGLang](https://github.com/sgl-project/sglang) offers superior continuous batching with the same OpenAI-compatible API:
-
-```yaml
-image: lmsysorg/sglang:latest
-command:
-  - python -m sglang.launch_server
-  - --model-path openai/gpt-oss-20b
-  - --host 0.0.0.0
-  - --port 8000
-  - --mem-fraction-static 0.90
-  - --max-running-requests 8
-```
-
 ## Network & I/O
 
-### MinIO Performance
+### Object store performance
 
-MinIO stores all uploaded media files. For large batch imports:
+The bundled object store (Silo, `minio` service) holds all uploaded media files. For large batch imports:
 
-- Use SSD storage for the MinIO data volume
+- Use SSD storage for the object store data volume
 - Ensure the Docker volume is on a fast filesystem (ext4 or XFS on SSD)
 - For NAS/NFS storage: mount with `noatime,async` for better write performance
-- MinIO's default settings are sufficient for most deployments
+- The default settings are sufficient for most deployments
 
 ### Model Cache Location
 
@@ -583,30 +486,11 @@ All benchmarks use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
 
 | Configuration | Total Time | Transcription | Diarization | Speaker Assignment |
 |--------------|-----------|---------------|-------------|-------------------|
-| Legacy WhisperX + alignment | 706s | 75s | 194s | 10.2s |
-| WhisperX batched, no alignment | 304s | 76s | 198s | 0.04s |
 | Native pipeline (batch_size=32, beam=5) | **332s** | **105s** | **192s** | **0.5s** |
 
-The "alignment" rows are historical comparisons. The shipped pipeline runs no forced alignment and no wav2vec2 alignment model: local word timestamps come from Whisper's cross-attention (DTW).
-
-### Quality Comparison
-
-| Metric | WhisperX (no alignment) | Native Pipeline |
-|--------|------------------------|-----------------|
-| Text word overlap | 92.5% | ~92% |
-| Speaker consistency | 76.7% (segment-level) | **95.2%** (word-level) |
-| Timestamp accuracy | 0.00s MAE | 0.00s MAE |
-
-The native pipeline achieves 95% speaker consistency because word-level timestamps enable precise speaker-to-word matching via an interval tree algorithm (273x faster than WhisperX's linear scan).
-
-### Scaling Projections (2500 Three-Hour Files)
-
-| Configuration | Per File | 2500 Files | With 4x GPU Workers |
-|--------------|---------|-----------|---------------------|
-| Legacy WhisperX + alignment | 706s | 490 hours | 123 hours |
-| **Native pipeline** | **332s** | **231 hours** | **58 hours** |
-| + warm model caching | ~320s | 222 hours | 56 hours |
-| + 4x GPU workers on A6000 | ~80s effective | **56 hours** | N/A |
+The shipped pipeline runs no forced alignment and no wav2vec2 alignment model: local word timestamps
+come from Whisper's cross-attention (DTW), and speakers are matched to words with an interval-tree
+lookup.
 
 ### Solo Processing Times by Duration (A6000)
 
@@ -651,8 +535,8 @@ orchestrator you can run more, provided the deployment does three things:
    two replicas never write the same files.
 
 Multi-replica operation is not yet part of the release test matrix. Scaling the **workers**
-(`REDACTION_CONCURRENCY`, additional Celery worker replicas, `./opentr.sh start dev
---gpu-scale`) is still the first lever for throughput.
+(`REDACTION_CONCURRENCY`, additional Celery worker replicas, `--gpu-scale` on a checkout's
+`./opentr.sh start`) is still the first lever for throughput.
 
 ### When to Scale Vertically vs. Horizontally
 
@@ -669,4 +553,4 @@ Multi-replica operation is not yet part of the release test matrix. Scaling the 
 **Use cloud APIs instead of self-hosting:**
 - When GPU hardware cost exceeds API usage cost
 - For occasional/bursty workloads that do not justify dedicated hardware
-- Configure `LLM_PROVIDER=openai` or `LLM_PROVIDER=anthropic` in `.env`
+- Configure a provider in **Settings > LLM Provider Configuration** (or `LLM_PROVIDER` in `.env`)

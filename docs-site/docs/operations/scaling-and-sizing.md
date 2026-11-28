@@ -7,36 +7,25 @@ description: How to measure your own deployment's capacity, read the knee, and s
 # Scaling and Sizing
 
 This page is the method for answering "how many people can this deployment serve, and what do I
-change when it cannot?". It tells you what to measure, how to read the result, and how to size
-the database connection budget. The numbers in the tables are measurements from the project's own
-host, shown **before** the v0.7.0 scale work; the "after" column is filled in once the final
-measurement pass has run.
+change when it cannot?". It tells you what to measure, how to read the result, and how to size the
+database connection budget, API workers and memory. It is the one owner of the connection-budget
+arithmetic; other pages link here.
 
 :::note
-Measure on your own hardware. The knee below came from one API process on one 48-core host with a
-1,000,000-speaker library. Your numbers move with CPU, library size and the share of people who
-write or chat.
+Measure on your own hardware. Capacity moves with CPU, library size and the share of people who
+write or chat, so no figure from another host transfers to yours.
 :::
 
 ## 1. Measure
 
 Use the concurrent-user load test (`scripts/perf/load/`, a [Locust](https://docs.locust.io/en/stable/)
-scenario). It runs only against an isolated `--fresh` stack and never against your live data. The
-full runbook is [Scale and query performance testing](../developer-guide/performance-testing.md#concurrent-users).
+scenario). It runs only against an isolated `--fresh` stack, never against your live data, and needs
+a git checkout. The full runbook, the user roles it simulates and its pass/fail limits are in
+[Scale and query performance testing](../developer-guide/performance-testing.md#concurrent-users).
 
-1. Start an isolated stack and seed it (`./scripts/seed-query-review.sh --fresh NAME --waveform-pm 1000`),
-   or restore a recorded snapshot and `ANALYZE`.
-2. Run `smoke` first. It must pass before any other profile means anything.
-3. Run `ramp` (100, 250, 500 and 1,000 people, each held) once with `--mix read-only` and once
-   with `--mix mixed`. Add `--mix mixed-gpu` only when a GPU is idle.
-4. Run on a quiet host: one minute of load under a quarter of the cores, no builds or other test
-   suites. Contention invalidates timings.
-5. Read `summary.md` in each run directory. A run **fails** when the sampler produced fewer than
-   80% of the expected samples, so a saturated server cannot pass by going silent.
-
-What to record for each run: requests per second, p50 and p95 by group (gallery, file page,
-search, auth), the error share by cause, the API's database connections from `pg_stat_activity`,
-Postgres and API CPU, and the container's memory.
+For each run record requests per second, p50 and p95 by group (gallery, file page, search, auth),
+the error share by cause, the API's database connections from `pg_stat_activity`, Postgres and API
+CPU, and the container's memory. Run on a quiet host: contention invalidates timings.
 
 ## 2. Read the knee
 
@@ -51,50 +40,10 @@ queue, then fail.
 | Postgres CPU high | Slow queries or missing indexes: use the [query review](../developer-guide/performance-testing.md). |
 | `WS echo round trip` slow while HTTP reads are fast | The event loop is busy; same cause as the first row. |
 | Errors are HTTP 500 with `QueuePool limit` in the API log | The pool wait timed out. This is saturation, not a bug in one endpoint. |
-| Memory rises through a soak | A leak; check per-container memory in `samples.csv`. |
+| Memory rises through a soak | A leak; check per-container memory. |
 
 Pool saturation is judged from Postgres (`pg_stat_activity`, connections from the API's container),
 not from the API's own `/metrics`: a saturated API cannot reliably serve its own metrics.
-
-### Who the test simulates
-
-The older profiles (`steady`, `ramp`, `spike`) drive generic web personas. The `knee`, `waves`,
-`egress`, `leak` and `soak-*` profiles drive five roles instead, in a mix that is an assumption
-(no production telemetry exists), written down with its reasons in the runbook:
-
-| Role | Share | What it does |
-|---|---:|---|
-| Researcher | 44% | searches (keyword and hybrid) with phrases drawn from the library's own transcripts, opens transcripts, a few chat over a collection |
-| Background tab (socket) | 20% | holds the live socket and does nothing else |
-| Status poller | 13% | an upload page left open, polling task and file status |
-| Team lead | 13% | gallery, collections, shares, summaries and exports |
-| Speaker curator | 9% | the speaker inbox, naming and merging speakers |
-
-The shapes are `knee` (small even steps to find the saturation point), `waves` (one compressed
-business day), `herd` (many sign-ins at once), `hot-file` (everyone on one file), `egress` (many
-people behind one address, with the rate limits left on), `leak` (20 minutes, memory and
-connections) and `soak-8h` / `soak-24h`. The long soaks are ready but not routinely run; the
-short profiles are the default, and every long shape can be shortened to minutes for a check.
-Pass and fail limits are the project's targets: page reads p95 300 ms, keyword search 800 ms,
-hybrid search 1.5 s, writes 500 ms, login 800 ms (the FIPS password hash alone is 610 to 710 ms at p95, so login is judged apart from other writes; the hash cost is never lowered to meet a number), chat first token 5 s (`mock-slow` is judged after its designed 45 s delay), errors under 0.1%, no deadlocks and no
-cross-tenant hit. To watch Postgres, Redis and each container during a run, start the fresh stack with `--with-monitoring` and `COMPOSE_PROFILES=load-monitoring`.
-
-### Before v0.7.0 (one API process, pool 20 + 40)
-
-| Load | Result |
-|---|---|
-| 25 to 50 people | p50 40 to 120 ms, p95 0.3 to 1.2 s |
-| 100 people | p50 1.8 to 2.1 s, p95 4.4 to 8 s |
-| 250 to 300 people | p50 15 to 23 s, p95 27 to 60 s, 21 to 38% of requests fail |
-| 1,000 people | p50 reaches the 60 s client timeout, 66 to 69% fail |
-| Throughput | about 14 to 20 requests per second, whatever the number of people |
-
-The knee sat at 50 to 100 people. All 60 pool connections were idle in a transaction while
-Postgres used 30 to 68% of one core: the limit was the single process, not the database.
-
-### After v0.7.0
-
-To be filled by the v0.7.0 load run (measured in the v0.7.0 load run; no numbers are given until then).
 
 ## 3. Size the database connection budget
 
@@ -141,7 +90,7 @@ Rules of thumb:
 ## 5. Probe settings
 
 Liveness (`/health`) answers without touching a dependency, so it stays fast when every thread
-is busy. Readiness (`/health/ready`) reports Postgres, Redis, OpenSearch and MinIO and serves a
+is busy. Readiness (`/health/ready`) reports Postgres, Redis, OpenSearch and the object store and serves a
 short-lived cached result. Orchestrator settings that match this:
 
 | Probe | Path | Period | Timeout | Notes |

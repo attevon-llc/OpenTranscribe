@@ -8,6 +8,14 @@ description: Production deployment checklist, hardening, and best practices
 
 This guide covers everything needed to deploy OpenTranscribe in a production environment -- from pre-deployment preparation through security hardening and ongoing monitoring.
 
+:::info[Installed deployment or git checkout?]
+An installed deployment (the one-line installer) is run with `./opentranscribe.sh`
+(`start`, `stop`, `restart`, `status`, `logs`, `update`, `backup`). A git checkout has
+`./opentr.sh`, which takes the same jobs plus build and test options: `./opentr.sh start prod`
+starts the production stack with Docker Hub images, and `./opentr.sh start prod --build` builds
+them from source first. Commands below lead with `./opentranscribe.sh`.
+:::
+
 ## Production Network Architecture
 
 The following diagram shows which services are exposed externally versus isolated on the internal Docker network.
@@ -28,7 +36,7 @@ graph TB
             BE["Backend API<br/>:8080"]
             WS["WebSocket<br/>/api/ws"]
             PG["PostgreSQL<br/>:5432"]
-            MINIO["MinIO<br/>:9000 / :9001"]
+            MINIO["Object store (Silo)<br/>:9000 / :9001"]
             REDIS["Redis<br/>:6379"]
             OS["OpenSearch<br/>:9200"]
             CW["Celery GPU Worker"]
@@ -80,15 +88,52 @@ In production, **only NGINX ports 80 and 443 should be exposed** to the network.
 
 Complete these items before starting the production stack.
 
+### Production `.env` template
+
+Start from `.env.example` (the installer does this for you). The values a production install must
+set, with the generation command for each secret:
+
+```bash
+# === Core Secrets ===
+JWT_SECRET_KEY=<openssl rand -hex 32>
+POSTGRES_USER=opentranscribe
+POSTGRES_PASSWORD=<openssl rand -base64 24>
+POSTGRES_DB=opentranscribe
+MINIO_ROOT_USER=opentranscribe-admin
+MINIO_ROOT_PASSWORD=<openssl rand -base64 24>
+REDIS_PASSWORD=<openssl rand -base64 24>
+HUGGINGFACE_TOKEN=hf_your_token_here
+
+# === NGINX ===
+NGINX_SERVER_NAME=transcribe.example.com
+
+# === Flower Monitoring ===
+FLOWER_USER=admin
+FLOWER_PASSWORD=<openssl rand -base64 16>   # required: startup refuses an unset or default value
+
+# === Object store encryption (on by default; the store will not start without the key) ===
+MINIO_KMS_SECRET_KEY=opentranscribe-key:<openssl rand -base64 32>   # back this up
+MINIO_KMS_AUTO_ENCRYPTION=on
+
+# === PostgreSQL Tuning (adjust for your hardware) ===
+PG_SHARED_BUFFERS=256MB
+PG_EFFECTIVE_CACHE_SIZE=1GB
+PG_WORK_MEM=16MB
+PG_MAX_CONNECTIONS=200
+
+# === Model Cache ===
+MODEL_CACHE_DIR=./models
+
+# === Host ports ===
+# PostgreSQL, Redis, the object store and OpenSearch publish on 127.0.0.1 only; unsetting the
+# *_PORT variables does not remove those mappings (see Restricting Exposed Ports).
+```
+
 ### Hardware Verification
 
-| Component | Minimum | Recommended |
-|-----------|---------|-------------|
-| CPU | 4 cores | 8+ cores |
-| RAM | 8 GB | 16-32 GB |
-| Storage | 50 GB SSD | 200+ GB NVMe SSD |
-| GPU | NVIDIA with 6 GB VRAM | NVIDIA with 12+ GB VRAM |
-| NVIDIA Driver | 525+ | 535+ |
+Minimum and recommended CPU, memory, disk and GPU sizes are in
+[Hardware requirements](../installation/hardware-requirements.md); API capacity and memory per
+worker are in [Scaling and sizing](./scaling-and-sizing.md).
 
 Verify GPU availability:
 
@@ -130,7 +175,7 @@ the token will fail with HTTP 403 as if it were invalid. The gate is per-account
 per-repo.
 
 1. Create an account at [huggingface.co](https://huggingface.co)
-2. Accept the license for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — it's CC-BY-4.0 and auto-approved (no waiting list). This is the only gated model either diarization engine loads; see [HuggingFace Token Setup](../installation/huggingface-setup.md) for the older `speaker-diarization-3.1` / `segmentation-3.0` pair this replaced.
+2. Accept the license for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — it's CC-BY-4.0 and auto-approved (no waiting list). It is the one required gated model; the download script also fetches optional gated repositories. See [HuggingFace Token Setup](../installation/huggingface-setup.md) for which are which.
 3. Generate an access token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
 4. Add to your `.env` file: `HUGGINGFACE_TOKEN=hf_your_token_here`
 
@@ -139,7 +184,7 @@ per-repo.
 Download all AI models before starting the stack, especially for air-gapped or bandwidth-constrained environments:
 
 ```bash
-bash scripts/download-models.sh models
+./opentranscribe.sh download-models
 ```
 
 This downloads approximately 2.5 GB of models to `${MODEL_CACHE_DIR:-./models}/`, including WhisperX, PyAnnote, sentence-transformers, and OpenSearch neural search models.
@@ -152,33 +197,24 @@ OpenTranscribe uses a layered Docker Compose pattern. Production deployments com
 
 ### Compose File Stack
 
-| File | Purpose |
-|------|---------|
-| `docker-compose.yml` | Base configuration shared by all environments |
-| `docker-compose.prod.yml` | Production overrides (Docker Hub images, pull policies) |
-| `docker-compose.nginx.yml` | NGINX reverse proxy service |
-| `docker-compose.local.yml` | Prevents pulling from Docker Hub (use with local builds) |
-| `docker-compose.pki.yml` | PKI/mTLS certificate authentication overlay |
+The base `docker-compose.yml` is combined with `docker-compose.prod.yml` (Docker Hub images and pull
+policies) and, when `NGINX_SERVER_NAME` is set, `docker-compose.nginx.yml` (the HTTPS reverse proxy).
+The one-shot `migrate` service applies database migrations before `backend` and the workers start.
+Hardware overlays (GPU, CPU-only, lite, offline, GPU split, NAS, database roles, monitoring, PKI) are
+added by the scripts when their conditions hold; the full table is in
+[Deployment configuration](./deployment-configuration.md), and
+`./opentranscribe.sh compose-files` prints the exact chain your install resolved.
 
 ### Starting Production
 
-The recommended way to start production is through the management script:
-
 ```bash
-./opentr.sh start prod
+./opentranscribe.sh start
 ```
 
-This automatically selects the correct compose files, detects GPU availability, checks model permissions, and starts all services in the correct order.
-
-For manual control:
-
-```bash
-docker compose \
-  -f docker-compose.yml \
-  -f docker-compose.prod.yml \
-  -f docker-compose.nginx.yml \
-  up -d
-```
+This selects the compose files, checks the required secrets and model-cache permissions, and starts
+all services in order. From a git checkout the equivalent is `./opentr.sh start prod` (add
+`--build` to build the images from source instead of pulling them). To run a Docker Compose command
+against the same files, use `docker compose $(./opentranscribe.sh compose-files 2>/dev/null) <command>`.
 
 ### Restart Policies
 
@@ -231,7 +267,7 @@ client_body_timeout 600s;
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `NGINX_SERVER_NAME` | _(unset)_ | Hostname for the NGINX server block. Setting it is what adds `docker-compose.nginx.yml` to the stack. `./opentr.sh start prod` refuses to start if the certificate files are missing; `./opentranscribe.sh start` warns and continues without HTTPS |
+| `NGINX_SERVER_NAME` | _(unset)_ | Hostname for the NGINX server block. Setting it is what adds `docker-compose.nginx.yml` to the stack. A checkout's `./opentr.sh start prod` refuses to start if the certificate files are missing; `./opentranscribe.sh start` warns and continues without HTTPS |
 | `NGINX_HTTP_PORT` | `80` | HTTP port (redirects to HTTPS) |
 | `NGINX_HTTPS_PORT` | `443` | HTTPS port |
 | `NGINX_CERT_FILE` | `./nginx/ssl/server.crt` | Path to SSL certificate |
@@ -246,7 +282,7 @@ Set up a cron job for automatic certificate renewal:
 sudo certbot renew --dry-run
 
 # Add monthly renewal to crontab
-echo "0 0 1 * * certbot renew --quiet && docker compose restart nginx" | sudo tee -a /etc/crontab
+echo "0 0 1 * * certbot renew --quiet && cd /opt/opentranscribe && docker compose \$(./opentranscribe.sh compose-files 2>/dev/null) restart nginx" | sudo tee -a /etc/crontab
 ```
 
 ### Proxy Routes
@@ -258,7 +294,7 @@ echo "0 0 1 * * certbot renew --quiet && docker compose restart nginx" | sudo te
 | `/api/` | `backend:8080` | REST API |
 | `/docs/` | `docs:8080` | Embedded documentation site |
 | `/flower/` | `flower:5555` | Celery monitoring dashboard (admin and super admin only: nginx checks the session with `auth_request`, then sends Flower's own Basic credential from `FLOWER_USER`/`FLOWER_PASSWORD`) |
-| `/minio/` | `minio:9001` | MinIO console |
+| `/minio/` | `minio:9001` | Object store console |
 | `/s3/` | `minio:9000` | S3 API (presigned URLs) |
 | `/metrics`, `/metrics/queues` | _(none)_ | Answered with 404 at the proxy; Prometheus scrapes the backend over the internal network |
 
@@ -328,11 +364,15 @@ This creates a timestamped SQL dump and a matching `.voiceprints.ndjson` file (s
 
 ---
 
-## 5. MinIO Security
+## 5. Object Store Security (Silo / MinIO)
+
+The bundled object store is Silo, a maintained MinIO fork that keeps the `minio` service name and the
+`MINIO_*` settings; what it stores and how to check or replace it is in
+[Object storage](./object-storage.md).
 
 ### Credentials
 
-Set strong MinIO credentials in `.env`:
+Set strong root credentials in `.env`:
 
 ```bash
 MINIO_ROOT_USER=opentranscribe-admin
@@ -341,19 +381,22 @@ MINIO_ROOT_PASSWORD=<generate-a-strong-random-password>
 
 ### Bucket Policy
 
-OpenTranscribe creates a private bucket on startup. Verify the bucket is not publicly accessible:
+OpenTranscribe creates a private bucket on startup. Verify the bucket is not publicly accessible
+with the `mc` client inside the object store container (it is not installed in the backend image):
 
 ```bash
-# From inside the backend container
-mc alias set local http://minio:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
-mc anonymous get local/opentranscribe
+$DC exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc anonymous get local/opentranscribe'
 # Should show: "none" (private)
 ```
 
+`$DC` is `docker compose $(./opentranscribe.sh compose-files 2>/dev/null)`; the media bucket name is
+`MEDIA_BUCKET_NAME` (`opentranscribe` by default).
+
 ### Encryption at Rest
 
-MinIO supports server-side encryption (AES-256-GCM). The installer enables it automatically on
-fresh installs; to configure it manually in `.env`:
+Server-side encryption (AES-256-GCM) is **on by default**. A production install refuses to start
+until `MINIO_KMS_SECRET_KEY` is set, and the object store itself will not start without it. The
+installer generates one on a fresh install. To set it by hand in `.env`:
 
 ```bash
 # Generate a key
@@ -364,10 +407,13 @@ MINIO_KMS_SECRET_KEY=opentranscribe-key:<base64-encoded-key>
 MINIO_KMS_AUTO_ENCRYPTION=on
 ```
 
-All new objects will be automatically encrypted. Existing unencrypted objects remain readable.
+**Back the key up with your other secrets**: objects written from then on cannot be read without it.
+Objects stored before encryption was turned on stay readable. To keep storing objects unencrypted on
+purpose, set `MINIO_KMS_AUTO_ENCRYPTION=off` and `ALLOW_UNENCRYPTED_OBJECT_STORE=true` instead. See
+[Upgrading to 0.7.0](./upgrading-to-0-7-0.md#hardened-startup-checks) for what the update checks.
 
 :::note
-MinIO encryption covers **media files only**. Transcript text also lives in PostgreSQL and the
+Object-store encryption covers **media files only**. Transcript text also lives in PostgreSQL and the
 OpenSearch index, neither of which has built-in at-rest encryption — protect those with
 full-disk encryption (LUKS/dm-crypt) or by placing the data volumes on an encrypted
 filesystem. See [Security Hardening](security-hardening.md#data-protection) for the full
@@ -376,10 +422,9 @@ data-protection picture, including encrypted backups (`./opentranscribe.sh backu
 
 ### Access Key Rotation
 
-Periodically rotate MinIO credentials:
-
-1. Update `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` in `.env`
-2. Restart the stack: `./opentr.sh stop && ./opentr.sh start prod`
+Rotating the root credentials (or any other secret) means recreating the stack, because every service
+reads `.env` once when its container is created. The steps, and which services hold which credential,
+are in [Runbooks: Credential Rotation](./runbooks.md#runbook-credential-rotation).
 
 ### Native AWS S3 Backend (alternative to MinIO)
 
@@ -511,7 +556,7 @@ issued** stop working is reported, never assumed:
 - The API response (`POST /api/admin/files/{uuid}/quarantine` and the release route) carries
   `presign_revoked` (or `presign_tag_cleared` on release) and a `media_revocation` object:
   `complete`, a `reason` (`tag_write_failed`, `enforcement_missing`, `enforcement_unverified`,
-  `tag_clear_failed`, `copy_removal_failed`), `enforcement` (`bucket_policy`, `none`, `unknown`),
+  `tag_clear_failed`, `copy_removal_failed`), `enforcement` (`presign_identity` on the bundled store, `bucket_policy`, `none`, `unknown`),
   `missing_permissions`, `exposure_seconds` and one entry per object, including each download
   render or export deleted from the cache bucket.
 - The organization-admin routes return only `action`, `complete`, `exposure_seconds` and a
@@ -526,7 +571,10 @@ issued** stop working is reported, never assumed:
 #### Verify that an issued URL stops working
 
 With a test file you are allowed to take down, signed in as an administrator (`$COOKIES` holds
-the session cookie, `$CSRF` the CSRF token, `$HOST` your site):
+the session cookie, `$CSRF` the CSRF token sent as `X-CSRF-Token`, `$HOST` your site, `$FILE` the
+file's UUID). A quarantine takes the request body fields `reason` and exactly one of
+`notice_uuid` or `operator_action_reason`, and places a legal hold unless you pass
+`"legal_hold": false`; the release body's `clear_legal_hold` defaults to `true`:
 
 ```bash
 # 1. Issue a media URL and fetch it the way the player does
@@ -549,8 +597,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Range: bytes=0-1' "$URL"     # 206
 ```
 
 If step 2 prints `false`, `media_revocation.reason` and `missing_permissions` say what to fix,
-and step 3 will still return 206 until you do. The quarantine creates a notice record and is
-audited like any other, so use a file and a reason you are happy to keep in the history.
+and step 3 will still return 206 until you do. The quarantine is audited like any other, so use a
+file and a reason you are happy to keep in the history. On the bundled store the same steps work
+without any bucket policy, because the restricted signing identity enforces the tag.
 
 :::note[AWS S3's 5 GiB single-PUT ceiling]
 MinIO accepts a single-PUT object up to 5 TiB; AWS S3 rejects one above 5 GiB. On
@@ -697,38 +746,11 @@ opensearch hard memlock unlimited
 
 ## 8. Container Security
 
-### Non-Root Execution
-
-All backend containers run as a non-root user (`appuser`, UID 1000, GID 999 — the Dockerfile uses `groupadd -r`). This follows the principle of least privilege and is enforced in the production Dockerfile.
-
-The `appuser` is a member of the `video` group for GPU access.
-
-### Permission Management
-
-The model cache directory must be owned by UID 1000 for the container user to read/write models:
-
-```bash
-# Automatic (run by opentr.sh on startup)
-./scripts/fix-model-permissions.sh
-
-# Manual
-sudo chown -R 1000:999 ${MODEL_CACHE_DIR:-./models}
-```
-
-### Security Options
-
-Every service includes:
-
-```yaml
-security_opt:
-  - no-new-privileges:true
-```
-
-This prevents processes inside containers from gaining additional privileges through `setuid`, `setgid`, or Linux capabilities.
+Backend containers run as a non-root user, every service sets `no-new-privileges`, and the model cache must be owned by `1000:999` (`./scripts/fix-model-permissions.sh` does it). The reasoning and the verification commands are in [Security Hardening](./security-hardening.md).
 
 ### Resource Limits
 
-For production deployments, add resource limits to prevent any single service from consuming all host resources. Add to a custom override file:
+For production deployments, add resource limits to prevent any single service from consuming all host resources. Put them in your own override file and add it to the compose chain, since the scripts do not read arbitrary override files:
 
 ```yaml
 # docker-compose.limits.yml
@@ -864,26 +886,19 @@ Generate strong, unique values for each of these:
 |--------|----------------|-------------------|
 | JWT Secret | `JWT_SECRET_KEY` | `openssl rand -hex 32` |
 | PostgreSQL Password | `POSTGRES_PASSWORD` | `openssl rand -base64 24` |
-| MinIO Root Password | `MINIO_ROOT_PASSWORD` | `openssl rand -base64 24` |
+| Object store root password | `MINIO_ROOT_PASSWORD` | `openssl rand -base64 24` |
 | Redis Password | `REDIS_PASSWORD` | `openssl rand -base64 24` |
-| Flower Password | `FLOWER_PASSWORD` | `openssl rand -base64 16` |
+| Flower Password | `FLOWER_PASSWORD` | `openssl rand -base64 16` (required in production; a default is refused) |
 | Encryption master key | `ENCRYPTION_KEY` | `openssl rand -hex 32` (never change after first use; it decrypts every secret stored in the database, and a backup is unreadable without it) |
-| MinIO Encryption Key | `MINIO_KMS_SECRET_KEY` | `echo "key:$(openssl rand -base64 32)"` |
+| Object store encryption key | `MINIO_KMS_SECRET_KEY` | `echo "key:$(openssl rand -base64 32)"` |
 | HuggingFace Token | `HUGGINGFACE_TOKEN` | _(from huggingface.co)_ |
 
 ### Credential Rotation
 
-1. Update the credential in `.env`
-2. Stop the stack: `./opentr.sh stop`
-3. Start the stack: `./opentr.sh start prod`
-4. Verify services are healthy: `./opentr.sh status`
-
-For PostgreSQL password changes, you must also update the password in the database itself before restarting:
-
-```bash
-./opentr.sh shell postgres
-psql -U $POSTGRES_USER -c "ALTER USER $POSTGRES_USER WITH PASSWORD 'new-password';"
-```
+Change the credential in `.env`, then recreate the stack with `./opentranscribe.sh restart`. A
+PostgreSQL password must also be changed in the database first. The per-credential steps, and the
+list of services that hold each one, are in
+[Runbooks: Credential Rotation](./runbooks.md#runbook-credential-rotation).
 
 ---
 
@@ -922,9 +937,9 @@ condition: service_healthy` and `up --wait`, and Compose never restarts a contai
 Check all service health at once:
 
 ```bash
-./opentr.sh status
+./opentranscribe.sh status
 # or
-docker compose ps
+./opentranscribe.sh health
 ```
 
 For continuous monitoring, pipe health status to your monitoring system:
@@ -942,26 +957,26 @@ docker inspect --format='{{.Name}}: {{.State.Health.Status}}' \
 ### Full Startup Procedure
 
 ```bash
-# 1. Verify environment file
-cat .env | grep -E "^(POSTGRES_PASSWORD|JWT_SECRET_KEY|MINIO_ROOT_PASSWORD|REDIS_PASSWORD|HUGGINGFACE_TOKEN)" \
-  | sed 's/=.*/=***/' # Confirm secrets are set without revealing them
-
-# 2. Fix model cache permissions
+# 1. Fix model cache permissions
 ./scripts/fix-model-permissions.sh
 
-# 3. Pre-download models (if not already cached)
-bash scripts/download-models.sh models
+# 2. Pre-download models (if not already cached)
+./opentranscribe.sh download-models
 
-# 4. Start production stack
-./opentr.sh start prod
+# 3. Start the production stack (checks the required secrets first)
+./opentranscribe.sh start
 
-# 5. Verify all services are healthy
-./opentr.sh status
+# 4. Verify all services are healthy
+./opentranscribe.sh status
 
-# 6. Check logs for errors
-./opentr.sh logs backend
-./opentr.sh logs celery-worker
+# 5. Check logs for errors (read `migrate` first if the backend does not start)
+./opentranscribe.sh logs migrate
+./opentranscribe.sh logs backend
+./opentranscribe.sh logs celery-worker
 ```
+
+From a git checkout, `./opentr.sh start prod` replaces step 3, and `./opentr.sh status` / `logs`
+replace steps 4 and 5.
 
 ### Verifying the Deployment
 
@@ -983,48 +998,10 @@ docker exec opentranscribe-celery-worker nvidia-smi
 
 ### Post-Deployment
 
-1. **Sign in as the bootstrap admin** -- On first start the backend creates a `super_admin` from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`. In production, leaving the password empty generates a random one that is logged once at startup (and forces a password change at first login); read it with `./opentr.sh logs backend`.
+1. **Sign in as the bootstrap admin** -- On first start the backend creates a `super_admin` from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`. In production, leaving the password empty generates a random one that is logged once at startup (and forces a password change at first login); read it with `./opentranscribe.sh logs backend`.
 2. **Configure authentication** -- Navigate to Settings and configure your preferred authentication method(s).
 3. **Test a transcription** -- Upload a short audio file and verify the full pipeline (upload, transcription, diarization, search indexing).
 4. **Set up monitoring** -- Configure alerting on container health checks and disk usage.
 5. **Schedule backups** -- Add `./opentranscribe.sh backup` to cron for automated database backups.
 
 ---
-
-## Quick Reference: Production `.env` Template
-
-```bash
-# === Core Secrets ===
-JWT_SECRET_KEY=<openssl rand -hex 32>
-POSTGRES_USER=opentranscribe
-POSTGRES_PASSWORD=<openssl rand -base64 24>
-POSTGRES_DB=opentranscribe
-MINIO_ROOT_USER=opentranscribe-admin
-MINIO_ROOT_PASSWORD=<openssl rand -base64 24>
-REDIS_PASSWORD=<openssl rand -base64 24>
-HUGGINGFACE_TOKEN=hf_your_token_here
-
-# === NGINX ===
-NGINX_SERVER_NAME=transcribe.example.com
-
-# === Flower Monitoring ===
-FLOWER_USER=admin
-FLOWER_PASSWORD=<openssl rand -base64 16>
-
-# === MinIO Encryption ===
-MINIO_KMS_SECRET_KEY=opentranscribe-key:<openssl rand -base64 32>
-MINIO_KMS_AUTO_ENCRYPTION=on
-
-# === PostgreSQL Tuning (adjust for your hardware) ===
-PG_SHARED_BUFFERS=256MB
-PG_EFFECTIVE_CACHE_SIZE=1GB
-PG_WORK_MEM=16MB
-PG_MAX_CONNECTIONS=200
-
-# === Model Cache ===
-MODEL_CACHE_DIR=./models
-
-# === Host ports ===
-# PostgreSQL, Redis, MinIO and OpenSearch publish on 127.0.0.1 only; unsetting the
-# *_PORT variables does not remove those mappings (see Restricting Exposed Ports).
-```

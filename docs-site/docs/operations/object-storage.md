@@ -1,15 +1,14 @@
 ---
 sidebar_position: 5
 title: Object storage (S3)
-description: What OpenTranscribe stores in its S3 object store, why the bundled store changed from MinIO to Silo in 0.6.0, and how to check or replace it.
+description: What OpenTranscribe stores in its S3 object store, which bundled store runs, and how to check or replace it.
 ---
 
 # Object storage (S3): what we use and why
 
 OpenTranscribe keeps uploaded media in an S3-compatible object store. The bundled store runs as
-the `minio` service in `docker-compose.yml`. From 0.6.0 that service runs **Silo**, a maintained
-fork of MinIO, instead of MinIO itself. The service name, settings, ports and data volume are all
-unchanged.
+the `minio` service in `docker-compose.yml`, and the image it runs is **Silo**, a maintained fork of
+MinIO.
 
 ## What OpenTranscribe stores in it
 
@@ -22,46 +21,18 @@ Transcripts, speakers, users and settings live in PostgreSQL, and search data li
 Only media and exports are in the object store. Browsers upload and play media through presigned
 URLs, so large files do not stream through the API.
 
-## What changed in 0.6.0: MinIO to Silo
+## Which store runs
 
-The `minio` service now runs `docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z`, pinned by
-digest. Silo is the AGPL-3.0 community fork of MinIO maintained by PGSTY. The image is multi-arch
-(amd64 and arm64) and pulls anonymously.
-
-Why we had to change:
-
-- **MinIO removed its Docker Hub images in 2025.** OpenTranscribe 0.5.x had moved its pin to
-  `quay.io`, but as of 2026-10-31 that registry also refuses anonymous pulls, so a fresh install
-  could not fetch the old image.
-- **The community MinIO project is no longer maintained.** The `minio/minio` repository is
-  archived and points users to the commercial AIStor product.
-- **The last community release line has published HIGH-severity advisories with no community fix.**
-  The fixes exist only in the commercial line and in forks. Mirroring the old image would have
-  restored installs while shipping that known state. See
-  [MinIO's security advisories](https://github.com/minio/minio/security/advisories).
-- **Silo keeps MinIO's interface.** It keeps the `MINIO_*` environment variables, the `/minio/*`
-  routes (including the admin API we use for revoking media URLs) and MinIO's on-disk format. The
-  project says an existing MinIO data directory can be used in place with no data copy.
-
-Our existing data volume is read by Silo unchanged, including objects written with
-`MINIO_KMS_AUTO_ENCRYPTION=on`.
-
-The reasoning, the alternatives and what other projects chose are in
+The `minio` service runs `docker.io/pgsty/silo` at a release pinned by digest. Silo is the AGPL-3.0
+community fork of MinIO maintained by PGSTY; the image is multi-arch (amd64 and arm64) and pulls
+anonymously. It keeps MinIO's interface, so the compose service, the container name
+(`opentranscribe-minio`), the `minio:9000` host name that presigned URLs depend on, the `MINIO_*`
+settings (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_KMS_SECRET_KEY`,
+`MINIO_KMS_AUTO_ENCRYPTION`, `MINIO_PORT`, `MINIO_CONSOLE_PORT`), the data volume (`minio_data`, or
+your NAS path) and MinIO's on-disk format are all unchanged. Objects written under an older MinIO
+image, encrypted ones included, are read as they are. Why the project moved off MinIO, the
+alternatives and what other projects chose are in
 [Object store decision](../developer-guide/object-store-decision.md).
-
-## What did not change
-
-- The compose service is still named `minio`, and the container is still `opentranscribe-minio`.
-  Presigned URLs and the proxies depend on the `minio:9000` host name.
-- All settings: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_KMS_SECRET_KEY`,
-  `MINIO_KMS_AUTO_ENCRYPTION`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` and the rest. Your `.env` needs
-  no edits.
-- Ports (API on `MINIO_PORT`, console on `MINIO_CONSOLE_PORT`, loopback only) and the start
-  command.
-- The data volume (`minio_data`, or your NAS path if you use the NAS overlay) and the bucket
-  names.
-- How the application behaves: uploads, playback, downloads, multipart uploads and the
-  immediate revocation of media URLs when a file is quarantined.
 
 ## Check what you are running
 
@@ -73,12 +44,13 @@ rg -n "image:.*silo" docker-compose.yml
 docker inspect opentranscribe-minio --format '{{.Config.Image}}'
 
 # The server version
-docker compose exec minio silo --version
+docker compose $(./opentranscribe.sh compose-files 2>/dev/null) exec minio silo --version
 ```
 
-Use `./opentranscribe.sh compose-files` (installed deployments) or `./opentr.sh` (a clone) if you
-need the full list of compose files for the `docker compose` command above. A deployment that
-still shows `quay.io/minio/minio` has not picked up the 0.6.0 compose file.
+`./opentranscribe.sh compose-files` prints the compose files your install uses, so the `docker
+compose` command above runs against the right stack. A deployment that still shows
+`quay.io/minio/minio` has not picked up the current compose file: run `./opentranscribe.sh
+update-full`.
 
 ## Using your own S3
 
@@ -100,7 +72,7 @@ issued) unless you attach the quarantine bucket policy and grant the app `s3:Get
 `s3:PutObjectTagging` and `s3:GetBucketPolicy` on the media bucket
 ([permissions and a verification recipe](./production-deployment.md#permissions-quarantine-needs-on-s3)),
 and server-side encryption at rest is your provider's responsibility. Read
-[Production deployment](./production-deployment.md) and the
+[Production deployment](./production-deployment.md#native-aws-s3-backend-alternative-to-minio) and the
 [environment variable reference](../configuration/environment-variables.md#object-storage) before
 switching. Switching an existing install means copying its objects into the new store yourself.
 
@@ -144,7 +116,7 @@ two files share an original (`storage_path`), that index is skipped, an error is
 with the dry-run-by-default script, then restart (or let the script build the index):
 
 ```bash
-./opentr.sh shell backend
+./opentranscribe.sh shell backend
 python -m app.scripts.split_shared_storage_paths            # counts only
 python -m app.scripts.split_shared_storage_paths --apply    # copy, repoint, build the index
 ```
@@ -257,46 +229,15 @@ Minimal variants:
 This policy has not been run through the IAM policy simulator against a live AWS bucket; validate
 it in your account before relying on it.
 
-## Image mirror
-
-To remove the dependency on a third party keeping the image online, the pinned Silo image is
-mirrored into our own Docker Hub namespace as `docker.io/davidamacey/silo`. The copy is made at the
-registry level, so the manifest digest is identical to upstream and the existing digest pin stays
-valid:
-
-```bash
-docker buildx imagetools create \
-  --tag docker.io/davidamacey/silo:RELEASE.2026-10-26T00-00-00Z \
-  docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
-```
-
-The mirror image reference is kept, commented out, beside the upstream line in
-`docker-compose.yml`. Until the mirror has been pushed the upstream reference stays the default;
-after the push, replace the `image:` line with the commented mirror line (same digest). A unit test
-(`test_object_store_image_pin.py`) fails if the two references ever carry different digests.
-Offline bundles and `scripts/uninstall-offline-package.sh` list the image by its upstream name, so
-update them in the same change as the switch.
-
 ## Known risk: a single-maintainer fork
 
 The pinned Silo image is a fork kept by one maintainer. If that maintainer stops publishing, the
 pinned digest keeps working, but security fixes and new S3 behaviour stop arriving, and the image
 is not rebuilt from upstream source by us. This is recorded as an accepted risk (issue #775).
-The mitigations are the digest pin (the image you run never changes underneath you), the
-S3-generic backend work below, and the path to your own S3 in [Using your own S3](#using-your-own-s3).
-Plan for an S3 replacement if you need a vendor-supported object store.
-
-## Roadmap
-
-These are plans, not part of 0.6.0:
-
-1. **Switch the default to the mirrored Silo image** once it is published (see
-   [Image mirror](#image-mirror)).
-2. **Make the backend S3-generic.** The identity that signs media URLs currently uses MinIO's
-   admin API. Putting it behind an interface lets operators bring another S3 store.
-3. **Evaluate SeaweedFS** (Apache-2.0, used by Sentry, PostHog and Kubeflow Pipelines) as a
-   possible future default. If we ever move, the data will be copied through the S3 API into a
-   new volume. We will never switch the store over your existing data volume in place.
+The mitigations are the digest pin (the image you run never changes underneath you) and the path to
+your own S3 in [Using your own S3](#using-your-own-s3). The plans for the image mirror and for other
+stores are in [Object store decision](../developer-guide/object-store-decision.md). Plan for an S3
+replacement if you need a vendor-supported object store.
 
 ## Licence
 

@@ -37,39 +37,35 @@ unrelated theme it splits into a new number instead of growing. Version numbers 
 coherence is not, which is why the ladder runs past `0.9.0`. To be clear, `0.10.0` sorts *after*
 `0.9.0`. That is correct SemVer, not a typo.
 
-**The cadence is fixed. The scope floats.** Releases ship monthly. A release goes out with
-whatever is finished on its date; unfinished work rolls to the next one. This is the opposite of
-v0.5.0, which fixed the scope and let the date float, and took 152 days.
+**The cadence is fixed. The scope floats.** Releases ship on a regular cadence. A release goes out
+with whatever is finished on its date; unfinished work rolls to the next one, instead of the date
+floating until the scope is done.
 
-That rule is not optional bookkeeping, it is arithmetic. Every issue on the board carries a
-**Size** (XS–XL), and summed against a one-maintainer month the current backlog is roughly **145
-weeks of work**. No ordering of it fits a monthly cadence. So each milestone is split in two on
-the project board:
+Every issue on the board carries a **Size** (XS to XL), and summed against one maintainer's month
+the backlog is far larger than any single release, so each milestone is split in two on the
+project board:
 
-- **Ready** — the slice that fits the month, chosen by priority then size. This is the commitment.
-- **Backlog** — in the milestone, but expected to roll. Not a promise.
+- **Ready**: the slice that fits the month, chosen by priority then size. This is the commitment.
+- **Backlog**: in the milestone, but expected to roll. Not a promise.
 
 A release is "on time" when its **Ready** slice ships, not when the milestone empties. If you want
-more in a release, something else has to come out of the Ready slice — that trade is the whole
-point of tracking size.
+more in a release, something else has to come out of the Ready slice.
 
 **Dates come from dependencies, not from ambition.** A release is never dated before one it
 depends on. Where a date looks aggressive, argue with the scope rather than the date.
 
 ## Between the themed releases: patch releases
 
-A themed `0.x.0` is 6–8 weeks apart. Dependency updates, security fixes and one-line corrections
-do not keep that schedule, and holding them until the next minor is how they rot: as of
-2026-09-06 the oldest open dependency PR was **18 days** old and one of them bundled **33 backend
-updates** into a single change, which is far harder to review and to revert than five small ones
-would have been.
+A themed `0.x.0` is weeks apart. Dependency updates, security fixes and one-line corrections do
+not keep that schedule, and holding them until the next minor is how they rot and pile up into
+bundles that are far harder to review and to revert than small frequent ones.
 
 So `0.x.y` patch releases run **between** the minors, on their own rhythm.
 
 **What goes in a patch**
 
 - Dependency bumps, especially security ones. Small and frequent beats large and quarterly: a
-  bundle of 33 is not reviewable, and when it breaks something you cannot tell which line did it.
+  big bundle is not reviewable, and when it breaks something you cannot tell which line did it.
 - Security fixes that should not wait for a theme.
 - Defect fixes with no schema change and no new capability.
 - Documentation and packaging corrections.
@@ -104,148 +100,23 @@ hold.
 
 ---
 
-## v0.5.0: Ship what is already built
+## v0.5.0, v0.5.1 and v0.6.0: shipped
 
-**Theme:** get the largest body of finished work in the project's history out the door.
+These releases are out; see the [changelog](https://github.com/attevon-llc/OpenTranscribe/blob/master/CHANGELOG.md)
+for what each contained. What they were for:
 
-**Goal:** publish it without adding one more feature to it.
-
-Feature complete and code frozen. Both the backend and the frontend were substantially rewritten:
-native diarization replaced PyAnnote as the default and now runs concurrently with transcription,
-chat was rebuilt around corpus-scale retrieval, search gained a unified foundation and working tag
-search, content redaction landed across every display and export surface, and the whole
-local/LDAP/OIDC/SAML/PKI/MFA/SCIM identity plane arrived at once. A large share of the work went
-into speed and refinement of things that already worked.
-
-The feature milestone closed at 285 issues. An engineering review on 2026-09-06 found five
-release-integrity gaps — each one changing what the release ships or what upgrading into it does
-to a user — and all five were fixed the same review cycle: the docs image was on EOL Node 20
-(#780, now `node:26-alpine`), release assets carried no checksums and the SBOM was attached by
-glob rather than gated (#781, now derived + gated in `scripts/release/release-assets.sh`),
-`./opentr.sh stop` SIGKILLed GPU workers with no grace period or shutdown handler (#782, base fix
-landed; #809 then closed the deeper gap — a *mid-decode* transcription still hit the grace
-ceiling and lost work — with cooperative-abort checkpoints throughout the ASR pipeline),
-`FROM_VERSIONS` was dead code with no stated skip-version policy (#783), and there was no patch
-path despite four of the last five minors needing one within 24 hours (#784).
-
-A second sweep on 2026-09-11, prompted by the volume of issues filed in the days after the first
-review, found three more real gaps that are release-blocking for the same reason (each changes
-what shipped behavior actually is, not what capability exists): #823 (`revoke(terminate=True)` is
-a no-op under the GPU workers' `--pool=threads`, so a user-cancelled transcription keeps running
-on the GPU while the UI reports it stopped), #857 (`.env` is not unconditionally `chmod 600`'d, so
-the documented `cp .env.example .env` first-install step can leave secrets world-readable), and
-#839 (the `custom` LLM provider is fully translated but omitted from the provider-defaults
-endpoint, so an operator following a shipped overlay's own docs hits a UI that doesn't offer the
-option they were told to use). Tracked and fixed alongside the rest of this release's fix wave —
-see PR [#915](https://github.com/attevon-llc/OpenTranscribe/pull/915) for the full list.
-
-This section is a historical record of what the two reviews found, not a live status page — check
-the linked issues for current state rather than trusting the prose above it to stay in sync.
-
-**Exit criteria**
-
-- Tagged, with a GitHub Release marked `latest`.
-- The CPU-only lite image is published with **both** architecture legs, and `--lite` completes an
-  install using it.
-- Every published container is CVE scanned **on every architecture leg**. A green scan over an
-  image nobody looked at is the specific failure this gate exists to catch.
-- The upgrade and fresh-install rehearsals both pass against the published images.
-
-:::note The lite image, and why it is not an open issue
-`setup-opentranscribe.sh` ships a user-facing `--lite` flag that pulls
-`opentranscribe-backend-lite`, and that image has never been pushed — lite is also the only
-backend an arm64 user can run. It is nonetheless **not** tracked work: the build wiring is
-complete, so the remaining scope is one publish action inside the pipeline.
-
-The reminder is held by the pipeline rather than by an issue. `published-repos.sh` is sourced by
-both `90-promote.sh` and `95-finish.sh`, so if the lite image is missing, **`promote` and `finish`
-fail** rather than letting a GitHub Release go out `--latest` beside an image that is not there.
-
-An `object not found` from Docker Hub for that repository means *the release has not run yet*. It
-is not a credentials problem — `docker push` creates the repository on first push.
-:::
-
----
-
-## v0.5.1: Security and dependency maintenance
-
-**Theme:** take the accumulated dependency updates, on their own, right after v0.5.0 ships —
-and close the open security alerts that come with them.
-
-**This is a security release, not only housekeeping.** Measured on the default branch on
-2026-09-14, the day v0.5.0 shipped: **77 open Dependabot alerts — 2 critical, 36 high, 27
-moderate, 12 low**, across seven open grouped PRs. Those two criticals are what sets this
-release's schedule; the rest of the batch simply travels with them. ⚠️ Re-derive that count
-before acting on it (`gh api repos/attevon-llc/OpenTranscribe/dependabot/alerts`) — a number
-written into prose is a measurement that rots, and this file has carried stale ones before.
-
-**Why it is a separate release rather than part of v0.5.0.** A release rehearsal is expensive —
-three scenarios, a fresh install, two upgrade hops and a lite deployment, against locally built
-images pinned to a specific commit. **Every dependency PR accepted after that run invalidates the
-evidence it produced.** Merging a batch of bumps into an already-rehearsed release means either
-re-running the whole rehearsal or shipping on evidence that describes different software. So the
-bumps get their own number — not because they are unimportant, but because attaching them to
-v0.5.0 would have meant shipping v0.5.0 on evidence that described different software.
-
-**Also in scope: the release-pipeline defects v0.5.0 itself exposed.** Cutting v0.5.0 was the
-first time several stages had ever run against a real published artifact, and three of them were
-wrong — each now an issue on this milestone. They belong here because they cost *operator* time
-on every future release: the publish stage re-scans legs the scan stage already scanned and
-rebuilds legs the build stage already built (no shared state between the two), and the smoke
-stage leaves its own install running so it can only be run once.
-
-**How this is validated, and why it is not another rehearsal.** The rehearsal exists to prove the
-*install and upgrade surface* — the one-liner, the image pulls, the migration chain. Dependency
-bumps mostly do not touch that surface, so they are covered far more cheaply, by risk class:
-
-| Class | Ships to a user? | Sufficient evidence |
-|---|---|---|
-| GitHub Actions | ❌ CI-only | the PR's own CI run |
-| `docs-site` npm | docs image only | the `Docs build` check |
-| Build-time dev deps | ❌ not in the image | frontend build |
-| `frontend` npm | ✅ | vitest + `svelte-check` + `vite build` + an e2e smoke |
-| `backend` pip | ✅ | **the full local gate** — the only class with real blast radius |
-
-Batch the low-risk classes into **one** branch and run the gate **once**; that is the whole
-efficiency argument. **Re-rehearse only if a bump changes a compose image, a migration, or the
-installer** — because those are exactly the things the rehearsal is the only check for.
-
-⚠️ **"The group is merged" is not the same claim as "the alert is closed."** Name the two
-critical alerts explicitly and show each closed by a specific merged change, rather than
-inferring it from a green batch. This is the same distinction the release pipeline draws
-everywhere else — could-not-scan is not no-findings (#681), not-measured is not a pass — and it
-is the one that matters most here, because a security release whose evidence is "we merged the
-bumps" has not actually established anything about the alerts it was cut for.
-
-⚠️ **Two updates are deliberately not routine.** `emscripten/emsdk` (#677) is a *five-major*
-toolchain jump and `frontend/Dockerfile.prod` uses it to build the FFmpeg WASM artifact that ships
-in the frontend image — it gets its own PR and a real production frontend build, not CI alone.
-And `transformers`/`huggingface-hub` majors stay **ignored** in `.github/dependabot.yml`: they
-break WhisperX and pyannote, must be bumped *together* with ASR validation, and the standing
-deferral is recorded on #775 rather than in a PR description.
-
----
-
-## v0.6.0: Interface polish, and chat measured
-
-**Theme:** stabilize and polish what v0.5.0 shipped. No new subsystems.
-
-**Goal:** close the gap between "the capability exists" and "a person can find it and use it
-without being told how", and replace assumptions about answer quality with measurements.
-
-A release the size of v0.5.0 leaves a wake: features that work but are hard to reach, admin
-capabilities that exist only as `curl` commands, and retrieval behaviour built behind a flag and
-never measured. This release is that wake and nothing else.
-
-**Exit criteria**
-
-- Every screen in the UX review has been opened in a browser, in **both light and dark mode**, and
-  matches its target. Type-checking is not evidence here.
-- An admin can quarantine and release a file, and view and reset a locked account, entirely from
-  the UI.
-- Each default-off retrieval flag has a **recorded measurement** and an explicit on-or-off
-  decision. "We did not get to it" is a fine outcome; an unmeasured flag quietly shipping on is
-  not.
+- **v0.5.0, ship what is already built.** Publish the largest body of finished work (native
+  diarization, corpus-scale chat, content redaction, the full identity plane) without adding a
+  feature. Its release gates stay the standing bar: both lite image architecture legs published,
+  every published image scanned on every architecture leg, and upgrade and fresh-install
+  rehearsals passing against the published images.
+- **v0.5.1, security and dependency maintenance.** Take the accumulated dependency updates on
+  their own, because every dependency change after a rehearsal invalidates the evidence the
+  rehearsal produced. "The group is merged" is not the same claim as "the alert is closed": name
+  the critical alerts and show each closed by a specific change.
+- **v0.6.0, interface polish, and chat measured.** Close the gap between "the capability exists"
+  and "a person can find it and use it", and give each default-off retrieval flag a recorded
+  measurement and an explicit on-or-off decision.
 
 ---
 
@@ -273,11 +144,13 @@ hosting one safe.
   persists between visitors.
 - Every setting a non-developer needs is reachable from the admin UI, and `.env.example` no longer
   advertises settings nothing reads.
+- Published container images are signed and verifiable, and update downloads are checked against a
+  signed manifest before anything is installed.
+- An upgrade from the previous release has a written guide that names every change that can stop
+  an existing install until a setting is adjusted.
+- Privacy and compliance controls (FIPS mode, audit integrity, erasure, legal hold) are documented
+  for operators and covered by the release gates.
 - A published release visibly upgrades the demo instance.
-
-:::note Depends on v0.5.0
-The demo runs the CPU-only lite image, so it cannot be stood up until that image is published.
-:::
 
 ---
 
@@ -292,11 +165,11 @@ These belong in one release because they are one problem. Diarization and transc
 through a resident PyTorch process today, and that single fact drives image size, cold start,
 CUDA-version coupling and VRAM headroom. Replacing diarization alone leaves the larger half in
 place, so this release covers both, plus an alternative local engine, and then demonstrates the
-win rather than asserting it: tuning constants chosen on a 12 GB card get replaced with
+win rather than asserting it: tuning constants chosen on one card get replaced with
 measurements, and a 4 GB tier proves the headroom is real.
 
 It also carries the verification backlog of things that can build successfully and test green
-while still being wrong, because the development host could not exercise them.
+while still being wrong, because they could not be exercised on real hardware.
 
 **Exit criteria**
 
@@ -369,8 +242,8 @@ in the shape their workflow wants.
 **Goal:** re-land the document ingestion vertical and make documents first-class in the gallery,
 search and chat.
 
-**This gets its own release number on purpose.** The vertical was removed from `master` so v0.5.0
-could ship, and re-landing it restores roughly 70 commits and a chain of migrations. That is a
+**This gets its own release number on purpose.** The vertical was removed from the main line so an
+earlier release could ship, and re-landing it restores a long chain of commits and migrations. That is a
 migration-bearing change to the data model, so it gets its own rehearsal, its own upgrade test and
 its own blast radius, rather than a slot in a release that is also doing five other things.
 
@@ -380,14 +253,6 @@ wrong thing to build on a core that has not been proven yet. The order is delibe
 transcription and diarization right, get search and chat measurably right, then widen the library
 to a second content type. Adding documents while the core is still being reworked means debugging
 two moving things at once, and every document defect becomes ambiguous: core, or plane?
-
-:::warning Deferring is not free
-The `feat/doc-ingestion` branch's divergence surface overlaps the UI work scheduled ahead of it —
-the navbar, the search stores, and all 12 locale files. The branch must be merged from `master`
-weekly, and immediately after v0.6.0 and v0.8.0 ship, or this becomes a rewrite rather than a
-merge. If those merges are not going to happen, that is an argument for moving this **earlier**,
-not for accepting the rewrite. See #552 for the measured divergence and the checklist.
-:::
 
 **Exit criteria**
 

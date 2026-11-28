@@ -1,0 +1,86 @@
+---
+title: Testing PKI sign-in
+description: Test certificates, browser import and API-level checks for mutual-TLS PKI authentication in a development stack
+---
+
+# Testing PKI sign-in
+
+## API-level (no browser)
+
+```bash
+./scripts/pki/setup-test-pki.sh
+```
+
+Creates a root CA at `scripts/pki/test-certs/ca/ca.crt`, client certificates for `testuser`,
+`pkiadmin` (plus `admin`, `john.doe` and `jane.smith`), and `.p12` files for browser import
+(password `changeit`). `./scripts/pki/generate-test-env.sh` wraps this and derives a full
+test-env fragment (`PKI_ENABLED`, `PKI_TRUSTED_PROXIES`, `PKI_ADMIN_DNS`, ports) from whatever
+certificates already exist — see "No-`.env` PKI testing" below, the fastest path for either
+testing style.
+
+```bash
+./scripts/pki/test-pki-auth.sh pkiadmin   # gets admin
+./scripts/pki/test-pki-auth.sh testuser   # gets user
+
+# or by hand, presenting the client certificate to the mTLS nginx
+curl -k -X POST https://localhost:5182/api/auth/pki/authenticate \
+  --cert scripts/pki/test-certs/clients/pkiadmin.crt \
+  --key scripts/pki/test-certs/clients/pkiadmin.key
+```
+
+Both need a running `--with-pki` stack: nginx verifies the certificate and forwards its DN. A
+DN header sent straight to the backend port (5174) is refused, because from the host it arrives
+from the Docker gateway (see the trust note above).
+`POST /api/auth/pki/authenticate` is rate-limited and lockout-tracked like every other auth
+route — it mints real access and refresh tokens.
+
+## Browser-based (requires nginx mTLS)
+
+Browser PKI needs nginx to verify the client certificate — the Vite dev server can't do mTLS.
+`--with-pki` works in **both** modes: dev loads `docker-compose.pki-dev.yml` (a built nginx in
+front of the normal bind-mounted, hot-reloading dev backend — only the PKI frontend is a built
+image, so a *frontend* change still needs `./opentr.sh rebuild-frontend`), prod loads
+`docker-compose.pki.yml`.
+
+```bash
+./opentr.sh start dev --with-pki            # dev, real mTLS, bind-mounted backend
+./opentr.sh start prod --build --with-pki   # prod, build local code first
+./opentr.sh start prod --with-pki           # prod, use published images
+```
+
+Import a `.p12` from `scripts/pki/test-certs/clients/` (password `changeit`) and open
+**https://localhost:5182**.
+
+- **macOS**:
+  `security import scripts/pki/test-certs/clients/pkiadmin.p12 -k ~/Library/Keychains/login.keychain-db -P changeit -A`,
+  then in Keychain Access set the private key's Access Control to allow all applications.
+- **Chrome (Windows/Linux)**: Settings → Privacy and security → Security → Manage certificates
+  → Import.
+- **Firefox**: Settings → Privacy & Security → Certificates → View Certificates → Your
+  Certificates → Import.
+
+| Certificate | Email | Role |
+|---|---|---|
+| `pkiadmin.p12` | pkiadmin@example.com | admin |
+| `testuser.p12` | testuser@example.com | user |
+| `john.doe.p12` | john.doe@example.com | user |
+| `jane.smith.p12` | jane.smith@example.com | user |
+
+`admin.p12` (admin@example.com) also exists but is not usable for admin-role testing: its email
+collides with the seeded dev `super_admin`, and [account linking](../authentication/pki.md#account-linking) refuses any
+email-matched link onto a super_admin unconditionally.
+
+## No-`.env` PKI testing
+
+`scripts/pki/generate-test-env.sh` generates a gitignored fragment
+(`scripts/pki/test-certs/pki-test.env` + `pki-test.compose.yml`) that `--with-pki` loads
+automatically — `.env` is never opened, read, or written by any of it. This is what
+`RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py` runs against.
+
+```bash
+./scripts/pki/generate-test-env.sh --print   # inspect the resolved values first; writes nothing
+./scripts/pki/generate-test-env.sh           # write the fragment
+./opentr.sh start dev --with-pki             # (or start prod --build --with-pki)
+```
+
+The operator documentation is in [PKI authentication](../authentication/pki.md).

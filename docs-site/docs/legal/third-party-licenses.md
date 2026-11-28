@@ -64,6 +64,8 @@ the new package here.
 |---|---|---|---|---|---|
 | `ca-certificates` (OS package) | Debian/Alpine CA bundle | TLS trust store | Backend and frontend images | MPL-2.0 with GPL-2.0-or-later parts (scripts) | Unmodified distro package; source from the distro |
 | Silo (`pgsty/silo`) | S3-compatible object store, an AGPL-3.0 fork of MinIO | Bundled object storage for media and artifacts (replaced MinIO in 0.6.0) | `docker-compose.yml` service `minio`; see [Object storage](../operations/object-storage.md) | AGPL-3.0 | Same license as OpenTranscribe. We run the unmodified upstream image pulled from `docker.io/pgsty/silo`, pinned by digest, and do not redistribute a mirror. Its source is published by the upstream project under AGPL-3.0, and any network user can obtain it there |
+| Redis 8 (`redis:8.2.11-alpine3.22`) | In-memory broker and cache | Celery broker and cache | `docker-compose.yml` service `redis` | RSALv2, SSPLv1 or AGPL-3.0 (Redis 8 and later are offered under all three, at the recipient's choice) | We run the unmodified official image and take the **AGPL-3.0** option, the same license as OpenTranscribe. Redis is a separate process reached over the network and is not linked into our code. Releases before Redis 7.4 were BSD-3-Clause; we do not ship those |
+| Grafana (`grafana/grafana`) | Dashboards | Optional metrics dashboards | `docker-compose.monitoring.yml` only; not started by default | AGPL-3.0 | Same license as OpenTranscribe. Unmodified upstream image, pinned to a version tag, not redistributed by us; its source is published by Grafana Labs. The other monitoring images (Prometheus, Alertmanager, node-exporter, postgres-exporter, cAdvisor: Apache-2.0; redis_exporter: MIT) are permissive |
 
 ## Sources consulted
 
@@ -72,6 +74,7 @@ the new package here.
 - GNU LGPL-3.0, section 4: https://www.gnu.org/licenses/lgpl-3.0.html
 - MPL-2.0 text and FAQ (combining with GPL): https://www.mozilla.org/en-US/MPL/2.0/ and
   https://www.mozilla.org/en-US/MPL/2.0/FAQ/
+- Redis licensing: https://redis.io/legal/licenses/ and Grafana licensing: https://grafana.com/licensing/
 - Each package's own metadata, recorded in `pinned-requirements-licenses.csv`
 
 This page is engineering documentation, not legal advice.

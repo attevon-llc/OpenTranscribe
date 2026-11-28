@@ -4,7 +4,7 @@ sidebar_position: 6
 
 # Password policy levels
 
-OpenTranscribe has four password levels, chosen in **Settings -> Authentication -> Local**
+OpenTranscribe has four password levels, chosen in **Settings → Authentication → Local Auth**
 (a four-card picker that previews the exact rules before you save) or with
 `PASSWORD_POLICY_PROFILE`:
 
@@ -86,8 +86,7 @@ acceptance use 15, because the account has no second factor yet.
 
 Passwords are NFKC-normalised before length counting, blocklist comparison **and hashing**, so
 the same visible passphrase typed with composed vs decomposed accents (or full-width forms)
-is one password. Hashes created before this change were computed over the raw string; login
-tries the normalised form first and the raw form second, so no existing user is locked out.
+is one password. Login tries the normalised form first and the raw form second, so hashes made over the raw string still verify.
 Nothing is truncated: the hash schemes in use (PBKDF2-SHA256, bcrypt-SHA256) have no 72-byte limit.
 
 ## Breached / common password screening
@@ -117,10 +116,7 @@ This builds the 100,000 most-breached passwords from Have I Been Pwned "Pwned Pa
 100,000 hashes by breach count. Re-run it to refresh. Nothing is sent but 5-character hash
 prefixes, and no plaintext password is requested or stored.
 
-*Data source and terms.* Pwned Passwords is published by Have I Been Pwned (Troy Hunt). Its
-documentation states "no licensing or attribution requirement"
-([API v3](https://haveibeenpwned.com/API/V3), [Passwords](https://haveibeenpwned.com/Passwords),
-checked 2026-10-01); we credit it anyway as a courtesy.
+*Data source.* Pwned Passwords is published by [Have I Been Pwned](https://haveibeenpwned.com/Passwords); its documentation states no licensing or attribution requirement.
 
 Matching: the password is NFKC-normalised and its SHA-1 compared. Because the hashes are
 case-exact, the lowercased and case-folded forms are checked too, so `PASSWORD` is caught by the
@@ -166,7 +162,7 @@ upgrade cannot lock an admin out before they have enrolled. It has no effect whi
 Users authenticated by an external IdP (OIDC/PKI/SAML) are subject to the same IdP-owns-the-second-factor
 exemptions as `MFA_REQUIRED`.
 
-WebAuthn / passkeys (phishing-resistant, AAL2/AAL3) are a planned follow-up and are not part of this change.
+Every value below is also an admin-UI field under Settings → Authentication → Local Auth, and the UI value wins over `.env`.
 
 ## Mapping
 

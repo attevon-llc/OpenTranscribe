@@ -73,8 +73,7 @@ an automatic retry) is marked **Error** with the code as its message. Automatic 
 recovery never select such a file again; the user's own Retry works once the document is
 accepted. A bulk action reports the code per file in `error` and carries on with the rest.
 
-A changed setting takes effect within about ten seconds in every process (the same cache window
-as the privacy write backstop).
+A changed setting takes effect within about ten seconds in every process.
 
 ## Extensions
 

@@ -7,7 +7,7 @@ description: Stop the application from rewriting or deleting audit records in th
 # Audit record integrity
 
 Several database tables are the record of what happened: the authentication configuration
-change log, the support-access use log and grants, the erasure ledger, the takedown notice
+change log, the support-access use log and grants, the speaker identity history, the erasure ledger, the takedown notice
 tables and the legal acceptance records. This page explains how the application is prevented
 from rewriting or deleting them, what that does and does not cover, and how to turn on the
 enforced mode.
@@ -22,6 +22,7 @@ enforced mode.
 | `erasure_ledger` | insert; update status, attempt and counter columns, the cancellation time and the index-check cursor | yes |
 | `erasure_receipt` | insert | yes |
 | `takedown_notice`, `takedown_notice_file`, `takedown_notification` | insert; update outcome and delivery columns | yes |
+| `speaker_identity_event` | insert; delete only through a speaker's cascade or a voiceprint purge; clear the actor when that user is deleted | yes |
 | `legal_acceptance` | insert; pseudonymise on account deletion; delete through its own retention sweep | own sweep |
 
 Deleting a user or an organization still works: the foreign keys that point at them are

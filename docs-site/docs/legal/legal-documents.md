@@ -97,15 +97,10 @@ see a deleted account's records in Settings > Legal marked as belonging to a del
 
 ## Where the text comes from
 
-The wording is maintained in one central legal repository. OpenTranscribe copies a pinned release
-of those files into `backend/app/legal/documents/` together with a `MANIFEST.json` that records the
-source tag, each file's version and its hash. The application never edits the text, and a test
-fails if a vendored file no longer matches its recorded hash. Changing a document means changing
-it centrally, tagging a new release, and updating the pinned copy.
+The wording is vendored, with a `MANIFEST.json` of versions and hashes, in
+`backend/app/legal/documents/`. The application never edits it, and a test fails if a file no
+longer matches its recorded hash.
 
-## How the hosted edition differs
-
-The hosted edition replaces the document set with its own terms through a provider hook in the
-backend. When a replacement set is installed, the Operator Acknowledgment is not required, because
-the hosted service runs its own acceptance flow. A self-hosted deployment has no such provider and
-always requires it.
+A managed edition can install its own document set; the Operator Acknowledgment is then not
+required, because that service runs its own acceptance flow. A self-hosted deployment always
+requires it.

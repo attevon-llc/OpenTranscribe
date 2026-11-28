@@ -8,7 +8,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 {/* Lowercase `img` is load-bearing: this was previously `<Img ...>`, which made the
     component render itself and recurse until the stack blew — which is why the page
     was disabled behind an underscore prefix rather than fixed. Lazy + async decoding
-    matter here because this single page carries 52 full-size screenshots. */}
+    matter here because this single page carries dozens of full-size screenshots. */}
 export const Img = ({src, alt, style}) => (
   <img src={useBaseUrl(src)} alt={alt} style={style} loading="lazy" decoding="async" />
 );
@@ -99,7 +99,7 @@ Record audio directly through your browser microphone. Configure quality setting
 
 During processing, you can monitor real-time progress with detailed status messages. The progress bar shows which stage is active: Setup, Transcription, or Analysis.
 
-### Word-Level Alignment
+### Transcription in Progress
 
 <div style={{marginBottom: "2rem"}}>
   <Img src="/img/screenshots/processing/02-processing-progress-50-percent-alignment.png" alt="Analyzing speaker patterns at 55%" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
@@ -108,14 +108,14 @@ During processing, you can monitor real-time progress with detailed status messa
 
 Word-level timestamps come from the Whisper model itself (no separate alignment step), allowing precise navigation within your transcript.
 
-### Speaker Diarization
+### Saving the Transcript
 
 <div style={{marginBottom: "2rem"}}>
   <Img src="/img/screenshots/processing/03-processing-progress-65-percent-speaker-assignment.png" alt="Saving the transcript at 75%" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
   <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Analysis stage at 75%: the transcript with its speaker assignments is being saved. The first segments already appear on the right.</p>
 </div>
 
-The Analysis phase includes automatic speaker diarization, which identifies different speakers in your audio and assigns unique labels to each.
+Speaker detection, when it runs after transcription, identifies different speakers in your audio and assigns unique labels to each.
 
 ### Real-Time Notifications
 
@@ -138,15 +138,6 @@ The notifications panel keeps you informed with real-time updates for all proces
 </div>
 
 When you import a YouTube playlist, all videos are queued automatically. Processing happens in parallel for efficient batch operations.
-
-### Concurrent Downloads and Transcriptions
-
-<div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/workflow/09-notifications-multiple-downloads-transcribing.png" alt="Concurrent processing notifications" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Several videos at different stages at once: one complete, others saving their transcripts. Demonstrates parallel processing.</p>
-</div>
-
-OpenTranscribe efficiently processes multiple videos at once, with downloads and transcriptions running in parallel across available workers.
 
 ### Thumbnails Generation
 
@@ -545,45 +536,14 @@ Administrators can create and manage user accounts, assign roles, and control ac
 
 ---
 
-## Advanced Workflow Features
-
-### Complete AI Processing Notifications
-
-<div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/workflow/06-notifications-summarization-complete.png" alt="All processing tasks complete" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Notifications showing every upload complete, including the AI enrichment step.</p>
-</div>
-
-When all processing completes, notifications confirm success for each stage: transcription, topic extraction, and summarization. Your content is now fully analyzed and ready to use.
-
-### Summary Tab Available
-
-<div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/transcript/03-transcript-summary-tab-available.png" alt="Summary tab" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Transcript view with Summary tab now available next to Transcript tab. AI summary successfully generated and ready to view.</p>
-</div>
-
-Once AI summarization completes, a Summary tab appears next to the Transcript tab. Switch between tabs to view the full transcript or AI-generated summary.
-
-### Fully Processed and Interactive
-
-<div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/processing/05-processing-complete-ready-for-interaction.png" alt="Complete interface" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Fully processed video with player, waveform, named speakers, transcript entries and the metadata sections (Tags, Collections, Analytics, Comments).</p>
-</div>
-
-With processing complete, you have access to the full OpenTranscribe experience: video playback with synchronized transcript, named speakers, AI summaries, suggested tags and collections, and all metadata management tools.
-
----
-
 ## Additional Resources
 
 For more detailed information about using OpenTranscribe:
 
-- **[Uploading Files](/docs/user-guide/uploading-files)** - Step-by-step instructions for all features
-- **[Installation Guide](/docs/installation/docker-compose)** - Set up OpenTranscribe on your system
-- **[Environment Variables](/docs/configuration/environment-variables)** - Customize your installation
-- **[Architecture](/docs/developer-guide/architecture)** - Developer reference for integrations. A running instance also serves interactive OpenAPI docs at `/api/docs` on the backend port (production deployments need `ENABLE_API_DOCS=true`).
+- **[Uploading Files](../user-guide/uploading-files.md)** - Step-by-step instructions for all features
+- **[Installation Guide](../installation/docker-compose.md)** - Set up OpenTranscribe on your system
+- **[Environment Variables](../configuration/environment-variables.md)** - Customize your installation
+- **[Architecture](../developer-guide/architecture.md)** - Developer reference for integrations. A running instance also serves interactive OpenAPI docs at `/api/docs` on the backend port (production deployments need `ENABLE_API_DOCS=true`).
 
 ---
 

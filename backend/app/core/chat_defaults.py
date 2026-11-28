@@ -18,7 +18,10 @@ DEFAULT_CHAT_RAG_FINAL_CHUNKS = 40  # chat.rag.final_chunks
 DEFAULT_CHAT_RAG_MAX_CHUNKS_PER_FILE = 12  # chat.rag.max_chunks_per_file
 
 # Cross-encoder reranking (CPU-only, lazily loaded in the backend container).
-DEFAULT_CHAT_RAG_RERANK_ENABLED = True  # chat.rag.rerank_enabled
+# Off by default: the retrieval evaluation (docs-site/docs/developer-guide/rag-evaluation.md)
+# found more candidates to promote made nDCG@10 steadily worse, answer quality was never
+# shown to improve, and a rerank costs 3-16 s of CPU per answer. Stored values are kept.
+DEFAULT_CHAT_RAG_RERANK_ENABLED = False  # chat.rag.rerank_enabled
 DEFAULT_CHAT_RAG_RERANK_MAX_PAIRS = 50  # chat.rag.rerank_max_pairs
 CHAT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 # Issue #1269: load CHAT_RERANKER_MODEL on a background thread at API startup so the

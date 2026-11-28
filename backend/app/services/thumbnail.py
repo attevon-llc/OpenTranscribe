@@ -13,20 +13,67 @@ from typing import Literal
 
 import ffmpeg
 
+from app.core.constants import THUMBNAIL_BLACK_PERCENT
+from app.core.constants import THUMBNAIL_CANDIDATE_FRAMES
+from app.core.constants import THUMBNAIL_DEFAULT_SEEK_SECONDS
 from app.core.constants import THUMBNAIL_FORMAT
 from app.core.constants import THUMBNAIL_MAX_DIMENSION
+from app.core.constants import THUMBNAIL_MAX_SEEK_SECONDS
 from app.core.constants import THUMBNAIL_QUALITY_JPEG
 from app.core.constants import THUMBNAIL_QUALITY_WEBP
+from app.core.constants import THUMBNAIL_SAMPLE_FPS
+from app.core.constants import THUMBNAIL_SEEK_FRACTION
 from app.core.env import env_bool
 from app.services.minio_service import upload_file
 
 logger = logging.getLogger(__name__)
 
 
+def thumbnail_seek_seconds(duration: float | None) -> float:
+    """Pick the input-seek point for a thumbnail from the media duration.
+
+    A small fraction into the file (capped) skips opening slates; unknown or very short media
+    keep the 1 s default, and the seek never reaches the end.
+    """
+    if duration is None or duration <= 0:
+        return THUMBNAIL_DEFAULT_SEEK_SECONDS
+    seek = min(
+        max(duration * THUMBNAIL_SEEK_FRACTION, THUMBNAIL_DEFAULT_SEEK_SECONDS),
+        THUMBNAIL_MAX_SEEK_SECONDS,
+    )
+    return min(seek, duration / 2)
+
+
+def _select_frame(stream, *, skip_black: bool):
+    """Add the frame-selection filters: sample, drop black frames, pick the representative one.
+
+    See https://ffmpeg.org/ffmpeg-filters.html#thumbnail (most representative frame of a batch)
+    and #blackframe (amount=0 makes it set ``lavfi.blackframe.pblack`` on every frame) / #metadata (drops by it).
+    """
+    stream = stream.filter("fps", THUMBNAIL_SAMPLE_FPS)
+    if skip_black:
+        stream = stream.filter("blackframe", amount=0, thresh=32).filter(
+            "metadata",
+            mode="select",
+            key="lavfi.blackframe.pblack",
+            value=THUMBNAIL_BLACK_PERCENT,
+            function="less",
+        )
+    return stream.filter("thumbnail", n=THUMBNAIL_CANDIDATE_FRAMES)
+
+
+def _run_with_black_fallback(run, output_path) -> None:
+    """Run ``run(skip_black)``; if the black-free pass wrote no frame, rerun without the filter."""
+    run(True)
+    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+        run(False)
+
+
 def generate_thumbnail(
     video_path: str | Path,
     output_path: str | Path | None = None,
-    timestamp: float = 1.0,
+    timestamp: float | None = None,
+    duration: float | None = None,
     max_dimension: int = THUMBNAIL_MAX_DIMENSION,
     output_format: Literal["webp", "jpeg"] = THUMBNAIL_FORMAT,
     quality: int | None = None,
@@ -40,10 +87,11 @@ def generate_thumbnail(
     Args:
         video_path: Path to the video file
         output_path: Path to save the thumbnail (optional)
-        timestamp: Time in seconds to extract the thumbnail (default: 1s)
+        timestamp: Time in seconds to extract the thumbnail (default: derived from ``duration``)
         max_dimension: Maximum dimension for longest edge (default: 1280)
         format: Output format - "webp" or "jpeg" (default: webp)
         quality: Output quality (default: 75 for webp, 70 for jpeg)
+        duration: Media duration in seconds when known, used to choose the seek point
 
     Returns:
         If output_path is specified: The path to the saved thumbnail
@@ -78,13 +126,18 @@ def generate_thumbnail(
         else:
             output_opts["qscale:v"] = int((100 - quality) / 100 * 31)  # Convert to ffmpeg scale
 
-        # Generate thumbnail using ffmpeg
-        (
-            ffmpeg.input(video_path, ss=timestamp)
-            .filter("scale", f"min({max_dimension},iw)", -1)
-            .output(str(output_path), **output_opts)
-            .overwrite_output()
-            .run(capture_stdout=True, capture_stderr=True)
+        if timestamp is None:
+            timestamp = thumbnail_seek_seconds(duration)
+
+        _run_with_black_fallback(
+            lambda skip_black: (
+                _select_frame(ffmpeg.input(video_path, ss=timestamp), skip_black=skip_black)
+                .filter("scale", f"min({max_dimension},iw)", -1)
+                .output(str(output_path), **output_opts)
+                .overwrite_output()
+                .run(capture_stdout=True, capture_stderr=True)
+            ),
+            output_path,
         )
 
         # Return the path or read as bytes if we created a temp file
@@ -109,7 +162,8 @@ def generate_thumbnail(
 
 def generate_thumbnail_from_url(
     presigned_url: str,
-    timestamp: float = 1.0,
+    timestamp: float | None = None,
+    duration: float | None = None,
     max_dimension: int = THUMBNAIL_MAX_DIMENSION,
     quality: int = THUMBNAIL_QUALITY_WEBP,
 ) -> bytes | None:
@@ -123,9 +177,10 @@ def generate_thumbnail_from_url(
 
     Args:
         presigned_url: Presigned URL to the video file
-        timestamp: Time in seconds to extract the thumbnail (default: 1s)
+        timestamp: Time in seconds to extract the thumbnail (default: derived from ``duration``)
         max_dimension: Maximum dimension for longest edge (default: 1280)
         quality: WebP quality 0-100 (default: 75)
+        duration: Media duration in seconds when known, used to choose the seek point
 
     Returns:
         Thumbnail as bytes, or None if generation failed
@@ -135,12 +190,21 @@ def generate_thumbnail_from_url(
         # Use ffmpeg-python library to stream from URL
         # -ss before -i = input seeking (fast)
         # scale filter preserves aspect ratio, no upscaling
-        out, err = (
-            ffmpeg.input(presigned_url, ss=timestamp)
-            .filter("scale", f"min({max_dimension},iw)", -1)
-            .output("pipe:", format="webp", vframes=1, **{"q:v": quality})
-            .run(capture_stdout=True, capture_stderr=True)
-        )
+        if timestamp is None:
+            timestamp = thumbnail_seek_seconds(duration)
+
+        def run(skip_black: bool) -> tuple[bytes, bytes]:
+            result: tuple[bytes, bytes] = (
+                _select_frame(ffmpeg.input(presigned_url, ss=timestamp), skip_black=skip_black)
+                .filter("scale", f"min({max_dimension},iw)", -1)
+                .output("pipe:", format="webp", vframes=1, **{"q:v": quality})
+                .run(capture_stdout=True, capture_stderr=True)
+            )
+            return result
+
+        out, err = run(True)
+        if not out:  # every sampled frame was black: take the representative one anyway
+            out, err = run(False)
 
         if not out:
             logger.error(
@@ -179,7 +243,8 @@ def generate_and_upload_thumbnail(
     user_id: int,
     media_file_id: int,
     video_path: str | Path,
-    timestamp: float = 1.0,
+    timestamp: float | None = None,
+    duration: float | None = None,
     output_format: Literal["webp", "jpeg"] = THUMBNAIL_FORMAT,
 ) -> str | None:
     """
@@ -194,7 +259,8 @@ def generate_and_upload_thumbnail(
         user_id: User ID for storage path
         media_file_id: Media file ID for storage path
         video_path: Path to the video file
-        timestamp: Time in seconds to extract the thumbnail
+        timestamp: Time in seconds to seek to (default: derived from ``duration``)
+        duration: Media duration in seconds when known, used to choose the seek point
         output_format: Output format - "webp" or "jpeg" (default: webp)
 
     Returns:
@@ -203,7 +269,7 @@ def generate_and_upload_thumbnail(
     try:
         # Generate thumbnail
         thumbnail_bytes = generate_thumbnail(
-            video_path, timestamp=timestamp, output_format=output_format
+            video_path, timestamp=timestamp, duration=duration, output_format=output_format
         )
 
         if not thumbnail_bytes or isinstance(thumbnail_bytes, str):

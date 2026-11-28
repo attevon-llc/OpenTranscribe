@@ -11,16 +11,20 @@ era's slice of the newest-first ladder (``ladder.py``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
 from app.db.schema_detect.cloud_seams import matches_v376
-from app.db.schema_detect.probe import check_exists
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
+
+
+#: v379's data marker: a row of either config table still carrying the retired key prefix.
+LEGACY_OIDC_CONFIG_KEYS_SQL = (
+    "SELECT EXISTS(SELECT 1 FROM auth_config WHERE config_key LIKE 'keycloak\\_%' "
+    "UNION ALL SELECT 1 FROM auth_config_audit WHERE config_key LIKE 'keycloak\\_%')"
+)
 
 
 @dataclass(frozen=True)
@@ -50,9 +54,8 @@ class AuthIdentityFacts:
     has_user_group_org: bool
 
 
-def probe(conn: Connection, tables: list[str], has_auth_config: bool) -> AuthIdentityFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str], has_auth_config: bool) -> AuthIdentityFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
     return AuthIdentityFacts(
         # v377 guard (formerly v375 on this branch, renumbered — see NOTE ON THE
         # RENUMBERING below): the auth_type CHECK plus the invitation table. The
@@ -61,9 +64,7 @@ def probe(conn: Connection, tables: list[str], has_auth_config: bool) -> AuthIde
         # the user.email_verified columns, so a DB that has the constraint but not
         # the tables predates the extension and must NOT be stamped v377 — it would
         # never receive the new DDL.
-        has_auth_type_check=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_user_auth_type_valid')"
-        ),
+        has_auth_type_check=cat.has_constraint("ck_user_auth_type_valid"),
         has_user_invitation="user_invitation" in tables,
         # v378 guards (formerly v376): IdP group mapping. BOTH markers are required —
         # the mapping table is useless without user_group_member.source (reconciliation
@@ -71,76 +72,48 @@ def probe(conn: Connection, tables: list[str], has_auth_config: bool) -> AuthIde
         # either never revoke or wipe manual work), so a DB carrying only one of them
         # predates the revision and must still receive its DDL.
         has_group_mapping="group_mapping" in tables,
-        has_membership_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user_group_member' AND column_name = 'source')"
-        ),
+        has_membership_source=cat.has_column("user_group_member", "source"),
         # v380 guards (formerly v378): the OIDC identity rename. THREE markers, all
         # required — the revision is a single transaction, so a schema carrying only
         # part of it is a hand-edited database and must stamp lower and receive the
         # whole thing.
-        has_oidc_subject=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'oidc_subject')"
-        ),
-        has_oidc_user_refresh_token=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'oidc_refresh_token')"
-        ),
-        has_session_id_token=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'refresh_token' AND column_name = 'oidc_id_token')"
-        ),
+        has_oidc_subject=cat.has_column("user", "oidc_subject"),
+        has_oidc_user_refresh_token=cat.has_column("user", "oidc_refresh_token"),
+        has_session_id_token=cat.has_column("refresh_token", "oidc_id_token"),
         # v381 guard (formerly v379): administrator approval of newly provisioned
         # accounts. TWO markers. The column alone is not the revision: without
         # ck_user_approval_status_valid an unrecognised value reads as neither pending
         # nor rejected, so the gate in api/endpoints/auth/lifecycle_gates.py fails OPEN —
         # which is precisely the state a database must not be stamped as already having.
-        has_user_approval_status=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'approval_status')"
-        ),
-        has_approval_status_check=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_user_approval_status_valid')"
-        ),
+        has_user_approval_status=cat.has_column("user", "approval_status"),
+        has_approval_status_check=cat.has_constraint("ck_user_approval_status_valid"),
         # v382 guards (formerly v380): SCIM tokens and the widened group-source CHECKs.
         # TWO markers, because the revision does two things and a schema carrying only
         # one of them is hand-edited: with the table but not the widened CHECK, every
         # proxy login and every SCIM group write would fail on a CheckViolation, which
         # is the sort of thing a re-run must be able to repair.
         has_scim_token="scim_token" in tables,
-        has_proxy_group_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_group_mapping_source_valid' "
-            "AND pg_get_constraintdef(oid) LIKE '%proxy%')"
+        has_proxy_group_source=cat.has_constraint(
+            "ck_group_mapping_source_valid", definition_contains="proxy"
         ),
         # v383 guards (formerly v381): the SAML auth-type CHECK widening and its
         # identity column. Same two-marker reasoning as v382 — a schema carrying the
         # column without the widened CHECK would refuse every SAML JIT provision on a
         # CheckViolation.
-        has_saml_subject=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'saml_subject')"
-        ),
-        has_saml_auth_type_check=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_user_auth_type_valid' "
-            "AND pg_get_constraintdef(oid) LIKE '%saml%')"
+        has_saml_subject=cat.has_column("user", "saml_subject"),
+        has_saml_auth_type_check=cat.has_constraint(
+            "ck_user_auth_type_valid", definition_contains="saml"
         ),
         # v384 guard: the collapsible reasoning-display column on chat_message. A
         # single nullable TEXT column, so one marker is the whole revision.
-        has_chat_reasoning_content=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'chat_message' AND column_name = 'reasoning_content')"
-        ),
+        has_chat_reasoning_content=cat.has_column("chat_message", "reasoning_content"),
         # v385 guard: three orphan tables dropped (issue #398). This revision REMOVES
         # objects, so the fingerprint is an absence, not a presence — the probe is
         # inverted relative to every additive revision above. All three must be gone;
         # a database with any of them still present predates v385.
-        has_orphan_tables=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name IN ('upload_session', 'speaker_audio_clip', "
-            "'user_certificate_preferences'))"
+        has_orphan_tables=any(
+            name in tables
+            for name in ("upload_session", "speaker_audio_clip", "user_certificate_preferences")
         ),
         # v379 guard (formerly v377): the auth-config data rename. This revision adds
         # NO DDL, so there is no column to probe — the fingerprint is the absence of
@@ -149,10 +122,7 @@ def probe(conn: Connection, tables: list[str], has_auth_config: bool) -> AuthIde
         # a no-op there, so stamping it costs nothing and re-running it costs nothing.
         has_legacy_oidc_config_keys=has_auth_config
         and "auth_config_audit" in tables
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM auth_config WHERE config_key LIKE 'keycloak\\_%' "
-            "UNION ALL SELECT 1 FROM auth_config_audit WHERE config_key LIKE 'keycloak\\_%')"
-        ),
+        and cat.has_row(LEGACY_OIDC_CONFIG_KEYS_SQL),
         # v386: the tag_share table (sharing a tag with specific users/groups).
         has_tag_share="tag_share" in tables,
         # v387 guard: the five "who did this" FKs into `user` became ON DELETE SET NULL,
@@ -161,30 +131,22 @@ def probe(conn: Connection, tables: list[str], has_auth_config: bool) -> AuthIde
         # `auth_config_audit.changed_by` because that one ALSO lost its NOT NULL — it is
         # the marker that cannot be reached by a partial hand-repair of the others.
         # `confdeltype = 'n'` is Postgres's code for SET NULL.
-        has_actor_fk_set_null=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'auth_config_audit_changed_by_fkey' AND confdeltype = 'n')"
+        has_actor_fk_set_null=cat.has_constraint(
+            "auth_config_audit_changed_by_fkey", on_delete_set_null=True
         ),
         # Second half of the same revision: the CHECK v386 left off tag_share.target_type
         # while mirroring collection_share. Required as well as the FK marker, so a
         # database that somehow carries one and not the other re-runs the revision.
-        has_tag_share_type_check=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = '_tag_share_target_type_check')"
-        ),
+        has_tag_share_type_check=cat.has_constraint("_tag_share_target_type_check"),
         # Third half: the legacy duplicate of ck_user_role_valid is gone (v200 added it,
         # v387 drops it). An ABSENCE probe, like v385's — the same shape v380 used when it
         # removed the duplicate auth_type CHECK. Widening one of a pair and not the other is
         # a CheckViolation at login, not at migration time.
-        has_legacy_role_check=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'users_role_check')"
-        ),
+        has_legacy_role_check=cat.has_constraint("users_role_check"),
         # v388: user_group carries the organization_id stamp, so the group plane finally has
         # a column a tenant filter can read. A single-marker revision (it only adds a column),
         # so the arm is v387's fingerprint plus this one probe.
-        has_user_group_org=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user_group' AND column_name = 'organization_id')"
-        ),
+        has_user_group_org=cat.has_column("user_group", "organization_id"),
     )
 
 

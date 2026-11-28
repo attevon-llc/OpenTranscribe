@@ -10,14 +10,10 @@ era's slice of the newest-first ladder (``ladder.py``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
-from app.db.schema_detect.probe import check_exists
-
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
     from app.db.schema_detect.ladder import SchemaFacts
 
@@ -39,68 +35,36 @@ class CloudSeamsFacts:
     has_chat_projects: bool
 
 
-def probe(conn: Connection, tables: list[str]) -> CloudSeamsFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str]) -> CloudSeamsFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
     return CloudSeamsFacts(
-        has_cloud_seams=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name = 'organization')"
-        ),
+        has_cloud_seams="organization" in tables,
         # v368 guard: every column named 'uuid' is already native uuid type. If any
         # legacy character-varying 'uuid' column remains, the DB pre-dates v368 and
         # must be stamped at v367 so v368's idempotent conversion runs on upgrade.
-        has_legacy_varchar_uuid=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_schema='public' AND column_name='uuid' AND data_type <> 'uuid')"
-        ),
+        has_legacy_varchar_uuid=cat.has_non_native_uuid_column(),
         # v369 guard: the is_superuser/role invariant CHECK constraint exists.
-        has_superuser_role_invariant=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_user_superuser_matches_role')"
-        ),
+        has_superuser_role_invariant=cat.has_constraint("ck_user_superuser_matches_role"),
         # v370 guard: the abuse/DMCA takedown column on media_file.
-        has_media_file_quarantine=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'is_quarantined')"
-        ),
+        has_media_file_quarantine=cat.has_column("media_file", "is_quarantined"),
         # v371 guards: takedown prior-status column present AND the generic
         # external-identity column exists (a DB carrying the pre-release
         # vendor-named seam columns instead of user.external_id predates the v371
         # repair and must be stamped lower so the repair runs on upgrade).
-        has_pre_quarantine_status=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'pre_quarantine_status')"
-        ),
-        has_external_identity_columns=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'external_id')"
-        ),
+        has_pre_quarantine_status=cat.has_column("media_file", "pre_quarantine_status"),
+        has_external_identity_columns=cat.has_column("user", "external_id"),
         # v372 guard: creation-time tenant stamp on watch_source. (The audit-event
         # org attribution half of v372 lives in the OpenSearch event schema — no
         # relational column to detect, so this is the revision's sole DB marker.)
-        has_watch_source_org=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'watch_source' AND column_name = 'organization_id')"
-        ),
+        has_watch_source_org=cat.has_column("watch_source", "organization_id"),
         # v373 guard: tenant scope on speaker clusters.
-        has_speaker_cluster_org=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker_cluster' AND column_name = 'organization_id')"
-        ),
+        has_speaker_cluster_org=cat.has_column("speaker_cluster", "organization_id"),
         # v374 guard: per-user tag ownership. tag.user_id is the revision's marker —
         # before it, tag was a global vocabulary with UNIQUE(name) and no owner.
-        has_tag_user_id=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'tag' AND column_name = 'user_id')"
-        ),
+        has_tag_user_id=cat.has_column("tag", "user_id"),
         # v375/v376 guards: the RAG chat tables + chat projects (issue #52/#360).
-        has_chat_tables=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
-            "WHERE table_name = 'chat_conversation')"
-        ),
-        has_chat_projects=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name = 'chat_project')"
-        ),
+        has_chat_tables="chat_conversation" in tables,
+        has_chat_projects="chat_project" in tables,
     )
 
 

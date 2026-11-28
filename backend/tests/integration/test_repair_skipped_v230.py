@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy import text
 
 from app.db.migration_connection import create_migration_engine
-from app.db.migrations import _check_column_exists
 from app.db.migrations import _repair_skipped_v230
 from app.db.migrations import get_alembic_config
+from app.db.schema_detect.catalog import PgCatalog
 
 pytestmark = pytest.mark.integration
 
@@ -35,10 +35,10 @@ def test_repair_restores_v230_columns_via_revision_upgrade(skipped_v230_schema):
     engine = skipped_v230_schema
     _repair_skipped_v230(get_alembic_config())
     with engine.connect() as conn:
-        assert _check_column_exists(conn, "media_file", "upload_batch_id")
+        assert PgCatalog(conn).has_column("media_file", "upload_batch_id")
         # Only the revision's own upgrade() adds this; the old raw-SQL fallback never did.
-        assert _check_column_exists(conn, "file_tag", "created_at")
-        assert _check_column_exists(conn, "tag", "normalized_name")
+        assert PgCatalog(conn).has_column("file_tag", "created_at")
+        assert PgCatalog(conn).has_column("tag", "normalized_name")
 
 
 def test_repair_is_idempotent_when_schema_current(skipped_v230_schema):
@@ -46,5 +46,5 @@ def test_repair_is_idempotent_when_schema_current(skipped_v230_schema):
     _repair_skipped_v230(get_alembic_config())
     _repair_skipped_v230(get_alembic_config())
     with engine.connect() as conn:
-        assert _check_column_exists(conn, "media_file", "upload_batch_id")
-        assert _check_column_exists(conn, "file_tag", "created_at")
+        assert PgCatalog(conn).has_column("media_file", "upload_batch_id")
+        assert PgCatalog(conn).has_column("file_tag", "created_at")

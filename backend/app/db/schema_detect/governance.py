@@ -19,21 +19,16 @@ This era is closed at v462: v463 onward live in ``data_safety.py``, whose arms b
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-from sqlalchemy import text
-
 from app.db.schema_detect.ingest_tenancy import matches_v433
-from app.db.schema_detect.probe import check_exists
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from sqlalchemy.engine import Connection
-
+    from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
     from app.db.schema_detect.ladder import SchemaFacts
 
@@ -51,7 +46,7 @@ def _revision_module(revision: str) -> ModuleType:
     return module
 
 
-def _has_unusable_pyannote_source(conn: Connection, tables: list[str]) -> bool:
+def _has_unusable_pyannote_source(cat: Catalog, tables: list[str]) -> bool:
     """v434's data marker: a stored pyannote.ai choice with no key and local transcription.
 
     The predicate is read from the revision itself, so detection and the reset it detects
@@ -60,11 +55,10 @@ def _has_unusable_pyannote_source(conn: Connection, tables: list[str]) -> bool:
     if not {"user_setting", "user_diarization_settings", "user_asr_settings"} <= set(tables):
         return False
     module = _revision_module("v434_reset_unusable_pyannote_source")
-    detect = text(module.DETECT_SQL)
-    return bool(conn.execute(detect, {"env_local": module.env_asr_is_local()}).scalar())
+    return cat.has_row(module.DETECT_SQL, {"env_local": module.env_asr_is_local()})
 
 
-def _has_lite_local_source_with_speakers(conn: Connection, tables: list[str]) -> bool:
+def _has_lite_local_source_with_speakers(cat: Catalog, tables: list[str]) -> bool:
     """v436's data marker: on lite, a stored "this server" choice Automatic would keep.
 
     Always False on the full image, where the revision is a no-op. The predicate is read
@@ -75,10 +69,10 @@ def _has_lite_local_source_with_speakers(conn: Connection, tables: list[str]) ->
     module = _revision_module("v436_lite_local_speaker_detection_to_automatic")
     if not module.deployment_is_lite():
         return False
-    return bool(conn.execute(text(module.DETECT_SQL)).scalar())
+    return cat.has_row(module.DETECT_SQL)
 
 
-def _has_unstamped_voiceprint_suggestion(conn: Connection, tables: list[str]) -> bool:
+def _has_unstamped_voiceprint_suggestion(cat: Catalog, tables: list[str]) -> bool:
     """v439's data marker: a legacy suggestion that provably came from a voiceprint match.
 
     The predicate is read from the revision itself, so detection and the stamp it detects
@@ -89,14 +83,10 @@ def _has_unstamped_voiceprint_suggestion(conn: Connection, tables: list[str]) ->
     """
     if not {"speaker", "speaker_profile", "speaker_match"} <= set(tables):
         return False
-    if not check_exists(
-        conn,
-        "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-        "WHERE table_name = 'speaker' AND column_name = 'suggestion_source')",
-    ):
+    if not cat.has_column("speaker", "suggestion_source"):
         return False
     module = _revision_module("v439_infer_legacy_voiceprint_suggestion_source")
-    return bool(conn.execute(text(module.DETECT_SQL)).scalar())
+    return cat.has_row(module.DETECT_SQL)
 
 
 @dataclass(frozen=True)
@@ -133,35 +123,28 @@ class GovernanceFacts:
     has_speaker_identity_event: bool
 
 
-def probe(conn: Connection, tables: list[str]) -> GovernanceFacts:
-    """Run this era's probes against *conn*, in ladder order."""
-    _check_exists = partial(check_exists, conn)
+def probe(cat: Catalog, tables: list[str]) -> GovernanceFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
     return GovernanceFacts(
         # v434: a data-only revision (issue #1225). No schema marker, so like v379 it keys on
         # the ABSENCE of the rows it rewrites: a database that still holds a pyannote.ai choice
         # with no key under local transcription is stamped v433 and re-runs the reset.
-        has_unusable_pyannote_source=_has_unusable_pyannote_source(conn, tables),
+        has_unusable_pyannote_source=_has_unusable_pyannote_source(cat, tables),
         # v436: data-only and lite-only (issue #1228). Keyed on the ABSENCE of a lite user's
         # stored "this server" choice that Automatic would keep, like v434.
-        has_lite_local_source=_has_lite_local_source_with_speakers(conn, tables),
+        has_lite_local_source=_has_lite_local_source_with_speakers(cat, tables),
         # v437: per-file processing provenance (issue #1229). Single-marker revision: the
         # column IS the fingerprint.
-        has_processing_provenance=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'media_file' AND column_name = 'processing_provenance')"
-        ),
+        has_processing_provenance=cat.has_column("media_file", "processing_provenance"),
         # v438: speaker corrections carried across a re-run (issue #1233). Single-marker
         # revision: the table IS the fingerprint.
         has_correction_carryover="speaker_correction_carryover" in tables,
         # v439: data-only (owner decision 2026-10-12). Keyed on the ABSENCE of a legacy
         # suggestion it would stamp with its voiceprint source, like v434.
-        has_unstamped_voiceprint_suggestion=_has_unstamped_voiceprint_suggestion(conn, tables),
+        has_unstamped_voiceprint_suggestion=_has_unstamped_voiceprint_suggestion(cat, tables),
         # v440: when the account holder last chose their own password. Single-marker
         # revision: the column IS the fingerprint.
-        has_password_last_self_changed=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'user' AND column_name = 'password_last_self_changed_at')"
-        ),
+        has_password_last_self_changed=cat.has_column("user", "password_last_self_changed_at"),
         # v441: versioned legal-document acceptances. Single-marker revision: the table IS the
         # fingerprint (its UNIQUE key is part of the same CREATE, so a table without it cannot
         # exist from this revision).
@@ -169,150 +152,85 @@ def probe(conn: Connection, tables: list[str]) -> GovernanceFacts:
         # v442: which authority holds a taken-down file (issue #1253). Keyed on the TRIGGER, which
         # the revision creates last: a column without the trigger is the state that should re-run
         # the revision, because only the trigger keeps a held row from having no origin.
-        has_takedown_origin=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname = 'trg_media_file_takedown_origin' "
-            "AND NOT tgisinternal)"
-        ),
+        has_takedown_origin=cat.has_trigger("trg_media_file_takedown_origin"),
         # v443: takedown notice records (issue #1254). Keyed on the LAST-created constraint, not on
         # the tables: a table without its CHECKs is the state that must re-run the revision.
-        has_takedown_notice=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_takedown_notice_file_outcome_at')"
-        ),
+        has_takedown_notice=cat.has_constraint("ck_takedown_notice_file_outcome_at"),
         # v444: takedown notification delivery log. Same reasoning: keyed on its last CHECK.
-        has_takedown_notification=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_takedown_notification_status')"
-        ),
+        has_takedown_notification=cat.has_constraint("ck_takedown_notification_status"),
         # v445: per-organization privacy policy + redaction floor (issues #1280, #1279). Keyed on
         # the LAST-created CHECK, not the table: a table without its CHECKs must re-run the
         # revision.
-        has_organization_policy=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_organization_policy_floor_custom_words_array')"
+        has_organization_policy=cat.has_constraint(
+            "ck_organization_policy_floor_custom_words_array"
         ),
         # v446: collection visibility mode (issue #1275). Keyed on its last-created CHECK.
-        has_collection_visibility=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_collection_visibility')"
-        ),
+        has_collection_visibility=cat.has_constraint("ck_collection_visibility"),
         # v447: organization content holds (issue #1276). Keyed on its last-created CHECK.
-        has_content_hold=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_content_hold_collection_scope')"
-        ),
+        has_content_hold=cat.has_constraint("ck_content_hold_collection_scope"),
         # v448: at most one active task row per (file, step) (issue #1185). Keyed on the partial
         # UNIQUE index, created last: a database without it still holds the duplicate rows the
         # revision resolves, so it must re-run.
-        has_task_active_unique=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-            "WHERE tablename = 'task' AND indexname = 'uq_task_active_per_file_type')"
-        ),
+        has_task_active_unique=cat.has_index("uq_task_active_per_file_type", table="task"),
         # v449: who wrote a speaker's name/link, and the record of how it and the recommendation came
         # to be (issue #1280). Keyed on the LAST object the revision creates, the foreign key of
         # ``identity_source_user_id`` (after the columns, their CHECK and the backfill, which run in
         # the same transaction).
-        has_identity_source=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'speaker_identity_source_user_id_fkey')"
-        ),
+        has_identity_source=cat.has_constraint("speaker_identity_source_user_id_fkey"),
         # v450: legal acceptance context + speaker_profile.last_interaction_at. Keyed on the CHECK
         # the revision creates last, and on the profile column (same transaction, but both are
         # cheap).
-        has_legal_acceptance_context=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_legal_acceptance_scope')"
-        )
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'speaker_profile' AND column_name = 'last_interaction_at')"
-        ),
+        has_legal_acceptance_context=cat.has_constraint("ck_legal_acceptance_scope")
+        and cat.has_column("speaker_profile", "last_interaction_at"),
         # v454: per-file voiceprint consent (issue #1356). Keyed on the partial index, created
         # last.
-        has_voiceprint_consent=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'ix_media_file_voiceprint_declined')"
-        ),
+        has_voiceprint_consent=cat.has_index("ix_media_file_voiceprint_declined"),
         # v451: legal acceptance survives user deletion. Keyed on the guard trigger (created
         # last), the SET NULL rule of the user FK, and the subject CHECK: a column without its
         # trigger could keep an IP after erasure, so such a database re-runs the revision.
         has_legal_acceptance_survival=(
-            _check_exists(
-                "SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname = 'trg_legal_acceptance_guard')"
-            )
-            and _check_exists(
-                "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE contype = 'f' "
-                "AND conrelid = 'legal_acceptance'::regclass AND confrelid = '\"user\"'::regclass "
-                "AND confdeltype = 'n')"
-            )
-            and _check_exists(
-                "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-                "WHERE conname = 'ck_legal_acceptance_subject')"
-            )
+            cat.has_trigger("trg_legal_acceptance_guard")
+            and cat.has_set_null_foreign_key("legal_acceptance", "user")
+            and cat.has_constraint("ck_legal_acceptance_subject")
         ),
         # v452: the erasure receipt (issue #1353). Keyed on the LAST CHECK the revision creates.
-        has_erasure_receipt=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_erasure_receipt_digest')"
-        ),
+        has_erasure_receipt=cat.has_constraint("ck_erasure_receipt_digest"),
         # v453: audit row immutability. Keyed on the erasure_ledger guard trigger, created last.
-        has_audit_row_guard=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname = 'trg_audit_guard_erasure_ledger')"
-        )
-        and _check_exists("SELECT EXISTS(SELECT 1 FROM pg_proc WHERE proname = 'audit_prune')"),
+        has_audit_row_guard=cat.has_trigger("trg_audit_guard_erasure_ledger")
+        and cat.has_function("audit_prune"),
         # v455: self-service erasure requests (issues #1354/#1355). Keyed on the LAST object the
         # revision creates, the unique open-request index.
         # v464 replaces this index with a wider one, so either name is v455's marker. Both
         # probes always run: the probe sequence must not depend on the answers.
         has_self_service_erasure=any(
             (
-                _check_exists(
-                    "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-                    "WHERE indexname = 'uq_erasure_ledger_open_self_request')"
-                ),
-                _check_exists(
-                    "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-                    "WHERE indexname = 'uq_erasure_ledger_open_grace_subject')"
-                ),
+                cat.has_index("uq_erasure_ledger_open_self_request"),
+                cat.has_index("uq_erasure_ledger_open_grace_subject"),
             )
         ),
         # v456: unique object keys (issue #1357). Keyed on the LAST index the revision builds,
         # the playback one; the storage_path index can legitimately be absent (duplicates found).
-        has_unique_object_keys=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'uq_media_file_playback_path')"
-        ),
+        has_unique_object_keys=cat.has_index("uq_media_file_playback_path"),
         # v457: audit guard follow-ups. Keyed on the LAST trigger the revision creates (the
         # legal_acceptance TRUNCATE guard) plus the widened erasure_ledger lifecycle list.
-        has_audit_guard_followups=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_trigger "
-            "WHERE tgname = 'trg_audit_guard_truncate_legal_acceptance')"
-        )
-        and _check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname = 'trg_audit_guard_erasure_ledger' "
-            "AND pg_get_triggerdef(oid) LIKE '%index_checked_at%')"
+        has_audit_guard_followups=cat.has_trigger("trg_audit_guard_truncate_legal_acceptance")
+        and cat.has_trigger(
+            "trg_audit_guard_erasure_ledger", definition_contains="index_checked_at"
         ),
         # v458: the voiceprint-identity partial index on speaker (issue #1328).
-        has_speaker_machine_identity_index=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes "
-            "WHERE indexname = 'ix_speaker_machine_identity_media_file')"
-        ),
+        has_speaker_machine_identity_index=cat.has_index("ix_speaker_machine_identity_media_file"),
         # v459: the governance audit outbox (issue #1329). Keyed on the LAST CHECK the revision
         # creates: a table without it must re-run the revision.
-        has_audit_outbox=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = 'ck_audit_outbox_status')"
-        ),
+        has_audit_outbox=cat.has_constraint("ck_audit_outbox_status"),
         # v460: the LLM token-limit counters (issue #790). Keyed on the unique index, created
         # after the table.
-        has_llm_token_budget=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'uq_llm_token_budget_counter')"
-        ),
+        has_llm_token_budget=cat.has_index("uq_llm_token_budget_counter"),
         # v461: a privacy purge's pending centroid work (issue #1334). Keyed on the CHECK, the
         # last thing the revision creates.
-        has_privacy_purge_pending=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_constraint "
-            "WHERE conname = 'ck_privacy_purge_pending_array')"
-        ),
+        has_privacy_purge_pending=cat.has_constraint("ck_privacy_purge_pending_array"),
         # v462: the speaker identity history (issue #1336). Keyed on the guard trigger, the last
         # thing the revision creates: a table without it is not append-only and must re-run.
-        has_speaker_identity_event=_check_exists(
-            "SELECT EXISTS(SELECT 1 FROM pg_trigger "
-            "WHERE tgname = 'trg_speaker_identity_event_guard')"
-        ),
+        has_speaker_identity_event=cat.has_trigger("trg_speaker_identity_event_guard"),
     )
 
 

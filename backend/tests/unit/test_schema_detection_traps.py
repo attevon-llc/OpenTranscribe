@@ -17,16 +17,16 @@ from pathlib import Path
 
 import pytest
 
-from app.db import migrations
 from app.db.schema_detect import ladder
 from tests.unit import _schema_detection_fake as fake
+from tests.unit._schema_detection_fake import FakeCatalog
 from tests.unit._schema_detection_fake import FakeSchema
 from tests.unit._schema_detection_fake import MissingTableError
 from tests.unit._schema_detection_fake import detect
 from tests.unit._schema_detection_fake import state
 from tests.unit.test_schema_detection_ladder import _modern_chain_states
 
-_SCHEMA_DETECT = Path(migrations.__file__).parent / "schema_detect"
+_SCHEMA_DETECT = Path(ladder.__file__).parent
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def test_a_data_probe_is_not_asked_while_its_tables_are_missing(lite, revision):
     """Row markers without their tables must neither raise nor move the stamp."""
     schema = state(markers={("data", revision)})
     assert detect(schema) == "v010_baseline"
-    assert not any(sql.startswith("SELECT EXISTS(SELECT 1 FROM user_") for sql in schema.queries)
+    assert not any(call[0] == "has_row" for call in schema.calls)
 
 
 def test_the_legacy_oidc_key_probe_needs_both_config_tables():
@@ -53,15 +53,13 @@ def test_the_fake_refuses_a_data_probe_over_a_missing_table(revision):
     """Guard the guard: the fake must raise as Postgres would, or the test above is vacuous."""
     schema = FakeSchema(tables={"user"})
     with pytest.raises(MissingTableError):
-        schema.answer(fake._detect_sql(revision))
+        FakeCatalog(schema).has_row(fake.detect_sql(revision))
 
 
 def test_the_fake_refuses_a_settings_read_without_the_settings_table():
     schema = FakeSchema(tables={"user"})
     with pytest.raises(MissingTableError):
-        schema.answer(
-            "SELECT EXISTS(SELECT 1 FROM system_settings WHERE key = 'ai.summary_enabled')"
-        )
+        FakeCatalog(schema).has_setting("ai.summary_enabled")
 
 
 def test_every_era_is_probed_oldest_first_before_the_first_arm_is_tried(monkeypatch):
@@ -80,7 +78,7 @@ def test_every_era_is_probed_oldest_first_before_the_first_arm_is_tried(monkeypa
         events.append("arm")
         return False
 
-    monkeypatch.setattr(migrations, "LADDER", ((arm, "x"), (arm, "y")))
+    monkeypatch.setattr(ladder, "LADDER", ((arm, "x"), (arm, "y")))
     schema = state()
     assert detect(schema) == "v010_baseline"
     assert events == [*eras, "arm", "arm"]
@@ -91,17 +89,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     detect(head)
     empty = state()
     detect(empty)
-    assert len(head.queries) == 124
-    assert len(empty.queries) == 110
-
-
-def test_only_the_native_uuid_probe_is_pinned_to_the_public_schema():
-    """Every other probe reads the catalog unscoped (the whole database)."""
-    head = _modern_chain_states()[-1][1]
-    detect(head)
-    scoped = [sql for sql in head.queries if "table_schema" in sql]
-    assert len(scoped) == 1
-    assert "column_name='uuid'" in scoped[0]
+    # Eleven table-name questions (user_mfa, organization, ...) are answered from the table
+    # list the runner already holds, so they are not catalog calls.
+    assert len(head.calls) == 113
+    assert len(empty.calls) == 99
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

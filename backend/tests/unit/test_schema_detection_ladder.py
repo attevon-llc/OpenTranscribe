@@ -6,7 +6,7 @@ stamping too LOW re-runs idempotent DDL. The per-revision consistency tests chec
 against one schema only, the fully-migrated test database, which every arm from the newest down
 already matches: they cannot notice an arm that went missing, moved, or stopped matching.
 
-These tests answer the ladder's probes from a fake connection (``_schema_detection_fake.py``)
+These tests answer the ladder's probes from a fake catalog (``_schema_detection_fake.py``)
 that models a schema as a set of markers, so every arm can be reached and its position pinned:
 
 * :func:`test_each_arm_is_reached_by_its_own_markers` - one minimal schema per pre-v367 arm, and
@@ -26,14 +26,17 @@ from typing import NamedTuple
 
 import pytest
 
+from tests.unit._schema_detection_fake import FakeCatalog
 from tests.unit._schema_detection_fake import FakeSchema
 from tests.unit._schema_detection_fake import Marker
 from tests.unit._schema_detection_fake import UnknownProbeError
 from tests.unit._schema_detection_fake import col
 from tests.unit._schema_detection_fake import detect
+from tests.unit._schema_detection_fake import detect_sql
 from tests.unit._schema_detection_fake import state
 
 _FEDRAMP = {"user_mfa"}
+_V434_SQL = detect_sql("v434_reset_unusable_pyannote_source")
 _VARCHAR_STATUS = ("column_type", "media_file", "status", "character varying")
 _SEGMENT_UNIQUE = ("constraint", "uq_transcript_segment_content")
 _CLUSTER = {"speaker_cluster"}
@@ -532,7 +535,7 @@ def lite(monkeypatch):
 def test_no_user_table_means_nothing_to_stamp():
     schema = FakeSchema(tables={"system_settings", "media_file"})
     assert detect(schema) is None
-    assert schema.queries == [], "an empty-of-users database must not be probed at all"
+    assert schema.calls == [], "an empty-of-users database must not be probed at all"
 
 
 @pytest.mark.parametrize(
@@ -657,7 +660,7 @@ def test_settings_rows_are_only_read_when_the_table_exists():
     """Querying system_settings on a database without it would abort the transaction."""
     schema = state(_FEDRAMP)
     assert detect(schema) == "v040_add_fedramp_compliance"
-    assert not any("FROM system_settings" in sql for sql in schema.queries)
+    assert not any(call[0] == "has_setting" for call in schema.calls)
 
 
 def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
@@ -670,44 +673,46 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
     head = _modern_chain_states()[-1][1]
     detect(head)
     anchors = [
-        "column_name='auth_type'",  # v030, the first probe
-        "table_name = 'organization'",  # v367
-        "conname = 'ck_user_auth_type_valid')",  # v377
-        "conname = 'ck_erasure_ledger_counters_numeric'",  # v389
-        "FROM user_setting s",  # v434
-        "conname = 'speaker_identity_source_user_id_fkey'",  # v449
-        "conname = 'ck_legal_acceptance_subject'",  # v451
-        "indexname = 'ix_speaker_machine_identity_media_file'",  # v458
-        "conname = 'ck_audit_outbox_status'",  # v459
-        "indexname = 'uq_llm_token_budget_counter'",  # v460
-        "conname = 'ck_privacy_purge_pending_array'",  # v461
-        "tgname = 'trg_speaker_identity_event_guard'",  # v462
-        "conname = 'ck_media_file_trash_state'",  # v463
-        "tablename = 'erasure_ledger' AND indexname = 'uq_erasure_ledger_open_grace_subject'",
-        "conname = 'pk_user_hidden_media'",  # v465
-        "conname = 'ck_content_hold_authority_org'",  # v467
-        "conname = 'fk_organization_owner_user'",  # v468
-        "conname = 'ck_media_file_audio_stream_index'",  # v469
-        "conname = 'ck_media_file_requested_source_language'",  # v470
-        "table_name = 'user_group' AND column_name = 'owner_since'",  # v471
+        ("has_column", "user", "auth_type"),  # v030, the first probe
+        ("has_non_native_uuid_column",),  # v368
+        ("has_constraint", "ck_user_auth_type_valid", None, False),  # v377
+        ("has_constraint", "ck_erasure_ledger_counters_numeric", None, False),  # v389
+        ("has_row", _V434_SQL),  # v434
+        ("has_constraint", "speaker_identity_source_user_id_fkey", None, False),  # v449
+        ("has_constraint", "ck_legal_acceptance_subject", None, False),  # v451
+        ("has_index", "ix_speaker_machine_identity_media_file", None),  # v458
+        ("has_constraint", "ck_audit_outbox_status", None, False),  # v459
+        ("has_index", "uq_llm_token_budget_counter", None),  # v460
+        ("has_constraint", "ck_privacy_purge_pending_array", None, False),  # v461
+        ("has_trigger", "trg_speaker_identity_event_guard", None),  # v462
+        ("has_constraint", "ck_media_file_trash_state", None, False),  # v463
+        ("has_index", "uq_erasure_ledger_open_grace_subject", "erasure_ledger"),  # v464
+        ("has_constraint", "pk_user_hidden_media", None, False),  # v465
+        ("has_constraint", "ck_content_hold_authority_org", None, False),  # v467
+        ("has_constraint", "fk_organization_owner_user", None, False),  # v468
+        ("has_constraint", "ck_media_file_audio_stream_index", None, False),  # v469
+        ("has_constraint", "ck_media_file_requested_source_language", None, False),  # v470
+        ("has_column", "user_group", "owner_since"),  # v471
         # v472, the last probe
-        "table_name = 'audit_outbox' AND column_name = 'line_written'",
+        ("has_column", "audit_outbox", "line_written"),
     ]
-    positions = [next(i for i, sql in enumerate(head.queries) if a in sql) for a in anchors]
+    positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"
     assert positions[0] == 0
-    assert positions[-1] == len(head.queries) - 1
+    assert positions[-1] == len(head.calls) - 1
 
     baseline = state()
     assert detect(baseline) == "v010_baseline"
-    remaining = iter(head.queries)
-    assert all(sql in remaining for sql in baseline.queries), (
+    remaining = iter(head.calls)
+    assert all(call in remaining for call in baseline.calls), (
         "a v010 database must be asked the same probes, in the same order, as a head one "
         "(only the table-guarded probes may be skipped)"
     )
 
 
-def test_an_unknown_probe_fails_loudly():
-    """The fake must refuse a query it cannot classify, or this file proves nothing."""
+def test_an_unknown_data_probe_fails_loudly():
+    """The fake must refuse a data query it cannot classify, or this file proves nothing."""
     with pytest.raises(UnknownProbeError):
-        FakeSchema().answer("SELECT EXISTS(SELECT 1 FROM pg_class WHERE relname = 'x')")
+        FakeCatalog(FakeSchema()).has_row(
+            "SELECT EXISTS(SELECT 1 FROM pg_class WHERE relname = 'x')"
+        )

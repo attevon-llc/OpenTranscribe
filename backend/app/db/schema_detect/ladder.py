@@ -34,7 +34,7 @@ from app.db.schema_detect.ingest_tenancy import IngestTenancyFacts
 from app.db.schema_detect.legacy import LegacyFacts
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
+    from app.db.schema_detect.catalog import Catalog
 
 
 @dataclass(frozen=True)
@@ -54,17 +54,17 @@ class SchemaFacts:
 Arm = tuple[Callable[[SchemaFacts], bool], str]
 
 
-def collect_facts(conn: Connection, tables: list[str]) -> SchemaFacts:
-    """Run every era's probes against *conn*, oldest era first (keyword order is call order)."""
-    legacy_facts = legacy.probe(conn, tables)
+def collect_facts(cat: Catalog, tables: list[str]) -> SchemaFacts:
+    """Ask every era's questions of *cat*, oldest era first (keyword order is call order)."""
+    legacy_facts = legacy.probe(cat, tables)
     return SchemaFacts(
         tables=tuple(tables),
         legacy=legacy_facts,
-        seams=cloud_seams.probe(conn, tables),
-        auth=auth_identity.probe(conn, tables, has_auth_config=legacy_facts.has_auth_config),
-        tenancy=ingest_tenancy.probe(conn, tables),
-        governance=governance.probe(conn, tables),
-        data_safety=data_safety.probe(conn, tables),
+        seams=cloud_seams.probe(cat, tables),
+        auth=auth_identity.probe(cat, tables, has_auth_config=legacy_facts.has_auth_config),
+        tenancy=ingest_tenancy.probe(cat, tables),
+        governance=governance.probe(cat, tables),
+        data_safety=data_safety.probe(cat, tables),
     )
 
 
@@ -76,3 +76,23 @@ LADDER: tuple[Arm, ...] = (
     + cloud_seams.ARMS
     + legacy.ARMS
 )
+
+
+#: What an untracked database is stamped at when no arm matches.
+BASELINE_REVISION = "v010_baseline"
+
+
+def detect_version(cat: Catalog, tables: list[str]) -> str | None:
+    """The Alembic revision to stamp an untracked database at.
+
+    ``None`` when there is no ``user`` table (nothing to stamp). Otherwise every probe runs
+    first and the first matching arm of ``LADDER`` wins, ``BASELINE_REVISION`` when none does.
+    """
+    if "user" not in tables:
+        return None
+
+    facts = collect_facts(cat, tables)
+    for matches, revision in LADDER:
+        if matches(facts):
+            return revision
+    return BASELINE_REVISION

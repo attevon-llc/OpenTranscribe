@@ -1,7 +1,3 @@
----
-sidebar_position: 4
----
-
 # HuggingFace Token Setup
 
 Detecting speakers **on this server** requires access to a gated PyAnnote model on HuggingFace. This page guides you through obtaining a free token and accepting the model agreement.
@@ -14,7 +10,7 @@ Detecting speakers **on this server** requires access to a gated PyAnnote model 
 Speakers detected by a cloud provider do not use this token: a cloud transcription model that returns speakers, or the pyannote.ai cloud service (a separate pyannote.ai API key, not a HuggingFace token). The lite image never detects speakers on this server. The diar-native sidecar's models, which also compute the voiceprints used for cross-file speaker matching, are exported from the same gated repository, so a lite install that runs the sidecar still needs the token. See [Deployment Variants](./deployment-variants.md).
 :::
 
-## Why is HuggingFace Required?
+## Why is a HuggingFace token needed?
 
 When speakers are detected on this server, OpenTranscribe uses the PyAnnote `speaker-diarization-community-1` weights (identifying "who spoke when"), either through the diar-native sidecar or the in-process PyAnnote engine. PyAnnote's pre-trained models are hosted on HuggingFace as "gated" repositories, meaning you must:
 
@@ -24,15 +20,8 @@ When speakers are detected on this server, OpenTranscribe uses the PyAnnote `spe
 
 This is a one-time setup process. Once configured, models are cached locally and don't require internet access.
 
-:::note[This same token also provisions the native diarization engine]
-As of v0.5.0, `local` diarization defaults to a **native `diar-native` sidecar**
-rather than the in-process PyAnnote pipeline described on this page (see
-[Speaker Diarization](../features/speaker-diarization.md#native-diarization-engine-new-in-v050)).
-It reuses the identical `HUGGINGFACE_TOKEN` you configure here to export its own ONNX/PLDA
-model set automatically on the backend's first startup — there is nothing extra to set up. If
-that export fails for any reason (missing token, gate not accepted), diarization falls back to
-the PyAnnote path this page walks through, so following the steps below keeps you covered
-either way.
+:::note[The native engine uses the same token]
+The default `local` engine, the native `diar-native` sidecar, reuses the `HUGGINGFACE_TOKEN` you configure here to export its own model set on the backend's first startup (see [Speaker Diarization](../features/speaker-diarization.md)). Nothing extra to set up. If the export fails (missing token, agreement not accepted), diarization falls back to the in-process PyAnnote engine, which needs the same agreement.
 :::
 
 ## Step 1: Create HuggingFace Account
@@ -66,8 +55,8 @@ Save your token in a password manager or secure note. You'll need it during Open
 
 ## Step 3: Accept the Model Agreement
 
-Speaker diarization needs access to **one** gated model:
-`pyannote/speaker-diarization-community-1`. It's CC-BY-4.0 and **auto-approved** — there's no
+Speaker detection on this server requires **one** gated model:
+`pyannote/speaker-diarization-community-1`. Other gated PyAnnote repos are optional (see the note below). It's CC-BY-4.0 and **auto-approved** — there's no
 waiting list or human review, but you still have to click through the agreement once per
 account.
 
@@ -86,16 +75,8 @@ single most common way this setup step goes wrong. If diarization still fails af
 you accepted the agreement, check which account actually issued the token.
 :::
 
-:::note[What about segmentation-3.0 and speaker-diarization-3.1?]
-Older docs and forum posts reference `pyannote/segmentation-3.0` and
-`pyannote/speaker-diarization-3.1` — that was the model pair OpenTranscribe used before moving
-to `speaker-diarization-community-1`. `community-1` bundles its own segmentation, embedding, and
-PLDA weights in one self-contained repo, so accepting the old pair grants nothing for it, and
-the native `diar-native` sidecar's export deliberately never touches them (their weights differ
-from community-1's own). The in-process PyAnnote engine — the failover used when the sidecar is
-unavailable — does keep `speaker-diarization-3.1` as an internal last-resort fallback if loading
-`community-1` itself fails for a non-licensing reason. Accepting the old pair is optional, only
-helps that inner fallback, and is never a substitute for accepting `community-1`.
+:::note[Optional older models]
+`pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0` and `pyannote/embedding` are older models with their own agreements. They are optional: the in-process engine uses them only as a last-resort fallback, and a v3 speaker index still uses `pyannote/embedding`. If you have not accepted them, the model download reports them as skipped and carries on. They never replace accepting `community-1`.
 :::
 
 **Time required**: 2 minutes
@@ -141,7 +122,7 @@ If installing from source:
 
 3. Start OpenTranscribe:
    ```bash
-   ./opentr.sh start dev
+   ./opentr.sh start dev   # source checkout; installed deployments use ./opentranscribe.sh start
    ```
 
 Models will download automatically on first use (~10-30 minutes).
@@ -175,18 +156,16 @@ After first transcription with speaker diarization:
 # Check if the diarization pipeline was downloaded
 ls -lh models/huggingface/hub/ | grep pyannote
 
-# You should see (this is the only one required):
+# You should see (the only gated repo that is required):
 # models--pyannote--speaker-diarization-community-1
 ```
 
-If the in-process PyAnnote engine's internal last-resort fallback ever ran, you'll also see
-`models--pyannote--speaker-diarization-3.1` and `models--pyannote--segmentation-3.0` here —
-that isn't an error, just evidence the fallback fired at some point.
+The optional older repos appear here too if you accepted their agreements; that is not an error.
 
 ### Method 2: Test Transcription
 
 1. Upload a test file with multiple speakers
-2. Enable speaker diarization
+2. Make sure speaker detection is not Off (Settings > Speaker Identification)
 3. Process the file
 4. Check for speaker labels (Speaker 1, Speaker 2, etc.)
 
@@ -198,11 +177,11 @@ If diarization works, you'll see:
 ### Method 3: Check Container Logs
 
 ```bash
-./opentr.sh logs celery-worker | grep -i pyannote
+./opentranscribe.sh logs celery-worker | grep -i pyannote
 ```
 
-Success indicators (`./opentr.sh logs backend` for the native diarizer,
-`./opentr.sh logs celery-worker` for the in-process PyAnnote fallback):
+Success indicators (`./opentranscribe.sh logs backend` for the native diarizer,
+`./opentranscribe.sh logs celery-worker` for the in-process PyAnnote fallback):
 ```
 ✅ "diar-native models already provisioned" / "diar-native models exported to ..."
 ✅ "Loading PyAnnote v4 pipeline: pyannote/speaker-diarization-community-1"
@@ -236,8 +215,7 @@ practical result is a healthy-looking stack with **no working diarizer**, not a 
    click from another fails identically to a token that never accepted anything.
 2. Check `HUGGINGFACE_TOKEN` is correct in `.env`
 3. Regenerate the token if needed
-4. Restart OpenTranscribe: `./opentr.sh restart-backend` (re-runs provisioning) or
-   `./opentr.sh restart-all`
+4. Restart OpenTranscribe: `./opentranscribe.sh restart` (re-runs provisioning)
 
 ### Error: "Invalid HuggingFace token"
 
@@ -336,7 +314,7 @@ Plus, downloaded by `scripts/download-models.sh`:
 - OpenSearch neural-search models
 - Content-redaction models (PII / toxicity)
 
-**Total: several GB.** It is not a fixed number — it depends on `WHISPER_MODEL`
+**Total: several GB.** See [Hardware Requirements](./hardware-requirements.md#model-cache). It is not a fixed number — it depends on `WHISPER_MODEL`
 and on whether you set `DOWNLOAD_ALL_OPENSEARCH_MODELS=true`, so budget disk
 generously rather than to a specific figure.
 
@@ -408,10 +386,10 @@ grep HUGGINGFACE_TOKEN .env
 ls -lh models/huggingface/hub/ | grep speaker-diarization-community-1
 
 # Check backend startup for native diarizer provisioning
-./opentr.sh logs backend | grep -i diar-native
+./opentranscribe.sh logs backend | grep -i diar-native
 
 # Check container logs for the in-process PyAnnote fallback
-./opentr.sh logs celery-worker | grep -i pyannote
+./opentranscribe.sh logs celery-worker | grep -i pyannote
 ```
 
 ## Next Steps

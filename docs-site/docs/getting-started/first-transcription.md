@@ -72,7 +72,7 @@ Record audio directly in your browser:
 6. **Click "Stop"** when finished
 7. The recording is **automatically uploaded** and processed
 
-![Upload settings - configure tags, speakers, and model](/img/screenshots/upload/upload-settings-step.png)
+![Add Media dialog with the Record Audio tab](/img/screenshots/upload/03-add-media-modal-tabs-overview.png)
 
 ## Step 3: Monitor Processing
 
@@ -119,27 +119,8 @@ the file and expand its **Processing** section. See
 
 ![Notifications panel showing transcription progress](/img/screenshots/workflow/notifications-multiple.png)
 
-**How long notifications are kept:** the panel is an inbox, so nothing disappears while you are
-looking at it. Old, successful notifications are cleared when the app loads, when a new one
-arrives, or just after you close the panel. Errors, warnings, work still in progress, and notices
-that may need your attention (shares, takedowns, re-indexing, migrations) are never cleared
-automatically. A successful notification is removed 24 hours after you read it, or after 14 days
-if you never opened it. At most 100 are kept. Use **Keep notifications for** at the bottom of the
-panel to choose *24 hours after reading* (default), *7 days after reading*, or *Never auto-clear*;
-the 100 limit still applies to routine successful notices. If anything was cleared, the panel
-tells you how many the next time you open it. The setting is stored in your browser.
-
-**Processing Time Estimates** (rough, not measured on these exact machines):
-
-| Duration | GPU (RTX 3080) | CPU (8-core) |
-|----------|----------------|--------------|
-| 5 min    | ~30 seconds    | ~5 minutes   |
-| 30 min   | ~3 minutes     | ~30 minutes  |
-| 1 hour   | ~5 minutes     | ~60 minutes  |
-| 3 hours  | ~15 minutes    | ~3 hours     |
-
-:::info[Processing Speed]
-With GPU acceleration and the `large-v3-turbo` model (default), the full pipeline ran at about **40x realtime** on an RTX A6000, so a 1-hour file took roughly 1.5 minutes (see [GPU Setup](../installation/gpu-setup.md)). The table above is a rough estimate for a mid-range card; your times depend on the GPU, the model and the file.
+:::info[Processing speed]
+With a GPU and the default `large-v3-turbo` model the full pipeline runs at about 40x realtime on a high-end card (a 1-hour file in roughly 1.5 minutes); on a CPU it is near or below realtime. Your times depend on the hardware, model and file; see [Hardware Requirements](../installation/hardware-requirements.md).
 :::
 
 ## Step 4: View Your Transcript
@@ -201,7 +182,7 @@ If you've configured an LLM provider, you can generate AI summaries:
 
 1. Open **Settings** from the user menu
 2. Under **AI & Chat**, choose **LLM Provider Configuration**
-3. Select a **provider** (OpenAI, Claude, vLLM, Ollama)
+3. Select a **provider** (OpenAI, Anthropic, Amazon Bedrock, vLLM, Ollama, OpenRouter)
 4. Enter your **API key** or endpoint
 5. **Test the connection**
 6. Click **"Save"**
@@ -210,10 +191,7 @@ If you've configured an LLM provider, you can generate AI summaries:
 
 1. **Open a transcription**
 2. Click the **"Summarize" button** at the top
-3. Choose a **summary prompt**:
-   - **BLUF (Bottom Line Up Front)** - Executive summary format
-   - **Meeting Notes** - Action items and decisions
-   - **Custom prompts** - Create your own!
+3. Choose a **summary prompt**: the default is the **Universal Content Analyzer** (BLUF format). You can create your own; see [AI Summarization](../user-guide/ai-summarization.md).
 4. Watch the **progress** (takes 10-60 seconds depending on length)
 5. **View the summary** in the Summary tab
 
@@ -230,74 +208,14 @@ The default BLUF summary includes:
 
 ![AI-generated BLUF summary with executive overview and action items](/img/screenshots/ai-features/ai-summary.png)
 
-## Step 7: Explore Advanced Features
+## Step 7: Explore further
 
-### Search Your Transcript
-
-**Keyword Search:**
-```
-Search for: "project deadline"
-```
-Finds exact matches of that phrase
-
-**Semantic Search:**
-```
-Search for: "budget concerns"
-```
-Finds related concepts like "financial constraints", "cost overruns", etc.
-
-### Add Comments
-
-1. **Type your comment** in the Comments box under the transcript; it takes the player's time
-   when you start typing
-2. **Press Enter** (or **Add Comment**) to save
-3. Untick **Timestamp** first for a **general** comment about the whole file instead of one
-   moment
-
-### Export Options
-
-**Export Formats:**
-- **TXT** - Plain text transcript (configurable: timestamps, speaker names, comments)
-- **JSON** - Structured data with timestamps and speaker info
-- **CSV** - Comma-separated values for spreadsheet analysis
-- **SRT** - SubRip subtitle file for video players
-- **VTT** - WebVTT subtitle format for web playback
-- **Markdown** - Notes with YAML front matter for Obsidian and similar tools
-- **Word** and **PDF** - Printable documents with numbered lines you can cite by page and line
-
-**Export Methods:**
-1. Click the **"Export"** dropdown on the transcript page
-2. Choose your **format**
-3. The file downloads immediately. Word and PDF first ask for a few options (line numbers, page size) and are built in the background, so the download starts a moment later.
+- [Search & Filters](../user-guide/search-and-filters.md): keyword and semantic search
+- [Export formats](../user-guide/uploading-files.md#export-options): TXT, JSON, CSV, SRT, VTT, Markdown, Word and PDF from the **Export** menu on the transcript page
+- [Collections](../user-guide/collections.md): group related files
+- Comments: type in the Comments box under the transcript and press Enter (untick **Timestamp** for a comment on the whole file)
 
 ![Export format options dropdown](/img/screenshots/transcript/export-options.png)
-
-See [Uploading Files - Export Options](../user-guide/uploading-files.md#export-options) for full details on each format.
-
-### Organize with Collections
-
-Group related files:
-
-1. Click the **"Collections"** button
-2. **Create a new collection** (e.g., "Q1 2024 Meetings")
-3. **Add files** by clicking the collection tag
-4. **Filter** your library by collection
-
-## Performance Tips
-
-### For Faster Processing
-
-1. **Enable GPU** acceleration if available
-2. **Use smaller models** for quick drafts (base or medium)
-3. **Process overnight** for large batches
-4. **Multi-GPU scaling** for high-throughput needs
-
-### For Better Accuracy
-
-1. **Use large-v3 model** for best transcription quality (including non-English and translation tasks)
-2. **Good audio quality** - clear, well-recorded audio
-3. **Edit speaker names** to improve future speaker matching
-4. **Verify and correct** any transcription errors
 
 ## Troubleshooting
 

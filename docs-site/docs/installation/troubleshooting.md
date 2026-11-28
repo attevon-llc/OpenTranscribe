@@ -1,13 +1,9 @@
----
-sidebar_position: 6
----
-
 # Troubleshooting
 
 This guide covers common issues and their solutions when installing and running OpenTranscribe.
 
 :::note[Which script?]
-Commands below use `./opentr.sh` (a source checkout, development stack). An installer-based production install has `./opentranscribe.sh` instead: it supports `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update` and `compose-files`. Where a command here is `restart-backend` or `restart-all`, use `./opentranscribe.sh restart`.
+Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update` and `compose-files`. In a source checkout use `./opentr.sh` instead (it also has `restart-backend`, `restart-all` and `reset dev`).
 :::
 
 ## Installation Issues
@@ -20,7 +16,7 @@ Commands below use `./opentr.sh` (a source checkout, development stack). An inst
 - YouTube downloads fail with permission errors
 - Models fail to download or save
 
-**Cause**: Docker creates model cache directories with root ownership, but containers run as non-root user (UID 1000) for security.
+**Cause**: Docker creates model cache directories with root ownership, but containers run as a non-root user (UID 1000, GID 999).
 
 **Solution**:
 ```bash
@@ -96,125 +92,7 @@ reach Docker Hub. For air-gapped hosts see
 
 ## GPU Issues
 
-### GPU Not Detected
-
-**Symptoms**:
-- Transcription uses CPU (very slow)
-- `nvidia-smi` fails
-
-**Diagnosis**:
-```bash
-# 1. Check NVIDIA driver
-nvidia-smi
-
-# 2. Check Docker GPU access
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
-
-# 3. Check OpenTranscribe logs
-./opentr.sh logs celery-worker | grep -i cuda
-```
-
-**Solutions**:
-
-**If `nvidia-smi` fails**:
-```bash
-# Install/reinstall NVIDIA drivers
-sudo ubuntu-drivers autoinstall
-sudo reboot
-```
-
-**If Docker GPU test fails**:
-```bash
-# Install NVIDIA Container Toolkit
-sudo apt update
-sudo apt install -y nvidia-container-toolkit
-sudo nvidia-ctk runtime configure --runtime=docker
-sudo systemctl restart docker
-```
-
-**If logs show CPU mode**:
-```bash
-# Check that the GPU overlay is part of the stack
-./opentranscribe.sh compose-files    # should list docker-compose.gpu.yml
-
-# In .env, make sure the GPU is not forced off and is selected
-FORCE_CPU_MODE=false
-TORCH_DEVICE=auto        # or cuda
-GPU_DEVICE_ID=0
-
-# Restart services
-./opentr.sh restart-all
-```
-
-See [GPU Setup](./gpu-setup.md) for complete installation guide.
-
-### CUDA Out of Memory
-
-**Symptoms**:
-- `RuntimeError: CUDA out of memory`
-- Transcription fails partway through
-- Container crashes during processing
-
-**Solutions**:
-
-**1. Reduce batch size**:
-```bash
-# Edit .env
-BATCH_SIZE=8  # or 4, 2, 1
-```
-
-**2. Use smaller model**:
-```bash
-# Edit .env
-WHISPER_MODEL=medium  # instead of large-v2
-```
-
-**3. Reduce concurrent workers**:
-```bash
-# For multi-GPU scaling
-GPU_SCALE_WORKERS=2  # instead of 4
-```
-
-**4. Close other GPU applications**:
-```bash
-# Check GPU memory usage
-nvidia-smi
-
-# Close unnecessary applications using GPU
-```
-
-### Slow GPU Performance
-
-**Symptoms**:
-- GPU utilization less than 50%
-- Transcription slower than expected
-- Not achieving roughly 40x realtime (measured on an RTX A6000 with `large-v3-turbo`)
-
-**Diagnosis**:
-```bash
-# Monitor GPU during transcription
-watch -n 1 nvidia-smi
-```
-
-**Solutions**:
-
-**1. Check compute type**:
-```bash
-# Edit .env
-COMPUTE_TYPE=float16  # not float32
-```
-
-**2. Increase batch size** (if VRAM available):
-```bash
-# Edit .env
-BATCH_SIZE=16  # or 32
-```
-
-**3. Verify CUDA version**:
-```bash
-nvidia-smi | grep "CUDA Version"
-# The backend image is built on CUDA 12.8 libraries; expect 12.x or newer
-```
+GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `docker-compose.gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
 
 ## HuggingFace / Speaker Diarization Issues
 
@@ -229,7 +107,7 @@ nvidia-smi | grep "CUDA Version"
 
 **Solution**:
 
-1. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — the only repo OpenTranscribe actually gates on. (Older docs mentioned `pyannote/segmentation-3.0` and `pyannote/speaker-diarization-3.1` — that pair is optional and only helps the in-process PyAnnote engine's internal last-resort fallback; it is never a substitute for accepting `community-1`.)
+1. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), the one required gated repo. Other gated PyAnnote repos are optional (see [HuggingFace Setup](./huggingface-setup.md)). The agreement must be accepted by the same account that issued the token.
 
 2. **Verify token in `.env`**:
    ```bash
@@ -241,7 +119,7 @@ nvidia-smi | grep "CUDA Version"
    - Visit [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
    - Create new read token
    - Update `.env`
-   - Restart: `./opentr.sh restart-all`
+   - Restart: `./opentranscribe.sh restart`
 
 See [HuggingFace Setup](./huggingface-setup.md) for detailed guide.
 
@@ -264,7 +142,7 @@ ls -la models/
 sudo chown -R 1000:999 models/
 
 # 3. Restart services
-./opentr.sh restart-all
+./opentranscribe.sh restart
 ```
 
 ## Transcription Issues
@@ -276,23 +154,23 @@ sudo chown -R 1000:999 models/
 - Progress stops at specific percentage
 - No errors in logs
 
-**Understanding the 3-stage pipeline**: Transcription uses a Celery chain with three stages: CPU preprocess (0-20%) → GPU transcribe (20-80%) → CPU postprocess (80-100%). If progress stalls, identify which stage is stuck.
+If progress stalls, check which stage is stuck from the worker logs. See [How Your Files Are Processed](../user-guide/uploading-files.md#how-your-files-are-processed).
 
 **Solutions**:
 
 **1. Check container status**:
 ```bash
-./opentr.sh status
+./opentranscribe.sh status
 ```
 
 **2. Check worker logs** (look for TIMING entries to identify the stuck stage):
 ```bash
-./opentr.sh logs celery-worker | grep -E "TIMING|preprocess|transcribe|postprocess"
+./opentranscribe.sh logs celery-worker | grep TIMING
 ```
 
 **3. Restart worker**:
 ```bash
-./opentr.sh restart-backend
+./opentranscribe.sh restart
 ```
 
 **4. Check Flower dashboard for task state**:
@@ -304,7 +182,7 @@ sudo chown -R 1000:999 models/
 
 **5. Full restart**:
 ```bash
-./opentr.sh restart-all
+./opentranscribe.sh restart
 ```
 
 ### Incorrect Transcription Results
@@ -319,7 +197,7 @@ sudo chown -R 1000:999 models/
 **1. Use larger model**:
 ```bash
 # Edit .env
-WHISPER_MODEL=large-v2  # instead of small/medium
+WHISPER_MODEL=large-v3  # instead of small/medium
 ```
 
 **2. Check audio quality**:
@@ -351,6 +229,8 @@ ls -lh models/huggingface/hub/ | grep -i whisper
 - [ ] Audio has multiple speakers
 - [ ] MIN_SPEAKERS and MAX_SPEAKERS set correctly
 
+If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_timing_for_speakers`, see [Deployment Variants](./deployment-variants.md#which-combinations-are-valid).
+
 **Solutions**:
 ```bash
 # 1. Verify token
@@ -364,7 +244,7 @@ MIN_SPEAKERS=1
 MAX_SPEAKERS=30  # or 50+ for conferences
 
 # 4. Check logs
-./opentr.sh logs celery-worker | grep -i diarization
+./opentranscribe.sh logs celery-worker | grep -i diarization
 ```
 
 ## Database Issues
@@ -380,12 +260,12 @@ MAX_SPEAKERS=30  # or 50+ for conferences
 
 **1. Check database status**:
 ```bash
-./opentr.sh status
+./opentranscribe.sh status
 ```
 
 **2. Check database logs**:
 ```bash
-./opentr.sh logs postgres
+./opentranscribe.sh logs postgres
 ```
 
 **3. Verify credentials in `.env`**:
@@ -395,11 +275,11 @@ grep POSTGRES_ .env
 
 **4. Test connection**:
 ```bash
-./opentr.sh shell postgres
+./opentranscribe.sh shell postgres
 psql -U postgres -l
 ```
 
-**5. Reset database** (WARNING: deletes all data):
+**5. Reset database** (source checkout only; WARNING: deletes all data):
 ```bash
 ./opentr.sh reset dev
 ```
@@ -419,7 +299,7 @@ to set the database role's password to the value that `.env` holds.
 Connections over the local socket inside the container need no password (the
 `postgres:17.12-alpine` image trusts them by default), so nothing has to be reconfigured first:
 ```bash
-./opentranscribe.sh shell postgres     # development checkout: ./opentr.sh shell postgres
+./opentranscribe.sh shell postgres     # development checkout: ./opentranscribe.sh shell postgres
 psql -U postgres -d postgres           # or your POSTGRES_USER, if you changed it
 ```
 Then, at the `postgres=#` prompt, run:
@@ -443,12 +323,7 @@ Quit psql with `\q` and the container shell with `exit`, then restart and verify
 ./opentranscribe.sh status
 ```
 
-**Only if the local socket asks for a password** (a customised `pg_hba.conf`): in
-`/var/lib/postgresql/data/pg_hba.conf`, change the method of the `local` rule (and, for TCP,
-the final `host all all all scram-sha-256` rule) to `trust`, restart, set the password as
-above, restore the original methods, and restart again. While a rule says `trust`, Postgres accepts
-any password from anyone who can reach it, so keep the port unpublished (the default compose
-file binds it to `127.0.0.1` only) and revert straight away.
+**Only if the local socket asks for a password** (a customised `pg_hba.conf`): temporarily set the `local` rule in `/var/lib/postgresql/data/pg_hba.conf` to `trust`, restart, set the password as above, then restore the original method and restart. While a rule says `trust`, Postgres accepts any password from anyone who can reach it, so revert straight away.
 
 Never paste the password into logs, issues or chat.
 
@@ -459,19 +334,18 @@ Never paste the password into logs, issues or chat.
 - `column does not exist`
 - Migration errors
 
-**Cause**: Database schema is managed exclusively by Alembic migrations (no `init_db.sql`). Migrations run automatically on backend startup, but may fail if the database is in an unexpected state.
+**Cause**: The schema is managed by Alembic migrations only. A production install does not migrate inside the backend (`RUN_MIGRATIONS_ON_STARTUP=false`): a one-shot `migrate` service runs before the backend starts.
 
 **Solution**:
 ```bash
-# For development
-./opentr.sh reset dev
+# Installed deployment: re-run the start, which runs the migrate service
+./opentranscribe.sh start      # or: ./opentranscribe.sh update
 
-# For production (preserves data)
-./opentranscribe.sh shell backend
-alembic upgrade head
+# Source checkout (development): deletes all data
+./opentr.sh reset dev
 ```
 
-**Note**: Since v0.3.3, all database bootstrapping uses Alembic migrations. If upgrading from an older version, the backend startup will auto-detect the schema version and apply pending migrations.
+If the `migrate` service fails, read its output with `./opentranscribe.sh logs migrate` before changing anything.
 
 ## Network/Upload Issues
 
@@ -491,7 +365,7 @@ curl -I https://youtube.com
 
 **2. Update yt-dlp** (auto-updated, but verify):
 ```bash
-./opentr.sh logs celery-worker | grep yt-dlp
+./opentranscribe.sh logs celery-worker | grep yt-dlp
 ```
 
 **3. Check YouTube URL is accessible**:
@@ -517,8 +391,8 @@ ls -lh your-file.mp4
 
 **2. Check MinIO storage**:
 ```bash
-./opentr.sh logs minio
-./opentr.sh shell minio
+./opentranscribe.sh logs minio
+./opentranscribe.sh shell minio
 # then, inside the container: df -h
 ```
 
@@ -554,7 +428,7 @@ curl http://localhost:5174/health
 **1. Reduce resource usage**:
 ```bash
 # Edit .env
-WHISPER_MODEL=medium  # instead of large-v2
+WHISPER_MODEL=medium  # instead of large-v3
 BATCH_SIZE=8  # instead of 16
 COMPUTE_TYPE=int8  # instead of float16
 ```
@@ -606,17 +480,17 @@ sudo sysctl -p
 
 **1. Check worker status**:
 ```bash
-./opentr.sh logs celery-worker
+./opentranscribe.sh logs celery-worker
 ```
 
 **2. Restart worker**:
 ```bash
-./opentr.sh restart-backend
+./opentranscribe.sh restart
 ```
 
 **3. Check Redis connection**:
 ```bash
-./opentr.sh shell redis
+./opentranscribe.sh shell redis
 # then, inside the container: redis-cli -a <REDIS_PASSWORD from .env> ping
 # Should return: PONG
 ```
@@ -632,8 +506,8 @@ sudo sysctl -p
 
 **1. Check frontend container**:
 ```bash
-./opentr.sh status
-./opentr.sh logs frontend
+./opentranscribe.sh status
+./opentranscribe.sh logs frontend
 ```
 
 **2. Verify port**:
@@ -645,7 +519,7 @@ curl http://localhost:5173
 
 **4. Restart frontend**:
 ```bash
-./opentr.sh restart-frontend
+./opentranscribe.sh restart
 ```
 
 ## Diagnostic Commands
@@ -654,21 +528,21 @@ curl http://localhost:5173
 
 ```bash
 # Check all services
-./opentr.sh status
+./opentranscribe.sh status
 
 # Check specific service logs
-./opentr.sh logs [backend|frontend|celery-worker|postgres|redis|minio|opensearch]
+./opentranscribe.sh logs [backend|frontend|celery-worker|postgres|redis|minio|opensearch]
 
 # Test backend API
 curl http://localhost:5174/health
 
 # Test database connection (opens an interactive shell; run the query once inside)
-./opentr.sh shell postgres
+./opentranscribe.sh shell postgres
 # then: psql -U postgres -c "SELECT 1"
 
 # Test GPU
 nvidia-smi
-docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 ```
 
 ### Resource Monitoring
@@ -716,10 +590,10 @@ nvidia-smi
 git log -1 --format="%H %s"     # source checkout
 
 # Container status
-./opentr.sh status
+./opentranscribe.sh status
 
 # Relevant logs (last 100 lines)
-./opentr.sh logs celery-worker | tail -100
+./opentranscribe.sh logs celery-worker | tail -100
 
 # Environment (redact secrets!)
 grep -v -E 'PASSWORD|SECRET|TOKEN|KEY' .env

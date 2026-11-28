@@ -286,12 +286,13 @@ def process_media_url(
                 transcription_options=transcription_options,
             )
 
+        credentials = request_data.media_credentials()
+
         # Extract video info
         video_id, video_title, video_info = _extract_video_info(
             media_service,
             normalized_url,
-            media_username=request_data.media_username,
-            media_password=request_data.media_password,
+            credentials=credentials,
             user_id=current_user.id,
         )
 
@@ -319,8 +320,7 @@ def process_media_url(
             media_file,
             normalized_url,
             current_user.id,
-            media_username=request_data.media_username,
-            media_password=request_data.media_password,
+            credentials=credentials,
             collection_ids=request_data.collection_ids,
             tag_names=request_data.tag_names,
             video_quality=request_data.video_quality,

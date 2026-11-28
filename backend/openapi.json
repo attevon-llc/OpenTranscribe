@@ -920,6 +920,33 @@
         "title": "AuthConfigStatusResponse",
         "type": "object"
       },
+      "AuthField": {
+        "description": "One input of a provider's login form.",
+        "properties": {
+          "label": {
+            "description": "Text shown beside the input",
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "description": "Request field the value is sent in",
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "description": "HTML input type, such as text or password",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "type"
+        ],
+        "title": "AuthField",
+        "type": "object"
+      },
       "AuthMailDesignationResponse": {
         "description": "The designation plus whether it still resolves.\n\n``config_uuid`` alone cannot tell the UI whether auth mail works: the row may\nhave been deleted or disabled after it was designated. ``status`` /\n``resolves`` carry that, and ``env_smtp_configured`` says whether the\nfallback transport exists at all. ``deliverable`` is the one answer the UI\nshould branch on (\"would a password reset be handed to a transport\"); it\nmeans configured, not proven working. ``verification_required`` says whether\nlocal login itself depends on that mail.",
         "properties": {
@@ -15315,6 +15342,48 @@
           }
         },
         "title": "ProjectUpdate",
+        "type": "object"
+      },
+      "ProtectedMediaAuthConfig": {
+        "description": "A provider's login form. It never carries a credential.",
+        "properties": {
+          "auth_type": {
+            "description": "Kind of login the provider expects",
+            "title": "Auth Type",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Inputs to render, in order",
+            "items": {
+              "$ref": "#/components/schemas/AuthField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "hosts": {
+            "description": "Configured hosts the form applies to",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          },
+          "hosts_with_stored_credentials": {
+            "description": "Hosts for which the caller already has a stored login",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts With Stored Credentials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hosts",
+          "hosts_with_stored_credentials",
+          "auth_type",
+          "fields"
+        ],
+        "title": "ProtectedMediaAuthConfig",
         "type": "object"
       },
       "ProviderDefaults": {
@@ -51997,8 +52066,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ProtectedMediaAuthConfig"
                   },
                   "title": "Response Get Protected Media Auth Api System Config Protected Media Auth Get",
                   "type": "array"

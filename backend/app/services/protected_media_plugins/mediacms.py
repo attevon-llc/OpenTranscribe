@@ -29,8 +29,12 @@ import requests
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
+from app.schemas.protected_media import AuthField
+from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.media_source_resolution import MediaSourceResolver
 from app.services.protected_media_protocol import ProtectedMediaProvider
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
 from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
 from app.utils.url_validation import pinned_requests_session
@@ -115,24 +119,29 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         return token, base_url
 
     def _resolve_credentials(
-        self, parsed: ParseResult, username: str | None, password: str | None, user_id: int | None
-    ) -> tuple[str, str]:
-        """Request credentials win over stored ones, field by field."""
-        if not (username and password):
+        self, parsed: ParseResult, supplied: MediaCredentials | None, user_id: int | None
+    ) -> MediaCredentials:
+        """The login to use: request values first, each missing half filled from the stored source.
+
+        Raises:
+            InvalidInputError: If neither the request nor the stored source completes the login.
+        """
+        credentials = supplied or MediaCredentials()
+        if not credentials.complete:
             stored_user, stored_password = self._get_stored_credentials(
                 parsed.netloc, user_id=user_id, scheme=parsed.scheme
             )
-            username = username or stored_user
-            password = password or stored_password
-        if not (username and password):
+            credentials = credentials.completed_from(
+                MediaCredentials.of(stored_user, stored_password)
+            )
+        if not credentials.complete:
             raise InvalidInputError(_NO_CREDENTIALS)
-        return username, password
+        return credentials
 
     def _login_and_get_info(
         self,
         url: str,
-        username: str | None = None,
-        password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
     ) -> tuple[str, str, dict[str, Any], str]:
         """Sign in to the MediaCMS site and read the media record.
@@ -146,7 +155,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             UpstreamServiceError: The site did not answer as expected.
         """
         parsed = urlparse(url)
-        username, password = self._resolve_credentials(parsed, username, password, user_id)
+        site_login = self._resolve_credentials(parsed, credentials, user_id)
         token, base_url = self._get_token_and_base_url(url, user_id=user_id)
         if base_url.startswith("http://"):
             logger.warning(
@@ -166,7 +175,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             with pinned_requests_session(login_target) as session:
                 login = session.post(
                     login_target.url,
-                    data={"username": username, "password": password},
+                    data={"username": site_login.username, "password": site_login.password},
                     headers=dict(login_target.headers),
                     timeout=_REQUEST_TIMEOUT,
                     verify=verify,
@@ -225,13 +234,12 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
     def extract_info(
         self,
         url: str,
-        username: str | None = None,
-        password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
     ) -> dict[str, Any]:
         """Read the media record without downloading the file."""
         token, base_url, info, _auth_token = self._login_and_get_info(
-            url, username=username, password=password, user_id=user_id
+            url, credentials, user_id=user_id
         )
         return self._build_media_info(token, base_url, info, url)
 
@@ -240,20 +248,16 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         url: str,
         output_path: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        username: str | None = None,
-        password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> DownloadedMedia:
         """Download the original media file into ``output_path``.
-
-        Returns:
-            ``{"file_path", "filename", "info"}``.
 
         Raises:
             UpstreamServiceError: The record has no usable download URL or the transfer failed.
         """
         token, base_url, media_info, auth_token = self._login_and_get_info(
-            url, username=username, password=password, user_id=user_id
+            url, credentials, user_id=user_id
         )
         original_media_url = media_info.get("original_media_url")
         if not original_media_url:
@@ -302,11 +306,11 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
                 "Could not download the media file from the configured media source."
             ) from exc
 
-        return {
-            "file_path": file_path,
-            "filename": filename,
-            "info": self._build_media_info(token, base_url, media_info, url),
-        }
+        return DownloadedMedia(
+            file_path=file_path,
+            filename=filename,
+            info=self._build_media_info(token, base_url, media_info, url),
+        )
 
     @staticmethod
     def _write_stream(
@@ -330,20 +334,20 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
                     )
                     progress_callback(percent, "Downloading media...")
 
-    def get_public_auth_config(self, user_id: int | None = None) -> dict[str, Any]:
+    def get_public_auth_config(self, user_id: int | None = None) -> ProtectedMediaAuthConfig | None:
         """Describe the login form for the upload dialog; no credential is ever included."""
         hosts = sorted(self._get_allowed_hosts(user_id))
         if not hosts:
-            return {}
-        return {
-            "hosts": hosts,
-            "hosts_with_stored_credentials": sorted(self._hosts_with_stored_credentials(user_id)),
-            "auth_type": "user_password",
-            "fields": [
-                {"name": "media_username", "label": "Media username", "type": "text"},
-                {"name": "media_password", "label": "Media password", "type": "password"},
+            return None
+        return ProtectedMediaAuthConfig(
+            hosts=hosts,
+            hosts_with_stored_credentials=sorted(self._hosts_with_stored_credentials(user_id)),
+            auth_type="user_password",
+            fields=[
+                AuthField(name="media_username", label="Media username", type="text"),
+                AuthField(name="media_password", label="Media password", type="password"),
             ],
-        }
+        )
 
 
 provider = MediacmsProvider()

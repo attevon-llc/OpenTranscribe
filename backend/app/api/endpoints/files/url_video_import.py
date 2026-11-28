@@ -16,6 +16,7 @@ from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.file_route_queries import find_imported_duplicate
 from app.services.formatting_service import FormattingService
 from app.services.media_download_service import MediaDownloadService
+from app.services.protected_media_types import MediaCredentials
 from app.tasks.youtube_processing import process_youtube_url_task
 from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import media_credentials_context
@@ -27,8 +28,7 @@ logger = logging.getLogger(__name__)
 def _extract_video_info(
     media_service: MediaDownloadService,
     normalized_url: str,
-    media_username: str | None = None,
-    media_password: str | None = None,
+    credentials: MediaCredentials | None = None,
     user_id: int | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
     """Extract video ID and title from a media URL.
@@ -36,6 +36,7 @@ def _extract_video_info(
     Args:
         media_service: MediaDownloadService instance.
         normalized_url: Normalized media URL.
+        credentials: Optional site login supplied with the request.
         user_id: Optional user ID for per-user credential resolution.
 
     Returns:
@@ -46,10 +47,7 @@ def _extract_video_info(
     """
     try:
         video_info = media_service.extract_video_info(
-            normalized_url,
-            media_username=media_username,
-            media_password=media_password,
-            user_id=user_id,
+            normalized_url, credentials=credentials, user_id=user_id
         )
         video_id = video_info.get("id")
         video_title = video_info.get("title", "Media Video")
@@ -214,8 +212,7 @@ def _dispatch_url_video_task(
     media_file: MediaFile,
     normalized_url: str,
     user_id: int,
-    media_username: str | None = None,
-    media_password: str | None = None,
+    credentials: MediaCredentials | None = None,
     collection_ids: list[str] | None = None,
     tag_names: list[str] | None = None,
     video_quality: str | None = None,
@@ -229,8 +226,7 @@ def _dispatch_url_video_task(
         media_file: MediaFile record to process.
         normalized_url: Normalized media URL.
         user_id: User ID.
-        media_username: Optional username for authenticated downloads.
-        media_password: Optional password for authenticated downloads.
+        credentials: Optional site login for authenticated downloads.
         collection_ids: Optional collection UUIDs to assign after processing.
         tag_names: Optional tag names to apply after processing.
         video_quality: Optional video quality override for this download.
@@ -243,7 +239,7 @@ def _dispatch_url_video_task(
     credentials_ref: str | None = None
     try:
         credentials_ref = stash_task_secret(
-            {"media_username": media_username, "media_password": media_password},
+            credentials.to_handoff() if credentials else {},
             context=media_credentials_context(user_id, str(media_file.uuid)),
         )
         task_result = process_youtube_url_task.apply_async(

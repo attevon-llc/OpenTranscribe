@@ -36,6 +36,8 @@ from app.services.media_download_thumbnails import _get_thumbnail_with_fallback
 from app.services.minio_service import upload_file_tuned
 from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.services.protected_media_providers import get_protected_media_providers
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
 from app.utils.url_validation import is_safe_url
 
 logger = logging.getLogger(__name__)
@@ -221,8 +223,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
     def extract_video_info(
         self,
         url: str,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
     ) -> dict[str, Any]:
         """
@@ -233,8 +234,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
 
         Args:
             url: Media URL
-            media_username: Optional site username, used only by a protected-media provider
-            media_password: Optional site password, used only by a protected-media provider
+            credentials: Optional site login, used only by a protected-media provider
             user_id: Optional user ID for per-user credential resolution
 
         Returns:
@@ -246,9 +246,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         # A protected-media provider gets the first say; yt-dlp handles everything else.
         provider = self._get_protected_provider(url, user_id=user_id)
         if provider is not None:
-            return provider.extract_info(
-                url, username=media_username, password=media_password, user_id=user_id
-            )
+            return provider.extract_info(url, credentials=credentials, user_id=user_id)
 
         ydl_opts = {
             **YT_DLP_BASE_OPTS,
@@ -279,13 +277,12 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         url: str,
         output_path: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         video_quality: str = "best",
         audio_only: bool = False,
         audio_quality: str = "best",
         user_id: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> DownloadedMedia:
         """
         Download video from media URL.
 
@@ -296,12 +293,11 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             url: Media URL
             output_path: Directory to save downloaded file
             progress_callback: Optional callback for progress updates
-            media_username: Optional site username, used only by a protected-media provider
-            media_password: Optional site password, used only by a protected-media provider
+            credentials: Optional site login, used only by a protected-media provider
             user_id: Optional user ID for per-user credential resolution
 
         Returns:
-            Dictionary with file path, filename, and video info
+            The downloaded file and the metadata it was resolved from
 
         Raises:
             InvalidInputError: If the URL is refused or the download fails
@@ -328,8 +324,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                 url,
                 output_path,
                 progress_callback=progress_callback,
-                username=media_username,
-                password=media_password,
+                credentials=credentials,
                 user_id=user_id,
             )
 
@@ -450,7 +445,6 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                         "preferredcodec": "m4a",
                     }
                 ]
-                quality_description = "audio only (video exceeds 4-hour limit)"
 
             # Second context: download with refined format selection
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -462,29 +456,11 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             clean_title = re.sub(r"[^\w\-_\.]", "_", title)[:100]
             downloaded_file = _find_downloaded_file(output_path, clean_title, ext)
 
-            # Detect actual file extension and content type
-            from pathlib import Path
-
-            actual_ext = Path(downloaded_file).suffix.lstrip(".")
-            content_type_by_ext = {  # no-dot ext; unknown -> application/<ext>, unlike other tables
-                "mp4": "video/mp4",
-                "webm": "video/webm",
-                "mkv": "video/x-matroska",
-                "m4a": "audio/mp4",
-                "mp3": "audio/mpeg",
-                "ogg": "audio/ogg",
-                "wav": "audio/wav",
-                "flac": "audio/flac",
-            }
-            actual_content_type = content_type_by_ext.get(actual_ext, f"application/{actual_ext}")
-
-            return {
-                "file_path": downloaded_file,
-                "filename": os.path.basename(downloaded_file),
-                "content_type": actual_content_type,
-                "info": info,
-                "quality_description": quality_description,
-            }
+            return DownloadedMedia(
+                file_path=downloaded_file,
+                filename=os.path.basename(downloaded_file),
+                info=info,
+            )
 
         except yt_dlp.DownloadError as e:
             # Same reasoning as extract_video_info above: never echo the raw
@@ -502,8 +478,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         user: User,
         media_file: MediaFile,
         progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         video_quality: str = "best",
         audio_only: bool = False,
         audio_quality: str = "best",
@@ -518,6 +493,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             user: User requesting the processing
             media_file: Pre-created MediaFile to update
             progress_callback: Optional callback for progress updates
+            credentials: Optional site login for a protected-media provider
             benchmark_task_id: Optional application-level task_id minted upstream
                 (e.g., in ``process_youtube_url_task``) so per-stage wall-clock
                 markers join the same ``benchmark:{task_id}`` Redis hash as the
@@ -551,8 +527,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             user_id=resolve_user_id,
             file_id=file_id,
             progress_callback=progress_callback,
-            media_username=media_username,
-            media_password=media_password,
+            credentials=credentials,
             video_quality=video_quality,
             audio_only=audio_only,
             audio_quality=audio_quality,
@@ -600,8 +575,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
         user_id: int | None,
         file_id: int,
         progress_callback: Callable[[int, str], None] | None = None,
-        media_username: str | None = None,
-        media_password: str | None = None,
+        credentials: MediaCredentials | None = None,
         video_quality: str = "best",
         audio_only: bool = False,
         audio_quality: str = "best",
@@ -619,8 +593,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             user_id: Owner id; the storage key is namespaced by it.
             file_id: Internal media file id, used for thumbnail naming.
             progress_callback: Optional ``(percent, message)`` callback.
-            media_username: Optional site credential.
-            media_password: Optional site credential.
+            credentials: Optional site login for a protected-media provider.
             video_quality: yt-dlp video quality selector.
             audio_only: Download audio only.
             audio_quality: yt-dlp audio quality selector.
@@ -641,12 +614,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
 
         # Extract video info first to get video ID
         logger.debug(f"Extracting video information for URL: {url}")
-        video_info = self.extract_video_info(
-            url,
-            media_username=media_username,
-            media_password=media_password,
-            user_id=resolve_user_id,
-        )
+        video_info = self.extract_video_info(url, credentials=credentials, user_id=resolve_user_id)
         video_id = video_info.get("id")
 
         if not video_id:
@@ -667,8 +635,7 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
                     url,
                     temp_dir,
                     progress_callback=progress_callback,
-                    media_username=media_username,
-                    media_password=media_password,
+                    credentials=credentials,
                     video_quality=video_quality,
                     audio_only=audio_only,
                     audio_quality=audio_quality,
@@ -678,8 +645,8 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin):
             if progress_callback:
                 progress_callback(65, "Video downloaded, processing metadata...")
 
-            downloaded_file = download_result["file_path"]
-            original_filename = download_result["filename"]
+            downloaded_file = download_result.file_path
+            original_filename = download_result.filename
             media_info = video_info  # Use the info we already extracted
 
             # Get file stats

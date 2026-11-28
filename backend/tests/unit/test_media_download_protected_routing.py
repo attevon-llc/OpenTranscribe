@@ -23,9 +23,12 @@ from app.services import media_download_service as mds
 from app.services import protected_media_providers
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_protocol import ProtectedMediaProvider
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
 from tests.helpers import stub_public_dns
 
 URL = "https://m.example.com/view?m=vid1"
+_LOGIN = MediaCredentials(username="u", password="p")
 
 
 class _Provider(ProtectedMediaProvider):
@@ -41,29 +44,22 @@ class _Provider(ProtectedMediaProvider):
         self.calls.append(("can_handle", (url,), {"user_id": user_id}))
         return self.claims
 
-    def extract_info(self, url, username=None, password=None, user_id=None):
+    def extract_info(self, url, credentials=None, user_id=None):
         self.calls.append(
-            (
-                "extract_info",
-                (url,),
-                {"username": username, "password": password, "user_id": user_id},
-            )
+            ("extract_info", (url,), {"credentials": credentials, "user_id": user_id})
         )
         if self.error is not None:
             raise self.error
         return self.result
 
-    def download(
-        self, url, output_path, progress_callback=None, username=None, password=None, user_id=None
-    ):
+    def download(self, url, output_path, progress_callback=None, credentials=None, user_id=None):
         self.calls.append(
             (
                 "download",
                 (url, output_path),
                 {
                     "progress_callback": progress_callback,
-                    "username": username,
-                    "password": password,
+                    "credentials": credentials,
                     "user_id": user_id,
                 },
             )
@@ -71,7 +67,7 @@ class _Provider(ProtectedMediaProvider):
         return self.result
 
     def get_public_auth_config(self, user_id=None):
-        return {}
+        return None
 
 
 class _Raising(_Provider):
@@ -139,15 +135,13 @@ def test_extract_video_info_hands_a_claimed_url_to_the_provider(monkeypatch, no_
     provider = _Provider(result={"id": "vid1", "extractor": "mediacms"})
     _registry(monkeypatch, [provider])
 
-    info = MediaDownloadService().extract_video_info(
-        URL, media_username="u", media_password="p", user_id=7
-    )
+    info = MediaDownloadService().extract_video_info(URL, credentials=_LOGIN, user_id=7)
 
     assert info is provider.result
     assert provider.calls[-1] == (
         "extract_info",
         (URL,),
-        {"username": "u", "password": "p", "user_id": 7},
+        {"credentials": _LOGIN, "user_id": 7},
     )
     assert provider.calls[0] == ("can_handle", (URL,), {"user_id": 7})
 
@@ -172,7 +166,7 @@ def test_extract_video_info_does_not_recheck_the_url(monkeypatch, no_ytdlp):
 
 def test_download_video_hands_a_claimed_url_to_the_provider(monkeypatch, no_ytdlp, tmp_path):
     stub_public_dns(monkeypatch)
-    provider = _Provider(result={"file_path": "f", "filename": "f", "info": {}})
+    provider = _Provider(result=DownloadedMedia(file_path="f", filename="f", info={}))
     _registry(monkeypatch, [provider])
 
     def callback(_p, _m):
@@ -182,8 +176,7 @@ def test_download_video_hands_a_claimed_url_to_the_provider(monkeypatch, no_ytdl
         URL,
         str(tmp_path),
         progress_callback=callback,
-        media_username="u",
-        media_password="p",
+        credentials=_LOGIN,
         video_quality="720p",
         audio_only=True,
         audio_quality="128",
@@ -194,7 +187,7 @@ def test_download_video_hands_a_claimed_url_to_the_provider(monkeypatch, no_ytdl
     assert provider.calls[-1] == (
         "download",
         (URL, str(tmp_path)),
-        {"progress_callback": callback, "username": "u", "password": "p", "user_id": 7},
+        {"progress_callback": callback, "credentials": _LOGIN, "user_id": 7},
     )
 
 
@@ -245,23 +238,17 @@ def test_staging_forwards_the_credentials_to_extract_and_download(monkeypatch, t
             user_id=7,
             file_id=11,
             progress_callback=callback,
-            media_username="u",
-            media_password="p",
+            credentials=_LOGIN,
             video_quality="720p",
             audio_only=True,
             audio_quality="128",
         )
 
-    assert calls[0] == (
-        "extract",
-        (URL,),
-        {"media_username": "u", "media_password": "p", "user_id": 7},
-    )
+    assert calls[0] == ("extract", (URL,), {"credentials": _LOGIN, "user_id": 7})
     assert calls[1][0] == "download" and calls[1][1][0] == URL
     assert calls[1][2] == {
         "progress_callback": callback,
-        "media_username": "u",
-        "media_password": "p",
+        "credentials": _LOGIN,
         "video_quality": "720p",
         "audio_only": True,
         "audio_quality": "128",
@@ -305,8 +292,7 @@ def test_process_media_url_sync_forwards_the_credentials_to_staging(monkeypatch)
             user=User(id=7),
             media_file=MediaFile(id=11),
             progress_callback=callback,
-            media_username="u",
-            media_password="p",
+            credentials=_LOGIN,
             video_quality="720p",
             audio_only=True,
             audio_quality="128",
@@ -319,8 +305,7 @@ def test_process_media_url_sync_forwards_the_credentials_to_staging(monkeypatch)
             "user_id": 7,
             "file_id": 11,
             "progress_callback": callback,
-            "media_username": "u",
-            "media_password": "p",
+            "credentials": _LOGIN,
             "video_quality": "720p",
             "audio_only": True,
             "audio_quality": "128",

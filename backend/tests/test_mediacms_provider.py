@@ -14,6 +14,7 @@ import pytest
 
 from app.core.exceptions import DomainError
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import MediaCredentials
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
@@ -441,8 +442,7 @@ class TestLoginAndGetInfo:
         ):
             token, base, info, auth = provider._login_and_get_info(
                 "https://m.example.com/view?m=vid123",
-                username="alice",
-                password="secret",
+                credentials=MediaCredentials(username="alice", password="secret"),
             )
             assert token == "vid123"
             assert base == "https://m.example.com"
@@ -481,7 +481,7 @@ class TestLoginAndGetInfo:
             patch.object(provider, "_get_verify_ssl_for_host", return_value=True),
         ):
             token, _, _, _ = provider._login_and_get_info(
-                page_url, username="alice", password="secret"
+                page_url, credentials=MediaCredentials(username="alice", password="secret")
             )
 
         assert token == "a&b#c/d e"
@@ -545,7 +545,8 @@ class TestLoginAndGetInfo:
         ):
             with pytest.raises(DomainError) as exc:
                 provider._login_and_get_info(
-                    "https://m.example.com/view?m=tok", username="u", password="p"
+                    "https://m.example.com/view?m=tok",
+                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
             assert "auth token" in str(exc.value.detail)
@@ -567,7 +568,8 @@ class TestLoginAndGetInfo:
         ):
             with pytest.raises(DomainError) as exc:
                 provider._login_and_get_info(
-                    "https://m.example.com/view?m=tok", username="u", password="p"
+                    "https://m.example.com/view?m=tok",
+                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
 
@@ -604,8 +606,7 @@ class TestExtractInfo:
         ):
             result = provider.extract_info(
                 "https://m.example.com/view?m=vid1",
-                username="u",
-                password="p",
+                credentials=MediaCredentials(username="u", password="p"),
                 user_id=5,
             )
             assert result["title"] == "Info Video"
@@ -661,12 +662,10 @@ class TestDownload:
             result = provider.download(
                 "https://m.example.com/view?m=vid1",
                 str(tmp_path),
-                username="u",
-                password="p",
+                credentials=MediaCredentials(username="u", password="p"),
             )
-            assert "file_path" in result
-            assert "filename" in result
-            assert result["info"]["title"] == "Download Test"
+            assert result.file_path.endswith(result.filename)
+            assert result.info["title"] == "Download Test"
 
         # The download leg carries the same redirect guard as login/info (SSRF audit) —
         # a 302 here would write the redirected body to a file the user then owns.
@@ -701,8 +700,7 @@ class TestDownload:
                 provider.download(
                     "https://m.example.com/view?m=vid1",
                     str(tmp_path),
-                    username="u",
-                    password="p",
+                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
             assert "original_media_url" in str(exc.value.detail)
@@ -738,8 +736,7 @@ class TestDownload:
                 provider.download(
                     "https://m.example.com/view?m=vid1",
                     str(tmp_path),
-                    username="u",
-                    password="p",
+                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
             assert "invalid media URL" in str(exc.value.detail)
@@ -775,8 +772,7 @@ class TestDownload:
                 provider.download(
                     "https://m.example.com/view?m=vid1",
                     str(tmp_path),
-                    username="u",
-                    password="p",
+                    credentials=MediaCredentials(username="u", password="p"),
                 )
             assert exc.value.status_code == 502
 
@@ -829,8 +825,7 @@ class TestDownload:
         ):
             provider.extract_info(
                 "https://m.example.com/view?m=vid1",
-                username="u",
-                password="p",
+                credentials=MediaCredentials(username="u", password="p"),
             )
 
         info_call = mock_session.get.call_args
@@ -860,9 +855,9 @@ class TestPublicAuthConfig:
             ),
         ):
             config = provider.get_public_auth_config()
-            assert "h.example.com" in config["hosts"]
-            assert config["auth_type"] == "user_password"
-            assert len(config["fields"]) == 2
+            assert "h.example.com" in config.hosts
+            assert config.auth_type == "user_password"
+            assert len(config.fields) == 2
 
     def test_hosts_with_stored_credentials_indicated(self, provider, _clear_mediacms_env):
         """Hosts with pre-configured credentials are listed separately."""
@@ -882,10 +877,10 @@ class TestPublicAuthConfig:
             ),
         ):
             config = provider.get_public_auth_config()
-            assert "withcreds.example.com" in config["hosts_with_stored_credentials"]
-            assert "nocreds.example.com" not in config["hosts_with_stored_credentials"]
+            assert "withcreds.example.com" in config.hosts_with_stored_credentials
+            assert "nocreds.example.com" not in config.hosts_with_stored_credentials
 
     def test_empty_when_no_hosts(self, provider, _clear_mediacms_env):
-        """Returns empty dict when no hosts are configured."""
+        """Returns nothing when no hosts are configured."""
         with patch.object(provider, "_get_allowed_hosts", return_value=set()):
-            assert provider.get_public_auth_config() == {}
+            assert provider.get_public_auth_config() is None

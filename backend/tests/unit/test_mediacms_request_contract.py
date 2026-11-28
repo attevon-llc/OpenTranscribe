@@ -26,6 +26,8 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.services.protected_media_plugins import mediacms
 from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
 from app.utils import media_origin
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
@@ -197,7 +199,9 @@ def test_request_credentials_beat_stored_ones_field_by_field(monkeypatch, given,
     wire.session.post.return_value = _json({"token": "auth-tok"})
     wire.session.get.return_value = _json({})
 
-    provider._login_and_get_info(URL, username=given[0], password=given[1], user_id=9)
+    provider._login_and_get_info(
+        URL, credentials=MediaCredentials(username=given[0], password=given[1]), user_id=9
+    )
 
     _, login_opts = _url_and_options(wire.session.post.call_args)
     assert (login_opts["data"]["username"], login_opts["data"]["password"]) == sent
@@ -217,7 +221,9 @@ def test_complete_request_credentials_skip_the_stored_lookup(monkeypatch):
     wire.session.post.return_value = _json({"token": "auth-tok"})
     wire.session.get.return_value = _json({})
 
-    provider._login_and_get_info(URL, username="u", password="p", user_id=9)
+    provider._login_and_get_info(
+        URL, credentials=MediaCredentials(username="u", password="p"), user_id=9
+    )
 
     _, login_opts = _url_and_options(wire.session.post.call_args)
     assert login_opts["data"] == {"username": "u", "password": "p"}
@@ -231,7 +237,9 @@ def test_missing_credentials_are_refused_before_anything_is_pinned(monkeypatch):
 
     with pytest.raises(InvalidInputError) as exc:
         # The host is not configured either; the credential check comes first.
-        provider._login_and_get_info("https://elsewhere.example.com/view?m=x", username="u")
+        provider._login_and_get_info(
+            "https://elsewhere.example.com/view?m=x", credentials=MediaCredentials(username="u")
+        )
 
     assert (exc.value.status_code, exc.value.detail) == (400, _NO_CREDS)
     assert wire.pins == []
@@ -297,8 +305,8 @@ def _download_provider(monkeypatch, info: dict) -> tuple[MediacmsProvider, list,
     logins: list[tuple] = []
     tls: list[tuple] = []
 
-    def _login(url, username=None, password=None, user_id=None):
-        logins.append((url, username, password, user_id))
+    def _login(url, credentials=None, user_id=None):
+        logins.append((url, credentials, user_id))
         return "vid1", BASE, info, "tok"
 
     def _verify(hostname, user_id=None, scheme=None):
@@ -316,9 +324,11 @@ def test_download_request_shape(monkeypatch, tmp_path):
     resp = _stream([b"abc"], "3")
     wire.session.get.return_value = resp
 
-    result = provider.download(URL, str(tmp_path), username="u", password="p", user_id=5)
+    result = provider.download(
+        URL, str(tmp_path), credentials=MediaCredentials(username="u", password="p"), user_id=5
+    )
 
-    assert logins == [(URL, "u", "p", 5)]
+    assert logins == [(URL, MediaCredentials(username="u", password="p"), 5)]
     assert tls == [("m.example.com:8443", 5, "https")]
     assert wire.pins == [f"{BASE}/media/original/v.mp4"]
     url, options = _url_and_options(wire.session.get.call_args)
@@ -332,11 +342,11 @@ def test_download_request_shape(monkeypatch, tmp_path):
     }
     resp.raise_for_status.assert_called_once_with()
     assert resp.iter_content.call_args.kwargs == {"chunk_size": 1024 * 1024}
-    assert result == {
-        "file_path": str(tmp_path / "Talk.mp4"),
-        "filename": "Talk.mp4",
-        "info": provider._build_media_info("vid1", BASE, _INFO, URL),
-    }
+    assert result == DownloadedMedia(
+        file_path=str(tmp_path / "Talk.mp4"),
+        filename="Talk.mp4",
+        info=provider._build_media_info("vid1", BASE, _INFO, URL),
+    )
     assert (tmp_path / "Talk.mp4").read_bytes() == b"abc"
 
 
@@ -360,10 +370,12 @@ def test_download_filename_rule(monkeypatch, tmp_path, info, filename):
     wire = _wire(monkeypatch)
     wire.session.get.return_value = _stream([b"abc"], None)
 
-    result = provider.download(URL, str(tmp_path), username="u", password="p", user_id=5)
+    result = provider.download(
+        URL, str(tmp_path), credentials=MediaCredentials(username="u", password="p"), user_id=5
+    )
 
-    assert result["filename"] == filename
-    assert Path(result["file_path"]) == tmp_path / filename
+    assert result.filename == filename
+    assert Path(result.file_path) == tmp_path / filename
     assert (tmp_path / filename).read_bytes() == b"abc"
 
 
@@ -396,7 +408,7 @@ def test_download_without_a_progress_callback(monkeypatch, tmp_path):
 
     result = provider.download(URL, str(tmp_path), user_id=5)
 
-    assert Path(result["file_path"]).read_bytes() == b"ab"
+    assert Path(result.file_path).read_bytes() == b"ab"
 
 
 def test_download_with_no_media_url_is_refused_before_any_pin(monkeypatch, tmp_path):
@@ -517,7 +529,11 @@ def test_credentials_never_reach_the_logs(monkeypatch, tmp_path, caplog):
     ]
 
     with caplog.at_level(logging.DEBUG), pytest.raises(UpstreamServiceError):
-        provider.download(URL, str(tmp_path), username="alice-login", password="pw-s3cret")
+        provider.download(
+            URL,
+            str(tmp_path),
+            credentials=MediaCredentials(username="alice-login", password="pw-s3cret"),
+        )
 
     assert any(r.levelno >= logging.ERROR for r in caplog.records), "the failure was logged"
     assert "alice-login" not in caplog.text

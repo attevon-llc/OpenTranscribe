@@ -74,7 +74,8 @@ def test_public_auth_config_flags_the_viewers_own_source():
         patch.object(provider, "_get_db_sources", return_value=[]),
     ):
         config = provider.get_public_auth_config(user_id=1)
-    assert config["hosts_with_stored_credentials"] == ["own.example.com"]
+    assert config is not None
+    assert config.hosts_with_stored_credentials == ["own.example.com"]
 
 
 def test_public_auth_config_does_not_flag_another_users_unshared_source():
@@ -90,5 +91,6 @@ def test_public_auth_config_does_not_flag_another_users_unshared_source():
     ):
         mine = provider.get_public_auth_config(user_id=1)
         theirs = provider.get_public_auth_config(user_id=2)
-    assert mine == {}, "user 1 sees neither the host nor a flag for user 2's source"
-    assert theirs["hosts_with_stored_credentials"] == ["theirs.example.com"]
+    assert mine is None, "user 1 sees neither the host nor a flag for user 2's source"
+    assert theirs is not None
+    assert theirs.hosts_with_stored_credentials == ["theirs.example.com"]

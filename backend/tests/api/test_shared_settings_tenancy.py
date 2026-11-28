@@ -263,15 +263,19 @@ def test_mediacms_without_user_exposes_no_per_user_sources(world):
 
 def test_protected_media_auth_config_is_resolved_for_the_caller(monkeypatch):
     """The config endpoint's aggregator hands the caller to providers that accept one."""
+    from app.schemas.protected_media import ProtectedMediaAuthConfig
     from app.services import protected_media_providers as pmp
 
     seen: list[int | None] = []
+    form = ProtectedMediaAuthConfig(
+        hosts=["h.example.com"], hosts_with_stored_credentials=[], auth_type="x", fields=[]
+    )
 
     class _Provider:
-        def get_public_auth_config(self, user_id: int | None = None) -> dict:
+        def get_public_auth_config(self, user_id: int | None = None):
             seen.append(user_id)
-            return {"hosts": ["h.example.com"]}
+            return form
 
     monkeypatch.setattr(pmp, "get_protected_media_providers", lambda: [_Provider()])
-    assert pmp.get_protected_media_auth_config(user_id=42) == [{"hosts": ["h.example.com"]}]
+    assert pmp.get_protected_media_auth_config(user_id=42) == [form]
     assert seen == [42]

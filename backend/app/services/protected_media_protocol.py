@@ -10,6 +10,10 @@ from collections.abc import Callable
 from typing import Any
 from typing import Protocol
 
+from app.schemas.protected_media import ProtectedMediaAuthConfig
+from app.services.protected_media_types import DownloadedMedia
+from app.services.protected_media_types import MediaCredentials
+
 
 class ProtectedMediaProvider(Protocol):
     """A media site that requires authentication to read or download."""
@@ -21,11 +25,16 @@ class ProtectedMediaProvider(Protocol):
     def extract_info(
         self,
         url: str,
-        username: str | None = None,
-        password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
     ) -> dict[str, Any]:
         """Look up metadata without downloading.
+
+        Args:
+            url: The media URL.
+            credentials: A login supplied with the request; a missing half falls back to the
+                stored source configuration.
+            user_id: The requesting user, for per-user sources.
 
         Returns:
             A yt-dlp-like dictionary that always has ``id``, ``title`` and ``extractor``.
@@ -37,22 +46,16 @@ class ProtectedMediaProvider(Protocol):
         url: str,
         output_path: str,
         progress_callback: Callable[[int, str], None] | None = None,
-        username: str | None = None,
-        password: str | None = None,
+        credentials: MediaCredentials | None = None,
         user_id: int | None = None,
-    ) -> dict[str, Any]:
-        """Download the media into the ``output_path`` directory.
-
-        Returns:
-            ``{"file_path", "filename", "info"}``.
-        """
+    ) -> DownloadedMedia:
+        """Download the media into the ``output_path`` directory."""
         ...
 
-    def get_public_auth_config(self, user_id: int | None = None) -> dict[str, Any]:
+    def get_public_auth_config(self, user_id: int | None = None) -> ProtectedMediaAuthConfig | None:
         """Describe the login form for this provider without exposing any secret.
 
         Returns:
-            ``{"hosts": [...], "auth_type": str, "fields": [{"name", "label", "type"}, ...]}``,
-            or an empty dictionary when the provider has nothing to offer the user.
+            The form, or None when the provider has nothing to offer the user.
         """
         ...

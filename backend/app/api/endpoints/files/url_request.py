@@ -17,6 +17,7 @@ from app.core.constants import VALID_AUDIO_QUALITIES
 from app.core.constants import VALID_VIDEO_QUALITIES
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.services.media_download_service import MediaDownloadService
+from app.services.protected_media_types import MediaCredentials
 
 
 # Request model for URL processing
@@ -96,6 +97,10 @@ class URLProcessingRequest(BaseModel):
             "model or a lightweight CPU model (tiny, base); anything else is rejected with 422."
         ),
     )
+
+    def media_credentials(self) -> MediaCredentials | None:
+        """The site login sent with this request, or None when it carries none."""
+        return MediaCredentials.of(self.media_username, self.media_password)
 
     @model_validator(mode="after")
     def validate_min_max_speakers(self) -> "URLProcessingRequest":

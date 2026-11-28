@@ -38,6 +38,7 @@ from app.services.formatting_service import FormattingService
 from app.services.media_download_playlist import DOWNLOAD_STARTED_KEY
 from app.services.media_download_playlist import DOWNLOAD_TASK_ID_KEY
 from app.services.media_download_service import MediaDownloadService
+from app.services.protected_media_types import MediaCredentials
 from app.tasks.transcription import dispatch_transcription_pipeline
 from app.utils import benchmark_timing
 from app.utils.error_classification import RETRIABLE_CATEGORIES
@@ -305,8 +306,7 @@ def process_youtube_url_task(
     from app.services.uuid_helpers import get_file_by_uuid
 
     file_id = None  # Initialize to handle exceptions before file_id is assigned
-    media_username: str | None = None
-    media_password: str | None = None
+    credentials: MediaCredentials | None = None
     keep_credentials = False  # True only while a retry still needs the stored credentials
 
     # Mint the application task_id at task ingress so every subsequent stage
@@ -345,8 +345,7 @@ def process_youtube_url_task(
             )
             if failure is not None:
                 return failure
-            media_username = stored.get("media_username")
-            media_password = stored.get("media_password")
+            credentials = MediaCredentials.from_handoff(stored)
 
         # Send initial processing notification (needs file_id from above)
         send_youtube_notification_via_redis(
@@ -417,8 +416,7 @@ def process_youtube_url_task(
                     user=user,
                     media_file=media_file,
                     progress_callback=progress_callback,
-                    media_username=media_username,
-                    media_password=media_password,
+                    credentials=credentials,
                     video_quality=video_quality,
                     audio_only=audio_only,
                     audio_quality=audio_quality,

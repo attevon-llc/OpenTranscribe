@@ -130,7 +130,7 @@
   }
 
   function confirmMerge() {
-    if (submittedName !== null && !renaming) onconfirmrenamemerge?.(submittedName);
+    if (submittedName !== null) onconfirmrenamemerge?.(submittedName);
   }
 </script>
 

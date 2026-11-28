@@ -331,16 +331,7 @@ codes.
 
 | Setting | Default | Bounds |
 |---|---|---|
-| `password_policy_enabled` | `true` | |
-| `password_policy_profile` | `hardened` in code (a fresh install's `.env.example` sets `standard`) | `basic` \| `standard` \| `hardened` \| `custom` |
-| `password_max_length` | 0 (level default) | 0–1024 |
-| `password_min_length` | 12 | 8–128 |
-| `password_require_uppercase` / `_lowercase` / `_digit` / `_special` | `true` | |
-| `password_history_count` | 24 | 0–100 (0 disables) |
-| `password_max_age_days` | 60 | 0–3650 (0 = never expires) |
-| `password_min_age_hours` | 24 | 0–8760 (0 disables) |
-| `password_blocklist_enabled` | level default | `""` \| `true` \| `false` |
-| `password_hibp_enabled` | `false` | |
+| `password_policy_enabled`, `password_policy_profile`, `password_*` | level defaults | See [Password policy levels](../configuration/password-policy.md); `hardened` is the code default, a fresh install's `.env.example` sets `standard` |
 | `account_lockout_enabled` | `true` | |
 | `account_lockout_threshold` | 5 | 1–1000 |
 | `account_lockout_duration_minutes` | 15 | 1–10080 |
@@ -349,10 +340,6 @@ codes.
 | `rate_limit_enabled` | `true` | |
 | `rate_limit_auth_per_minute` | 10 | 1–10000 |
 
-- **The level decides which password values apply.** Under `basic` and `standard` the
-  composition, expiry, history and minimum-age values above are ignored (`standard` is NIST
-  SP 800-63B-4: 15 characters, or 8 with MFA, no composition or forced rotation); they apply
-  under `hardened` and `custom`. See [Password policy levels](../configuration/password-policy.md).
 - Lockout is keyed on a **canonical identifier per account**, so an account reachable by both
   an email address and an LDAP uid gets one budget, not two.
 - Rate limiting is per-IP, resolved through the trusted-proxy chain.
@@ -366,18 +353,8 @@ codes.
 
 ## Transactional auth email
 
-Password resets, invitations and verification links need a working mail transport. Which one is
-an explicit choice: **Settings → Watch Sources → Email configurations** holds the provider rows,
-and one of them is *designated* to carry authentication mail at **Settings → Authentication →
-Auth Email** (`PUT /api/admin/auth-config/email/designation`, super_admin). Without a designation
-or `SMTP_*` settings these messages are not sent, and the admin UI says so; see
-[Email delivery](./email-delivery.md) for why a relay or your own mail provider is needed and how
-to set one up.
-
-- Clearing the designation falls back to the `SMTP_*` environment transport.
-- A designation naming a row that does not exist, or a disabled row, is **rejected at write
-  time** rather than failing silently later.
-- Deleting or disabling the designated row is refused while it holds the designation.
+Password resets, invitations and verification links need a designated mail provider or `SMTP_*`
+settings; without one they are not sent. See [Email delivery](./email-delivery.md).
 
 ## Audit
 
@@ -400,20 +377,13 @@ tagged `source='scim'`, which is shielded from directory-sync reconciliation and
 
 ### Filter support
 
-Exactly one filter shape is implemented: `<attribute> eq "<value>"`, on `userName` or
-`externalId` for `/Users`, and on `displayName` for `/Groups`. Anything else — `co`, `sw`,
-boolean `and`/`or`, or a filter on any other attribute — is refused with `400 invalidFilter`
-rather than silently ignored or partially applied. A partial filter implementation would return
-a result set a connector then acts on as though it were complete, which is worse than refusing
-outright.
+Only `<attribute> eq "<value>"` is implemented (`userName` or `externalId` for `/Users`,
+`displayName` for `/Groups`); any other filter is refused with `400 invalidFilter`.
 
-### Not rate-limited, deliberately
+### Rate limiting
 
-Every other authenticated surface in OpenTranscribe carries a per-IP rate limit. `/scim/v2` does
-not: the credential is 256 random bits rather than a guessable password, an IdP synchronizes an
-entire directory from a small pool of egress IPs and can legitimately burst hundreds of requests
-in a short window, and a per-IP limit would throttle the tenant's own directory sync rather than
-an attacker. No SCIM handler carries the rate-limiter decorator.
+`/scim/v2` carries no per-IP rate limit: the bearer token is 256 random bits and a directory sync
+legitimately bursts from a few egress IPs.
 
 ### Soft-disable semantics
 

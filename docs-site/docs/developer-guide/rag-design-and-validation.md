@@ -18,31 +18,12 @@ This one is a narrative. It is the page to read before proposing a change to ret
 most of the obvious changes have already been tried, measured, or explicitly ruled out — and
 because several of the numbers that would have justified them turned out to be artefacts.
 
-:::info[Status — Stages 0-5 are shipped; 6-8 are not]
-Corpus-scale RAG ([issue&nbsp;#403](https://github.com/attevon-llc/OpenTranscribe/issues/403)) is
-an eight-stage programme. **Live in the product today**: the hybrid retrieval and chat pipeline
-described in [RAG Chat](./rag-chat.md), plus Stages 1-5 below (evaluation harness, the digest
-tier, the v6 index, the query router/map-reduce/aggregation plane, and retrieval tuning). Stages
-6-8 (documents, opt-in enrichment, the whitepaper) are not.
-
-| Stage | What it adds | Status |
-|---|---|---|
-| 0 | Prerequisite fixes (bench container names, delete-before-reindex, ingest field map, speaker/title rename propagation) | Merged |
-| 1 | Evaluation harness + committed baseline | **Built** — `./opentr.sh bench rag` |
-| 2 | Deterministic ingest artifacts: per-file facts, extractive digests, keyphrases | **Built** — `services/ingest_artifacts/` |
-| 3 | Index v6 — one reindex, digests in the index | **Built** — `TARGET_INDEX_VERSION = 6` (`ingest_artifacts/index_mapping.py`) |
-| 4 | Query router, map-reduce, aggregation | **Built** — `chat/router.py`, `chat/mapreduce/`, `chat/aggregation_service.py` |
-| 5 | Retrieval tuning bake-off (fusion, reranker, synonyms) | **Built** — cross-encoder reranker live (`chat/reranker.py`); bake-off defaults pinned to the shipped `chat.rag.*` constants (`test_eval_fusion_arm.py`) |
-| 6 | Documents | Deferred past v0.5.0 — the document-ingestion lane lives on the `feat/doc-ingestion` branch and targets v0.6.0 (#362) |
-| 7 | Opt-in enrichment | Not started |
-| 8 | Whitepaper | Not started |
-
-These counts rot — re-derive them rather than trusting this page. The index version is
-`TARGET_INDEX_VERSION` in `app/services/ingest_artifacts/index_mapping.py` (currently 6); the
-base prompt's rule count is the number of `_RULE_*` constants in
-`app/services/chat/prompting.py` (`grep -c '^_RULE_[0-9]' app/services/chat/prompting.py`,
-currently 15 — covering the `<counted>`, `<overview>`, `<recurrence>` and `<synthesis>` context
-blocks described below).
+:::info[What is live]
+Hybrid retrieval (BM25 plus kNN, fused with Reciprocal Rank Fusion), the per-file digest tier, the
+v6 index, the query router with map-reduce and aggregation, and a cross-encoder reranker are all
+shipped. The index version is `TARGET_INDEX_VERSION` in
+`app/services/ingest_artifacts/index_mapping.py`; the base prompt's rules are the `_RULE_*`
+constants in `app/services/chat/prompting.py`. Read those rather than trusting a count on this page.
 :::
 
 ## The architecture, in plain language
@@ -112,7 +93,7 @@ match a file as a whole before competing at the passage level.
 Design constraints that fell out of it:
 
 - **Extractive, never generative.** TextRank over a tf-idf sentence-similarity matrix. No LLM, no
-  model load — because of D6, the rule that an `LLM_PROVIDER`-empty deployment stays first-class
+  model load — because a deployment with no `LLM_PROVIDER` set stays first-class
   (see [Working Without an AI Model](../user-guide/without-an-ai-model.md)). A digest tier that
   needed a model would make the whole no-LLM deployment unmeasurable as well as unfeatured.
 - **Every digest sentence is verbatim and carries provenance** — segment ids and real timestamps —
@@ -178,7 +159,7 @@ re-discovering the reasons in this document from scratch.
 |---|---|---|
 | Topic-granularity second chunk plane | A third `doc_type` between `chunk` and `digest`, segmented by topic rather than speaker turn | A measured nDCG/recall win over the existing two-plane structure on a query class that specifically needs topic-level retrieval, large enough to justify a third additive-mapping plane, its own reindex cost, and a third predicate to get wrong (see the three-predicate trap in `services/search/CLAUDE.md`'s "Index v6" section) |
 | Neural sparse third leg | OpenSearch neural sparse search fused alongside the existing BM25 + dense legs | A measured win over the current two-leg RRF fusion on **both** standard corpora (QMSum and synthetic) — the bar the ten already-measured fusion arms failed to clear (see "MEASURED: RRF stays" above); a third leg needs to beat that bar, not merely add a plausible-sounding signal |
-| Action-item embeddings | Embedding `action_items`/`key_decisions` as their own retrievable unit, rather than reading them from `summary_data`/`file_facts.keyphrases` the way `chat/recurrence.py` does today | A measured recall improvement for action-item-specific queries against the current digest/recurrence read path, weighed against the write amplification of a fourth document kind and the loss of the no-LLM degraded mode recurrence detection has today (#403 D6) |
+| Action-item embeddings | Embedding `action_items`/`key_decisions` as their own retrievable unit, rather than reading them from `summary_data`/`file_facts.keyphrases` the way `chat/recurrence.py` does today | A measured recall improvement for action-item-specific queries against the current digest/recurrence read path, weighed against the write amplification of a fourth document kind and the loss of the no-LLM degraded mode recurrence detection has today  |
 | GraphRAG | A knowledge graph over entities/relations | **Standing NO, already measured** — not merely deferred. See "What we rejected, and why" above: 32.96 (structured metadata) vs 20.61 (plain hybrid) vs 10.31 (GraphRAG) on a 39,190-artifact benchmark, at 100–2000× the indexing cost. Reopening this needs a fundamentally different graph-construction method **and** a corpus where the dominant query type is genuinely relational, not topical — not a re-run of the same measurement |
 | Boost vs. second leg for speaker mentions | Folding a resolved speaker mention into the main query as a score boost or hard filter, instead of `chat/speaker_resolver.py`'s current design — a resolved mention feeds a **parallel** second retrieval leg (`speaker_focus_names`), unioned with the main leg's results, never narrowing it | A measured precision/recall comparison against the current second-leg design on speaker-attributed queries, showing a boost/filter approach recovers recall the second leg misses without the false-positive risk a hard filter adds when resolution is ambiguous (the resolver already declines to guess — `ChatWarningCode.AMBIGUOUS_SPEAKER` — rather than mis-resolving) |
 | The `speaker_id` filter flip | Filtering chat's speaker axis by the numeric `speaker_id`/`profile_id` fields instead of an exact `terms` match on the `speaker` display name, closing the #405 rename-fragility (a chunk not yet rewritten after a rename is unreachable under the new name) | `survey_speaker_id_coverage()` (`services/search/index_admin.py`) shows coverage near 100% on a real deployment's corpus. The fields are lazy-backfilled — coverage starts near 0% on any existing deployment — so flipping the filter before coverage is high would silently drop under-covered chunks from every speaker-filtered query, the opposite of the fix's purpose |
@@ -408,6 +389,38 @@ nobody re-implements a solved problem and everyone can tell which parts are deli
 | local LLM serving | **vLLM**, OpenAI-compatible (Gemma 4 E4B AWQ 4-bit in testing) |
 | LLM-free testing | `scripts/mock-llm-server.py` — real OpenAI-compatible server, canned tokens only |
 
+
+### Packages: how we choose, and what we rejected
+
+The standing rule is **do not hand-roll what a package already does well**, qualified by **do not
+import a framework to obtain a control-flow pattern**. The test we apply, in order:
+
+1. **Does the package do genuinely hard work?** Format parsing, tokenization, ranking metrics,
+   embeddings, OCR — yes. Fan out N calls and combine the results — no.
+2. **Does it duplicate a layer we already run?** Our embeddings execute *inside OpenSearch* via ML
+   Commons, and fusion is OpenSearch-native. A framework that brings its own vector store and
+   retriever adds a second implementation of a layer we already have.
+3. **What does it cost the published image?** We publish containers. Dependency weight and
+   licence are release concerns, not preferences.
+4. **Is the licence compatible with publishing?** Not just with using. See `trec_eval` below.
+
+:::warning[trec_eval is an eval-only dependency for a licence reason, not a size one]
+Its C sources carry a "research, non-commercial purposes" header, and **we publish images**. It
+lives in `backend/requirements-eval.txt`; every module that uses it imports lazily and every test
+`importorskip`s it with that reason recorded. Never move it into `requirements.txt`.
+:::
+
+#### Rejected packages, and the specific reason
+
+These are recorded so they can be overruled with evidence rather than re-argued.
+
+| Package | Rejected because |
+|---|---|
+| **LangChain** summarization chains | Three reasons, in increasing order of how much they cost us. (a) It brings a framework to obtain a control-flow pattern — fan out N calls, combine the results — which is test 1. (b) The classic chains (`load_summarize_chain` with `stuff` / `map_reduce` / `refine`) are **deprecated in favour of LangGraph**, so adopting them means adopting a migration we did not need. (c) The decisive one: **every chain assumes the map step is an LLM call.** Ours is not — the per-file map output is the extractive digest, computed deterministically at ingest, which is exactly what makes a summary over 1,000 recordings cost zero map-time work. A chain cannot express "the map already happened", so adopting one would have meant paying for the thing the design exists to avoid. We reuse the *shape* (bounded thread pool, pre-filled error slots, index-keyed results) and none of the code. |
+| **LlamaIndex** response synthesizers | Duplicates a layer we already run (test 2): its value is ingestion, vector stores, and retrievers, and ours live in OpenSearch. We adopt its **vocabulary** — `tree_summarize`, `DocumentSummaryIndex` — and name our components accordingly. |
+| **`semantic-router`** | Routes by embedding similarity, i.e. a client-side encoder call per turn **on the critical path**; and its base dependencies pull `litellm` + `openai` + `aiohttp` + `tiktoken`. Our routing requirement is explicitly rules-first with zero LLM calls before retrieval on turn 1. |
+| **RAPTOR** (for now) | Genuinely additive and not rejected on principle — see below. Deferred until it can be measured against a Stage 4 baseline that does not yet exist. |
+
 ### What we wrote ourselves, and why
 
 Three things have no off-the-shelf equivalent that respects **speaker boundaries**, which is the
@@ -433,5 +446,5 @@ assumed settled.
 - [RAG Evaluation Methodology](./rag-evaluation.md) — corpora, metric definitions, and how to
   reproduce every number here
 - [RAG Chat (Internals)](./rag-chat.md) — the pipeline as it exists today
-- [Working Without an AI Model](../user-guide/without-an-ai-model.md) — the D6 deployment these
+- [Working Without an AI Model](../user-guide/without-an-ai-model.md) — the no-LLM deployment these
   decisions protect

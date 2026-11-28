@@ -40,9 +40,7 @@ The **only** environment variables are the physical mount paths (`WATCH_HOST_PAT
   `watch.max_imports_per_scan`, `watch.fs_events_enabled`, `watch.fs_events_mode`,
   `watch.fs_events_poll_seconds`. `watch.max_imports_per_scan` is a
   **per-scan cap, not a concurrency limit** — imports run serially inline, so raising it
-  lengthens a single scan rather than parallelizing it. (Renamed from
-  `watch.max_concurrent_imports`, which promised parallelism the code never implemented; the
-  old key is still read as a fallback so existing deployments keep their configured value.)
+  lengthens a single scan rather than parallelizing it.
 
 This means an operator reconfigures everything from the admin UI; changes apply on the next
 scan with no redeploy.
@@ -250,9 +248,9 @@ refuse.
 ### The email-link tiers are asymmetric on purpose
 
 Creating and editing an `EmailNotificationConfig` is **super_admin** — it holds mailbox
-credentials. Linking an existing config to a source is **owner-level**. That asymmetry made the
-per-source panel unbuildable until v0.6.0: an owner could `POST /{uuid}/emails` but
-`GET /email-configs` is super_admin, so there was no way to discover what to link.
+credentials. Linking an existing config to a source is **owner-level**. An owner can
+`POST /{uuid}/emails`, but `GET /email-configs` is super_admin, so owners have no way to discover
+what to link from that listing.
 
 `GET /{uuid}/emails/available` closes it, source-scoped rather than as a second listing under
 `/email-configs` — that prefix is in `SUPER_ADMIN_PREFIXES`, and a non-super_admin route beneath

@@ -12,7 +12,7 @@ This directory contains core database configuration, session management, and the
 db/
 ├── base.py           # Engine, SessionLocal, Base, get_db(), build_libpq_options()
 ├── migrations.py     # Startup Alembic runner + schema version detection
-├── schema_detect/    # Detection ladder: per-era probes + arms, newest first
+├── schema_detect/    # Detection ladder: catalog interface, per-era probes + arms, newest first
 ├── session_utils.py  # session_scope(), get_refreshed_object()
 ├── CLAUDE.md         # Agent/contributor rules (schema-change checklist, gotchas)
 └── README.md         # This documentation

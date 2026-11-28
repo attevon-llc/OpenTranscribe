@@ -26,21 +26,13 @@ Neural search uses machine learning embeddings to understand the semantic meanin
 OpenTranscribe combines BM25 full-text search with neural search using Reciprocal Rank Fusion (RRF). This gives you the speed of keyword search plus the intelligence of semantic search.
 :::
 
-### Why Hybrid Search Beats Either Approach Alone
-
-Keyword search (BM25) excels at exact matches -- names, dates, technical terms -- but fails when users phrase queries differently from the transcript. Neural search catches synonyms and paraphrases but can return false positives for conceptually adjacent but irrelevant content. The hybrid approach ensures both signals contribute:
-
-- A document ranked #1 in keyword search and #5 in semantic search scores higher than one ranked #3 in both, because RRF rewards strong signal in either dimension.
-- Documents appearing in both result lists get a natural boost, surfacing the most confidently relevant matches.
-- Semantic-only results face additional filtering: those in the lowest 20% of the semantic score range are suppressed (`SEARCH_SEMANTIC_SUPPRESS_RATIO`), and remaining results must exceed a minimum score threshold (`SEARCH_HYBRID_MIN_SCORE`). This prevents low-confidence semantic matches from diluting precise keyword results.
-
-In practice, hybrid search eliminates the "I know it's in there but I can't find it" problem common with keyword-only search on conversational transcripts, where speakers rarely use the exact terms a user would search for.
+Semantic-only results are filtered: those in the lowest 20% of the semantic score range are suppressed (`SEARCH_SEMANTIC_SUPPRESS_RATIO`) and the rest must exceed a minimum score (`SEARCH_HYBRID_MIN_SCORE`), so low-confidence semantic matches do not dilute precise keyword results.
 
 ## Prerequisites
 
 Before enabling neural search, ensure:
 
-- **OpenSearch 3.4.0+** - Required for ML Commons plugin
+- **OpenSearch with the ML Commons plugin.** The stack ships OpenSearch 3.10.1, which includes it.
 - **ML Commons Plugin Enabled** - For model management and embeddings
 - **Sufficient OpenSearch heap** -- the embedding model runs on CPU inside the OpenSearch
   JVM and never touches the GPU, so the cost is heap, not VRAM. 1 GB runs the default
@@ -56,7 +48,7 @@ Models are downloaded automatically on first use. Ensure your OpenSearch contain
 
 OpenTranscribe offers seven embedding models, every one of them verified to register,
 deploy, and return its declared dimension from a real prediction against
-`opensearch:3.4.0`. Only models OpenSearch itself provides can be listed here -- a name
+OpenSearch 3.4.0 or later (the stack ships 3.10.1). Only models OpenSearch itself provides can be listed here -- a name
 that merely exists on Hugging Face fails registration at every version.
 
 | Model | Tier | Dim | Languages |
@@ -78,16 +70,7 @@ Moving between models of the *same* dimension is a re-embed. Changing dimension
 switching between them is the cheap and reversible path.
 :::
 
-### Model Selection Rationale
-
-The default `all-MiniLM-L6-v2` was chosen for several specific reasons:
-
-- **Latency**: At 2-5ms per embedding, it adds negligible overhead to the indexing pipeline and keeps search response times under 50ms even on large indexes. The 768-dim models (mpnet, distilroberta) take 3-4x longer per embedding.
-- **Memory**: At 80MB and 384 dimensions, the HNSW vector index stays small. A 10,000-transcript deployment with ~50,000 chunks uses ~73MB of vector index memory with 384-dim vs ~147MB with 768-dim.
-- **Transcript search characteristics**: Meeting transcripts are conversational English with limited vocabulary diversity. The accuracy gap between MiniLM-L6 and larger models is smaller on this domain than on academic benchmarks, because the semantic space is narrower.
-- **Multilingual alternative**: For non-English deployments, `paraphrase-multilingual-MiniLM-L12-v2` provides 50+ language coverage at the same 384-dim footprint (420MB model, same embedding speed tier).
-
-Changing models requires a full reindex of all transcripts, as the vector dimensions and semantic space differ between models.
+Changing models requires a full reindex of all transcripts, because the vector dimensions and semantic space differ between models. The default, `all-MiniLM-L6-v2`, is the smallest and fastest; choose a multilingual model such as `paraphrase-multilingual-MiniLM-L12-v2` (50+ languages, same 384 dimensions) for non-English deployments.
 
 ## Configuration Steps
 
@@ -95,7 +78,7 @@ Changing models requires a full reindex of all transcripts, as the vector dimens
 
 1. Sign in as an administrator
 2. Open **Settings**, then **Data & Storage**, then the **Search & Indexing** tab
-3. The page shows **Index Health**, the active **Embedding Model**, and the re-index controls
+3. The page shows the index **Health** chip, the active **Embedding Model**, and the re-index controls
 
 ### Step 2: Neural search is on by default
 
@@ -239,64 +222,26 @@ Model selection is an administrator feature (Settings, Data & Storage, Search & 
 
 :::note[Several organizations]
 Everything that rebuilds, repairs or reconfigures the search index for the whole deployment acts
-on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, **Repair
-Indices**, switching the embedding model, and registering, deploying or undeploying a neural
+on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, index repair, switching the embedding model, and registering, deploying or undeploying a neural
 model. On a deployment that hosts several organizations these need a super admin; any other
 administrator receives a 403 and nothing runs. A single-tenant deployment lets every
 administrator run them. Viewing status, index health and the model list is unchanged.
 :::
 
-## Backend & Infrastructure
+## How it works
 
-### Architecture
-
-**Neural Search Pipeline:**
-
-```
-Upload Transcript
-    ↓
-Store in MinIO
-    ↓
-Index in OpenSearch (BM25 full-text)
-    ↓
-Embedding Generation (ML Commons)
-    ↓
-Store Vector Index (HNSW)
-    ↓
-Ready for Hybrid Search
-```
-
-**Key Components:**
-- **ML Commons**: OpenSearch plugin for model management -- registers, deploys, and serves embedding models server-side so the backend sends raw text and receives vectors without loading models itself
-- **ONNX Runtime**: Fast inference engine for embeddings
-- **HNSW**: Hierarchical Navigable Small World graph for approximate nearest neighbor search
-- **RRF**: Reciprocal Rank Fusion for result merging
-
-#### HNSW Vector Indexing
-
-The vector index uses HNSW (Hierarchical Navigable Small World) with these parameters:
-
-| Parameter | Value | Purpose |
-|-----------|-------|---------|
-| `ef_construction` | 256 | Build-time quality (higher = more accurate index, slower build) |
-| `m` | 16 | Number of bi-directional links per node (higher = better recall, more memory) |
-| Similarity | Cosine | Distance metric for comparing embeddings |
-
-These settings prioritize search recall over index build speed, which is appropriate because transcripts are indexed once (during post-processing) but searched many times. The index is also sorted by `file_uuid` + `chunk_index` to optimize the collapse-by-file grouping used in search results.
-
-#### Server-Side Embeddings via ML Commons
-
-OpenTranscribe generates embeddings server-side within OpenSearch rather than in the backend application. Documents are sent as raw text through an OpenSearch ingest pipeline that automatically calls the deployed ML model to generate vector embeddings during indexing. This eliminates network round-trips for embedding generation, ensures consistency (one model version across all indexed documents), and keeps the embedding model out of the backend's memory footprint.
-
-### API Endpoints
-
-The search administration endpoints live under `/api/search` (`GET /models/neural`, `POST /models/neural/{name}/register`, `POST /models/neural/{name}/deploy`, `PUT /models/neural/active`, `GET /models/neural/status`, `POST /reindex`, `POST /reindex/stop`, `GET /reindex/status`, `GET /index-health`, `POST /repair-indices`, `GET /degraded-embeddings`, `POST /reembed-degraded`). The search itself is `GET /api/search` with `search_mode=hybrid|keyword`. Interactive documentation is at `/api/docs` where `ENABLE_API_DOCS` allows it.
+OpenSearch's ML Commons plugin registers, deploys and serves the embedding model server-side. The
+backend sends raw text through an ingest pipeline that generates each vector while indexing, so the
+embedding model stays out of the backend's memory. Vectors are stored in an HNSW index; keyword and
+semantic results are merged with Reciprocal Rank Fusion. The index parameters and the search
+administration endpoints (under `/api/search`) are in
+[Neural search internals](../developer-guide/neural-search-internals.md).
 
 ## Troubleshooting
 
 ### Issue: Models Not Discovered
 
-**Symptoms**: Model dropdown appears empty or shows "No models available"
+**Symptoms**: Model dropdown appears empty or is empty
 
 **Causes**:
 - OpenSearch not running

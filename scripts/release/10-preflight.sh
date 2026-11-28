@@ -280,7 +280,7 @@ fi
 # Both scenarios upload real media and assert the transcript is NON-EMPTY, so a
 # missing or silent fixture fails the rehearsal for a reason unrelated to the
 # release — after the stack is already up and an upload has been attempted.
-TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-/mnt/nvm/opentranscribe-test-runs/test-media}"
+TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}"
 if [[ ! -d "$TEST_MEDIA_DIR" ]]; then
     record release-test-media fail \
         "no fixtures at $TEST_MEDIA_DIR (rehearse would fail at upload)" \

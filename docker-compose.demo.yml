@@ -19,6 +19,8 @@
 x-demo-worker: &demo-worker
   deploy:
     replicas: ${DEMO_WORKER_REPLICAS:-0}
+  environment:
+    OPENTRANSCRIBE_DEMO_MODE: "true"
 
 services:
   # DEPLOYMENT_MODE is read at migration time (issue #1228); keep the migrate step's equal
@@ -35,6 +37,7 @@ services:
       ACCOUNT_EXPIRATION_ENABLED: "false"
       API_MEDIATED_UPLOAD_ENABLED: "false"
       OPENTRANSCRIBE_TELEMETRY: "false"
+      OPENTRANSCRIBE_DEMO_MODE: "true"
       # Where the upgrade script's record is mounted (below); the login page shows the time.
       DEMO_STATUS_FILE: /run/demo/demo-status.json
       # The shared account the seeder creates and the passwordless "Try the demo" signs in as.

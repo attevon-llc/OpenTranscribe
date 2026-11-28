@@ -92,7 +92,7 @@ TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-password}"
 # and transcribe. Files are copied from this dir into the test container via
 # multipart upload — this exercises the same code path a real user uses when
 # dragging a file into the UI. Files in this dir are NOT committed to git.
-TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-/mnt/nvm/opentranscribe-test-runs/test-media}"
+TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}"
 # See the matching note in test-upgrade.sh: the old hardcoded 5M excluded every
 # realistic multi-speaker sample, so diarization was never exercised on
 # production-like input. Bounds run time; not a smallness requirement.

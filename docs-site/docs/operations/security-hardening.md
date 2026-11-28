@@ -8,43 +8,6 @@ description: Security best practices and compliance checklist
 
 This guide covers security best practices for production OpenTranscribe deployments, including authentication hardening, network security, data protection, and compliance considerations.
 
-## Security Architecture
-
-```mermaid
-graph TB
-    subgraph Network["Network Layer"]
-        FW[Firewall / Reverse Proxy]
-        TLS[TLS 1.2+ Termination]
-        CORS[CORS Policy]
-    end
-
-    subgraph Container["Container Layer"]
-        NR[Non-Root User - appuser UID 1000]
-        ISO[Docker Network Isolation]
-        IMG[Minimal Base Images]
-        HC[Health Checks]
-    end
-
-    subgraph Application["Application Layer"]
-        AUTH[Authentication - Local/LDAP/OIDC/SAML/PKI/Trusted header]
-        MFA[Multi-Factor Authentication]
-        RBAC[Role-Based Access Control]
-        RL[Rate Limiting]
-        AUDIT[Audit Logging]
-    end
-
-    subgraph Data["Data Layer"]
-        EAR[Encryption at Rest - AES-256-GCM]
-        EIT[Encryption in Transit - TLS]
-        HASH[Password Hashing - bcrypt, PBKDF2-SHA256 in FIPS mode]
-        BACKUP[Encrypted Backups]
-    end
-
-    FW --> TLS --> CORS --> NR --> ISO --> IMG
-    IMG --> AUTH --> MFA --> RBAC --> RL --> AUDIT
-    AUDIT --> EAR --> EIT --> HASH --> BACKUP
-```
-
 ## Security Checklist
 
 Use this checklist before deploying to production.
@@ -70,7 +33,7 @@ if placeholder keys are detected.
 ### Authentication
 
 - [ ] Enable MFA enforcement for admin accounts (at minimum)
-- [ ] Configure password policy (minimum 12 characters, complexity requirements)
+- [ ] Choose a password policy level that matches your compliance regime (see [Password policy](../configuration/password-policy.md))
 - [ ] Set account lockout threshold (recommended: 5 failed attempts)
 - [ ] Configure session timeout (recommended: 30 minutes for sensitive environments)
 - [ ] Enable audit logging
@@ -104,20 +67,7 @@ Backup codes are generated during enrollment (8 characters each; the number is t
 
 ### Password Policies
 
-Password rules are set by a **level** (`basic`, `standard`, `hardened`, `custom`) chosen in **Settings > Authentication > Local Auth** or with `PASSWORD_POLICY_PROFILE`. The individual values below apply under `hardened` (read-only) and `custom` (editable); `basic` and `standard` fix their own rules. A fresh install from `.env.example` gets `standard`; an existing install without the variable keeps the code default `hardened`. See [Password policy levels](../configuration/password-policy.md) for the full table.
-
-```bash
-# .env configuration (hardened / custom levels)
-PASSWORD_MIN_LENGTH=12              # Minimum password length
-PASSWORD_REQUIRE_UPPERCASE=true     # Require uppercase letter
-PASSWORD_REQUIRE_LOWERCASE=true     # Require lowercase letter
-PASSWORD_REQUIRE_DIGIT=true         # Require number
-PASSWORD_REQUIRE_SPECIAL=true       # Require special character
-PASSWORD_HISTORY_COUNT=24           # Prevent reuse of last N passwords (coded default 24)
-PASSWORD_MAX_AGE_DAYS=60            # Force password change (0 = disabled; 60 is the coded default)
-```
-
-Passwords are hashed using bcrypt with SHA-256 pre-hash (overcomes bcrypt's 72-byte limit). For FIPS environments, PBKDF2-SHA256 with 600,000 iterations is used instead.
+Password rules are set by a **level** (`basic`, `standard`, `hardened`, `custom`) in **Settings > Authentication > Local Auth** or with `PASSWORD_POLICY_PROFILE`. The values, the NIST and STIG mapping and the offline blocklist are in [Password policy](../configuration/password-policy.md). Passwords are hashed with bcrypt over a SHA-256 pre-hash (which removes bcrypt's 72-byte limit); in [FIPS mode](./fips-mode.md) PBKDF2-SHA256 with 600,000 iterations is used instead.
 
 ### Account Lockout
 
@@ -306,14 +256,11 @@ unrecoverable.
 
 ### Rate Limiting
 
-Authentication endpoints are rate-limited to prevent brute-force attacks:
-
-| Endpoint | Limit | Scope |
-|----------|-------|-------|
-| Login | Configurable | Per-IP and per-user |
-| Registration | Configurable | Per-IP |
-| Password Reset | Configurable | Per-IP |
-| API endpoints | Configurable | Per-user token |
+Requests are rate-limited per client. The defaults from `.env.example` are 100 per minute for the
+API (`RATE_LIMIT_API_PER_MINUTE`), 10 per minute for authentication
+(`RATE_LIMIT_AUTH_PER_MINUTE`), 60 for the sign-in methods list, 60 for directory lookups and 30
+for search. `RATE_LIMIT_TRUSTED_PROXIES` must list your reverse proxy, or client addresses are read
+from the socket peer. `.env.example` has the full list.
 
 ### CORS Configuration
 
@@ -365,6 +312,10 @@ If you encounter permission issues with model cache directories:
 - **No secrets in images**: All secrets are passed via environment variables or mounted files
 - **Regular updates**: Base images should be rebuilt periodically to pick up security patches
 
+### Supply chain
+
+Published images are signed with cosign and carry an SBOM attestation; see [Verify our container images](./verify-images.md).
+
 ### Image Scanning
 
 Scan images before deployment:
@@ -403,14 +354,9 @@ Events are viewable and exportable (CSV or JSON) in **Settings > Audit Logs**; a
 (`auth_config_audit`, `support_access_use`). `0` (the default) keeps them forever; any other
 value must be at least 365 days and is enforced by the database itself. It does **not** manage
 the OpenSearch `audit-logs-*` indices; set their retention with your OpenSearch index
-lifecycle tooling to match your compliance requirements:
+lifecycle tooling.
 
-| Compliance Framework | Minimum Retention |
-|---------------------|-------------------|
-| SOC 2 | 1 year |
-| HIPAA | 6 years |
-| FedRAMP | 3 years |
-| GDPR | As needed for purpose |
+Match the OpenSearch retention to the minimum that your own compliance regime sets.
 
 See [Audit record integrity](audit-integrity.md) for how the database tables are protected
 from being rewritten or deleted.
@@ -429,72 +375,24 @@ OpenTranscribe includes features that map to NIST 800-53 controls:
 | **IA-2** (Identification and Authentication) | Multi-factor authentication, PKI/CAC support |
 | **IA-5** (Authenticator Management) | Configurable password policy (complexity, history, expiration) — see [Password Policy and Current NIST Guidance](#password-policy-and-current-nist-guidance) below for how the shipped defaults relate to current guidance |
 | **SC-12** (Cryptographic Key Establishment) | HKDF-SHA256 key derivation (SP 800-56C Rev. 2) |
-| **SC-13** (Cryptographic Protection) | AES-256-GCM at rest, HMAC-SHA-256 (HS256) JWT signing -- both FIPS-approved; see [Algorithm Requirements](#algorithm-requirements) |
+| **SC-13** (Cryptographic Protection) | AES-256-GCM at rest, HMAC-SHA-256 (HS256) JWT signing -- both FIPS-approved; see [FIPS mode](./fips-mode.md#algorithm-requirements) |
 | **SC-28** (Protection of Information at Rest) | Encrypted sensitive data fields |
 
 The login banner and its classification label are configured in **Settings > Authentication > Local Auth > Login Banner**.
 
 ### Password Policy and Current NIST Guidance
 
-OpenTranscribe's password policy is fully admin-configurable at runtime
-(**Settings > Authentication > Local Auth**, backed by `SystemSettings`, resolved DB > `.env` >
-coded default, no restart needed). It is organised as four **levels**: `basic`, `standard`
-(NIST SP 800-63B Revision 4: long passphrases, no composition rules, no forced rotation,
-breached-password screening), `hardened` (DoD STIG / FedRAMP style: composition rules, 60-day
-expiry, history of 24) and `custom`. The full rule table and the precedence rules are in
-[Password policy levels](../configuration/password-policy.md).
-
-**Which level you get depends on how the install was created.** A fresh install from
-`.env.example` gets `standard`. An existing install with no `PASSWORD_POLICY_PROFILE` line keeps
-the code default, `hardened`, so an upgrade does not change anyone's rules. The values the
-`hardened` level applies:
-
-| Setting | `hardened` value | Purpose |
-|---|---|---|
-| `password_min_length` | 12 | Minimum password length |
-| `password_require_uppercase` / `_lowercase` / `_digit` / `_special` | all `true` | Composition (character-class) requirements |
-| `password_max_age_days` | 60 | Forced expiration; **0 disables expiry entirely** |
-| `password_history_count` | 24 | Prevents reuse of recent passwords |
-
-NIST finalized [SP 800-63B Revision 4](https://pages.nist.gov/800-63-4/sp800-63b.html) on
-2025-07-31, and it reverses the older composition and expiry guidance:
-
-> "Verifiers and CSPs **SHALL NOT** require subscribers to change passwords periodically.
-> However, verifiers **SHALL** force a change if there is evidence that the authenticator has
-> been compromised."
->
-> "Verifiers and CSPs **SHALL NOT** impose other composition rules (e.g., requiring mixtures of
-> different character types) for passwords."
-
-The `standard` level follows that guidance. Choose `hardened` (set explicitly, so the choice is
-recorded) when your own compliance regime still mandates rotation and composition rules. Changing
-the level does not affect stored passwords; the policy is enforced when a password is set or
-changed.
+Password rules are set by a level (`basic`, `standard`, `hardened`, `custom`). The `standard`
+level follows NIST SP 800-63B Revision 4 (long passphrases, no composition rules, no forced
+rotation, breached-password screening); `hardened` follows DoD STIG and FedRAMP style rules. A
+fresh install gets `standard`; an install without `PASSWORD_POLICY_PROFILE` keeps `hardened`.
+Levels, values and the standards mapping are in [Password policy](../configuration/password-policy.md).
 
 ### GDPR Compliance
 
-Erasure (Art. 17) previously destroyed data but left no durable record that a request had ever
-been made or fulfilled — which made Art. 30(1)'s demonstrability requirement and Art. 12(3)'s
-one-month deadline both impossible to prove against. An **erasure-ledger** now records that an
-erasure was requested, one row per request, with the SLA clock on it.
-
-- **No free-text column, by design.** Every column is a short, `CHECK`-constrained enum
-  (subject type, status, actor kind, deferred reason) — there is nowhere to put an email or any
-  other personal data even by accident, so the ledger itself can never become a copy of the PII
-  it is documenting. The subject is identified only by surrogate database keys, which are
-  meaningless once the row they point at is destroyed.
-- **Legal-hold re-erasure.** A file under a legal hold (Art. 17(3)(e)) is deferred rather than
-  erased immediately; once the hold is lifted, the deferred entry is re-erased rather than
-  silently forgotten. A hold is either the operator's or an organization's (placed by an
-  organization administrator where the organization legal-hold capability is on); the
-  file-destroy path checks both and refuses a held file.
-- **Restore reconciliation.** Restoring a database backup taken before an erasure can resurrect
-  the erased subject. A reconciliation task re-checks every completed ledger entry against the
-  live schema after a restore and re-erases any subject it finds has come back.
-
-- **Erasure receipts.** Each erasure is measured per store afterwards and the result is kept as a
-  numbers-only receipt. An erasure is complete only when its receipt is `verified`. See
-  [GDPR Erasure and Receipts](./gdpr-erasure.md).
+Erasure requests are recorded in a durable ledger, deferred while a legal hold applies, reconciled
+after a backup restore, and measured per store into a receipt. See
+[GDPR Erasure and Receipts](./gdpr-erasure.md).
 
 ## Secrets Management
 
@@ -532,154 +430,10 @@ OpenTranscribe redacts sensitive values from log output. When adding custom inte
 - User session tokens
 - TOTP secrets or backup codes
 
-## FIPS 140-3 Compliance
+## FIPS 140-3 mode
 
-For government and high-security deployments, OpenTranscribe supports FIPS 140-3 compliant cryptographic operations.
-
-### Enabling FIPS Mode
-
-```bash
-# .env configuration
-FIPS_MODE=true                      # THE master switch -- nothing below takes effect without it
-FIPS_VERSION=140-3
-PBKDF2_ITERATIONS_V3=600000        # NIST SP 800-132 2024 recommendation
-ENCRYPTION_ALGORITHM_V3=AES-256-GCM # Authenticated encryption
-FIPS_MIGRATION_MODE=compatible      # Accept both old and new formats during transition
-FIPS_VALIDATE_ENTROPY=true          # Validate entropy sources
-```
-
-:::caution[`FIPS_MODE` is the switch, not `FIPS_VERSION`]
-`FIPS_VERSION` defaults to `140-3` on **every** deployment, so a condition that reads it
-alone can never be false. Every gate in the codebase therefore goes through one property,
-`settings.fips_140_3_active` (= `FIPS_MODE and FIPS_VERSION == "140-3"`), and
-`tests/unit/test_jwt_algorithm_single_owner.py` fails the build if a module reads
-`FIPS_VERSION` directly. Set `FIPS_MODE=true`.
-:::
-
-:::caution[`ENCRYPTION_ALGORITHM_V3` is validated, not dispatched on]
-`AES-256-GCM` is the only value this build implements, and it is not selectable. The
-ciphertext envelopes (`v3:` and `v4:salt:nonce:ciphertext`) record **no algorithm field**, so decrypt
-has to use exactly the algorithm encrypt used — switching would make every stored provider
-key, TOTP secret and credential undecryptable. Naming any other algorithm therefore makes a
-FIPS deployment **refuse to start**, rather than silently encrypt with something other than
-what you configured.
-
-`FIPS_VALIDATE_ENTROPY=true` (the default) makes that same startup check verify the OS
-CSPRNG is usable and that `ENCRYPTION_KEY` and `JWT_SECRET_KEY` are plausibly random —
-minimum length, distinct bytes, no repeated block or run, and a Shannon-entropy floor. A
-failure names the offending variable and refuses the boot. Both checks are inert unless
-`FIPS_MODE=true`. Generate keys with the installer or
-`generate_encryption_key()`; a hand-typed passphrase will be rejected.
-:::
-
-### Algorithm Requirements
-
-| Component | Non-FIPS default | FIPS 140-3 (`FIPS_MODE=true`) | Migration |
-|-----------|------------------|-------------------------------|-----------|
-| Password Hashing | bcrypt-SHA256 (cost 12) | PBKDF2-SHA256 (600k iter) | Auto-upgrade on login |
-| Symmetric Encryption | AES-256-GCM | AES-256-GCM | Auto-upgrade on access |
-| JWT Signing (**all** token types) | `JWT_ALGORITHM` (HS256) | `JWT_ALGORITHM` (HS256) | None needed -- see below |
-| Token Hashing | SHA-512 | SHA-512 | n/a |
-| MFA Backup Codes | bcrypt (cost 12) | PBKDF2-SHA256 (600k iter) | Existing bcrypt codes keep working |
-
-#### JWT signing is HS256, and that is FIPS-approved
-
-Access, refresh and MFA tokens are all signed with **`JWT_ALGORITHM` -- HS256 by default,
-in every mode, FIPS included.** This is a compliant configuration, not a gap:
-
-- HMAC is approved by **FIPS 198-1**, and SHA-256 by **FIPS 180-4**.
-- **NIST SP 800-57 Part 1 Rev. 5** rates HMAC-SHA-256 at 128 bits of security --
-  comfortably above the 112-bit minimum **SP 800-131A Rev. 2** requires through 2030 and
-  beyond.
-
-:::info[Refresh tokens used to be HS512 on every deployment]
-An earlier revision of this page said FIPS mode switched JWT signing to HS512, and that
-was corrected to "HS256 always" -- but **both statements were wrong about refresh
-tokens**. `token_service.create_refresh_token` selected its algorithm with
-`JWT_ALGORITHM_V3 if FIPS_VERSION == "140-3" else "HS256"`, and since `FIPS_VERSION`
-defaults to `140-3`, *every* install -- FIPS or not -- signed refresh tokens with HS512
-while its access tokens were HS256. Nothing failed visibly, because the refresh verifier
-tried both algorithms.
-
-Refresh tokens now follow `JWT_ALGORITHM` like everything else. **No action is required
-and no session is signed out**: while the migration window is open (the default),
-verification accepts HS256 and HS512, so refresh tokens issued before the upgrade keep
-working until they expire or rotate. One behaviour improves as a side effect --
-`POST /auth/logout` presented with a *refresh* token now actually revokes it, where
-before the HS512 signature failed that handler's HS256-only decode and the token stayed
-valid.
-:::
-
-Two functions in `app/core/security.py` own these decisions, and every issuer and
-verifier delegates to them:
-
-- **`signing_algorithm(token_type)`** -- what gets signed. Returns `settings.JWT_ALGORITHM`
-  for every token type, in every FIPS mode.
-- **`accepted_algorithms(token_type)`** -- what gets accepted. The signing algorithm first,
-  then the other configured algorithm and the historical HS256 default while the migration
-  window is open.
-
-`accepted_algorithms` is what the request-path verifiers (`get_current_user` /
-`get_optional_current_user`), the WebSocket and SAML verifier (`verify_token`), the
-refresh verifier, logout and the MFA half-token verifier all call, so acceptance can no longer be wider in one and narrower in
-another. It previously could: under `FIPS_MIGRATION_MODE=strict` the WebSocket verifier
-accepted only `JWT_ALGORITHM_V3`, which **no issuer in the codebase mints**, so a strict
-deployment authenticated HTTP requests normally and refused every WebSocket handshake.
-
-If your authorising official requires HS512 specifically, set it explicitly:
-
-```bash
-JWT_ALGORITHM=HS512
-JWT_SECRET_KEY=<at least 64 bytes>   # HS512 needs a 512-bit key; startup warns if shorter
-```
-
-That one setting moves issuance and verification together, for all three token types.
-While `FIPS_MIGRATION_MODE=compatible`, HS256 tokens issued before the change stay
-verifiable, so a rolling restart does not sign anyone out; `strict` closes that window.
-Logout honours the same window: a token signed under the previous algorithm is revoked
-when its holder logs out (before v0.7.0 it was not, and stayed usable until it expired).
-
-### Migration Process
-
-1. **Set `FIPS_MIGRATION_MODE=compatible`** -- accepts both legacy and FIPS 140-3 formats
-2. **Restart services** -- `./opentr.sh restart-backend`
-3. **Monitor migration** -- users are upgraded automatically on next login. Token-algorithm
-   fallbacks are audited as `legacy_algorithm_fallback` (with the algorithm actually used
-   and the one now expected), which is how you know the window can be closed
-4. **Switch to strict mode** when all users have been upgraded: `FIPS_MIGRATION_MODE=strict`
-
-:::warning[What `strict` means, and what it does not]
-`strict` narrows acceptance to **exactly the algorithm this deployment signs with** --
-i.e. it closes the migration window. It does **not** mean "HS512 only": a deployment left
-at the default `JWT_ALGORITHM=HS256` signs HS256, so strict accepts HS256 and refuses
-HS512. Refusing what you issue is an outage, not a hardening.
-
-So `strict` only refuses something once you have *also* set `JWT_ALGORITHM=HS512`. Turning
-it on invalidates every token signed with the other algorithm immediately -- including
-refresh tokens, which means active sessions must re-authenticate rather than refresh. Do
-it in a maintenance window, after step 3 shows no more fallbacks.
-:::
-
-### TOTP Compatibility
-
-TOTP uses SHA-1 by default per RFC 6238. This is FIPS-allowed because NIST SP 800-131A Rev. 2 permits SHA-1 for HMAC-based applications (SHA-1's collision weakness does not affect HMAC security). This ensures compatibility with standard authenticator apps.
-
-For environments requiring SHA-256/SHA-512 TOTP (with compatible authenticator apps):
-
-```bash
-TOTP_ALGORITHM=SHA256  # or SHA512
-```
-
-### Verification
-
-Run the FIPS 140-3 test suite (it runs by default with the backend suite and is part of the
-full pre-merge gate; see `./scripts/run-integration-tests.sh`):
-
-```bash
-cd backend && pytest tests/test_fips_140_3.py -v
-```
-
-This checks password hashing algorithm and iterations, JWT signing algorithm, encryption algorithm, and token hash algorithm.
+For government and high-security deployments OpenTranscribe can run with FIPS 140-3 approved
+cryptographic operations. See [FIPS mode](./fips-mode.md).
 
 ## Vulnerability Reporting
 

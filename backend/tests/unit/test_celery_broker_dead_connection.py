@@ -212,6 +212,7 @@ def test_close_does_not_wedge_on_a_silent_peer():
     ``_brpop_read``). With no socket timeout it blocks forever.
     """
     from kombu import Connection
+    from kombu.transport import redis as kombu_redis
 
     opts = _opts()
     # Shrink a CONFIGURED timeout so the test is fast; an absent one stays absent, which
@@ -223,6 +224,7 @@ def test_close_does_not_wedge_on_a_silent_peer():
     conn = Connection(f"redis://127.0.0.1:{peer.port}/0", transport_options=opts)
     try:
         channel = conn.default_channel
+        assert isinstance(channel, kombu_redis.Channel)
         client = channel.client
         client.connection = client.connection_pool.get_connection()
         if opts.get("socket_keepalive"):

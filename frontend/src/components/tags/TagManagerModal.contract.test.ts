@@ -88,7 +88,9 @@ function deferred<T>() {
 
 /** The listTags argument with undefined keys dropped, i.e. what reaches the wire. */
 function listArgs(call: number) {
-  return JSON.parse(JSON.stringify(api.listTags.mock.calls[call][0]));
+  const args = api.listTags.mock.calls[call];
+  if (!args) throw new Error(`listTags was not called ${call + 1} time(s)`);
+  return JSON.parse(JSON.stringify(args[0]));
 }
 
 beforeEach(() => {
@@ -111,6 +113,18 @@ beforeEach(() => {
 function rows(): HTMLElement[] {
   const pane = document.querySelector('.list-pane') as HTMLElement;
   return within(pane).getAllByRole('option');
+}
+/** The i-th listed row; fails the test when the list is shorter than expected. */
+function row(index: number): HTMLElement {
+  const found = rows()[index];
+  if (!found) throw new Error(`expected a list row at index ${index}`);
+  return found;
+}
+/** The first tab; fails the test when no tab is rendered. */
+function firstTab(): HTMLElement {
+  const tab = screen.getAllByRole('tab')[0];
+  if (!tab) throw new Error('expected at least one tab');
+  return tab;
 }
 const rowNames = () => rows().map((row) => row.querySelector('.row-name')?.textContent);
 const btn = (name: string) => screen.queryByRole('button', { name });
@@ -210,7 +224,9 @@ describe('loading', () => {
   };
 
   it.each(Object.keys(emptyViews))('shows its own empty state for the %s view', async (view) => {
-    const { tab, title } = emptyViews[view];
+    const expected = emptyViews[view as keyof typeof emptyViews];
+    if (!expected) throw new Error(`unknown empty view ${view}`);
+    const { tab, title } = expected;
     api.listTags.mockResolvedValue([]);
     api.listTagCollisions.mockResolvedValue([]);
     render(TagManagerModal);
@@ -229,11 +245,9 @@ describe('loading', () => {
     const pending = deferred<typeof library>();
     api.listTags.mockReturnValueOnce(pending.promise);
     render(TagManagerModal);
-    expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')).toBeNull();
+    expect(firstTab().querySelector('.tab-badge')).toBeNull();
     pending.resolve(library);
-    await waitFor(() =>
-      expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')?.textContent).toBe('3')
-    );
+    await waitFor(() => expect(firstTab().querySelector('.tab-badge')?.textContent).toBe('3'));
   });
 });
 
@@ -245,7 +259,7 @@ describe('search and sort', () => {
     });
     expect(rowNames()).toEqual(['Zebra']);
     expect(api.listTags).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')?.textContent).toBe('1');
+    expect(firstTab().querySelector('.tab-badge')?.textContent).toBe('1');
   });
 
   it('shows the clear button only with a query and empties the field with it', async () => {
@@ -392,11 +406,11 @@ describe('selection', () => {
     expect(document.querySelector('.select-prompt')).toHaveTextContent('tags.manager.selectPrompt');
     expect(btn('tags.manager.back')).toBeNull();
 
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(screen.getByRole('heading', { level: 2, name: 'Zebra' })).toBeInTheDocument();
     expect(document.querySelector('.select-prompt')).toBeNull();
 
-    await fireEvent.click(rows()[1], { ctrlKey: true });
+    await fireEvent.click(row(1), { ctrlKey: true });
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
       'tags.manager.bulk.title {"count":2}'
     );
@@ -404,22 +418,22 @@ describe('selection', () => {
 
   it('toggles a row off with ctrl+click, falling back to the remaining detail', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[1], { ctrlKey: true });
-    await fireEvent.click(rows()[0], { ctrlKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(1), { ctrlKey: true });
+    await fireEvent.click(row(0), { ctrlKey: true });
     expect(screen.getByRole('heading', { level: 2, name: 'apple' })).toBeInTheDocument();
   });
 
   it('selects a shift range', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[2], { shiftKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(2), { shiftKey: true });
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":3');
   });
 
   it('the back button clears the selection', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.back')!);
     expect(document.querySelector('.select-prompt')).not.toBeNull();
     expect(btn('tags.manager.back')).toBeNull();
@@ -427,15 +441,15 @@ describe('selection', () => {
 
   it('the summary clear button clears the selection', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[1], { ctrlKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(1), { ctrlKey: true });
     await fireEvent.click(btn('tags.manager.action.clearSelection')!);
     expect(document.querySelector('.select-prompt')).not.toBeNull();
   });
 
   it('clears the selection and any preview when the scope or the view changes', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.change(screen.getByLabelText('tags.manager.scopeLabel'), {
       target: { value: 'system' },
     });
@@ -443,7 +457,7 @@ describe('selection', () => {
     expect(listArgs(1)).toEqual({ scope: 'system' });
 
     await waitFor(() => expect(rows()).toHaveLength(3));
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() => expect(api.getTagImpact).toHaveBeenCalled());
     await fireEvent.click(screen.getByRole('tab', { name: /tags\.manager\.filter\.unused/ }));
@@ -467,12 +481,12 @@ describe('selection', () => {
     await fireEvent.click(screen.getByRole('tab', { name: /tags\.manager\.filter\.collisions/ }));
     await waitFor(() => expect(screen.getByRole('listbox', { name: 'zebra' })).toBeInTheDocument());
 
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":2');
     const checked = (screen.getAllByRole('radio') as HTMLInputElement[]).find((r) => r.checked);
     expect(checked?.value).toBe(C);
 
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(document.querySelector('.select-prompt')).not.toBeNull();
   });
 
@@ -488,7 +502,7 @@ describe('selection', () => {
     await loaded();
     await fireEvent.click(screen.getByRole('tab', { name: /tags\.manager\.filter\.collisions/ }));
     await waitFor(() => expect(rows()).toHaveLength(2));
-    await fireEvent.click(rows()[1]);
+    await fireEvent.click(row(1));
     await fireEvent.click(screen.getByRole('button', { name: /alsoSimilar/ }));
     await fireEvent.click(screen.getByRole('button', { name: /apple/ }));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":2');
@@ -502,7 +516,7 @@ describe('files of the selected tag', () => {
       total: 1,
     });
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await waitFor(() => expect(api.listFilesForTag).toHaveBeenCalledWith(A));
     expect(await screen.findByRole('link', { name: /Call one/ })).toHaveAttribute(
       'href',
@@ -511,7 +525,7 @@ describe('files of the selected tag', () => {
     expect(document.querySelector('.touches-list')).not.toBeNull();
 
     api.listFilesForTag.mockClear();
-    await fireEvent.click(rows()[1], { ctrlKey: true });
+    await fireEvent.click(row(1), { ctrlKey: true });
     expect(api.listFilesForTag).not.toHaveBeenCalled();
   });
 
@@ -526,8 +540,8 @@ describe('files of the selected tag', () => {
           })
     );
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[1]);
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(1));
     expect(await screen.findByRole('link', { name: /B file/ })).toBeInTheDocument();
 
     slow.resolve({
@@ -542,7 +556,7 @@ describe('files of the selected tag', () => {
   it('treats a failed fetch as no files, without a toast', async () => {
     api.listFilesForTag.mockRejectedValue(new Error('x'));
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(await screen.findByText('tags.manager.detail.noFiles')).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -550,7 +564,7 @@ describe('files of the selected tag', () => {
 
 describe('rename', () => {
   async function renameTo(name: string) {
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.detail.rename')!);
     await fireEvent.input(screen.getByLabelText('tags.manager.detail.renameLabel'), {
       target: { value: name },
@@ -625,7 +639,7 @@ describe('rename', () => {
 describe('delete, merge, promote', () => {
   it('previews a single delete, then deletes, toasts, clears and reloads', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() => expect(api.getTagImpact).toHaveBeenCalledWith([A]));
     expect(api.deleteTags).not.toHaveBeenCalled();
@@ -647,7 +661,7 @@ describe('delete, merge, promote', () => {
 
   it('reopens the single delete dialog after Cancel and still deletes on confirm', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-dialog-cancel"]')).not.toBeNull()
@@ -675,7 +689,7 @@ describe('delete, merge, promote', () => {
     const pending = deferred<typeof mutationResult>();
     api.deleteTags.mockReturnValueOnce(pending.promise);
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-dialog-confirm"]')).not.toBeNull()
@@ -692,7 +706,7 @@ describe('delete, merge, promote', () => {
   it('keeps the selection and the preview when a delete fails', async () => {
     api.deleteTags.mockRejectedValue({ response: { data: { detail: 'nope' } } });
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-dialog-confirm"]')).not.toBeNull()
@@ -708,7 +722,7 @@ describe('delete, merge, promote', () => {
   it('falls back to the preview-failed key when the impact request fails', async () => {
     api.getTagImpact.mockRejectedValue({});
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('tags.manager.toast.previewFailed')
@@ -725,8 +739,8 @@ describe('bulk delete, merge, promote', () => {
 
   async function previewBulkDelete() {
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[2], { ctrlKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(2), { ctrlKey: true });
     await fireEvent.click(btn('tags.manager.action.delete')!);
     await waitFor(() => expect(api.getTagImpact).toHaveBeenCalledWith([A, C]));
     expect(await screen.findByText(bulkMessage)).toBeInTheDocument();
@@ -781,8 +795,8 @@ describe('bulk delete, merge, promote', () => {
 
   it('previews a merge over the non-survivors and merges into the survivor', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[1], { ctrlKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(1), { ctrlKey: true });
     // Highest usage (Zebra, A) is the preselected survivor.
     await fireEvent.click(btn('tags.manager.action.merge')!);
     await waitFor(() => expect(api.getTagImpact).toHaveBeenCalledWith([B]));
@@ -796,14 +810,14 @@ describe('bulk delete, merge, promote', () => {
 
   it('promotes a single and a bulk selection with the selected uuids', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.promote')!);
     await waitFor(() => expect(api.promoteTags).toHaveBeenCalledWith([A]));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('tags.manager.promote.done'));
 
     await waitFor(() => expect(rows()).toHaveLength(3));
-    await fireEvent.click(rows()[0]);
-    await fireEvent.click(rows()[1], { ctrlKey: true });
+    await fireEvent.click(row(0));
+    await fireEvent.click(row(1), { ctrlKey: true });
     await fireEvent.click(btn('tags.manager.action.promote')!);
     await waitFor(() => expect(api.promoteTags).toHaveBeenLastCalledWith([A, B]));
   });
@@ -811,7 +825,7 @@ describe('bulk delete, merge, promote', () => {
   it('shows the failure detail and keeps the selection when promoting fails', async () => {
     api.promoteTags.mockRejectedValue({ response: { data: { detail: 'not allowed' } } });
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.promote')!);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('not allowed'));
     expect(screen.getByRole('heading', { level: 2, name: 'Zebra' })).toBeInTheDocument();
@@ -821,14 +835,14 @@ describe('bulk delete, merge, promote', () => {
     const pending = deferred<typeof mutationResult>();
     api.promoteTags.mockReturnValue(pending.promise);
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.action.promote')!);
     expect(
       await screen.findByRole('button', { name: 'tags.manager.action.promoting' })
     ).toBeDisabled();
 
     // Ctrl+click would toggle the selected row off if it were interactive.
-    await fireEvent.click(rows()[0], { ctrlKey: true });
+    await fireEvent.click(row(0), { ctrlKey: true });
     expect(screen.getByRole('heading', { level: 2, name: 'Zebra' })).toBeInTheDocument();
 
     pending.resolve(mutationResult);
@@ -844,7 +858,7 @@ describe('who sees which write controls', () => {
   it('gives an admin Rename and Delete, but not Share or Promote, on a system tag of a single-tenant deployment', async () => {
     api.listTags.mockResolvedValue([system]);
     await loaded(1);
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(btn('tags.manager.detail.rename')).not.toBeNull();
     expect(btn('tags.manager.action.delete')).not.toBeNull();
     expect(btn('tags.manager.share.button')).toBeNull();
@@ -858,7 +872,7 @@ describe('who sees which write controls', () => {
       // The server withholds the write (can_write false); promote stays gated by tenancy.
       api.listTags.mockResolvedValue([{ ...system, can_write: false }]);
       await loaded(1);
-      await fireEvent.click(rows()[0]);
+      await fireEvent.click(row(0));
       expect(btn('tags.manager.detail.rename')).toBeNull();
       expect(btn('tags.manager.action.delete')).toBeNull();
       expect(btn('tags.manager.share.button')).toBeNull();
@@ -871,7 +885,7 @@ describe('who sees which write controls', () => {
     auth.role = 'super_admin';
     api.listTags.mockResolvedValue([system]);
     await loaded(1);
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(btn('tags.manager.detail.rename')).not.toBeNull();
     expect(btn('tags.manager.action.delete')).not.toBeNull();
   });
@@ -880,7 +894,7 @@ describe('who sees which write controls', () => {
     auth.role = 'super_admin';
     api.listTags.mockResolvedValue([system]);
     await loaded(1);
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(btn('tags.manager.action.delete')).not.toBeNull();
   });
 
@@ -888,11 +902,11 @@ describe('who sees which write controls', () => {
     auth.role = 'user';
     api.listTags.mockResolvedValue([{ ...system, can_write: false }, tagB]);
     await loaded(2);
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     expect(btn('tags.manager.detail.rename')).toBeNull();
     expect(btn('tags.manager.action.delete')).toBeNull();
 
-    await fireEvent.click(rows()[1]);
+    await fireEvent.click(row(1));
     expect(btn('tags.manager.detail.rename')).not.toBeNull();
     expect(btn('tags.manager.share.button')).not.toBeNull();
     expect(btn('tags.manager.action.promote')).toBeNull();
@@ -902,7 +916,7 @@ describe('who sees which write controls', () => {
 describe('sharing', () => {
   it('opens the share dialog for the selected tag', async () => {
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.share.button')!);
     await waitFor(() => expect(api.listTagShares).toHaveBeenCalledWith(A));
     expect(document.querySelector('.tag-share')).not.toBeNull();
@@ -912,7 +926,7 @@ describe('sharing', () => {
     api.listTagShares.mockResolvedValue([{ uuid: 's1', target_type: 'user', display_name: 'Pat' }]);
     api.revokeTagShare.mockResolvedValue(undefined);
     await loaded();
-    await fireEvent.click(rows()[0]);
+    await fireEvent.click(row(0));
     await fireEvent.click(btn('tags.manager.share.button')!);
     const revoke = await screen.findByTitle('tags.manager.share.revokeTooltip');
     api.listTags.mockClear();

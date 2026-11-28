@@ -21,6 +21,7 @@ installed ``kombu.transport.redis`` classes for (2). Mocking either would only p
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections import deque
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -153,7 +154,7 @@ class TestKombuRedisActuallyRequeues:
         from kombu.transport import redis as kombu_redis
 
         qos = kombu_redis.QoS.__new__(kombu_redis.QoS)
-        qos._delivered = {"tag-1": MagicMock()}
+        qos._delivered = OrderedDict({"tag-1": MagicMock()})
         qos.channel = MagicMock()
 
         with (
@@ -186,7 +187,7 @@ class TestKombuRedisActuallyRequeues:
         from kombu.transport import redis as kombu_redis
 
         qos = kombu_redis.QoS.__new__(kombu_redis.QoS)
-        qos._delivered = {"tag-2": MagicMock()}
+        qos._delivered = OrderedDict({"tag-2": MagicMock()})
         qos.channel = MagicMock()
 
         with (

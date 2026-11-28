@@ -147,9 +147,12 @@ def _assignments(tree: ast.Module, scanned: list[ast.AST]) -> dict[str, ast.expr
                 target = node.targets[0]
                 if isinstance(target, ast.Name):
                     env[target.id] = node.value
-            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-                if node.value is not None:
-                    env[node.target.id] = node.value
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.value is not None
+            ):
+                env[node.target.id] = node.value
     return env
 
 

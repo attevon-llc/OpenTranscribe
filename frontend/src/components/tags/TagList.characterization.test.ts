@@ -10,7 +10,7 @@ import type { TagListEntry } from './TagList.svelte';
 import type { TagCollisionCluster } from '$lib/types/tag';
 
 function entry(uuid: string, name: string): TagListEntry {
-  return { uuid, name, source: 'manual', usage_count: 1, can_write: true };
+  return { uuid, name, source: 'manual', usage_count: 1, can_write: true, ownership: 'mine' };
 }
 
 const clusters: TagCollisionCluster[] = [

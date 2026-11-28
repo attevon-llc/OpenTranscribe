@@ -17,7 +17,15 @@ const U5 = '50000000-0000-4000-8000-000000000005';
 const U6 = '60000000-0000-4000-8000-000000000006';
 
 function entry(uuid: string, name: string, extra: Partial<TagListEntry> = {}): TagListEntry {
-  return { uuid, name, source: 'manual', usage_count: 1, can_write: true, ...extra };
+  return {
+    uuid,
+    name,
+    source: 'manual',
+    usage_count: 1,
+    can_write: true,
+    ownership: 'mine',
+    ...extra,
+  };
 }
 
 const five = [

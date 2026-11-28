@@ -154,15 +154,6 @@ describe('TagBulkSummary actions', () => {
     expect(btn('tags.manager.action.promote')).toBeNull();
   });
 
-  it('treats a missing ownership as mine for the promote control', () => {
-    const unset: TagListEntry[] = [
-      { uuid: A, name: 'a', usage_count: 1, can_write: true },
-      { uuid: B, name: 'b', usage_count: 1, can_write: true },
-    ];
-    render(TagBulkSummary, { props: { tags: unset, canPromote: true } });
-    expect(btn('tags.manager.action.promote')).toBeInTheDocument();
-  });
-
   it.each(['merge', 'delete', 'promote'] as const)('locks everything while %s runs', (busy) => {
     render(TagBulkSummary, { props: { tags, canPromote: true, busy } });
     expect(btn('tags.manager.action.merge')).toBeDisabled();

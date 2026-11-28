@@ -33,7 +33,14 @@ const flat: TagListEntry[] = [
     can_write: false,
     ownership: 'shared_with_me',
   },
-  { uuid: D, name: 'delta', source: null, usage_count: 0, can_write: true },
+  {
+    uuid: D,
+    name: 'delta',
+    source: null,
+    usage_count: 0,
+    can_write: true,
+    ownership: 'mine',
+  },
 ];
 
 const clusters: TagCollisionCluster[] = [
@@ -46,6 +53,7 @@ const clusters: TagCollisionCluster[] = [
         source: 'manual',
         usage_count: 5,
         can_write: true,
+        ownership: 'mine',
         suggested_survivor: true,
       },
       {
@@ -54,6 +62,7 @@ const clusters: TagCollisionCluster[] = [
         source: 'manual',
         usage_count: 1,
         can_write: true,
+        ownership: 'mine',
         suggested_survivor: false,
       },
     ],
@@ -65,6 +74,7 @@ const clusters: TagCollisionCluster[] = [
         source: 'auto_ai',
         usage_count: 4,
         can_write: true,
+        ownership: 'mine',
         similarity: 0.846,
       },
     ],
@@ -78,6 +88,7 @@ const clusters: TagCollisionCluster[] = [
         source: 'manual',
         usage_count: 2,
         can_write: true,
+        ownership: 'mine',
         suggested_survivor: false,
       },
       {
@@ -86,6 +97,7 @@ const clusters: TagCollisionCluster[] = [
         source: 'manual',
         usage_count: 1,
         can_write: true,
+        ownership: 'mine',
         suggested_survivor: true,
       },
     ],

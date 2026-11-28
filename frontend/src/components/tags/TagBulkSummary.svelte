@@ -48,7 +48,7 @@
   const locked = $derived(busy !== null);
   const allWritable = $derived(tags.length > 0 && tags.every((tag) => tag.can_write));
   const allPromotable = $derived(
-    canPromote && tags.length > 0 && tags.every((tag) => (tag.ownership ?? 'mine') === 'mine')
+    canPromote && tags.length > 0 && tags.every((tag) => tag.ownership === 'mine')
   );
   const candidates = $derived(
     [...tags].sort((a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name))

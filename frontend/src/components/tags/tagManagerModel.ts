@@ -66,8 +66,8 @@ export function suggestedSurvivor(
 ): string | null {
   if (selected.length < 2) return null;
   const hit = clusters.find(
-    (cluster) =>
-      cluster.suggested_survivor_uuid !== null && selected.includes(cluster.suggested_survivor_uuid)
+    ({ suggested_survivor_uuid: survivor }) =>
+      typeof survivor === 'string' && selected.includes(survivor)
   );
   return hit?.suggested_survivor_uuid ?? null;
 }

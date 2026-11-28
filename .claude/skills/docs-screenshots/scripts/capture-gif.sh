@@ -1,61 +1,73 @@
 #!/bin/bash
-# Assemble already-captured screenshots into a discrete-scene, paletted GIF.
+# Assemble screenshots into a discrete-scene GIF: one frame per scene, per-frame delay.
 #
-# Usage: capture-gif.sh <output-name> <scene-name> [scene-name ...]
+# Usage: capture-gif.sh [--out PATH] [--width N] <scene>[:seconds] [<scene>[:seconds] ...]
 #
-# Each scene must already exist as ~/bin/browser-tools/screenshots/<scene-name>.png
-# (captured via capture.sh or browse.js directly). Frames are held ~1.8s each, matching
-# the pacing of the existing docs-site/static/img/opentranscribe-workflow.gif. Output goes
-# to docs-site/static/img/<output-name>.gif.
+# A scene is a PNG path (capture each at 1280x800 with capture.py first). Seconds default to
+# 2.0 per scene. Output defaults to docs-site/static/img/opentranscribe-workflow.gif, 960 px
+# wide. Uses gifsicle -O3 when installed, otherwise a single ffmpeg palette pass.
 set -e
 
-if [[ $# -lt 2 ]]; then
-  echo "Usage: $0 <output-name> <scene-name> [scene-name ...]" >&2
+usage() {
+  sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+}
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+OUT="$REPO_ROOT/docs-site/static/img/opentranscribe-workflow.gif"
+WIDTH=960
+DEFAULT_HOLD=2.0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --out) OUT="$2"; shift 2 ;;
+    --width) WIDTH="$2"; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    *) break ;;
+  esac
+done
+
+if [[ $# -lt 1 ]]; then
+  usage
   exit 1
 fi
-
-OUTPUT_NAME="$1"
-shift
-SCENES=("$@")
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "ffmpeg not found" >&2
   exit 1
 fi
 
-SCREENSHOTS_DIR="$HOME/bin/browser-tools/screenshots"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-TARGET="$REPO_ROOT/docs-site/static/img/$OUTPUT_NAME.gif"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
-FRAME_HOLD_SECONDS="${FRAME_HOLD_SECONDS:-1.8}"
-FPS="10"
-FRAMES_PER_SCENE=$(awk "BEGIN { printf \"%d\", $FRAME_HOLD_SECONDS * $FPS }")
-
-i=0
-for scene in "${SCENES[@]}"; do
-  src="$SCREENSHOTS_DIR/$scene.png"
-  if [[ ! -f "$src" ]]; then
-    echo "Missing scene screenshot: $src" >&2
+LIST="$WORKDIR/frames.txt"
+: >"$LIST"
+last=""
+for scene in "$@"; do
+  path="${scene%%:*}"
+  hold="$DEFAULT_HOLD"
+  if [[ "$scene" == *:* ]]; then
+    hold="${scene#*:}"
+  fi
+  if [[ ! -f "$path" ]]; then
+    echo "Missing scene: $path" >&2
     exit 1
   fi
-  for ((f = 0; f < FRAMES_PER_SCENE; f++)); do
-    printf -v frame_name "%s/frame-%04d.png" "$WORKDIR" "$i"
-    cp "$src" "$frame_name"
-    i=$((i + 1))
-  done
+  abs="$(cd "$(dirname "$path")" && pwd)/$(basename "$path")"
+  printf "file '%s'\nduration %s\n" "$abs" "$hold" >>"$LIST"
+  last="$abs"
 done
+# concat demuxer drops the final duration unless the last file is listed again
+printf "file '%s'\n" "$last" >>"$LIST"
 
-PALETTE="$WORKDIR/palette.png"
-ffmpeg -y -framerate "$FPS" -i "$WORKDIR/frame-%04d.png" \
-  -vf "fps=$FPS,scale=1280:-1:flags=lanczos,palettegen" "$PALETTE" \
-  -loglevel error
+mkdir -p "$(dirname "$OUT")"
+FILTER="scale=${WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none"
+ffmpeg -y -loglevel error -f concat -safe 0 -i "$LIST" -vf "$FILTER" -fps_mode vfr -loop 0 "$OUT"
 
-ffmpeg -y -framerate "$FPS" -i "$WORKDIR/frame-%04d.png" -i "$PALETTE" \
-  -lavfi "fps=$FPS,scale=1280:-1:flags=lanczos [x]; [x][1:v] paletteuse" \
-  "$TARGET" \
-  -loglevel error
+if command -v gifsicle >/dev/null 2>&1; then
+  gifsicle -O3 --batch "$OUT"
+else
+  echo "gifsicle not installed; used the ffmpeg palette pass only" >&2
+fi
 
-echo "-> $TARGET"
-ls -lh "$TARGET"
+echo "-> $OUT"
+ls -lh "$OUT"

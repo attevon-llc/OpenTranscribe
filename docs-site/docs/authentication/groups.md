@@ -1,6 +1,5 @@
 ---
 sidebar_label: IdP group mapping
-sidebar_position: 5
 ---
 
 # IdP group mapping

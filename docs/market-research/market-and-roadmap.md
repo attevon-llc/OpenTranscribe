@@ -277,7 +277,7 @@ unfalsifiable marketing this project's engineering culture rejects.
 
 Full method, per-arm command lines and every negative result:
 `docs-site/docs/developer-guide/rag-evaluation.md`. Pattern taxonomy and prior art:
-`rag-prior-art-and-packages.md`.
+`rag-design-and-validation.md`.
 
 **#26 — Watch Folder / Automatic Bucket Processing — SHIPPED (v0.5.0).** Local mounted folder,
 S3-compatible bucket, and SMB/CIFS share sources (not Google Drive, which was in the original issue

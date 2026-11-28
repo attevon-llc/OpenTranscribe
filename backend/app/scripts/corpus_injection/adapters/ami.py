@@ -11,7 +11,7 @@ harder, the way a real deployment's index is never just the files a benchmark ca
 ⚠️ **Injecting this changes what every retrieval number MEASURES.** A run against
 QMSum-only and a run against QMSum+AMI-distractors are not comparable, and nothing in
 this module enforces that — see ``scripts/benchmark_rag.py``'s ``injection_identity``
-(runinfo, never metrics.json) and ``rag-evaluation.md``'s "AMI distractor haystack"
+(runinfo, never metrics.json) and ``docs/rag-results/rag-evaluation-record.md``'s "AMI distractor haystack"
 section for the guard that makes a stale comparison refuse instead of silently drifting.
 
 Unlike ``qmsum.py``'s Product/Academic timing recovery, these meetings need no diff-based

@@ -10,7 +10,7 @@ in the eval tree that can even observe an app answer.
 ⚠️ **That is also why this module exists, rather than the probe just writing its own
 JSON.** The probe's question sets can be built from QMSum, whose README asks
 research-only use for anything derived from it (see
-``docs-site/docs/developer-guide/rag-evaluation.md``), and its own reference answers are
+``docs/rag-results/rag-evaluation-record.md``), and its own reference answers are
 copied out verbatim for readability during a debugging session. This repository is
 **public**. A results file that carries the question text, the QMSum reference answer,
 the app's generated answer prose, or a citation's ``snippet`` (the transcript excerpt

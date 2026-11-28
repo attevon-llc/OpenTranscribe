@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 title: Object storage (S3)
 description: What OpenTranscribe stores in its S3 object store, which bundled store runs, and how to check or replace it.
 ---

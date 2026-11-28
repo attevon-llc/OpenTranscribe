@@ -189,7 +189,7 @@ unknown, with `python -m app.scripts.reverify_identity_sources`; see
 contain a name that a voiceprint supplied. That text is model output, not a label, so switching
 voiceprints off does not rewrite it; regenerate the summary while voiceprints are off to get one
 without the name. Names on recordings that existed before 0.6.0 follow the upgrade rule in
-[Upgrading to 0.6.0](../operations/upgrading-to-0-6-0.md#which-existing-speaker-names-count-as-voiceprint-made).
+[Upgrading to 0.6.0](../operations/upgrading-to-0-6-x.md#which-existing-speaker-names-count-as-voiceprint-made).
 
 ### What off hides, and what it keeps
 
@@ -643,6 +643,6 @@ What the two features store, and what each purge target removes.
   `/api/org-admin/policy` and its purge route answer 404, and only the instance and user layers
   apply.
 - **After upgrading an install that uses organizations,** run the tenant backfill described in
-  [Upgrading to 0.6.0](../operations/upgrading-to-0-6-0.md#tenancy-mode). It also re-stamps the
+  [Upgrading to 0.6.0](../operations/upgrading-to-0-6-x.md#tenancy-mode). It also re-stamps the
   cluster documents of single-organization clusters that an earlier release rewrote without their
   organization. Clusters whose members span scopes stay unstamped until the next re-cluster.

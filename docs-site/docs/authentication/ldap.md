@@ -1,6 +1,5 @@
 ---
 sidebar_label: LDAP / Active Directory
-sidebar_position: 2
 ---
 
 # LDAP / Active Directory

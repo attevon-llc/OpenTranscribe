@@ -1,5 +1,4 @@
 ---
-sidebar_position: 10
 title: Erase my account
 description: How to ask for your account and everything you own in it to be permanently deleted, what the waiting period is, and how to cancel
 ---

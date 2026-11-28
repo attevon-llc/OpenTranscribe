@@ -1,5 +1,4 @@
 ---
-sidebar_position: 11
 ---
 
 # Client-Side FFmpeg.wasm Build (Internals)

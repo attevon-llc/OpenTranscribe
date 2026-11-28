@@ -10,7 +10,7 @@ noise.
 
 ⚠️ **This script is committable; its OUTPUT is not.** The generated question set
 embeds QMSum question and reference text verbatim, and this repo is public while
-`docs-site/docs/developer-guide/rag-evaluation.md` records QMSum's licence as
+`docs/rag-results/rag-evaluation-record.md` records QMSum's licence as
 "MIT but the README asks research-only use — AMBIGUOUS". Write the output under
 `.rag-403/` (gitignored), exactly as `probe_chat_rag.py --question-set` expects.
 The same split is why `probe_chat_rag.py` takes its questions at runtime instead
@@ -41,7 +41,7 @@ Stratification, and why each stratum earns its place:
 ``--corpus-scale`` (issue #829, opt-in — off unless the flag is passed)
     Every stratum above scopes ``file_uuids`` to the one meeting (or series) a
     question is actually about — at most 4 files. That structurally cannot catch a
-    RANKING-VS-MAPPING divergence (see ``rag-evaluation.md``'s "AMI distractor
+    RANKING-VS-MAPPING divergence (see ``docs/rag-results/rag-evaluation-record.md``'s "AMI distractor
     haystack": ``build_overview`` once composed itself from the ranked
     ``retrieve_digests`` leg instead of the mapping ``scope_digest_hits`` leg and
     returned 50 sections from only 8 of a 25-file scope), because at scope size <=4
@@ -120,7 +120,7 @@ ABSENT_SPEAKERS = ('the Chief Financial Officer', 'the Legal Counsel', 'the Head
 #: #461 A5) — see that module's docstring. Same corpus injector, same production
 #: indexing path as QMSum's own ``TITLE_PREFIX``; used only to widen a question's
 #: ``file_uuids`` scope, never to source questions of its own (the distractor set ships
-#: no relevance judgements — see ``rag-evaluation.md``'s "AMI distractor haystack").
+#: no relevance judgements — see ``docs/rag-results/rag-evaluation-record.md``'s "AMI distractor haystack").
 AMI_DISTRACTOR_TITLE_PREFIX = 'AMI (distractor) — '
 
 #: Shape templates for a cross-meeting question over a real AMI scenario series, paired
@@ -145,7 +145,7 @@ MULTI_FILE_SHAPES = (
 )
 
 #: Broad, scope-wide prompts with no single-series anchor — the shape that actually
-#: reproduces the ranking-vs-mapping divergence documented in ``rag-evaluation.md``
+#: reproduces the ranking-vs-mapping divergence documented in ``docs/rag-results/rag-evaluation-record.md``
 #: ("AMI distractor haystack" / the ``build_overview`` ``retrieve_digests`` vs
 #: ``scope_digest_hits`` bug): a summarization request over the WHOLE scope, where the
 #: correct behaviour is to consult every file the scope names, not just the top-ranked
@@ -476,12 +476,12 @@ def build_corpus_scale(
     AWAY from. This stratum takes the same question shapes and scopes them to the
     UNION of every meeting injected for this run — the QMSum meetings actually indexed
     (``indexed``) plus the full AMI distractor haystack (``distractor_indexed``,
-    ``adapters/ami.py`` — see its module docstring and ``rag-evaluation.md``'s "AMI
+    ``adapters/ami.py`` — see its module docstring and ``docs/rag-results/rag-evaluation-record.md``'s "AMI
     distractor haystack" section) — so the correct answer is still findable, but now
     has to be FOUND and MAPPED across everything else in the scope, not merely
     returned as the sole candidate.
 
-    Three question shapes, same reasoning `rag-evaluation.md`'s already-reproduced bug
+    Three question shapes, same reasoning `docs/rag-results/rag-evaluation-record.md`'s already-reproduced bug
     (`build_overview` composed from the ranked ``retrieve_digests`` leg instead of the
     mapping ``scope_digest_hits`` leg — 50 sections drawn from 8 of a 25-file scope)
     calls for:

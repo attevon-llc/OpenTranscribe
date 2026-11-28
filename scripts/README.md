@@ -969,7 +969,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `security-scan.sh`, `generate-sbom-report.py`, `push-security-reports.sh` | Image scanning (per leg), SBOM report, and publishing the reports. |
 | `lib/manifest_platform_check.py`, `lib/sbom_license.py`, `lib/release_notes_body.py` | Helpers used by the publish/scan stages. |
 | `generate-openapi.py`, `generate-platform-access-matrix.py`, `generate-pipeline-docs.py`, `generate-roadmap.py`, `generate-architecture-diagrams.sh` | Generated artifacts: OpenAPI snapshot, platform access matrix and pipeline docs (each `--write`/`--check`), roadmap data (`--check`, needs an authenticated `gh`), and architecture diagrams. |
-| `create-workflow-gif-0.9s.sh`, `create-workflow-gif-v0.4.0.sh`, `organize-all-screenshots.py` | One-off docs screenshot and GIF helpers. |
 | `build-windows-installer.sh`, `offline-common.sh` | Windows installer builder and the shared functions it shares with `build-offline-package.sh`. |
 
 ### Operations and data protection

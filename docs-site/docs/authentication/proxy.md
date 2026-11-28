@@ -1,6 +1,5 @@
 ---
 sidebar_label: Trusted-header (reverse proxy)
-sidebar_position: 6
 ---
 
 # Trusted-header (reverse proxy) authentication

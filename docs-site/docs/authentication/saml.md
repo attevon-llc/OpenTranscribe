@@ -1,6 +1,5 @@
 ---
 sidebar_label: SAML 2.0
-sidebar_position: 3.5
 ---
 
 # SAML 2.0 authentication

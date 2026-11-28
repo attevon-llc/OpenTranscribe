@@ -2,18 +2,7 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
-/**
- * Creating a sidebar enables you to:
- - create an ordered group of docs
- - render a sidebar for each doc of that group
- - provide next/previous navigation
-
- The sidebars can be generated from the filesystem, or explicitly defined here.
-
- Create as many sidebars as you want.
- */
 const sidebars: SidebarsConfig = {
-  // Main documentation sidebar
   docsSidebar: [
     {
       type: 'category',
@@ -46,17 +35,20 @@ const sidebars: SidebarsConfig = {
         'user-guide/uploading-files',
         'user-guide/watch-sources',
         'user-guide/speaker-management',
-        'user-guide/ai-summarization',
         'user-guide/search-and-filters',
+        'user-guide/tags',
+        'user-guide/collections',
+        'user-guide/trash',
+        'user-guide/ai-summarization',
+        'operations/prompt-engineering',
         'user-guide/chatting-with-transcripts',
         'user-guide/without-an-ai-model',
-        'user-guide/collections',
-        'user-guide/tags',
-        'user-guide/trash-and-hidden-files',
-        'user-guide/legal-holds',
         'user-guide/notifications-and-about',
-        'user-guide/admin-panel',
         'user-guide/erase-my-account',
+        'user-guide/admin-panel',
+        'user-guide/admin-authentication-settings',
+        'user-guide/admin-search-and-data',
+        'user-guide/legal-holds',
       ],
     },
     {
@@ -70,12 +62,11 @@ const sidebars: SidebarsConfig = {
         'features/content-redaction',
         'features/privacy-controls',
         'features/document-export',
-        'features/watch-sources',
         'features/llm-integration',
         'features/rag-chat',
         'features/usage-tracking',
+        'features/watch-sources',
         'features/authentication',
-        'features/pipeline-optimization',
       ],
     },
     {
@@ -90,6 +81,7 @@ const sidebars: SidebarsConfig = {
         'authentication/proxy',
         'authentication/groups',
         'authentication/email-delivery',
+        'configuration/password-policy',
       ],
     },
     {
@@ -97,12 +89,10 @@ const sidebars: SidebarsConfig = {
       label: 'Configuration',
       items: [
         'configuration/environment-variables',
-        'configuration/multi-gpu-scaling',
         'configuration/nginx-setup',
+        'configuration/multi-gpu-scaling',
         'configuration/neural-search-setup',
         'configuration/embedding-migration',
-        'configuration/password-policy',
-        'configuration/legal-processing-gate',
       ],
     },
     {
@@ -111,71 +101,90 @@ const sidebars: SidebarsConfig = {
       items: [
         'operations/production-deployment',
         'operations/deployment-configuration',
-        'operations/fresh-deployments',
-        'operations/backup-restore',
-        'operations/object-storage',
-        'operations/storage-recovery',
-        'operations/backup-audit',
         'operations/upgrading',
-        'operations/upgrading-to-0-6-0',
-        'operations/upgrading-to-0-6-1',
-        'operations/upgrading-to-0-7-0',
+        {
+          type: 'category',
+          label: 'Version notes',
+          collapsed: true,
+          items: ['operations/upgrading-to-0-7-0', 'operations/upgrading-to-0-6-x'],
+        },
+        'operations/backup-restore',
+        'operations/backup-audit',
+        'operations/storage-recovery',
+        'operations/object-storage',
+        'operations/org-content-transfer',
         'operations/monitoring',
         'operations/performance-tuning',
         'operations/scaling-and-sizing',
-        'operations/prompt-engineering',
+        'operations/runbooks',
+        'operations/fresh-deployments',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Security & Compliance',
+      items: [
         'operations/security-hardening',
+        'operations/fips-mode',
         'operations/verify-images',
         'operations/audit-integrity',
         'operations/support-access',
         'operations/gdpr-erasure',
         'operations/telemetry',
-        'operations/public-demo',
+        'configuration/legal-processing-gate',
         'legal/legal-documents',
         'legal/third-party-licenses',
-        'operations/runbooks',
       ],
     },
     {
       type: 'category',
       label: 'Developer Guide',
       items: [
-        'developer-guide/roadmap',
         'developer-guide/architecture',
-        'developer-guide/diarization-boundary-correction',
-        'developer-guide/watch-sources',
-        'developer-guide/rag-chat',
-        'developer-guide/rag-evaluation',
-        'developer-guide/rag-design-and-validation',
-        'developer-guide/rag-prior-art-and-packages',
         'developer-guide/contributing',
-        'developer-guide/testing',
-        'developer-guide/full-test-matrix',
-        'developer-guide/performance-testing',
-        'developer-guide/releasing',
-        'developer-guide/object-store-decision',
-        'developer-guide/ffmpeg-wasm-build',
+        'developer-guide/roadmap',
+        {
+          type: 'category',
+          label: 'Subsystems',
+          items: [
+            'developer-guide/diarization-boundary-correction',
+            'developer-guide/diarization-internals',
+            'developer-guide/watch-sources',
+            'developer-guide/rag-chat',
+            'developer-guide/rag-design-and-validation',
+            'developer-guide/neural-search-internals',
+            'developer-guide/speaker-index-aliases',
+            'features/pipeline-optimization',
+            'developer-guide/privacy-controls-internals',
+            'developer-guide/transcript-documents',
+            'developer-guide/telemetry-receiver',
+          ],
+        },
+        {
+          type: 'category',
+          label: 'Quality',
+          items: [
+            'developer-guide/testing',
+            'developer-guide/full-test-matrix',
+            'developer-guide/performance-testing',
+            'developer-guide/pki-testing',
+            'developer-guide/rag-evaluation',
+          ],
+        },
+        {
+          type: 'category',
+          label: 'Release and hosting',
+          items: [
+            'developer-guide/releasing',
+            'developer-guide/object-store-decision',
+            'developer-guide/ffmpeg-wasm-build',
+            'operations/public-demo',
+          ],
+        },
       ],
     },
     'faq',
   ],
-
-  // API Reference sidebar - commented out until pages are created
-  // apiSidebar: [
-  //   {
-  //     type: 'category',
-  //     label: 'API Reference',
-  //     items: [
-  //       'api/authentication',
-  //       'api/files',
-  //       'api/transcriptions',
-  //       'api/speakers',
-  //       'api/summaries',
-  //       'api/search',
-  //       'api/websockets',
-  //     ],
-  //   },
-  // ],
 };
 
 export default sidebars;

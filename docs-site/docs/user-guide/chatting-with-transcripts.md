@@ -1,5 +1,4 @@
 ---
-sidebar_position: 8
 ---
 
 # Chatting with Your Transcripts

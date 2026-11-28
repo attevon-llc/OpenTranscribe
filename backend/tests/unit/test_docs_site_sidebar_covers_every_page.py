@@ -15,12 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCS_DIR = REPO_ROOT / "docs-site" / "docs"
 SIDEBARS = REPO_ROOT / "docs-site" / "sidebars.ts"
 
-EXCEPTIONS: dict[str, str] = {
-    "authentication/keycloak": (
-        "Deliberate redirect stub ('This page moved to OpenID Connect') kept so old links "
-        "resolve; listing it would duplicate the OIDC entry in the nav."
-    ),
-}
+EXCEPTIONS: dict[str, str] = {}
 
 
 def sidebar_doc_ids(text: str) -> set[str]:

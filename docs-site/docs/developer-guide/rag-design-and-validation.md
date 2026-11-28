@@ -1,5 +1,4 @@
 ---
-sidebar_position: 9
 title: RAG — Design Decisions and How We Validated Them
 description: Why corpus-scale retrieval is built the way it is, what we rejected, and the measurement traps that nearly produced fake wins
 ---

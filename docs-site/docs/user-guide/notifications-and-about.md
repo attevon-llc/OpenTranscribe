@@ -1,5 +1,4 @@
 ---
-sidebar_position: 11
 title: Notifications and the About Dialog
 description: Follow a file through processing in the notifications panel, and check which version you are running
 ---

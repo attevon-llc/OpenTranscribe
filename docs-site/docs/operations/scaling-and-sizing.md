@@ -1,5 +1,4 @@
 ---
-sidebar_position: 6
 title: Scaling and Sizing
 description: How to measure your own deployment's capacity, read the knee, and size the database connection budget, API workers and memory
 ---

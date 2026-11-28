@@ -63,7 +63,7 @@ _CITATION_RE = re.compile(r"\[(\d{1,3})\]")
 #: and pick the smallest cap where ``snippet_truncation_rate`` < 5% AND
 #: ``quote_fidelity_truncated`` is no longer materially below
 #: ``quote_fidelity_complete`` — with ``quote_fidelity_at_240`` (see
-#: ``rag-evaluation.md``) as the paired control, since every historical
+#: ``docs/rag-results/rag-evaluation-record.md``) as the paired control, since every historical
 #: ``quote_fidelity`` number on record (0.527 pooled, 0.328/0.671
 #: truncated/complete) was measured at the old 240 cap and is not comparable
 #: to a number measured at this one without it.

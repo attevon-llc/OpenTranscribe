@@ -384,8 +384,8 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   `docs/KEYCLOAK_SETUP.md` is a redirect stub — a few inbound links (`rg KEYCLOAK_SETUP`), including
   `scripts/test-all-auth.sh`, so don't delete it), and
   `docs-site/docs/authentication/{overview,ldap,oidc,saml,pki,proxy,groups}.md`.
-  `docs-site/docs/authentication/keycloak.md` is likewise a stub pointing at `oidc.md`;
-  Docusaurus has no client-redirects plugin here, so the stub *is* the redirect.
+  The old docs-site `authentication/keycloak` URL is redirected to `oidc` by
+  `@docusaurus/plugin-client-redirects` in `docs-site/docusaurus.config.ts`.
 - **Surface that exists but has no admin UI** — say so when documenting it, don't imply a
   panel. Directory sync (six `SystemSettings` rows; `/api/admin/directory-sync`) now has one too — `DirectorySyncSettings.svelte`, the "directorySync" tab of `AuthenticationSettings` — though the sweep itself is beat-driven. IdP group mappings (`/api/admin/group-mappings`) now has one —
   `GroupMappingSettings.svelte`, the "mappings" tab of `AuthenticationSettings` — though it

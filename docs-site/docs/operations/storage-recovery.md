@@ -1,5 +1,4 @@
 ---
-sidebar_position: 4
 title: Storage Recovery
 description: Rebuild the database from surviving object-storage media when the database is lost but the object storage is intact
 ---

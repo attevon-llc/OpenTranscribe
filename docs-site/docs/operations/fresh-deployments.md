@@ -1,5 +1,4 @@
 ---
-sidebar_position: 9
 title: Fresh & Isolated Deployments
 description: Spin up throwaway stacks that can never touch your live data, and find out exactly where your data lives
 ---

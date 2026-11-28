@@ -1,5 +1,4 @@
 ---
-sidebar_position: 8
 title: Verify our container images
 description: Check the cosign signature and SBOM attestation of the published OpenTranscribe images before you run them
 ---

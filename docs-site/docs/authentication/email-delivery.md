@@ -1,6 +1,5 @@
 ---
 sidebar_label: Email delivery
-sidebar_position: 6
 title: Authentication email delivery
 ---
 

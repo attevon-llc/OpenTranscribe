@@ -1,5 +1,4 @@
 ---
-sidebar_position: 5
 title: Performance Tuning
 description: Optimize transcription speed, GPU utilization, and system performance
 ---

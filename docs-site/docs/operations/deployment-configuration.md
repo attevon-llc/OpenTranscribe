@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 title: Deployment Configuration
 description: Every deployment type and its launch command, the first-init healthcheck model, the cross-worker scratch contract, GPU modes and the storage overlay
 ---

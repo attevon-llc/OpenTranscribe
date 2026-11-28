@@ -1,5 +1,4 @@
 ---
-sidebar_position: 14
 title: Public demo
 description: Run a public, read-only OpenTranscribe demo that visitors cannot change, that starts no background work, and that a published release upgrades on its own.
 ---

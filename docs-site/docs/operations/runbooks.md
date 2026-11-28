@@ -1,5 +1,4 @@
 ---
-sidebar_position: 8
 title: Operational Runbooks
 description: Step-by-step procedures for common production scenarios
 ---

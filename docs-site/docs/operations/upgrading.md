@@ -1,5 +1,4 @@
 ---
-sidebar_position: 3
 title: Upgrading
 description: How to safely upgrade OpenTranscribe between versions
 ---
@@ -9,7 +8,7 @@ description: How to safely upgrade OpenTranscribe between versions
 This guide covers how to safely upgrade OpenTranscribe between versions: preparation, the upgrade
 itself, rollback, and what to check afterwards. What changed in a particular release, and what to
 check for it, is on that release's page: [Upgrading to 0.7.0](./upgrading-to-0-7-0.md), then
-[Upgrading to 0.6.x](./upgrading-to-0-6-0.md) for older installs.
+[Upgrading to 0.6.x](./upgrading-to-0-6-x.md) for older installs.
 
 :::note[`opentranscribe.sh`, not `opentr.sh`]
 `opentranscribe.sh` is the management script the installer places next to your compose files, and it
@@ -182,7 +181,7 @@ jump that fails partway through is recoverable from the backup taken immediately
    migration.** Each release page lists its own. The `speakers_v3` to `speakers_v4` voiceprint
    embedding migration, for example, is run from **Settings > Data & Storage > Speaker Embedding
    System**, not from Alembic, so skipping past the release that introduced it still means opening
-   that panel after you land (see [Upgrading to 0.6.x](./upgrading-to-0-6-0.md#older-releases)).
+   that panel after you land (see [Upgrading to 0.6.x](./upgrading-to-0-6-x.md#older-releases)).
 2. **`.env` variables added in a version you skipped.** Diff your `.env` against the **current**
    `.env.example` *after* upgrading, not before: a variable added three versions ago has a coded
    default that keeps the app running, but you may want to set it deliberately.
@@ -231,7 +230,7 @@ second finds the schema up to date.
 The chain is linear, in [`backend/alembic/versions/`](https://github.com/attevon-llc/OpenTranscribe/tree/master/backend/alembic/versions).
 What a release's revisions mean for you, including the few that change data, is on that release's
 page: [Upgrading to 0.7.0](./upgrading-to-0-7-0.md#migrations-in-this-release) and
-[Upgrading to 0.6.x](./upgrading-to-0-6-0.md).
+[Upgrading to 0.6.x](./upgrading-to-0-6-x.md).
 
 ### What to Do if Migrations Fail
 

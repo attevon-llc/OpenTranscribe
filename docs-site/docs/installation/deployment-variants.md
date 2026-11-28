@@ -1,5 +1,4 @@
 ---
-sidebar_position: 2
 title: Deployment Variants
 description: Full (GPU), CPU-only and Lite (cloud-only) compared, the published images, which cloud providers return speakers, and which transcription and speaker-detection combinations are valid
 ---

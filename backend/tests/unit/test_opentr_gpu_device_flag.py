@@ -180,8 +180,9 @@ def test_both_start_and_reset_accept_the_flag(function_name):
     falls through to the catch-all, prints "Unknown flag", and then resets the
     stack on whatever card `.env` names — silently, having been asked not to.
     """
+    assert "--gpu-device)" in _function_body(_script(), "parse_stack_options")
     body = _function_body(_script(), function_name)
-    assert "--gpu-device)" in body, f"{function_name} does not parse --gpu-device"
+    assert "parse_stack_options" in body, f"{function_name} does not parse --gpu-device"
     assert "apply_gpu_device_override" in body, (
         f"{function_name} parses --gpu-device but never applies it"
     )

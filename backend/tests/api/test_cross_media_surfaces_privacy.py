@@ -68,82 +68,77 @@ def _pair(db, user, *, machine_source="voiceprint"):
     return human, machine, f_human, f_machine
 
 
-def _cross_media(client, headers, speaker) -> list[dict]:
-    r = client.get(f"/api/speakers/{speaker.uuid}/cross-media", headers=_headers(headers))
+def _cross_media(actor, speaker) -> list[dict]:
+    r = actor.get(f"/api/speakers/{speaker.uuid}/cross-media")
     assert r.status_code == 200, r.text
     rows: list[dict] = r.json()
     return rows
 
 
-def test_cross_media_lists_the_machine_linked_file_while_on(
-    client, user_token_headers, db_session, normal_user
-):
-    human, _, _, f_machine = _pair(db_session, normal_user)
+def test_cross_media_lists_the_machine_linked_file_while_on(as_owner):
+    human, _, _, f_machine = _pair(as_owner.db, as_owner.user)
 
-    shown = {row["media_file_id"] for row in _cross_media(client, user_token_headers, human)}
+    shown = {row["media_file_id"] for row in _cross_media(as_owner, human)}
 
     assert str(f_machine.uuid) in shown
 
 
-def test_cross_media_omits_a_file_only_a_voiceprint_link_connects_while_off(
-    client, user_token_headers, db_session, normal_user
-):
-    human, _, f_human, f_machine = _pair(db_session, normal_user)
-    _off(db_session, normal_user)
+def test_cross_media_omits_a_file_only_a_voiceprint_link_connects_while_off(as_owner):
+    human, _, f_human, f_machine = _pair(as_owner.db, as_owner.user)
+    _off(as_owner.db, as_owner.user)
 
-    shown = {row["media_file_id"] for row in _cross_media(client, user_token_headers, human)}
+    shown = {row["media_file_id"] for row in _cross_media(as_owner, human)}
 
     assert shown == {str(f_human.uuid)}, f"the machine-linked file is not disclosed: {shown}"
 
 
-def test_cross_media_keeps_a_person_made_link_while_off(
-    client, user_token_headers, db_session, normal_user
-):
-    human, _, f_human, _ = _pair(db_session, normal_user)
+def test_cross_media_keeps_a_person_made_link_while_off(as_owner):
+    human, _, f_human, _ = _pair(as_owner.db, as_owner.user)
     profile_id = human.profile_id
-    f_other = make_file(db_session, normal_user)
+    f_other = make_file(as_owner.db, as_owner.user)
     make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         f_other,
         display_name="Alice",
         profile_id=profile_id,
         verified=True,
         identity_source="human",
     )
-    db_session.commit()
-    _off(db_session, normal_user)
+    as_owner.db.commit()
+    _off(as_owner.db, as_owner.user)
 
-    shown = {row["media_file_id"] for row in _cross_media(client, user_token_headers, human)}
+    shown = {row["media_file_id"] for row in _cross_media(as_owner, human)}
 
     assert shown == {str(f_human.uuid), str(f_other.uuid)}
 
 
 def test_cross_media_of_a_voiceprint_speaker_shows_only_itself_without_its_match_while_off(
-    client, user_token_headers, db_session, normal_user
+    as_owner,
 ):
-    _, machine, _, f_machine = _pair(db_session, normal_user)
-    _off(db_session, normal_user)
+    _, machine, _, f_machine = _pair(as_owner.db, as_owner.user)
+    _off(as_owner.db, as_owner.user)
 
-    rows = _cross_media(client, user_token_headers, machine)
+    rows = _cross_media(as_owner, machine)
 
     assert [row["media_file_id"] for row in rows] == [str(f_machine.uuid)]
     assert rows[0]["confidence"] is None, "the voiceprint match confidence is withheld"
     assert rows[0]["verified"] is False
 
 
-def test_cross_media_by_name_omits_voiceprint_named_speakers_while_off(
-    client, user_token_headers, db_session, normal_user
-):
+def test_cross_media_by_name_omits_voiceprint_named_speakers_while_off(as_owner):
     """The name branch (no profile): a voiceprint-made namesake is not offered while off."""
-    f_human, f_machine = make_file(db_session, normal_user), make_file(db_session, normal_user)
-    human = make_speaker(
-        db_session, normal_user, f_human, display_name="Alice", identity_source="human"
+    f_human, f_machine = (
+        make_file(as_owner.db, as_owner.user),
+        make_file(as_owner.db, as_owner.user),
     )
-    profile = make_profile(db_session, normal_user, "Alice")
+    human = make_speaker(
+        as_owner.db, as_owner.user, f_human, display_name="Alice", identity_source="human"
+    )
+    profile = make_profile(as_owner.db, as_owner.user, "Alice")
     make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         f_machine,
         display_name="Alice",
         profile_id=profile.id,
@@ -151,11 +146,11 @@ def test_cross_media_by_name_omits_voiceprint_named_speakers_while_off(
         identity_source="voiceprint",
         confidence=0.9,
     )
-    db_session.commit()
+    as_owner.db.commit()
 
-    on = {row["media_file_id"] for row in _cross_media(client, user_token_headers, human)}
-    _off(db_session, normal_user)
-    off = {row["media_file_id"] for row in _cross_media(client, user_token_headers, human)}
+    on = {row["media_file_id"] for row in _cross_media(as_owner, human)}
+    _off(as_owner.db, as_owner.user)
+    off = {row["media_file_id"] for row in _cross_media(as_owner, human)}
 
     assert on == {str(f_human.uuid), str(f_machine.uuid)}, "control: listed while on"
     assert off == {str(f_human.uuid)}
@@ -184,27 +179,23 @@ def test_each_occurrence_is_judged_by_its_own_files_scope(db_session, normal_use
     assert shown == {str(files[k].uuid) for k in ("self", "on", "off_h")}
 
 
-def test_the_media_preview_withholds_a_voiceprint_made_name_while_off(
-    client, user_token_headers, db_session, normal_user
-):
-    f = make_file(db_session, normal_user)
+def test_the_media_preview_withholds_a_voiceprint_made_name_while_off(as_owner):
+    f = make_file(as_owner.db, as_owner.user)
     sp = make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         f,
         display_name="Alice",
         verified=True,
         identity_source="voiceprint",
     )
-    db_session.commit()
-    on = client.get(
+    as_owner.db.commit()
+    on = as_owner.get(
         f"/api/speaker-clusters/speakers/{sp.uuid}/media-preview",
-        headers=_headers(user_token_headers),
     )
-    _off(db_session, normal_user)
-    off = client.get(
+    _off(as_owner.db, as_owner.user)
+    off = as_owner.get(
         f"/api/speaker-clusters/speakers/{sp.uuid}/media-preview",
-        headers=_headers(user_token_headers),
     )
 
     assert on.status_code == off.status_code == 200, off.text
@@ -212,19 +203,16 @@ def test_the_media_preview_withholds_a_voiceprint_made_name_while_off(
     assert off.json()["speaker_name"] == "SPEAKER_00"
 
 
-def test_the_media_preview_keeps_a_persons_name_while_off(
-    client, user_token_headers, db_session, normal_user
-):
-    f = make_file(db_session, normal_user)
+def test_the_media_preview_keeps_a_persons_name_while_off(as_owner):
+    f = make_file(as_owner.db, as_owner.user)
     sp = make_speaker(
-        db_session, normal_user, f, display_name="Alice", verified=True, identity_source="human"
+        as_owner.db, as_owner.user, f, display_name="Alice", verified=True, identity_source="human"
     )
-    db_session.commit()
-    _off(db_session, normal_user)
+    as_owner.db.commit()
+    _off(as_owner.db, as_owner.user)
 
-    r = client.get(
+    r = as_owner.get(
         f"/api/speaker-clusters/speakers/{sp.uuid}/media-preview",
-        headers=_headers(user_token_headers),
     )
 
     assert r.json()["speaker_name"] == "Alice"

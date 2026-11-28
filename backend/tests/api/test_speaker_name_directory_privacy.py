@@ -19,10 +19,6 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 URL = "/api/speakers"
 
 
-def _headers(user_token_headers: dict) -> dict:
-    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
-
-
 def _seed(db, user):
     """Alice: named and linked by a voiceprint. Bob: typed, unlinked. Cara: typed, machine link."""
     alice_profile = make_profile(db, user, "Alice")
@@ -68,18 +64,16 @@ def _switch_off(db, user) -> None:
     db.commit()
 
 
-def _directory(client, headers, **params):
-    response = client.get(URL, params={"for_filter": "true", **params}, headers=headers)
+def _directory(actor, **params):
+    response = actor.get(URL, params={"for_filter": "true", **params})
     assert response.status_code == 200, response.text
     return {(r["display_name"] or r["name"]): r for r in response.json()}
 
 
-def test_a_name_a_voiceprint_made_is_offered_while_on(
-    client, user_token_headers, db_session, normal_user
-):
-    alice, *_rest, alice_profile, _cara_profile = _seed(db_session, normal_user)
+def test_a_name_a_voiceprint_made_is_offered_while_on(as_owner):
+    alice, *_rest, alice_profile, _cara_profile = _seed(as_owner.db, as_owner.user)
 
-    offered = _directory(client, _headers(user_token_headers))
+    offered = _directory(as_owner)
 
     assert set(offered) == {"Alice", "Bob", "Cara"}
     assert offered["Alice"]["profile_id"] == str(alice_profile.uuid)
@@ -87,15 +81,14 @@ def test_a_name_a_voiceprint_made_is_offered_while_on(
     assert alice.display_name == "Alice"
 
 
-def test_a_hidden_machine_name_is_not_offered(client, user_token_headers, db_session, normal_user):
-    _seed(db_session, normal_user)
-    _switch_off(db_session, normal_user)
-    headers = _headers(user_token_headers)
+def test_a_hidden_machine_name_is_not_offered(as_owner):
+    _seed(as_owner.db, as_owner.user)
+    _switch_off(as_owner.db, as_owner.user)
 
-    offered = _directory(client, headers)
+    offered = _directory(as_owner)
     assert set(offered) == {"Bob", "Cara"}, "Alice is the machine's; Bob and Cara are typed"
 
-    with_unnamed = _directory(client, headers, include_unnamed="true")
+    with_unnamed = _directory(as_owner, include_unnamed="true")
     assert "Alice" not in with_unnamed
     assert with_unnamed["SPEAKER_00"]["is_unnamed"] is True, (
         "the hidden speaker is listed under its diarizer label, flagged, never as a person"
@@ -103,46 +96,37 @@ def test_a_hidden_machine_name_is_not_offered(client, user_token_headers, db_ses
     assert with_unnamed["Bob"]["is_unnamed"] is False
 
 
-def test_a_typed_name_stays_offered_but_its_machine_link_is_hidden(
-    client, user_token_headers, db_session, normal_user
-):
-    _seed(db_session, normal_user)
-    headers = _headers(user_token_headers)
-    on = _directory(client, headers)
+def test_a_typed_name_stays_offered_but_its_machine_link_is_hidden(as_owner):
+    _seed(as_owner.db, as_owner.user)
+    on = _directory(as_owner)
     assert on["Cara"]["profile_id"] is not None, "control: the link is shown while on"
 
-    _switch_off(db_session, normal_user)
-    off = _directory(client, headers)
+    _switch_off(as_owner.db, as_owner.user)
+    off = _directory(as_owner)
 
     assert off["Cara"]["profile_id"] is None
     assert off["Cara"]["is_unnamed"] is False
     assert "Bob" in off
 
 
-def test_profile_scoping_follows_the_links_that_are_shown(
-    client, user_token_headers, db_session, normal_user
-):
-    _alice, _bob, _cara, alice_profile, cara_profile = _seed(db_session, normal_user)
-    headers = _headers(user_token_headers)
-    assert set(_directory(client, headers, profile_id=str(cara_profile.uuid))) == {"Cara"}
-    assert set(_directory(client, headers, is_profile="true")) == {"Alice", "Cara"}
+def test_profile_scoping_follows_the_links_that_are_shown(as_owner):
+    _alice, _bob, _cara, alice_profile, cara_profile = _seed(as_owner.db, as_owner.user)
+    assert set(_directory(as_owner, profile_id=str(cara_profile.uuid))) == {"Cara"}
+    assert set(_directory(as_owner, is_profile="true")) == {"Alice", "Cara"}
 
-    _switch_off(db_session, normal_user)
+    _switch_off(as_owner.db, as_owner.user)
 
-    assert _directory(client, headers, profile_id=str(cara_profile.uuid)) == {}
-    assert _directory(client, headers, profile_id=str(alice_profile.uuid)) == {}
-    assert _directory(client, headers, is_profile="true") == {}
-    assert set(_directory(client, headers, is_profile="false")) == {"Bob", "Cara"}
+    assert _directory(as_owner, profile_id=str(cara_profile.uuid)) == {}
+    assert _directory(as_owner, profile_id=str(alice_profile.uuid)) == {}
+    assert _directory(as_owner, is_profile="true") == {}
+    assert set(_directory(as_owner, is_profile="false")) == {"Bob", "Cara"}
 
 
 @pytest.mark.parametrize("term", ["Alice", "alic"])
-def test_searching_for_a_hidden_name_finds_nothing(
-    term, client, user_token_headers, db_session, normal_user
-):
-    _seed(db_session, normal_user)
-    headers = _headers(user_token_headers)
-    assert "Alice" in _directory(client, headers, q=term), "control: found while on"
+def test_searching_for_a_hidden_name_finds_nothing(as_owner, term):
+    _seed(as_owner.db, as_owner.user)
+    assert "Alice" in _directory(as_owner, q=term), "control: found while on"
 
-    _switch_off(db_session, normal_user)
+    _switch_off(as_owner.db, as_owner.user)
 
-    assert _directory(client, headers, q=term) == {}
+    assert _directory(as_owner, q=term) == {}

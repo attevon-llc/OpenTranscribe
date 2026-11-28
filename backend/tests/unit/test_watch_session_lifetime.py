@@ -14,6 +14,7 @@ import contextlib
 import uuid as uuid_mod
 
 import pytest
+from fixtures.media_rows import add_watch_source
 
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
@@ -28,17 +29,9 @@ from tests.unit._session_lifetime_trackers import make_transcribed_file
 # 3. watch_source.stitch_and_import / send_notification
 # --------------------------------------------------------------------------- #
 def _make_watch_source(db_session, user, *, source_type="s3"):
-    source = WatchSource(
-        uuid=uuid_mod.uuid4(),
-        name=f"src-{uuid_mod.uuid4().hex[:8]}",
-        source_type=source_type,
-        user_id=user.id,
-        created_by=user.id,
-        auto_transcribe=False,
+    return add_watch_source(
+        db_session, user.id, source_type=source_type, auto_transcribe=False, commit=False
     )
-    db_session.add(source)
-    db_session.flush()
-    return source
 
 
 @pytest.fixture

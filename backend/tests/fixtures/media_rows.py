@@ -17,6 +17,7 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
+from app.models.watch_source import WatchSource
 
 
 def add_organization(db, prefix: str = "org") -> Organization:
@@ -65,6 +66,53 @@ def add_media_file(
     return media_file
 
 
+def add_collection(
+    db,
+    owner,
+    media_files: MediaFile | Sequence[MediaFile] = (),
+    *,
+    name: str | None = None,
+    organization_id: int | None = None,
+    commit: bool = True,
+) -> Collection:
+    """A collection of ``owner`` holding ``media_files``, in ``organization_id`` or personal scope.
+
+    With ``commit=False`` everything is only flushed, for tests that count or intercept commits.
+    """
+    files = [media_files] if isinstance(media_files, MediaFile) else list(media_files)
+    collection = Collection(
+        user_id=owner.id,
+        organization_id=organization_id,
+        name=name or f"collection-{uuid.uuid4().hex[:8]}",
+    )
+    db.add(collection)
+    db.flush()
+    db.add_all(
+        CollectionMember(collection_id=collection.id, media_file_id=item.id) for item in files
+    )
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return collection
+
+
+def grant_collection(
+    db, collection: Collection, grantee, *, permission: str = "viewer"
+) -> CollectionShare:
+    """Share ``collection`` with the user ``grantee``, as the collection's owner."""
+    share = CollectionShare(
+        collection_id=collection.id,
+        shared_by_id=collection.user_id,
+        target_type="user",
+        target_user_id=grantee.id,
+        permission=permission,
+    )
+    db.add(share)
+    db.flush()
+    return share
+
+
 def add_collection_share(
     db,
     owner,
@@ -78,24 +126,37 @@ def add_collection_share(
     The collection takes the first file's organization, so the share stays inside one tenant.
     """
     files = [media_files] if isinstance(media_files, MediaFile) else list(media_files)
-    collection = Collection(
-        user_id=owner.id,
-        organization_id=files[0].organization_id,
+    collection = add_collection(
+        db,
+        owner,
+        files,
         name=f"shared-{uuid.uuid4().hex[:8]}",
+        organization_id=files[0].organization_id,
     )
-    db.add(collection)
-    db.flush()
-    db.add_all(
-        CollectionMember(collection_id=collection.id, media_file_id=item.id) for item in files
-    )
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=grantee.id,
-            permission=permission,
-        )
-    )
+    grant_collection(db, collection, grantee, permission=permission)
     db.commit()
     return collection
+
+
+def add_watch_source(
+    db, owner_id: int, *, source_type: str = "local", commit: bool = True, **columns: Any
+) -> WatchSource:
+    """A watch source created by user ``owner_id``; ``columns`` overrides any default."""
+    values: dict[str, Any] = {
+        "uuid": uuid.uuid4(),
+        "user_id": owner_id,
+        "created_by": owner_id,
+        "name": f"watch-{uuid.uuid4().hex[:8]}",
+        "source_type": source_type,
+    }
+    if source_type == "local":
+        values["local_path"] = f"pytest/{uuid.uuid4().hex[:8]}"
+    values.update(columns)
+    source = WatchSource(**values)
+    db.add(source)
+    if commit:
+        db.commit()
+        db.refresh(source)
+    else:
+        db.flush()
+    return source

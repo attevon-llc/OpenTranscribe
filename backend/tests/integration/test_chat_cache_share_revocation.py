@@ -22,6 +22,8 @@ import os
 import uuid as uuid_pkg
 
 import pytest
+from fixtures.media_rows import add_collection
+from fixtures.media_rows import grant_collection
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
@@ -214,19 +216,10 @@ def _grant_and_run_index_update(media_file, owner, guest, db_session):
     """Real collection-share grant, then the real ``update_file_access_index`` call."""
     from app.tasks.search_file_field_tasks import update_file_access_index
 
-    collection = Collection(name=f"revoke-repro-{uuid_pkg.uuid4().hex[:8]}", user_id=owner.id)
-    db_session.add(collection)
-    db_session.flush()
-    member = CollectionMember(collection_id=collection.id, media_file_id=media_file.id)
-    db_session.add(member)
-    db_session.flush()
-    share = CollectionShare(
-        collection_id=collection.id,
-        shared_by_id=owner.id,
-        target_type="user",
-        target_user_id=guest.id,
+    collection = add_collection(
+        db_session, owner, media_file, name=f"revoke-repro-{uuid_pkg.uuid4().hex[:8]}", commit=False
     )
-    db_session.add(share)
+    share = grant_collection(db_session, collection, guest)
     db_session.commit()
 
     result = update_file_access_index([media_file.id])

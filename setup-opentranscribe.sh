@@ -180,6 +180,13 @@ fi
 
 # ===== platform and GPU detection =====
 
+# cpu_forced: the one answer to "did the operator choose CPU-only", whether by --cpu, by
+# OPENTRANSCRIBE_FORCE_CPU, or because --lite implies it. Detection, the summary and the
+# announcements all ask this instead of comparing FORCE_CPU themselves.
+cpu_forced() {
+    [[ "$FORCE_CPU" == "true" ]]
+}
+
 detect_platform() {
     echo -e "${BLUE}🔍 Detecting platform and hardware...${NC}"
 
@@ -295,7 +302,7 @@ detect_hardware_acceleration() {
     # What keeps later starts off the GPU is FORCE_CPU_MODE=true, written to .env from
     # FORCE_CPU and read by opentranscribe.sh's force_cpu_mode_requested; USE_GPU in
     # .env is not consulted when the compose overlays are chosen.
-    if [[ "$FORCE_CPU" == "true" ]]; then
+    if cpu_forced; then
         echo "✓ CPU-only mode requested (--cpu or OPENTRANSCRIBE_FORCE_CPU)"
         echo "  Skipping GPU detection"
         use_cpu_defaults
@@ -2656,7 +2663,7 @@ print_configuration_summary() {
     echo "┌─ Hardware:"
     echo "│  • Platform: $DETECTED_PLATFORM ($ARCH)"
     local device_line="$DETECTED_DEVICE ($COMPUTE_TYPE precision)"
-    if [[ "$FORCE_CPU" == "true" ]]; then
+    if cpu_forced; then
         device_line="cpu ($COMPUTE_TYPE precision), forced by --cpu / OPENTRANSCRIBE_FORCE_CPU"
     fi
     echo "│  • Device: $device_line"
@@ -2694,7 +2701,7 @@ print_cpu_mode_notes() {
         echo -e "${YELLOW}╔══════════════════════════════════════════════════╗${NC}"
         echo -e "${YELLOW}║  🧮  CPU-Only Mode — Performance Notes          ║${NC}"
         echo -e "${YELLOW}╚══════════════════════════════════════════════════╝${NC}"
-        if [[ "$FORCE_CPU" == "true" ]]; then
+        if cpu_forced; then
             echo "   • Reason: forced via --cpu / OPENTRANSCRIBE_FORCE_CPU"
         else
             echo "   • Reason: no NVIDIA GPU detected on this host"
@@ -3018,7 +3025,7 @@ announce_install_mode() {
         echo "   in Settings. See docs: API-Lite Deployment."
         return 0
     fi
-    if [[ "$FORCE_CPU" == "true" ]]; then
+    if cpu_forced; then
         echo -e "${BLUE}ℹ️  CPU-only install mode selected (full image, GPU detection and GPU overlay skipped)${NC}"
     fi
 }

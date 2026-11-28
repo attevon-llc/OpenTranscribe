@@ -92,11 +92,11 @@ TEST_SCENARIO="upgrade"
 # docker compose stays at its default ('opentranscribe') so this scenario
 # exercises stock container, network, and volume names — same as a real user.
 TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-upgrade}"
-# Defaulted = "this run picks a fresh timestamped root". `--cleanup` then means the LAST
-# run's root, which gr_check_test_root records (issue #1195); see gr_cleanup.
 TEST_ROOT_DEFAULTED=0
 [[ -n "${TEST_ROOT:-}" ]] || TEST_ROOT_DEFAULTED=1
-TEST_ROOT="${TEST_ROOT:-/mnt/nvm/opentranscribe-test-runs/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
+# shellcheck source=lib/test-runs-dir.sh
+source "$LIB_DIR/test-runs-dir.sh"
+TEST_ROOT="${TEST_ROOT:-$OT_TEST_RUNS_DIR/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H%M%S)}"
 TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 
 # FROM/TO are DISCOVERED, not hardcoded.
@@ -215,7 +215,7 @@ down between hops. FROM_VERSIONS (plural) overrides the derived set outright.
 
 Env:
   TEST_PROJECT_NAME      default ot-reltest-upgrade  (used as label namespace)
-  TEST_ROOT              default /mnt/nvm/opentranscribe-test-runs/<name>-<ts>
+  TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
                          (multi-hop: the ROLL-UP root; each hop gets its own
                          TEST_ROOT/from-<version>/ beneath it)
   FROM_VERSION           pins exactly one hop; unset = derive/dispatch (below)
@@ -780,7 +780,7 @@ phase_03_prepare_v033_compose() {
     # The shared cache lives outside any test-root so it survives --cleanup
     # tear-downs. If a pre-warmed live cache exists at the production path,
     # we rsync it in on first use (read-only source, no writes to live path).
-    local shared_cache="/mnt/nvm/opentranscribe-test-runs/.shared-model-cache"
+    local shared_cache="$OT_SHARED_MODEL_CACHE"
     local model_cache="$shared_cache"
     mkdir -p "$model_cache/huggingface" "$model_cache/torch" \
              "$model_cache/nltk_data" "$model_cache/sentence-transformers" \

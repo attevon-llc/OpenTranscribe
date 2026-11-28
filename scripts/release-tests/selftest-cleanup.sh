@@ -38,6 +38,8 @@ export GR_OWNED_STAMP="/tmp/ot-selftest-owned-stamp"
 
 mkdir -p "$TEST_ROOT"
 
+# shellcheck source=lib/test-runs-dir.sh
+source "$SCRIPT_DIR/lib/test-runs-dir.sh"
 # shellcheck source=lib/guardrails.sh
 source "$SCRIPT_DIR/lib/guardrails.sh"
 # guardrails installs an EXIT trap for the repo .env check; we test functions
@@ -176,7 +178,7 @@ done
 # check has to be inside a sanctioned test area to be removed.
 for bad_root in /mnt/nas/opentranscribe-minio /home /var/lib; do
     case "$(gr_realpath "$bad_root")" in
-        /mnt/nvm/opentranscribe-test-runs/*|/tmp/ot-reltest-*)
+        "$OT_TEST_RUNS_DIR"/*|/tmp/ot-reltest-*)
             bad "$bad_root matches the cleanup allowlist" ;;
         *)
             ok "$bad_root is outside the cleanup allowlist" ;;

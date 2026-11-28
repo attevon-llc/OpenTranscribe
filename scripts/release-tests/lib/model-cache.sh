@@ -275,7 +275,7 @@ mc_live_cache_dir() {
 #     would silently start with no diar-native export and pay a full ONNX export at first
 #     boot (test-fresh-install.sh's phase 03, test-lite-mode.sh's phase 03);
 #   * MEASURED 2026-09-07, before this change: the shared cache at
-#     /mnt/nvm/opentranscribe-test-runs/.shared-model-cache had `.seeded-from-live` dated
+#     $OT_SHARED_MODEL_CACHE had `.seeded-from-live` dated
 #     2026-08-10 and NO `diar-native` directory at all, while the live cache had 462 MB of
 #     exported weights sitting right there;
 #   * and the next subdir added would have repeated the whole story, because a one-subdir

@@ -63,7 +63,14 @@ call these functions, not `axios` directly.
   in callers; ignore cancelled requests (`isRequestCancelled`).
 - **Push filtering/sorting/pagination to the server** as query params — don't fetch-all-then-filter
   in the client. Several modules already do this (clusters, search, gallery).
-- Mirror backend Pydantic schemas in the TS types; don't reverse-engineer shapes.
+- **Wire types come from the contract.** `generated/openapi.d.ts` is written by
+  `npm run generate:api-types` from `backend/openapi.json` (openapi-typescript, pinned exactly) and
+  never edited by hand; a type for a payload the backend already declares is an alias of
+  `components['schemas'][...]` (see `$lib/types/tag`, `$lib/services/configService`). Regenerate it
+  in the same commit as the snapshot: the `api-types-current` push-stage hook runs
+  `npm run check:api-types` and fails on drift. Write a type by hand only for request shapes the
+  schema cannot express (a defaulted field the caller may omit). Prefer a new alias over a new
+  hand-written mirror when you touch a module.
 
 ## Gotchas
 

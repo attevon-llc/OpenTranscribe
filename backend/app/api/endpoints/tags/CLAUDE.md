@@ -19,6 +19,9 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   SAVEPOINT recovery from a concurrent duplicate; only auto-label passes `enforce_hold=False`,
   because its own frozen gate deliberately lets a file held mid-first-run finish that run.
   Every committed change ends in `TagChange(...).announce(db)`.
+- **`GET /tags/similar?name=` is the one near-match rule.** It answers `Tag | null` from
+  `TagResolver.closest` over the tags the caller can attach (`owned_or_system`), after
+  `clean_tag_name`. The tag editor asks it instead of carrying a copy of the similarity ratio.
 - **The tag plane has THREE scopes, and mixing them up is the bug** (`v374_add_tag_user_id`).
   The first two live in `services/tag_scope.py` so nothing re-derives them:
   | Scope | Rule | Used by |

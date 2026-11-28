@@ -40,10 +40,6 @@ _RENAME_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.dela
 _UPDATE_TASK = "app.tasks.speaker_update_task.process_speaker_update_background.delay"
 
 
-def _headers(user_token_headers: dict) -> dict:
-    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
-
-
 def _fresh(db, speaker_id: int) -> Speaker:
     db.expire_all()
     row: Speaker | None = db.get(Speaker, speaker_id)
@@ -266,70 +262,64 @@ def _machine_named(db, user, *, name: str = "Alice", linked: bool = True):
     return speaker, profile
 
 
-def _put_display_name(client, headers, speaker, profile, user, db):
+def _put_display_name(actor, speaker, profile):
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        return client.put(
-            f"/api/speakers/{speaker.uuid}", json={"display_name": "Zed"}, headers=headers
-        )
+        return actor.put(f"/api/speakers/{speaker.uuid}", json={"display_name": "Zed"})
 
 
-def _put_profile_action(client, headers, speaker, profile, user, db):
+def _put_profile_action(actor, speaker, profile):
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        return client.put(
+        return actor.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed", "profile_action": "create_new_profile"},
-            headers=headers,
         )
 
 
-def _put_verified(client, headers, speaker, profile, user, db):
+def _put_verified(actor, speaker, profile):
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        return client.put(f"/api/speakers/{speaker.uuid}", json={"verified": True}, headers=headers)
+        return actor.put(f"/api/speakers/{speaker.uuid}", json={"verified": True})
 
 
-def _verify_accept(client, headers, speaker, profile, user, db):
-    other = make_profile(db, user, "Zed")
-    db.commit()
+def _verify_accept(actor, speaker, profile):
+    other = make_profile(actor.db, actor.user, "Zed")
+    actor.db.commit()
     with patch(_RENAME_DELAY):
-        return client.post(
+        return actor.post(
             f"/api/speakers/{speaker.uuid}/verify",
             params={"action": "accept", "profile_uuid": str(other.uuid)},
-            headers=headers,
         )
 
 
-def _verify_create_profile(client, headers, speaker, profile, user, db):
+def _verify_create_profile(actor, speaker, profile):
     with patch(_RENAME_DELAY):
-        return client.post(
+        return actor.post(
             f"/api/speakers/{speaker.uuid}/verify",
             params={"action": "create_profile", "profile_name": "Zed"},
-            headers=headers,
         )
 
 
-def _assign_profile(client, headers, speaker, profile, user, db):
-    other = make_profile(db, user, "Zed")
-    db.commit()
+def _assign_profile(actor, speaker, profile):
+    other = make_profile(actor.db, actor.user, "Zed")
+    actor.db.commit()
     with (
         patch(_RENAME_DELAY),
         patch("app.tasks.speaker_update_task.process_speaker_update_background.delay"),
     ):
-        return client.post(
+        return actor.post(
             f"/api/speaker-profiles/speakers/{speaker.uuid}/assign-profile",
             params={"profile_uuid": str(other.uuid)},
-            headers=headers,
         )
 
 
 def _batch(action: str, **extra: Any):
-    def call(client, headers, speaker, profile, user, db):
+    def call(actor, speaker, profile):
         body: dict[str, Any] = {"speaker_uuids": [str(speaker.uuid)], "action": action, **extra}
         if action == "assign":
-            other = make_profile(db, user, "Zed")
-            db.commit()
+            other = make_profile(actor.db, actor.user, "Zed")
+            actor.db.commit()
             body["profile_uuid"] = str(other.uuid)
         with patch(_RENAME_DELAY):
-            return client.post("/api/speaker-clusters/batch-verify", json=body, headers=headers)
+            return actor.post("/api/speaker-clusters/batch-verify", json=body)
 
     return call
 
@@ -348,19 +338,16 @@ _HUMAN_ACTIONS = {
 
 
 @pytest.mark.parametrize("action", sorted(_HUMAN_ACTIONS))
-def test_each_human_action_turns_a_voiceprint_identity_into_a_human_one(
-    action, client, user_token_headers, db_session, normal_user
-):
-    speaker, profile = _machine_named(db_session, normal_user)
-    headers = _headers(user_token_headers)
+def test_each_human_action_turns_a_voiceprint_identity_into_a_human_one(as_owner, action):
+    speaker, profile = _machine_named(as_owner.db, as_owner.user)
 
-    response = _HUMAN_ACTIONS[action](client, headers, speaker, profile, normal_user, db_session)
+    response = _HUMAN_ACTIONS[action](as_owner, speaker, profile)
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert row.identity_source == "human", f"{action} left the source as {row.identity_source!r}"
     assert row.display_name, "control: the action named the speaker"
-    assert _shown_while_off(db_session, normal_user, speaker.id) == row.display_name
+    assert _shown_while_off(as_owner.db, as_owner.user, speaker.id) == row.display_name
 
 
 def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
@@ -396,30 +383,25 @@ def test_creating_a_new_profile_from_a_typed_name_is_a_human_identity(db_session
     assert row.identity_source == "human"
 
 
-def test_creating_a_named_speaker_is_a_human_identity_and_an_unnamed_one_is_not(
-    client, user_token_headers, db_session, normal_user
-):
-    media_file = make_file(db_session, normal_user)
-    db_session.commit()
-    headers = _headers(user_token_headers)
+def test_creating_a_named_speaker_is_a_human_identity_and_an_unnamed_one_is_not(as_owner):
+    media_file = make_file(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
-    named = client.post(
+    named = as_owner.post(
         "/api/speakers",
         params={"media_file_uuid": str(media_file.uuid)},
         json={"name": "SPEAKER_07", "display_name": "Zed"},
-        headers=headers,
     )
-    unnamed = client.post(
+    unnamed = as_owner.post(
         "/api/speakers",
         params={"media_file_uuid": str(media_file.uuid)},
         json={"name": "SPEAKER_08"},
-        headers=headers,
     )
 
     assert named.status_code == unnamed.status_code == 200, (named.text, unnamed.text)
     sources = {
         r.name: r.identity_source
-        for r in db_session.query(Speaker).filter(Speaker.media_file_id == media_file.id)
+        for r in as_owner.db.query(Speaker).filter(Speaker.media_file_id == media_file.id)
     }
     assert sources == {"SPEAKER_07": "human", "SPEAKER_08": None}
 
@@ -450,11 +432,9 @@ def test_a_name_typed_for_a_speaker_with_no_profile_yet_is_human(
 # --------------------------------------------------------------------------- #
 
 
-def _clear_name(client, headers, speaker):
+def _clear_name(actor, speaker):
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        return client.put(
-            f"/api/speakers/{speaker.uuid}", json={"display_name": ""}, headers=headers
-        )
+        return actor.put(f"/api/speakers/{speaker.uuid}", json={"display_name": ""})
 
 
 @pytest.mark.parametrize(
@@ -470,25 +450,23 @@ def _clear_name(client, headers, speaker):
         ("human", False, None),
     ],
 )
-def test_clearing_a_name_settles_what_is_left(
-    before, linked, expected, client, user_token_headers, db_session, normal_user
-):
-    profile = make_profile(db_session, normal_user, "Alice")
+def test_clearing_a_name_settles_what_is_left(as_owner, before, linked, expected):
+    profile = make_profile(as_owner.db, as_owner.user, "Alice")
     speaker = make_speaker(
-        db_session,
-        normal_user,
-        make_file(db_session, normal_user),
+        as_owner.db,
+        as_owner.user,
+        make_file(as_owner.db, as_owner.user),
         display_name="Alice",
         verified=True,
         profile_id=profile.id if linked else None,
         identity_source=before,
     )
-    db_session.commit()
+    as_owner.db.commit()
 
-    response = _clear_name(client, _headers(user_token_headers), speaker)
+    response = _clear_name(as_owner, speaker)
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert not row.display_name
     assert row.identity_source == expected
 
@@ -565,19 +543,19 @@ def test_unassigning_from_a_promoted_cluster_unlinks_with_the_same_rule(db_sessi
     [("voiceprint", "human"), ("human", "voiceprint")],
 )
 def test_merging_two_speakers_leaves_the_survivors_identity_as_it_was(
-    source_identity, target_identity, client, user_token_headers, db_session, normal_user
+    as_owner, source_identity, target_identity
 ):
     """The survivor keeps its OWN name and link, so it keeps its own provenance too.
 
     A person merging two diarized speakers does not confirm a machine name: a ``voiceprint``
     survivor stays one, and a ``human`` survivor is not downgraded by a machine-named source.
     """
-    profile_a = make_profile(db_session, normal_user, "Alice")
-    profile_b = make_profile(db_session, normal_user, "Bea")
-    media_file = make_file(db_session, normal_user)
+    profile_a = make_profile(as_owner.db, as_owner.user, "Alice")
+    profile_b = make_profile(as_owner.db, as_owner.user, "Bea")
+    media_file = make_file(as_owner.db, as_owner.user)
     source = make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         media_file,
         "SPEAKER_00",
         display_name="Alice",
@@ -585,29 +563,27 @@ def test_merging_two_speakers_leaves_the_survivors_identity_as_it_was(
         identity_source=source_identity,
     )
     target = make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         media_file,
         "SPEAKER_01",
         display_name="Bea",
         profile_id=profile_b.id,
         identity_source=target_identity,
     )
-    db_session.commit()
+    as_owner.db.commit()
 
     with (
         patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
-        response = client.post(
-            f"/api/speakers/{source.uuid}/merge/{target.uuid}", headers=_headers(user_token_headers)
-        )
+        response = as_owner.post(f"/api/speakers/{source.uuid}/merge/{target.uuid}")
 
     assert response.status_code == 200, response.text
-    survivor = _fresh(db_session, target.id)
+    survivor = _fresh(as_owner.db, target.id)
     assert (survivor.display_name, survivor.profile_id) == ("Bea", profile_b.id)
     assert survivor.identity_source == target_identity
-    assert db_session.get(Speaker, source.id) is None, "control: the source really was merged away"
+    assert as_owner.db.get(Speaker, source.id) is None, "control: the source really was merged away"
 
 
 def test_the_label_a_tracker_records_follows_the_source_set_before_it(db_session, normal_user):

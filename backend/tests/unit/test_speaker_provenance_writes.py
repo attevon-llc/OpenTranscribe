@@ -72,10 +72,6 @@ def _sgd(row: Speaker) -> dict[str, Any]:
     return row.suggestion_detail
 
 
-def _headers(user_token_headers: dict) -> dict:
-    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
-
-
 def _fresh(db, speaker_id: int) -> Speaker:
     db.expire_all()
     row: Speaker | None = db.get(Speaker, speaker_id)
@@ -133,60 +129,51 @@ def _assert_recorded_by(row: Speaker, user, origin: str, *, before: datetime) ->
 # --------------------------------------------------------------------------- #
 
 
-def test_a_typed_rename_records_the_person_the_time_and_the_origin(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    db_session.commit()
+def test_a_typed_rename_records_the_person_the_time_and_the_origin(as_owner):
+    speaker = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    as_owner.db.commit()
     before = datetime.now(UTC)
 
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        response = client.put(
+        response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed"},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
-    _assert_recorded_by(row, normal_user, "typed", before=before)
+    row = _fresh(as_owner.db, speaker.id)
+    _assert_recorded_by(row, as_owner.user, "typed", before=before)
     assert "accepted_suggestion" not in _idd(row)
 
 
-def test_typing_the_suggested_name_records_which_voice_suggestion_was_accepted(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _voice_suggested(db_session, normal_user)
-    db_session.commit()
+def test_typing_the_suggested_name_records_which_voice_suggestion_was_accepted(as_owner):
+    speaker = _voice_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        response = client.put(
+        response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Alice"},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert _idd(row)["accepted_suggestion"] == {"source": "voice_match"}
     assert (row.suggested_name, row.suggestion_detail) == (None, None), "the suggestion is spent"
 
 
-def test_accepting_an_llm_suggestion_records_the_provider_and_model(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _llm_suggested(db_session, normal_user)
-    db_session.commit()
+def test_accepting_an_llm_suggestion_records_the_provider_and_model(as_owner):
+    speaker = _llm_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        response = client.put(
+        response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Alice"},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    accepted = _idd(_fresh(db_session, speaker.id))["accepted_suggestion"]
+    accepted = _idd(_fresh(as_owner.db, speaker.id))["accepted_suggestion"]
     assert accepted == {
         "source": "llm_analysis",
         "confidence": 0.8,
@@ -194,40 +181,34 @@ def test_accepting_an_llm_suggestion_records_the_provider_and_model(
     }
 
 
-def test_typing_a_different_name_does_not_claim_to_have_accepted_the_suggestion(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _llm_suggested(db_session, normal_user)
-    db_session.commit()
+def test_typing_a_different_name_does_not_claim_to_have_accepted_the_suggestion(as_owner):
+    speaker = _llm_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        client.put(
+        as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Someone Else"},
-            headers=_headers(user_token_headers),
         )
 
-    assert "accepted_suggestion" not in _idd(_fresh(db_session, speaker.id))
+    assert "accepted_suggestion" not in _idd(_fresh(as_owner.db, speaker.id))
 
 
-def test_creating_a_profile_while_renaming_records_the_profile_as_the_origin(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    db_session.commit()
+def test_creating_a_profile_while_renaming_records_the_profile_as_the_origin(as_owner):
+    speaker = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    as_owner.db.commit()
 
     with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
-        response = client.put(
+        response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed", "profile_action": "create_new_profile"},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert row.profile_id is not None, "control: the profile was created and linked"
     assert (row.identity_source_user_id, _idd(row)["origin"]) == (
-        normal_user.id,
+        as_owner.user.id,
         "profile_created",
     )
 
@@ -254,23 +235,20 @@ def test_the_background_profile_step_keeps_the_record_the_request_made(db_sessio
     assert (row.identity_source_at, row.identity_source_detail) == first
 
 
-def test_creating_a_named_speaker_records_the_creator(
-    client, user_token_headers, db_session, normal_user
-):
-    media_file = make_file(db_session, normal_user)
-    db_session.commit()
+def test_creating_a_named_speaker_records_the_creator(as_owner):
+    media_file = make_file(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
-    response = client.post(
+    response = as_owner.post(
         "/api/speakers",
         params={"media_file_uuid": str(media_file.uuid)},
         json={"name": "SPEAKER_07", "display_name": "Zed"},
-        headers=_headers(user_token_headers),
     )
 
     assert response.status_code == 200, response.text
-    row = db_session.query(Speaker).filter_by(media_file_id=media_file.id).one()
+    row = as_owner.db.query(Speaker).filter_by(media_file_id=media_file.id).one()
     assert (row.identity_source_user_id, _idd(row)["origin"]) == (
-        normal_user.id,
+        as_owner.user.id,
         "created",
     )
 
@@ -280,67 +258,58 @@ def test_creating_a_named_speaker_records_the_creator(
 # --------------------------------------------------------------------------- #
 
 
-def _batch(client, headers, body):
+def _batch(actor, body):
     with patch(_RENAME_DELAY):
-        return client.post("/api/speaker-clusters/batch-verify", json=body, headers=headers)
+        return actor.post("/api/speaker-clusters/batch-verify", json=body)
 
 
 @pytest.mark.parametrize("make", [_voice_suggested, _llm_suggested])
-def test_a_batch_accept_records_the_suggestion_it_accepted(
-    make, client, user_token_headers, db_session, normal_user
-):
-    speaker = make(db_session, normal_user)
+def test_a_batch_accept_records_the_suggestion_it_accepted(as_owner, make):
+    speaker = make(as_owner.db, as_owner.user)
     suggestion_source = speaker.suggestion_source
-    db_session.commit()
+    as_owner.db.commit()
     before = datetime.now(UTC)
 
     response = _batch(
-        client,
-        _headers(user_token_headers),
+        as_owner,
         {"speaker_uuids": [str(speaker.uuid)], "action": "accept"},
     )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
-    _assert_recorded_by(row, normal_user, "accepted_suggestion", before=before)
+    row = _fresh(as_owner.db, speaker.id)
+    _assert_recorded_by(row, as_owner.user, "accepted_suggestion", before=before)
     assert _idd(row)["accepted_suggestion"]["source"] == suggestion_source
 
 
-def test_a_batch_name_is_typed(client, user_token_headers, db_session, normal_user):
-    speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    db_session.commit()
+def test_a_batch_name_is_typed(as_owner):
+    speaker = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    as_owner.db.commit()
 
     _batch(
-        client,
-        _headers(user_token_headers),
+        as_owner,
         {"speaker_uuids": [str(speaker.uuid)], "action": "name", "display_name": "Zed"},
     )
 
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert (row.identity_source_user_id, _idd(row)["origin"]) == (
-        normal_user.id,
+        as_owner.user.id,
         "typed",
     )
 
 
-def test_assigning_one_speaker_a_profile_differs_from_a_batch_assign(
-    client, user_token_headers, db_session, normal_user
-):
-    profile = make_profile(db_session, normal_user, "Zed")
-    one = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    a = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    b = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    db_session.commit()
-    headers = _headers(user_token_headers)
+def test_assigning_one_speaker_a_profile_differs_from_a_batch_assign(as_owner):
+    profile = make_profile(as_owner.db, as_owner.user, "Zed")
+    one = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    a = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    b = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
+    as_owner.db.commit()
 
     single = _batch(
-        client,
-        headers,
+        as_owner,
         {"speaker_uuids": [str(one.uuid)], "action": "assign", "profile_uuid": str(profile.uuid)},
     )
     many = _batch(
-        client,
-        headers,
+        as_owner,
         {
             "speaker_uuids": [str(a.uuid), str(b.uuid)],
             "action": "assign",
@@ -349,30 +318,27 @@ def test_assigning_one_speaker_a_profile_differs_from_a_batch_assign(
     )
 
     assert single.status_code == many.status_code == 200, (single.text, many.text)
-    assert _idd(_fresh(db_session, one.id))["origin"] == "profile_assigned"
+    assert _idd(_fresh(as_owner.db, one.id))["origin"] == "profile_assigned"
     for speaker in (a, b):
-        row = _fresh(db_session, speaker.id)
+        row = _fresh(as_owner.db, speaker.id)
         assert _idd(row)["origin"] == "batch_assign"
-        assert row.identity_source_user_id == normal_user.id
+        assert row.identity_source_user_id == as_owner.user.id
 
 
-def test_an_inbox_accept_of_a_profile_records_the_accepted_suggestion(
-    client, user_token_headers, db_session, normal_user
-):
-    profile = make_profile(db_session, normal_user, "Alice")
-    speaker = _voice_suggested(db_session, normal_user)
-    db_session.commit()
+def test_an_inbox_accept_of_a_profile_records_the_accepted_suggestion(as_owner):
+    profile = make_profile(as_owner.db, as_owner.user, "Alice")
+    speaker = _voice_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     with patch(_RENAME_DELAY):
-        response = client.post(
+        response = as_owner.post(
             f"/api/speakers/{speaker.uuid}/verify",
             params={"action": "accept", "profile_uuid": str(profile.uuid)},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
-    assert row.identity_source_user_id == normal_user.id
+    row = _fresh(as_owner.db, speaker.id)
+    assert row.identity_source_user_id == as_owner.user.id
     assert _idd(row)["origin"] == "accepted_suggestion"
     assert _idd(row)["accepted_suggestion"]["source"] == "voice_match"
 
@@ -432,37 +398,31 @@ def test_a_cluster_merge_is_a_persons_act_and_an_upload_join_is_the_voiceprints(
     assert _idd(moved)["origin"] == "cluster_merged"
 
 
-def test_a_skip_keeps_a_voice_suggestion_the_machines_and_says_so(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _voice_suggested(db_session, normal_user)
-    db_session.commit()
+def test_a_skip_keeps_a_voice_suggestion_the_machines_and_says_so(as_owner):
+    speaker = _voice_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     _batch(
-        client,
-        _headers(user_token_headers),
+        as_owner,
         {"speaker_uuids": [str(speaker.uuid)], "action": "skip"},
     )
 
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert row.identity_source == "voiceprint"
     assert row.identity_source_user_id is None
     assert _idd(row)["origin"] == "voice_suggestion_skipped"
 
 
-def test_a_skip_leaves_a_real_suggestion_source_and_its_detail_alone(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _llm_suggested(db_session, normal_user)
-    db_session.commit()
+def test_a_skip_leaves_a_real_suggestion_source_and_its_detail_alone(as_owner):
+    speaker = _llm_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     _batch(
-        client,
-        _headers(user_token_headers),
+        as_owner,
         {"speaker_uuids": [str(speaker.uuid)], "action": "skip"},
     )
 
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert (row.suggestion_source, _sgd(row)["origin"]) == ("llm_analysis", "llm")
 
 
@@ -471,38 +431,35 @@ def test_a_skip_leaves_a_real_suggestion_source_and_its_detail_alone(
 # --------------------------------------------------------------------------- #
 
 
-def test_merging_two_speakers_leaves_the_survivors_record_alone(
-    client, user_token_headers, db_session, normal_user
-):
-    media_file = make_file(db_session, normal_user)
-    profile = make_profile(db_session, normal_user, "Alice")
+def test_merging_two_speakers_leaves_the_survivors_record_alone(as_owner):
+    media_file = make_file(as_owner.db, as_owner.user)
+    profile = make_profile(as_owner.db, as_owner.user, "Alice")
     survivor = make_speaker(
-        db_session,
-        normal_user,
+        as_owner.db,
+        as_owner.user,
         media_file,
         "SPEAKER_00",
         display_name="Alice",
         profile_id=profile.id,
         verified=True,
         identity_source="human",
-        identity_source_user_id=normal_user.id,
+        identity_source_user_id=as_owner.user.id,
         identity_source_at=datetime(2026, 1, 2, tzinfo=UTC),
         identity_source_detail={"origin": "typed"},
     )
-    source = make_speaker(db_session, normal_user, media_file, "SPEAKER_01")
-    db_session.commit()
+    source = make_speaker(as_owner.db, as_owner.user, media_file, "SPEAKER_01")
+    as_owner.db.commit()
 
     with (
         patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
-        response = client.post(
+        response = as_owner.post(
             f"/api/speakers/{source.uuid}/merge/{survivor.uuid}",
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, survivor.id)
+    row = _fresh(as_owner.db, survivor.id)
     assert row.identity_source_at == datetime(2026, 1, 2, tzinfo=UTC)
     assert row.identity_source_detail == {"origin": "typed"}
 
@@ -583,21 +540,18 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     assert (row.identity_source_at, row.identity_source_user_id) == (None, None)
 
 
-def test_rejecting_a_suggestion_withdraws_its_detail(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _llm_suggested(db_session, normal_user)
-    db_session.commit()
+def test_rejecting_a_suggestion_withdraws_its_detail(as_owner):
+    speaker = _llm_suggested(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
     with patch(_RENAME_DELAY):
-        response = client.post(
+        response = as_owner.post(
             f"/api/speakers/{speaker.uuid}/verify",
             params={"action": "reject"},
-            headers=_headers(user_token_headers),
         )
 
     assert response.status_code == 200, response.text
-    row = _fresh(db_session, speaker.id)
+    row = _fresh(as_owner.db, speaker.id)
     assert (row.suggested_name, row.confidence, row.suggestion_detail) == (None, None, None)
 
 
@@ -933,16 +887,13 @@ def test_a_persons_own_record_is_never_withheld(db_session, normal_user):
     assert row.identity["by"]["uuid"] == normal_user.uuid
 
 
-def test_the_api_withholds_the_identity_object_of_a_machine_identity_while_off(
-    client, user_token_headers, db_session, normal_user
-):
-    speaker = _machine_record(db_session, normal_user)
-    db_session.commit()
-    headers = _headers(user_token_headers)
+def test_the_api_withholds_the_identity_object_of_a_machine_identity_while_off(as_owner):
+    speaker = _machine_record(as_owner.db, as_owner.user)
+    as_owner.db.commit()
 
-    on = client.get(f"/api/speakers/{speaker.uuid}", headers=headers).json()
-    _switch_off(db_session, normal_user)
-    off = client.get(f"/api/speakers/{speaker.uuid}", headers=headers).json()
+    on = as_owner.get(f"/api/speakers/{speaker.uuid}").json()
+    _switch_off(as_owner.db, as_owner.user)
+    off = as_owner.get(f"/api/speakers/{speaker.uuid}").json()
 
     assert on["identity"]["source"] == "voiceprint", "control: present while on"
     assert on["identity"]["detail"]["origin"] == "profile_match"

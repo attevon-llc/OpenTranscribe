@@ -69,32 +69,28 @@ def _ours(payload, files):
     return [item for item in payload["items"] if item["media_file_id"] in wanted]
 
 
-def test_statement_count_is_flat_in_files_and_tasks(
-    client, user_token_headers, db_session, normal_user
-):
-    small = _seed(db_session, normal_user, 2)
-    with count_statements(db_session.connection()) as log_small:
-        r_small = client.get("/api/tasks?page_size=100", headers=user_token_headers)
+def test_statement_count_is_flat_in_files_and_tasks(as_owner):
+    small = _seed(as_owner.db, as_owner.user, 2)
+    with count_statements(as_owner.db.connection()) as log_small:
+        r_small = as_owner.get("/api/tasks?page_size=100")
     assert r_small.status_code == 200
     assert len(_ours(r_small.json(), small)) == 2
 
-    more = _seed(db_session, normal_user, 10)
-    with count_statements(db_session.connection()) as log_large:
-        r_large = client.get("/api/tasks?page_size=100", headers=user_token_headers)
+    more = _seed(as_owner.db, as_owner.user, 10)
+    with count_statements(as_owner.db.connection()) as log_large:
+        r_large = as_owner.get("/api/tasks?page_size=100")
     assert r_large.status_code == 200
     assert len(_ours(r_large.json(), small + more)) == 12
 
     assert log_large.count == log_small.count, log_large.describe()
 
 
-def test_the_task_rows_are_not_read_for_files_off_the_page(
-    client, user_token_headers, db_session, normal_user
-):
+def test_the_task_rows_are_not_read_for_files_off_the_page(as_owner):
     """Only the page's rows are materialised: a 1-row page reads one row, not all of them."""
-    _seed(db_session, normal_user, 12)
+    _seed(as_owner.db, as_owner.user, 12)
 
-    with count_statements(db_session.connection()) as log:
-        response = client.get("/api/tasks?page_size=1", headers=user_token_headers)
+    with count_statements(as_owner.db.connection()) as log:
+        response = as_owner.get("/api/tasks?page_size=1")
 
     body = response.json()
     assert len(body["items"]) == 1
@@ -102,35 +98,31 @@ def test_the_task_rows_are_not_read_for_files_off_the_page(
     assert not log.matching(r"ORDER BY task\.media_file_id"), log.describe()
 
 
-def test_active_task_beats_a_newer_row_and_otherwise_the_newest_wins(
-    client, user_token_headers, db_session, normal_user
-):
-    media_file = _file(db_session, normal_user, "active.mp4", status=FileStatus.PROCESSING)
-    active = _task(db_session, normal_user, media_file, status="in_progress", age_hours=5)
-    _task(db_session, normal_user, media_file, status="completed", age_hours=1)
+def test_active_task_beats_a_newer_row_and_otherwise_the_newest_wins(as_owner):
+    media_file = _file(as_owner.db, as_owner.user, "active.mp4", status=FileStatus.PROCESSING)
+    active = _task(as_owner.db, as_owner.user, media_file, status="in_progress", age_hours=5)
+    _task(as_owner.db, as_owner.user, media_file, status="completed", age_hours=1)
     media_file.active_task_id = active.id
-    settled = _file(db_session, normal_user, "settled.mp4")
-    _task(db_session, normal_user, settled, status="failed", age_hours=9)
-    newest = _task(db_session, normal_user, settled, status="completed", age_hours=2)
-    db_session.commit()
+    settled = _file(as_owner.db, as_owner.user, "settled.mp4")
+    _task(as_owner.db, as_owner.user, settled, status="failed", age_hours=9)
+    newest = _task(as_owner.db, as_owner.user, settled, status="completed", age_hours=2)
+    as_owner.db.commit()
 
-    items = client.get("/api/tasks?page_size=100", headers=user_token_headers).json()["items"]
+    items = as_owner.get("/api/tasks?page_size=100").json()["items"]
     by_file = {i["media_file_id"]: i for i in items}
 
     assert by_file[str(media_file.uuid)]["id"] == active.id
     assert by_file[str(settled.uuid)]["id"] == newest.id
 
 
-def test_filters_page_and_total_agree_with_each_other(
-    client, user_token_headers, db_session, normal_user
-):
+def test_filters_page_and_total_agree_with_each_other(as_owner):
     for i in range(7):
-        f = _file(db_session, normal_user, f"flt_{i}.mp4")
-        _task(db_session, normal_user, f, status="failed" if i < 3 else "completed")
-    db_session.commit()
+        f = _file(as_owner.db, as_owner.user, f"flt_{i}.mp4")
+        _task(as_owner.db, as_owner.user, f, status="failed" if i < 3 else "completed")
+    as_owner.db.commit()
 
-    first = client.get("/api/tasks?status=failed&page_size=2&page=1", headers=user_token_headers)
-    second = client.get("/api/tasks?status=failed&page_size=2&page=2", headers=user_token_headers)
+    first = as_owner.get("/api/tasks?status=failed&page_size=2&page=1")
+    second = as_owner.get("/api/tasks?status=failed&page_size=2&page=2")
 
     one, two = first.json(), second.json()
     assert one["total"] == two["total"] == 3
@@ -141,41 +133,34 @@ def test_filters_page_and_total_agree_with_each_other(
     assert all(i["status"] == "failed" for i in one["items"] + two["items"])
 
 
-def test_equal_timestamps_page_in_a_stable_order(
-    client, user_token_headers, db_session, normal_user
-):
+def test_equal_timestamps_page_in_a_stable_order(as_owner):
     stamp = datetime.now(UTC) - timedelta(hours=3)
     for i in range(6):
-        f = _file(db_session, normal_user, f"tie_{i}.mp4")
-        row = _task(db_session, normal_user, f)
+        f = _file(as_owner.db, as_owner.user, f"tie_{i}.mp4")
+        row = _task(as_owner.db, as_owner.user, f)
         row.created_at = stamp
-    db_session.commit()
+    as_owner.db.commit()
 
     pages = [
-        client.get(
-            f"/api/tasks?page_size=2&page={p}&task_type=transcription", headers=user_token_headers
-        )
-        for p in (1, 2, 3)
+        as_owner.get(f"/api/tasks?page_size=2&page={p}&task_type=transcription") for p in (1, 2, 3)
     ]
     ids = [i["id"] for r in pages for i in r.json()["items"]]
     again = [
         i["id"]
         for p in (1, 2, 3)
-        for i in client.get(
-            f"/api/tasks?page_size=2&page={p}&task_type=transcription", headers=user_token_headers
-        ).json()["items"]
+        for i in as_owner.get(f"/api/tasks?page_size=2&page={p}&task_type=transcription").json()[
+            "items"
+        ]
     ]
 
     assert len(ids) == len(set(ids)) >= 6
     assert ids == again
 
 
-def test_a_file_with_no_task_row_reports_its_file_status(
-    client, user_token_headers, db_session, normal_user
-):
-    f = _file(db_session, normal_user, "bare.mp4", status=FileStatus.ERROR)
-    db_session.commit()
+def test_a_file_with_no_task_row_reports_its_file_status(as_owner):
+    f = _file(as_owner.db, as_owner.user, "bare.mp4", status=FileStatus.ERROR)
+    as_owner.db.commit()
 
-    body = client.get("/api/tasks?status=failed&page_size=100", headers=user_token_headers).json()
+    body = as_owner.get("/api/tasks?status=failed&page_size=100").json()
 
     assert str(f.uuid) in {i["media_file_id"] for i in body["items"]}

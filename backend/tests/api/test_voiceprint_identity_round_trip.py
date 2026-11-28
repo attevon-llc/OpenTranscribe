@@ -41,14 +41,14 @@ def _stored(db_session, speaker_id: int) -> tuple:
     return tuple(row)
 
 
-def _surfaces(client, headers, world, db_session) -> dict[str, str]:
+def _surfaces(actor, world, db_session) -> dict[str, str]:
     """What each name-printing surface says about the voiceprint-named speaker."""
     from app.services.privacy.gates import voiceprints_allowed
     from app.tasks.search_indexing_task import resolve_chunk_speaker_name
 
-    detail = client.get(f"/api/files/{world.file.uuid}", headers=headers)
-    speakers = client.get("/api/speakers", headers=headers)
-    export = client.get(f"/api/files/{world.file.uuid}/export?format=txt", headers=headers)
+    detail = actor.get(f"/api/files/{world.file.uuid}")
+    speakers = actor.get("/api/speakers")
+    export = actor.get(f"/api/files/{world.file.uuid}/export?format=txt")
     for response in (detail, speakers, export):
         assert response.status_code == status.HTTP_200_OK, response.text
     db_session.expire_all()
@@ -63,28 +63,26 @@ def _surfaces(client, headers, world, db_session) -> dict[str, str]:
     }
 
 
-def test_hide_then_restore_leaves_the_row_byte_identical(
-    client, user_token_headers, db_session, normal_user
-):
-    world = build_world(db_session, normal_user)
-    db_session.commit()
-    before = _stored(db_session, world.alice.id)
+def test_hide_then_restore_leaves_the_row_byte_identical(as_owner):
+    world = build_world(as_owner.db, as_owner.user)
+    as_owner.db.commit()
+    before = _stored(as_owner.db, world.alice.id)
     assert before[3] == "voiceprint" and before[0] == ALICE
 
-    shown = _surfaces(client, user_token_headers, world, db_session)
+    shown = _surfaces(as_owner, world, as_owner.db)
     assert all(ALICE in surface for surface in shown.values()), shown.keys()
 
-    set_instance_switch(db_session, "voiceprints", False)
-    during = _stored(db_session, world.alice.id)
-    hidden = _surfaces(client, user_token_headers, world, db_session)
+    set_instance_switch(as_owner.db, "voiceprints", False)
+    during = _stored(as_owner.db, world.alice.id)
+    hidden = _surfaces(as_owner, world, as_owner.db)
 
     assert during == before
     for name, surface in hidden.items():
         assert ALICE not in surface, f"{name} still prints the hidden name"
     assert hidden["index"] == "SPEAKER_00"
 
-    set_instance_switch(db_session, "voiceprints", True)
-    restored = _surfaces(client, user_token_headers, world, db_session)
+    set_instance_switch(as_owner.db, "voiceprints", True)
+    restored = _surfaces(as_owner, world, as_owner.db)
 
-    assert _stored(db_session, world.alice.id) == before
+    assert _stored(as_owner.db, world.alice.id) == before
     assert all(ALICE in surface for surface in restored.values())

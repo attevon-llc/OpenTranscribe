@@ -26,7 +26,7 @@
     candidate_pool: 48,
     final_chunks: 12,
     max_chunks_per_file: 4,
-    rerank_enabled: true,
+    rerank_enabled: false,
     rerank_max_pairs: 50,
     query_rewrite_enabled: true,
     cache_ttl_seconds: 300,

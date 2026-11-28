@@ -175,8 +175,14 @@ def test_a_failing_probe_still_counts_as_warmed(monkeypatch):
     assert reranker_mod.get_reranker() is model
 
 
-def test_warmup_is_wanted_on_default_settings(db_session):
-    """Control for the two skips below: no rows means warm."""
+def test_warmup_is_not_wanted_on_default_settings(db_session):
+    """Reranking is off by default, so no rows means no warm-up."""
+    assert reranker_warmup.warmup_wanted(_factory(db_session)) is False
+
+
+def test_warmup_is_wanted_when_admin_turned_reranking_on(db_session):
+    """Control for the two skips below."""
+    set_setting(db_session, "chat.rag.rerank_enabled", "true")
     assert reranker_warmup.warmup_wanted(_factory(db_session)) is True
 
 
@@ -191,6 +197,7 @@ def test_warmup_skipped_when_admin_turned_reranking_off(monkeypatch, db_session)
 
 def test_warmup_skipped_when_opted_out(monkeypatch, db_session):
     loader = _install(monkeypatch, _Loader())
+    set_setting(db_session, "chat.rag.rerank_enabled", "true")
     set_setting(db_session, reranker_warmup.WARMUP_SETTING_KEY, "false")
 
     assert reranker_warmup.warmup_wanted(_factory(db_session)) is False
@@ -214,6 +221,7 @@ def test_unreadable_settings_skip_the_warmup_without_raising(monkeypatch):
 def test_starting_the_warmup_does_not_wait_for_the_load(monkeypatch, db_session):
     gate = threading.Event()
     loader = _install(monkeypatch, _Loader(gate=gate))
+    set_setting(db_session, "chat.rag.rerank_enabled", "true")
 
     started = time.perf_counter()
     thread = reranker_warmup.start_reranker_warmup(_factory(db_session))

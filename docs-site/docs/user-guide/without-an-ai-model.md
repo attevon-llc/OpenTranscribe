@@ -38,7 +38,7 @@ and chat answers.
 | Suggest who a speaker is from what they said | Yes |
 | **Ask a question in Chat** | **Yes** |
 
-Leave `LLM_PROVIDER` empty (or simply never configure a provider in **Settings → LLM Provider Configuration**) and
+Never configure a provider in **Settings → LLM Provider Configuration** and
 everything in the first group works normally. Nothing is disabled, hidden behind a paywall, or
 degraded — the features that need a model tell you so, and the rest do not mention it.
 
@@ -106,8 +106,7 @@ On ingest OpenTranscribe also computes, without any language model, per-file fac
 speaker roster, talk-time split, turn count, longest monologue), an extractive digest made of
 verbatim sentences from the transcript, and key phrases. Search and chat use them internally;
 there is no screen that shows them as a summary, and a written summary or a chat answer still
-needs a provider. Further model-free overviews are tracked under
-[issue&nbsp;#403](https://github.com/attevon-llc/OpenTranscribe/issues/403).
+needs a provider.
 :::
 
 ## Related

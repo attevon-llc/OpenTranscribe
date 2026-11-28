@@ -116,15 +116,7 @@ Open it and each source is one card:
 
 Clicking a card opens that recording **at that second**.
 
-Two properties are worth knowing, because they are what make the panel worth
-trusting:
-
-- **The links are built from the search results, not from the model's text.**
-  The assistant writes `[1]`; it never writes the URL. A citation therefore
-  cannot point somewhere the retrieval did not actually return.
-- **The panel lists what actually reached the model**, not everything retrieved.
-  If a passage was found but did not fit the context window it is not listed, so
-  the card count is a true account of what the answer could have been based on.
+Links on the cards come from the search results, not from the model's text, and the panel lists only what actually reached the model (a passage that did not fit the context window is not listed).
 
 The panel is the fastest way to diagnose a disappointing answer. Read the cards
 first: if they are off-topic, the search missed and you should re-scope or
@@ -139,17 +131,7 @@ producing something plausible. **That is the system working**, and it is worth
 reading as information: it usually means the passages it was given genuinely did
 not cover the question.
 
-What to do, roughly in order of how often it helps:
-
-1. **Widen or change the scope.** The most common cause is that the right
-   recording was not in scope at all. Check the context bar.
-2. **Use the words that were spoken.** Retrieval matches your phrasing against
-   the transcript's.
-3. **Try *Exact words* retrieval mode** if you know a distinctive phrase.
-4. **Split the question.** Three questions at once retrieve a blend that answers
-   none of them.
-5. **Check the recording finished transcribing.** Only completed transcripts are
-   searchable.
+What to do: widen the scope (the most common cause), use the words that were spoken, try *Exact words* retrieval mode, split the question, and check the recording finished transcribing (only completed transcripts are searchable).
 
 Two related messages mean something more specific:
 
@@ -235,8 +217,7 @@ can still carry a few thousand tokens.
 To keep it lean: scope tightly, start a new chat when the topic changes, and turn
 off *Use my transcripts* for questions that aren't about your recordings.
 
-You can see what you have used — tokens per model, with an estimated cost — via
-the usage endpoints. See [Usage Tracking](../features/usage-tracking.md).
+**Settings → AI & Chat → AI usage** shows what you have used, by feature, with an estimated cost. If an administrator has set a token limit and you reach it, chat is refused before the request is sent until the limit resets; see [AI usage and token limits](./admin-panel.md#ai-usage-and-token-limits) and [Usage Tracking](../features/usage-tracking.md).
 
 ## Requirements
 
@@ -253,11 +234,6 @@ models and need nothing configured. See
 
 ## Privacy
 
-- **Redaction is honoured.** With *redact before LLM* enabled, excerpts are
-  re-masked before they reach the provider, and masking fails closed — an
-  unmaskable passage is withheld rather than sent.
-- **Conversations are private** to you and are removed by GDPR erasure.
-- **Transcript content is data, not instructions** — a recording cannot hijack the
-  assistant.
+Conversations are private to you and are removed by GDPR erasure. What a remote or local model receives, and how redaction applies, is in [AI Chat (RAG)](../features/rag-chat.md) and [LLM Integration](../features/llm-integration.md).
 
 For the full feature reference, see [AI Chat (RAG)](../features/rag-chat.md).

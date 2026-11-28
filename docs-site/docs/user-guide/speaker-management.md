@@ -171,14 +171,7 @@ OpenTranscribe predicts a speaker's gender from voice characteristics (pitch and
 
 ## Speaker Analytics
 
-View comprehensive speaker statistics:
-
-- **Talk Time**: Total speaking duration
-- **Word Count**: Words spoken
-- **Turn-Taking**: Number of speaking turns
-- **Interruptions**: Detected interruptions
-- **Question Frequency**: Questions asked
-- **Cross-Media Appearances**: Videos featuring speaker (on the Profiles tab)
+A speaker's statistics include talk time, word count, turns, interruptions, question frequency and, on the Profiles tab, cross-media appearances.
 
 ## Managing Speakers
 
@@ -204,41 +197,15 @@ The speaker editor includes jump-to-timestamp links next to each segment ([#147]
 
 ### Merge Speakers
 
-If diarization incorrectly splits one speaker:
-
-1. Select segments
-2. Assign to same speaker profile
-3. Consolidate analytics
-
-### Speaker Verification Status
-
-Track speaker identification confidence:
-- ✅ Verified: Manually confirmed
-- AI Suggested: LLM identification
-- Auto-Matched: Voice fingerprint match
-- Unverified: Default detection
+If diarization split one speaker into several, open **Merge Speakers** in the speaker editor, select two or more speakers, choose **Merge Selected (N)**, pick the **Target Speaker** to keep and choose **Confirm Merge into <name>**. All their segments move to that speaker. On the Speakers page, a cluster card also has a **Merge** button.
 
 ## Configuration
 
 ### Adjust Speaker Detection Range
 
-Set the number of speakers to expect in **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50), or per file in the upload wizard's **Speakers** step and the reprocess dialog. An administrator sets the system default range in `.env`:
-
-```bash
-# .env configuration (system default range)
-MIN_SPEAKERS=1
-MAX_SPEAKERS=20
-```
+Set the number of speakers to expect in **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50), or per file in the upload wizard's **Speakers** step and the reprocess dialog. An administrator can set the system default range with `MIN_SPEAKERS` and `MAX_SPEAKERS` in `.env`.
 
 **Note**: the range is a hint. pyannote.ai and the in-process PyAnnote engine apply it, and a cloud provider applies whatever part of it that provider supports. The default diar-native engine on this server counts speakers automatically and ignores it.
-
-### Speaker Display Preferences
-
-Customize in UI settings:
-- Color coding by speaker
-- Show/hide speaker analytics
-- Filter by speaker
-- Export with speaker labels
 
 ## Troubleshooting
 
@@ -253,7 +220,6 @@ Customize in UI settings:
 **Solutions**:
 - Check **Settings → Speaker Identification → Speaker Detection**, then re-detect speakers (see [Re-detecting Speakers](#re-detecting-speakers))
 - Check audio has multiple speakers
-- Ensure clear audio quality
 - Verify [HuggingFace setup](../installation/huggingface-setup.md)
 
 ### Too Many/Few Speakers Detected
@@ -261,20 +227,6 @@ Customize in UI settings:
 **Solutions**:
 - Set a speaker range or exact count for the file when you upload or reprocess it. This has an effect only with a detector that uses the range (see the note under [Adjust Speaker Detection Range](#adjust-speaker-detection-range)).
 - Merge duplicate speakers manually.
-
-### Speaker Segments Fragmented
-
-**Cause**: Diarization split one speaker into multiple
-
-**Solution**: Manually merge segments to same profile
-
-## Best Practices
-
-1. **Label Important Speakers**: Create profiles for frequent speakers
-2. **Verify AI Suggestions**: Review LLM-suggested names
-3. **Use Consistent Names**: Maintain naming convention
-4. **Review Cross-Video Matches**: Confirm auto-matched speakers
-5. **Adjust Detection Range**: Set your speaker range for your use case, where the detector uses it
 
 ## Next Steps
 

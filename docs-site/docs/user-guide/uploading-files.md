@@ -164,14 +164,7 @@ applies to that run and is remembered with the file, so an automatic retry or a 
 file uses it too; a later reprocess that leaves **Default** selected clears it. It works with the
 local engine and with every cloud ASR provider.
 
-Through the API, `GET /api/files/{uuid}` returns `audio_streams` (each with `index`, `codec`,
-`channels`, `language`, `title`, `default`) and `audio_stream_index`, and `POST
-/api/files/{uuid}/reprocess` accepts `audio_stream_index` and `language` (an ISO code from the
-list at `GET /api/user-settings/transcription/system-defaults`, or `auto`; 422 for an unknown code or
-when the stages do not include `transcription`). An index the file does not have is
-answered with 422 and nothing is changed. A new upload can name the track in the `prepare`
-request, but an upload cannot be checked against tracks it has not shown yet, so a wrong index
-fails that run rather than the request.
+An unknown track index or language is refused and nothing changes.
 
 ### Large videos: audio extraction
 
@@ -458,37 +451,7 @@ Administrators have access to additional file management capabilities:
 
 ## Speaker Analytics
 
-Once a file completes processing, OpenTranscribe computes detailed analytics automatically (or on-demand if missing). View analytics in the **Analytics Overview** section of the file detail page (below the transcript actions bar).
-
-### Talk Time
-
-- **Per-speaker talk time** in seconds and as a percentage of total duration
-- **Total talk time** across all speakers
-
-### Word Count
-
-- **Word count** per speaker and overall total
-
-### Interruptions
-
-- **Interruption count** per speaker -- detected when a new speaker begins before the previous speaker finishes
-- **Total interruptions** across the conversation
-- Helps identify dominant speakers or heated discussions
-
-### Turn-Taking
-
-- **Turn count** per speaker -- number of times each speaker takes the floor
-- **Total turns** in the conversation
-- Reveals participation balance and conversation dynamics
-
-### Questions
-
-- **Question count** per speaker -- detected by segments ending with `?`
-- **Total questions** asked during the conversation
-
-### Refreshing Analytics
-
-If speaker names are updated or segments are edited, you can recalculate analytics by selecting **Analytics** as a stage when you **Reprocess** the file.
+When a file finishes processing, the **Analytics Overview** section of the file page shows per-speaker talk time, word count, interruptions, turns and questions. If you edit speaker names or segments, choose **Analytics** as a stage when you **Reprocess** the file to recalculate. See [Speaker Management](./speaker-management.md#speaker-analytics).
 
 ---
 
@@ -523,14 +486,6 @@ For best results, use an external microphone rather than a built-in laptop mic. 
 :::note[Browser Support]
 Recording requires a modern browser with MediaRecorder API support (Chrome, Firefox, Edge, Safari 14.1+). Your browser must have permission to access the microphone.
 :::
-
-## Upload Manager
-
-Floating upload manager shows:
-- Upload progress
-- Queue position
-- Processing status
-- Error messages
 
 ## Next Steps
 

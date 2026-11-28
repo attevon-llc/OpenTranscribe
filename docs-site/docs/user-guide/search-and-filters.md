@@ -45,10 +45,6 @@ Type `speaker:"Name"` (for example `speaker:"Narrator" mars`) to search only wit
 
 Semantic search finds conceptually similar content even when the exact words differ, and works across paraphrases. In Smart mode it runs alongside keyword search and the two result lists are fused into one ranking. If the neural model is unavailable, search falls back to keywords automatically.
 
-:::note[Hybrid Search Fix (v0.4.0)]
-A critical bug in OpenSearch 3.4 caused hybrid search to silently fall back to keyword-only (BM25) search due to an `ArrayIndexOutOfBoundsException` triggered by the combination of aggregations, `collapse`, and RRF search pipelines. This was fixed in v0.4.0 — semantic search now works as intended. The improvement is significant: for example, searching "pytorch" went from 1 result to 83 results after the fix. Typo tolerance and query latency (255–500ms) are also confirmed working. If you were using an earlier version, reindexing is not required — the fix is in the query layer.
-:::
-
 ## Filters
 
 The filter sidebar (on the Search page and in the gallery, where it can be collapsed and reopened with **Show filters panel**) narrows results by:
@@ -114,27 +110,13 @@ When search results are returned, the matching text is highlighted in the result
 
 ![Search results with highlighted matching transcript segments](/img/screenshots/search/search-results.png)
 
-## Finding Text Inside a Transcript
+## Finding text inside a transcript
 
-The gallery/library search above searches across your whole collection. A separate **find bar**
-searches *within* the transcript or summary you currently have open, and shares its component
-and fuzzy-matching behavior (diacritic- and case-folding) everywhere it appears, so it behaves
-the same way in the transcript viewer as it does in the summary panel.
+A separate find bar searches within the transcript or summary you have open and shows an **N of M+** count; it ignores case and diacritics.
 
-In the transcript viewer, the find bar highlights matches in the currently loaded portion of the
-transcript instantly, then resolves a lightweight, debounced count query scoped to that file to
-show an accurate **N of M+** indicator and progressively load more matches if any exist outside
-what's currently rendered — so a match late in a long transcript is never missed just because
-that page hasn't loaded yet. In the summary panel, where the whole summary is already in memory,
-the find bar is a simpler, complete-from-the-start version of the same component.
+## Searching settings
 
-### Searching Settings
-
-**Settings** has its own macOS-style search: a search box above the sidebar tabs that replaces
-the grouped navigation with ranked, highlighted results as you type. Selecting a result jumps
-straight to that section and briefly flashes the matched control, so you don't have to remember
-which tab a setting lives under. It works across all supported languages and only surfaces
-settings your account and edition can actually see.
+The search box above the **Settings** sidebar finds a setting by name and jumps to it; it lists only settings your account can see.
 
 ## Transcript Comments
 

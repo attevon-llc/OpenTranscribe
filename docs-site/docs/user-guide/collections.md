@@ -17,14 +17,6 @@ Organize related media files into collections for better project management.
 
 You can also assign files to collections during upload -- see [Organizing During Upload](./uploading-files.md#organizing-during-upload).
 
-## Use Cases
-
-- **Projects**: Group all meeting recordings for a project
-- **Clients**: Organize files by client
-- **Events**: Conference sessions
-- **Courses**: Lecture series
-- **Interviews**: Research interview sets
-
 ## Files under a legal hold
 
 Held files are gathered automatically under a locked **Legal hold** entry in the collections list. It is not a real collection and cannot be edited, shared or deleted. A held file cannot be added to or removed from a collection, and a collection that contains a held file cannot be deleted, until the hold is released. See [Legal holds](./legal-holds.md).
@@ -75,18 +67,6 @@ only removes that collection as a route to its files. Collection names stay uniq
 organization, so you cannot reuse the name of a restricted collection you cannot see (the error
 does not say which collection holds it).
 
-## Collection Sharing Model
-
-```mermaid
-flowchart TD
-    A[Collection Owner] --> B[Share with User Group]
-    B --> C{Permission Level}
-    C --> D[Viewer: Read-only access]
-    C --> E[Editor: Can modify]
-    B --> F[Speaker profiles shared automatically]
-    F --> G[Cross-collection speaker matching]
-```
-
 ## Sharing Collections
 
 Collections can be shared with individual users or user groups:
@@ -121,24 +101,9 @@ Shared collections appear in recipients' collection lists. **Speaker profiles** 
 2. Under **Current Shares**, click **Revoke access** next to the user or group and confirm
 3. Access is revoked immediately
 
-## File Retention
+## File retention
 
-Administrators can configure automatic file cleanup to manage storage:
-
-1. Go to **Settings > Data & Storage > File Retention**
-2. Turn on **Enable automatic file deletion** (you must confirm before it takes effect)
-3. Configure:
-   - **Retention period (days)** -- Files completed more than this many days ago are deleted
-   - **Scheduled run time (HH:MM)** -- Daily cleanup runs at this time
-   - **Timezone** -- Timezone for the scheduled run
-   - **Also delete files with processing errors** -- Optionally include files that ended in an error
-4. Use **Preview files to be deleted** to see which files would be affected before enabling
-5. Use **Run cleanup now** to trigger an immediate cleanup
-
-:::warning
-File retention permanently deletes media files and transcripts. Speaker profiles and voice fingerprints are preserved for future use.
-:::
-
+Administrators can delete old files automatically; see [File retention](./admin-search-and-data.md#file-retention).
 
 ## Next Steps
 

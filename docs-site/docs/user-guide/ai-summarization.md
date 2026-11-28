@@ -150,63 +150,9 @@ Configure auto-labeling in **Settings → Auto-Labeling (Tags & Collections)**:
 - Toggle tags and collections independently
 - Run retroactively on existing files
 
-## LLM Providers
+## LLM providers
 
-### Local LLM (Privacy-First)
-
-Best for sensitive content:
-
-Add a configuration under **Settings → LLM Provider Configuration** (provider vLLM, Ollama or Custom, with the server's base URL). The `.env` variables below are only a fallback; a configuration saved in the UI wins.
-
-```bash
-# vLLM or Ollama (fallback defaults in .env)
-LLM_PROVIDER=vllm
-VLLM_BASE_URL=http://localhost:8012/v1
-```
-
-**Advantages**:
-- Complete privacy
-- No API costs
-- Works offline
-- Unlimited usage
-
-**Requirements**:
-- Dedicated GPU (8GB+ VRAM)
-- Model deployment (Llama, Mistral, etc.)
-
-### Cloud LLM
-
-Best for convenience:
-
-```bash
-# OpenAI (fallback defaults in .env; the UI configuration wins)
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-xxxxx
-
-# Anthropic Claude
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-xxxxx
-```
-
-**Advantages**:
-- No infrastructure needed
-- Latest models
-- High quality results
-
-**Considerations**:
-- Requires internet
-- Per-token costs
-- Data sent to provider
-
-## Performance
-
-| Transcript Length | Processing Time (Cloud LLM) | Processing Time (Local LLM) |
-|-------------------|------------------------------|------------------------------|
-| 30 minutes | 10-15 seconds | 20-40 seconds |
-| 1 hour | 20-30 seconds | 40-80 seconds |
-| 3 hours | 60-90 seconds | 2-4 minutes |
-
-**Note**: OpenTranscribe intelligently chunks long transcripts, so a 10-hour transcript takes only marginally longer than a 3-hour one.
+Summaries use the provider you activate under **Settings → LLM Provider Configuration**. Local and cloud providers, and what each one receives, are covered in [LLM Integration](../features/llm-integration.md).
 
 ## Configuration
 
@@ -214,18 +160,7 @@ ANTHROPIC_API_KEY=sk-ant-xxxxx
 
 ![LLM provider configuration in settings](/img/screenshots/settings/settings-llm-config.png)
 
-Configure providers in **Settings → LLM Provider Configuration** (**Create Configuration**, then **Activate**). Defaults for a deployment can also be set in `.env`; a configuration saved in the UI takes precedence:
-
-```bash
-# Provider selection
-LLM_PROVIDER=vllm  # or: openai, anthropic, ollama, openrouter
-
-# Provider-specific
-VLLM_BASE_URL=http://localhost:8012/v1
-VLLM_MODEL_NAME=meta-llama/Llama-2-70b-chat-hf
-OPENAI_API_KEY=sk-xxxxx
-ANTHROPIC_API_KEY=sk-ant-xxxxx
-```
+Configure providers in **Settings → LLM Provider Configuration** (**Create Configuration**, then **Activate**). A configuration saved there takes precedence over deployment defaults; see [LLM Integration](../features/llm-integration.md).
 
 ### Custom Prompts
 
@@ -290,20 +225,13 @@ Also check that a configuration under **Settings → LLM Provider Configuration*
 - Upgrade local LLM hardware
 - Use smaller model (trade-off with quality)
 
-## Cost Estimates (Cloud)
+## Limits and usage
 
-Approximate costs for cloud LLM providers:
-
-| Transcript Length | OpenAI GPT-4 | Claude Opus | OpenRouter |
-|-------------------|--------------|-------------|------------|
-| 30 minutes | $0.20-0.40 | $0.25-0.50 | $0.15-0.30 |
-| 1 hour | $0.40-0.80 | $0.50-1.00 | $0.30-0.60 |
-| 3 hours | $1.20-2.40 | $1.50-3.00 | $0.90-1.80 |
-
-**Note**: Local LLM has zero per-use cost after hardware investment.
+**Settings → AI & Chat → AI usage** shows the tokens you used today (UTC) by feature, with an estimated cost. An administrator can set a daily limit per user and a monthly limit for the server (see [AI usage and token limits](./admin-panel.md#ai-usage-and-token-limits)). A request that would go over a limit is refused before it is sent, so a summary can fail with a limit message until the limit resets. Chat is subject to the same limits ([Chatting with transcripts](./chatting-with-transcripts.md)).
 
 ## Next Steps
 
 - [LLM Integration](../features/llm-integration.md)
+- [Usage tracking](../features/usage-tracking.md)
 - [Speaker Management](./speaker-management.md)
 - [Search & Filters](./search-and-filters.md)

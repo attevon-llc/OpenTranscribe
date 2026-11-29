@@ -87,11 +87,15 @@ with voiceprints, and AI features), says where each one runs (this server or a n
 provider), and lists any problem with your current choices together with a link to the setting
 that fixes it. It changes nothing; it reflects your settings.
 
+![Processing pipeline summary listing transcription, speaker detection, speaker identification and AI features, each with where it runs](/img/screenshots/settings/21-processing-pipeline.png)
+
 ### What happened to a particular file
 
 Each file records how it was actually processed. Open the file and expand the **Processing**
 section (next to **File Details**), or open **My Files Status** and click **Details** on a file.
 One row per step:
+
+![Processing section of a file page listing the engine that ran each step](/img/screenshots/transcript/11-processing-details.png)
 
 | Row | Shows |
 |---|---|
@@ -115,6 +119,8 @@ the AI summary switch), **Speakers** (the expected speaker range; skipped when s
 off or the Fast model is chosen) and **Review**. A large video adds an **Extract** step. Use **Review
 with defaults** to skip ahead with your saved settings. The first step has three tabs, **Upload File**,
 **Media URL** and **Record Audio**.
+
+![Add Media dialog on the Review step listing source, tags, collections, speakers, model and AI summary choices](/img/screenshots/upload/04-add-media-review-step.png)
 
 ### Drag & Drop
 1. Open **Add Media** and drag files onto the drop zone
@@ -310,6 +316,8 @@ Exports the transcript as a `.md` file for note-taking tools such as Obsidian or
 **Word Document (.docx)** and **PDF Document (.pdf)** produce a printable transcript with numbered lines, for legal, research and compliance work where you need to point at "page 3, line 12".
 
 Choosing either opens **Document Export Options**:
+
+![Document Export Options dialog with timestamps, speaker names, line numbers and page size](/img/screenshots/transcript/12-document-export-dialog.png)
 
 - **Include timestamps** and **Include speaker names**, the same switches as TXT. Speaker names are unavailable for a file with no speaker data.
 - **Include user comments**, shown only when the file has comments. Comments are printed inline where they were made.

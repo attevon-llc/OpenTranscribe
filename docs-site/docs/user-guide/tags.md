@@ -24,6 +24,8 @@ What opens depends on what you have selected:
 With files selected, **Add or Edit Tags** also appears in the **Organize** menu beside
 **Add to Collection** — both attach metadata to a file.
 
+![Manage Tags dialog listing tags with usage and source, and the details of the selected tag with Rename, Share and Delete](/img/screenshots/settings/23-tag-manager.png)
+
 ### Why several files is add-only
 
 With one file selected you see its tags as chips and can remove any of them. With
@@ -38,10 +40,17 @@ selected. Names resolve to an existing tag whenever one matches: matching ignore
 case, hyphens, underscores and repeated spaces, so `Q3 Review`, `q3-review` and
 `q3_review` are all the same tag rather than three near-duplicates.
 
-A *near* match is never applied automatically. Typing `q4-earnings` when `q3-earnings`
-exists creates a new tag, because nothing can split two tags apart once they are
-combined. The auto-labeler is the one exception — it may attach a close match on its
-own, and those tags show **Applied by AI** in the Origin column.
+A *near* match is never applied silently, because nothing can split two tags apart once
+they are combined. In the file page's tag editor, typing `q4-earnings` when `q3-earnings`
+exists shows a prompt, “q4-earnings” looks close to the existing tag “q3-earnings”, with two
+buttons: **Go with “q3-earnings”** attaches the existing tag, and **Make a new “q4-earnings”**
+creates the one you typed. Nothing is created until you answer. The **New tag** field in the tag
+manager has no such prompt: it creates exactly what you type unless the name folds onto an
+existing tag, and then it tells you the name resolved to that tag.
+
+The auto-labeler is the one exception to "never applied silently": it may attach a close
+match on its own. Those tags carry a sparkle icon on the file page (**Auto-applied by AI**)
+and show **Applied by AI** in the manager's Source field.
 
 ## Finding a tag
 
@@ -50,7 +59,9 @@ The manager's tools combine:
 - **Search** narrows the list as you type.
 - **Sort** by most-used or by name.
 - **Tag filters** — **All**, **Not in use** (no file you can see carries it), and **Duplicates** (tags that
-  normalize to the same name, grouped with a suggested survivor).
+  normalize to the same name, grouped with a **Proposed survivor**). Under each group, **Near matches**
+  lists similar but distinct names with a **% similar** figure; **Include “name” in the selection** adds one
+  to the merge.
 - **Tag ownership** filters by who the tag belongs to (below).
 
 ## Ownership: who can change a tag
@@ -117,10 +128,15 @@ twice.
 Select a tag to see what it touches: its usage, its origin, and the files carrying it,
 each clickable through to the file.
 
-Rename, merge and delete each show what they would touch **before** they act,
-including a count of files beyond the ones you can see — a shared tag can reach
-further than your own library. Deletes use the same confirmation dialog as the rest of
-the app.
+Merge, delete and a rename that folds into another tag each show what they would touch
+**before** they act: **Files you can see** and **N files overall**, so you learn about files
+beyond your own library — a shared tag can reach further than you can see. A merge, or a rename
+into an existing name, shows this as a **Review before applying** panel with the **Merge** or
+**Merge with that tag** button. A delete asks in a confirmation dialog: “Delete "name"? It is on
+N of your files, and M in total across the deployment. This cannot be undone.” Cancel leaves the
+tag untouched.
+
+![Review before applying dialog asking to confirm deleting the tag Flood risk, used on 2 files](/img/screenshots/settings/24-tag-delete-confirmation.png)
 
 Renaming to a name that already belongs to another tag is a **merge**, and says so
 before applying anything. Merging is the least reversible action here, so when you

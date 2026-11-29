@@ -65,6 +65,8 @@ traces, hardware details, and any value from your `.env` file.
 shows the request body above, built by the same code that sends it, whether or not the report
 is on. It also shows when the last report was sent and anything that is forcing the report off.
 
+![Anonymous usage report card in the Forced off state, showing the reasons and where the report would be sent](/img/screenshots/settings/20-usage-report.png)
+
 ## Turning it on and off
 
 To turn it on:

@@ -13,7 +13,8 @@ Environment: APP_URL (default http://localhost:5173), E2E_ADMIN_EMAIL, E2E_ADMIN
 Steps run in order after login and navigation, before the shot:
     goto:/path        click:SELECTOR       fill:SELECTOR:TEXT
     press:KEY         hover:SELECTOR       wait:MS
-    wait-for:SELECTOR (visible)
+    wait-for:SELECTOR (visible)            upload:SELECTOR:FILE (set a file input)
+    eval:JS (run a JavaScript expression in the page, e.g. lift a modal's max-height)
 
 The PNG is written to docs-site/static/img/screenshots/<category>/<name>.png (or --out-dir),
 quantized and shrunk to stay under --max-kb (default 200).
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUT = REPO_ROOT / 'docs-site' / 'static' / 'img' / 'screenshots'
 VIEWPORT_RE = re.compile(r'^(\d{3,5})x(\d{3,5})$')
-STEP_KINDS = {'goto', 'click', 'fill', 'press', 'hover', 'wait', 'wait-for'}
+STEP_KINDS = {'goto', 'click', 'fill', 'press', 'hover', 'wait', 'wait-for', 'upload', 'eval'}
 
 
 def parse_viewport(value: str) -> tuple[int, int]:
@@ -51,10 +52,10 @@ def parse_step(step: str) -> tuple[str, list[str]]:
     kind, _, rest = step.partition(':')
     if kind not in STEP_KINDS or not rest:
         raise ValueError(f'bad step {step!r}: kinds are {", ".join(sorted(STEP_KINDS))}')
-    if kind == 'fill':
+    if kind in {'fill', 'upload'}:
         selector, sep, text = rest.rpartition(':')
         if not sep or not selector:
-            raise ValueError(f'fill needs fill:SELECTOR:TEXT, got {step!r}')
+            raise ValueError(f'{kind} needs {kind}:SELECTOR:VALUE, got {step!r}')
         return kind, [selector, text]
     return kind, [rest]
 
@@ -114,6 +115,10 @@ def run_steps(page, steps: list[tuple[str, list[str]]]) -> None:
             page.locator(args[0]).first.click()
         elif kind == 'fill':
             page.locator(args[0]).first.fill(args[1])
+        elif kind == 'eval':
+            page.evaluate(args[0])
+        elif kind == 'upload':
+            page.locator(args[0]).first.set_input_files(args[1])
         elif kind == 'press':
             page.keyboard.press(args[0])
         elif kind == 'hover':

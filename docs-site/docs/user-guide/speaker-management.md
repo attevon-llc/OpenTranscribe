@@ -107,6 +107,8 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 ### Review Tab
 Speakers waiting for a decision, each with a suggestion from a profile match, a voice match or an AI suggestion, and a voice sample you can play. Use **Accept** (A), **Skip** (S) or **Assign to profile…**; a suggestion changes the speaker only when you accept it.
 
+![Review tab listing speakers waiting for a decision with a Skip button and keyboard shortcuts](/img/screenshots/speakers/08-review-tab.png)
+
 ### What removing a speaker removes
 
 A cluster and a profile each store an average of their members' voices. When a speaker is

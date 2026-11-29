@@ -137,17 +137,20 @@ flowchart LR
 
 ## Auto-Labeling
 
-When an LLM provider is configured, OpenTranscribe can automatically analyze completed transcriptions and suggest organizational labels:
+When an AI provider is configured, OpenTranscribe can analyze a finished transcription and suggest tags and collections:
 
-- **Auto-tag**: AI extracts key topics and applies them as tags
-- **Auto-collect**: AI suggests relevant collections based on content
-- **Bulk grouping**: When uploading multiple files, AI can group them into collections by topic
+- **Auto-Apply Tags**: topics above the confidence threshold are attached to the file as tags. They are matched against your existing tags first, so a close match reuses your tag instead of adding a near-duplicate. On the file page these tags carry a sparkle icon (**Auto-applied by AI**), and the [tag manager](./tags.md) lists their source as **Applied by AI**.
+- **Auto-Apply Collections**: the same for collections.
+- **Bulk Import Grouping**: when you upload several files, they can be grouped into collections by shared topic.
+- Suggestions below the threshold are not applied; they wait under **AI Suggested Tags** on the file page, where one click on a suggestion adds it. If a suggestion is close to an existing tag, the editor asks whether to use that tag or create a new one, the same prompt as for a name you type (see [Tags](./tags.md#creating-and-applying-tags)).
 
-Configure auto-labeling in **Settings → Auto-Labeling (Tags & Collections)**:
-- Enable/disable the feature globally
-- Set confidence threshold for suggestions
-- Toggle tags and collections independently
-- Run retroactively on existing files
+Configure it in **Settings → AI & Chat → Auto-Labeling (Tags & Collections)**:
+
+- **Enable Auto-Labeling**, the master switch
+- **Confidence Threshold** (default 0.75); only suggestions above it are applied automatically
+- **Auto-Apply Tags** and **Auto-Apply Collections**, switched independently
+- **Suggest tags and collections automatically after transcription**: sends the transcript text to your AI provider to generate suggestions
+- **Apply to Existing Files**: runs auto-labeling on files that were already processed
 
 ## LLM providers
 

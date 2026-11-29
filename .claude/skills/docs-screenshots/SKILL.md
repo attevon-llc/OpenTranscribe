@@ -68,7 +68,10 @@ $PY $CAP upload 04-add-media-review-step --crop '[role=dialog]' --theme light \
 - **Theme:** `--theme dark|light` sets the browser colour scheme and the app's `localStorage`
   theme before first paint. Dark unless the shot list says light.
 - **Steps** (after login and `--path`): `goto:/p`, `click:SEL`, `fill:SEL:TEXT`, `press:KEY`,
-  `hover:SEL`, `wait:MS`, `wait-for:SEL`. `--no-login` for auth screens. `--dry-run` prints the
+  `hover:SEL`, `wait:MS`, `wait-for:SEL`, `upload:SEL:FILE` (set a file input; no colon in the path),
+  `eval:JS` (run a JavaScript expression, e.g. lift a modal's `max-height` so a tall pane fits, or set a
+  value that contains a colon). `fill` splits at the last colon, so text with a colon goes through
+  `eval`. `--no-login` for auth screens. `--dry-run` prints the
   plan without launching a browser. `--out-dir` redirects output (scratch checks go in
   `.claude/tmp/`).
 - **Size:** PNGs are palette-quantized with Pillow and the colour count steps down until under
@@ -91,7 +94,7 @@ and run `cd docs-site && npm run build`. A rename updates every reference (`rg` 
 One frame per scene with its own delay (`path[:seconds]`, default 2.0), scaled to 960 px wide
 (capture scenes at 1280x800, all the same size), output
 `docs-site/static/img/opentranscribe-workflow.gif` unless `--out`. `gifsicle -O3` runs when
-installed, else the ffmpeg palette pass stands alone. Target under 1.2 MB, hard cap 1.5 MB; if
+installed, else the ffmpeg two-pass palette stands alone (a one-graph palette pass silently drops the first scenes). Target under 1.2 MB, hard cap 1.5 MB; if
 over, drop scenes or use `--width 800`. ffmpeg's concat demuxer appends a 40 ms duplicate of the
 last frame; harmless.
 

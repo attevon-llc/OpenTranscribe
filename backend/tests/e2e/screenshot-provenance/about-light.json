@@ -1,11 +1,11 @@
 {
   "baseline": "__screenshots__/about-light.png",
-  "captured_at": "2026-11-28T02:36:30Z",
-  "git_sha": "713c3f308f4fd642d739ce78d71d0924e87314e9",
+  "captured_at": "2026-11-29T04:41:51Z",
+  "git_sha": "ed975b271527858d00fbce88d8f8cfcc7884c593",
   "git_branch": "release/v0.7.0",
   "git_dirty": false,
   "git_dirty_paths": 0,
-  "reason": "v0.7.0 milestone visual pass: 51 frontend commits since the last capture",
+  "reason": "0.7.0 interface: tag manager, settings and chat changes",
   "captured_by": "scripts/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",

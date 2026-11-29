@@ -48,6 +48,7 @@ from a11y_lib import form_login_with_retry
 from a11y_lib import load_allowlist
 from a11y_lib import run_axe
 from a11y_lib import set_theme
+from a11y_lib import wait_for_animations_settled
 from conftest import E2E_STORAGE_STATE_PREFIX
 from playwright.sync_api import Page
 from playwright.sync_api import expect
@@ -174,6 +175,7 @@ class TestAccessibility:
         set_theme(page, theme)
         expect(page.locator(".user-button")).to_be_visible(timeout=30000)
         page.wait_for_load_state("networkidle")
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("gallery", theme, results, load_allowlist(), discovered_results)
 
@@ -197,7 +199,7 @@ class TestAccessibility:
         # computed styles — scanning mid-animation reports contrast/visibility findings
         # that do not exist once it settles. run_axe is an evaluate(), not a locator, so
         # there is nothing to auto-wait on (issue #431).
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean(
             "settings-modal", theme, results, load_allowlist(), discovered_results
@@ -222,7 +224,7 @@ class TestAccessibility:
         )
         # Kept deliberately: same reason as the modal scan above — let the route's entry
         # transition finish before axe reads computed styles (issue #431).
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("speakers", theme, results, load_allowlist(), discovered_results)
 
@@ -239,7 +241,7 @@ class TestAccessibility:
         set_theme(page, theme)
         page.wait_for_load_state("networkidle")
         expect(page.locator(".search-page, main").first).to_be_visible(timeout=15000)
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("search", theme, results, load_allowlist(), discovered_results)
 
@@ -264,7 +266,7 @@ class TestAccessibility:
         # The route must actually render its page container before axe scans it — a
         # rendering failure and an a11y violation are different failures.
         expect(page.locator(".file-status-page").first).to_be_visible(timeout=15000)
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("file-status", theme, results, load_allowlist(), discovered_results)
 
@@ -292,7 +294,7 @@ class TestAccessibility:
         # 4 statuses must all be on screen — the whole point of the fixture page is that
         # this can never be fewer depending on what the live queue holds.
         expect(page.locator(".status-badge")).to_have_count(4)
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean(
             "file-status-badges", theme, results, load_allowlist(), discovered_results
@@ -322,7 +324,7 @@ class TestAccessibility:
         page.wait_for_load_state("networkidle")
         expect(page.locator('[data-kit-section="buttons"]')).to_be_visible(timeout=15000)
         expect(page.locator("html")).to_have_attribute("dir", "rtl" if locale == "ar" else "ltr")
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         surface = "ui-kit" if locale == "en" else "ui-kit-ar"
         _assert_surface_clean(surface, theme, results, load_allowlist(), discovered_results)
@@ -347,7 +349,7 @@ class TestAccessibility:
             timeout=5000
         )
         page.wait_for_selector(".tab-button", timeout=5000)
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("upload", theme, results, load_allowlist(), discovered_results)
         page.keyboard.press("Escape")
@@ -372,7 +374,7 @@ class TestAccessibility:
         expect(root).to_be_visible(timeout=15000)
         # Kept deliberately: the dialog's open transition must finish before axe reads
         # computed styles (issue #431), same as the settings-modal scan.
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         # Scoped to the surface: the gallery behind a modal has its own allowlisted debt.
         results = run_axe(page, context=SURFACE_SCAN_SCOPE[surface])
         _assert_surface_clean(
@@ -403,7 +405,7 @@ class TestAccessibility:
         # The composer must actually render before axe scans it — a rendering failure and an
         # a11y violation are different failures.
         expect(page.locator('[data-testid="chat-composer-input"]')).to_be_visible(timeout=15000)
-        page.wait_for_timeout(500)
+        wait_for_animations_settled(page)
         results = run_axe(page)
         _assert_surface_clean("chat", theme, results, load_allowlist(), discovered_results)
 
@@ -439,6 +441,7 @@ class TestAccessibility:
             # rendering failure and an a11y violation are different failures.
             expect(page.locator(".file-detail-page").first).to_be_visible(timeout=15000)
             page.wait_for_timeout(1000)
+            wait_for_animations_settled(page)
             results = run_axe(page)
             _assert_surface_clean(
                 "file-detail", theme, results, load_allowlist(), discovered_results

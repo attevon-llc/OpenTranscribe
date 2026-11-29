@@ -211,6 +211,26 @@ def gated_violations(results: Any) -> list[dict[str, Any]]:
     return [v for v in results.response["violations"] if v.get("impact") in GATED_IMPACTS]
 
 
+#: True once no finite animation or transition is still running. Infinite ones (a pulsing
+#: record button, a spinner) never end, so they are left out instead of waited for.
+#: Document.getAnimations covers CSS animations and transitions alike:
+#: https://developer.mozilla.org/en-US/docs/Web/API/Document/getAnimations
+_ANIMATIONS_SETTLED_JS = """() => document.getAnimations().every((a) => {
+    const end = a.effect ? a.effect.getComputedTiming().endTime : 0;
+    return a.playState !== 'running' || end === Infinity;
+})"""
+
+
+def wait_for_animations_settled(page: Page, timeout_ms: int = 10_000) -> None:
+    """Wait until the page's entry and theme transitions have finished.
+
+    axe reads computed styles, so an element still fading in or changing theme colour reports
+    contrast findings that do not exist once it settles. A fixed sleep only works when the
+    browser keeps up; this waits for the animations themselves.
+    """
+    page.wait_for_function(_ANIMATIONS_SETTLED_JS, timeout=timeout_ms)
+
+
 def run_axe(page: Page, context: str | None = None) -> Any:
     """Run axe-core against the current page (or a CSS-selector ``context`` within it).
 

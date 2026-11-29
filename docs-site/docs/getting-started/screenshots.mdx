@@ -71,8 +71,8 @@ The simplest way to add media is to drag and drop files directly into the upload
 ### YouTube Video Import
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/upload/02-add-media-youtube-url-filled.png" alt="YouTube URL entered" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Media URL tab with a YouTube link entered. Supports individual videos and whole playlists for bulk processing.</p>
+  <Img src="/img/screenshots/upload/02-add-media-youtube-url-filled.png" alt="Media URL tab with a link entered" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Media URL tab with a link entered. Supports individual videos and whole playlists for bulk processing.</p>
 </div>
 
 Import videos directly from YouTube by pasting a URL. OpenTranscribe automatically detects playlists and can queue all videos for processing in one operation.
@@ -81,7 +81,7 @@ Import videos directly from YouTube by pasting a URL. OpenTranscribe automatical
 
 <div style={{marginBottom: "2rem"}}>
   <Img src="/img/screenshots/upload/03-add-media-modal-tabs-overview.png" alt="Record Audio tab" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Record Audio tab showing microphone selection, recording settings (max 120min, high quality, auto-stop enabled).</p>
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Record Audio tab with the Start Recording button and the recording limits underneath (max 120 minutes, high quality, auto-stop on).</p>
 </div>
 
 Record audio directly through your browser microphone. Configure quality settings, maximum duration, and auto-stop behavior for meetings, interviews, or notes.
@@ -102,8 +102,8 @@ During processing, you can monitor real-time progress with detailed status messa
 ### Transcription in Progress
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/processing/02-processing-progress-50-percent-alignment.png" alt="Analyzing speaker patterns at 55%" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Transcription stage at 55%, analyzing speaker patterns. Word-level timestamps come from the same pass, enabling accurate click-to-seek.</p>
+  <Img src="/img/screenshots/processing/02-transcription-in-progress.png" alt="Notifications panel with three files in the Transcription stage at 34 percent" style={{maxWidth: "100%", width: "380px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Notifications panel with three files in the Transcription stage at 34%. The chips show the Main processing step running with Transcription active and Finishing still to come. Word-level timestamps come from the same pass, enabling accurate click-to-seek.</p>
 </div>
 
 Word-level timestamps come from the Whisper model itself (no separate alignment step), allowing precise navigation within your transcript.
@@ -120,11 +120,11 @@ Speaker detection, when it runs after transcription, identifies different speake
 ### Real-Time Notifications
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/workflow/01-notifications-panel-youtube-playlist-processing.png" alt="Processing notifications for several uploads" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Notifications panel with four uploads processing at once, each with its own progress bar and stage chips (main processing, AI enrichment, transcription).</p>
+  <Img src="/img/screenshots/workflow/01-notifications-panel-processing.png" alt="Notifications panel with three uploads at different stages" style={{maxWidth: "100%", width: "380px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Notifications panel with three uploads at different stages: one saving its transcript at 60%, one in Finishing up at 97% (waiting on speaker gender), and one still transcribing at 34%. Each has its own progress bar and stage chips.</p>
 </div>
 
-The notifications panel keeps you informed with real-time updates for all processing tasks. For playlists, you'll see each video's progress independently.
+The notifications panel keeps you informed with real-time updates for all processing tasks. When you import a playlist, you see each video's progress independently.
 
 ---
 
@@ -231,8 +231,8 @@ Advanced voice fingerprinting analyzes acoustic characteristics to compute simil
 ### Cross-Video Speaker Matching
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/ai-features/05-speaker-voice-fingerprint-files.png" alt="Speaker appears in videos" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>The Narrator cluster lists every recording the voice appears in, so you can track a speaker across your library.</p>
+  <Img src="/img/screenshots/speakers/speaker-management-clusters.png" alt="Speaker Management listing identified speakers across recordings" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Speaker Management groups the same voice across recordings. Each identified speaker (here BLS narrator and Narrator) shows its match score, gender estimate, number of speakers and the profile it is linked to.</p>
 </div>
 
 Once you've named a speaker, OpenTranscribe can identify them in other videos using voice embeddings, making it easy to find all content featuring specific individuals.
@@ -268,32 +268,23 @@ Summaries are generated in BLUF format with structured sections including Execut
 
 Summaries provide comprehensive detail with historical context, technical information, and actionable items. An AI disclaimer reminds users to verify important details.
 
-### AI-Suggested Tags
+### Tags
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/transcript/04-transcript-ai-tags-expanded.png" alt="AI tag suggestions" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>AI-generated tags for the same video (solar wind, martian atmosphere, ionosphere, and more), already applied. Remove any with ×, or add more from the suggestions below.</p>
+  <Img src="/img/screenshots/transcript/04-transcript-tag-editor-near-match.png" alt="Tags panel with applied tag chips, an Add tag field and a near-match prompt" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Tags panel for the emergency-kit video: the applied tags Preparedness and Public safety, the Add tag field with "Flood risks" typed, and the prompt offering the existing tag "Flood risk" or a new one.</p>
 </div>
 
-After processing, AI analyzes transcript content and tags the file with relevant topics. Keep the ones you want, remove the rest, or pick more from the suggestions.
+The **Tags** panel on the file page shows the applied tags as chips; remove one with its ×. Type a name and click **Add** to attach a tag. When the name is close to an existing tag ("Flood risks" next to "Flood risk"), the editor asks whether to **Go with** the existing tag or **Make a new** one; nothing is created until you answer. Below the field, **Suggested** lists your most-used tags for one-click use, and **Select from all tags** is a searchable picker. When an AI provider is configured and auto-labeling is on, **AI Suggested Tags** appears here too.
 
-### AI-Suggested Collections
+### Collections
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/transcript/05-transcript-ai-collections-expanded.png" alt="AI collection suggestions" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>AI-suggested collections for the video: "mars atmosphere study", "space weather research", and "human exploration safety", next to the existing "Science & briefings" collection. More suggestions sit below, one click each.</p>
+  <Img src="/img/screenshots/transcript/05-transcript-collections-panel.png" alt="Collections panel with the file's collection, suggested collections and a library picker" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Collections panel showing the video in "Training &amp; education", with other collections offered under Suggested and a picker for the rest.</p>
 </div>
 
-AI also suggests logical collections for grouping related content. Collections help organize large media libraries into meaningful categories.
-
-### Applied Tags and Collections
-
-<div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/transcript/06-transcript-collections-and-tags-applied.png" alt="Metadata applied" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Tags and Collections sections expanded together, showing the applied items with options to remove them or add more suggestions.</p>
-</div>
-
-Once applied, tags and collections appear in their respective sections with easy removal options. Additional AI suggestions remain available if you want to add more.
+The **Collections** panel works the same way for grouping: the file's current collections appear as chips, other collections are offered for one-click use, and the library picker adds the file to any collection.
 
 ---
 
@@ -350,8 +341,8 @@ the assistant says so rather than guessing.
 ### Gallery with Filters
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/gallery/01-gallery-filters-expanded-tags-visible.png" alt="Filters sidebar" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Gallery filters sidebar scrolled to the Tags section (Preparedness, Public safety, Science and more) above Collections and Ownership.</p>
+  <Img src="/img/screenshots/gallery/01-gallery-filters-expanded-tags-visible.png" alt="Filters sidebar" style={{maxWidth: "100%", width: "320px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Gallery filters sidebar scrolled to the Tags section: the most-used tags as chips with their file counts (Science and Preparedness selected), the tag dropdown showing "2 selected", then Collections and Ownership.</p>
 </div>
 
 The filters sidebar provides powerful ways to find specific content: search by filename, filter by tags, collections, speakers, or date range.
@@ -368,8 +359,8 @@ After processing, speakers automatically appear in the filter sidebar with count
 ### Tag Filter Dropdown
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/gallery/03-gallery-tags-filter-dropdown-expanded.png" alt="Tag selection dropdown" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Tag filter dropdown with a searchable checkbox list and file counts: Preparedness, Public safety, Science, English idioms, Flood risk.</p>
+  <Img src="/img/screenshots/gallery/03-gallery-tags-filter-dropdown-expanded.png" alt="Tag selection dropdown" style={{maxWidth: "100%", width: "320px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Tag filter dropdown open under the chips, with a search box and a checkbox list of tags with file counts: Economic statistics, Science, Preparedness, Public safety, Weather, Careers, Flood risk.</p>
 </div>
 
 The tag dropdown is searchable and supports multiple selections, making it easy to filter by combinations of tags.
@@ -390,7 +381,7 @@ Collections help organize your media library into logical groups. Create, edit, 
 ### Create Collection
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/gallery/15-gallery-create-collection-modal.png" alt="Create collection form" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <Img src="/img/screenshots/gallery/15-gallery-create-collection-modal.png" alt="Create collection form" style={{maxWidth: "100%", width: "648px", borderRadius: "4px"}} />
   <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Create New Collection modal with Name ("Public safety"), Description, and a default summary prompt for the collection.</p>
 </div>
 
@@ -399,7 +390,7 @@ Creating a collection is simple: provide a name and optional description. Collec
 ### Edit Collection
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/gallery/16-gallery-edit-collection-modal.png" alt="Edit collection" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <Img src="/img/screenshots/gallery/16-gallery-edit-collection-modal.png" alt="Edit collection" style={{maxWidth: "100%", width: "648px", borderRadius: "4px"}} />
   <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Edit Collection modal for an existing collection. Update its name, description and default summary prompt.</p>
 </div>
 
@@ -439,7 +430,7 @@ With files selected, you can add them all to a collection in one operation. The 
 ### Delete Confirmation
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/gallery/20-gallery-delete-confirmation-modal.png" alt="Move to trash confirmation" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <Img src="/img/screenshots/trash/02-move-to-trash-confirm.png" alt="Move to trash confirmation" style={{maxWidth: "100%", width: "528px", borderRadius: "4px"}} />
   <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Move to trash? dialog: selected files go to the Trash and can be recovered for 30 days before they are deleted forever.</p>
 </div>
 
@@ -462,7 +453,7 @@ The File Status dashboard provides an overview of all processing activity. Monit
 
 <div style={{marginBottom: "2rem"}}>
   <Img src="/img/screenshots/info/02-file-status-task-details-modal.png" alt="File details" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>File Details modal for a processed video: file information (size, duration, language, models used) and Task Details with completion status.</p>
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>File Details modal for a processed video: file information (size, duration, language, models used), the Processing summary of which engine ran each step, and the start of Task Details.</p>
 </div>
 
 Click any file to view detailed information including file size, duration, language, upload time, and completion status for all processing tasks.
@@ -471,7 +462,7 @@ Click any file to view detailed information including file size, duration, langu
 
 <div style={{marginBottom: "2rem"}}>
   <Img src="/img/screenshots/info/03-task-details-all-stages-expanded.png" alt="Task timing breakdown" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Task Details timeline with each stage's timing: Transcription (21s), speaker attribute detection, Analytics and Summarization.</p>
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Task Details scrolled into view: each stage (Analytics, Speaker identification, Search indexing, Transcription, Summarization) with its created, updated and completed times and processing time.</p>
 </div>
 
 Detailed task information includes processing times for each stage, helping you understand performance and identify any bottlenecks.
@@ -479,11 +470,11 @@ Detailed task information includes processing times for each stage, helping you 
 ### System Statistics
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/settings/06-settings-statistics-dashboard.png" alt="Statistics dashboard" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>System statistics dashboard showing users, media files, tasks, AI models, and resource usage (CPU, memory, disk, GPU) for administrators.</p>
+  <Img src="/img/screenshots/settings/settings-system-stats.png" alt="System statistics dashboard" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>System statistics dashboard for administrators showing users, media files, task counts and success rate, processing performance, throughput and queue depths.</p>
 </div>
 
-Administrators can monitor system-wide statistics including user counts, media library size, task health, and resource utilization.
+Administrators can monitor system-wide statistics including user counts, media library size, task health, throughput and queue depths. Further cards on the same page show the AI models in use, search index health and server resource usage.
 
 ---
 
@@ -501,8 +492,8 @@ Settings are grouped into Account, Transcription & Speakers, AI & Chat, Media & 
 ### LLM Configuration
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/settings/01-settings-llm-configuration-create.png" alt="Create LLM config" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
-  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Create LLM Configuration modal: Configuration Name, Provider (Custom), Base URL and Model Name filled from a detected local LLM server, plus Max Tokens and Temperature.</p>
+  <Img src="/img/screenshots/settings/01-settings-llm-configuration-create.png" alt="Create LLM config" style={{maxWidth: "100%", width: "648px", borderRadius: "4px"}} />
+  <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Create LLM Configuration modal with Configuration Name and Provider (Anthropic) filled in, followed by Model Name, API Key, Max Tokens (the model context window) and Temperature, and a Test Connection button before saving.</p>
 </div>
 
 Configure your LLM provider for AI features. OpenTranscribe supports vLLM, OpenAI, Ollama, Claude (Anthropic), Amazon Bedrock, and OpenRouter. Test connections before saving to ensure proper configuration.
@@ -510,7 +501,7 @@ Configure your LLM provider for AI features. OpenTranscribe supports vLLM, OpenA
 ### LLM Provider Management
 
 <div style={{marginBottom: "2rem"}}>
-  <Img src="/img/screenshots/settings/02-settings-llm-provider-saved.png" alt="Saved LLM configuration" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
+  <Img src="/img/screenshots/settings/settings-llm-config.png" alt="Saved LLM configuration" style={{maxWidth: "100%", width: "700px", borderRadius: "4px"}} />
   <p style={{marginTop: "0.5rem", fontStyle: "italic", color: "var(--ifm-color-emphasis-600)"}}>Saved LLM configuration card marked Currently Active, with test, edit, share and delete actions and the AI Summary Settings below.</p>
 </div>
 

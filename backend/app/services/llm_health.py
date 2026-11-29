@@ -1,6 +1,7 @@
 """Connection validation and health checks for :class:`LLMService`."""
 
 import logging
+from urllib.parse import quote
 
 from app.services.bedrock_settings import resolve_region
 from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
@@ -9,6 +10,9 @@ from app.services.llm_types import LLMHost
 from app.services.llm_types import LLMProvider
 
 logger = logging.getLogger(__name__)
+
+#: Providers whose models endpoint is probed per model (retrieve), not by listing.
+_MODEL_RETRIEVE_PROVIDERS = frozenset({LLMProvider.CLAUDE, LLMProvider.ANTHROPIC})
 
 
 class LLMHealthMixin(LLMHost):
@@ -82,26 +86,12 @@ class LLMHealthMixin(LLMHost):
                     return False, "Connection established but model returned empty response"
 
             else:
-                # For OpenAI-compatible providers, derive models endpoint from chat completions endpoint
-                # This ensures we test the same server that chat_completion() will use
-                chat_endpoint = self.endpoints.get(self.config.provider)
-                if not chat_endpoint:
+                # The models URL on the same server chat_completion() posts to.
+                models_url = self._models_probe_url()
+                if not models_url:
                     return False, f"No endpoint configured for {self.config.provider}"
 
-                # Derive models endpoint from chat completions endpoint
-                # e.g., http://host:8000/v1/chat/completions → http://host:8000/v1/models
-                if "/chat/completions" in chat_endpoint:
-                    models_url = chat_endpoint.replace("/chat/completions", "/models")
-                elif "/api/chat" in chat_endpoint:
-                    # Ollama uses /api/chat, models endpoint is /api/tags
-                    models_url = chat_endpoint.replace("/api/chat", "/api/tags")
-                else:
-                    # Fallback: try appending /models to base
-                    models_url = chat_endpoint.rsplit("/", 1)[0] + "/models"
-
-                logger.debug(
-                    f"Testing connection to {self.config.provider}: {models_url} (derived from {chat_endpoint})"
-                )
+                logger.debug("Testing connection to %s: %s", self.config.provider, models_url)
 
                 # `models_url` is DERIVED from base_url, so the guard above validated a
                 # different string than the one fetched. Validate and PIN the actual target:
@@ -174,16 +164,12 @@ class LLMHealthMixin(LLMHost):
         try:
             headers = self._get_headers()
 
-            # Build models endpoint URL
-            base_url = self.config.base_url.strip().rstrip("/") if self.config.base_url else None
-            if not base_url:
-                logger.info("Health check failed: No base URL configured")
+            # The same server chat_completion() posts to: a provider with a fixed or default
+            # endpoint (Anthropic, OpenAI, OpenRouter) needs no base_url to be healthy.
+            models_url = self._models_probe_url()
+            if not models_url:
+                logger.info("Health check failed: no endpoint for %s", self.config.provider)
                 return False
-
-            if base_url.endswith("/v1"):
-                models_url = f"{base_url}/models"
-            else:
-                models_url = f"{base_url}/v1/models"
 
             logger.info(f"Health check using models endpoint: {models_url}")
 
@@ -216,6 +202,9 @@ class LLMHealthMixin(LLMHost):
             logger.info(f"Health check response status: {response.status_code}")
 
             if response.status_code == 200:
+                if self.config.provider in _MODEL_RETRIEVE_PROVIDERS:
+                    # A 200 from the retrieve endpoint is the model itself answering.
+                    return True
                 # Optionally verify our model is in the list
                 try:
                     data = response.json()
@@ -242,3 +231,23 @@ class LLMHealthMixin(LLMHost):
         except Exception as e:
             logger.error(f"Health check failed for {self.config.provider}: {e}", exc_info=True)
             return False
+
+    def _models_probe_url(self) -> str | None:
+        """The models URL on the server ``chat_completion`` posts to, or None if there is none.
+
+        Anthropic is probed with the retrieve endpoint (``GET /v1/models/{id}``): its list
+        names dated snapshots (``claude-haiku-4-5-20251001``), while retrieve also resolves
+        the alias a configuration usually holds (``claude-haiku-4-5``).
+        """
+        chat_endpoint = self.endpoints.get(self.config.provider)
+        if not chat_endpoint:
+            return None
+        if self.config.provider in _MODEL_RETRIEVE_PROVIDERS:
+            base = chat_endpoint.rsplit("/messages", 1)[0]
+            return f"{base}/models/{quote(self.config.model, safe='')}"
+        if "/chat/completions" in chat_endpoint:
+            return chat_endpoint.replace("/chat/completions", "/models")
+        if "/api/chat" in chat_endpoint:
+            # Ollama's native API lists models at /api/tags.
+            return chat_endpoint.replace("/api/chat", "/api/tags")
+        return chat_endpoint.rsplit("/", 1)[0] + "/models"

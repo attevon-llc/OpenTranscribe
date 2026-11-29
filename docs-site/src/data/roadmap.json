@@ -1841,8 +1841,8 @@
       "stage": "shipped",
       "released": true,
       "scheduled": true,
-      "total": 75,
-      "closed": 74,
+      "total": 77,
+      "closed": 77,
       "areas": [
         {
           "key": "asr-engines",
@@ -1924,8 +1924,8 @@
           "name": "Frontend & UI",
           "scope": "App surfaces, admin screens, and interface defects",
           "known": true,
-          "total": 31,
-          "closed": 31,
+          "total": 32,
+          "closed": 32,
           "issues": [
             {
               "number": 569,
@@ -2081,6 +2081,11 @@
               "number": 1234,
               "title": "fix(i18n): ~130 admin-settings strings ship as English in 7+ locales; check:i18n only enforces parity",
               "done": true
+            },
+            {
+              "number": 1313,
+              "title": "bug(notifications): Gender enrichment row stays 'Running' when speaker attributes were already predicted (no enrichment_task_complete on skipped paths)",
+              "done": true
             }
           ]
         },
@@ -2145,7 +2150,7 @@
           "scope": "Build, deploy, workers, GPU tuning, governance",
           "known": true,
           "total": 5,
-          "closed": 4,
+          "closed": 5,
           "issues": [
             {
               "number": 961,
@@ -2165,7 +2170,7 @@
             {
               "number": 1002,
               "title": "security(deps): 5 fixable HIGH CVEs in backend image (transformers <5.10, msgpack, setuptools)",
-              "done": false
+              "done": true
             },
             {
               "number": 1134,
@@ -2279,8 +2284,8 @@
           "name": "Test Suite Health",
           "scope": "Coverage, gates, and verification matrices",
           "known": true,
-          "total": 9,
-          "closed": 9,
+          "total": 10,
+          "closed": 10,
           "issues": [
             {
               "number": 789,
@@ -2326,6 +2331,11 @@
               "number": 1222,
               "title": "chore(testing): remaining leaks and gaps from the #1195 test-hygiene pass",
               "done": true
+            },
+            {
+              "number": 1335,
+              "title": "test(e2e): browser journeys for the v0.6.0 features",
+              "done": true
             }
           ]
         }
@@ -2338,7 +2348,7 @@
       "stage": "now",
       "released": false,
       "scheduled": true,
-      "total": 31,
+      "total": 46,
       "closed": 8,
       "areas": [
         {
@@ -2397,16 +2407,21 @@
           ]
         },
         {
-          "key": "document-ingestion",
-          "name": "Document Ingestion",
-          "scope": "Documents as first-class library items",
+          "key": "docs-release-ops",
+          "name": "Docs & Release Ops",
+          "scope": "Docs site, release pipeline, repo tooling",
           "known": true,
-          "total": 1,
+          "total": 2,
           "closed": 0,
           "issues": [
             {
-              "number": 1150,
-              "title": "feat(watch-sources): Google Drive, Dropbox, OneDrive/SharePoint and Box sources, plus event-driven triggers",
+              "number": 1309,
+              "title": "chore(legal): refresh the license-compliance report for the v0.6 dependencies and open a DOCX in Word",
+              "done": false
+            },
+            {
+              "number": 1310,
+              "title": "docs(site): list the 0.6.1 upgrade notes in the sidebar and fail on an unlisted page",
               "done": false
             }
           ]
@@ -2436,13 +2451,23 @@
           "name": "LLM Providers",
           "scope": "Provider integrations and configuration",
           "known": true,
-          "total": 1,
+          "total": 3,
           "closed": 1,
           "issues": [
             {
               "number": 820,
               "title": "security(llm): local-provider classification accepts dot-free hostnames without resolving them",
               "done": true
+            },
+            {
+              "number": 1364,
+              "title": "fix(llm): estimate_context silently falls back to an 8192-token window",
+              "done": false
+            },
+            {
+              "number": 1365,
+              "title": "task(llm): remaining LLM reliability items from the repo-cleanup review",
+              "done": false
             }
           ]
         },
@@ -2451,14 +2476,9 @@
           "name": "Platform & Operations",
           "scope": "Build, deploy, workers, GPU tuning, governance",
           "known": true,
-          "total": 14,
+          "total": 24,
           "closed": 3,
           "issues": [
-            {
-              "number": 468,
-              "title": "task(governance): set up a CLA and gate contributions on it",
-              "done": false
-            },
             {
               "number": 566,
               "title": "task(config): move UI-worthy env vars into the admin UI, then drop them from .env.example",
@@ -2467,11 +2487,6 @@
             {
               "number": 791,
               "title": "feat(ops): monitoring is instrumented but inert — no alert rules, readiness probe is not the healthcheck, correlation IDs off by default",
-              "done": false
-            },
-            {
-              "number": 864,
-              "title": "feat(deploy): ship a Helm chart for Kubernetes self-hosting",
               "done": false
             },
             {
@@ -2522,6 +2537,66 @@
             {
               "number": 1265,
               "title": "task(admin): follow-ups from the email-not-configured work (#1240)",
+              "done": false
+            },
+            {
+              "number": 1362,
+              "title": "fix(websocket): close open sockets when a session is revoked",
+              "done": false
+            },
+            {
+              "number": 1363,
+              "title": "fix(auth): token_service should re-probe Redis after an outage",
+              "done": false
+            },
+            {
+              "number": 1366,
+              "title": "test(e2e): browser coverage for the first-run wizard terms step",
+              "done": false
+            },
+            {
+              "number": 1367,
+              "title": "test(release): make the fresh-stack tag-isolation test independent of host ports",
+              "done": false
+            },
+            {
+              "number": 1368,
+              "title": "perf(tests): erasure-heavy tests take ~54s each under CI conditions",
+              "done": false
+            },
+            {
+              "number": 1369,
+              "title": "chore(docker): docker-compose.nginx.yml still pins nginx 1.27-alpine",
+              "done": false
+            },
+            {
+              "number": 1370,
+              "title": "feat(release): add a dry-run-by-default tidy script for the closing checklist",
+              "done": false
+            },
+            {
+              "number": 1371,
+              "title": "fix(release): the tag stage should fast-forward release/<x.y> itself on a patch",
+              "done": false
+            },
+            {
+              "number": 1372,
+              "title": "chore(frontend): root-owned build leftovers block the frontend build hook",
+              "done": false
+            },
+            {
+              "number": 1373,
+              "title": "task(testing): run the mutation ratchet for dependencies and lockout",
+              "done": false
+            },
+            {
+              "number": 1374,
+              "title": "fix(mediacms): scheme-less host matches both http and https",
+              "done": false
+            },
+            {
+              "number": 1377,
+              "title": "ci(backend-tests): the 45-minute job cap is too tight; two runs were cancelled in the FIPS re-run step",
               "done": false
             }
           ]
@@ -2586,12 +2661,22 @@
           "name": "Test Suite Health",
           "scope": "Coverage, gates, and verification matrices",
           "known": true,
-          "total": 1,
+          "total": 3,
           "closed": 0,
           "issues": [
             {
               "number": 1099,
               "title": "ci: backend pytest (~18 min) and pre-commit (~13 min) dominate PR turnaround",
+              "done": false
+            },
+            {
+              "number": 1282,
+              "title": "test(e2e): automate the remaining UI batch checks and run the v0.6.0 journeys in the release gate",
+              "done": false
+            },
+            {
+              "number": 1308,
+              "title": "test(notifications): assert the post-processing run on real workers (LLM on/off, failure, missed frames)",
               "done": false
             }
           ]
@@ -2605,7 +2690,7 @@
       "stage": "next",
       "released": false,
       "scheduled": true,
-      "total": 21,
+      "total": 23,
       "closed": 1,
       "areas": [
         {
@@ -2658,7 +2743,7 @@
           "name": "Native Diarizer",
           "scope": "Rust/ONNX diarization; retiring PyTorch/PyAnnote",
           "known": true,
-          "total": 4,
+          "total": 5,
           "closed": 0,
           "issues": [
             {
@@ -2677,6 +2762,11 @@
               "done": false
             },
             {
+              "number": 1180,
+              "title": "perf(gpu): measure why diarization is ~4-5x ASR time under concurrency (backend, fallback rate, sub-stage)",
+              "done": false
+            },
+            {
               "number": 1231,
               "title": "feat(lite): Rust voiceprint extractor for cloud-only lite installs (replaces the CPU embedding task)",
               "done": false
@@ -2688,7 +2778,7 @@
           "name": "Platform & Operations",
           "scope": "Build, deploy, workers, GPU tuning, governance",
           "known": true,
-          "total": 4,
+          "total": 5,
           "closed": 0,
           "issues": [
             {
@@ -2699,6 +2789,11 @@
             {
               "number": 369,
               "title": "perf(gpu): calibrate transcriber eviction + concurrency from measurement, not magic numbers (limited-VRAM cards)",
+              "done": false
+            },
+            {
+              "number": 468,
+              "title": "task(governance): set up a CLA and gate contributions on it",
               "done": false
             },
             {
@@ -3015,9 +3110,24 @@
       "stage": "later",
       "released": false,
       "scheduled": true,
-      "total": 6,
+      "total": 7,
       "closed": 1,
       "areas": [
+        {
+          "key": "document-ingestion",
+          "name": "Document Ingestion",
+          "scope": "Documents as first-class library items",
+          "known": true,
+          "total": 1,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 1150,
+              "title": "feat(watch-sources): Google Drive, Dropbox, OneDrive/SharePoint and Box sources, plus event-driven triggers",
+              "done": false
+            }
+          ]
+        },
         {
           "key": "meeting-capture",
           "name": "Meeting Capture",
@@ -3077,7 +3187,7 @@
       "stage": "later",
       "released": false,
       "scheduled": true,
-      "total": 7,
+      "total": 8,
       "closed": 0,
       "areas": [
         {
@@ -3151,6 +3261,21 @@
             {
               "number": 1136,
               "title": "feat(recording): capture meeting audio — microphone + system/tab audio in the browser recorder",
+              "done": false
+            }
+          ]
+        },
+        {
+          "key": "platform-ops",
+          "name": "Platform & Operations",
+          "scope": "Build, deploy, workers, GPU tuning, governance",
+          "known": true,
+          "total": 1,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 864,
+              "title": "feat(deploy): ship a Helm chart for Kubernetes self-hosting",
               "done": false
             }
           ]
@@ -3290,8 +3415,8 @@
       "version": "v0.6.1",
       "headline": "",
       "summary": "",
-      "stage": "complete",
-      "released": false,
+      "stage": "shipped",
+      "released": true,
       "scheduled": false,
       "total": 8,
       "closed": 8,

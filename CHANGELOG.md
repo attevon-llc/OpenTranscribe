@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-28
+
 Upgrading from 0.6.1: read [Upgrading to 0.7.0](docs-site/docs/operations/upgrading-to-0-7-0.md)
 first. Items marked **Action** can stop an existing install until you adjust a setting.
 

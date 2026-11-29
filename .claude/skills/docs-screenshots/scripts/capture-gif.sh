@@ -5,7 +5,7 @@
 #
 # A scene is a PNG path (capture each at 1280x800 with capture.py first). Seconds default to
 # 2.0 per scene. Output defaults to docs-site/static/img/opentranscribe-workflow.gif, 960 px
-# wide. Uses gifsicle -O3 when installed, otherwise a single ffmpeg palette pass.
+# wide. Uses gifsicle -O3 when installed, otherwise the ffmpeg two-pass palette alone.
 set -e
 
 usage() {
@@ -60,13 +60,19 @@ done
 printf "file '%s'\n" "$last" >>"$LIST"
 
 mkdir -p "$(dirname "$OUT")"
-FILTER="scale=${WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none"
-ffmpeg -y -loglevel error -f concat -safe 0 -i "$LIST" -vf "$FILTER" -fps_mode vfr -loop 0 "$OUT"
+# Two passes: a single-graph palettegen/paletteuse split drops the first scenes (their frames
+# are consumed before the palette exists), so the palette is built first and applied second.
+SCALE="scale=${WIDTH}:-1:flags=lanczos"
+PALETTE="$WORKDIR/palette.png"
+ffmpeg -y -loglevel error -f concat -safe 0 -i "$LIST" \
+  -vf "${SCALE},palettegen=stats_mode=full" -frames:v 1 -update 1 "$PALETTE"
+ffmpeg -y -loglevel error -f concat -safe 0 -i "$LIST" -i "$PALETTE" \
+  -lavfi "${SCALE}[x];[x][1:v]paletteuse=dither=none" -fps_mode vfr -loop 0 "$OUT"
 
 if command -v gifsicle >/dev/null 2>&1; then
   gifsicle -O3 --batch "$OUT"
 else
-  echo "gifsicle not installed; used the ffmpeg palette pass only" >&2
+  echo "gifsicle not installed; used the ffmpeg two-pass palette only" >&2
 fi
 
 echo "-> $OUT"

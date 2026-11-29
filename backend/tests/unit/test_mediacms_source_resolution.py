@@ -1,10 +1,10 @@
 """MediaCMS plugin: which URLs it claims, which sources it reads, and what it exposes.
 
-Characterization tests pinned before the rewrite of
-``protected_media_plugins/mediacms.py``: they describe the behaviour the rewrite must keep,
+Characterization tests for
+``protected_media_plugins/mediacms.py``: they describe the behaviour it must keep,
 through the provider's own methods, with the configured sources supplied as plain rows.
-Tests marked "current behaviour, see defect D-n" pin a known weakness on purpose; they are
-listed in the rewrite's defect register and change only when the owner decides the fix.
+Tests marked "current behaviour, see defect D-n" pin a known weakness on purpose and
+change only when the owner decides the fix.
 """
 
 from __future__ import annotations

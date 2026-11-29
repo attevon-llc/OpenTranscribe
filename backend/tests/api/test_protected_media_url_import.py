@@ -1,6 +1,6 @@
 """Protected-media imports through the HTTP API, and the per-user sources the plugin reads.
 
-Characterization tests pinned before the rewrite of the protected-media code:
+Characterization tests for the protected-media code:
 
 * ``POST /api/files/process-url`` hands the request's site credentials to the synchronous
   metadata lookup as one value, and to the worker only as an opaque reference; a playlist

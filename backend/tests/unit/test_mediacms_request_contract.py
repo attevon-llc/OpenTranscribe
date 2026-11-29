@@ -1,12 +1,12 @@
 """MediaCMS plugin: the three outbound requests, credential precedence and the download file.
 
-Characterization tests pinned before the rewrite of
+Characterization tests for
 ``protected_media_plugins/mediacms.py``. Every outbound request goes through the module's
 ``_pin_media_url`` and ``pinned_requests_session``; most tests here replace both with
 recorders so the exact URL pinned, the target dialled and the request options can be read
 back. ``test_download_leg_is_pinned_again_and_refused_on_its_own`` keeps the real pin and
 refuses only the download address. Tests marked "current behaviour, see defect D-n" pin a
-known weakness on purpose (listed in the rewrite's defect register).
+known weakness on purpose; each changes only when that weakness is fixed.
 """
 
 from __future__ import annotations
@@ -167,7 +167,7 @@ def test_the_pins_headers_win_over_the_providers_own(monkeypatch):
 
 
 def test_the_friendly_token_is_percent_encoded_in_the_info_path(monkeypatch):
-    """Defect D-8, fixed by 1dfb81ea7: a token holding ``/`` cannot add path segments."""
+    """A token holding ``/`` cannot add path segments: the token is percent-encoded in the info path."""
     provider = _provider(monkeypatch, [_PORT_SOURCE])
     wire = _wire(monkeypatch)
     wire.session.post.return_value = _json({"token": "auth-tok"})

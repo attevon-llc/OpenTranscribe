@@ -157,13 +157,13 @@ ctranslate2==4.8.4
 # Dependabot PR #949 proposed 0.23.2; caught before it reached a built image.
 # Lift together with the transformers pin (dependabot.yml).
 #
-# av held at 18.1.0, below 19: PyAV 19 removed the `metadata_errors` argument of
+# av held on 18.x, below 19: PyAV 19 removed the `metadata_errors` argument of
 # av.open() (PyAV 19.0.0 changelog, "Removals"), and faster-whisper 1.2.1's
 # decode_audio (the newest release) still passes it, so every transcription fails
 # with "Unable to load audio content". Enforced by
 # tests/unit/test_av_hold_matches_faster_whisper.py; lift (here, in
 # requirements-ci.txt and .github/dependabot.yml) once faster-whisper drops it.
-av==18.1.0
+av==18.1.1
 tokenizers==0.22.2
 tqdm==4.70.1
 

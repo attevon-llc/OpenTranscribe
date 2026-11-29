@@ -52,7 +52,7 @@ The filter sidebar (on the Search page and in the gallery, where it can be colla
 - **Duration**: file length
 - **Date Range**: upload date
 - **Processing Status**
-- **Tags**: custom labels
+- **Tags**: your most-used tags appear as chips with their file counts, and **Select tags to filter...** opens a searchable list of every tag with counts. Tags that reached you on media someone shared are included. Select several to narrow the results; manage the tags themselves under [Tags](./tags.md)
 - **Collections**: grouped media files
 - **Language**: shown when your library has more than one language
 - **Legal hold** (gallery only): shown when you have recordings under a [legal hold](./legal-holds.md); shows only those
@@ -128,6 +128,8 @@ Add comments to any file for notes, annotations, or collaboration. There are two
 
 The line under the comment box always says which kind you are about to add ("Comment at 1:23"
 or "General comment on this file"), and the **i** button next to the box explains both kinds.
+
+![File page with the player at 0:42 and a timed comment listed under Comments with its time chip](/img/screenshots/transcript/10-comment-with-timestamp.png)
 
 ### Adding a Comment
 

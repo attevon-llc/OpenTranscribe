@@ -7,7 +7,8 @@ One implementation of "what are the Python bytes" for both ends of the release:
                                write tested-images.tsv and tested-fingerprint.txt.
   check-shipped  (70-tag.sh)   fingerprint the backend leg image that will ship and compare.
 
-Fingerprint = pip_freeze_sha (sha256 of the sorted `pip freeze --all` of an image) and
+Fingerprint = packages_sha (sha256 of the sorted `name==version` list of every installed
+distribution, read with importlib.metadata because the runtime image ships without pip) and
 app_tree_sha (sha256 of the sorted `<sha256>  <path>` manifest of every git-tracked file under
 backend/ that backend/.dockerignore lets into the build context). The image side hashes exactly
 the paths of that manifest inside /app, so build-time extras (.pyc, generated files) can never
@@ -107,9 +108,19 @@ def image_manifest(image: str, paths: list[str]) -> list[str]:
     return sorted(res.stdout.splitlines())
 
 
-def pip_freeze_lines(image: str) -> list[str]:
+#: Lists every installed distribution as `name==version` with the standard library alone:
+#: backend/Dockerfile.prod removes pip from the runtime image, so `pip freeze` cannot run there.
+#: https://docs.python.org/3/library/importlib.metadata.html#distributions
+PACKAGES_SCRIPT = (
+    'import importlib.metadata as m\n'
+    'for d in m.distributions():\n'
+    '    print(f"{d.metadata[\'Name\']}=={d.version}")\n'
+)
+
+
+def installed_packages_lines(image: str) -> list[str]:
     res = subprocess.run(
-        ['docker', 'run', '--rm', '--entrypoint', 'python', image, '-m', 'pip', 'freeze', '--all'],
+        ['docker', 'run', '--rm', '--entrypoint', 'python', image, '-c', PACKAGES_SCRIPT],
         capture_output=True,
         text=True,
         check=True,
@@ -124,10 +135,10 @@ def sha_of(lines: list[str]) -> str:
 def compare(tested: dict[str, str], shipped: dict[str, str]) -> list[str]:
     """Human-readable differences; empty list = parity. Pure, so it is unit-testable."""
     problems = []
-    if tested.get('pip_freeze_sha') != shipped.get('pip_freeze_sha'):
+    if tested.get('packages_sha') != shipped.get('packages_sha'):
         problems.append(
-            f'pip freeze differs: tested {tested.get("pip_freeze_sha")} vs shipped '
-            f'{shipped.get("pip_freeze_sha")}'
+            f'installed packages differ: tested {tested.get("packages_sha")} vs shipped '
+            f'{shipped.get("packages_sha")}'
         )
     if tested.get('app_tree_sha') != shipped.get('app_tree_sha'):
         problems.append(
@@ -151,7 +162,7 @@ def cmd_record_tested(a: argparse.Namespace) -> int:
     Path(a.tsv).write_text(''.join('\t'.join(r) + '\n' for r in rows), encoding='utf-8')
     manifest = checkout_manifest()
     fp = {
-        'pip_freeze_sha': sha_of(pip_freeze_lines(a.backend_image)),
+        'packages_sha': sha_of(installed_packages_lines(a.backend_image)),
         'app_tree_sha': sha_of(manifest),
         'git_commit': subprocess.run(
             ['git', '-C', str(REPO_ROOT), 'rev-parse', 'HEAD'],
@@ -170,7 +181,10 @@ def cmd_check_shipped(a: argparse.Namespace) -> int:
     tested = read_kv(Path(a.fingerprint))
     paths = tracked_paths()
     img = image_manifest(a.image, paths)
-    shipped = {'pip_freeze_sha': sha_of(pip_freeze_lines(a.image)), 'app_tree_sha': sha_of(img)}
+    shipped = {
+        'packages_sha': sha_of(installed_packages_lines(a.image)),
+        'app_tree_sha': sha_of(img),
+    }
     expected = {line.split('  ', 1)[1]: line.split('  ', 1)[0] for line in checkout_manifest()}
     differing = []
     for line in img:
@@ -181,7 +195,7 @@ def cmd_check_shipped(a: argparse.Namespace) -> int:
     with open(a.out, 'w', encoding='utf-8') as f:
         f.write(f'image={a.image}\ntested_commit={tested.get("git_commit")}\n')
         f.write(
-            f'tested_pip_freeze_sha={tested.get("pip_freeze_sha")}\nshipped_pip_freeze_sha={shipped["pip_freeze_sha"]}\n'
+            f'tested_packages_sha={tested.get("packages_sha")}\nshipped_packages_sha={shipped["packages_sha"]}\n'
         )
         f.write(
             f'tested_app_tree_sha={tested.get("app_tree_sha")}\nshipped_app_tree_sha={shipped["app_tree_sha"]}\n'

@@ -43,12 +43,39 @@ def test_dockerignore_follows_docker_semantics(path: str, ignored: bool) -> None
 
 
 def test_compare_names_each_kind_of_difference() -> None:
-    same = {"pip_freeze_sha": "a", "app_tree_sha": "b"}
+    same = {"packages_sha": "a", "app_tree_sha": "b"}
     assert ip.compare(same, dict(same)) == []
-    pip = ip.compare(same, {**same, "pip_freeze_sha": "z"})
+    pkgs = ip.compare(same, {**same, "packages_sha": "z"})
     app = ip.compare(same, {**same, "app_tree_sha": "z"})
-    assert len(pip) == 1 and "pip freeze" in pip[0]
+    assert len(pkgs) == 1 and "installed packages" in pkgs[0]
     assert len(app) == 1 and "/app tree" in app[0]
+
+
+def test_the_package_listing_never_needs_pip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runtime image ships without pip (backend/Dockerfile.prod), so `pip freeze` exits 1
+    there and the test stage could never record what it tested."""
+    seen: list[list[str]] = []
+
+    def run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="b==2\na==1\n", stderr="")
+
+    monkeypatch.setattr(ip.subprocess, "run", run)
+
+    assert ip.installed_packages_lines("img") == ["a==1", "b==2"]
+    assert not any("pip" in part for part in seen[0])
+
+
+def test_the_in_image_listing_runs_on_plain_python() -> None:
+    """The script itself, under this interpreter: name==version lines, one per distribution."""
+    import sys
+
+    out = subprocess.run(
+        [sys.executable, "-c", ip.PACKAGES_SCRIPT], capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+
+    assert any(line.startswith("pytest==") for line in out)
+    assert all("==" in line for line in out)
 
 
 def test_sha_is_order_independent_only_via_sorted_input() -> None:

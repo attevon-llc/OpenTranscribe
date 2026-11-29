@@ -421,7 +421,7 @@ stages:
       - id: tested-images-recorded
         description: >-
           The service images the gate ran against and a fingerprint of the tested backend
-          (sha256 of `pip freeze --all` and of the git-tracked /app files that survive
+          (sha256 of the installed-package list and of the git-tracked /app files that survive
           backend/.dockerignore) are written to .release/<version>/tested-images.tsv and
           tested-fingerprint.txt, for the tag stage to compare against the shipped backend.
         severity: blocking
@@ -504,7 +504,7 @@ stages:
 
       - id: shipped-python-equals-tested
         description: >-
-          The host-arch backend leg in legs.tsv has the same `pip freeze --all` and the same
+          The host-arch backend leg in legs.tsv has the same installed packages and the same
           /app file bytes as the tested-fingerprint.txt the test stage recorded (scripts/release/
           image_parity.py). Missing record is not-measured. The apt layer legitimately differs
           and is covered by scan and rehearse. Both fingerprints land in steps/tag.parity.

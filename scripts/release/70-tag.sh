@@ -177,7 +177,7 @@ if ! python3 "$SCRIPT_DIR/image_parity.py" check-shipped --image "$parity_image"
     echo -e "${RED}refusing to tag: shipped backend Python differs from the tested bytes${NC}" >&2
     fail_out 1
 fi
-record shipped-python-equals-tested pass "pip freeze and /app match the tested record (steps/tag.parity)"
+record shipped-python-equals-tested pass "installed packages and /app match the tested record (steps/tag.parity)"
 
 if ! python3 scripts/release/check-version-consistency.py --mode pre-tag; then
     record version-consistency-pre-tag fail "check-version-consistency.py --mode pre-tag refused" \

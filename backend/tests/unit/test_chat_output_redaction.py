@@ -476,7 +476,13 @@ def test_the_real_detector_masks_a_paraphrase_the_offset_path_would_miss():
     Marked ``models`` because it needs the PII detector's weights. It is the
     only test here that proves the *detector* — not the plumbing — catches what
     a model composes in its own words.
+
+    The masker never builds a model inside a request (``no_model_load``); in the API the
+    startup warm-up makes Presidio resident first, so the test does the same.
     """
+    from app.services.redaction.detectors import pii_presidio
+
+    assert pii_presidio.preload(), "Presidio analyzer could not be built in this environment"
     r = OutputRedactor(_cfg())
     masked = r.mask("The number he gave was 123-45-6789 and he lives in Boston. ")
 

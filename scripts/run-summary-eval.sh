@@ -1,6 +1,6 @@
 #!/bin/bash
 # Measure the multi-slice summary scope and merge rules on a real local model: the quality gate
-# for the rewrite of SECTION_SCOPE_RULES / SECTION_MERGE_RULES.
+# for any change to SECTION_SCOPE_RULES / SECTION_MERGE_RULES.
 # Design and the reasons for every step: the "Summary-merge quality gate" section of backend/tests/eval/CLAUDE.md.
 #
 #   scripts/run-summary-eval.sh --fresh sumeval \

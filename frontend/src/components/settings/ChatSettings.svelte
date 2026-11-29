@@ -25,6 +25,7 @@
     default_search_mode: 'hybrid',
     final_chunks: null,
     rerank_enabled: null,
+    effective_rerank_enabled: false,
   };
 
   let loading = true;
@@ -146,11 +147,10 @@
       </label>
       <Toggle
         id="chat-rerank"
-        checked={settings.rerank_enabled !== false}
+        checked={settings.rerank_enabled === false ? false : settings.effective_rerank_enabled}
         onchange={(next) => {
-          // null (inherit) and true both show as on; only an explicit off is
-          // stored, because a preference can never enable what the admin
-          // disabled.
+          // Only an explicit off is stored (null inherits): a preference can never
+          // enable what the admin disabled.
           settings = { ...settings, rerank_enabled: next ? null : false };
         }}
         testid="chat-settings-rerank"

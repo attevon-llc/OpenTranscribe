@@ -366,6 +366,9 @@ class ChatUserSettings(BaseModel):
     default_search_mode: SearchMode = "hybrid"
     final_chunks: int | None = Field(default=None, ge=1, le=50)
     rerank_enabled: bool | None = None
+    # Response-only: what this user's chats actually get (their stored value clamped by the
+    # admin ceiling, else the admin value). The UI renders it and never derives a default.
+    effective_rerank_enabled: bool = False
 
 
 class ChatUserSettingsUpdate(BaseModel):

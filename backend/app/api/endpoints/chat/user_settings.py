@@ -21,10 +21,23 @@ from app.db.base import get_db
 from app.schemas.chat import ChatUserSettings
 from app.schemas.chat import ChatUserSettingsUpdate
 from app.services.chat.conversation_queries import delete_settings
+from app.services.chat.settings import ChatSettings
+from app.services.chat.settings import apply_user_preferences
+from app.services.chat.settings import get_chat_settings
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def build_user_settings(prefs: dict, admin: ChatSettings) -> ChatUserSettings:
+    """Attach the effective values the user's chats get to their stored preferences."""
+    effective = apply_user_preferences(admin, rerank_enabled=prefs["rerank_enabled"])
+    return ChatUserSettings(**prefs, effective_rerank_enabled=effective.rerank_enabled)
+
+
+def _load(db: Session, user_id: int) -> ChatUserSettings:
+    return build_user_settings(read_user_chat_settings(db, user_id), get_chat_settings(db))
 
 
 @router.get("/chat", response_model=ChatUserSettings)
@@ -33,7 +46,7 @@ def get_chat_user_settings(
     current_user: models.User = Depends(get_current_active_user),
 ) -> ChatUserSettings:
     """Return the caller's chat preferences (coded defaults for unset fields)."""
-    return ChatUserSettings(**read_user_chat_settings(db, current_user.id))
+    return _load(db, current_user.id)
 
 
 @router.put("/chat", response_model=ChatUserSettings)
@@ -49,7 +62,7 @@ def update_chat_user_settings(
         upsert_user_setting(db, current_user.id, USER_SETTING_KEYS[field], value)
     db.commit()
 
-    return ChatUserSettings(**read_user_chat_settings(db, current_user.id))
+    return _load(db, current_user.id)
 
 
 @router.delete("/chat")

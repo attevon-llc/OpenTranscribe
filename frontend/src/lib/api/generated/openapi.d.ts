@@ -14419,7 +14419,7 @@ export interface components {
             recurrence_enabled: boolean;
             /**
              * Rerank Enabled
-             * @default true
+             * @default false
              */
             rerank_enabled: boolean;
             /**
@@ -14597,6 +14597,11 @@ export interface components {
              * @enum {string}
              */
             default_search_mode: "hybrid" | "semantic" | "keyword";
+            /**
+             * Effective Rerank Enabled
+             * @default false
+             */
+            effective_rerank_enabled: boolean;
             /** Final Chunks */
             final_chunks?: number | null;
             /** Rerank Enabled */

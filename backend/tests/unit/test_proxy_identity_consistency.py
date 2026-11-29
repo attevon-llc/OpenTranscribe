@@ -58,8 +58,10 @@ from app.api.endpoints.auth import external_token as external_token_module
 from app.api.endpoints.auth import lifecycle_gates as gates_module
 from app.api.endpoints.auth.dependencies import get_current_active_user
 from app.api.endpoints.auth.external_token import ERROR_CODE_PROXY_IDENTITY_MISMATCH
+from app.auth import header_trust
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.proxy.config import SHARED_SECRET_HEADER
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.refresh_token import RefreshToken
@@ -150,6 +152,7 @@ def _request(
     header: str = EMAIL_HEADER,
     path: str = ORDINARY_PATH,
     matched_route: bool = True,
+    secret: str | None = None,
 ) -> Request:
     """A real ``Request`` with a real socket peer and real headers.
 
@@ -161,10 +164,13 @@ def _request(
         path: Request path.
         matched_route: Whether a route has been resolved yet, as Starlette would
             have done by the time a dependency runs.
+        secret: Value for the proxy's shared-secret header; ``None`` omits it.
     """
     headers: list[tuple[bytes, bytes]] = [(b"user-agent", b"pytest")]
     if asserted is not None:
         headers.append((header.lower().encode(), asserted.encode()))
+    if secret is not None:
+        headers.append((SHARED_SECRET_HEADER.lower().encode(), secret.encode()))
 
     scope: dict[str, Any] = {
         "type": "http",
@@ -342,6 +348,63 @@ class TestOnlyATrustedPeerCanAssertAnIdentity:
 
         assert exc.value.status_code == 401
         assert _live_sessions(db_session, proxy_user) == 0
+
+
+#: Inside ``TRUSTED_CIDR`` and published as this container's default gateway: the
+#: address a proxy run on the host reaches the backend from.
+GATEWAY_PEER = "10.0.0.1"
+PROXY_SECRET = "s3cret-for-the-hop"
+
+
+@pytest.fixture
+def gateway_is_host(monkeypatch) -> None:
+    """Make ``GATEWAY_PEER`` this container's default gateway."""
+    monkeypatch.setattr(header_trust, "default_gateways", lambda: frozenset({GATEWAY_PEER}))
+
+
+class TestOnlyAMatchingSecretLetsTheGatewayAssert:
+    """The gateway is in the allowlisted subnet but is the host; only the secret vouches for it."""
+
+    def test_without_a_configured_secret_the_gateway_cannot_revoke(
+        self, db_session, proxy_enabled, gateway_is_host, audited, proxy_user
+    ):
+        _enforce(proxy_user, _request(peer=GATEWAY_PEER, asserted=OTHER_IDENTITY), db_session)
+
+        assert _live_sessions(db_session, proxy_user) == 2
+        assert audited == []
+
+    def test_the_matching_secret_lets_the_gateway_revoke(
+        self, db_session, proxy_enabled, gateway_is_host, audited, proxy_user
+    ):
+        _publish(proxy_shared_secret=PROXY_SECRET)
+        request = _request(peer=GATEWAY_PEER, asserted=OTHER_IDENTITY, secret=PROXY_SECRET)
+
+        with pytest.raises(HTTPException) as exc:
+            _enforce(proxy_user, request, db_session)
+
+        assert exc.value.status_code == 401
+        assert _live_sessions(db_session, proxy_user) == 0
+
+    def test_a_wrong_secret_does_not_vouch(
+        self, db_session, proxy_enabled, gateway_is_host, audited, proxy_user
+    ):
+        _publish(proxy_shared_secret=PROXY_SECRET)
+        request = _request(peer=GATEWAY_PEER, asserted=OTHER_IDENTITY, secret="not-the-secret")
+
+        _enforce(proxy_user, request, db_session)
+
+        assert _live_sessions(db_session, proxy_user) == 2
+        assert audited == []
+
+    def test_a_missing_secret_header_does_not_vouch(
+        self, db_session, proxy_enabled, gateway_is_host, audited, proxy_user
+    ):
+        _publish(proxy_shared_secret=PROXY_SECRET)
+
+        _enforce(proxy_user, _request(peer=GATEWAY_PEER, asserted=OTHER_IDENTITY), db_session)
+
+        assert _live_sessions(db_session, proxy_user) == 2
+        assert audited == []
 
 
 # ── narrowing 3: absence is not an assertion ─────────────────────────────────────

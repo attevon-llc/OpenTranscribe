@@ -60,6 +60,7 @@
   "_is_reasoning_model": "function",
   "_is_truncated": "function",
   "_local": "attribute",
+  "_models_probe_url": "function",
   "_parse_speaker_identification_response": "function",
   "_parse_summary_response": "function",
   "_prepare_claude_payload": "function",

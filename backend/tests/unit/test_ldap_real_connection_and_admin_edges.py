@@ -108,7 +108,7 @@ def test_an_empty_username_against_an_empty_admin_users_entry_stays_refused(admi
 
 
 def test_admin_users_matches_a_directory_username_in_any_case():
-    """Kills mutant M22: no acceptance test upper-cases the DIRECTORY side of the comparison."""
+    """Kills mutant M22: no other test upper-cases the DIRECTORY side of the comparison."""
     cfg = LdapConfig(admin_users="jane@corp.example")
 
     assert _is_ldap_admin(cfg, "JANE@Corp.Example", []) is True

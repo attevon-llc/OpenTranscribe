@@ -1,6 +1,6 @@
 """Characterization of ``TagResolver.resolve_all`` (the batched resolver used by uploads).
 
-Written before the tags backend rewrite. ``pins_current_behaviour`` names pin the
+``pins_current_behaviour`` names pin the
 exact-name fallback's limits: it repairs only an *empty* stored normalization, and a
 differently-cased spelling of a row whose stored normalization is wrong creates a duplicate.
 """

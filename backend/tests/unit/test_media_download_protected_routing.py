@@ -1,6 +1,6 @@
 """How ``MediaDownloadService`` routes a URL to a protected-media provider, credentials included.
 
-Characterization tests pinned before the rewrite of the protected-media branches
+Characterization tests for the protected-media branches
 in ``services/media_download_service.py``: provider selection, the fetch-time URL check that
 runs before any provider is consulted, and the keyword hand-off of the import's site
 credentials from ``process_media_url_sync`` down to the provider. yt-dlp is replaced by a

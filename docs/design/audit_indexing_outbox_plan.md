@@ -6,8 +6,8 @@
 
 `AuditLogger.log()` indexes into OpenSearch on the request thread (2 s write timeout, once per
 event), so a slow OpenSearch makes user requests slow. Login's two events were already moved
-(`80d0d4a21`) and governance events are staged in the change's transaction (`v459`, #1329), but
-about 100 other emit sites still call `audit_logger.log()` and still index synchronously:
+(`api/endpoints/auth/login_completion.py` hands them to `services/audit_outbox.py`) and
+governance events are staged in the change's transaction (`v459`, #1329), but about 100 other emit sites still call `audit_logger.log()` and still index synchronously:
 failed logins, lockouts, MFA, logout, token refresh, admin actions, exports, purges, denials.
 
 Constraint (owner): moving the work must not weaken durability. An event is never lost because

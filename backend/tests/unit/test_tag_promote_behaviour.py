@@ -1,6 +1,6 @@
 """Characterization of ``TagMutations.promote`` at the service level.
 
-Written before the tags backend rewrite. Promote reports every row it folded in
+Promote reports every row it folded in
 ``deleted_uuids``, commits once, and folds two requested tags that share a normalized name
 into the lower id instead of failing part-way (D7).
 """

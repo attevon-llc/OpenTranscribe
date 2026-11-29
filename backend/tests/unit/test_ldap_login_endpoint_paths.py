@@ -170,7 +170,7 @@ class TestAuthenticateLdapUser:
         assert any("alice" in m for m in infos)
 
     def test_an_inactive_synced_account_is_a_400(self, monkeypatch, caplog):
-        """P3 D-14 (out of scope, kept): unlike every other refusal this is not the 401."""
+        """D-14 (kept): unlike every other refusal this is not the 401."""
         _ldap_enabled(monkeypatch, True)
         monkeypatch.setattr(authenticators, "ldap_authenticate", lambda u, p, db=None: LDAP_DATA)
         monkeypatch.setattr(

@@ -1,6 +1,6 @@
 """Characterization of ``rewrite_stored_tag_names`` (watch-source tag name lists).
 
-Written before the tags backend rewrite. The test whose name says ``pins_current_behaviour``
+The test whose name says ``pins_current_behaviour``
 pins D14: a processed list also loses every unrelated normalized duplicate it holds.
 """
 

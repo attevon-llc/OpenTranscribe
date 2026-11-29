@@ -1,6 +1,6 @@
 """Characterization of ``POST /tags/files/{uuid}/tags`` and ``DELETE /tags/files/{uuid}/tags/{name}``.
 
-Written before the tags backend rewrite. Tests whose name says ``pins_current_behaviour``
+Tests whose name says ``pins_current_behaviour``
 pin behaviour the owner has decided to change (D10 non-string name); the lane that changes
 it flips them red first. Attach and detach need ``editor`` on the file, like the bulk rail
 (D2), and the attach response labels ownership as the tag list does (D3).
@@ -88,7 +88,7 @@ def test_attach_with_a_non_string_name_is_unhandled_pins_current_behaviour(
     """D10: ``TagBase(name=123)`` raises a pydantic error inside the handler.
 
     No handler converts it to a 4xx, so the TestClient re-raises the server error. The
-    assertion names the exception type so a rewrite that returns a clean 422 turns this red.
+    assertion names the exception type so a change that returns a clean 422 turns this red.
     """
     from pydantic import ValidationError
 

@@ -160,7 +160,7 @@ def _allowlist(tmp_path: Path, key: str, value: int, reason: str = _INSTALLER) -
 
 @pytest.mark.unit
 def test_an_uncapped_installer_passes_at_any_size_but_a_stale_entry_fails(tmp_path: Path) -> None:
-    """Owner decision 2026-11-27 (be5e5b4c3): the ``single-file-installer`` class has no line cap,
+    """Owner decision 2026-11-27: the ``single-file-installer`` class has no line cap,
     so the recorded value is informational in both directions; the entry still goes stale once
     the file drops below the cap, because nothing else would ever remove it."""
     root = _make_repo(tmp_path, {"setup.sh": 1200})

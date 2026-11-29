@@ -34,6 +34,13 @@ def test_dry_run_prints_the_per_module_isolation_and_touches_no_docker(tmp_path)
     assert not (tmp_path / "wt").exists(), "dry run must not create worktrees"
 
 
+def test_worktrees_default_to_inside_the_checkout(tmp_path):
+    r = _run(tmp_path, "--parallel", "--modules", "spans", "--dry-run", "--jobs", "1")
+    assert r.returncode == 0, r.stderr
+    repo = _SCRIPT.parents[1]
+    assert f"worktree={repo}/.claude/worktrees/ot-mut-" in r.stdout
+
+
 def test_an_unknown_module_is_misuse(tmp_path):
     r = _run(tmp_path, "--parallel", "--modules", "nope", "--dry-run")
     assert r.returncode == 2

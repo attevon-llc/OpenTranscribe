@@ -78,13 +78,13 @@ mutation_parallel_dirty_files() {
     git -C "$REPO_ROOT" status --porcelain -- "${paths[@]}"
 }
 
-# _mut_worktree_path KEY -> where KEY's measuring worktree lives. This is a PATH, not a compose
-# project: the checkout's directory name is not used (from a git worktree it is the worktree's own
-# name). A hash of the checkout root keeps two checkouts sharing OT_MUTATION_WORKTREE_ROOT apart.
+# _mut_worktree_path KEY -> where KEY's measuring worktree lives: inside this checkout's
+# git-ignored .claude/worktrees/, never beside the repo (docs/agent-workflow/where-files-live.md).
+# A hash of the checkout root keeps two checkouts sharing OT_MUTATION_WORKTREE_ROOT apart.
 _mut_worktree_path() {
     local tag
     tag="$(printf '%s' "$REPO_ROOT" | cksum | cut -d' ' -f1)"
-    printf '%s\n' "${OT_MUTATION_WORKTREE_ROOT:-$(dirname "$REPO_ROOT")}/ot-mut-${tag}-$1"
+    printf '%s\n' "${OT_MUTATION_WORKTREE_ROOT:-$REPO_ROOT/.claude/worktrees}/ot-mut-${tag}-$1"
 }
 
 # mutation_parallel_worktree KEY SHA -> prints the path; sparse (backend + scripts) to avoid 3 GB each.

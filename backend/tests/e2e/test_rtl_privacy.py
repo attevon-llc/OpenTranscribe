@@ -70,7 +70,7 @@ def ar_page(browser: Any, second_user_auth_state: str, base_url: str) -> Any:
 
 def _open_voice_privacy_ar(page: Page) -> None:
     page.locator(".user-button").click()
-    page.locator(".dropdown-menu .dropdown-item", has_text=_ar("nav.settings")).first.click()
+    page.locator(".dropdown-menu .dropdown-item", has_text=_ar("common.settings")).first.click()
     expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
     page.locator(
         ".settings-sidebar .nav-item", has_text=_ar("settings.speakerIdentification.title")

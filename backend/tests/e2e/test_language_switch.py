@@ -59,7 +59,7 @@ LABEL_KEY = "settings.language.selectLabel"
 #: The navbar dropdown entry that opens Settings. Needed per-language: once the UI has
 #: switched, "Settings" is "Einstellungen", and a helper that matched only the English
 #: text could not reach the modal again — which is a property worth asserting anyway.
-NAV_SETTINGS_KEY = "nav.settings"
+NAV_SETTINGS_KEY = "common.settings"
 
 _LOCALES_DIR = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "i18n" / "locales"
 

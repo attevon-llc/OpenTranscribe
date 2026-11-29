@@ -138,6 +138,7 @@ first. Items marked **Action** can stop an existing install until you adjust a s
 - The environment variables listed under Changed that never had an effect.
 
 ### Fixed
+- `/metrics`: `db_pool_checked_out` and `db_pool_overflow` stayed at 0 after the API ran its startup migrations, because the gauges kept reading the connection pool those migrations replace. They now follow the engine's current pool.
 - Chat settings: the "Rerank excerpts" toggle showed on when the stored value was unset even though reranking now defaults to off. `GET /user-settings/chat` returns `effective_rerank_enabled` (the user's value under the admin ceiling, else the admin value) and the toggle renders it.
 - Adding a tag to a file at the same moment as another request (two people, or a bulk action next to a single add) no longer fails one of them: the second add now reports that the file already carries the tag. Manual adds, bulk tag actions and auto-labelling share one attach step that recovers from the duplicate in a savepoint.
 - Video thumbnails no longer come out solid black for recordings that open on a black slate: the seek point is now a small fraction into the media (1 s for short or unknown-length clips, capped at 30 s), and FFmpeg's `thumbnail` filter picks the most representative frame from a bounded batch of sampled frames with black frames dropped (`blackframe` + `metadata`), falling back to the plain pick when every sampled frame is black.

@@ -1,7 +1,7 @@
 """Characterization of rename-with-system-tags, impact preview and sweep (service level).
 
-Written before the tags backend rewrite. ``pins_current_behaviour`` names pin D13 (a
-duplicated id yields a duplicated impact entry) which the rewrite may change.
+``pins_current_behaviour`` names pin D13 (a
+duplicated id yields a duplicated impact entry), a known limit a later change may fix.
 """
 
 from __future__ import annotations

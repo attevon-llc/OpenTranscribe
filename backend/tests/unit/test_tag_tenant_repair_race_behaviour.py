@@ -1,6 +1,6 @@
 """Characterization of the tenant-repair fallback when a concurrent insert wins the race.
 
-Written before the tags backend rewrite. The lookup is made to miss exactly once while the
+The lookup is made to miss exactly once while the
 competing row already exists, so the repair's own insert hits the partial unique index
 (``IntegrityError``) deterministically; the pass must roll back only its savepoint, re-read
 the winner, repoint onto it, count no created tag, and be a no-op on a second run.

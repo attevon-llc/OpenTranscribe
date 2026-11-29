@@ -1,6 +1,6 @@
 """Characterization of the rename / merge / delete / cleanup routes' edges.
 
-Written before the tags backend rewrite. Tests whose name says ``pins_current_behaviour``
+Tests whose name says ``pins_current_behaviour``
 pin behaviour the owner has decided to change. Merge moves the doomed tags' share grants
 to the survivor (D8), and a 404 detail never carries an internal integer id (D16).
 """

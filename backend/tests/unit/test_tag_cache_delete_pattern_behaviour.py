@@ -1,6 +1,6 @@
 """Characterization of ``RedisCacheService.delete_pattern`` and ``invalidate_tags_global``.
 
-Written before the tags backend rewrite, against a fake Redis client (no live Redis): the
+Runs against a fake Redis client (no live Redis): the
 literal-key fast path, the SCAN walk, the 500-key delete batches, the summed return count
 and the swallow-and-return-0 error handling.
 """

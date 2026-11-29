@@ -1,6 +1,6 @@
 """Characterization of ``GET /api/tags/for-files`` (what a bulk selection already carries).
 
-Written before the tags backend rewrite. A file the caller cannot open (another user's,
+A file the caller cannot open (another user's,
 another tenant's) is answered exactly like an unknown uuid, so the route is no existence
 signal (D5).
 """

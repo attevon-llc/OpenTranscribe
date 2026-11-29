@@ -1,6 +1,6 @@
 """Characterization of ``GET /api/tags``, ``/unused`` and ``/collisions`` and of ``POST /api/tags``.
 
-Written before the tags backend rewrite: ordering, the read-through cache contract, the
+Covers ordering, the read-through cache contract, the
 repair writes the two collision-aware reads commit (D4), and the ownership label on
 ``POST /api/tags``, which agrees with the list (D3). Tests whose name says
 ``pins_current_behaviour`` pin behaviour the owner has decided to change.

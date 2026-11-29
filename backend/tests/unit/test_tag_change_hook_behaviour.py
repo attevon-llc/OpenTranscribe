@@ -1,6 +1,6 @@
 """Characterization of ``TagChange.announce`` best-effort behaviour.
 
-Written before the tags backend rewrite: Redis and the broker may each fail without failing
+Redis and the broker may each fail without failing
 the mutation that already committed, and the returned list is the deduplicated ids either way.
 """
 

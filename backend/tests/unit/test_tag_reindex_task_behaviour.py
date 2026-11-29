@@ -1,6 +1,6 @@
 """Characterization of the ``update_file_tags_index`` Celery task body.
 
-Written before the tags backend rewrite, against a fake OpenSearch client and the test
+Runs against a fake OpenSearch client and the test
 session standing in for the task's own short-lived one. A failed tag lookup is retried
 under the task's declared retry settings and ends as a task failure, never as ``success``
 (D6).

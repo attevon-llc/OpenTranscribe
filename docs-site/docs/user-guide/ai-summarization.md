@@ -85,6 +85,10 @@ Bottom Line Up Front format includes:
 
 ![BLUF-format AI summary with executive overview, topics, and action items](/img/screenshots/ai-features/ai-summary.png)
 
+The BLUF and action items of a summary in the light theme:
+
+![AI Summary panel showing the executive summary (BLUF) and a prioritised action item list, light theme](/img/screenshots/ai-features/08-summary-panel-light.png)
+
 ### Custom Prompts
 
 Create custom summarization prompts for specific use cases:
@@ -230,6 +234,8 @@ Also check that a configuration under **Settings → LLM Provider Configuration*
 ## Limits and usage
 
 **Settings → AI & Chat → AI usage** shows the tokens you used today (UTC) by feature, with an estimated cost. An administrator can set a daily limit per user and a monthly limit for the server (see [AI usage and token limits](./admin-panel.md#ai-usage-and-token-limits)). A request that would go over a limit is refused before it is sent, so a summary can fail with a limit message until the limit resets. Chat is subject to the same limits ([Chatting with transcripts](./chatting-with-transcripts.md)).
+
+![AI usage page with tokens used today, a per-feature table for the last 30 days and the administrator token-limits card](/img/screenshots/settings/17-ai-usage.png)
 
 ## Next Steps
 

@@ -71,6 +71,8 @@ OpenTranscribe**. The header shows two versions:
 - **App build**: the version (and commit, when known) of the web app loaded in this browser tab.
 - **Server**: the version the backend reports.
 
+![About OpenTranscribe dialog with the app build and server version in the header](/img/screenshots/info/05-about-dialog.png)
+
 ### Stale-build banner
 
 After an upgrade, a tab that was left open keeps running the old web app against the new server.

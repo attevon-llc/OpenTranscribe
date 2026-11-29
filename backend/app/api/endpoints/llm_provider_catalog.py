@@ -44,7 +44,8 @@ def _get_provider_defaults() -> list[schemas.ProviderDefaults]:
         ),
         schemas.ProviderDefaults(
             provider=schemas.LLMProvider.ANTHROPIC,
-            default_model="claude-opus-4-5-20251101",
+            # Same model as the server default (ANTHROPIC_MODEL_NAME, core/settings_providers.py).
+            default_model="claude-haiku-4-5",
             default_base_url="https://api.anthropic.com/v1",
             requires_api_key=True,
             supports_custom_url=False,
@@ -53,7 +54,8 @@ def _get_provider_defaults() -> list[schemas.ProviderDefaults]:
         ),
         schemas.ProviderDefaults(
             provider=schemas.LLMProvider.OPENROUTER,
-            default_model="anthropic/claude-3.5-haiku",
+            # Same model as OPENROUTER_MODEL_NAME; Claude Haiku 3.5 is retired.
+            default_model="anthropic/claude-haiku-4.5",
             default_base_url="https://openrouter.ai/api/v1",
             requires_api_key=True,
             supports_custom_url=False,

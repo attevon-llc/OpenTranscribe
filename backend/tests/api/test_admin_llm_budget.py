@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
+
 from app.models.system_settings import SystemSettings
 
 URL = "/api/admin/llm-budget"
@@ -124,6 +126,37 @@ def test_an_admin_sees_each_users_tokens_and_estimated_cost(
         "estimated_cost_usd",
         "cost_incomplete",
     }
+
+
+def test_short_requests_are_not_priced_as_one_long_prompt(
+    client, db_session, admin_token_headers, normal_user
+):
+    """Claude Haiku 5.5 charges more for ONE request over 100,000 prompt tokens.
+
+    Two 60,000-token requests sum past that line; each is still a short request, so the
+    month is priced at the base rate ($0.10 / $0.50 per MTok), not the long-prompt one.
+    """
+    _token_event(db_session, normal_user, quantity=60_010, model="claude-haiku-5-5")
+    _token_event(db_session, normal_user, quantity=60_010, model="claude-haiku-5-5")
+
+    body = client.get(USERS_URL, headers=admin_token_headers).json()
+
+    row = next(r for r in body["users"] if r["user_uuid"] == str(normal_user.uuid))
+    assert row["cost_incomplete"] is False
+    # 2 x (60,000 x 0.10 + 10 x 0.50) / 1M
+    assert row["estimated_cost_usd"] == pytest.approx(0.01201)
+
+
+def test_a_long_request_is_priced_at_the_long_prompt_rate(
+    client, db_session, admin_token_headers, normal_user
+):
+    _token_event(db_session, normal_user, quantity=150_010, model="claude-haiku-5-5")
+
+    body = client.get(USERS_URL, headers=admin_token_headers).json()
+
+    row = next(r for r in body["users"] if r["user_uuid"] == str(normal_user.uuid))
+    # 150,000 x 0.50 + 10 x 2.50, per million
+    assert row["estimated_cost_usd"] == pytest.approx(0.075025)
 
 
 def test_an_enforcement_counter_wins_over_events_for_its_day(

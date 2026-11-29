@@ -23,14 +23,16 @@ honest blank.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
+from dataclasses import replace
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
 #: When the rates below were last checked against the vendors' published pricing.
 #: Surfaced through the API so a stale table is visible rather than silently trusted.
-RATES_VERIFIED_ON = "2026-08-06"
+RATES_VERIFIED_ON = "2026-11-29"
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,10 @@ class ModelRate:
     #: separately, in which case cache tokens are priced at the input rate.
     cache_read_per_mtok: Decimal | None = None
     cache_write_per_mtok: Decimal | None = None
+    #: Rates for ONE request whose prompt (uncached input plus cache reads and writes) is
+    #: over ``long_prompt_above`` tokens. None where the model has a single price.
+    long_prompt: ModelRate | None = None
+    long_prompt_above: int | None = None
 
 
 def _r(inp: str, out: str, cr: str | None = None, cw: str | None = None) -> ModelRate:
@@ -54,15 +60,42 @@ def _r(inp: str, out: str, cr: str | None = None, cw: str | None = None) -> Mode
     )
 
 
-#: First-party Anthropic API rates. Cache reads are ~0.1x input and 5-minute cache
-#: writes ~1.25x input, per Anthropic's published multipliers.
+def _tiered(base: ModelRate, long_prompt: ModelRate, *, above: int) -> ModelRate:
+    return replace(base, long_prompt=long_prompt, long_prompt_above=above)
+
+
+#: Prompt length above which a tiered model (Claude Haiku 5.5) bills one request at its
+#: long-prompt rates. Callers that sum requests group by it per request.
+LONG_PROMPT_TOKENS = 100_000
+
+#: First-party Anthropic API rates, from https://platform.claude.com/docs/en/about-claude/pricing
+#: (base input, output, cache hit, 5-minute cache write). Cache hits are 0.1x input on most
+#: models, 0.05x on Opus 5.5 and Sonnet 5.5, 0.025x on Fable 5.1 and 5.2.
 _ANTHROPIC_RATES: dict[str, ModelRate] = {
-    "claude-opus-5": _r("5", "25", "0.5", "6.25"),
-    "claude-opus-4-8": _r("5", "25", "0.5", "6.25"),
-    "claude-sonnet-5": _r("3", "15", "0.3", "3.75"),
-    "claude-sonnet-4-6": _r("3", "15", "0.3", "3.75"),
-    "claude-haiku-4-5": _r("1", "5", "0.1", "1.25"),
+    "claude-fable-5-2": _r("8", "40", "0.20", "10"),
+    "claude-fable-5-1": _r("10", "50", "0.25", "12.50"),
+    "claude-fable-5": _r("10", "50", "1", "12.50"),
+    "claude-opus-5-5": _r("4", "20", "0.20", "5"),
+    "claude-opus-5": _r("5", "25", "0.50", "6.25"),
+    "claude-opus-4-8": _r("5", "25", "0.50", "6.25"),
+    "claude-opus-4-7": _r("5", "25", "0.50", "6.25"),
+    "claude-opus-4-6": _r("5", "25", "0.50", "6.25"),
+    "claude-opus-4-5": _r("5", "25", "0.50", "6.25"),
+    "claude-sonnet-5-5": _r("2", "10", "0.10", "2.50"),
+    "claude-sonnet-5": _r("2", "10", "0.20", "2.50"),
+    "claude-sonnet-4-6": _r("3", "15", "0.30", "3.75"),
+    "claude-sonnet-4-5": _r("3", "15", "0.30", "3.75"),
+    "claude-haiku-5-5": _tiered(
+        _r("0.10", "0.50", "0.01", "0.125"),
+        _r("0.50", "2.50", "0.05", "0.625"),
+        above=LONG_PROMPT_TOKENS,
+    ),
+    "claude-haiku-4-5": _r("1", "5", "0.10", "1.25"),
 }
+
+#: ``GET /v1/models`` names dated snapshots (``claude-haiku-4-5-20251001``) while a
+#: configuration usually holds the alias; both are the same model at the same price.
+_SNAPSHOT_SUFFIX = re.compile(r"-\d{8}$")
 
 #: Providers whose model IDs are the first-party Anthropic strings.
 _ANTHROPIC_PROVIDERS = frozenset({"anthropic", "claude"})
@@ -85,7 +118,7 @@ def get_rate(provider: str, model: str, *, local: bool | None = None) -> ModelRa
         return _r("0", "0")
 
     if provider in _ANTHROPIC_PROVIDERS:
-        return _ANTHROPIC_RATES.get(model)
+        return _ANTHROPIC_RATES.get(model) or _ANTHROPIC_RATES.get(_SNAPSHOT_SUFFIX.sub("", model))
 
     if provider == "bedrock":
         # Bedrock is AWS-operated with its own rate card. We deliberately do NOT
@@ -108,10 +141,15 @@ def estimate_cost_usd(
     cache_read_tokens: int = 0,
     cache_write_tokens: int = 0,
     local: bool | None = None,
+    long_prompt: bool | None = None,
 ) -> Decimal | None:
     """Estimate the USD cost of one exchange, or None when the model is unpriced.
 
     ``local`` is the event's recorded locality (see :func:`get_rate`).
+
+    ``long_prompt`` picks a model's long-prompt tier. None (one exchange) decides it from
+    this exchange's own prompt length; a caller that passes SUMMED counts must state it,
+    because the tier is a property of each request and a sum of short ones is not long.
 
     ``prompt_tokens`` is treated as the *uncached* input count. Providers report
     cache reads and writes separately from it, so they are added on their own
@@ -120,6 +158,12 @@ def estimate_cost_usd(
     rate = get_rate(provider, model, local=local)
     if rate is None:
         return None
+    if rate.long_prompt is not None and rate.long_prompt_above is not None:
+        if long_prompt is None:
+            prompt_length = prompt_tokens + cache_read_tokens + cache_write_tokens
+            long_prompt = prompt_length > rate.long_prompt_above
+        if long_prompt:
+            rate = rate.long_prompt
 
     million = Decimal(1_000_000)
     cost = (Decimal(prompt_tokens) * rate.input_per_mtok) / million

@@ -27,6 +27,7 @@ from app import models
 from app.models.llm_token_budget import SCOPE_USER_DAY
 from app.models.llm_token_budget import LLMTokenBudget
 from app.models.usage_event import UsageEvent
+from app.services.chat.pricing import LONG_PROMPT_TOKENS
 from app.services.chat.pricing import estimate_cost_usd
 from app.services.llm_budget import TOKEN_EVENT_TYPES
 from app.services.llm_budget import period_bounds
@@ -48,8 +49,22 @@ class UserSpend:
     cost_incomplete: bool = False
 
 
+def _event_tokens(key: str):
+    return func.coalesce(cast(UsageEvent.event_metadata[key].astext, BigInteger), 0)
+
+
 def _meta_tokens(key: str):
-    return func.coalesce(func.sum(cast(UsageEvent.event_metadata[key].astext, BigInteger)), 0)
+    return func.coalesce(func.sum(_event_tokens(key)), 0)
+
+
+#: Whether ONE event's prompt (uncached input plus cache reads and writes) is long. The
+#: long-prompt tier is per request, so the month is grouped by it rather than letting a sum
+#: of short requests cross the line.
+_LONG_PROMPT = (
+    _event_tokens("prompt_tokens")
+    + _event_tokens("cache_read_tokens")
+    + _event_tokens("cache_write_tokens")
+) > LONG_PROMPT_TOKENS
 
 
 def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
@@ -106,6 +121,7 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             _meta_tokens("completion_tokens"),
             _meta_tokens("cache_read_tokens"),
             _meta_tokens("cache_write_tokens"),
+            _LONG_PROMPT,
         )
         .filter(
             UsageEvent.user_id.isnot(None),
@@ -118,10 +134,21 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             meta["provider"].astext,
             meta["model"].astext,
             cast(meta["local"].astext, Boolean),
+            _LONG_PROMPT,
         )
         .all()
     )
-    for user_id, provider, model, local, prompt, completion, cache_read, cache_write in groups:
+    for (
+        user_id,
+        provider,
+        model,
+        local,
+        prompt,
+        completion,
+        cache_read,
+        cache_write,
+        long,
+    ) in groups:
         spend = entry(int(user_id))
         cost = estimate_cost_usd(
             provider=provider or "unknown",
@@ -131,6 +158,7 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             cache_read_tokens=int(cache_read),
             cache_write_tokens=int(cache_write),
             local=local,
+            long_prompt=bool(long),
         )
         if cost is None:
             spend.cost_incomplete = True

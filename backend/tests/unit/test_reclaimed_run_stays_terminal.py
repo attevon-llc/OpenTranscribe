@@ -31,6 +31,7 @@ import pytest
 
 from app.core.task_config import TaskRecoveryConfig
 from app.core.task_config import task_recovery_config
+from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
@@ -59,6 +60,19 @@ def policy_db(db_session, monkeypatch):
         "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
     )
     return db_session
+
+
+def _runs_in_flight_before(db_session) -> set[str]:
+    """Transcription runs already active in the database the suite runs against.
+
+    ``recover_lost_runs`` scans every row, and a live stack may be transcribing its own
+    library; those runs go in ``exclude`` (the parameter for runs owned elsewhere) so the
+    count measures only the row the test seeds.
+    """
+    rows = db_session.query(Task.id).filter(
+        Task.task_type == TRANSCRIPTION_TASK_TYPE, Task.status.in_(["pending", "in_progress"])
+    )
+    return {str(row.id) for row in rows}
 
 
 @pytest.fixture
@@ -194,12 +208,13 @@ def test_a_freshly_dispatched_run_is_not_reclaimed_inside_the_grace_window(
 ):
     """The exact window from the load test: row committed, ``updated_at`` still NULL, no
     queued marker written yet, no lease."""
+    others = _runs_in_flight_before(policy_db)
     media_file = _file(policy_db, normal_user)
     run = _row(
         policy_db, normal_user, media_file, created_ago=timedelta(seconds=0), updated_ago=None
     )
 
-    acted = transcription_retry.recover_lost_runs(exclude=set())
+    acted = transcription_retry.recover_lost_runs(exclude=others)
 
     assert acted == 0
     assert dispatched == []
@@ -227,10 +242,11 @@ def test_recover_lost_run_refuses_a_run_inside_the_grace_window(
 def test_a_run_past_the_grace_window_is_still_reclaimed(
     policy_db, normal_user, fake_redis, dispatched
 ):
+    others = _runs_in_flight_before(policy_db)
     media_file = _file(policy_db, normal_user)
     run = _row(policy_db, normal_user, media_file)
 
-    acted = transcription_retry.recover_lost_runs(exclude=set())
+    acted = transcription_retry.recover_lost_runs(exclude=others)
 
     assert acted == 1
     assert dispatched == [media_file.id]

@@ -5,8 +5,8 @@ not exist, reads the local-login fallback log line as a database fault, a SQL re
 plants an empty password hash, and omits the group settings entirely; ``config.py`` calls the two group
 lists comma-separated when the parser splits them on semicolons (a DN contains commas).
 
-Every test here was written for the CORRECT state and fails on the tree it was written
-against (P3 defects D-15 and D-2). They are static on purpose: the claims are prose.
+Every test here states the correct facts (defects D-15 and D-2); they fail on documentation
+that drifts from the code. They are static on purpose: the claims are prose.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ _REPO = Path(__file__).resolve().parents[3]
 DOC = _REPO / "docs" / "LDAP_AUTH.md"
 CONFIG = _REPO / "backend" / "app" / "core" / "settings_identity.py"
 
-#: Every LDAP setting an operator can put in ``.env`` (P3 spec section 3.2).
+#: Every LDAP setting an operator can put in ``.env``.
 SETTINGS = (
     "LDAP_ENABLED",
     "LDAP_SERVER",
@@ -45,7 +45,7 @@ SETTINGS = (
     "LDAP_GROUP_ATTR",
 )
 
-#: Claims that are false today (P3 spec section 8, "Do not carry over"), as patterns.
+#: Claims the documentation must not make (they are false), as patterns.
 FALSE_CLAIMS = {
     "that the local-login fallback log line means a database fault": r"direct\s+(DB|database)\s+"
     r"connection\s+(issue|problem)",
@@ -61,7 +61,7 @@ FALSE_CLAIMS = {
     r"(stored\s+)?encrypted",
 }
 
-#: Facts the doc must state (P3 spec section 8, items 2-14), as literal substrings.
+#: Facts the doc must state, as literal substrings.
 REQUIRED = {
     "the semicolon delimiter for group lists": "semicolon",
     "the dev overlay command": "./opentr.sh start dev --with-ldap-test",
@@ -106,7 +106,7 @@ def _comment_for(lines: list[str], setting: str) -> str:
 
 @pytest.mark.parametrize("setting", ["LDAP_ADMIN_GROUPS", "LDAP_USER_GROUPS"])
 def test_the_group_list_comments_do_not_say_comma_separated(setting):
-    """P3 defect D-2: both lists are split on ``;``; a comma is part of every DN."""
+    """D-2: both lists are split on ``;``; a comma is part of every DN."""
     comment = _comment_for(CONFIG.read_text(encoding="utf-8").splitlines(), setting)
 
     assert not re.search(r"comma[- ]separated", comment, re.IGNORECASE), comment.strip()

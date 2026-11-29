@@ -1,10 +1,9 @@
 """``v030_add_ldap_auth``: its identity, and the schema it produces, executed for real.
 
 The revision is applied history: every database that exists has run it, and
-``schema_detect/legacy.py`` stamps it when ``user.auth_type`` exists. So whatever its source
-text looks like, it must keep (1) its revision identity and (2) the exact schema it leaves
-behind, from each starting shape a real database can be in. Nothing executed it before this
-module (gap G-9 of the P3 spec).
+``schema_detect/legacy.py`` stamps it when ``user.auth_type`` exists. So it must keep
+(1) its revision identity and (2) the exact schema it leaves behind, from each starting shape a real database can be in. Nothing executed it before this
+module.
 
 How the schema is compared: each test creates a **private scratch database** on the test
 server, builds a ``user`` table in one of three starting shapes, runs the revision's own
@@ -13,7 +12,7 @@ from the catalogs (columns with type, length, nullability and default in ordinal
 index with its definition; every unique constraint with its columns). The reflected snapshot
 is compared with ``CONTRACT``, written out literally below. A private database rather than a
 schema in the shared one because the revision's catalog probes do not filter by schema
-(spec D-8): the shared database's real ``user`` table would answer them.
+(D-8): the shared database's real ``user`` table would answer them.
 
 The scanner in ``test_ddl_marker_discipline.py`` cannot tell that the DDL targets a private
 database, so each test takes the suite's DDL lock EXCLUSIVE on the shared database for its
@@ -200,7 +199,7 @@ class TestIdentity:
         assert rules == ["R1", "R6"]
 
     def test_the_docstring_does_not_claim_ldap_uid_holds_samaccountname(self):
-        """P3 defect D-9: ``ldap_uid`` holds the configured username attribute, whatever it is."""
+        """D-9: ``ldap_uid`` holds the configured username attribute, whatever it is."""
         assert "samaccountname" not in _REVISION_PATH.read_text().lower()
 
 

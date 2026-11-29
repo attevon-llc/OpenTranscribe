@@ -6,9 +6,9 @@ transport rule, the same refusal a login makes), a refused bind reports the gene
 the server's ``info`` read for the details comes from the server object the bind used, and
 the probe honours the submitted ``ldap_timeout``. The other cases run over LDAPS.
 
-``test_the_submitted_timeout_bounds_the_test`` is written for the CORRECT behaviour and fails
-on the code it was written against (P3 defect D-18): the test hard-codes a 10 s timeout, so a
-directory that needs longer tests red but logs in fine, and the reverse with a short one.
+``test_the_submitted_timeout_bounds_the_test`` pins defect D-18, now fixed: the connection test
+used to hard-code a 10 s timeout, so a directory that needed longer tested red but logged in
+fine, and the reverse with a short one.
 """
 
 from __future__ import annotations
@@ -177,7 +177,7 @@ def test_without_a_submitted_timeout_the_default_ten_seconds_applies(
 
 
 def test_the_submitted_timeout_bounds_the_test(fake_ldap: type[_Connection]) -> None:
-    """P3 defect D-18: the test must time out where a login with this config would."""
+    """D-18: the test must time out where a login with this config would."""
     assert _test_ldap_connection(_config(ldap_timeout=25)).success is True
 
     assert _Server.instances[0].kwargs["connect_timeout"] == 25

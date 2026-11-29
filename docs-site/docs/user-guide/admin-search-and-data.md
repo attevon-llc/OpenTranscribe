@@ -194,6 +194,8 @@ Finalization performs an atomic alias swap. Once finalized, the system uses v4 e
 
 The **File Retention** tab of **Settings → Data & Storage** configures automatic deletion of old transcription files. It is off by default.
 
+![File Retention tab with automatic deletion switched off and the Trash setting below it](/img/screenshots/settings/18-file-retention.png)
+
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Enable automatic file deletion** | Master toggle | Off |

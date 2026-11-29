@@ -17,6 +17,8 @@ Select files in the gallery (**Select Files**, tick them), then click **Delete N
 confirmation says how long the files stay recoverable, for example *Recoverable for 30 days,
 then deleted forever.* Click **Move to trash**.
 
+![Move to trash confirmation saying the selected files are recoverable for 30 days](/img/screenshots/trash/02-move-to-trash-confirm.png)
+
 The files leave the gallery, search, chat, exports and every other view at once, for everyone
 they were visible to. The message that confirms the move has an **Undo** button that brings them
 straight back.
@@ -25,6 +27,8 @@ A file still being processed can be deleted too: its processing is cancelled. If
 later it comes back as cancelled; reprocess it to finish the job.
 
 ## What the trash shows
+
+![Trash page listing a deleted file with who deleted it, when, how long it stays, and Restore and Delete forever buttons](/img/screenshots/trash/01-trash-page.png)
 
 | Column | Meaning |
 |---|---|

@@ -17,7 +17,10 @@ A party that expects litigation or an investigation generally has a duty to pres
 
 ## For everyone: what a hold means for a recording
 
-A held recording shows a **Legal hold** badge. If you try to change it, you are told that it is
+A held recording shows a **Legal hold** badge.
+
+![Gallery card of a held recording with the Legal hold badge](/img/screenshots/gallery/34-legal-hold-badge.png)
+ If you try to change it, you are told that it is
 under a legal hold and who placed it (the service operator, your organization, or both). You are
 never shown the reason: only administrators can read it.
 
@@ -142,6 +145,12 @@ hold on a collection covers every file in it now **and every file added later**.
   files are included, because a hold still applies to them.
 - **By collection:** in the same dialog choose **A whole collection** and pick the collection.
 
+![Place a legal hold dialog with one file chosen and a reason typed](/img/screenshots/settings/16-place-legal-hold-dialog.png)
+
+Once placed, the hold appears in the list under **Settings > Legal holds** with its reason, who placed it, the number of files and its status.
+
+![Legal holds list showing one hold in force with its reason, placement date, file count and a Release button](/img/screenshots/settings/15-legal-holds-list.png)
+
 The file page has no hold button: its header shows the recording, and holds are placed from the
 gallery or from Settings.
 
@@ -149,6 +158,8 @@ A held file shows the **Legal hold** badge in the gallery and the collection lis
 a banner below the title says the file is held and by whom, with an expandable **What does a legal hold do?**
 explanation, and the controls that would change the file are disabled with a tooltip. The comment
 box stays enabled.
+
+![File page banner saying the file is under a legal hold, with the What does a legal hold do? explanation](/img/screenshots/transcript/09-legal-hold-banner.png)
 
 ### Releasing a hold
 

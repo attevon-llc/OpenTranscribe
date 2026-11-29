@@ -25,6 +25,8 @@ Two things are kept, and the receipt says so:
 
 ## Asking for it
 
+![Erase my account card with password, authenticator code and ERASE confirmation fields](/img/screenshots/settings/22-erase-my-account.png)
+
 1. Open **Settings > Profile & Security** and find **Erase my account**.
 2. Type your password (or a current code from your authenticator app if your account uses one).
 3. Type `ERASE` to confirm and press **Request erasure**.

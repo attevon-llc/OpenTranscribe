@@ -39,6 +39,10 @@ Collections and tags are resolved **when you ask**, not when you select them —
 a recording added to a collection later is automatically in scope for
 conversations you already started.
 
+Conversations can be grouped under a project. A project shows its conversations beneath it in the sidebar.
+
+![Chat with a project in the sidebar holding two conversations, and a cited answer open](/img/screenshots/chat/04-projects-sidebar.png)
+
 You can also start from the gallery: click **Select Files**, tick recordings, then
 choose **AI chat with N** from the **Process** menu.
 

@@ -73,6 +73,10 @@ Record audio directly in your browser:
 
 ![Add Media dialog with the Record Audio tab](/img/screenshots/upload/03-add-media-modal-tabs-overview.png)
 
+The dialog is a short stepper. After the file, you can add tags and collections, choose options and the expected speaker range, then check everything on the **Review** step before you click **Upload**.
+
+![Add Media dialog on the Review step with a file chosen](/img/screenshots/upload/04-add-media-review-step.png)
+
 ## Step 3: Monitor Processing
 
 ### Processing Stages
@@ -159,6 +163,8 @@ OpenTranscribe automatically detects speakers but labels them generically. You c
 3. **Type the actual name** (e.g., "John Smith")
 4. **Press Enter** or click outside to save
 5. The name **updates throughout the transcript** instantly
+
+![Edit Speaker Names panel with the name Narrator being typed for one speaker](/img/screenshots/speakers/07-edit-speaker-name.png)
 
 ![Speaker editor with identified speakers and voice match suggestions](/img/screenshots/speakers/speaker-editor-panel.png)
 

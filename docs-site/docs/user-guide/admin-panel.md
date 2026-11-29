@@ -195,6 +195,10 @@ The same tab has the **Anonymous usage report** card. It is off unless you turn 
 
 A new super admin is guided through a password check, deployment type, security defaults and a summary. If you skipped it, **Settings > Authentication > Re-run setup wizard** opens it again.
 
+![First-run setup wizard on its password step, with the stepper showing five steps](/img/screenshots/auth/03-first-run-wizard.png)
+
 ## Interface language
 
 Every user picks **Interface Language** under **Settings > Profile & Security**. The change applies immediately. Machine-translated languages are labelled as such.
+
+![Interface Language setting under Profile and Security](/img/screenshots/settings/19-interface-language.png)

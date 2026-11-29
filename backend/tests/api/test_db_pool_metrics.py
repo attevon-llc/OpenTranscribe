@@ -37,6 +37,16 @@ def test_checked_out_connections_follow_the_pool(client):
     assert after == before
 
 
+def test_the_gauge_follows_the_pool_that_replaces_a_disposed_one(client):
+    engine.dispose()  # what startup migrations do; the engine gets a fresh pool
+
+    before = _sample(client.get("/metrics").text, "db_pool_checked_out")
+    with engine.connect(), engine.connect():
+        during = _sample(client.get("/metrics").text, "db_pool_checked_out")
+
+    assert during == before + 2
+
+
 def test_connection_hold_time_is_observed_per_request_route(client, monkeypatch):
     import itertools
 

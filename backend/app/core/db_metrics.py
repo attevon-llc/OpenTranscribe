@@ -171,14 +171,16 @@ def register_pool_metrics(engine: Engine, capacity: int) -> None:
     if _pool_metrics_registered:
         return
     _pool_metrics_registered = True
-    pool = engine.pool
-    if not isinstance(pool, QueuePool):
+    if not isinstance(engine.pool, QueuePool):
         return
     db_pool_capacity.set(capacity)
 
     def refresh() -> None:
-        db_pool_checked_out.set(pool.checkedout())
-        db_pool_overflow.set(pool.overflow())
+        # Read engine.pool each time: dispose() (startup migrations) swaps in a new pool.
+        pool = engine.pool
+        if isinstance(pool, QueuePool):
+            db_pool_checked_out.set(pool.checkedout())
+            db_pool_overflow.set(pool.overflow())
 
     def on_checkout(_dbapi: Any, record: Any, _proxy: Any) -> None:
         record.info[_HOLD_START] = time.perf_counter()

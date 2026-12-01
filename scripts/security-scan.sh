@@ -25,6 +25,9 @@ FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/scan-db.sh
 source "${SCRIPT_DIR}/lib/scan-db.sh"
+# shellcheck source=scripts/lib/scan-grype.sh
+source "${SCRIPT_DIR}/lib/scan-grype.sh"
+
 
 # Exit codes. THREE outcomes, not two (issue #681).
 #
@@ -436,57 +439,6 @@ scan_trivy() {
     return 0
 }
 
-# Function to scan vulnerabilities with Grype
-scan_grype() {
-    local image=$1
-    local component=$2
-    local sbom_file=$3
-
-    print_header "Scanning with Grype"
-
-    local json_output="${OUTPUT_DIR}/${component}-grype.json"
-    local txt_output="${OUTPUT_DIR}/${component}-grype.txt"
-
-    # Scan from SBOM for speed
-    if [ -n "${sbom_file}" ] && [ -f "${sbom_file}" ]; then
-        print_info "Scanning from SBOM for faster results..."
-        grype "sbom:${sbom_file}" \
-            --output json \
-            --file "${json_output}"
-
-        grype "sbom:${sbom_file}" \
-            --output table \
-            | tee "${txt_output}"
-    else
-        # Scan image directly
-        grype "${image}" \
-            --output json \
-            --file "${json_output}"
-
-        grype "${image}" \
-            --output table \
-            | tee "${txt_output}"
-    fi
-
-    print_success "Grype reports generated:"
-    print_info "  - JSON: ${json_output}"
-    print_info "  - Text: ${txt_output}"
-
-    # Check for CRITICAL vulnerabilities
-    local critical_count
-    local high_count
-    critical_count=$(jq '[.matches[]? | select(.vulnerability.severity == "Critical")] | length' "${json_output}")
-    high_count=$(jq '[.matches[]? | select(.vulnerability.severity == "High")] | length' "${json_output}")
-
-    print_info "Found ${critical_count} Critical and ${high_count} High severity vulnerabilities"
-
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${critical_count}" -gt 0 ]; then
-        print_error "CRITICAL vulnerabilities found - scan failed"
-        return 1
-    fi
-
-    return 0
-}
 
 # Obtain the image for ONE platform and prove it is that platform. Echoes a local image ref
 # on success; returns non-zero (caller maps to COULD NOT SCAN) on any failure.

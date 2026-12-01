@@ -33,7 +33,13 @@ against another worker's app session. While the process already holds the lock, 
 mode, the hook takes nothing: EXCLUSIVE means this is the DDL test, and a wait on its own
 lock is a cycle Postgres cannot detect; SHARED means the test's own hold already keeps any
 EXCLUSIVE from being granted. (A first version asked for a non-blocking SHARED lock there
-too, and its test failed whenever another worker's DDL test was queued.) Not covered: raw DBAPI
+too, and its test failed whenever another worker's DDL test was queued.) A test without
+`db_session` gets one hold for its whole life (the `_DdlLockTestScope` plugin in `conftest.py`
+opens the scope at setup and releases it after the last fixture teardown): the first
+connection to reach Postgres opens a holder transaction and later connections take nothing.
+Locking each connection instead let a new connection's first statement wait out another
+worker's drain between two steps a race test was timing, which failed
+`test_trash_restore_purge_race` (the restore ran after `purge_after` had passed). Not covered: raw DBAPI
 connections, and a transaction that began under this process's hold and outlives it.
 Pinned by `unit/test_app_connection_ddl_lock.py`.
 Measured 2026-09-05, at ~12,900 tests total: the barrier now costs **6-13 s of a ~154 s

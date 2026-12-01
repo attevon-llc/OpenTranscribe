@@ -20,6 +20,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
+from tests import db_locks
 from tests.conftest import engine
 from tests.db_locks import DDL_ISOLATION_LOCK_KEY
 
@@ -38,14 +39,53 @@ def _modes_held_by(pid: int) -> list[str]:
         return [row[0] for row in rows]
 
 
-def test_an_app_session_holds_the_shared_lock_until_it_commits():
+def _holder_pid() -> int:
+    holder = db_locks._test_hold
+    assert holder is not None, "the first database touch of this test took no hold"
+    return int(holder.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+
+
+def test_an_app_session_is_covered_by_one_hold_that_outlives_its_commit():
+    """Without ``db_session``, the first connection opens the test's hold; it lasts the test."""
     from app.db.base import SessionLocal
 
     with SessionLocal() as app_session:
         pid = app_session.execute(text("SELECT pg_backend_pid()")).scalar_one()
-        assert _modes_held_by(pid) == ["ShareLock"]
+        holder = _holder_pid()
+        assert holder != pid
+        assert _modes_held_by(holder) == ["ShareLock"]
         app_session.commit()
-        assert _modes_held_by(pid) == []
+    assert _modes_held_by(holder) == ["ShareLock"], "the hold ended with the app session"
+
+
+def test_later_connections_in_the_same_test_never_wait_again():
+    """The race-test shape: two threads, each with its own session, after the hold exists.
+
+    ``test_trash_restore_purge_race`` failed when a new connection's first statement waited out
+    another worker's DDL drain between two steps it was timing. Later connections now take no
+    lock of their own, so nothing between the steps can wait on the drain.
+    """
+    from app.db.base import SessionLocal
+
+    with SessionLocal() as first:
+        first.execute(text("SELECT 1"))
+    holder = _holder_pid()
+    seen: list[tuple[int, list[str]]] = []
+
+    def _open() -> None:
+        with SessionLocal() as later:
+            pid = int(later.execute(text("SELECT pg_backend_pid()")).scalar_one())
+            seen.append((pid, _modes_held_by(pid)))
+
+    threads = [threading.Thread(target=_open) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(15)
+    assert len(seen) == 2, seen
+    assert all(modes == [] for _pid, modes in seen), f"a later connection took a lock: {seen}"
+    assert db_locks._test_hold is not None
+    assert _holder_pid() == holder, "a second hold was opened"
 
 
 def test_an_app_session_inside_a_db_session_test_is_covered_by_the_tests_own_hold(db_session):

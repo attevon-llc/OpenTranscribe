@@ -19,9 +19,12 @@ import threading
 import weakref
 from typing import TYPE_CHECKING
 
+from sqlalchemy import create_engine
 from sqlalchemy import event
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.pool import NullPool
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -53,6 +56,9 @@ def acquire_ddl_lock_exclusive(connection: Connection) -> None:
     until this transaction ends. ``pg_advisory_xact_lock`` releases on commit *or* rollback,
     so a failing test cannot wedge the suite.
     """
+    # A test hold taken earlier in this test (a fixture touched the database first) is this
+    # process's own SHARED lock: EXCLUSIVE would wait on it until lock_timeout.
+    release_test_hold()
     _begin_and_hold(connection, _EXCLUSIVE)
     connection.execute(text(f"SET LOCAL lock_timeout = '{DDL_LOCK_TIMEOUT}'"))
     connection.execute(
@@ -85,6 +91,7 @@ def acquire_ddl_lock_exclusive_raw(cursor) -> None:  # psycopg2 cursor
     a correctly migrated database, but "empty in practice" is a runtime accident, not
     isolation — a match would ALTER a real table with no coordination at all.
     """
+    release_test_hold()
     cursor.execute(f"SET LOCAL lock_timeout = '{DDL_LOCK_TIMEOUT}'")
     cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", DDL_ISOLATION_LOCK_KEY)
 
@@ -203,12 +210,87 @@ def _take_shared_before_first_statement(
         # as long as the test runs. Asking again would at best duplicate that hold, and a
         # blocking request would queue behind a waiting EXCLUSIVE that waits on our holder.
         return
+    if _in_test:
+        _take_test_hold(conn.engine)
+        return
+    # Outside a test (session fixtures, collection): this connection's own transaction holds it.
     # A separate cursor: ``cursor`` may be a named (server-side) cursor, which runs one query.
     # No timeout of its own: any wait here is behind an EXCLUSIVE holder or waiter, and that
     # transaction carries DDL_LOCK_TIMEOUT, which bounds every cycle through it.
     with dbapi_connection.cursor() as own:
         own.execute(_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
     _hold(conn, _SHARED)
+
+
+# --- one hold per test ---------------------------------------------------------------------------
+#
+# Locking per connection made every new connection's first statement a point where it could wait
+# out another worker's DDL drain, mid-test. Race tests that pin an interleaving against a clock
+# (``test_trash_restore_purge_race``: a restore must run before ``purge_after`` passes) then saw
+# that wait as the race going the other way. ``db_session`` already holds the lock for its test's
+# whole life; a test without it now gets the same: the first connection to touch the database
+# opens one holder transaction that lives until teardown, so any wait happens once, at the first
+# database touch, and never between the steps a test is timing.
+
+_in_test = False
+_test_hold: Connection | None = None
+_test_hold_lock = threading.Lock()
+#: One NullPool engine per database URL for the holders. Never the app's own pool: tests count
+#: its checked-out connections (``test_auth_releases_connection``), and a size-1 pool would
+#: have no connection left for the code under test.
+_hold_engines: dict[str, Engine] = {}
+
+
+def _hold_engine(engine: Engine) -> Engine:
+    key = engine.url.render_as_string(hide_password=False)
+    hold_engine = _hold_engines.get(key)
+    if hold_engine is None:
+        hold_engine = create_engine(engine.url, poolclass=NullPool)
+        _hold_engines[key] = hold_engine
+    return hold_engine
+
+
+def _take_test_hold(engine: Engine) -> None:
+    global _test_hold
+    with _test_hold_lock:
+        if held_mode() is not None:
+            return  # another thread of this test took it first
+        holder = _hold_engine(engine).connect()
+        _begin_and_hold(holder, _SHARED)  # registered first, so the hook skips its statement
+        holder.exec_driver_sql(_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
+        _test_hold = holder
+
+
+def release_test_hold() -> None:
+    """End this test's hold, if one was taken. Safe to call when there is none."""
+    global _test_hold
+    with _test_hold_lock:
+        holder, _test_hold = _test_hold, None
+    if holder is None:
+        return
+    try:
+        holder.rollback()
+    except DBAPIError as exc:
+        # A test that terminates backends (pg_terminate_backend) can take the holder with it;
+        # its lock went with the session. Anything else is a real error.
+        if not exc.connection_invalidated:
+            raise
+    finally:
+        _forget(holder)
+        holder.close()
+
+
+def begin_test() -> None:
+    """Mark the start of a test: connections opened from here share one hold."""
+    global _in_test
+    _in_test = True
+
+
+def end_test() -> None:
+    """Mark the end of a test and release its hold."""
+    global _in_test
+    _in_test = False
+    release_test_hold()
 
 
 def install_connection_lock_hook() -> None:

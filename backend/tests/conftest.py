@@ -368,6 +368,33 @@ def _install_connection_lock_hook() -> None:
     install_connection_lock_hook()
 
 
+class _DdlLockTestScope:
+    """Per-test scope of the DDL isolation lock's hold (``tests/db_locks.py``).
+
+    A plugin object rather than module-level hooks: this conftest already defines
+    ``pytest_runtest_setup`` for the CUDA guard, and a second function of that name would
+    silently replace it.
+    """
+
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_setup(self, item: pytest.Item):
+        """Open the scope before any fixture of this test touches the database."""
+        from tests.db_locks import begin_test
+
+        begin_test()
+        return (yield)
+
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_teardown(self, item: pytest.Item, nextitem: pytest.Item | None):
+        """Release the hold only after every fixture of this test has torn down."""
+        from tests.db_locks import end_test
+
+        try:
+            return (yield)
+        finally:
+            end_test()
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Restrict CUDA device visibility unless the selection may run gpu tests.
 
@@ -385,6 +412,8 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     _register_live_test_run(config)
     _install_connection_lock_hook()
+    if not config.pluginmanager.has_plugin("ot-ddl-lock-test-scope"):
+        config.pluginmanager.register(_DdlLockTestScope(), "ot-ddl-lock-test-scope")
     hatch = os.environ.get(_CUDA_GUARD_HATCH)
     if hatch is not None:
         if hatch != "all":

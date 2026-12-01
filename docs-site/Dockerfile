@@ -50,7 +50,7 @@ RUN npm run build
 #
 # Two images serving static files behind nginx have no reason to be on different
 # bases; when they diverge, only one of them gets looked at. Bump both together.
-FROM nginx:1.31.8-alpine3.24
+FROM nginx:1.31.10-alpine3.24
 
 # OCI annotations for container metadata and compliance.
 #

@@ -97,6 +97,18 @@ RUN set -eux; \
     test "$rpath" = "/opt/diar-native/lib"
 
 # -----------------------------------------------------------------------------
+# FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage.
+# docker/ffmpeg.sh holds the version, sha256, configure flags and runtime package list. Lite
+# has no PyAV, so only the runtime stage consumes /opt/ffmpeg. Built natively per TARGETARCH.
+# -----------------------------------------------------------------------------
+FROM python:3.13-slim-trixie AS ffmpeg-build
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
+RUN apt-get update \
+    && ot-ffmpeg install-build-packages \
+    && rm -rf /var/lib/apt/lists/*
+RUN ot-ffmpeg build
+
+# -----------------------------------------------------------------------------
 # Stage 1: Build Stage - Install Python dependencies with compilation
 # -----------------------------------------------------------------------------
 FROM python:3.13-slim-trixie AS builder
@@ -248,16 +260,22 @@ COPY --from=fonts /fonts/ /usr/share/fonts/opentranscribe/
 # RUN is not enough (Docker caches by command string, so the upgrade would run once
 # and never again).
 ARG APT_SECURITY_REFRESH=unset
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    curl \
-    ffmpeg \
     libsndfile1 \
     libimage-exiftool-perl \
     libgomp1 \
     libpq5 \
+    && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
+
+# FFmpeg from the ffmpeg-build stage; `verify` as in Dockerfile.prod.
+COPY --from=ffmpeg-build /opt/ffmpeg/bin /opt/ffmpeg/bin
+COPY --from=ffmpeg-build /opt/ffmpeg/lib /opt/ffmpeg/lib
+COPY --from=ffmpeg-build /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
+RUN ot-ffmpeg register && ot-ffmpeg verify
 
 # diar-native binary + ONNX Runtime CPU-provider libs (#660). Adapted from
 # Dockerfile.prod's equivalent block — read that one first, this is NOT a blind copy:
@@ -389,9 +407,9 @@ ENV BUILD_TIME=${BUILD_TIME}
 # Expose application port
 EXPOSE 8080
 
-# Health check to verify the application is responding
+# Health check to verify the application is responding. Stdlib probe: the image ships no curl.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
+  CMD ["python3", "-I", "/app/scripts/http_probe.py", "http://localhost:8080/health"]
 # Open connections (WebSockets and SSE included) this uvicorn process accepts before it
 # answers 503 (uvicorn reads UVICORN_LIMIT_CONCURRENCY as --limit-concurrency). The app
 # reads the same variable to size its threadpool; sizing rule in app/core/threadpool.py.

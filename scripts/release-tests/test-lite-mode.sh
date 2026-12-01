@@ -517,7 +517,7 @@ phase_06b_sidecar_check() {
     local healthz="" _hz_deadline
     _hz_deadline=$(( $(date +%s) + LM_DIAR_NATIVE_HEALTHZ_TIMEOUT_S ))
     while (( $(date +%s) < _hz_deadline )); do
-        healthz=$(docker exec "$sidecar_name" curl -fsS http://localhost:8701/healthz 2>/dev/null || echo "")
+        healthz=$(docker exec "$sidecar_name" python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/healthz 2>/dev/null || echo "")
         [[ -n "$healthz" ]] && break
         sleep "$LM_DIAR_NATIVE_POLL_S"
     done

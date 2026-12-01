@@ -293,17 +293,15 @@ def test_the_apt_libopenblas_install_is_still_present(name: str) -> None:
 
     Measured in the built image: numpy and scipy never touch the system copy (they load
     their own vendored builds), and an ELF sweep found ``diar-server`` is its only consumer
-    outside its own package — so dropping it *looks* free. But the same package set provides
-    the ``libblas.so.3``/``liblapack.so.3`` alternatives that ffmpeg's ``libsphinxbase`` links,
-    and it is what pulls in ``libgfortran5``, which the **bundled** 0.3.26 itself needs.
+    outside its own package — so dropping it *looks* free. But it is what pulls in
+    ``libgfortran5``, which the **bundled** 0.3.26 itself needs.
     """
     installs = [line for line in _instructions(name) if "apt-get install" in line]
     packages = " ".join(installs)
     assert "libopenblas0" in packages, (
         f"{name}: no longer apt-installs libopenblas0. That package pulls in libgfortran5, "
         f"which the BUNDLED libopenblasp-r*.so needs as its only non-glibc NEEDED entry — "
-        f"removing it makes the bundled library unloadable — and it provides the "
-        f"libblas.so.3/liblapack.so.3 alternatives ffmpeg's libsphinxbase links against. "
+        f"removing it makes the bundled library unloadable. "
         f"apt-get install lines found were:\n" + "\n".join(installs)
     )
 

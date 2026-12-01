@@ -1,0 +1,36 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/attevon-llc/OpenTranscribe/blob/master/security/vex/ffmpeg.openvex.json",
+  "author": "OpenTranscribe",
+  "role": "Document Creator",
+  "timestamp": "2026-12-01T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-135736",
+        "@id": "https://nvd.nist.gov/vuln/detail/CVE-2026-135736"
+      },
+      "products": [
+        {
+          "@id": "pkg:generic/ffmpeg@8.1.4"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "NVD's range ('< 9.1') follows the master line only; the fix was backported to release/8.1 and ships in FFmpeg 8.1.4 (tag n8.1.4). Changelog https://github.com/FFmpeg/FFmpeg/blob/n8.1.4/Changelog#L88 'avfilter/vf_deband: reject the coupling command for subsampled formats'; commit https://git.ffmpeg.org/gitweb/ffmpeg.git/commit/a4024c9db1a0100bdcdd8e403a24397ec1575859. The backend images build this exact release from the signed tarball (backend/docker/ffmpeg.sh)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-135743",
+        "@id": "https://nvd.nist.gov/vuln/detail/CVE-2026-135743"
+      },
+      "products": [
+        {
+          "@id": "pkg:generic/ffmpeg@8.1.4"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "NVD's range ('< 9.1') follows the master line only; the af_dynaudnorm fixes were backported to release/8.1 and ship in FFmpeg 8.1.4 (tag n8.1.4). Changelog https://github.com/FFmpeg/FFmpeg/blob/n8.1.4/Changelog#L93, #L161, #L817, #L818; commits https://git.ffmpeg.org/gitweb/ffmpeg.git/commit/572719fc3d06f5c0259765cffff08b8f5fedfec9 (resize the gain histories by the change of the filter size), https://git.ffmpeg.org/gitweb/ffmpeg.git/commit/bab2050a65de18cf13f5aed16c1877a2e02cb0b5 (apply a new frame length and overlap before taking the next frame), https://git.ffmpeg.org/gitweb/ffmpeg.git/commit/d6230590a06c5bbd1712d30a08dd34c26efaf080 (reallocate the window when a command changes the frame length), https://git.ffmpeg.org/gitweb/ffmpeg.git/commit/5f28f90686e11317d5f2095ff8225361ad32eaba (reject a frame length whose window does not fit an int). The backend images build this exact release from the signed tarball (backend/docker/ffmpeg.sh)."
+    }
+  ]
+}

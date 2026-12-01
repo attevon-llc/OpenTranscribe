@@ -142,13 +142,13 @@ OpenTranscribe uses different containers for different operations:
 
 ```bash
 # Test if the backend container can reach your vLLM server
-docker exec -it opentranscribe-backend curl -s http://192.168.x.x:8000/v1/models
+docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://192.168.x.x:8000/v1/models
 
 # Test with Docker bridge IP
-docker exec -it opentranscribe-backend curl -s http://172.17.0.1:8000/v1/models
+docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://172.17.0.1:8000/v1/models
 
 # Test Ollama
-docker exec -it opentranscribe-backend curl -s http://192.168.x.x:11434/api/tags
+docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://192.168.x.x:11434/api/tags
 ```
 
 ### Test Connectivity from Celery NLP Worker Container
@@ -157,13 +157,13 @@ docker exec -it opentranscribe-backend curl -s http://192.168.x.x:11434/api/tags
 
 ```bash
 # Test if the celery-nlp-worker can reach your vLLM server
-docker exec -it opentranscribe-celery-nlp-worker curl -s http://192.168.x.x:8000/v1/models
+docker exec opentranscribe-celery-nlp-worker python3 -I /app/scripts/http_probe.py --print-body http://192.168.x.x:8000/v1/models
 
 # Test with Docker bridge IP
-docker exec -it opentranscribe-celery-nlp-worker curl -s http://172.17.0.1:8000/v1/models
+docker exec opentranscribe-celery-nlp-worker python3 -I /app/scripts/http_probe.py --print-body http://172.17.0.1:8000/v1/models
 
 # Test Ollama
-docker exec -it opentranscribe-celery-nlp-worker curl -s http://192.168.x.x:11434/api/tags
+docker exec opentranscribe-celery-nlp-worker python3 -I /app/scripts/http_probe.py --print-body http://192.168.x.x:11434/api/tags
 ```
 
 If the backend test passes but celery-nlp-worker fails, this explains why the Settings test works but summarization doesn't.

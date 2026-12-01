@@ -42,6 +42,16 @@ RUN set -eux; \
     cp /usr/share/doc/fonts-noto-core/copyright /fonts/copyright-fonts-noto-core; \
     cp /usr/share/doc/fonts-noto-cjk/copyright /fonts/copyright-fonts-noto-cjk
 
+# FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage
+# and docker/ffmpeg.sh. Built on the SAME base as the runtime below (Ubuntu, not Debian), so
+# the libraries link the glibc and runtime packages this image actually has.
+FROM nvcr.io/nvidia/pytorch:26.07-py3 AS ffmpeg-build
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
+RUN apt-get update \
+    && ot-ffmpeg install-build-packages \
+    && rm -rf /var/lib/apt/lists/*
+RUN ot-ffmpeg build
+
 FROM nvcr.io/nvidia/pytorch:26.07-py3
 
 # Make CUDA ordinals match nvidia-smi, NVML and Docker's `device_ids` (issue #719).
@@ -92,17 +102,23 @@ ENV CUDA_FORCE_PTX_JIT=1 \
 # libpq-dev: requirements.txt pins psycopg2 (source build), not psycopg2-binary
 # (issue #951) -- this single-stage image needs both the build-time headers and
 # the runtime libpq5 .so, both of which libpq-dev provides.
+#
+# pkg-config: PyAV is compiled against /opt/ffmpeg below.
 ARG APT_SECURITY_REFRESH=unset
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    curl \
-    ffmpeg \
     libsndfile1 \
     libimage-exiftool-perl \
     libgomp1 \
     libpq-dev \
+    pkg-config \
+    && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
+
+COPY --from=ffmpeg-build /opt/ffmpeg /opt/ffmpeg
+RUN ot-ffmpeg register
 
 # Fonts the PDF renderer embeds (DOCUMENT_FONT_DIR in app/core/constants.py), with their licence.
 COPY --from=fonts /fonts/ /usr/share/fonts/opentranscribe/
@@ -138,6 +154,11 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 # Install application dependencies
 # ---------------------------------------------------------------------------
 COPY requirements.txt requirements-nodeps.txt ./
+# PyAV from source against /opt/ffmpeg — same step and reasons as Dockerfile.prod's builder.
+RUN AV_PIN="$(grep -oE '^av==[^ ;#]+' requirements.txt)" \
+    && PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig \
+       pip install --no-cache-dir --no-warn-script-location --no-binary av --no-deps "$AV_PIN" \
+    && python -c "import av, sys; print(av.__version__, av.ffmpeg_version_info); sys.exit(av.ffmpeg_version_info != sys.argv[1])" "$(ot-ffmpeg version)"
 RUN pip install --no-cache-dir --no-warn-script-location -r requirements.txt
 
 # ---------------------------------------------------------------------------
@@ -240,10 +261,14 @@ ENV BUILD_TIME=${BUILD_TIME}
 # Must stay after the last `pip install` above.
 RUN python -m pip uninstall -y pip
 
+# Last of all, so the check sees the finished image: a PyAV wheel any pip step above pulled back
+# in (it bundles its own FFmpeg) fails the build here.
+RUN ot-ffmpeg verify
+
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
+  CMD ["python3", "-I", "/app/scripts/http_probe.py", "http://localhost:8080/health"]
 # Open connections (WebSockets and SSE included) this uvicorn process accepts before it
 # answers 503 (uvicorn reads UVICORN_LIMIT_CONCURRENCY as --limit-concurrency). The app
 # reads the same variable to size its threadpool; sizing rule in app/core/threadpool.py.

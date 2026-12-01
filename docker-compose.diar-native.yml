@@ -204,7 +204,9 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8701/healthz || exit 1"]
+      # This service runs the backend image, which ships no curl from 0.7.0: stdlib probe, with
+      # curl only for an images-only rollback to an image without it (see backend's healthcheck).
+      test: ["CMD-SHELL", "if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8701/healthz; else exec curl -sf --connect-timeout 2 --max-time 4 http://localhost:8701/healthz; fi"]
       interval: 15s
       timeout: 5s
       retries: 3

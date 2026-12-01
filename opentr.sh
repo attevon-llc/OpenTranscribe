@@ -3768,7 +3768,7 @@ healthcheck_all() {
 
   $as_json || echo "🩺 Health gate:"
 
-  _probe backend    docker compose exec -T backend curl -sf http://localhost:8080/health
+  _probe backend    docker compose exec -T backend python3 -I /app/scripts/http_probe.py http://localhost:8080/health
   _probe redis      docker compose exec -T redis redis-cli ping
   _probe postgres   docker compose exec -T postgres pg_isready -U postgres
   _probe opensearch docker compose exec -T opensearch curl -sf http://localhost:9200
@@ -3776,7 +3776,7 @@ healthcheck_all() {
 
   # Readiness carries the schema check, which is what makes this useful after an
   # upgrade: a backend can answer /health while sitting on a stale schema.
-  _probe backend-ready docker compose exec -T backend curl -sf http://localhost:8080/health/ready
+  _probe backend-ready docker compose exec -T backend python3 -I /app/scripts/http_probe.py http://localhost:8080/health/ready
 
   if $as_json; then
     local joined
@@ -3801,7 +3801,7 @@ check_health() {
 
   # Check specific service health if available
   echo "📋 Backend health:"
-  docker compose exec -T backend curl -s http://localhost:8080/health || echo "⚠️ Backend health check failed."
+  docker compose exec -T backend python3 -I /app/scripts/http_probe.py --print-body http://localhost:8080/health || echo "⚠️ Backend health check failed."
 
   echo "📋 Redis health:"
   docker compose exec -T redis redis-cli ping || echo "⚠️ Redis health check failed."
@@ -3816,7 +3816,7 @@ check_health() {
   docker compose exec -T minio curl -s http://localhost:9000/minio/health/live > /dev/null && echo "OK" || echo "⚠️ MinIO health check failed."
 
   echo "📋 Flower health:"
-  if docker compose exec -T flower curl -s "http://localhost:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck" > /dev/null 2>&1; then
+  if docker compose exec -T flower python3 -I /app/scripts/http_probe.py "http://localhost:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck" > /dev/null 2>&1; then
     echo "OK (http://localhost:${FLOWER_PORT:-5175}/${FLOWER_URL_PREFIX:-flower}/)"
   else
     # `grep -c` + a count test, never `grep -q` — see docker_runtime_has_nvidia's header

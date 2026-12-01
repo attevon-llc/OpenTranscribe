@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,7 +38,8 @@ from app.services import minio_service
 from app.tasks.watch_source_tasks import scan_all
 from app.tasks.watch_source_tasks import scan_single
 
-FOX = "the quick brown fox jumps over the lazy dog"
+# Speaks "the quick brown fox jumps over the lazy dog"; test 2 asserts on those words.
+FOX_CLIP = Path(__file__).resolve().parents[1] / "tests/fixtures/media/fox_speech.wav"
 WATCH_ROOT = Path(settings.WATCH_FOLDER_PATH or "/watch")
 
 logger = logging.getLogger(__name__)
@@ -60,34 +62,30 @@ def _admin_id(db) -> int:
     return int(user.id)
 
 
-def _gen_speech(dest: Path, text: str = FOX, seconds: int = 5) -> None:
+def _gen_speech(dest: Path) -> None:
+    """Copy the committed spoken FOX_CLIP into the watch folder.
+
+    The images carry no speech synthesizer, so the clip is a fixture (generation command in
+    tests/fixtures/media/README.md). It lives under tests/, which only the dev stack's
+    ``./backend:/app`` bind mount puts in the container; this runner needs that stack anyway.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603
-        [
-            "/usr/bin/ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            f"flite=text={text}:voice=slt",
-            "-t",
-            str(seconds),
-            "-ar",
-            "16000",
-            str(dest),
-        ],
-        check=True,
-    )
+    shutil.copyfile(FOX_CLIP, dest)
     _settle(dest)
+
+
+def _ffmpeg() -> str:
+    path = shutil.which("ffmpeg")
+    if path is None:
+        raise RuntimeError("ffmpeg is not on PATH")
+    return path
 
 
 def _gen_tone(dest: Path, freq: int = 440, seconds: int = 3) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603
         [
-            "/usr/bin/ffmpeg",
+            _ffmpeg(),
             "-y",
             "-loglevel",
             "error",
@@ -190,8 +188,6 @@ def test_beat_due_logic() -> None:
         for sid in (due_id, not_due_id):
             if sid:
                 _delete_source(sid)
-        import shutil
-
         shutil.rmtree(WATCH_ROOT / sub, ignore_errors=True)
 
 
@@ -274,8 +270,6 @@ def test_import_and_transcribe(timeout: int = 360) -> None:
     finally:
         if source_id:
             _delete_source(source_id)
-        import shutil
-
         shutil.rmtree(WATCH_ROOT / sub, ignore_errors=True)
 
 
@@ -325,8 +319,6 @@ def test_dedup() -> None:
     finally:
         if source_id:
             _delete_source(source_id)
-        import shutil
-
         shutil.rmtree(d, ignore_errors=True)
 
 
@@ -385,8 +377,6 @@ def test_multipart(timeout: int = 180) -> None:
     finally:
         if source_id:
             _delete_source(source_id)
-        import shutil
-
         shutil.rmtree(d, ignore_errors=True)
 
 

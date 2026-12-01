@@ -340,6 +340,28 @@ trivy image davidamacey/opentranscribe-frontend:latest
 docker scout cves davidamacey/opentranscribe-backend:latest
 ```
 
+#### Findings recorded as fixed (VEX)
+
+The backend images build FFmpeg from the upstream release (`backend/docker/ffmpeg.sh`). Some
+FFmpeg fixes are backported to the release branch we build, while the NVD version range for the
+CVE only names the later major release, so a scanner that matches by version reports them anyway.
+`security/vex/ffmpeg.openvex.json` is an [OpenVEX](https://github.com/openvex/spec) document that
+marks each such CVE `fixed` for exactly the FFmpeg version we ship (`pkg:generic/ffmpeg@<version>`,
+the identifier grype assigns the libraries in `/opt/ffmpeg/lib`) and cites the upstream Changelog
+lines and commits. Today it covers CVE-2026-135736 (vf_deband) and CVE-2026-135743
+(af_dynaudnorm) in FFmpeg 8.1.4.
+
+`scripts/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex`, so the
+release scan applies it; grype still lists the finding under `ignoredMatches` in its JSON report.
+Apply it to your own scan the same way:
+
+```bash
+grype --vex security/vex/ffmpeg.openvex.json davidamacey/opentranscribe-backend:latest
+```
+
+A statement covers one FFmpeg version only: `backend/tests/unit/test_grype_vex.py` fails when the
+pinned version changes, so each statement is reviewed again before a new FFmpeg ships.
+
 ## Audit and Compliance
 
 ### Audit Logging

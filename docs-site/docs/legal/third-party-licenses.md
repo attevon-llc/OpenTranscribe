@@ -61,6 +61,11 @@ the new package here.
 
 | Component | What | Why | Where | License | Compliance |
 |---|---|---|---|---|---|
+| FFmpeg 8.1.4 (built from source by `backend/docker/ffmpeg.sh`, in `/opt/ffmpeg`) | Audio and video decoding, encoding, probing (`ffmpeg`, `ffprobe`, the libav* libraries) | Decodes and probes every upload; audio extraction, thumbnails, playback renditions, yt-dlp merges; faster-whisper decodes through PyAV, which links these libraries | Backend, lite and Blackwell images | GPL-3.0-or-later as configured (`--enable-gpl --enable-version3`; FFmpeg alone is LGPL-2.1-or-later) | Unmodified signed upstream release, sha256 pinned. The licence texts and a source record (download URL, sha256, configure flags) ship in `/opt/ffmpeg/share/doc/ffmpeg`. Used under GPL-3.0, which section 13 allows with AGPL-3.0 |
+| x264 (`libx264-164`, OS package) | H.264 encoder, linked by FFmpeg | Re-encodes multi-part watch-source recordings that cannot be joined by stream copy | Backend images | GPL-2.0-or-later | Unmodified Debian/Ubuntu package; used under GPL-3.0. It is why the FFmpeg build is GPL rather than LGPL |
+| LAME (`libmp3lame0`, OS package) | MP3 encoder, linked by FFmpeg | MP3 audio downloads | Backend images | LGPL-2.0-or-later | Unmodified shared library from the distro, replaceable |
+| dav1d (`libdav1d7`, OS package) | AV1 decoder, linked by FFmpeg | Decodes AV1 uploads and downloads | Backend images | BSD-2-Clause | Permissive; listed because FFmpeg links it |
+| OpenSSL 3 (`libssl3t64`, OS package) | TLS library | FFmpeg's `https`/`tls` protocols (HLS over HTTPS, presigned HTTPS object-storage URLs) and Python's `ssl` module | Backend images | Apache-2.0 | Unmodified distro package. Apache-2.0 is compatible with GPL-3.0 but not GPL-2.0, which is why FFmpeg is configured with `--enable-version3` |
 | `ca-certificates` (OS package) | Debian/Alpine CA bundle | TLS trust store | Backend and frontend images | MPL-2.0 with GPL-2.0-or-later parts (scripts) | Unmodified distro package; source from the distro |
 | Silo (`pgsty/silo`) | S3-compatible object store, an AGPL-3.0 fork of MinIO | Bundled object storage for media and artifacts (replaced MinIO in 0.6.0) | `docker-compose.yml` service `minio`; see [Object storage](../operations/object-storage.md) | AGPL-3.0 | Same license as OpenTranscribe. We run the unmodified upstream image pulled from `docker.io/pgsty/silo`, pinned by digest, and do not redistribute a mirror. Its source is published by the upstream project under AGPL-3.0, and any network user can obtain it there |
 | Redis 8 (`redis:8.2.11-alpine3.22`) | In-memory broker and cache | Celery broker and cache | `docker-compose.yml` service `redis` | RSALv2, SSPLv1 or AGPL-3.0 (Redis 8 and later are offered under all three, at the recipient's choice) | We run the unmodified official image and take the **AGPL-3.0** option, the same license as OpenTranscribe. Redis is a separate process reached over the network and is not linked into our code. Releases before Redis 7.4 were BSD-3-Clause; we do not ship those |
@@ -73,6 +78,7 @@ the new package here.
 - GNU LGPL-3.0, section 4: https://www.gnu.org/licenses/lgpl-3.0.html
 - MPL-2.0 text and FAQ (combining with GPL): https://www.mozilla.org/en-US/MPL/2.0/ and
   https://www.mozilla.org/en-US/MPL/2.0/FAQ/
+- FFmpeg licensing and the `--enable-version3` requirement for OpenSSL 3: https://ffmpeg.org/legal.html and FFmpeg 8.1.4 `configure`
 - Redis licensing: https://redis.io/legal/licenses/ and Grafana licensing: https://grafana.com/licensing/
 - Each package's own metadata, recorded in `pinned-requirements-licenses.csv`
 

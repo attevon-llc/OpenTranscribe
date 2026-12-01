@@ -911,11 +911,11 @@ Every service in the stack has a Docker health check. These are used for startup
 | MinIO | `curl -f http://localhost:9000/minio/health/live` | 5s | Verifies S3 API is responsive |
 | Redis | `redis-cli ping` (with auth if configured) | 5s | Verifies Redis responds to PING |
 | OpenSearch | `curl -sS http://localhost:9200` | 5s | Verifies cluster status endpoint |
-| Backend | `curl -sf http://localhost:8080/health/ready` | 10s | Verifies the API is serving and the database schema is at head |
+| Backend | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (stdlib probe; `curl -sf` only on an image without it) | 10s | Verifies the API is serving and the database schema is at head |
 | Frontend (prod) | `wget --spider -q http://127.0.0.1:8080` | 10s | Verifies static assets are served |
 | Celery Workers | `python3 scripts/celery_pool_healthcheck.py <hostname>` | 30s | Verifies the worker answers control commands and its child pool is alive |
 | Celery Beat | Newest `/app/celerybeat-schedule*` file modified < 300s ago | 30s | Verifies scheduler is writing heartbeats |
-| Flower | `curl -fs http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck` | 30s | Verifies Flower's own healthcheck endpoint (bypasses basic auth) |
+| Flower | `python3 -I /app/scripts/http_probe.py http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck` | 30s | Verifies Flower's own healthcheck endpoint (bypasses basic auth) |
 
 ### Kubernetes probes
 
@@ -989,7 +989,7 @@ curl -k https://transcribe.example.com/health
 curl -k -o /dev/null -s -w "%{http_code}" https://transcribe.example.com/
 
 # OpenSearch (from inside Docker network)
-docker exec opentranscribe-backend curl -s http://opensearch:9200/_cluster/health | python3 -m json.tool
+docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://opensearch:9200/_cluster/health | python3 -m json.tool
 
 # GPU worker
 docker exec opentranscribe-celery-worker nvidia-smi

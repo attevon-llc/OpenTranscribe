@@ -97,6 +97,10 @@ scripts/
 !scripts/celery_pool_healthcheck.py
 # Every image's CMD (scale foundations lane B): without this exception the API cannot start.
 !scripts/api-start.sh
+# The HEALTHCHECK of every backend image and the compose healthchecks of backend, flower and
+# the diar-native sidecar run this (the images ship no curl); without it all of them report
+# unhealthy forever, the same shape as celery_pool_healthcheck.py above.
+!scripts/http_probe.py
 pyproject.toml
 
 # OS generated files

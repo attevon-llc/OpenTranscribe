@@ -245,7 +245,9 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
-    command: python -m app.startup.migrate
+    # The else-branch is for an images-only rollback (`update --rollback`) to an image that predates
+    # app/startup/migrate.py (0.6.x and older migrated inside the API's startup); exec on both.
+    command: ["sh", "-c", "if [ -f /app/app/startup/migrate.py ]; then exec python -m app.startup.migrate; else exec alembic upgrade head; fi"]
     environment:
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
@@ -382,14 +384,18 @@ services:
       # Verified: image baked v0.5.0, running container reported empty.
 
     healthcheck:
-      # --connect-timeout 2 --max-time 4 makes curl fail FAST (exit 7) when the
-      # backend isn't listening yet, instead of hanging until docker kills it
-      # with exit -1 "Health check exceeded timeout". The timeout-kill exit
-      # path is mis-handled by compose's dependency tracker during start_period
-      # and was causing "dependency failed to start: container is unhealthy"
-      # errors even with start_period=600s. Clean exit 7 is treated correctly
-      # as a "not ready yet" signal while the container is still in start_period.
-      test: ["CMD", "curl", "-sf", "--connect-timeout", "2", "--max-time", "4", "http://localhost:8080/health/ready"]
+      # The 0.7.0+ image ships no curl; backend/scripts/http_probe.py is the stdlib probe every
+      # backend-image healthcheck uses. The curl branch exists only for an images-only rollback
+      # (`update --rollback`) to an image that predates the probe; if/else, never &&/||, so a
+      # probe that FAILS never falls through to curl. --connect-timeout 2 --max-time 4 make it fail FAST
+      # (exit 7) when the backend isn't listening yet, instead of hanging until docker kills
+      # it with exit -1 "Health check exceeded timeout". The timeout-kill exit path is
+      # mis-handled by compose's dependency tracker during start_period and was causing
+      # "dependency failed to start: container is unhealthy" errors even with
+      # start_period=600s. Clean exit 7 is treated correctly as a "not ready yet" signal
+      # while the container is still in start_period. Any non-2xx (the 503 readiness
+      # returns) fails the probe.
+      test: ["CMD-SHELL", "if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; else exec curl -sf --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; fi"]
       interval: 10s
       timeout: 10s
       retries: 5
@@ -1308,12 +1314,12 @@ services:
     # Override the backend image's HEALTHCHECK (it probes the API on :8080,
     # which flower doesn't serve — the container reported unhealthy forever).
     # Flower's own /healthcheck endpoint bypasses basic auth; the url_prefix
-    # puts it at /flower/healthcheck.
+    # puts it at /flower/healthcheck. Probe-or-curl for the same rollback reason as backend's.
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "curl -fs http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck || exit 1",
+          "if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck; else exec curl -sf --connect-timeout 2 --max-time 4 http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck; fi",
         ]
       interval: 30s
       timeout: 10s

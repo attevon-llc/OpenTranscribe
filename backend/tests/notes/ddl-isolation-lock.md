@@ -29,9 +29,11 @@ A test that opens its **own** connection cannot be reached by the marker — it 
 audit-spool/probe engines, eager Celery) takes the SHARED lock at its first statement. A
 `ddl_exclusive` test's drain therefore waits for them; before this,
 `test_v386_migration_consistency::test_detection_stamps_lower_without_the_table` deadlocked
-against another worker's app session. While the process already holds the lock the hook
-never blocks (EXCLUSIVE: skip; SHARED: `pg_try_advisory_xact_lock_shared`), because a wait
-on a lock this process holds is a cycle Postgres cannot detect. Not covered: raw DBAPI
+against another worker's app session. While the process already holds the lock, in either
+mode, the hook takes nothing: EXCLUSIVE means this is the DDL test, and a wait on its own
+lock is a cycle Postgres cannot detect; SHARED means the test's own hold already keeps any
+EXCLUSIVE from being granted. (A first version asked for a non-blocking SHARED lock there
+too, and its test failed whenever another worker's DDL test was queued.) Not covered: raw DBAPI
 connections, and a transaction that began under this process's hold and outlives it.
 Pinned by `unit/test_app_connection_ddl_lock.py`.
 Measured 2026-09-05, at ~12,900 tests total: the barrier now costs **6-13 s of a ~154 s

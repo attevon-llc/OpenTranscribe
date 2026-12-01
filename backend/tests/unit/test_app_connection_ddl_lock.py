@@ -48,14 +48,21 @@ def test_an_app_session_holds_the_shared_lock_until_it_commits():
         assert _modes_held_by(pid) == []
 
 
-def test_an_app_session_inside_a_db_session_test_also_holds_it(db_session):
+def test_an_app_session_inside_a_db_session_test_is_covered_by_the_tests_own_hold(db_session):
+    """The test's SHARED hold covers its app sessions; asking again could queue behind a waiter.
+
+    Deterministic on purpose: an earlier version had the app session try for its own SHARED
+    lock, and asserted it got one. That fails whenever another worker's ``ddl_exclusive`` test
+    is already queued, which is the very case the hold exists for.
+    """
     from app.db.base import SessionLocal
 
-    db_session.execute(text("SELECT 1"))
+    test_pid = db_session.execute(text("SELECT pg_backend_pid()")).scalar_one()
     with SessionLocal() as app_session:
         pid = app_session.execute(text("SELECT pg_backend_pid()")).scalar_one()
-        assert pid != db_session.execute(text("SELECT pg_backend_pid()")).scalar_one()
-        assert _modes_held_by(pid) == ["ShareLock"]
+        assert pid != test_pid
+        assert _modes_held_by(test_pid) == ["ShareLock"]
+        assert _modes_held_by(pid) == []
 
 
 @pytest.mark.ddl_exclusive

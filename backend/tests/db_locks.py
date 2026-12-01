@@ -146,7 +146,6 @@ _SHARED = "shared"
 _EXCLUSIVE = "exclusive"
 
 _SHARED_SQL = "SELECT pg_advisory_xact_lock_shared(%s, %s)"
-_TRY_SHARED_SQL = "SELECT pg_try_advisory_xact_lock_shared(%s, %s)"
 
 _guard = threading.Lock()
 #: Connections of this process whose open transaction holds the lock, and in which mode.
@@ -197,27 +196,19 @@ def _take_shared_before_first_statement(
     dbapi_connection = conn.connection.dbapi_connection
     if dbapi_connection is None or getattr(dbapi_connection, "autocommit", False):
         return  # no transaction to hold an xact lock for
-    mode = held_mode()
-    if mode == _EXCLUSIVE:
-        # This process is the DDL test: the drain already happened, and a SHARED request from
-        # another backend would wait on our own EXCLUSIVE, a cycle Postgres cannot see.
+    if held_mode() is not None:
+        # EXCLUSIVE: this process is the DDL test; the drain already happened, and a SHARED
+        # request would wait on our own lock, a cycle Postgres cannot see.
+        # SHARED: this process's own holder already keeps any EXCLUSIVE from being granted for
+        # as long as the test runs. Asking again would at best duplicate that hold, and a
+        # blocking request would queue behind a waiting EXCLUSIVE that waits on our holder.
         return
     # A separate cursor: ``cursor`` may be a named (server-side) cursor, which runs one query.
+    # No timeout of its own: any wait here is behind an EXCLUSIVE holder or waiter, and that
+    # transaction carries DDL_LOCK_TIMEOUT, which bounds every cycle through it.
     with dbapi_connection.cursor() as own:
-        if mode is None:
-            # No timeout of its own: any wait here is behind an EXCLUSIVE holder or waiter, and
-            # that transaction carries DDL_LOCK_TIMEOUT, which bounds every cycle through it.
-            own.execute(_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
-            got = True
-        else:
-            # This process already holds SHARED elsewhere, so the drain cannot complete under
-            # us. Blocking would queue behind a waiting EXCLUSIVE that waits on that holder in
-            # this process (invisible to Postgres); try instead, and hold it if free.
-            own.execute(_TRY_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
-            row = own.fetchone()
-            got = bool(row and row[0])
-    if got:
-        _hold(conn, _SHARED)
+        own.execute(_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
+    _hold(conn, _SHARED)
 
 
 def install_connection_lock_hook() -> None:

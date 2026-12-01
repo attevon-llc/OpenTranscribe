@@ -108,7 +108,6 @@ ARG APT_SECURITY_REFRESH=unset
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    curl \
     libsndfile1 \
     libimage-exiftool-perl \
     libgomp1 \
@@ -269,7 +268,7 @@ RUN ot-ffmpeg verify
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
+  CMD ["python3", "-I", "/app/scripts/http_probe.py", "http://localhost:8080/health"]
 # Open connections (WebSockets and SSE included) this uvicorn process accepts before it
 # answers 503 (uvicorn reads UVICORN_LIMIT_CONCURRENCY as --limit-concurrency). The app
 # reads the same variable to size its threadpool; sizing rule in app/core/threadpool.py.

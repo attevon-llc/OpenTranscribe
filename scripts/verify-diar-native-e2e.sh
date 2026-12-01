@@ -195,14 +195,14 @@ printf '\n\033[1m3. Sidecar readiness\033[0m\n'
 if [ -z "$SIDECAR" ]; then
     fail "no diar-native container in compose project $PROJECT"
 else
-    HEALTH=$(docker exec "$SIDECAR" curl -s -o /dev/null -w '%{http_code}' http://localhost:8701/healthz 2>/dev/null)
-    READY=$(docker exec "$SIDECAR" curl -s -o /dev/null -w '%{http_code}' http://localhost:8701/readyz 2>/dev/null)
+    HEALTH=$(docker exec "$SIDECAR" python3 -I /app/scripts/http_probe.py --print-status http://localhost:8701/healthz 2>/dev/null)
+    READY=$(docker exec "$SIDECAR" python3 -I /app/scripts/http_probe.py --print-status http://localhost:8701/readyz 2>/dev/null)
     [ "$HEALTH" = "200" ] && pass "/healthz $HEALTH" || fail "/healthz $HEALTH"
     # /healthz is 200 in EVERY model state by design; only /readyz distinguishes
     # "serving" from "serving something usable".
     [ "$READY" = "200" ] && pass "/readyz $READY (models verified)" \
                         || fail "/readyz $READY — the sidecar is up but would be bypassed"
-    docker exec "$SIDECAR" curl -s http://localhost:8701/readyz 2>/dev/null \
+    docker exec "$SIDECAR" python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/readyz 2>/dev/null \
         | python3 -c "import json,sys;d=json.load(sys.stdin);print('  ....  state=%s device=%s gender=%s' % (d.get('models_state'),d.get('default_device'),d.get('models_gender')))" 2>/dev/null
 fi
 

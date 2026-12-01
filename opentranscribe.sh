@@ -1080,10 +1080,13 @@ print_diar_native_status() {
     configured=$(read_env_value ENGINE_DIARIZER_BACKEND | tr '[:upper:]' '[:lower:]')
     echo "  configured  ${configured:-native}            (ENGINE_DIARIZER_BACKEND / engine.diarizer_backend)"
 
+    # `|| true`: the probe exits non-zero on a down sidecar or a 503, and under `set -e` a failing
+    # command substitution in an assignment ends the script; the output is what is reported.
     local health_json ready_code
-    health_json=$(docker compose "${compose_chain[@]}" exec -T diar-native curl -sf localhost:8701/healthz 2>/dev/null)
+    health_json=$(docker compose "${compose_chain[@]}" exec -T diar-native \
+        python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/healthz 2>/dev/null || true)
     ready_code=$(docker compose "${compose_chain[@]}" exec -T diar-native \
-        curl -s -o /dev/null -w '%{http_code}' localhost:8701/readyz 2>/dev/null)
+        python3 -I /app/scripts/http_probe.py --print-status http://localhost:8701/readyz 2>/dev/null || true)
 
     if [ -z "$health_json" ]; then
         echo -e "  sidecar     ${RED}unreachable${NC}         (/healthz did not respond — container down or not yet started)"

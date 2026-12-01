@@ -22,12 +22,37 @@ list of changes is in the [changelog](https://github.com/davidamacey/OpenTranscr
 ./opentr.sh backup
 ```
 
-See [Backup & Restore](./backup-restore.md). Then update:
+See [Backup & Restore](./backup-restore.md).
 
-```bash
-./opentranscribe.sh update                    # pull the new images and restart
-./opentranscribe.sh update --version v0.7.0   # or pin this release explicitly
-```
+### Update with `update-full`, not `update`
+
+**Check this if...** you upgrade a 0.6.x install with `./opentranscribe.sh`.
+
+**Action:** upgrade with `./opentranscribe.sh update-full`. The images-only `update` (with or
+without `--version`) keeps your 0.6.x compose files, and that breaks this upgrade.
+
+The 0.7.0 backend images ship no `curl`. The healthchecks of `backend`, `flower` and the
+diar-native sidecar run a Python probe (`/app/scripts/http_probe.py`) instead, and that change
+is in the 0.7.0 compose files. The 0.6.x compose files still call `curl`, so with the 0.7.0
+images those containers never become healthy, and the services that wait for them never start.
+`update-full` downloads the compose files of the release your install points at, then pulls the
+images and restarts.
+
+`update-full` has no `--version` option. It takes the compose files from the release named by
+`OT_IMAGE_TAG` in `.env`, or from the default branch when that is unset or `latest`:
+
+- **`OT_IMAGE_TAG` unset or `latest`:** run `./opentranscribe.sh update-full`.
+- **`OT_IMAGE_TAG` pinned to a 0.6.x release:** change it in `.env` to `OT_IMAGE_TAG=v0.7.0`,
+  then run `./opentranscribe.sh update-full`. Do not run `update --version v0.7.0` first: it pulls
+  the 0.7.0 images and restarts them under the 0.6.x compose files.
+
+**Rolling back to 0.6.x** needs the 0.6.x compose files as well as the 0.6.x images, for the
+same reason the other way round: a 0.6.x image has no `/app/scripts/http_probe.py`, so the 0.7.0
+healthchecks fail against it. `update --rollback` and `update --version v0.6.1` change only the
+images. Set `OT_IMAGE_TAG=v0.6.1` in `.env` and run
+`./opentranscribe.sh update-full --allow-unsigned` (0.6.x releases publish no signed file list;
+see [Updates are signed and verified](#updates-are-signed-and-verified)), and restore the backup
+you took before upgrading: the database and OpenSearch do not downgrade.
 
 ### Hardened startup checks
 
@@ -77,8 +102,8 @@ an external OpenSearch cluster.
 The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `3.4.0`). This is
 an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
 by the new version, and the transcript, speaker and voiceprint indices keep working without a
-reindex. `./opentranscribe.sh update` pulls the new image and restarts the container; nothing
-else is needed.
+reindex. The image tag is in the compose files, so `./opentranscribe.sh update-full` (see
+[above](#update-with-update-full-not-update)) is what moves it; nothing else is needed.
 
 - **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
   going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.
@@ -229,8 +254,10 @@ rollback. Secrets you did not save under 0.7.0 are unaffected.
 The compose files now contain a one-shot `migrate` service. It applies the migrations and
 exits, and only then do `backend` and the Celery workers start. The backend no longer migrates
 itself in the shipped production, lite and offline files (`RUN_MIGRATIONS_ON_STARTUP=false`
-there). Nothing changes for you if you use `./opentranscribe.sh update`: it installs the new
-compose files and the migration runs first, as before. A failed migration is now visible in
+there). Nothing changes for you if you upgrade with `./opentranscribe.sh update-full`, as this
+page asks: it installs the new compose files, so the migration runs first, in its own step.
+(`update` alone keeps your current compose files; the 0.6.x files have no `migrate` service, so
+the backend migrates itself when it starts.) A failed migration is now visible in
 `./opentranscribe.sh logs migrate`, and the backend is not started.
 
 - **Own compose files without a `migrate` service:** they keep working. The backend defaults to

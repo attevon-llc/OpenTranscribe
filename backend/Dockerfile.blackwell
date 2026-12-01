@@ -42,6 +42,16 @@ RUN set -eux; \
     cp /usr/share/doc/fonts-noto-core/copyright /fonts/copyright-fonts-noto-core; \
     cp /usr/share/doc/fonts-noto-cjk/copyright /fonts/copyright-fonts-noto-cjk
 
+# FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage
+# and docker/ffmpeg.sh. Built on the SAME base as the runtime below (Ubuntu, not Debian), so
+# the libraries link the glibc and runtime packages this image actually has.
+FROM nvcr.io/nvidia/pytorch:26.07-py3 AS ffmpeg-build
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
+RUN apt-get update \
+    && ot-ffmpeg install-build-packages \
+    && rm -rf /var/lib/apt/lists/*
+RUN ot-ffmpeg build
+
 FROM nvcr.io/nvidia/pytorch:26.07-py3
 
 # Make CUDA ordinals match nvidia-smi, NVML and Docker's `device_ids` (issue #719).
@@ -93,16 +103,20 @@ ENV CUDA_FORCE_PTX_JIT=1 \
 # (issue #951) -- this single-stage image needs both the build-time headers and
 # the runtime libpq5 .so, both of which libpq-dev provides.
 ARG APT_SECURITY_REFRESH=unset
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
-    ffmpeg \
     libsndfile1 \
     libimage-exiftool-perl \
     libgomp1 \
     libpq-dev \
+    && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
+
+COPY --from=ffmpeg-build /opt/ffmpeg /opt/ffmpeg
+RUN ot-ffmpeg register
 
 # Fonts the PDF renderer embeds (DOCUMENT_FONT_DIR in app/core/constants.py), with their licence.
 COPY --from=fonts /fonts/ /usr/share/fonts/opentranscribe/
@@ -239,6 +253,9 @@ ENV BUILD_TIME=${BUILD_TIME}
 # urllib3/requests lag the app's pinned versions and trip every vulnerability scan.
 # Must stay after the last `pip install` above.
 RUN python -m pip uninstall -y pip
+
+# Last of all, so the check sees the finished image.
+RUN ot-ffmpeg verify
 
 EXPOSE 8080
 

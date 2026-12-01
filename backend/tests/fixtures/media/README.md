@@ -9,9 +9,10 @@ are **deliberately not committed** (93 MB total, see below).
 |---|---|---|
 | `sample_short.wav` | 313 KB | 10.0 s, mono, 16 kHz, 16-bit PCM. The exact format the ASR path expects after `app/transcription/audio.py` preprocessing, so it can be fed straight to a transcriber or an upload endpoint. |
 | `sample_short.mp4` | 46 KB | 5.0 s, 320×180, 15 fps, H.264 CRF 32 + 32 kbps mono AAC, `+faststart`. For upload / streaming / thumbnail / metadata-extraction tests that need a *video* container. |
+| `fox_speech.wav` | 93 KB | 3.0 s, mono, 16 kHz, 16-bit PCM of a synthetic voice saying "the quick brown fox jumps over the lazy dog". `backend/scripts/e2e_watch_sources.py` imports it through a watch folder and asserts those words come back from real ASR. |
 | `sample_transcript.json` | 11 KB | A completed 2-speaker transcript, 7 segments, word-level timings, all inside the 10 s of the WAV. Shape derived from the code — see below. |
 
-Total: ~370 KB.
+Total: ~465 KB.
 
 ## Used by
 
@@ -46,6 +47,17 @@ ffmpeg -hide_banner -v error -y -ss 5 -t 5 -i "test_videos/test_ai_video.mp4" \
   -vf "scale=320:180,fps=15" -c:v libx264 -preset veryslow -crf 32 -pix_fmt yuv420p \
   -c:a aac -b:a 32k -ac 1 -ar 16000 -movflags +faststart -map_metadata -1 \
   backend/tests/fixtures/media/sample_short.mp4
+```
+
+`fox_speech.wav` comes from FFmpeg's `flite` source (needs an FFmpeg built with libflite, which
+the backend images deliberately are not), bit-exact so a rerun reproduces the same bytes
+(sha256 `3011aae524b5bcc881845ba7f36798c3f36de3ff4f6a9c66b891531dbfd86eae`, FFmpeg 6.1.1):
+
+```bash
+ffmpeg -hide_banner -v error -y \
+  -f lavfi -i "flite=text=the quick brown fox jumps over the lazy dog:voice=slt" \
+  -t 5 -ar 16000 -ac 1 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/fox_speech.wav
 ```
 
 `-map_metadata -1` drops the source container tags, so no title/author/device strings from the

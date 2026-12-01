@@ -4,7 +4,6 @@
 # Ignore specific rules
 ignored:
   - DL3008  # Pin versions in apt-get install (Debian/Ubuntu)
-  - DL3009  # Delete the apt-get lists after installing (already handled)
   - DL3015  # Additional packages by --no-install-recommends (sometimes we need them)
   - DL3018  # Pin versions in apk add (Alpine - can break builds)
   - DL3059  # Multiple consecutive RUN instructions (acceptable for layer caching)

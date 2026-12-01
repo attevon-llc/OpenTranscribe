@@ -1,0 +1,58 @@
+#!/bin/bash
+# Sourced by scripts/security-scan.sh: the dockle (CIS Docker Benchmark) leg of a scan. Needs
+# print_header/print_info/print_success/print_warning, command_exists and OUTPUT_DIR from the caller.
+
+# Function to check and install Dockle
+check_dockle() {
+    if ! command_exists docker; then
+        print_warning "Docker not found. Dockle requires Docker to run."
+        return 1
+    fi
+
+    print_info "Dockle will run via Docker image (no installation needed)"
+    return 0
+}
+
+# Function to run Dockle on image with all CIS Docker Benchmark checks (optimized - single run)
+run_dockle() {
+    local image=$1
+    local component=$2
+
+    print_header "Running Dockle (CIS Docker Benchmark) on ${image}"
+
+    local output_file="${OUTPUT_DIR}/${component}-dockle.json"
+    local abs_output_dir
+    abs_output_dir=$(cd "${OUTPUT_DIR}" && pwd)
+
+    # Run Dockle ONCE with JSON output only (faster)
+    local dockle_args=(
+        --timeout 300s
+        --exit-code 1
+        --exit-level WARN
+        --accept-file settings.py
+        --accept-key KEY_SHA512
+        --ignore CIS-DI-0005
+        --ignore DKL-DI-0006
+        # DKL-DI-0005 ("clear apt-get caches") fails on the python:3.13-slim-trixie base
+        # layer, which clears the lists with apt 3's `apt-get dist-clean`; dockle v0.4.15
+        # only recognises `rm -rf /var/lib/apt/lists` (goodwithtech/dockle#282, fixed by
+        # #293 but unreleased). Our own layers are still checked: hadolint DL3009 is NOT
+        # ignored in .hadolint.yaml and fails the pre-commit hook on any of our RUN lines.
+        --ignore DKL-DI-0005
+        --format json
+        --output "/output/${component}-dockle.json"
+    )
+
+    if docker run --rm \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -v "${abs_output_dir}:/output" \
+        goodwithtech/dockle:latest \
+        "${dockle_args[@]}" \
+        "${image}"; then
+        print_success "Dockle scan completed (see ${output_file})"
+        return 0
+    else
+        print_warning "Dockle found issues (see ${output_file})"
+        return 1
+    fi
+}

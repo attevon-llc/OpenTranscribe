@@ -22,7 +22,8 @@ ENV PKG_CONFIG_PATH=$PKG_CONFIG_PATH:$EM_PKG_CONFIG_PATH
 # Single-threaded core only — this app never loads @ffmpeg/core-mt.
 ENV FFMPEG_ST=1
 RUN apt-get update && \
-      apt-get install -y pkg-config autoconf automake libtool ragel
+      apt-get install -y pkg-config autoconf automake libtool ragel && \
+      rm -rf /var/lib/apt/lists/*
 
 # FFmpeg source only — NO external codec library stages (x264/x265/libvpx/lame/opus/
 # theora/vorbis/zlib/libwebp/freetype2/fribidi/harfbuzz/libass/zimg). We don't need any of

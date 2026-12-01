@@ -17,7 +17,8 @@ ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscript
 ENV PKG_CONFIG_PATH=$PKG_CONFIG_PATH:$EM_PKG_CONFIG_PATH
 ENV FFMPEG_ST=1
 RUN apt-get update && \
-      apt-get install -y pkg-config autoconf automake libtool ragel
+      apt-get install -y pkg-config autoconf automake libtool ragel && \
+      rm -rf /var/lib/apt/lists/*
 
 FROM emsdk-base AS ffmpeg-base
 ADD https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src

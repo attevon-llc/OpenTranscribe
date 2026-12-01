@@ -27,7 +27,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/scan-db.sh"
 # shellcheck source=scripts/lib/scan-grype.sh
 source "${SCRIPT_DIR}/lib/scan-grype.sh"
-
+# shellcheck source=scripts/lib/scan-dockle.sh
+source "${SCRIPT_DIR}/lib/scan-dockle.sh"
 
 # Exit codes. THREE outcomes, not two (issue #681).
 #
@@ -214,17 +215,6 @@ install_hadolint() {
     print_success "Hadolint installed successfully"
 }
 
-# Function to check and install Dockle
-check_dockle() {
-    if ! command_exists docker; then
-        print_warning "Docker not found. Dockle requires Docker to run."
-        return 1
-    fi
-
-    print_info "Dockle will run via Docker image (no installation needed)"
-    return 0
-}
-
 # Function to lint Dockerfile with Hadolint
 lint_dockerfile() {
     local dockerfile=$1
@@ -239,44 +229,6 @@ lint_dockerfile() {
         return 0
     else
         print_warning "Dockerfile has linting issues (see ${output_file})"
-        return 1
-    fi
-}
-
-# Function to run Dockle on image with all CIS Docker Benchmark checks (optimized - single run)
-run_dockle() {
-    local image=$1
-    local component=$2
-
-    print_header "Running Dockle (CIS Docker Benchmark) on ${image}"
-
-    local output_file="${OUTPUT_DIR}/${component}-dockle.json"
-    local abs_output_dir
-    abs_output_dir=$(cd "${OUTPUT_DIR}" && pwd)
-
-    # Run Dockle ONCE with JSON output only (faster)
-    local dockle_args=(
-        --timeout 300s
-        --exit-code 1
-        --exit-level WARN
-        --accept-file settings.py
-        --accept-key KEY_SHA512
-        --ignore CIS-DI-0005
-        --ignore DKL-DI-0006
-        --format json
-        --output "/output/${component}-dockle.json"
-    )
-
-    if docker run --rm \
-        -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "${abs_output_dir}:/output" \
-        goodwithtech/dockle:latest \
-        "${dockle_args[@]}" \
-        "${image}"; then
-        print_success "Dockle scan completed (see ${output_file})"
-        return 0
-    else
-        print_warning "Dockle found issues (see ${output_file})"
         return 1
     fi
 }
@@ -438,7 +390,6 @@ scan_trivy() {
 
     return 0
 }
-
 
 # Obtain the image for ONE platform and prove it is that platform. Echoes a local image ref
 # on success; returns non-zero (caller maps to COULD NOT SCAN) on any failure.

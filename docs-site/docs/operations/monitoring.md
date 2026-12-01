@@ -297,7 +297,7 @@ Every service in OpenTranscribe has a Docker health check. These are defined in 
 | MinIO | `opentranscribe-minio` | `curl -f http://localhost:9000/minio/health/live` | 5s | Object storage API is responsive |
 | Redis | `opentranscribe-redis` | `redis-cli ping` (with auth if configured) | 5s | Cache/broker responds to PING |
 | OpenSearch | `opentranscribe-opensearch` | `curl -sS http://localhost:9200` | 5s | Search cluster is reachable |
-| Backend | `opentranscribe-backend` | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` | 10s | The API is serving, PostgreSQL and Redis answer, and the database schema is at head |
+| Backend | `opentranscribe-backend` | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (`curl -sf` on an image without the probe) | 10s | The API is serving, PostgreSQL and Redis answer, and the database schema is at head |
 | GPU Worker | `opentranscribe-celery-worker` | `python3 scripts/celery_pool_healthcheck.py gpu-transcription@$HOSTNAME` | 30s | Worker answers `inspect stats` **and** its child pool is alive (not a dead pool or respawn storm, issue #631) |
 | Download Worker | `opentranscribe-celery-download-worker` | `python3 scripts/celery_pool_healthcheck.py media-downloader@$HOSTNAME` | 30s | Worker is connected and processing downloads |
 | CPU Worker | `opentranscribe-celery-cpu-worker` | `python3 scripts/celery_pool_healthcheck.py cpu-processor@$HOSTNAME` | 30s | Worker handles CPU-bound tasks |

@@ -32,8 +32,8 @@ See [Backup & Restore](./backup-restore.md).
 without `--version`) keeps your 0.6.x compose files, and that breaks this upgrade.
 
 The 0.7.0 backend images ship no `curl`. The healthchecks of `backend`, `flower` and the
-diar-native sidecar run a Python probe (`/app/scripts/http_probe.py`) instead, and that change
-is in the 0.7.0 compose files. The 0.6.x compose files still call `curl`, so with the 0.7.0
+diar-native sidecar run a Python probe (`/app/scripts/http_probe.py`) instead, falling back to
+`curl` only on an image without it, and that change is in the 0.7.0 compose files. The 0.6.x compose files still call `curl`, so with the 0.7.0
 images those containers never become healthy, and the services that wait for them never start.
 `update-full` downloads the compose files of the release your install points at, then pulls the
 images and restarts.
@@ -46,13 +46,24 @@ images and restarts.
   then run `./opentranscribe.sh update-full`. Do not run `update --version v0.7.0` first: it pulls
   the 0.7.0 images and restarts them under the 0.6.x compose files.
 
-**Rolling back to 0.6.x** needs the 0.6.x compose files as well as the 0.6.x images, for the
-same reason the other way round: a 0.6.x image has no `/app/scripts/http_probe.py`, so the 0.7.0
-healthchecks fail against it. `update --rollback` and `update --version v0.6.1` change only the
-images. Set `OT_IMAGE_TAG=v0.6.1` in `.env` and run
-`./opentranscribe.sh update-full --allow-unsigned` (0.6.x releases publish no signed file list;
-see [Updates are signed and verified](#updates-are-signed-and-verified)), and restore the backup
-you took before upgrading: the database and OpenSearch do not downgrade.
+**Rolling back to 0.6.x images** uses the images-only `update`, which keeps the 0.7.0 compose
+files. That matters: OpenSearch stays at 3.10.1, which cannot be downgraded (see
+[below](#opensearch-moves-from-340-to-3101)), and the 0.7.0 healthchecks run the probe when the
+image has it and fall back to `curl` on an image that predates it.
+
+- `./opentranscribe.sh update --rollback` returns to the tag a previous `update --version`
+  recorded (a `# OT_PREVIOUS_IMAGE_TAG=` line in `.env`). An upgrade made with `update-full`
+  records none, so `--rollback` stops with "No previous version recorded".
+- Otherwise run `./opentranscribe.sh update --version v0.6.1 --force-downgrade`. On an install
+  that tracks `latest` there is no version order to check and `--force-downgrade` is not needed.
+
+`--rollback` checks the database first. It reads the live schema revision from Postgres and asks
+the target image whether its migrations contain that revision. If they do not, it refuses
+(exit 1) and tells you to restore the backup you took before upgrading
+(`./opentranscribe.sh restore <backup>` leaves the services stopped so you can choose the image)
+and run it again. It skips the check, with a warning, when Postgres is not running, and
+`--force-downgrade` skips it too. A 0.7.0 upgrade always moves the schema past what 0.6.x knows,
+so in practice rolling back means restoring that backup.
 
 ### Hardened startup checks
 

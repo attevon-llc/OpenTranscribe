@@ -29,6 +29,16 @@ _spec.loader.exec_module(image_parity)
 BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell"]
 # Third-party images that ship their own curl and are probed with it.
 CURL_IMAGES = {"minio", "opensearch"}
+# The one shape a backend-image COMPOSE healthcheck may take: the probe when the image has it,
+# curl only when it does not (an images-only rollback to an image that predates the probe). An
+# if/else, so a probe that fails is the answer and never falls through to curl; same URL and
+# the same timeouts on both branches.
+_PROBE_OR_CURL = re.compile(
+    r"if \[ -f /app/scripts/http_probe\.py \]; "
+    r"then exec python3 -I /app/scripts/http_probe\.py --connect-timeout 2 --max-time 4 (?P<url>\S+); "
+    r"else exec curl -sf --connect-timeout 2 --max-time 4 (?P=url); fi"
+)
+BACKEND_IMAGE_SERVICES = ["backend", "flower", "diar-native"]
 _EXEC_CURL = re.compile(
     r"\bexec\b[^|\n]*?(backend|celery[\w-]*|flower|diar-native|sidecar)\b[^|\n]*\bcurl\b",
     re.IGNORECASE,
@@ -37,12 +47,15 @@ _EXEC_CURL = re.compile(
 
 @cache
 def _compose_healthchecks() -> list[tuple[str, str, str]]:
+    """(file, service, command): a CMD-SHELL test yields its shell string, CMD its joined argv."""
     found = []
     for path in sorted(REPO.glob("docker-compose*.yml")):
         services = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("services") or {}
         for name, service in services.items():
             test = ((service or {}).get("healthcheck") or {}).get("test")
-            if test:
+            if isinstance(test, list) and test[:1] == ["CMD-SHELL"] and len(test) == 2:
+                found.append((path.name, name, test[1]))
+            elif test:
                 found.append((path.name, name, " ".join(test) if isinstance(test, list) else test))
     return found
 
@@ -53,18 +66,45 @@ def test_compose_healthchecks_are_found_at_all() -> None:
 
 
 def test_only_images_that_ship_curl_are_probed_with_it() -> None:
+    """curl appears only in minio/opensearch checks or as the probe-or-curl fallback branch."""
     offenders = [
         f"{file}:{name}: {test}"
         for file, name, test in _compose_healthchecks()
-        if re.search(r"\bcurl\b", test) and name not in CURL_IMAGES
+        if re.search(r"\bcurl\b", test)
+        and name not in CURL_IMAGES
+        and not _PROBE_OR_CURL.fullmatch(test)
     ]
     assert not offenders, "\n".join(offenders)
 
 
-@pytest.mark.parametrize("service", ["backend", "flower", "diar-native"])
-def test_backend_image_services_use_the_stdlib_probe(service: str) -> None:
+@pytest.mark.parametrize("service", BACKEND_IMAGE_SERVICES)
+def test_backend_image_compose_healthchecks_are_probe_or_curl(service: str) -> None:
     tests = [test for _, name, test in _compose_healthchecks() if name == service]
-    assert tests and all("/app/scripts/http_probe.py" in test for test in tests), tests
+    assert tests, f"no compose healthcheck for {service}"
+    assert all(_PROBE_OR_CURL.fullmatch(test) for test in tests), tests
+
+
+def test_the_shape_check_rejects_a_fall_through() -> None:
+    """Controls: `&&`/`||` would run curl after a FAILED probe, and a branch may not drift."""
+    url = "http://localhost:8080/health/ready"
+    good = (
+        f"if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py "
+        f"--connect-timeout 2 --max-time 4 {url}; else exec curl -sf --connect-timeout 2 "
+        f"--max-time 4 {url}; fi"
+    )
+    assert _PROBE_OR_CURL.fullmatch(good)
+    fall_through = (
+        f"[ -f /app/scripts/http_probe.py ] && python3 -I /app/scripts/http_probe.py {url} "
+        f"|| curl -sf {url}"
+    )
+    assert not _PROBE_OR_CURL.fullmatch(fall_through)
+    assert not _PROBE_OR_CURL.fullmatch(good.replace("curl -sf", "curl -s"))
+    assert not _PROBE_OR_CURL.fullmatch(
+        good.replace(
+            f"curl -sf --connect-timeout 2 --max-time 4 {url}",
+            "curl -sf --connect-timeout 2 --max-time 4 http://localhost:8080/health",
+        )
+    )
 
 
 def test_the_probe_is_not_dockerignored() -> None:

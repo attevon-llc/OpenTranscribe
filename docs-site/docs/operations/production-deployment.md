@@ -911,7 +911,7 @@ Every service in the stack has a Docker health check. These are used for startup
 | MinIO | `curl -f http://localhost:9000/minio/health/live` | 5s | Verifies S3 API is responsive |
 | Redis | `redis-cli ping` (with auth if configured) | 5s | Verifies Redis responds to PING |
 | OpenSearch | `curl -sS http://localhost:9200` | 5s | Verifies cluster status endpoint |
-| Backend | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (stdlib probe; the backend images ship no curl) | 10s | Verifies the API is serving and the database schema is at head |
+| Backend | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (stdlib probe; `curl -sf` only on an image without it) | 10s | Verifies the API is serving and the database schema is at head |
 | Frontend (prod) | `wget --spider -q http://127.0.0.1:8080` | 10s | Verifies static assets are served |
 | Celery Workers | `python3 scripts/celery_pool_healthcheck.py <hostname>` | 30s | Verifies the worker answers control commands and its child pool is alive |
 | Celery Beat | Newest `/app/celerybeat-schedule*` file modified < 300s ago | 30s | Verifies scheduler is writing heartbeats |

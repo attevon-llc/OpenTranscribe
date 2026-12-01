@@ -60,7 +60,7 @@ mutation_check_tooling() {
 # --parallel: several modules on ONE --fresh stack. Sourced; uses the caller's MODULE_PATH,
 # MODULE_TESTS, OUT_DIR, REPO_ROOT, VENV_BIN, DRY_RUN, PAR_MODULES, PAR_JOBS and check_preconditions.
 # The logic (plan, provision, probe, budget, judge) lives in mutation_isolation.py; this is only
-# worktrees and job slots. Design: ~/ot-cleanup-work/speed/EFF_PLAN.md section 2a.
+# worktrees and job slots.
 # ---------------------------------------------------------------------------------------------
 _MUT_ISO_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mutation_isolation.py"
 MUT_DEFAULT_MODULES="spans password_policy security dependencies lifecycle_gates external_token lockout lockout_store lockout_admin session"

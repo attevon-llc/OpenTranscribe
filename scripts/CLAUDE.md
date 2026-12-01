@@ -194,8 +194,8 @@ the dev stack: the seed tool and the driver refuse its ports. Method and traps:
 ./opentr.sh start dev --fresh perf1337 --port-offset 300            # isolated stack (backend :5474, Postgres :5476)
 ./scripts/seed-query-review.sh --fresh perf1337                      # default shape: 100k files, 1M speakers, 10M segments (~30 min)
 ./scripts/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10   # quick run
-docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > ~/ot-cleanup-work/1337/perf/seed-perf1337.dump   # snapshot
-docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < ~/ot-cleanup-work/1337/perf/seed-perf1337.dump   # restore, then ANALYZE
+docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # snapshot
+docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # restore, then ANALYZE
 scripts/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
 scripts/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
 scripts/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --access-log <run dir>/access.log > <run dir>/driver.csv

@@ -225,7 +225,7 @@ selector on its own):
                           measures NO verdict (that is scripts/run-summary-eval.sh) and is
                           NOT MEASURED until the new-rules arm file exists at
                           $SUMMARY_EVAL_WORK_DIR/arms/new.json (default work dir
-                          ~/ot-cleanup-work/summary-eval).
+                          ~/.cache/opentranscribe/summary-eval).
 
 Report and per-phase logs are written to a fresh temp dir, printed at the end.
 Requires the live dev stack up (./opentr.sh start dev) for any phase but
@@ -911,7 +911,7 @@ fi
 if $WITH_SUMMARY_EVAL; then
     # No test-data sweep arming above for this phase on purpose: it writes only under
     # $SUMMARY_EVAL_WORK_DIR (outside the repo), never to the stack's database or storage.
-    SUMMARY_EVAL_WORK="${SUMMARY_EVAL_WORK_DIR:-$HOME/ot-cleanup-work/summary-eval}"
+    SUMMARY_EVAL_WORK="${SUMMARY_EVAL_WORK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/summary-eval}"
     if [[ -f "$SUMMARY_EVAL_WORK/arms/new.json" ]]; then
         run_phase "summary eval wiring (run-summary-eval.sh --inputs smoke; no verdict)" \
             "$REPO_ROOT/scripts/run-summary-eval.sh" --inputs smoke --runs 1 --judge none \

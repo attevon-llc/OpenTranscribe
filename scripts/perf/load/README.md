@@ -32,9 +32,9 @@ Locust patches the standard library with gevent when it is imported, so it lives
 venv, never in `backend/venv`:
 
 ```bash
-python3 -m venv ~/ot-cleanup-work/concurrency/locust-venv
-~/ot-cleanup-work/concurrency/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
-export LOCUST=~/ot-cleanup-work/concurrency/locust-venv/bin/locust
+python3 -m venv ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/locust-venv
+${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
+export LOCUST=${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/locust-venv/bin/locust
 $LOCUST -f scripts/perf/load/locustfile.py --list      # import check: lists the personas
 ```
 

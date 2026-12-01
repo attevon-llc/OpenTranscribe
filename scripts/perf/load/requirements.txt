@@ -1,8 +1,8 @@
 # Concurrent-user load test (scripts/perf/load/). Its OWN venv, never backend/venv:
 # Locust patches the standard library with gevent when it is imported.
 #
-#   python3 -m venv ~/ot-cleanup-work/concurrency/locust-venv
-#   ~/ot-cleanup-work/concurrency/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
+#   python3 -m venv ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/locust-venv
+#   ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
 #
 # Every package is pinned exactly, transitive ones included (backend/CLAUDE.md, "Every spec is
 # PINNED"), resolved with pip on Python 3.12 on 2026-11-07. To move a version, change it here

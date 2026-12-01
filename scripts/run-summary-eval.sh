@@ -4,7 +4,7 @@
 # Design and the reasons for every step: the "Summary-merge quality gate" section of backend/tests/eval/CLAUDE.md.
 #
 #   scripts/run-summary-eval.sh --fresh sumeval \
-#     --arm old=@module --arm new=~/ot-cleanup-work/summary-eval/arms/new.json \
+#     --arm old=@module --arm new=~/.cache/opentranscribe/summary-eval/arms/new.json \
 #     [--inputs gate|dev|smoke] [--runs 5] [--judge haiku|none] [--keep-stack] \
 #     [--llm-base-url URL]      # a vLLM is already up: skip stack and GPU management
 #     [--port-offset N] [--concurrency N] [--budget-hours 4] [--resume-dir DIR] [--remote-leg] [--dry-run]
@@ -30,7 +30,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${SUMMARY_EVAL_PY:-$REPO_ROOT/backend/venv/bin/python}"
 BENCH="$REPO_ROOT/scripts/benchmark_summary.py"
-WORK_DIR="${SUMMARY_EVAL_WORK_DIR:-$HOME/ot-cleanup-work/summary-eval}"
+WORK_DIR="${SUMMARY_EVAL_WORK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/summary-eval}"
 
 # shellcheck source=scripts/lib/stack-target.sh
 source "$REPO_ROOT/scripts/lib/stack-target.sh"

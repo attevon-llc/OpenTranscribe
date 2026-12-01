@@ -15,10 +15,13 @@ tests that really execute DDL (issue #431).
 from __future__ import annotations
 
 import re
+import threading
+import weakref
 from typing import TYPE_CHECKING
 
 from sqlalchemy import event
 from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -28,8 +31,8 @@ if TYPE_CHECKING:
 #: ``pg_advisory_lock(N)`` calls — ``app/db/migrations.py``'s startup guard uses ``42``.
 DDL_ISOLATION_LOCK_KEY = (990389, 1)
 
-#: How long to wait for the lock before failing. The lock only covers connections that opt in,
-#: and ~20 app paths open their own ``SessionLocal()`` during a request, so a genuine
+#: How long to wait for the lock before failing. Raw DBAPI connections (and a transaction that
+#: began while this process held the lock and outlives that hold) still bypass it, so a genuine
 #: cross-connection cycle remains possible. Without a timeout it presents as a suite that
 #: never finishes.
 #:
@@ -50,6 +53,7 @@ def acquire_ddl_lock_exclusive(connection: Connection) -> None:
     until this transaction ends. ``pg_advisory_xact_lock`` releases on commit *or* rollback,
     so a failing test cannot wedge the suite.
     """
+    _begin_and_hold(connection, _EXCLUSIVE)
     connection.execute(text(f"SET LOCAL lock_timeout = '{DDL_LOCK_TIMEOUT}'"))
     connection.execute(
         text("SELECT pg_advisory_xact_lock(:k1, :k2)"),
@@ -64,6 +68,7 @@ def acquire_ddl_lock_shared(connection: Connection) -> None:
     Also arms ``serialize_auth_config_writes``: this is the one call every DB-backed test
     makes on its connection before anything else, so it is the place that covers them all.
     """
+    _begin_and_hold(connection, _SHARED)
     serialize_auth_config_writes(connection)
     connection.execute(
         text("SELECT pg_advisory_xact_lock_shared(:k1, :k2)"),
@@ -118,3 +123,113 @@ def serialize_auth_config_writes(connection: Connection) -> None:
             return
         held = True
         conn.exec_driver_sql("SELECT pg_advisory_xact_lock(%s, %s)", AUTH_CONFIG_WRITE_LOCK_KEY)
+
+
+# --- every other connection the test process opens --------------------------------------------
+#
+# ``db_session`` and the helpers above lock only the connection they are handed. App code opens
+# its own: ``SessionLocal()`` (``app/db/session_utils.py``, ``app/utils/prompt_manager.py``, ...),
+# Core connections (``app/auth/direct_auth.py``), the audit spool's and the readiness probe's
+# engines, Celery tasks run eagerly. Before this hook those held no lock, so an EXCLUSIVE drain did
+# not wait for them and ``DROP TABLE tag_share`` deadlocked against another worker's app session
+# writing a referenced ``user``/``tag`` row.
+#
+# Class-level ``ConnectionEvents`` on ``Engine`` reach every engine in the process, including ones
+# created later (SQLAlchemy 2.0, "Core Events" > ``ConnectionEvents``: listeners "can be associated
+# with any Connection or Engine class or instance"; ``begin``/``commit``/``rollback`` bracket a
+# transaction, ``before_cursor_execute`` precedes each statement). The lock is taken at the first
+# statement, not at ``begin``, so a connection that is about to call ``acquire_ddl_lock_exclusive``
+# itself is registered first and never takes SHARED ahead of EXCLUSIVE (two such workers would
+# each hold SHARED and wait for the other).
+
+_SHARED = "shared"
+_EXCLUSIVE = "exclusive"
+
+_SHARED_SQL = "SELECT pg_advisory_xact_lock_shared(%s, %s)"
+_TRY_SHARED_SQL = "SELECT pg_try_advisory_xact_lock_shared(%s, %s)"
+
+_guard = threading.Lock()
+#: Connections of this process whose open transaction holds the lock, and in which mode.
+_holders: weakref.WeakKeyDictionary[Connection, str] = weakref.WeakKeyDictionary()
+#: Connections whose current transaction has already been dealt with; reset at ``begin``.
+_decided: weakref.WeakSet[Connection] = weakref.WeakSet()
+_installed = False
+
+
+def _hold(connection: Connection, mode: str) -> None:
+    with _guard:
+        _holders[connection] = mode
+        _decided.add(connection)
+
+
+def _begin_and_hold(connection: Connection, mode: str) -> None:
+    # Begin first: an autobegin triggered by the lock statement itself would fire ``begin``
+    # and forget the registration, and the hook would then take SHARED ahead of this mode.
+    if not connection.in_transaction():
+        connection.begin()
+    _hold(connection, mode)
+
+
+def held_mode() -> str | None:
+    """The strongest mode in which this process currently holds the lock, or ``None``."""
+    with _guard:
+        modes = set(_holders.values())
+    if _EXCLUSIVE in modes:
+        return _EXCLUSIVE
+    return _SHARED if modes else None
+
+
+def _forget(conn: Connection) -> None:
+    with _guard:
+        _holders.pop(conn, None)
+        _decided.discard(conn)
+
+
+def _take_shared_before_first_statement(
+    conn, cursor, statement, parameters, context, executemany
+) -> None:
+    with _guard:
+        if conn in _decided:
+            return
+        _decided.add(conn)
+    if conn.dialect.name != "postgresql":
+        return
+    dbapi_connection = conn.connection.dbapi_connection
+    if dbapi_connection is None or getattr(dbapi_connection, "autocommit", False):
+        return  # no transaction to hold an xact lock for
+    mode = held_mode()
+    if mode == _EXCLUSIVE:
+        # This process is the DDL test: the drain already happened, and a SHARED request from
+        # another backend would wait on our own EXCLUSIVE, a cycle Postgres cannot see.
+        return
+    # A separate cursor: ``cursor`` may be a named (server-side) cursor, which runs one query.
+    with dbapi_connection.cursor() as own:
+        if mode is None:
+            # No timeout of its own: any wait here is behind an EXCLUSIVE holder or waiter, and
+            # that transaction carries DDL_LOCK_TIMEOUT, which bounds every cycle through it.
+            own.execute(_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
+            got = True
+        else:
+            # This process already holds SHARED elsewhere, so the drain cannot complete under
+            # us. Blocking would queue behind a waiting EXCLUSIVE that waits on that holder in
+            # this process (invisible to Postgres); try instead, and hold it if free.
+            own.execute(_TRY_SHARED_SQL, DDL_ISOLATION_LOCK_KEY)
+            row = own.fetchone()
+            got = bool(row and row[0])
+    if got:
+        _hold(conn, _SHARED)
+
+
+def install_connection_lock_hook() -> None:
+    """Make every connection in this process take the lock SHARED for its transaction.
+
+    Idempotent. Inert until a statement reaches Postgres, so a run with no database pays nothing.
+    """
+    global _installed
+    if _installed:
+        return
+    event.listen(Engine, "begin", _forget)
+    event.listen(Engine, "commit", _forget)
+    event.listen(Engine, "rollback", _forget)
+    event.listen(Engine, "before_cursor_execute", _take_shared_before_first_statement)
+    _installed = True

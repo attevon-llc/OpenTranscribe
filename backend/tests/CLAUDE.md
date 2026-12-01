@@ -353,33 +353,8 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   or they interleave across workers and can deadlock on `system_settings_key_key`
   (two workers inserting the same overlapping keys in reversed order). User fixtures
   use UUID-suffixed emails for the same reason.
-- **DDL tests need more than `xdist_group`, and the marker goes on the TEST, never the module.**
-  `DROP TABLE`/`ALTER TABLE ... DROP CONSTRAINT` takes `ACCESS EXCLUSIVE`, and when the dropped
-  object is a foreign key Postgres needs that lock on the *referenced* table too (removing the
-  FK's enforcement trigger, which lives there) — dropping `scim_token` also locks `user`, and
-  `v377`/`v381` `ALTER TABLE "user"` directly. Since nearly every other test touches a `user`
-  row, that can deadlock against any worker (issue #389). `xdist_group` cannot fix it: sharing a
-  worker only stops DDL tests colliding with *each other*. `@pytest.mark.ddl_exclusive` makes
-  `db_session` take a Postgres advisory lock (`tests/db_locks.py`) — SHARED for every ordinary
-  test, EXCLUSIVE for a `ddl_exclusive` test — which is real cross-worker mutual exclusion.
-  **Every EXCLUSIVE acquisition is a stop-the-world barrier**: it drains all other workers and
-  queues every new one behind it. Applying the marker at module scope therefore turns each
-  read-only schema assertion in the module into a full-suite barrier — that is how the
-  `migration_ddl` group came to be 414 s of a 511 s wall clock with 111 tests marked and ~12
-  actually running DDL (issue #431). `unit/test_ddl_marker_discipline.py` enforces both
-  directions by AST: DDL without the marker fails, and the marker without DDL fails. It
-  discriminates *executed* DDL from DDL merely mentioned in a string, because three suites
-  assert on a migration's own source text and one passes `"'; DROP TABLE media_file; --"` as an
-  injection payload. `CREATE TEMP TABLE` is exempt (session-private `pg_temp_*` schema).
-  A test that opens its **own** connection cannot be reached by the marker — it must call
-  `tests/db_locks.py`'s `acquire_ddl_lock_exclusive[_raw]()` itself, as
-  `unit/test_uuid7_migration_guard.py` does for the raw v368 guard block.
-  Measured 2026-09-05, at ~12,900 tests total: the barrier now costs **6-13 s of a ~154 s
-  suite**, across 43 `ddl_exclusive` tests with ~4 s of actual DDL work — the rest is lock
-  queueing, not execution. **A two-pass split (running `ddl_exclusive` tests in a separate
-  pytest process) was measured and rejected**: the second process re-pays interpreter startup,
-  import, and collection, costing +20.3 s to +48.6 s to remove a barrier worth at most 12.9 s —
-  a net loss. Don't re-propose it without new evidence the collection cost can be shared.
+- **DDL tests need `@pytest.mark.ddl_exclusive` on the TEST, never the module** (issue #389,
+  #431); app-opened connections join the same lock. Detail: `notes/ddl-isolation-lock.md`.
 - E2E runs from the repo root against `backend/tests/e2e/`, so `e2e/pytest.ini` becomes the
   rootdir config — pyproject `addopts` (`-n auto`, `-m 'not integration'`) do **not** apply.
 

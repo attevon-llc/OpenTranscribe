@@ -357,6 +357,17 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         marker.release()
 
 
+def _install_connection_lock_hook() -> None:
+    """Every connection this process opens joins the DDL isolation lock (``tests/db_locks.py``).
+
+    A hook rather than import time, like the CUDA guard below: ``tests/e2e/conftest.py``
+    imports this module for its side effects, and e2e must not take test-suite locks.
+    """
+    from tests.db_locks import install_connection_lock_hook
+
+    install_connection_lock_hook()
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Restrict CUDA device visibility unless the selection may run gpu tests.
 
@@ -373,6 +384,7 @@ def pytest_configure(config: pytest.Config) -> None:
     to catch a regression back to it.
     """
     _register_live_test_run(config)
+    _install_connection_lock_hook()
     hatch = os.environ.get(_CUDA_GUARD_HATCH)
     if hatch is not None:
         if hatch != "all":
@@ -829,6 +841,14 @@ def db_session(request):
     rollback — `pg_advisory_xact_lock*` auto-releases either way, so a failed test
     can't leave the suite wedged).
 
+    App code opens its own connections during a test (~20 paths call ``SessionLocal()``:
+    app/db/session_utils.py, app/utils/prompt_manager.py, …; app/auth/direct_auth.py uses a
+    Core connection). ``tests/db_locks.py``'s ``install_connection_lock_hook`` (installed by
+    ``pytest_configure``) makes each of them take the SHARED form at its first statement, so
+    the drain waits for them too. While this process already holds the lock it does not block:
+    under EXCLUSIVE it skips (the drain is done, and waiting on our own lock is a cycle Postgres
+    cannot detect), under SHARED it only tries. Raw DBAPI connections are not covered.
+
     Apply ``ddl_exclusive`` to the **individual tests that execute DDL, never to a
     module**. Every EXCLUSIVE acquisition is a stop-the-world barrier: it drains all
     other workers and queues every new one behind it, so a read-only schema assertion
@@ -844,9 +864,7 @@ def db_session(request):
 
     if request.node.get_closest_marker("ddl_exclusive") is not None:
         # Also sets lock_timeout, so a genuine cross-connection cycle fails loudly instead
-        # of hanging. This lock only covers connections that opt in; ~20 app paths open
-        # their own `SessionLocal()` during a TestClient request
-        # (app/db/session_utils.py, app/utils/prompt_manager.py, …) and are invisible to it.
+        # of hanging. App code's own sessions are drained too: see the hook paragraph above.
         acquire_ddl_lock_exclusive(connection)
     else:
         acquire_ddl_lock_shared(connection)

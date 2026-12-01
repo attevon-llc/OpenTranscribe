@@ -180,3 +180,9 @@ backend startup via `app/db/migrations.py`.
   deliberately have **no** required `.env` entries.
 - The GPU worker, CPU worker, and `celery-redaction` worker load different models. Don't import
   a model-loading module into a task that runs on the wrong queue.
+- **FFmpeg is not a Debian package in these images.** `docker/ffmpeg.sh` builds the signed
+  upstream release into `/opt/ffmpeg` for all three Dockerfiles and holds the version, sha256,
+  configure flags and runtime package list; PyAV is compiled against it. To bump: change
+  `FFMPEG_VERSION`, run `backend/docker/ffmpeg.sh check-signature` (needs gpg), pin the sha256
+  it prints. A new external library goes in `CONFIGURE_FLAGS` and its runtime package in
+  `RUNTIME_PACKAGES`; `ffmpeg.sh verify` fails the build if a library does not resolve.

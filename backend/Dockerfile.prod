@@ -130,7 +130,8 @@ RUN set -eux; \
 # Debian's ffmpeg is not used: its CVEs have no Debian fix and its dependency chain pulls in
 # libxml2, libtiff and more. docker/ffmpeg.sh is the one home for the version, the sha256 it
 # checks, the configure flags and the runtime package list; all three backend Dockerfiles
-# call it. The result lands in /opt/ffmpeg and is copied into the runtime stage.
+# call it. The result lands in /opt/ffmpeg and is copied into the builder (PyAV links it)
+# and into the runtime stage.
 FROM python:3.13-slim-trixie AS ffmpeg-build
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
@@ -149,13 +150,19 @@ WORKDIR /build
 # libpq-dev: requirements.txt pins psycopg2 (source build), not psycopg2-binary
 # (issue #951) -- compiles against this, links the runtime image's libpq5
 # (pulled in transitively by postgresql-client below).
+# pkg-config + the FFmpeg runtime libraries: PyAV is compiled against /opt/ffmpeg below.
+COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
     g++ \
     git \
     libpq-dev \
+    pkg-config \
+    && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=ffmpeg-build /opt/ffmpeg /opt/ffmpeg
+RUN ot-ffmpeg register
 
 # Upgrade pip to latest version first (security fix for CVE-2025-8869). ABOVE the requirements
 # COPY so a requirements edit does not re-run it (W14a). The pip cache mount below is never
@@ -166,6 +173,20 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 # Copy only requirements first for better layer caching
 COPY requirements.txt requirements-nodeps.txt ./
+
+# PyAV from source against /opt/ffmpeg, so the image carries one FFmpeg rather than also the
+# copy the binary wheel bundles in av.libs/ ("pip install av --no-binary av", PyAV installation
+# docs; PyAV finds FFmpeg through pkg-config). The version is the requirements.txt pin, so the
+# `-r requirements.txt` step below finds it already satisfied. pip caches the wheel it builds
+# and keys it by the sdist, not by the FFmpeg it linked, so the cache directory is named after
+# the FFmpeg version: a wheel built against an older FFmpeg can never be reused. The import
+# check fails the build if PyAV did not pick up this FFmpeg.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    AV_PIN="$(grep -oE '^av==[^ ;#]+' requirements.txt)" \
+    && PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig \
+       pip install --user --cache-dir "/root/.cache/pip/pyav-ffmpeg-$(ot-ffmpeg version)" \
+       --no-warn-script-location --no-binary av --no-deps "$AV_PIN" \
+    && python -c "import av, sys; print(av.__version__, av.ffmpeg_version_info); sys.exit(av.ffmpeg_version_info != sys.argv[1])" "$(ot-ffmpeg version)"
 
 # Install Python dependencies. `requirements.txt` is fully PINNED (issue #492):
 # every spec is `==` or a direct URL, so this image and a local venv built from the
@@ -363,8 +384,8 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get clean
 
 # FFmpeg from the ffmpeg-build stage (see that stage). `verify` fails the build on a wrong
-# version, an unresolved library or a Debian libav*/ffmpeg package.
-# Licence texts and the source record go with it (share/doc/ffmpeg).
+# version, an unresolved library, a Debian libav*/ffmpeg package, or a PyAV that does not link
+# /opt/ffmpeg. Licence texts and the source record go with it (share/doc/ffmpeg).
 COPY --from=ffmpeg-build /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg-build /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg-build /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg

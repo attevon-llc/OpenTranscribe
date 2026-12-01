@@ -70,7 +70,8 @@ Commands:
   build             download FFmpeg ${FFMPEG_VERSION}, verify its sha256, build, install to ${FFMPEG_PREFIX}
   register          add ${FFMPEG_PREFIX}/lib to the loader cache and put ffmpeg/ffprobe on PATH
   verify            fail unless the installed tree is ${FFMPEG_VERSION}, every NEEDED library
-                    resolves and no distro ffmpeg/libav* package is installed
+                    resolves, no distro ffmpeg/libav* package is installed, and every PyAV in
+                    the image links this tree rather than a bundled copy
   check-signature   (host-side, needs gpg) download the release, verify its detached signature
                     against the pinned signing-key fingerprint, compare the sha256 with the pin
   version           print the pinned version
@@ -125,6 +126,26 @@ unresolved_libs() {
   done
 }
 
+# Every PyAV in the image must link this tree: no wheel-bundled av.libs/ copy, and every
+# extension module that links libavcodec resolves it under FFMPEG_PREFIX.
+verify_pyav() {
+  local avlibs av_ext linked exts=0 ours=0
+  avlibs="$(find / -xdev -type d -name av.libs -path '*-packages/*' 2>/dev/null || true)"
+  [[ -z "$avlibs" ]] || die "PyAV ships its own FFmpeg in:"$'\n'"${avlibs}"
+  while IFS= read -r av_ext; do
+    [[ -n "$av_ext" ]] || continue
+    exts=$((exts + 1))
+    linked="$(ldd "$av_ext" | awk '/libavcodec/ {print $3}')"
+    [[ -n "$linked" ]] || continue
+    [[ "$linked" == "${FFMPEG_PREFIX}/lib/"* ]] || die "${av_ext} links ${linked}, not ${FFMPEG_PREFIX}"
+    ours=$((ours + 1))
+  done < <(find / -xdev -path '*-packages/av/*.so' -type f 2>/dev/null || true)
+  if ((exts > 0 && ours == 0)); then
+    die "found ${exts} PyAV extension modules and none links libavcodec"
+  fi
+  echo "ffmpeg.sh: ${ours} of ${exts} PyAV extension modules link ${FFMPEG_PREFIX}"
+}
+
 cmd_verify() {
   local first missing distro
   # Captured whole and cut in the shell: `| head -n 1` under pipefail can SIGPIPE ffmpeg.
@@ -138,6 +159,7 @@ cmd_verify() {
   distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"
   [[ -z "$distro" ]] || die "distro FFmpeg packages are installed:"$'\n'"${distro}"
 
+  verify_pyav
   echo "ffmpeg.sh: verified FFmpeg ${FFMPEG_VERSION} at ${FFMPEG_PREFIX}"
 }
 

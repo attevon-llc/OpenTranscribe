@@ -102,6 +102,8 @@ ENV CUDA_FORCE_PTX_JIT=1 \
 # libpq-dev: requirements.txt pins psycopg2 (source build), not psycopg2-binary
 # (issue #951) -- this single-stage image needs both the build-time headers and
 # the runtime libpq5 .so, both of which libpq-dev provides.
+#
+# pkg-config: PyAV is compiled against /opt/ffmpeg below.
 ARG APT_SECURITY_REFRESH=unset
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
@@ -111,6 +113,7 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     libimage-exiftool-perl \
     libgomp1 \
     libpq-dev \
+    pkg-config \
     && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
@@ -152,6 +155,11 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 # Install application dependencies
 # ---------------------------------------------------------------------------
 COPY requirements.txt requirements-nodeps.txt ./
+# PyAV from source against /opt/ffmpeg — same step and reasons as Dockerfile.prod's builder.
+RUN AV_PIN="$(grep -oE '^av==[^ ;#]+' requirements.txt)" \
+    && PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig \
+       pip install --no-cache-dir --no-warn-script-location --no-binary av --no-deps "$AV_PIN" \
+    && python -c "import av, sys; print(av.__version__, av.ffmpeg_version_info); sys.exit(av.ffmpeg_version_info != sys.argv[1])" "$(ot-ffmpeg version)"
 RUN pip install --no-cache-dir --no-warn-script-location -r requirements.txt
 
 # ---------------------------------------------------------------------------
@@ -254,7 +262,8 @@ ENV BUILD_TIME=${BUILD_TIME}
 # Must stay after the last `pip install` above.
 RUN python -m pip uninstall -y pip
 
-# Last of all, so the check sees the finished image.
+# Last of all, so the check sees the finished image: a PyAV wheel any pip step above pulled back
+# in (it bundles its own FFmpeg) fails the build here.
 RUN ot-ffmpeg verify
 
 EXPOSE 8080

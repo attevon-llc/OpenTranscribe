@@ -29,7 +29,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/styling-ab-deps.sh"
 MAIN_ROOT="$(cd "$REPO_ROOT" && dirname "$(readlink -f "$(git rev-parse --git-common-dir)")")"
 NODE_BIN="${STYLING_AB_NODE_BIN:-$HOME/.nvm/versions/node/v26.8.2/bin}"
-WORK_ROOT="${STYLING_AB_WORK_ROOT:-$HOME/ot-cleanup-work/styling/ab}"
+WORK_ROOT="${STYLING_AB_WORK_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/styling/ab}"
 
 LANE="" BASE="" AFTER="WORKTREE" MODE="zero" STACK="" SCREENS="all" VARIANTS=""
 CONTROL="" SELFCHECK=0 NEGCTL=0

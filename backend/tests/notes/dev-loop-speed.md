@@ -18,4 +18,4 @@
   `--lf`, `--ff`, `--sw`, `--picked` in their args or `PYTEST_ADDOPTS` (exit 2), and every gate
   pytest call carries `-p no:testmon -p no:stepwise` (`scripts/lib/no-selection.sh`);
   `unit/test_release_path_never_selects.py` polices the release scripts.
-  `~/ot-cleanup-work/gate-wave.sh` needs the same refusal by hand (coordinator's file).
+  A wave script outside the repo needs the same refusal by hand.

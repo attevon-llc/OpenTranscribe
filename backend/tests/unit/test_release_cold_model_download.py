@@ -60,7 +60,7 @@ COLD_CRITERIA = (
 )
 
 #: The groups.tsv the v0.6.0 image + v0.6.0 downloader wrote from an empty cache on CPU
-#: (2026-11-01, ~/ot-cleanup-work/coldcache). Only the rc column matters to the oracle.
+#: (2026-11-01). Only the rc column matters to the oracle.
 V060_GROUPS_TSV = (
     "whisperx\t0\t53\npyannote\t1\t47\nnltk\t0\t36\nsentence-transformers\t0\t49\n"
     "reranker\t0\t40\nspeaker-attributes\t0\t45\nopensearch\t0\t41\nredaction\t0\t70\n"

@@ -2,7 +2,7 @@
 
 Written from the mutants of ``auth/session_ceiling.py`` that survived the whole token test
 set at HEAD (before the split moved the code here); each test below was watched failing
-against its mutant. The evidence lives outside the repo (``~/ot-cleanup-work/b9/token``).
+against its mutant. The evidence is kept outside the repository.
 
 * ``"limit": max(limit, 0)`` -> ``limit``: a negative limit reached ``OFFSET`` and Postgres
   raised, so a caller computing ``max_concurrent_sessions - 1`` from a cap of 0 would take

@@ -141,7 +141,7 @@ scripts/e2e/styling-ab.sh --lane p0 --base master --after WORKTREE --mode zero -
 #    --mode intended reports changes (changes.txt) instead of failing; --control a,b must still be zero
 ```
 
-Output goes to `~/ot-cleanup-work/styling/ab/<lane>/` (not `/tmp`, which is cleaned mid-session):
+Output goes to `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/styling/ab/<lane>/` (override with `STYLING_AB_WORK_ROOT`) (not `/tmp`, which is cleaned mid-session):
 `before/ after/ diff/` PNGs named `<screen>__<variant>.png` (the diff is the AFTER image in grey with
 differing pixels in magenta), `summary.json`, `changes.txt` (`property: before -> after (N elements;
 screens ...)`, the list a lane's commit body quotes) and a console table. Exit 0 pass, 1 differences or

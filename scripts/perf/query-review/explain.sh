@@ -9,7 +9,7 @@
 # followed by ANALYZE of the table it names in its first UPDATE (A2 and V13 need a realistic
 # completed_at, which the seed leaves NULL). The stats are re-gathered after the rollback.
 #
-# Output: ~/ot-cleanup-work/1337/perf/<run-id>/explain/<id>.json (the last measured plan) and
+# Output: ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/<run-id>/explain/<id>.json (the last measured plan) and
 # explain/results.tsv: id, median Execution Time ms, shared hit, shared read, top plan node types.
 # Plan: docs/design/1337_query_review_plan.md section 4.3 step 5.
 set -euo pipefail
@@ -20,7 +20,7 @@ shift || true
 PG="${PG:?set PG to the fresh postgres container name}"
 PG_USER="${PG_USER:-postgres}"
 PG_DB="${PG_DB:-opentranscribe}"
-OUT="${HOME}/ot-cleanup-work/1337/perf/${RUN_ID}/explain"
+OUT="${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/${RUN_ID}/explain"
 
 # Only ever an isolated deployment: a bare name grep once destroyed an unrelated container.
 PROJECT="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$PG" 2>/dev/null || true)"

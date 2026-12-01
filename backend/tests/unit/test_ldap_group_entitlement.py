@@ -6,7 +6,7 @@ the recursive branch asks the directory with ``LDAP_MATCHING_RULE_IN_CHAIN``
 the recursive lookup only runs when ``ldap_recursive_groups`` is on, a directory error on one
 group never counts as membership, the chain filter is escaped and BASE-scoped, and the search
 retry for servers without ``memberOf`` only fires for that error. Each test was watched
-failing against a deliberate break of the line it pins (``~/ot-cleanup-work/b11/ldap``).
+failing against a deliberate break of the line it pins (the evidence is kept outside the repository).
 """
 
 from __future__ import annotations

@@ -18,7 +18,7 @@ list, sizes and exact UI states are in `docs/design/v070_docs_site_audit_plan.md
 - `ffmpeg` for GIFs; `gifsicle` is used when installed (optional).
 - Credentials come from env, never the command line: `APP_URL`, `E2E_ADMIN_EMAIL`,
   `E2E_ADMIN_PASSWORD` (defaults `admin@example.com` / `password`, dev stacks only).
-- Headless by default; `--headed` needs `DISPLAY=:11` (XRDP).
+- Headless by default; `--headed` needs a desktop `DISPLAY`.
 
 ## Seeding a fresh stack (plan section 8)
 
@@ -26,7 +26,7 @@ list, sizes and exact UI states are in `docs/design/v070_docs_site_audit_plan.md
 ./opentr.sh start dev --fresh docs070 --port-offset 400
 CTR=$(docker ps -q --filter label=com.docker.compose.project=otfresh-docs070 \
       --filter label=com.docker.compose.service=backend)
-B=.claude/work/v070-cleanup/demo-bundle.labels-fixed
+B=<path to the demo bundle>   # built per docs-site/docs/operations/public-demo.md, "Building the seed bundle"
 docker cp "$B" "$CTR:/tmp/ot-demo-bundle"
 docker exec "$CTR" python -m app.scripts.demo_seed validate --bundle /tmp/ot-demo-bundle
 docker exec -e DEMO_MODE=false -e DEMO_USER_EMAIL=admin@example.com \

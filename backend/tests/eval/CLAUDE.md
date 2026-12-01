@@ -89,7 +89,7 @@ needs that this repo does not hold.
 The real-corpus gold counts `test_summary_gold.py` reproduces (decisions, with linked in parentheses): ES2008 33 decisions (32) and 17 actions (16); Bed003 8 (7); Bmr023 7 (7).
 
 - **Arms are runtime inputs, never repo content.** Rule text lives in JSON files outside the repo
-  (`~/ot-cleanup-work/summary-eval/arms/`); a results file holds a SHA-256 and a length.
+  (`${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/summary-eval/arms/`); a results file holds a SHA-256 and a length.
   `test_summary_artifacts.py` runs a sentinel arm end to end and searches every file written.
 - **VOID is not a failure to read around.** A missing cell, an arm that never reached a system
   message, a negative control (`sabotage`) that was not caught, or an A/A control that tripped a

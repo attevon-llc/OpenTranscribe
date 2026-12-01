@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -18,7 +19,11 @@ logger = logging.getLogger('benchmark_summary')
 HARNESS_VERSION = '1'
 DEFAULT_DATA_DIR = Path('/mnt/nas/opentranscribe-benchmarks')
 #: Run artifacts hold corpus text, so they live outside the repo and not under /tmp (not durable).
-DEFAULT_WORK_DIR = Path.home() / 'ot-cleanup-work' / 'summary-eval'
+DEFAULT_WORK_DIR = (
+    Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+    / 'opentranscribe'
+    / 'summary-eval'
+)
 DEFAULT_BASELINE_ROOT = BACKEND / 'tests' / 'eval' / 'baselines' / 'summary-quality'
 SABOTAGE_ARM_FIXTURE = BACKEND / 'tests' / 'eval' / 'fixtures' / 'summary_sabotage_arm.json'
 #: Run ``k`` uses ``SEED_BASE + k`` for every arm, so run k of two arms forms a pair. The seed

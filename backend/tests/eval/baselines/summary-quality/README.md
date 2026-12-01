@@ -11,7 +11,7 @@ the "Summary-merge quality gate" section of `backend/tests/eval/CLAUDE.md`). One
 | `metrics.md` | the same numbers as a table, generated from `metrics.json` |
 
 Never committed here: `records.jsonl`, `scores.jsonl`, `judge.jsonl`, `calibration/`. They hold
-corpus-derived prose and live under `~/ot-cleanup-work/summary-eval/runs/`.
+corpus-derived prose and live under `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/summary-eval/runs/` (`SUMMARY_EVAL_WORK_DIR` overrides).
 
 A run directory is published with `benchmark_summary.py report --publish <dir>`, which copies
 only the three files above.

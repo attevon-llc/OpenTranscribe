@@ -2,7 +2,7 @@
 
 Written from the mutants of ``auth/refresh_tokens.py`` that survived the whole token test set
 at HEAD (before the split moved the code here); each test below was watched failing against
-its mutant. The evidence lives outside the repo (``~/ot-cleanup-work/b9/token``).
+its mutant. The evidence is kept outside the repository.
 
 Every test runs the real ``TokenService`` against the real database session; only the
 clock (``refresh_tokens.datetime``), the session config (``get_auth_settings``) and the

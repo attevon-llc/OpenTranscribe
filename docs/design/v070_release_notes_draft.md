@@ -1,4 +1,4 @@
-# v0.7.0 release notes (draft for owner approval)
+# v0.7.0 release notes (draft)
 
 Internal draft. Source of truth is the Unreleased section of `CHANGELOG.md`; this is a
 condensed, neutral summary. Upgrade steps: `docs-site/docs/operations/upgrading-to-0-7-0.md`.
@@ -81,8 +81,3 @@ settings that moved into the admin UI, paged speaker list API, extension import 
 ## Optional anonymous usage report
 
 Off by default and a double opt-in (`DO_NOT_TRACK=0` plus configuration).
-
-## Open points for the owner
-
-- Confirm the headline order and whether the public demo belongs in the notes.
-- Confirm no further migrations land before tagging (latest: v472).

@@ -7,7 +7,7 @@ the AD ``userAccountControl`` bit is requested and only a positive ACCOUNTDISABL
 the stored email is the fallback lookup, the admin signal and groups travel with ``present``,
 and every failure to ask raises a scrubbed ``LdapDirectoryUnavailableError`` (never a status,
 never the directory's own message). Each test was watched failing against a deliberate break
-of the line it pins (``~/ot-cleanup-work/b11/ldap``).
+of the line it pins (the evidence is kept outside the repository).
 """
 
 from __future__ import annotations

@@ -82,8 +82,8 @@ operator abort.
   Scenario D beside `scan`. For a release candidate the final wave's backend phase IS `release.sh test`
   on the release SHA (one gate, not two), then `run <v> --from build`.
 - **Detach long stages** and wait on the pid; a harness task stop must not kill them:
-  `setsid nohup ./scripts/release.sh <stage> 0.X.Y > ~/ot-cleanup-work/<name>.log 2>&1 &` then
-  `timeout 590 tail --pid=<pid> -f /dev/null`. Logs under `~/ot-cleanup-work`, never `/tmp` (it is cleaned).
+  `setsid nohup ./scripts/release.sh <stage> 0.X.Y > .claude/tmp/<name>.log 2>&1 &` then
+  `timeout 590 tail --pid=<pid> -f /dev/null`. Logs under `.claude/tmp/` in the repo, never `/tmp` (it is cleaned).
   No watcher loops, no signals.
 - **Waivers are recorded as such.** `MUTATION_RATCHET_PARTIAL_OK=1` (modules whose source changed since the
   last mutation run are NOT MEASURED; list that in the release notes) and `SKIP_VISUAL_BASELINE_FRESHNESS=true`
@@ -126,7 +126,7 @@ first and read the list; the steps below remain the reference for what it covers
      or `ot-reltest-*`. Never `docker system prune`, `prune -a` or `--volumes`.
    - Check for leftover networks of those projects; then `./opentr.sh start dev` to restore the dev stack.
 3. **scratch**
-   - `/tmp/ot-redcheck.*`; `~/ot-cleanup-work` logs older than the release (keep what the notes cite);
+   - `/tmp/ot-redcheck.*`; `.claude/tmp/` logs older than the release (keep what the notes cite);
      old roots under `/mnt/nvm/opentranscribe-test-runs` via the cache purge script (see `scripts/CLAUDE.md`).
    - `.fresh/<name>` leftovers (a seeded `diar-native-models` dir is root-owned: owner removes it).
    - `git status` clean; `git checkout -- security-reports` (the scan rewrites tracked reports).

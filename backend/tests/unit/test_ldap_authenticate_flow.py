@@ -6,7 +6,7 @@ bind is an anonymous bind, which many servers accept), that the password is veri
 binding as the DN the search found (not the typed name, not the service account), that a
 required-group refusal happens before the password is ever tried, and that both connections
 are unbound afterwards. Each test below was watched failing against a deliberate break of
-the line it pins (``~/ot-cleanup-work/b11/ldap``).
+the line it pins (the evidence is kept outside the repository).
 """
 
 from __future__ import annotations

@@ -48,8 +48,11 @@ images and restarts.
 
 **Rolling back to 0.6.x images** uses the images-only `update`, which keeps the 0.7.0 compose
 files. That matters: OpenSearch stays at 3.10.1, which cannot be downgraded (see
-[below](#opensearch-moves-from-340-to-3101)), and the 0.7.0 healthchecks run the probe when the
-image has it and fall back to `curl` on an image that predates it.
+[below](#opensearch-moves-from-340-to-3101)). The 0.7.0 compose files work with the older
+images: the healthchecks run the probe when the image has it and fall back to `curl` otherwise,
+and the `migrate` step runs `alembic upgrade head` on an image without the 0.7.0 migrate command
+(0.6.x migrated inside the backend's startup). On a database restored to the 0.6.x schema that
+upgrade has nothing to do.
 
 - `./opentranscribe.sh update --rollback` returns to the tag a previous `update --version`
   recorded (a `# OT_PREVIOUS_IMAGE_TAG=` line in `.env`). An upgrade made with `update-full`

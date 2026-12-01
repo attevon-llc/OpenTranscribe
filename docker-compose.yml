@@ -245,7 +245,9 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
-    command: python -m app.startup.migrate
+    # The else-branch is for an images-only rollback (`update --rollback`) to an image that predates
+    # app/startup/migrate.py (0.6.x and older migrated inside the API's startup); exec on both.
+    command: ["sh", "-c", "if [ -f /app/app/startup/migrate.py ]; then exec python -m app.startup.migrate; else exec alembic upgrade head; fi"]
     environment:
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}

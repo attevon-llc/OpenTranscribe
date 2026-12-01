@@ -121,11 +121,34 @@ def test_every_file_moves_migrate_with_backend(path: Path) -> None:
     )
 
 
+# The migrate step runs whichever image the chain starts, including an older one after an
+# images-only `update --rollback`: an image without app/startup/migrate.py (0.6.x and older, which
+# migrated inside the API's startup) runs plain Alembic instead. if/else with exec on both
+# branches, so a failing migrate.py is the result and never falls through to Alembic.
+MIGRATE_COMMAND = [
+    "sh",
+    "-c",
+    "if [ -f /app/app/startup/migrate.py ]; then exec python -m app.startup.migrate; "
+    "else exec alembic upgrade head; fi",
+]
+
+
+def test_every_migrate_command_falls_back_for_images_without_the_entrypoint() -> None:
+    commands = {}
+    for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+        migrate = (yaml.safe_load(path.read_text()) or {}).get("services", {}).get("migrate") or {}
+        if "command" in migrate:
+            commands[path.name] = migrate["command"]
+    assert BASE in commands, "the base file no longer sets the migrate command"
+    drift = {name: cmd for name, cmd in commands.items() if cmd != MIGRATE_COMMAND}
+    assert not drift, drift
+
+
 def test_the_base_file_defines_a_one_shot_migrate_step() -> None:
     services = yaml.safe_load((REPO_ROOT / BASE).read_text())["services"]
     migrate = services["migrate"]
     assert migrate["restart"] == "no"
-    assert migrate["command"] == "python -m app.startup.migrate"
+    assert migrate["command"] == MIGRATE_COMMAND
     assert migrate["healthcheck"] == {"disable": True}
     assert migrate["depends_on"]["postgres"]["condition"] == "service_healthy"
 

@@ -168,21 +168,19 @@ for k in sorted(interesting):
         ac_warn "  (API did not return the file record)"
     fi
 
-    # 2. Worker logs. The pipeline spans several queues, so tail each worker
-    #    that exists rather than assuming which one owns the failing step.
-    local c
-    for c in opentranscribe-celery-worker opentranscribe-celery-cpu-worker \
-             opentranscribe-celery-nlp-worker opentranscribe-backend; do
-        # `grep -cx ... -gt 0`, never `| grep -qx`. This file runs under `set -euo pipefail`;
-        # `grep -q` exits at its first match, `docker ps` can then take SIGPIPE (141), and
-        # `pipefail` turns that MATCH into a non-match — silently dropping a running worker's
-        # log tail from the ONE dump that exists because diagnostics were previously lost to
-        # teardown (see scripts/CLAUDE.md's ac_dump_failure_diagnostics note).
-        if [ "$(docker ps --format '{{.Names}}' 2>/dev/null | grep -cx "$c")" -gt 0 ]; then
-            ac_warn "  ── last 40 log lines: $c"
-            docker logs --tail 40 "$c" 2>&1 | sed 's/^/    /' || true
-        fi
-    done
+    # 2. Worker logs. The pipeline spans several queues, so tail EVERY running worker, the API
+    #    and the mock providers rather than a fixed list: the lite scenario's cloud ASR step
+    #    failed on 2026-12-02 and its worker was not in the old list, so the one dump that
+    #    exists showed nothing about it. The name list is read whole and filtered after, never
+    #    `| grep -q` (SIGPIPE under `set -euo pipefail`; scripts/CLAUDE.md's
+    #    ac_dump_failure_diagnostics note).
+    local c names
+    names="$(docker ps --format '{{.Names}}' 2>/dev/null || true)"
+    while IFS= read -r c; do
+        [[ -n "$c" ]] || continue
+        ac_warn "  ── last 40 log lines: $c"
+        docker logs --tail 40 "$c" 2>&1 | sed 's/^/    /' || true
+    done < <(grep -E '^opentranscribe-(celery-[a-z0-9-]+|backend|mock-[a-z0-9-]+)$' <<<"$names" | sort || true)
     ac_warn "──────── end diagnostics ────────"
 }
 

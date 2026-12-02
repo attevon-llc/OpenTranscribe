@@ -550,7 +550,10 @@ function needsReconcile(ctx: SyncContext, quiet: number | undefined): boolean {
   if (sinceTxDone >= RUN_RETENTION_MS) return false;
   if (ctx.awaitingPlan && sinceTxDone > RECONCILE_AFTER_MS) return true;
   if (ctx.state === 'ready' && !ctx.planned) return true;
-  return ctx.state === 'finishing' && quiet !== undefined && quiet > STALE_AFTER_MS / 2;
+  if (ctx.state !== 'finishing') return false;
+  // A run only ever read from the server has no frames to wait for: `reconcile.ts` backs off.
+  if (ctx.run?.fromSnapshot === true) return true;
+  return quiet !== undefined && quiet > STALE_AFTER_MS / 2;
 }
 
 // A card whose frames stopped arriving, and whether the store should re-read the server.

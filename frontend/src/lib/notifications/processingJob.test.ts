@@ -321,6 +321,21 @@ describe('missed frames', () => {
     expect(m.reconcile).toBe(true);
   });
 
+  it('keeps asking while the run it holds came from a snapshot, not a live frame', () => {
+    // Every frame lost: the only news is what the card read. Nothing says frames flow, so
+    // waiting STALE_AFTER_MS / 2 of quiet left a finished run on "Finishing up" for minutes.
+    const running = { ...FINISHING_DONE, speaker_clustering: 'started' as const };
+    const read = pp(running, { updatedAt: NOW - 20 * S, fromSnapshot: true });
+    const fed = pp(running, { updatedAt: NOW - 20 * S });
+    expect(model([read, txDone()], false).state).toBe('finishing');
+    expect(model([read, txDone()], false).reconcile).toBe(true);
+    // Control: the same quiet on a run live frames are feeding is not a reason to ask.
+    expect(model([fed, txDone()], false).reconcile).toBe(false);
+    // A finished run read from the server is final: nothing left to ask about.
+    const finished = pp(FINISHING_DONE, { updatedAt: NOW - 20 * S, fromSnapshot: true });
+    expect(model([finished, txDone()], false).reconcile).toBe(false);
+  });
+
   it('asks the server shortly after the transcript when the plan has not landed', () => {
     expect(model([txDone({ finishedAt: NOW - 20 * S })], false).reconcile).toBe(true);
     expect(model([txDone({ finishedAt: NOW - 13 * S })], false).reconcile).toBe(true);

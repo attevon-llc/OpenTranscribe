@@ -32,6 +32,11 @@ export interface PostProcessingRun {
   updatedAt: number;
   /** The server said it knows no run for this file (expired, or never reported). */
   unknown?: boolean;
+  /**
+   * The newest state came from a REST read, not a live frame: nothing shows frames are
+   * reaching this page, so the card keeps reading while work is outstanding.
+   */
+  fromSnapshot?: boolean;
 }
 
 export interface PostProcessingFrame {
@@ -167,7 +172,9 @@ export function upsertPostProcessingRecord(
   const existing = index === -1 ? undefined : list[index];
   if (!existing && !force && !hasTranscriptionCard(list, fileId)) return null;
 
-  const run = mergePostProcessing(existing?.postProcessing, frame, now);
+  const merged = mergePostProcessing(existing?.postProcessing, frame, now);
+  // A merge builds a new run, so a live frame drops the mark a REST read left.
+  const run: PostProcessingRun = force ? { ...merged, fromSnapshot: true } : merged;
   const outstanding = postProcessingOutstanding(run);
   const failed = Object.values(run.tasks).some((e) => e.state === 'failed');
   const status = settledStatus(outstanding, failed);

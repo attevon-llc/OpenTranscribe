@@ -143,6 +143,27 @@ describe('upsertPostProcessingRecord', () => {
     expect(upsertPostProcessingRecord([tx], { tasks: {} }, NOW, ids, 'T')).toBeNull();
   });
 
+  it('marks a run read from the server, and a later live frame clears the mark', () => {
+    const read = upsertPostProcessingRecord(
+      [tx],
+      plan(100, { analytics: 'started' }),
+      NOW,
+      ids,
+      'T',
+      true
+    );
+    expect(read?.[0].postProcessing?.fromSnapshot).toBe(true);
+    const fed = upsertPostProcessingRecord(
+      read ?? [],
+      frame('analytics', 'done', 105),
+      NOW + 1,
+      ids,
+      'T'
+    );
+    expect(fed?.[0].postProcessing?.fromSnapshot).toBeUndefined();
+    expect(fed?.[0].postProcessing?.tasks.analytics.state).toBe('done');
+  });
+
   it('a snapshot read hours later is dated by the run, not by the read (no "Just now")', () => {
     const twoHoursAgo = NOW / 1000 - 7200;
     const snap = plan(twoHoursAgo, { analytics: 'done' });

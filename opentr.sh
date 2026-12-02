@@ -2343,8 +2343,17 @@ parse_stack_options() {
 
 
 start_app() {
-  ENVIRONMENT=${1:-dev}
-  shift || true  # Remove first argument
+  # The environment is optional, so a first argument that is a flag is not one: `start --help`
+  # used to become ENVIRONMENT=--help and start the live dev stack.
+  case "${1:-}" in
+    -h|--help) show_help; exit 0 ;;
+    -*|"") ENVIRONMENT=dev ;;
+    dev|prod) ENVIRONMENT="$1"; shift ;;
+    *)
+      echo "❌ Unknown environment: $1 (expected dev or prod; see ./opentr.sh help)" >&2
+      exit 2
+      ;;
+  esac
 
   parse_stack_options start "$@"
 
@@ -3864,7 +3873,7 @@ case "$1" in
   data-paths|help|--help|-h) ;;
   start)
     case " $* " in
-      *" --dry-run "*) ;;
+      *" --dry-run "*|*" --help "*|*" -h "*) ;;
       *) check_docker ;;
     esac
     ;;

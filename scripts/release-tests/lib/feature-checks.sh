@@ -36,6 +36,9 @@ FC_MIN_ALEMBIC_REV=449
 #: How long a label resync may take to reach the chunk index: the debounce (15 s) plus a queued
 #: re-index behind whatever else the worker is doing.
 : "${FC_RESYNC_TIMEOUT_S:=300}"
+#: Thumbnails are written before a file completes; the indexing that embeds chunks is a follow-on task.
+: "${FC_THUMB_TIMEOUT_S:=60}"
+: "${FC_EMBED_TIMEOUT_S:=180}"
 FC_PROBE_PY="$FC_DIR/os-probe.py"
 FC_VOICE_NAME="Rehearsal Voice Name"
 FC_DRIFT_NAME="Rehearsal Drift Name"
@@ -49,6 +52,8 @@ FC_CHECKS_COMMON=(
     fc_check_org_endpoints_404
     fc_check_aws_bucket_message
     fc_check_post_processing
+    fc_check_thumbnail
+    fc_check_neural_index
     fc_check_exports
 )
 FC_CHECKS_UPGRADE=(fc_check_upgrade_backfill fc_check_upgrade_populated)
@@ -598,6 +603,55 @@ fc_check_post_processing() {
         post-processing "${speakers:-0}" "${predicted:-0}" "${maxp:-}" terminal
     fc_judge "notifications: Gender row skipped when attributes pre-exist" \
         post-processing "${speakers:-0}" "${predicted:-0}" "${maxp:-}" gender
+}
+
+# ─── (7b) thumbnails and embeddings, read from the real stores ──────────────────────────────
+# fc_pick_video -- uuid of the newest completed video; empty when none.
+fc_pick_video() {
+    local u
+    u="$(fc_sql "SELECT f.uuid::text FROM media_file f WHERE lower(f.status::text) = 'completed' AND f.content_type LIKE 'video/%' ORDER BY f.id DESC LIMIT 1")"
+    u="${u//[$'\r\n ']/}"
+    if fc_is_uuid "$u"; then
+        echo "$u"
+    fi
+}
+
+# fc_poll_probe LABEL TIMEOUT_S FILE COMMAND PREDICATE -- re-run an os-probe command until its
+# predicate stops failing (pass, or SKIP for a configuration that makes it moot) or the deadline.
+fc_poll_probe() {
+    local label="$1" timeout="$2" f="$3" cmd="$4" pred="$5" rc=1 deadline _try
+    deadline=$((SECONDS + timeout))
+    for _try in $(seq 1 $(( timeout / 5 + 1 ))); do
+        FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" "$cmd" "$f")"
+        rc=0
+        fc_eval "$pred" || rc=$?
+        [[ "$rc" != "1" ]] && break
+        ((SECONDS < deadline)) || break
+        sleep 5
+    done
+    fc_record "$label" "$rc"
+}
+
+fc_check_thumbnail() {
+    local f
+    f="$(fc_pick_video)"
+    if [[ -z "$f" ]]; then
+        as_record FAIL "thumbnail: a completed VIDEO to read the thumbnail of" "none found (the scenario must upload one; audio never makes a thumbnail)"
+        return 0
+    fi
+    fc_poll_probe "thumbnail: the video's stored thumbnail is a real image in the configured format" \
+        "$FC_THUMB_TIMEOUT_S" "$f" thumbnail thumbnail
+}
+
+fc_check_neural_index() {
+    local f
+    f="$(fc_pick_file)"
+    if [[ -z "$f" ]]; then
+        as_record FAIL "neural search: a completed file to read the chunk embeddings of" "none found"
+        return 0
+    fi
+    fc_poll_probe "neural search: every chunk of the file is embedded in the real chunk index" \
+        "$FC_EMBED_TIMEOUT_S" "$f" embeddings embeddings
 }
 
 # ─── (8) system statistics ──────────────────────────────────────────────────────────────────

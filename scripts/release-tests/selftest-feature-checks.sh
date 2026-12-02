@@ -37,7 +37,7 @@ source "$SCRIPT_DIR/lib/feature-checks.sh"
 FILE=11111111-1111-4111-8111-111111111111
 SPK=22222222-2222-4222-8222-222222222222
 # Consumed by the sourced lib (and by the transport mocks below), hence exported.
-export API_BASE="http://selftest.invalid/api" FC_PP_TIMEOUT_S=5 FC_PURGE_TIMEOUT_S=10 FC_RESYNC_TIMEOUT_S=5 FC_CODE=000
+export API_BASE="http://selftest.invalid/api" FC_PP_TIMEOUT_S=5 FC_PURGE_TIMEOUT_S=10 FC_RESYNC_TIMEOUT_S=5 FC_THUMB_TIMEOUT_S=5 FC_EMBED_TIMEOUT_S=5 FC_CODE=000
 
 # ─── the model: a correct backend, one defect switch (BREAK) at a time ──────────────────────
 BREAK=""
@@ -186,6 +186,20 @@ fc_probe() {
         labels)
             if [[ "$W_IDX" == "1" ]]; then echo "{\"labels\": [\"$FC_VOICE_NAME\"], \"indexed\": true}"
             else echo '{"labels": ["SPEAKER_00"], "indexed": true}'; fi ;;
+        thumbnail)
+            case "$BREAK" in
+                thumb-none) echo '{"format": "webp", "path": null, "size": null, "magic": ""}' ;;
+                thumb-empty) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 0, "magic": ""}' ;;
+                thumb-wrong) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 900, "magic": "ffd8ffe000104a464946"}' ;;
+                *) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 900, "magic": "52494646840300005745425056503820"}' ;;
+            esac ;;
+        embeddings)
+            case "$BREAK" in
+                embed-text-only) echo '{"neural_enabled": true, "total": 4, "embedded": 0}' ;;
+                embed-partial) echo '{"neural_enabled": true, "total": 4, "embedded": 3}' ;;
+                embed-no-chunks) echo '{"neural_enabled": true, "total": 0, "embedded": 0}' ;;
+                *) echo '{"neural_enabled": true, "total": 4, "embedded": 4}' ;;
+            esac ;;
         drift)
             local expected='["SPEAKER_00"]' indexed='["SPEAKER_00"]' drifted=0
             [[ "$W_SEEDED" == "1" && "$W_VP" == "true" ]] && expected="[\"$FC_VOICE_NAME\"]"
@@ -224,6 +238,7 @@ fc_sql_strict() {
             [[ "$BREAK" == "cols" ]] || echo suggestion_detail ;;
         *"identity_source_backfill"*)
             [[ "$BREAK" == "backfill" ]] || echo '{"revision": "v449", "stamped": 3, "shape_left_unmarked": 0, "recorded_at": "2026-10-28"}' ;;
+        *"content_type LIKE 'video/%'"*) [[ "$BREAK" == "no-video" ]] || echo "$FILE" ;;
         *"SELECT f.uuid::text"*) echo "$FILE" ;;
         *"quote_nullable(display_name)"*)
             echo "$SPK|UPDATE speaker SET display_name=NULL, verified=false, identity_source=NULL, identity_source_at=NULL::timestamptz WHERE uuid='$SPK'" ;;
@@ -315,6 +330,17 @@ expect_fires sse-error fc_check_exports
 expect_clean fc_check_post_processing
 expect_fires pp-running fc_check_post_processing
 expect_fires pp-gender fc_check_post_processing
+
+expect_clean fc_check_thumbnail
+expect_fires no-video fc_check_thumbnail
+expect_fires thumb-none fc_check_thumbnail
+expect_fires thumb-empty fc_check_thumbnail
+expect_fires thumb-wrong fc_check_thumbnail
+
+expect_clean fc_check_neural_index
+expect_fires embed-text-only fc_check_neural_index
+expect_fires embed-partial fc_check_neural_index
+expect_fires embed-no-chunks fc_check_neural_index
 
 expect_clean fc_check_system_stats
 expect_fires stats fc_check_system_stats

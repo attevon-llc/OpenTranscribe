@@ -289,8 +289,16 @@ else
     media_count=$(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
         \( -iname '*.mp3' -o -iname '*.m4a' -o -iname '*.mp4' -o -iname '*.wav' \
            -o -iname '*.flac' -o -iname '*.ogg' \) -size -5M 2>/dev/null | wc -l)
-    if [[ "$media_count" -ge 1 ]]; then
+    video_count=$(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
+        \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.m4v' \) \
+        -size -5M 2>/dev/null | wc -l)
+    if [[ "$media_count" -ge 1 && "$video_count" -ge 1 ]]; then
         record release-test-media pass
+    elif [[ "$media_count" -ge 1 ]]; then
+        # Thumbnails are only generated for video; no video means fc_check_thumbnail fails in rehearse.
+        record release-test-media fail \
+            "$TEST_MEDIA_DIR has no video under 5 MB (the thumbnail check needs one)" \
+            "./scripts/release-tests/provision-test-media.sh"
     else
         record release-test-media fail \
             "$TEST_MEDIA_DIR has no media under 5 MB" \

@@ -948,11 +948,9 @@ phase_05_seed_data() {
     local media_files=()
     while IFS= read -r f; do
         media_files+=("$f")
-    # SORTED, then take the first two. `find` alone returns directory order,
-    # which is arbitrary — so without the sort, WHICH files get seeded varies
-    # between runs on the same machine. Phase 11 then cannot reliably reserve
-    # an unseeded file, and the "new data post-upgrade" assertion would
-    # silently degrade to re-uploading something already present.
+    # SORTED, then the first two: `find` alone is in arbitrary directory order, so WHICH files
+    # get seeded would vary between runs and phase 11 could not reliably reserve an unseeded
+    # file (the "new data post-upgrade" assertion would re-upload something already present).
     done < <(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
                 \( -iname "*.mp3" -o -iname "*.m4a" -o -iname "*.mp4" \
                    -o -iname "*.wav" -o -iname "*.flac" -o -iname "*.ogg" \) \
@@ -1837,6 +1835,7 @@ phase_11_new_data_post_upgrade() {
     local seg_count
     seg_count=$(ac_segment_count "$fid")
     as_assert_ge "NEW transcript has segments" "$seg_count" 1
+    ac_upload_test_video 1800 "upgraded stack"  # fc_check_thumbnail judges the TO image's FFmpeg on it
 
     # Which engine actually diarized this file? "completed" above proves
     # nothing — the fallback to in-process PyAnnote is SILENT BY DESIGN, so an

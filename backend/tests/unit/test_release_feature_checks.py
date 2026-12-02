@@ -53,6 +53,7 @@ def _load() -> ModuleType:
 
 fc = _load()
 LIB_TEXT = LIB_SH.read_text(encoding="utf-8")
+PROBE_TEXT = (RT / "lib" / "os-probe.py").read_text(encoding="utf-8")
 
 
 def _array(name: str) -> list[str]:
@@ -270,6 +271,14 @@ _GPU_OK = {
 def _drift(expected: list[str], indexed: list[str], drifted: int) -> str:
     return _j({"scanned": 1, "drifted": drifted, "expected": expected, "indexed": indexed})
 
+
+_THUMB_WEBP = {
+    "format": "webp",
+    "path": "user_1/file_2/thumbnail_clip.webp",
+    "size": 900,
+    "magic": "52494646840300005745425056503820",
+}
+_EMBED_OK = {"neural_enabled": True, "total": 4, "embedded": 4}
 
 CASES: list[tuple[str, tuple[str, ...], int]] = [
     # (predicate, args, expected verdict). 0 = pass, 1 = fail, 2 = skip
@@ -535,6 +544,32 @@ CASES: list[tuple[str, tuple[str, ...], int]] = [
         1,
     ),  # no chunks proves nothing
     ("os-labels", (_j({"error": "boom"}), "N", "absent"), 1),
+    ("thumbnail", (_j(_THUMB_WEBP),), 0),
+    ("thumbnail", (_j(_with(_THUMB_WEBP, path=None, size=None, magic="")),), 1),  # never generated
+    ("thumbnail", (_j(_with(_THUMB_WEBP, size=0, magic="")),), 1),  # empty object
+    ("thumbnail", (_j(_with(_THUMB_WEBP, size=None, magic="")),), 1),  # object missing in storage
+    (
+        "thumbnail",
+        (_j(_with(_THUMB_WEBP, magic="ffd8ffe000104a464946")),),
+        1,
+    ),  # JPEG, WebP configured
+    (
+        "thumbnail",
+        (_j(_with(_THUMB_WEBP, magic="52494646840300004156494920202020")),),
+        1,
+    ),  # RIFF, not WEBP
+    ("thumbnail", (_j(_with(_THUMB_WEBP, format="jpeg", magic="ffd8ffe000104a464946")),), 0),
+    ("thumbnail", (_j(_with(_THUMB_WEBP, format="jpeg")),), 1),  # WebP bytes, JPEG configured
+    ("thumbnail", (_j(_with(_THUMB_WEBP, format="avif")),), 1),
+    ("thumbnail", (_j({"error": "boom"}),), 1),
+    ("embeddings", (_j(_EMBED_OK),), 0),
+    ("embeddings", (_j(_with(_EMBED_OK, embedded=0)),), 1),  # every chunk text-only
+    ("embeddings", (_j(_with(_EMBED_OK, embedded=3)),), 1),  # one chunk without a vector
+    ("embeddings", (_j(_with(_EMBED_OK, total=0, embedded=0)),), 1),  # never indexed
+    ("embeddings", (_j(_with(_EMBED_OK, neural_enabled=False, embedded=0)),), 2),  # disabled: SKIP
+    ("embeddings", (_j(_with(_EMBED_OK, neural_enabled=False, total=0, embedded=0)),), 1),
+    ("embeddings", (_j({"error": "boom"}),), 1),
+    ("embeddings", (_j({"neural_enabled": True, "total": "4", "embedded": "4"}),), 1),
     ("drift-scan", (_drift(["N"], ["x"], 1), "N", "drift"), 0),
     ("drift-scan", (_drift(["N"], ["N"], 0), "N", "drift"), 1),  # a blind scan
     ("drift-scan", (_drift(["N"], ["N"], 0), "N", "clean"), 0),
@@ -777,3 +812,23 @@ def test_sse_ready_accepts_a_path_only_presigned_url_but_not_a_missing_one():
     assert checks.sse_ready(ready % "https://s3.example/b/k")[0] == checks.PASS
     assert checks.sse_ready(ready % "")[0] == checks.FAIL
     assert checks.sse_ready(ready % "j.docx")[0] == checks.FAIL
+
+
+def test_thumbnail_and_embedding_checks_are_wired_to_the_real_probe_and_predicates() -> None:
+    # The probe command and the predicate must both exist, and each check must reach them by the
+    # same names: a renamed predicate would otherwise read as a crashed check, a renamed probe
+    # command as {"error": ...}.
+    probe = PROBE_TEXT
+    for command in ("thumbnail", "embeddings"):
+        assert f"'{command}': lambda" in probe, f"os-probe.py has no {command!r} command"
+        assert re.search(rf'"\$f"\s+{command}\s+{command}\b', LIB_TEXT), (
+            f"no check polls the {command!r} probe into the {command!r} predicate"
+        )
+        assert command in fc.PREDICATES
+
+
+def test_a_missing_video_is_a_recorded_fail_not_a_skip() -> None:
+    body = LIB_TEXT[LIB_TEXT.index("fc_check_thumbnail() {") :]
+    body = body[: body.index("\n}\n")]
+    assert "as_record FAIL" in body
+    assert "as_record SKIP" not in body

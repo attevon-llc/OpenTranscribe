@@ -650,6 +650,21 @@ phase_06_api_smoke() {
         as_assert_http "backend /api/docs NOT exposed by default (hardened)" 404 "$api_code"
     fi
 
+    # Neural search must be DEPLOYED before anything is uploaded. A file indexed while the model is
+    # still registering keeps text-only chunks by design (#625/#626: no automatic re-embed, an
+    # operator re-embeds), so uploading first made fc_check_neural_index judge a file that was
+    # never meant to be embedded (the 2026-12-02 rehearsal: 9 of 9 chunks text-only).
+    #
+    # Polled, not checked once: registration+deployment of a ~92MB model is an async
+    # background task, and a one-shot check here measured a real v0.5.0 run failing
+    # at ~35s elapsed while the model was still mid-registration -- hybrid search
+    # itself passed via BM25 fallback the whole time. Without this check the
+    # heap-too-small bug from v0.3.x can ship undetected. The budget lives in
+    # ML_DEPLOY_TIMEOUT_S (lib/api-client.sh) with its own derivation.
+    local ml_deployed=0
+    ml_deployed=$(ac_wait_for_ml_model_deployed) || true
+    as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
+
     if [[ ! -d "$TEST_MEDIA_DIR" ]]; then
         as_record FAIL "TEST_MEDIA_DIR missing: $TEST_MEDIA_DIR"
     else
@@ -807,22 +822,6 @@ print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
                 sleep 3
             done
             as_assert_ge "hybrid search returns hits" "$hits" 1
-
-            # Stricter neural-search assertion: confirm that the OpenSearch
-            # ML model is actually DEPLOYED (not just that hybrid search
-            # silently fell back to BM25 keyword matching). Without this
-            # check the heap-too-small bug from v0.3.x can ship undetected.
-            #
-            # Polled, not checked once: registration+deployment of a ~92MB model is an async
-            # background task, and a one-shot check here measured a real v0.5.0 run failing
-            # at ~35s elapsed while the model was still mid-registration -- hybrid search
-            # itself passed via BM25 fallback the whole time. The budget lives in
-            # ML_DEPLOY_TIMEOUT_S (lib/api-client.sh) with its own derivation; it is no
-            # longer a per-scenario literal, which is how test-upgrade.sh came to sit at 180
-            # against this file's 600.
-            local ml_deployed=0
-            ml_deployed=$(ac_wait_for_ml_model_deployed) || true
-            as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
         fi
     fi
 

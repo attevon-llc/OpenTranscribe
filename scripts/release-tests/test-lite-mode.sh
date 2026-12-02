@@ -662,6 +662,13 @@ phase_07_pipeline_assertions() {
     fi
 
     ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD"
+    # Model DEPLOYED before any upload: a file indexed mid-registration keeps text-only chunks by
+    # design (#625/#626, operator re-embed), and fc_check_neural_index judges this run's files.
+    # Polled (a cold volume takes 30s+; a one-shot check failed a real v0.5.0 run mid-registration);
+    # the opensearch-ml cache is never seeded here, so this cold-downloads. Budget: ML_DEPLOY_TIMEOUT_S.
+    local ml_deployed=0
+    ml_deployed=$(ac_wait_for_ml_model_deployed) || true
+    as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
 
     local fe_code
     fe_code=$(curl -o /dev/null -s -w '%{http_code}' "http://localhost:${TEST_FRONTEND_PORT}/")
@@ -777,16 +784,6 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
         done
         as_assert_eq "search for 'Zylofenix' returns this file" "1" "$search_hit"
 
-        # Polled, not checked once: registering+deploying the model can take
-        # 30s+ on a cold volume, and a one-shot check here measured a real
-        # v0.5.0 run failing while the model was still mid-registration. See
-        # test-fresh-install.sh's identical fix for the full measurement and
-        # why 600s (not 300s): the shared opensearch-ml cache is never
-        # seeded, so this always cold-downloads from the network.
-        # Budget lives in ML_DEPLOY_TIMEOUT_S (lib/api-client.sh), not as a literal here.
-        local ml_deployed=0
-        ml_deployed=$(ac_wait_for_ml_model_deployed) || true
-        as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
 
         # Chat via the mocked LLM, grounded in the mocked-ASR transcript.
         local llm_config_uuid=""

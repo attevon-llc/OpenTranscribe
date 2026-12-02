@@ -303,6 +303,39 @@ fresh_stack_check_load() {
     fi
 }
 
+# fresh_stack_check_gpu_exclusive <name>: no other OpenTranscribe stack reserves a GPU this one
+# uses. Two stacks' Whisper and diar-native models on one 12 GB card ran the sidecar out of VRAM
+# (onnxruntime BFCArena), so every upload of the 2026-12-02 run ended in `error` an hour in,
+# reported as sidecar 422s. Runs after the stack is up: that is when its device requests exist.
+# Only containers of an OpenTranscribe image count; other software sharing the card does not.
+# A `count: all` reservation is ignored on both sides: docker-compose.gpu.yml gives it to
+# celery-cpu-worker for nvidia-smi stats only, and it loads no model.
+fresh_stack_check_gpu_exclusive() {
+    local name="$1" rows clash
+    rows="$(docker ps -q 2>/dev/null | xargs -r docker inspect --format \
+        '{{index .Config.Labels "com.docker.compose.project"}}|{{.Config.Image}}|{{range .HostConfig.DeviceRequests}}{{if .DeviceIDs}}{{join .DeviceIDs ","}}{{else}}all{{end}}{{end}}' \
+        2>/dev/null || true)"
+    clash="$(awk -F'|' -v ours="otfresh-${name}" '
+        $3 == "" || $3 == "all" { next }
+        $1 == ours { n = split($3, d, ","); for (i = 1; i <= n; i++) mine[d[i]] = 1; next }
+        $2 ~ /opentranscribe/ { theirs[$1 "|" $3] = 1 }
+        END {
+            for (k in theirs) {
+                split(k, p, "|"); n = split(p[2], d, ",")
+                for (i = 1; i <= n; i++) {
+                    if (d[i] in mine) {
+                        out = out p[1] " (GPU " d[i] ") "; break
+                    }
+                }
+            }
+            printf "%s", out
+        }' <<<"$rows")"
+    if [[ -n "$clash" ]]; then
+        echo "another OpenTranscribe stack holds a GPU this stack uses: ${clash}- stop it first (./opentr.sh stop)" >&2
+        return 1
+    fi
+}
+
 # fresh_stack_preflight_before <name>: cheap, runs before the (long) stack build.
 fresh_stack_preflight_before() {
     fresh_stack_check_no_competitors "$1" && fresh_stack_check_load
@@ -311,6 +344,7 @@ fresh_stack_preflight_before() {
 # fresh_stack_preflight_after <name>: runs once the stack is healthy, before the long phases.
 fresh_stack_preflight_after() {
     fresh_stack_check_no_competitors "$1" \
+        && fresh_stack_check_gpu_exclusive "$1" \
         && fresh_stack_check_volumes "$1" \
         && fresh_stack_check_opensearch \
         && fresh_stack_check_load

@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LIB = REPO_ROOT / "scripts" / "release" / "fresh-stack-lib.sh"
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
@@ -411,6 +413,42 @@ def test_competitor_check_sees_other_gates_and_other_fresh_stacks(tmp_path: Path
     assert rc == 1 and "4242" in err
     rc, err = _run(chk, tmp_path, {"ps": quiet_ps, "docker": docker_other})
     assert rc == 1 and "otfresh-v061gate" in err and "otfresh-rel-x " not in err
+
+
+def _gpu_rows(*rows: str) -> str:
+    body = "\\n".join(rows)
+    return f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; printf "{body}\\n"'
+
+
+@pytest.mark.parametrize(
+    ("other", "refused"),
+    [
+        ("transcribe-app|opentranscribe-backend:latest|1", True),
+        # the stats-only celery-cpu-worker reservation (docker-compose.gpu.yml): no model
+        ("transcribe-app|davidamacey/opentranscribe-backend:latest|all", False),
+        ("transcribe-app|opentranscribe-backend:latest|0", False),
+        ("transcribe-app|opentranscribe-backend:latest|", False),
+        ("plex|plexinc/pms-docker:latest|1", False),
+    ],
+)
+def test_gpu_check_refuses_another_opentranscribe_stack_on_the_same_card(
+    tmp_path: Path, other: str, refused: bool
+) -> None:
+    """Must fire on a shared card (the 2026-12-02 sidecar OOM); stays clean otherwise."""
+    docker = _gpu_rows(
+        "otfresh-rel-x|opentranscribe-backend:otfresh-rel-x|1",
+        "otfresh-rel-x|opentranscribe-backend:otfresh-rel-x|all",
+        other,
+    )
+    rc, err = _run("fresh_stack_check_gpu_exclusive rel-x", tmp_path, {"docker": docker})
+    assert rc == (1 if refused else 0), err
+    if refused:
+        assert "transcribe-app (GPU " in err
+
+
+def test_after_preflight_runs_the_gpu_check() -> None:
+    body = LIB.read_text(encoding="utf-8").split("fresh_stack_preflight_after() {", 1)[1]
+    assert "fresh_stack_check_gpu_exclusive" in body.split("\n}", 1)[0]
 
 
 def test_stage_runs_preflight_before_the_build_and_after_the_stack_is_up() -> None:

@@ -330,6 +330,22 @@ rehearse_timed() {
     return "$rc"
 }
 
+# --- BEGIN remote-matches-local ---
+# The installer downloads the branch from origin, so a branch that exists there but lags the local
+# commit installs OLD deployment files while the ledger records the rehearsal against HEAD.
+# Measured on v0.7.0: origin still held the pre-CVE-fix tip after six local fix commits, and the
+# existence check alone would have passed. Returns 1 (and says why) unless they are one commit.
+rehearse_remote_matches_local() {
+    local branch="$1" remote local_sha
+    remote="$(git -C "$REPO_ROOT" ls-remote --heads origin "$branch" | cut -f1)"
+    local_sha="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/heads/${branch}" || true)"
+    [[ -n "$remote" && "$remote" == "$local_sha" ]] && return 0
+    echo -e "${RED}✗ origin/${branch} is ${remote:-missing}, but the local branch is ${local_sha:-missing}.${NC}" >&2
+    echo -e "${RED}  The scenarios install what origin holds, so push first: git push origin ${branch}${NC}" >&2
+    return 1
+}
+# --- END remote-matches-local ---
+
 stock_containers() {
     docker ps -a --filter "label=com.docker.compose.project=${1:?compose project}" --format '{{.Names}}'
 }
@@ -430,6 +446,8 @@ else
         echo -e "${RED}  Scenarios A and C install by DOWNLOADING the manifest files from it, so${NC}" >&2
         echo -e "${RED}  an unpushed branch cannot be rehearsed. Push it first:${NC}" >&2
         echo -e "${RED}      git push -u origin ${TO_BRANCH}${NC}" >&2
+        exit 3
+    elif ! rehearse_remote_matches_local "$TO_BRANCH"; then
         exit 3
     fi
     export TO_BRANCH

@@ -118,6 +118,19 @@ class HardwareConfig:
         # twice, so they share a single source of truth.
         self.device_index = 0
         self.device = force_device or self._detect_optimal_device()
+        if self.device == "cuda" and self.torch_available and not self._cuda_usable():
+            # TORCH_DEVICE=cuda skips detection, and the installer writes it on any host with a
+            # GPU, including for the lite image, whose PyTorch is a CPU-only build. Binding a
+            # device there raised AttributeError (torch._C has no _cuda_setDevice) and failed
+            # every lite upload. A PyTorch that cannot reach CUDA cannot honour the setting, so
+            # the detected device is used instead, loudly.
+            detected = self._detect_optimal_device()
+            logger.warning(
+                "TORCH_DEVICE=cuda but this PyTorch cannot use CUDA (%s); using %s instead",
+                self._cuda_unusable_reason(),
+                detected,
+            )
+            self.device = detected
         if self.device == "cuda" and self.torch_available:
             # `and self.torch_available` matters: TORCH_DEVICE=cuda skips detection
             # entirely, so without it a torch-less host would raise ImportError out of
@@ -128,6 +141,20 @@ class HardwareConfig:
 
         # Log configuration
         logger.info(f"Hardware Config: {self.get_summary()}")
+
+    @staticmethod
+    def _cuda_usable() -> bool:
+        import torch
+
+        return bool(torch.cuda.is_available())
+
+    @staticmethod
+    def _cuda_unusable_reason() -> str:
+        import torch
+
+        if getattr(torch.version, "cuda", None) is None:
+            return "a CPU-only build"
+        return "no CUDA device is visible"
 
     def _detect_optimal_device(self) -> str:
         """Detect the best available device for AI processing."""

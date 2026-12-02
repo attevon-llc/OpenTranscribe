@@ -152,7 +152,8 @@ describe('upsertPostProcessingRecord', () => {
       'T',
       true
     );
-    expect(read?.[0].postProcessing?.fromSnapshot).toBe(true);
+    const [readRun] = (read ?? []).map((n) => n.postProcessing);
+    expect(readRun?.fromSnapshot).toBe(true);
     const fed = upsertPostProcessingRecord(
       read ?? [],
       frame('analytics', 'done', 105),
@@ -160,8 +161,9 @@ describe('upsertPostProcessingRecord', () => {
       ids,
       'T'
     );
-    expect(fed?.[0].postProcessing?.fromSnapshot).toBeUndefined();
-    expect(fed?.[0].postProcessing?.tasks.analytics.state).toBe('done');
+    const [fedRun] = (fed ?? []).map((n) => n.postProcessing);
+    expect(fedRun?.tasks.analytics?.state).toBe('done');
+    expect(fedRun?.fromSnapshot).toBeUndefined();
   });
 
   it('a snapshot read hours later is dated by the run, not by the read (no "Just now")', () => {

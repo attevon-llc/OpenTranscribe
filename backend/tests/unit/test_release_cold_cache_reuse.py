@@ -181,6 +181,27 @@ def test_a_failing_nginx_t_is_a_fail_naming_the_leg(tmp_path):
     assert out.startswith("fail\t") and "fe:v9.9.9-web-arm64: nginx -t failed" in out, out
 
 
+def test_literal_upstreams_of_the_frontend_config_resolve_to_loopback(tmp_path):
+    """Must fire: a bare container cannot resolve `backend`, so nginx -t failed on every run."""
+    conf = tmp_path / "r" / "frontend"
+    conf.mkdir(parents=True)
+    (conf / "nginx.conf").write_text(
+        "proxy_pass http://backend:8080/api/;\n"
+        "proxy_pass http://minio:9000;\n"
+        "proxy_pass http://$docs_upstream;\n"
+    )
+    out, calls = _arm64(tmp_path, LEGS, "exit 0")
+    assert out.startswith("pass\t"), out
+    assert "--add-host backend:127.0.0.1 --add-host minio:127.0.0.1 fe:v9.9.9-web-arm64" in calls
+    assert "$docs_upstream" not in calls
+
+
+def test_a_failing_nginx_t_reports_nginx_own_reason(tmp_path):
+    body = 'if [[ "$*" == *"nginx -t"* ]]; then echo "nginx: [emerg] bad thing"; exit 1; fi; exit 0'
+    out, _ = _arm64(tmp_path, LEGS, body)
+    assert "fe:v9.9.9-web-arm64: nginx -t failed on arm64: nginx: [emerg] bad thing" in out, out
+
+
 def test_a_missing_context_or_legs_file_is_not_measured_never_a_pass(tmp_path):
     out, _ = _arm64(
         tmp_path, LEGS, 'if [[ "$1 $2" == "context inspect" ]]; then exit 1; fi; exit 0'

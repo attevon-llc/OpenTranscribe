@@ -511,8 +511,8 @@ fi
 arm64_web_legs_outcome() {
     local ctx="${REMOTE_ARM64_CONTEXT:-remote-arm64}"
     local legs="$REPO_ROOT/.release/${VERSION}/legs.tsv"
-    local component platform tag checked=0
-    local -a failed=()
+    local component platform tag checked=0 why host
+    local -a failed=() hosts=()
     if [[ -n "$PATCH_SKIP_REASON" ]]; then
         printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return
     fi
@@ -525,6 +525,15 @@ arm64_web_legs_outcome() {
     if [[ ! -f "$legs" ]]; then
         printf 'not-measured\tno %s (run the build stage first)\n' "$legs"; return
     fi
+    # The frontend names its REQUIRED upstreams literally (backend, minio) so a missing one stops
+    # nginx at startup (frontend/nginx.conf; test_nginx_upstreams_exist_in_every_mode.py). A bare
+    # container has none of them, so `nginx -t` would fail on name resolution, not on the image:
+    # every name the configs proxy to literally is mapped to loopback, read from the very configs
+    # the image is built from so the list cannot drift.
+    while IFS= read -r host; do
+        hosts+=(--add-host "${host}:127.0.0.1")
+    done < <(grep -ohE 'proxy_pass https?://[A-Za-z0-9_.-]+' "$REPO_ROOT"/frontend/nginx*.conf \
+        2>/dev/null | sed -E 's#.*://##' | sort -u)
     while IFS=$'\t' read -r component _ platform tag _; do
         [[ "$platform" == "linux/arm64" ]] || continue
         [[ "$component" == "frontend" || "$component" == "docs" ]] || continue
@@ -532,8 +541,8 @@ arm64_web_legs_outcome() {
         if ! docker save "$tag" | docker --context "$ctx" load >/dev/null 2>&1; then
             failed+=("${tag}: could not be loaded onto ${ctx}"); continue
         fi
-        if ! docker --context "$ctx" run --rm "$tag" nginx -t >/dev/null 2>&1; then
-            failed+=("${tag}: nginx -t failed on arm64")
+        if ! why="$(docker --context "$ctx" run --rm ${hosts[@]+"${hosts[@]}"} "$tag" nginx -t 2>&1)"; then
+            failed+=("${tag}: nginx -t failed on arm64: $(grep -m1 'emerg' <<<"$why" || true)")
         fi
     done < "$legs"
     if (( ${#failed[@]} )); then

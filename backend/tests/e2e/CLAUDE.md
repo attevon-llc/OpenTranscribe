@@ -75,6 +75,17 @@ was finding nothing at all.
   level only (`backend/tests/unit/test_session_ceiling.py`,
   `backend/tests/unit/test_session_cap_sweep.py`).
 
+## Failure traces for custom contexts
+
+pytest-playwright's `--tracing retain-on-failure` only covers its own `context`/`page` fixtures,
+but most fixtures here call `browser.new_context(...)` directly. `trace_capture.py` (installed by
+the `browser` fixture override in `conftest.py`) wraps `browser.new_context`, so every such
+context records a trace. It is kept only if the test's setup, call or teardown failed, at
+`<--output>/<slugified node id>/custom-trace-<N>.zip` (the per-phase `--output` dir from
+`run-e2e.sh`); `--tracing off|on` is honoured. Open one with `playwright show-trace <zip>`.
+Pinned by `unit/test_e2e_trace_capture.py`. Don't launch your own browser in a test: contexts
+from it would bypass the wrapper.
+
 ## Cleaning up after tests (issue #1195)
 
 **A test leaves nothing behind — not on success, not on failure, not when its worker is

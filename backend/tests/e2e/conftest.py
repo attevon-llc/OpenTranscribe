@@ -73,6 +73,7 @@ from stack_urls import mixed_stack_problem
 from store_importers import store_importer_candidates
 from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
+from trace_capture import TraceCapturePlugin
 
 from tests.stack_preflight import e2e_stack_problem
 from tests.stack_preflight import missing_stack_problem
@@ -141,6 +142,7 @@ def pytest_configure(config: pytest.Config) -> None:
     — reading ``getoption("base_url")`` before that merge would silently see the pre-merge
     value.
     """
+    config.pluginmanager.register(TraceCapturePlugin(), "e2e-trace-capture")  # all processes
     if hasattr(config, "workerinput"):
         return
 
@@ -1312,14 +1314,6 @@ def screenshot_on_failure(request, page: Page):
         os.makedirs(screenshot_dir, exist_ok=True)
         test_name = request.node.name.replace("/", "_").replace(":", "_")
         page.screenshot(path=f"{screenshot_dir}/{test_name}.png")
-
-
-@pytest.hookimpl(tryfirst=True, hookwrapper=True)
-def pytest_runtest_makereport(item, call):
-    """Hook to capture test result for screenshot_on_failure fixture."""
-    outcome = yield
-    rep = outcome.get_result()
-    setattr(item, f"rep_{rep.when}", rep)
 
 
 class AuthHelper:

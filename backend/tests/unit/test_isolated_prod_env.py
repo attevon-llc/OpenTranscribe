@@ -106,9 +106,15 @@ def _run(
     if seed and args[0] == "run":
         (cache / "diar-native").mkdir(parents=True, exist_ok=True)
         (cache / "diar-native" / "segmentation-3.0.onnx").write_text("onnx")
+    # `prepare` without --dir makes its tree with `mktemp -d -t`, which honours TMPDIR. Left at
+    # the default, every run of this file left its trees in /tmp (365 of them, 822 MB, found
+    # 2026-12-01), so the tree goes beside the test's model cache instead.
+    scratch = cache.parent / "mktemp"
+    scratch.mkdir(parents=True, exist_ok=True)
     env = {
         **os.environ,
         **GIT_ENV,
+        "TMPDIR": str(scratch),
         "MODEL_CACHE_DIR": str(cache),
         "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
     }
@@ -137,6 +143,14 @@ def test_prepare_generates_production_grade_env(fake_repo: Path, tmp_path: Path)
     assert "ENVIRONMENT=production" in text
     flower = next(line for line in text.splitlines() if line.startswith("FLOWER_PASSWORD="))
     assert len(flower.split("=", 1)[1]) >= 16
+
+
+def test_prepare_makes_its_tree_inside_the_test_tmp_path(fake_repo: Path, tmp_path: Path) -> None:
+    """Must fire: a tree outside tmp_path is never cleaned up and piles up in /tmp."""
+    res = _run(fake_repo, "prepare", "demo", cache=tmp_path / "models")
+    assert res.returncode == 0, res.stderr
+    tree = Path(res.stdout.strip().splitlines()[-1])
+    assert tree.is_relative_to(tmp_path), tree
 
 
 def test_prepare_keeps_the_kms_key_padding(fake_repo: Path, tmp_path: Path) -> None:

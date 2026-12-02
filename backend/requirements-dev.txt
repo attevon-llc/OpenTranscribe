@@ -53,6 +53,7 @@ types-PyYAML==6.0.12.20261113
 packaging==26.4
 pillow==13.0.0
 playwright==1.65.2
+python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way pytest-playwright does
 
 # Development Utilities
 ipython==9.18.1  # Enhanced Python shell

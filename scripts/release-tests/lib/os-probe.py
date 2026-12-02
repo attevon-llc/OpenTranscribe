@@ -77,7 +77,7 @@ def _thumbnail(file_uuid: str) -> dict:
     from app.core.constants import THUMBNAIL_FORMAT
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
-    from app.services import minio_service
+    from app.services.minio_service import object_exists_and_size, range_read
 
     db = SessionLocal()
     try:
@@ -90,9 +90,9 @@ def _thumbnail(file_uuid: str) -> dict:
     out: dict = {'format': THUMBNAIL_FORMAT, 'path': path, 'size': None, 'magic': ''}
     if not path:
         return out
-    out['size'] = minio_service.object_exists_and_size(path)
+    out['size'] = object_exists_and_size(path)
     if out['size']:
-        out['magic'] = minio_service.range_read(path, 0, 12).hex()
+        out['magic'] = range_read(path, 0, 12).hex()
     return out
 
 

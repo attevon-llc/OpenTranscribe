@@ -443,6 +443,59 @@ def os_labels(raw: str, name: str, mode: str) -> Verdict:
     return FAIL, f'unknown mode {mode!r}'
 
 
+def thumbnail(raw: str) -> Verdict:
+    """The video's stored thumbnail is a real image in the configured ``THUMBNAIL_FORMAT``.
+
+    Thumbnail failure is logged by the app, never raised, so only reading the stored object proves
+    it. A build whose FFmpeg lacked libwebp stored nothing for every video (v0.7.0).
+    """
+    body = _load(raw)
+    if not isinstance(body, dict) or body.get('error'):
+        return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
+    if not body.get('path'):
+        return FAIL, 'the video has no stored thumbnail (thumbnail generation failed)'
+    size, magic, fmt = body.get('size'), str(body.get('magic') or ''), body.get('format')
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        return FAIL, f'the stored thumbnail object is empty or missing (size={size!r})'
+    if fmt == 'webp':
+        ok = magic[:8] == '52494646' and magic[16:24] == '57454250'  # RIFF....WEBP
+    elif fmt == 'jpeg':
+        ok = magic[:6] == 'ffd8ff'
+    else:
+        return FAIL, f'unknown THUMBNAIL_FORMAT {fmt!r}'
+    if not ok:
+        return FAIL, f'{size}-byte thumbnail is not a {fmt} image (first bytes {magic})'
+    return PASS, f'{size}-byte {fmt} thumbnail'
+
+
+def embeddings(raw: str) -> Verdict:
+    """Every chunk of the file carries an embedding (the neural pipeline ran on a fresh stack).
+
+    With neural search disabled by configuration, text-only chunks are the correct outcome: that is
+    reported as not applicable (a recorded SKIP naming the setting), never as a pass. No chunks at
+    all fails either way (the file was never indexed).
+    """
+    body = _load(raw)
+    if not isinstance(body, dict) or body.get('error'):
+        return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
+    total, embedded = body.get('total'), body.get('embedded')
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (total, embedded)):
+        return FAIL, f'chunk counts are not numbers (total={total!r}, embedded={embedded!r})'
+    if total < 1:
+        return FAIL, 'the file has no chunk documents in the index'
+    if not body.get('neural_enabled'):
+        return (
+            SKIP,
+            f'neural search disabled by configuration (OPENSEARCH_NEURAL_SEARCH_ENABLED); {embedded} of {total} chunks embedded',
+        )
+    if embedded < total:
+        return (
+            FAIL,
+            f'{total - embedded} of {total} chunks have no embedding (neural pipeline did not run)',
+        )
+    return PASS, f'all {total} chunks are embedded'
+
+
 def drift_scan(raw: str, name: str, mode: str) -> Verdict:
     """The app's own drift scan, read-only. ``drift``: the file's labels disagree; ``clean``: agree."""
     body = _load(raw)
@@ -675,6 +728,8 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
     'aws-bucket': aws_bucket,
     'reranker-cap': reranker_cap,
     'os-labels': os_labels,
+    'thumbnail': thumbnail,
+    'embeddings': embeddings,
     'drift-scan': drift_scan,
     'os-seed': os_seed,
     'os-docs': os_docs,
@@ -691,7 +746,7 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
 STDIN_FIRST = {
     "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
     "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
-    "reranker-cap", "os-labels", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
+    "reranker-cap", "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
     "v448-tasks", "v448-guard", "gpu-probe", "pipeline-evidence", "worker-log-clean",
 }  # fmt: skip
 

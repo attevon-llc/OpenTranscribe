@@ -15,6 +15,11 @@ Commands
                            every concrete speaker index, plus a decoy no scope contains
     count-docs ID...       how many speaker-index documents exist per id (all indices, one count)
     delete-doc ID          remove one document by id (cleanup of the decoy)
+    thumbnail FILE_UUID    the stored thumbnail object of the file: configured format, size in
+                           bytes and the first 12 bytes (hex), read through the app's storage client
+    embeddings FILE_UUID   the file's chunk documents in the chunk index: total, those carrying an
+                           embedding_model (the app's own "embedded" marker), and whether neural
+                           search is enabled
     gpu                    CUDA visibility, torchcodec/torchaudio import, and whether the app's
                            own audio loader pulled torchcodec in
 """
@@ -66,6 +71,54 @@ def _drift(file_uuid: str) -> dict:
         }
     finally:
         db.close()
+
+
+def _thumbnail(file_uuid: str) -> dict:
+    from app.core.constants import THUMBNAIL_FORMAT
+    from app.db.base import SessionLocal
+    from app.models.media import MediaFile
+    from app.services import minio_service
+
+    db = SessionLocal()
+    try:
+        media = db.query(MediaFile).filter(MediaFile.uuid == uuid.UUID(file_uuid)).first()
+        if media is None:
+            return {'error': f'no media_file {file_uuid}'}
+        path = media.thumbnail_path
+    finally:
+        db.close()
+    out: dict = {'format': THUMBNAIL_FORMAT, 'path': path, 'size': None, 'magic': ''}
+    if not path:
+        return out
+    out['size'] = minio_service.object_exists_and_size(path)
+    if out['size']:
+        out['magic'] = minio_service.range_read(path, 0, 12).hex()
+    return out
+
+
+def _embeddings(file_uuid: str) -> dict:
+    from app.core.config import settings
+    from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
+    from app.services.search.embedding_provenance import DEGRADED_PREDICATE_MUST_NOT
+
+    client = _client()
+    base = [chunk_plane_clause(), {'term': {'file_uuid': file_uuid}}]
+
+    def count(must_not: list) -> int:
+        query = {'bool': {'filter': base, 'must_not': must_not}}
+        return int(
+            client.count(index=settings.OPENSEARCH_CHUNKS_INDEX, body={'query': query})['count']
+        )
+
+    total = count([])
+    # DEGRADED_PREDICATE_MUST_NOT is the app's own definition of a text-only chunk: used as a
+    # `must_not`, it selects the documents that lack embedding_model.
+    degraded = count(DEGRADED_PREDICATE_MUST_NOT)
+    return {
+        'neural_enabled': bool(settings.OPENSEARCH_NEURAL_SEARCH_ENABLED),
+        'total': total,
+        'embedded': total - degraded,
+    }
 
 
 def _client():
@@ -169,6 +222,8 @@ def main(argv: list[str]) -> int:
     commands = {
         'labels': lambda a: _labels(a[0]),
         'drift': lambda a: _drift(a[0]),
+        'thumbnail': lambda a: _thumbnail(a[0]),
+        'embeddings': lambda a: _embeddings(a[0]),
         'seed-docs': lambda a: _seed_docs(a[0]),
         'count-docs': lambda a: _count_docs(a),
         'delete-doc': lambda a: _delete_doc(a[0]),

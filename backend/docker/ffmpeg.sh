@@ -44,6 +44,7 @@ CONFIGURE_FLAGS=(
   --enable-libx264
   --enable-libmp3lame
   --enable-libdav1d
+  --enable-libwebp
   --enable-zlib
   --enable-bzlib
   --enable-lzma
@@ -53,9 +54,18 @@ CONFIGURE_FLAGS=(
 # Package names are identical on Debian trixie and Ubuntu 24.04 (the Blackwell base).
 BUILD_PACKAGES=(
   build-essential ca-certificates curl nasm pkg-config xz-utils
-  libx264-dev libmp3lame-dev libdav1d-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev
+  libx264-dev libmp3lame-dev libdav1d-dev libwebp-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev
 )
-RUNTIME_PACKAGES=(libx264-164 libmp3lame0 libdav1d7 libssl3t64 zlib1g libbz2-1.0 liblzma5)
+RUNTIME_PACKAGES=(
+  libx264-164 libmp3lame0 libdav1d7 libwebp7 libwebpmux3 libssl3t64 zlib1g libbz2-1.0 liblzma5
+)
+
+# Encoders the application asks for by name. `verify` fails the image build if one is missing:
+# libwebp is the only WebP encoder FFmpeg has and thumbnails are WebP by default
+# (app/services/thumbnail.py); the first source build left it out and every thumbnail failed
+# while the build and the scans passed. tests/unit/test_ffmpeg_required_encoders.py keeps this
+# list in step with the encoders the code names.
+REQUIRED_ENCODERS=(libwebp mjpeg png libx264 aac libmp3lame pcm_s16le)
 
 usage() {
   cat <<EOF
@@ -70,7 +80,7 @@ Commands:
   build             download FFmpeg ${FFMPEG_VERSION}, verify its sha256, build, install to ${FFMPEG_PREFIX}
   register          add ${FFMPEG_PREFIX}/lib to the loader cache and put ffmpeg/ffprobe on PATH
   verify            fail unless the installed tree is ${FFMPEG_VERSION}, every NEEDED library
-                    resolves, no distro ffmpeg/libav* package is installed, and every PyAV in
+                    resolves, every REQUIRED_ENCODERS entry is built in, no distro ffmpeg/libav* package is installed, and every PyAV in
                     the image links this tree rather than a bundled copy
   check-signature   (host-side, needs gpg) download the release, verify its detached signature
                     against the pinned signing-key fingerprint, compare the sha256 with the pin
@@ -155,6 +165,12 @@ cmd_verify() {
 
   missing="$(unresolved_libs "${FFMPEG_PREFIX}"/bin/* "${FFMPEG_PREFIX}"/lib/*.so.*)"
   [[ -z "$missing" ]] || die "unresolved libraries:"$'\n'"${missing}"
+
+  local encoders enc
+  encoders="$(ffmpeg -hide_banner -encoders)"
+  for enc in "${REQUIRED_ENCODERS[@]}"; do
+    [[ "$encoders" == *" ${enc} "* ]] || die "required encoder ${enc} is not built in"
+  done
 
   distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"
   [[ -z "$distro" ]] || die "distro FFmpeg packages are installed:"$'\n'"${distro}"

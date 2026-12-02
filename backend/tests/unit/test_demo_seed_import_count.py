@@ -38,6 +38,7 @@ def stubbed(monkeypatch):
     monkeypatch.setattr(seed, "_file_into_collections", lambda *_a: None)
     monkeypatch.setattr(seed, "_seed_conversations", lambda *_a: None)
     monkeypatch.setattr(seed, "_pending_redactions", lambda _db: 0)
+    monkeypatch.setattr(seed, "wait_for_neural_search", lambda: True)
     return monkeypatch
 
 
@@ -85,3 +86,11 @@ def test_if_empty_seeds_an_empty_account(stubbed, tmp_path):
     stubbed.setattr(seed, "_seeded_file_count", lambda _db, _user: next(counts), raising=False)
 
     assert seed.main(["import", "--bundle", str(tmp_path), "--if-empty"]) == seed.EXIT_OK
+
+
+def test_the_import_seeds_nothing_when_neural_search_never_became_ready(stubbed, tmp_path):
+    """Must fire: an item indexed without embeddings stays keyword-only (neural_ready.py)."""
+    stubbed.setattr(seed, "wait_for_neural_search", lambda: False)
+    stubbed.setattr(seed, "_seed_item", lambda *_a: pytest.fail("seeded without embeddings"))
+
+    assert seed.main(["import", "--bundle", str(tmp_path)]) == seed.EXIT_FAILED

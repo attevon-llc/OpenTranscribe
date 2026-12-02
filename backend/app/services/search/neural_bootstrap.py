@@ -137,17 +137,23 @@ def _bootstrap_local_mode(ml_service: Any) -> BootstrapResult:
         return BootstrapResult(state="degraded", stage="ml_settings", detail=detail, model_id=None)
 
     # Check for available local models (offline deployment support)
+    default_model = settings.OPENSEARCH_NEURAL_MODEL
     local_models = ml_service.get_available_local_models()
     if local_models:
         model_names = [m["short_name"] for m in local_models]
         logger.info(f"Found {len(local_models)} local models for offline use: {model_names}")
-    else:
-        logger.warning("No local models found - attempting automatic download")
+    # Keyed on the DEFAULT model being registrable, not on any cache existing: a cache from
+    # before #638 holds the zip without its config.json, which counted as "found locally" and
+    # skipped the downloader, the one place that fetches the missing config. Every fresh
+    # OpenSearch on such a cache then failed offline registration and stayed keyword-only.
+    if not ml_service.can_register_offline(default_model):
+        logger.warning(
+            f"Default model {default_model} is not cached with its config.json - "
+            "attempting automatic download"
+        )
 
         from app.services.search.model_downloader import check_internet_connectivity
         from app.services.search.model_downloader import ensure_model_downloaded
-
-        default_model = settings.OPENSEARCH_NEURAL_MODEL
 
         if check_internet_connectivity():
             logger.info(f"Internet available - downloading default model: {default_model}")
@@ -169,7 +175,6 @@ def _bootstrap_local_mode(ml_service: Any) -> BootstrapResult:
     if active_model_id:
         logger.info(f"Neural search already has active model: {active_model_id}")
     else:
-        default_model = settings.OPENSEARCH_NEURAL_MODEL
         logger.info(f"No active model, attempting to setup default: {default_model}")
 
         local_path = ml_service.get_local_model_path(default_model)

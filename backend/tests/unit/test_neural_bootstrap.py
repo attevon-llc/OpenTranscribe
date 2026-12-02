@@ -110,6 +110,9 @@ class _EventuallyReadyMLService:
     def get_local_model_path(self, _model_name: str):
         return "/ml-models/all-MiniLM-L6-v2"
 
+    def can_register_offline(self, _model_name: str) -> bool:
+        return True
+
     def ensure_model_deployed(self, _model_name: str) -> str | None:
         self.calls += 1
         if self.calls == 1:

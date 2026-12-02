@@ -16,7 +16,9 @@ Rows come from the same builder the evaluation corpus uses
 needs and the evaluation corpus does not: the real media object in storage (a player that
 404s is worse than no demo), the speakers' display names, and the production indexing and
 redaction tasks run in this process (``mode="eager"``), so the demo is settled when the
-command exits. It exits non-zero, and the reset keeps the public port closed, if any file is
+command exits. Before the first item it waits for neural search (``neural_ready.py``): an item
+indexed before the embedding model is ready stays keyword-only for good. It exits non-zero, and
+the reset keeps the public port closed, if neural search never became ready, if any file is
 still pending a redaction scan afterwards or the demo account does not own exactly the
 manifest's items.
 
@@ -46,6 +48,7 @@ from app.scripts.demo_seed.bundle import SeedItem
 from app.scripts.demo_seed.bundle import load_bundle
 from app.scripts.demo_seed.conversations import SeedConversation
 from app.scripts.demo_seed.conversations import load_conversations
+from app.scripts.demo_seed.neural_ready import wait_for_neural_search
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -310,6 +313,8 @@ def _import(bundle: Path, if_empty: bool = False) -> int:
         print(f"the account already owns {owned_before} file(s); not importing (--if-empty)")
         return EXIT_OK
     conversations = load_conversations(bundle, {i.id for i in items})
+    if not wait_for_neural_search():
+        return EXIT_FAILED
     uuid_by_item: dict[str, str] = {}
     for item in items:
         uuid_by_item[item.id] = _seed_item(item, version, user_id)

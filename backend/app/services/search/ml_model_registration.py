@@ -118,6 +118,15 @@ class MLModelRegistrationMixin(MLModelHost):
         logger.debug(f"Local model not found: {model_path}")
         return None
 
+    def can_register_offline(self, model_name: str) -> bool:
+        """Whether the model's zip AND its published config.json are cached (issue #638).
+
+        A zip on its own is found by :meth:`get_local_model_path` but cannot be registered:
+        OpenSearch rejects a ``file://`` registration without the config's ``model_config``.
+        """
+        local_path = self.get_local_model_path(model_name)
+        return local_path is not None and self._read_local_model_config(local_path)[0] is not None
+
     def get_available_local_models(self) -> list[dict[str, Any]]:
         """List all models available on the local filesystem.
 

@@ -61,7 +61,7 @@ def _drift(file_uuid: str) -> dict:
             reindex=lambda **_kw: ReindexDispatch.ALREADY_PENDING,  # counts, queues nothing
             facts=lambda _file_id: None,
         )
-        expected = label_reindex._expected_labels(db, [int(media.id)])[int(media.id)]
+        expected = label_reindex.expected_speaker_labels(db, [int(media.id)])[int(media.id)]
         held = label_reindex.indexed_speaker_labels([file_uuid]).get(file_uuid, set())
         return {
             'scanned': outcome.scanned,

@@ -653,14 +653,22 @@ phase_06_api_smoke() {
     if [[ ! -d "$TEST_MEDIA_DIR" ]]; then
         as_record FAIL "TEST_MEDIA_DIR missing: $TEST_MEDIA_DIR"
     else
-        # Pick up to 3 small real media files from the dir
-        local media_files=()
+        # Two small real AUDIO files plus one VIDEO. The video is not optional: with audio only,
+        # no thumbnail is ever generated, and an FFmpeg without libwebp (every thumbnail failing,
+        # logged not raised) passed the v0.7.0 rehearsal. fc_check_thumbnail judges it below.
+        local media_files=() test_video=""
         while IFS= read -r f; do
             media_files+=("$f")
         done < <(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
-                    \( -iname "*.mp3" -o -iname "*.m4a" -o -iname "*.mp4" \
+                    \( -iname "*.mp3" -o -iname "*.m4a" \
                        -o -iname "*.wav" -o -iname "*.flac" -o -iname "*.ogg" \) \
-                    -size "-$TEST_MEDIA_MAX_SIZE" | head -2)
+                    -size "-$TEST_MEDIA_MAX_SIZE" | sort | head -2)
+        test_video="$(ac_find_test_video "$TEST_MEDIA_DIR" "$TEST_MEDIA_MAX_SIZE")"
+        if [[ -n "$test_video" ]]; then
+            media_files+=("$test_video")
+        else
+            as_record FAIL "no video in $TEST_MEDIA_DIR" "run ./scripts/release-tests/provision-test-media.sh (release-test-clip-v.mp4)"
+        fi
         if (( ${#media_files[@]} == 0 )); then
             as_record FAIL "no media files found in $TEST_MEDIA_DIR (need at least one .mp3/.m4a/.wav/.mp4 under 5 MB)"
         else

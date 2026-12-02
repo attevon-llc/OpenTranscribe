@@ -57,14 +57,22 @@ Set TEST_MEDIA_DIR to a directory of your own small speech clips instead."
 log "source: $(basename "$SOURCE")"
 mkdir -p "$TEST_MEDIA_DIR"
 
-# Three clips from different offsets: the scenarios upload up to three files, and
+# Four clips from different offsets (three audio, one video): the scenarios upload up to three, and
 # distinct content makes a per-file transcript diff meaningful rather than
 # comparing a file against a copy of itself.
 #
 # 45 s of 64 kbps mono mp3 is ~360 KB — comfortably under the 5 MB cap, long
 # enough for diarization to have something to segment.
+# measure_mean_volume FILE -- mean volume in dB (empty when it cannot be measured).
+mean_volume() {
+    ffmpeg -hide_banner -i "$1" -af volumedetect -f null - 2>&1 \
+        | sed -n 's/.*mean_volume: \(-\?[0-9.]*\) dB.*/\1/p' | head -1
+}
+
+# make_clip NAME START DURATION [VIDEO] -- derive one clip; any 4th argument makes it a small
+# VIDEO (the audio-only clips never exercise thumbnail generation, which is the point of it).
 make_clip() {
-    local name="$1" start="$2" duration="$3"
+    local name="$1" start="$2" duration="$3" video="${4:-}"
     local out="$TEST_MEDIA_DIR/$name"
 
     if [[ -f "$out" && "$FORCE" == false ]]; then
@@ -72,10 +80,19 @@ make_clip() {
         return 0
     fi
 
-    ffmpeg -hide_banner -loglevel error -y \
-        -ss "$start" -t "$duration" -i "$SOURCE" \
-        -vn -ac 1 -ar 16000 -b:a 64k \
-        "$out"
+    if [[ -n "$video" ]]; then
+        # 320 px wide H.264 + AAC: a few hundred KB, a real video stream for the thumbnail path.
+        ffmpeg -hide_banner -loglevel error -y \
+            -ss "$start" -t "$duration" -i "$SOURCE" \
+            -vf scale=320:-2 -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p \
+            -c:a aac -ac 1 -ar 16000 -b:a 64k -movflags +faststart \
+            "$out"
+    else
+        ffmpeg -hide_banner -loglevel error -y \
+            -ss "$start" -t "$duration" -i "$SOURCE" \
+            -vn -ac 1 -ar 16000 -b:a 64k \
+            "$out"
+    fi
 
     [[ -s "$out" ]] || die "ffmpeg produced an empty file: $out"
 
@@ -83,8 +100,7 @@ make_clip() {
     # check and then fail the scenario's "segments[] non-empty" assertion an hour
     # later, which is the failure this script exists to prevent.
     local mean
-    mean=$(ffmpeg -hide_banner -i "$out" -af volumedetect -f null - 2>&1 \
-        | sed -n 's/.*mean_volume: \(-\?[0-9.]*\) dB.*/\1/p' | head -1)
+    mean=$(mean_volume "$out")
     if [[ -z "$mean" ]]; then
         warn "$name: could not measure volume"
     elif awk -v m="$mean" 'BEGIN{exit !(m+0 < -50)}' 2>/dev/null; then
@@ -101,6 +117,11 @@ make_clip "release-test-clip-b.mp3" 180 45
 # processed by the new release and every feature check that reads "the newest completed file"
 # judged a legacy row (the v0.6.0 rehearsal: post-processing run_at null, no diarization engine).
 make_clip "release-test-clip-c.mp3" 300 45
+# A VIDEO clip. Every other clip is audio, so no video ever reached the pipeline and a build whose
+# FFmpeg lacked libwebp (every thumbnail failed; the failure is logged, not raised) passed the
+# v0.7.0 rehearsal. fc_check_thumbnail needs a completed video. Sorts after clip-c, which the
+# upgrade scenario relies on for its unseen post-upgrade upload.
+make_clip "release-test-clip-v.mp4" 110 25 video
 
 echo
 log "TEST_MEDIA_DIR=$TEST_MEDIA_DIR"

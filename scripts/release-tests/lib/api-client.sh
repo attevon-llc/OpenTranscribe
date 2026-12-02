@@ -349,6 +349,36 @@ print(v if v else "")
     fi
 }
 
+# ac_find_test_video DIR MAX_SIZE -- the first (sorted) video in DIR under MAX_SIZE (a `find -size`
+# value such as 100M); empty when there is none. The rehearsal media includes one video so the
+# thumbnail path runs (provision-test-media.sh); a scenario that does not upload it cannot judge
+# fc_check_thumbnail.
+ac_find_test_video() {
+    local found
+    found="$(find "$1" -maxdepth 1 -type f \
+        \( -iname "*.mp4" -o -iname "*.mov" -o -iname "*.webm" -o -iname "*.mkv" -o -iname "*.m4v" \) \
+        -size "-$2" 2>/dev/null | sort)" || found=""
+    echo "${found%%$'\n'*}"
+}
+
+# ac_upload_test_video TIMEOUT_S WHERE -- upload the rehearsal video and wait for it to complete,
+# RECORDING the outcome (a missing video is a FAIL, never a skip: without one fc_check_thumbnail
+# has nothing to judge). WHERE names the stack in the labels ("upgraded stack"). Always returns 0.
+ac_upload_test_video() {
+    local timeout="$1" where="$2" video fid
+    video="$(ac_find_test_video "${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}" "${TEST_MEDIA_MAX_SIZE:-100M}")"
+    if [[ -z "$video" ]]; then
+        as_record FAIL "video upload ($where)" "no video in TEST_MEDIA_DIR (run provision-test-media.sh)"
+    elif ! fid=$(ac_upload_file "$video"); then
+        as_record FAIL "video upload accepted ($where)" "$(basename "$video")"
+    elif ac_wait_for_file_status "$fid" "$timeout"; then
+        as_record PASS "video transcription completed ($where)" "$fid"
+    else
+        as_record FAIL "video transcription completed ($where)" "file $fid not completed within ${timeout}s"
+    fi
+    return 0
+}
+
 ac_wait_for_file_status() {
     # Poll /api/files/<uuid> until status == completed (or error/timeout).
     local file_uuid="$1"

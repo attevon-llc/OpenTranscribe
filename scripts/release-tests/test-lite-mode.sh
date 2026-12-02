@@ -114,8 +114,7 @@ TEST_PORTS="$TEST_FRONTEND_PORT $TEST_BACKEND_PORT $TEST_FLOWER_PORT $TEST_POSTG
 TEST_ADMIN_EMAIL="${TEST_ADMIN_EMAIL:-admin@example.com}"
 TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-password}"
 
-# Small real WAV used by test_lite_mode_mocked_providers.py — 7 canned
-# segments / 2 canned speakers, already proven against the mock.
+# Small real WAV from test_lite_mode_mocked_providers.py: 7 canned segments, 2 speakers.
 TEST_SAMPLE_WAV="$REPO_ROOT/backend/tests/fixtures/media/sample_short.wav"
 
 DO_CLEANUP=0
@@ -846,6 +845,7 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
         fi
     fi
 
+    ac_upload_test_video 600 "lite"  # the WAV above yields no thumbnail; fc_check_thumbnail needs a video
     local alembic_head expected_head
     alembic_head=$(docker exec "$(gr_service_container postgres)" \
         psql -U postgres -d opentranscribe -tAc \

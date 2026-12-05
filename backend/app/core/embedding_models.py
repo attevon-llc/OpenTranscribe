@@ -62,9 +62,9 @@ class SpeakerEmbeddingModelPin:
     """Which model produced the vectors of ``speakers_v5``; stored in the index ``_meta``.
 
     ``model_revision`` and ``model_sha256`` are the pinned revision and file hash of the engine's
-    provisioning manifest (plan D2, written by L1-F's ``ot-engine models lock``). They stay
-    ``None`` until that manifest is locked and this constant is set from it; the voiceprint
-    upgrade's prepare step then refuses to mix vectors from a model it cannot name.
+    provisioning manifest (plan D2, written by L1-F's ``ot-engine models lock``). A value that is
+    ``None`` is not known yet; the voiceprint upgrade refuses to write vectors from a model it
+    cannot name (``PauseReason.MODEL_UNPINNED``).
     """
 
     embedding_model: str
@@ -75,7 +75,11 @@ class SpeakerEmbeddingModelPin:
 #: Read, never copied: every consumer (the index ``_meta``, the write guard) takes it from here.
 SPEAKER_EMBEDDING_MODEL = SpeakerEmbeddingModelPin(
     embedding_model="pyannote/wespeaker-voxceleb-resnet34-LM",
-    model_revision=None,
+    # ``<repository>@<revision>`` of the manifest's ``diar`` set: the exact string the engine
+    # reports as ``Provenance.diarization_model`` (ot-engine-diar ``load.rs``).
+    # ``test_speaker_model_pin_matches_manifest.py`` holds it equal to the manifest. The sha256
+    # stays ``None`` until ``ot-engine models lock`` fills the manifest's hashes.
+    model_revision="avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",
     model_sha256=None,
 )
 

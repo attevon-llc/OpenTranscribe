@@ -1,0 +1,361 @@
+# v0.8.0 upstream proposals to avencera (speakrs, scriptrs, cudakit)
+
+- **Date:** 2026-12-05. **Lane:** L1-I (Wave 1 plan §12, content from its §15 and §15.5).
+- **Status: every PR and issue text below is HELD until our end-to-end build passes** (owner rule
+  of 2026-12-05). The owner wants our version built and tested end to end before any of this
+  reaches the upstream authors, so they never get early or wrong code. Until then nothing is
+  pushed, opened or commented upstream. The coordinator opens each item with the owner's approval
+  once that build is green, and records the URL in `engine/upstream/UPSTREAM_PRS.md` (the
+  ledger).
+- **Licence:** everything offered here is Apache-2.0, the crates' own licence (owner ruling D18).
+- **Format.** The format that already worked with this maintainer for diar-native: motivation,
+  evidence, change summary, and "upstream may prefer…". A design change is opened as an issue
+  first (diar-native `docs/UPSTREAM_PRS.md`, PR-4).
+- **Where the evidence comes from.** Each number cited is a row of
+  `docs/benchmark-results/v080/go-no-go.md` from M0, or a row of M1. Until M0 has run, the cells
+  hold `⟨Sx: what⟩` placeholders. The coordinator fills them from those rows before anything is
+  opened. **No number in this document was guessed.**
+- **Code paths** are file and line at the pinned tags (scriptrs `v0.5.1` = `859cea0`, speakrs
+  `v0.8.1`, cudakit `v0.3.0`), read from the published crate sources on 2026-12-05.
+
+| ID | Crate | What | Status | Evidence rows | v0.8.0 works without it? |
+|---|---|---|---|---|---|
+| U1 | scriptrs | explicit cache budget | patch ready, PR text ready, **held** | S2, S7 | only through S7's load-order workaround |
+| U2a | scriptrs, speakrs | device ordinal | written up; patches after G0 | S5 | yes |
+| U2b | scriptrs, speakrs | runtime or stream injection | design issue drafted; opens after G0 | S5 | yes; no upstream stream priorities |
+| U3 | speakrs | device-resident PCM inputs | design issue drafted; opens after G0 | S12, M1 E6 | yes, on the interim host path |
+| U4 | scriptrs | device-resident features | design issue drafted; opens after G0 | S12 | yes, on the interim host path |
+| U5–U11 | both | proposals | written up; each opens on its trigger | per item | yes, except U8 (see there) |
+
+---
+
+## U1: scriptrs, explicit workspace-cache budget
+
+### Problem and upstream code path
+
+scriptrs keeps each CUDA batch shape's buffers and captured graphs in a cache, so a later batch
+of the same shape replays them. Two caches size themselves from the memory that happens to be
+free when they are made:
+
+- the model's `ShapeCache`: `src/cuda/model.rs:35` (`CACHE_SHARE_DIVISOR = 2`) and `:235-237`
+  (`mem_get_info` after the weights load, then `ShapeCache::new(free / CACHE_SHARE_DIVISOR)`);
+- each scheduler batcher's `EncoderCache`: `src/cuda/batcher.rs:115-123`
+  (`budget: free / CACHE_SHARE_DIVISOR`, computed again when the scheduler starts).
+
+`SchedulerConfig::{max_batch, decoder_rows}` bound batch shapes but not how many are cached.
+The result depends on load order:
+
+- a model loaded first on an empty card claims half of nearly the whole card;
+- loaded last, it claims half of what the others left.
+
+The two budgets are computed separately, from nearly the same free memory. A process that runs
+both the long-form pipeline and a scheduler can therefore let the two caches together approach
+**all** of the free memory.
+
+### Our measured need
+
+OpenTranscribe's engine holds speakrs diarization, Parakeet (scriptrs) and Whisper resident on
+one 12 GB RTX 3080 Ti, and loads and evicts the evictable family at run time. A budget taken as
+a share of "free at load" cannot be planned: it changes with every load order and every evict and
+reload.
+
+| Measurement | Row | Value |
+|---|---|---|
+| free VRAM before the Parakeet load, empty card | S2 | ⟨S2: free before load⟩ |
+| free VRAM after a sweep over six window shapes | S2 | ⟨S2: free after sweep⟩ |
+| resident VRAM, load order "Parakeet first" | S7 | ⟨S7: order 1 resident / peak⟩ |
+| resident VRAM, load order "Parakeet last" | S7 | ⟨S7: order 2 resident / peak⟩ |
+| resident VRAM, "Parakeet first" with this patch at `cache_budget_mb` | S7 | ⟨S7: order 3 resident / peak, budget used⟩ |
+| both caches report the configured budget on the GPU | S7 | ⟨S7: `gpu_caches_keep_a_byte_budget` pass/fail⟩ |
+
+### The change
+
+Patch: `engine/upstream/patches/scriptrs/0001-explicit-cache-budget.patch` (sha256 in the
+ledger). In the crate:
+
+- `CacheBudget` (public, `#[non_exhaustive]`):
+  - `ShareOfFree { divisor: NonZeroUsize }`;
+  - `Bytes(usize)`;
+  - `CacheBudget::HALF_OF_FREE`, which is the `Default` and today's behaviour;
+  - `bytes(free)`.
+- `ModelBundle::with_cache_budget(budget)` (`cuda` feature): the model's shape cache.
+- `SchedulerConfig::cache_budget: Option<CacheBudget>`: `None`, the default, inherits the
+  model's budget; `Some` sets that scheduler's encoder cache alone.
+- Both caches evict through one helper, `evict_over_budget`. Behaviour is unchanged: least
+  recently used first; the batcher never evicts the shape being added; a shape larger than the
+  whole budget is kept, alone.
+- README (CUDA section) and CHANGELOG (`[Unreleased]`).
+
+### Tests
+
+- **Host-only (run in their CI):**
+  - default equals the old formula (`free / 2` for 0, 1, 7, 11 811 160 064 and `usize::MAX`);
+  - divisor and byte forms;
+  - a native bundle keeps its budget through `with_precision`;
+  - Core ML ignores it;
+  - the scheduler inherits by default;
+  - four eviction tests on stand-in shapes: LRU order, recency refresh, the kept shape, emptying
+    without a kept shape.
+- **GPU, `#[ignore]` (their `just gpu-parity` style):** `gpu_caches_keep_a_byte_budget` loads with
+  `Bytes(64 MiB)` and checks three things:
+  - the shape cache stays within it (or holds one oversized shape) over three lengths;
+  - a batcher with `None` inherits it;
+  - `Some(Bytes(96 MiB))` overrides it.
+- **Red first:** see the ledger (two planted defects, each caught by a named test).
+
+### Is v0.8.0 viable without it?
+
+Only through S7's workaround, loading scriptrs last. That breaks as soon as models are evicted
+and reloaded, which is why owner ruling D6a allows a one-patch pinned fork if this is not merged
+by the start of Wave 2.
+
+### PR text (held until our end-to-end build passes)
+
+Title: `Add an explicit cache budget for the CUDA shape caches`
+
+<!-- U1-PR-BODY-START -->
+## Why
+
+The CUDA backend caches each batch shape's buffers and graphs, which is what makes replays fast.
+Today both caches size themselves from the memory free when they are made:
+
+- the model's shape cache, `free / CACHE_SHARE_DIVISOR` after the weights load
+  (`src/cuda/model.rs`);
+- each scheduler's encoder cache, the same formula when the scheduler starts
+  (`src/cuda/batcher.rs`).
+
+That works well when scriptrs has the GPU to itself. We run Parakeet next to speakrs and a
+Whisper model on one 12 GB card, and load and unload models at run time. There, the budget
+depends on load order:
+
+- loaded first, the caches may grow to half of nearly the whole card;
+- loaded last, they get half of the leftovers.
+
+The two budgets are also computed separately. A process that uses both the long-form pipeline
+and a scheduler can let them together reach almost all of the free memory.
+
+Measured on an RTX 3080 Ti (12 GB), Parakeet v3, scriptrs 0.5.1:
+
+| | VRAM free before load | resident after a six-shape sweep | peak in a 30 min mixed run |
+|---|---|---|---|
+| Parakeet loaded first | ⟨S2/S7⟩ | ⟨S7⟩ | ⟨S7⟩ |
+| Parakeet loaded last | ⟨S7⟩ | ⟨S7⟩ | ⟨S7⟩ |
+| Parakeet first, `CacheBudget::Bytes(⟨cache_budget_mb⟩ MiB)` | ⟨S7⟩ | ⟨S7⟩ | ⟨S7⟩ |
+
+## What changes
+
+- `CacheBudget`, with `HALF_OF_FREE` as the default (exactly today's behaviour) and `Bytes(n)`
+  for a fixed size. `#[non_exhaustive]`, so a share-of-total form can be added later.
+- `ModelBundle::with_cache_budget` sets the model's shape-cache budget.
+- `SchedulerConfig::cache_budget: Option<CacheBudget>`. `None` (the default) inherits the
+  model's budget, so one setting at load bounds both caches. `Some` overrides it for one
+  scheduler.
+- The two LRU eviction loops become one helper with the same behaviour, so eviction has
+  host-only tests.
+- README (CUDA section) and CHANGELOG.
+
+Nothing changes for existing users. Code that builds `SchedulerConfig` with
+`..SchedulerConfig::default()`, as every example and test here does, compiles unchanged. A struct
+literal that names every field needs `cache_budget: None`; that is noted in the CHANGELOG.
+
+## Tests
+
+- Host-only: the default equals the old `free / 2`; the byte and divisor forms; the bundle keeps
+  its budget; Core ML ignores it; the scheduler inherits by default; four eviction tests on
+  stand-in shapes (LRU order, a shape used again is kept, the shape being added is never evicted,
+  an oversized shape stays alone).
+- GPU, `#[ignore]` like the other device tests: `gpu_caches_keep_a_byte_budget` loads with a
+  64 MiB byte budget and checks three things. The shape cache keeps to it over three input
+  lengths. A batcher inherits it. A batcher's own budget overrides it.
+- `cargo fmt`, `cargo clippy --all --all-targets --all-features -D warnings` (crate and Python
+  bindings), the docs.rs doc build and `cargo test --all-features` pass. We ran the GPU test on
+  an RTX 3080 Ti: ⟨S7: result⟩.
+
+## Upstream may prefer
+
+- One budget shared by both caches instead of one each, or a share of **total** memory instead
+  of free. The enum is `#[non_exhaustive]` so either can be added; we kept today's semantics.
+- Keeping the two eviction loops separate. The helper exists only so eviction is testable
+  without a GPU; we are happy to drop it.
+- A different name or home for the setting (for example only on `SchedulerConfig`).
+
+Contributed under the repository's Apache-2.0 licence.
+<!-- U1-PR-BODY-END -->
+
+---
+
+## U2: device selection (scriptrs and speakrs)
+
+### U2a: device ordinal (one small PR per crate; patches written after G0)
+
+- **Problem and code path.**
+  - speakrs: `CudaRuntime::new(ordinal)` takes an ordinal (`src/inference/cuda/runtime.rs:38`),
+    but the model loaders pass `0`: `src/inference/segmentation/cuda.rs:171` and
+    `src/inference/embedding/cuda.rs:649`.
+  - scriptrs opens `CudaRuntime::open(0, Options::default())` in `src/cuda/model.rs:231` and
+    `src/cuda/streaming.rs:146`, and `StreamingModel` opens device `0`
+    (`src/streaming.rs:166`).
+- **Our need.** None for correctness: the engine runs one process per card with
+  `CUDA_VISIBLE_DEVICES` [MP §3.3]. The ordinal is what U2b builds on, and it removes the "one
+  process per card" constraint.
+- **Proposed API.**
+  - speakrs: `RuntimeConfig::with_cuda_device(ordinal)`, default 0.
+  - scriptrs: an ordinal on the native load path, default 0. That could be
+    `ModelBundle::with_cuda_device`, beside `with_precision`, and the same on `StreamingConfig`.
+- **Tests.** Host-only, with cudakit's `test-support` fixtures: an ordinal beyond the device
+  count returns the crate's no-device error.
+- **Evidence.** S5 ⟨S5: one context shared across cudakit crates; concurrent launches⟩.
+- **v0.8.0 without it:** yes.
+- **Patch files (after G0):**
+  - `engine/upstream/patches/scriptrs/0002-device-ordinal.patch`;
+  - `engine/upstream/patches/speakrs/0001-device-ordinal.patch`.
+
+### U2b: runtime or stream injection (design issue first, with a prototype patch)
+
+- **Problem and code path.** `cudakit::Gpu::open` retains the primary context and creates a new
+  non-blocking stream with no priority (`cudakit 0.3.0 src/gpu.rs:45-88`, stream at `:84`).
+  cudarc can create streams with a priority (`cudarc 0.19.10 src/driver/safe/core.rs:748`
+  `new_stream_with_priority`). A caller therefore cannot:
+  - give a scriptrs or speakrs model a priority stream;
+  - order the model's work after its own buffers with its own events (`CudaStream::wait`,
+    `record_event`: `core.rs:821, 806`).
+- **Our need.**
+  - U3 and U4 need device buffers from our arena, in the same context, ordered by our events.
+  - Wave 4's live path needs a stream priority for interactive work.
+- **Proposed API (to discuss).** Load a model on an already-open cudakit runtime, or at least on
+  a caller-provided stream. Default behaviour unchanged.
+- **Evidence.** S5 ⟨S5: stream-priority finding⟩.
+- **v0.8.0 without it:** yes. Upstream streams get no priority, so L4-D cannot prioritise them.
+- **Prototype:** `engine/upstream/patches/draft/`, written after G0.
+
+**Issue text (held):** *"Accept a caller's cudakit runtime or stream when loading a model."*
+
+We embed scriptrs and speakrs in one process with our own CUDA kernels. Each model opens its own
+runtime on the primary context and its own unprioritised stream. We would like to:
+
+1. hand a model a stream we created, with a priority;
+2. hand it device buffers ordered by our events.
+
+Would you accept a load option that takes an existing `cudakit` runtime or stream? The default
+stays as today. We have a prototype and S5's measurements ⟨S5⟩ to share.
+
+---
+
+## U3: speakrs, device-resident PCM inputs (design issue first, with a prototype)
+
+- **Problem and code path.** speakrs takes the whole recording as host `&[f32]`
+  (`src/pipeline.rs:96`, `src/pipeline/types/data.rs:145`). It uploads the audio span each batch
+  covers twice:
+  - once for segmentation: `src/inference/cuda/segmentation.rs:330-352`, `run_span`,
+    `memcpy_htod` at `:348`, then `unfold_windows`;
+  - once for the embedding filterbank: `src/inference/embedding/cuda.rs:222-269`, "uploading the
+    audio they cover once".
+
+  The copies come from the caller's pageable memory. A caller whose audio is already on the
+  device uploads it again.
+- **Our need.**
+  - ⟨S12: H2D bytes per audio hour speakrs uploads today⟩ against our budget of 121 MB per audio
+    hour on landed paths;
+  - ⟨S12: pinned against pageable GB/s⟩;
+  - M1 row E6.
+- **Proposed API.** An audio source for the CUDA modes with two forms:
+  - the host slice, as today;
+  - a **device span provider**: for a sample range, it returns a device `f32` buffer in the same
+    context and an event to wait on.
+
+  `run_span` and the filterbank's span path start from that buffer. A device-to-device copy into
+  the graph's input buffer happens outside capture, so cudakit's `capture` contract is
+  unchanged. CPU and CoreML modes are untouched. This depends on U2b (same context, our events).
+- **Our side.** The DevicePcm arena (L1-G2b) and the `pcm_gather_f32` kernel (L2-M).
+- **Tests.**
+  - Host-only for the plumbing.
+  - A GPU test (theirs to run): the device-input path gives bit-identical segmentation logits
+    and embeddings to the host path on one file.
+- **v0.8.0 without it:** yes. Diarization keeps uploading from the host, measured and reported as
+  `memory = upstream`. The H2D budget then applies only to paths that have landed [MP §3.11.1].
+- **Prototype:** `engine/upstream/patches/draft/`, after G0 and S12.
+
+**Issue text (held):** *"Let the CUDA pipeline read audio that is already on the device."*
+
+speakrs uploads each batch's audio span once for segmentation and once for the filterbank, from
+the caller's pageable slice. Our engine decodes audio to the device once and serves every model
+from there. On an RTX 3080 Ti, speakrs uploads ⟨S12⟩ per audio hour today. Would a device span
+provider (sample range → device buffer + event) fit your design? We have a prototype that keeps
+the host path and the graph-capture contract unchanged.
+
+---
+
+## U4: scriptrs, device-resident features (design issue first, with a prototype)
+
+- **Problem and code path.**
+  - scriptrs computes log-mel on CPU threads (`src/frontend.rs`, `realfft`).
+  - It stages the features in pinned memory (`src/cuda/encoder.rs:211` `mel_host:
+    HostStaging<f32>`) and uploads them (`:691-692`).
+  - A caller with a device front end cannot hand over features already on the device, and the
+    CPU front end is on the critical path.
+- **Our need.**
+  - ⟨S12: CPU front-end seconds per audio hour⟩;
+  - ⟨S12: feature bytes uploaded per audio hour⟩.
+- **Proposed API.** An entry point on the encoder batch path that accepts prepared windows as
+  **device features**: a device tensor view in the same context, its frame count, and an event
+  to wait on. It is exposed on `TranscriptionScheduler` and the long-form pipeline too. Bucketing,
+  batching and the decode lane are unchanged. Depends on U2b.
+- **Our side.** `logmel_parakeet` (L2-M), reading DevicePcm, matching scriptrs' own front end
+  within the tolerance S12 records.
+- **Tests.**
+  - Host-only for the plumbing.
+  - A GPU test: tokens are identical for device features copied from the CPU front end's output.
+- **v0.8.0 without it:** yes, on the interim path (CPU log-mel, host features), measured.
+
+**Issue text (held):** *"Accept log-mel features that are already on the device."*
+
+The CPU front end costs ⟨S12⟩ CPU-seconds per audio hour for us, and the features are uploaded
+again after it. Would you take an entry point that accepts device features (view + frame count +
+event) in place of audio? Bucketing and decode stay as they are.
+
+---
+
+## U5–U11: proposals written now, opened only on their trigger
+
+| # | Crate | Proposal | Upstream code path | Trigger to open (G0 / M1 row) | v0.8.0 without it |
+|---|---|---|---|---|---|
+| U5 | scriptrs | request priority, deadline and per-request fairness in `TranscriptionScheduler` | serves the oldest request first: `src/scheduler.rs:7, 730, 818` | S2's fairness run shows head-of-line blocking, or the D15 re-decode engines need live priority (S6b) | yes: L2-A submits bounded slices and rotates jobs |
+| U6 | scriptrs, speakrs | an optional gate / step hook and a cancel check between batches | scriptrs' model loop and speakrs' batch loop (`pipeline/queued.rs:401-470`) | S6 red at G0, or M1 row E10 shows an interactive unit waiting behind a long file beyond the Wave 4 live budget | yes for Wave 1; decides how L4-C shares the diarization models |
+| U7 | scriptrs | a per-window result callback | the scheduler merges windows before returning (`src/scheduler.rs`) | Wave 2 progress events need it | yes (progress per job) |
+| U8 | scriptrs | a public scan API over its native Silero VAD | `src/native/silero.rs:61, 112` are `pub(crate)`; only `VadModel` / `VadSegmentationConfig` are public (`src/lib.rs:200`) | Wave 2: the Whisper path and live endpointing share one VAD | **no** VAD in Rust without it or a second implementation; the Wave 2 plan decides |
+| U9 | scriptrs | ship prebuilt cubins for sm_80/86/89 | it ships PTX only (`src/cuda/ptx/*.ptx`), JIT-compiled on first load | G5 cold start with a cold kernel cache misses its target | yes: `CUDA_CACHE_PATH` on the models volume |
+| U10 | speakrs | built-in tune recipes for the RTX 3080 Ti and A10G | tune file from `SPEAKRS_CUDA_TUNE_FILE` (`src/inference/cuda/tuning/file.rs:270`) | S1 done (data-only PR, could open in Wave 1 once held status lifts) | yes: the tune file ships on the models volume |
+| U11 | speakrs | a batched CUDA path for `EmbeddingModel::embed_batch` | a loop over `embed_masked`: `src/inference/embedding.rs:319-345` | M1 row E3/E6 shows `Embed` throughput limits the Wave E migration | yes, slower |
+
+Each is written up as an issue in the diar-native format (motivation, evidence row, proposed
+API, "upstream may prefer…") when its trigger fires. Until then this table is the record.
+
+---
+
+## Opening sequence, once the hold lifts (for the coordinator)
+
+All commands below need the owner's approval and must not run before our end-to-end build passes.
+The fork and branch publication is open item 1 of the ledger: how CI and other machines get
+patched code. The commands assume the owner chose a fork under `attevon-llc`.
+
+```bash
+# 1. U1: publish the branch to a fork (once the owner has decided item 1 of the ledger)
+gh repo fork avencera/scriptrs --org attevon-llc --clone=false
+git -C /mnt/nvm/repos/scriptrs push https://github.com/attevon-llc/scriptrs.git \
+  ot/v080-explicit-cache-budget
+
+# 2. U1: the PR, with the body above (after the ⟨Sx⟩ cells are filled from go-no-go.md)
+sed -n '/^<!-- U1-PR-BODY-START -->$/,/^<!-- U1-PR-BODY-END -->$/{//!p}' \
+  docs/design/v080_upstream_proposals.md > .claude/tmp/u1-pr-body.md
+gh pr create --repo avencera/scriptrs --base master \
+  --head attevon-llc:ot/v080-explicit-cache-budget \
+  --title "Add an explicit cache budget for the CUDA shape caches" \
+  --body-file .claude/tmp/u1-pr-body.md
+
+# 3. U2b, U3, U4: design issues, after G0 (texts above, ⟨Sx⟩ filled)
+gh issue create --repo avencera/scriptrs --title "..." --body-file <file>
+gh issue create --repo avencera/speakrs  --title "..." --body-file <file>
+```
+
+After each one, write the URL into the ledger row and into `engine/upstream/pins.toml`
+(`upstream_pr`).

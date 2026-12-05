@@ -135,3 +135,36 @@ def test_the_model_fingerprint_can_be_completed_later(cluster):
     assert merged["math"] == "fp32" and merged["dim"] == 256, "existing keys survive the put"
     assert cluster.meta(V5)["engine_version"] == "0.8.0"
     assert cluster.mapping_puts[-1][1]["_meta"]["migrated_from"] is None
+
+
+@pytest.mark.parametrize("legacy", [None, "speakers_v4", "speakers_v3"])
+def test_the_speaker_writers_write_the_index_the_matcher_reads(cluster, monkeypatch, legacy):
+    """After the boot bootstrap, both voiceprint writers target the one index the ``speakers``
+    alias resolves to, and the matcher searches through that alias: a voice written is a voice
+    that can be matched, on a fresh install and on an upgraded one."""
+    from app.services.opensearch_service import matching
+    from app.services.opensearch_service import speaker_write
+
+    if legacy:
+        cluster.add_index(legacy, aliases=(get_speaker_index(),), docs=3)
+    # No ids in the batch, so the consent lookup opens no session; the policy gate is a DB read.
+    monkeypatch.setattr(speaker_write, "assert_voiceprint_write_allowed", lambda *_a, **_k: True)
+    monkeypatch.setattr(speaker_write, "availability_by_file", lambda _ids: {})
+    monkeypatch.setattr(matching, "query_embedding_dimension_mismatch", lambda *_a: False)
+    monkeypatch.setattr(matching, "_speaker_org_filter_clauses", lambda *_a, **_k: [])
+
+    indices.ensure_indices_exist()
+    vector = [0.1] * 256
+    speaker_write.add_speaker_embedding_v4(
+        speaker_id=1, speaker_uuid="u1", user_id=7, name="S", embedding=vector
+    )
+    speaker_write.bulk_add_speaker_embeddings_v4(
+        [{"speaker_id": 2, "speaker_uuid": "u2", "user_id": 7, "name": "S", "embedding": vector}]
+    )
+    matching.find_matching_speaker(vector, 7, threshold=0.5, organization_id=None)
+
+    assert cluster.writes == [V5, V5], cluster.writes
+    assert cluster.searches, "the matcher never searched"
+    assert all(cluster.bindings(name) == [V5] or name == V5 for name in cluster.searches), (
+        f"the matcher read {cluster.searches}, which does not resolve to the written {V5}"
+    )

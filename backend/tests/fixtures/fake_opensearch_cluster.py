@@ -97,6 +97,10 @@ class FakeCluster:
         self.mapping_puts: list[tuple[str, dict[str, Any]]] = []
         self.reindexes: list[dict[str, Any]] = []
         self.docs: dict[str, int] = {}
+        #: The index each document write (``index`` or a ``bulk`` action) named, in order.
+        self.writes: list[str] = []
+        #: The index each ``search`` named; no documents are held, so every search is empty.
+        self.searches: list[str] = []
         #: Called just before ``create`` looks, so a test can make a replica win the race.
         self.on_create: Callable[[FakeCluster, str], None] | None = None
         self.indices_api = _Indices(self)
@@ -149,3 +153,15 @@ class _Adapter:
 
     def reindex(self, body: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
         return self._cluster.reindex(body, **kwargs)
+
+    def index(self, index: str, **_: Any) -> dict[str, Any]:
+        self._cluster.writes.append(index)
+        return {"result": "created"}
+
+    def bulk(self, body: list[dict[str, Any]], **_: Any) -> dict[str, Any]:
+        self._cluster.writes.extend(line["index"]["_index"] for line in body if "index" in line)
+        return {"errors": False, "items": []}
+
+    def search(self, index: str, **_: Any) -> dict[str, Any]:
+        self._cluster.searches.append(index)
+        return {"hits": {"hits": []}}

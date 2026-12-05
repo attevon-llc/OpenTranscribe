@@ -5,12 +5,15 @@
 
 #![forbid(unsafe_code)]
 
+mod mel;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ot_whisper::export::{ExportError, ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
+use ot_whisper::mel::PadMode;
 use ot_whisper::parity::{ParityError, ToleranceFile};
 
 /// Measurement legs of the native Whisper runtime
@@ -50,6 +53,31 @@ enum Command {
         #[arg(long)]
         revision: Option<String>,
     },
+    /// Device log-mel of windows of a raw s16 file, against the f64 host reference (GPU: set
+    /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Mel {
+        /// Raw little-endian s16 PCM at 16 kHz
+        #[arg(long)]
+        pcm: PathBuf,
+        /// A window as START:SAMPLES, at most 480000 samples; repeat for a batch
+        #[arg(long = "window", required = true, value_parser = mel::parse_window)]
+        windows: Vec<(u64, usize)>,
+        /// Mel bins: 80, or 128 for large-v3 and turbo
+        #[arg(long, default_value_t = 128)]
+        n_mels: usize,
+        /// Padding: features-zero is faster-whisper's pipeline, audio-zero is transformers'
+        #[arg(long, value_enum, default_value_t = Padding::FeaturesZero)]
+        padding: Padding,
+        /// Write the FP16 features here, `[windows][n_mels][3000]` little-endian bits
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Padding {
+    FeaturesZero,
+    AudioZero,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -64,6 +92,8 @@ enum BenchError {
     Parity(#[from] ParityError),
     #[error(transparent)]
     Export(#[from] ExportError),
+    #[error(transparent)]
+    Mel(#[from] mel::MelBenchError),
 }
 
 fn run(cli: Cli) -> Result<(), BenchError> {
@@ -98,6 +128,22 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 out.display()
             );
         }
+        Command::Mel {
+            pcm,
+            windows,
+            n_mels,
+            padding,
+            out,
+        } => mel::run(&mel::MelArgs {
+            pcm,
+            windows,
+            n_mels,
+            mode: match padding {
+                Padding::FeaturesZero => PadMode::FeaturesZero,
+                Padding::AudioZero => PadMode::AudioZero,
+            },
+            out,
+        })?,
     }
     Ok(())
 }

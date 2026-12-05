@@ -54,19 +54,16 @@ pub fn power(pcm: &[i16], mode: PadMode) -> Result<Power, MelError> {
     Ok(Power { frames, power })
 }
 
-/// Whisper features `[n_mels][3000]` from a window's power spectrum.
+/// The `log10(max(mel, 1e-10))` energies of a window, `[n_mels][max_frames]`: what
+/// `wmel_power_mel_log` computes.
 ///
 /// # Errors
 ///
 /// [`MelError::MelBins`] for a count that is not a filterbank.
-pub fn features(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
+pub fn log_energies(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
     check_mel_bins(n_mels)?;
     let filters = mel_filters(n_mels)?;
-    let WindowFrames {
-        max_frames,
-        out_frames,
-        ..
-    } = power.frames;
+    let max_frames = power.frames.max_frames;
     let mut log = vec![0.0; n_mels * max_frames];
     for (t, bins) in power.power.chunks_exact(BINS).enumerate() {
         for (m, filter) in filters.chunks_exact(BINS).enumerate() {
@@ -74,6 +71,22 @@ pub fn features(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
             log[m * max_frames + t] = energy.max(1e-10).log10();
         }
     }
+    Ok(log)
+}
+
+/// Whisper features `[n_mels][3000]` from a window's power spectrum: the clamp at the maximum
+/// over the `max_frames` frames minus 8, `(x + 4) / 4`, and 0.0 past `out_frames`.
+///
+/// # Errors
+///
+/// [`MelError::MelBins`] for a count that is not a filterbank.
+pub fn features(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
+    let log = log_energies(power, n_mels)?;
+    let WindowFrames {
+        max_frames,
+        out_frames,
+        ..
+    } = power.frames;
     let floor = log.iter().copied().fold(f64::NEG_INFINITY, f64::max) - 8.0;
     let mut out = vec![0.0; n_mels * FRAMES];
     for (row, values) in out

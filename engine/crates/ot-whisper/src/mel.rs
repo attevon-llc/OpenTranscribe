@@ -15,11 +15,12 @@
 //!   `log_mel_spectrogram`, which pad the **audio** with zeros to 30 s first; all 3,000 frames are
 //!   computed and the maximum covers all of them.
 //!
-//! The device path and the f64 host reference ([`crate::reference::mel`]) share this
+//! The device path ([`device`]) and the f64 host reference ([`crate::reference::mel`]) share this
 //! geometry; the reference is checked against both engines on the CPU
 //! (`tests/fixtures/mel/`, written by `scripts/wn_oracle/oracle_mel.py`).
 
 pub mod bank;
+pub mod device;
 
 /// Sample rate of every Whisper model.
 pub const SAMPLE_RATE: u32 = 16_000;
@@ -66,6 +67,22 @@ pub enum MelError {
         /// The count asked for.
         n_mels: usize,
     },
+    /// A window reaches past the PCM it is cut from.
+    #[error("window {index} ends at sample {end}, past the {available} samples of its PCM")]
+    OutOfRange {
+        /// The window's position in the list.
+        index: usize,
+        /// One past its last sample.
+        end: u64,
+        /// Samples the PCM holds.
+        available: u64,
+    },
+    /// The driver, a load, a launch or the product failed.
+    #[error(transparent)]
+    Cuda(#[from] cudakit::Error),
+    /// A driver call outside cudakit's wrappers failed.
+    #[error(transparent)]
+    Driver(#[from] cudakit::cudarc::driver::DriverError),
 }
 
 /// The frames of one window in a padding mode.

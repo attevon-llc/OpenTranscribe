@@ -64,3 +64,17 @@ class = "accumulation_order"
 # reference (reference::attn::plain).
 [kernels.wattn_enc_flash_f16]
 class = "fused"
+
+# Raw samples: s16 / 32768 is exact in FP32, so the frames equal the host's bit for bit.
+[kernels.wmel_frames]
+class = "front_end"
+max_abs = 0.0
+
+# FP32 GEMM DFT, FP32 power and sparse mel, libdevice log10f; judged as log10 / 4, the scale of
+# the normalised features, against the f64 reference.
+[kernels.wmel_power_mel_log]
+class = "front_end"
+
+# The features in FP16 against the f64 reference; FP16 storage alone is up to 4.9e-4 here.
+[kernels.wmel_range]
+class = "front_end"

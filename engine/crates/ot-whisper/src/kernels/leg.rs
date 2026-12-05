@@ -3,10 +3,12 @@
 //!
 //! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
-//! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`.
+//! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`mel`] for
+//! `wmel`.
 
 pub mod attn;
 pub mod enc;
+pub mod mel;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -39,6 +41,9 @@ pub enum LegError {
     /// A driver call outside cudakit's wrappers failed.
     #[error(transparent)]
     Driver(#[from] cudakit::cudarc::driver::DriverError),
+    /// The log-mel front end refused a batch.
+    #[error(transparent)]
+    Mel(#[from] crate::mel::MelError),
     /// The comparison or the tolerance lookup failed.
     #[error(transparent)]
     Parity(#[from] ParityError),
@@ -58,6 +63,9 @@ pub struct LegOracles {
     /// PyTorch's CUDA GELU of every FP16 bit pattern, 65,536 little-endian `u16`
     /// (`scripts/wn_oracle/oracle_gelu_table.py`).
     pub gelu_table: PathBuf,
+    /// The log-mel fixture directory: its s16 clips are the `wmel` cases' input
+    /// (`scripts/wn_oracle/oracle_mel.py`).
+    pub mel: PathBuf,
 }
 
 impl LegOracles {
@@ -66,6 +74,7 @@ impl LegOracles {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         Self {
             gelu_table: fixtures.join("gelu/gelu_f16.bin"),
+            mel: fixtures.join("mel"),
         }
     }
 }
@@ -83,6 +92,7 @@ pub fn run(
     let mut rows = enc::gelu_rows(runtime, tolerances, &oracles.gelu_table)?;
     rows.extend(enc::rows(runtime, tolerances)?);
     rows.extend(attn::rows(runtime, tolerances)?);
+    rows.extend(mel::rows(runtime, tolerances, &oracles.mel)?);
     Ok(rows)
 }
 

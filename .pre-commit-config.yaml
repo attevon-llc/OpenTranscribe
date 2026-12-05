@@ -235,6 +235,9 @@ repos:
         language: docker_image
         entry: hadolint/hadolint:v2.14.0 hadolint
         files: Dockerfile.*
+        # `<Dockerfile>.dockerignore` (BuildKit's per-Dockerfile ignore file) matches the name
+        # pattern but is not a Dockerfile.
+        exclude: \.dockerignore$
         types: [file]
 
   # Secret detection

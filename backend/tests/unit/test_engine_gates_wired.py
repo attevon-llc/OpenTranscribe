@@ -1,4 +1,4 @@
-"""The engine workspace's gates are wired into hooks and CI (plan L1-A, section 3.5).
+"""The engine workspace's gates are wired into hooks, CI and the image (plan L1-A, section 3.5).
 
 A static scan in the style of ``test_precommit_stage_ci_parity.py``: it needs no cargo, so it
 runs in the unit suite. It proves the *wiring* (a gate that exists but is called by nothing
@@ -21,6 +21,8 @@ CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 HOOK_SCRIPT = REPO_ROOT / "scripts" / "engine-cargo-hook.sh"
 ENGINE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "engine.yml"
 PRECOMMIT_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
+DOCKERFILE = ENGINE / "docker" / "Dockerfile"
+SPIKES_TOOLCHAIN = REPO_ROOT / "tools" / "engine-spikes" / "rust-toolchain.toml"
 
 #: hook id -> (gate arm of the script, stage it runs at)
 GATES: dict[str, tuple[str, str]] = {
@@ -42,6 +44,10 @@ def _hooks() -> dict[str, dict[str, Any]]:
     return hooks
 
 
+def _toolchain_channel(path: Path) -> str:
+    return str(tomllib.loads(path.read_text(encoding="utf-8"))["toolchain"]["channel"])
+
+
 def test_engine_hooks_exist_and_are_scoped() -> None:
     hooks = _hooks()
     missing = [hook_id for hook_id in GATES if hook_id not in hooks]
@@ -59,6 +65,31 @@ def test_clippy_denies_warnings() -> None:
     assert clippy_arm, "scripts/engine-cargo-hook.sh has no run_clippy function"
     assert "-D warnings" in clippy_arm.group(1)
     assert "--all-targets" in clippy_arm.group(1)
+
+
+def test_toolchain_pins_agree() -> None:
+    engine = _toolchain_channel(ENGINE / "rust-toolchain.toml")
+    builder = re.search(r"^FROM rust:(\d+\.\d+\.\d+)", DOCKERFILE.read_text(), re.M)
+    assert builder, "engine Dockerfile has no `FROM rust:<version>` builder stage"
+    assert builder.group(1) == engine
+    if SPIKES_TOOLCHAIN.is_file():
+        assert _toolchain_channel(SPIKES_TOOLCHAIN) == engine
+
+
+def test_engine_image_is_non_root_and_pinned() -> None:
+    lines = DOCKERFILE.read_text(encoding="utf-8").splitlines()
+    froms = [ln for ln in lines if ln.startswith("FROM ")]
+    assert len(froms) > 1, "the engine image must be multi-stage"
+    unpinned = [ln for ln in froms if "@sha256:" not in ln]
+    assert not unpinned, f"every FROM must be pinned by digest: {unpinned}"
+    users = [ln.split()[1] for ln in lines if ln.startswith("USER ")]
+    assert users, "the runtime stage has no USER"
+    assert re.fullmatch(r"[1-9]\d*(:\d+)?", users[-1]), (
+        f"last USER must be numeric non-root, got {users[-1]}"
+    )
+    assert lines.index(f"USER {users[-1]}") > max(
+        i for i, ln in enumerate(lines) if ln.startswith("FROM ")
+    ), "the last USER must sit in the last stage"
 
 
 def test_deny_has_an_explicit_licence_list_and_bans_a_second_cudarc() -> None:

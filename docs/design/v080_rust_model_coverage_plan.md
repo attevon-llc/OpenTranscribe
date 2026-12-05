@@ -871,6 +871,23 @@ One `backend/app/` batch at a time, outside measurement windows (root `CLAUDE.md
 
 ---
 
+### Owner answers, 2026-12-05
+
+- **Milestone split (answers O-7):** v0.8.0 delivers a **full Rust pipeline** for every backend
+  model and ML stage: transcription, diarization, audio processing, gender, toxicity, GLiNER, the
+  PII pipeline, the reranker and the rest. `ort` for the small models is accepted for v0.8.0.
+  v0.9.0 moves every model onto the native Rust GPU kernels (LR-N), so all models share one runtime,
+  one speed profile and one setup.
+- **spaCy (answers O-1):** spaCy is **not** replaced. Where the app uses spaCy today and needs it,
+  the same spaCy model keeps producing the same entities. GLiNER-PII is **not** substituted for it.
+  Lane LR-E therefore becomes: port the Presidio pattern recognizers to Rust **and** run the
+  `en_core_web_sm` NER in Rust with **exact entity parity** against Python spaCy on Earnings-21
+  (same spans, same labels). If that parity cannot be reached, spaCy NER stays in Python for
+  v0.8.0 only, and the gap is recorded and carried to v0.9.0. Its behaviour never changes either way.
+- **GLiNER, gender and the other models:** Rust in v0.8.0, as planned (LR-B, LR-F and the rest).
+  The O-2 local `gline-rs` patch and the O-6 20 s gender crop follow the recommendations.
+- O-3, O-4, O-5 and O-8 to O-13: still open; the recommendations stand until the owner answers.
+
 ## 10. Standards applied and how each is checked
 
 | Standard | Applies to | Check |

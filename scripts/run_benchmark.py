@@ -36,6 +36,9 @@ from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 
+# scripts/ is sys.path[0] when this file runs as a script (and the tests put it there).
+from bench_parallel.engine_backend import EXIT_FALLBACK, add_arguments, cli_args
+
 REPO = Path(__file__).resolve().parent.parent
 PROJECT = 'otbench'
 CORPUS = REPO / 'docs' / 'benchmark-corpus' / 'corpus.json'
@@ -87,11 +90,22 @@ DIAR_ENGINE = diar_engine_from_env(os.environ)
 EXPECTED_PROVIDERS = {'sidecar': 'native', 'engine': 'ot-engine/speakrs'}
 
 
+def select_pipeline(pipeline_backend: str) -> None:
+    """``--pipeline-backend engine`` implies the engine as the diarization engine (and its stack)."""
+    global DIAR_ENGINE
+    if pipeline_backend == 'engine':
+        DIAR_ENGINE = 'engine'
+
+
 def with_selected_engine(files: list[str]) -> list[str]:
     """``files`` with the diar-native overlays swapped for the engine's when ``engine`` is chosen."""
     if DIAR_ENGINE != 'engine':
         return files
     return [f for f in files if f not in _DIAR_NATIVE_FILES] + _ENGINE_FILES
+
+
+#: The --pipeline-backend / --asr-* flags passed through to every benchmark_parallel run.
+PIPELINE_ARGS: list[str] = []
 
 
 def log(msg: str) -> None:
@@ -777,6 +791,7 @@ def run_level(
             '--run-label',
             label,
         ]
+        cmd += PIPELINE_ARGS
         if phase.sequential:
             cmd += ['--sequential', '--batches', '1']
         else:
@@ -795,10 +810,11 @@ def run_level(
         sampler.stop()  # idempotent; stop sampling before the post-run bookkeeping
 
         stable = 'oom' if oom_detected(workers) else 'yes'
-        if rc != 0:
+        asr_fallback = rc == EXIT_FALLBACK  # benchmark_parallel: a file ran on the Python path
+        if rc not in (0, EXIT_FALLBACK):
             log(f'ABORT: benchmark_parallel exited {rc} for {label} — not recording.')
             return None
-        if provenance_verdict(fetch_provenance()) != 'yes':
+        if asr_fallback or provenance_verdict(fetch_provenance()) != 'yes':
             log(
                 f'FALLBACK: {label} was not served entirely by the selected engine '
                 f'({DIAR_ENGINE}: {EXPECTED_PROVIDERS[DIAR_ENGINE]}).'
@@ -921,7 +937,12 @@ def main() -> None:
         help='wipe prior per-level results + results.tsv before starting '
         '(disables resume — use for a clean run)',
     )
+    add_arguments(ap)
     args = ap.parse_args()
+    if args.pipeline_backend == 'engine' and os.environ.get('CUDA_DEVICE_ORDER') != 'PCI_BUS_ID':
+        sys.exit('--pipeline-backend engine needs CUDA_DEVICE_ORDER=PCI_BUS_ID (issue #719).')
+    select_pipeline(args.pipeline_backend)
+    PIPELINE_ARGS[:] = cli_args(args)
 
     tier_name = 'smoke' if args.smoke else 'full' if args.full else 'quick'
     only = {p.strip() for p in args.phases.split(',') if p.strip()}

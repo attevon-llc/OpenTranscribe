@@ -83,6 +83,7 @@ def run_batch(
     upload_mode: bool = False,
     audio_dir: str = '',
     stats_containers: list[str] | None = None,
+    asr_model: str = '',
 ) -> BatchResult:
     """Run a single batch of N files and collect all metrics."""
     batch_files = files[:batch_size]
@@ -117,7 +118,7 @@ def run_batch(
     for fr in result.file_results:
         fr.wall_start = time.time()
         if upload_mode:
-            new_uuid = upload_file(token, str(Path(audio_dir) / fr.filename))
+            new_uuid = upload_file(token, str(Path(audio_dir) / fr.filename), asr_model)
             if new_uuid:
                 fr.uuid = new_uuid  # fresh uuid drives polling + task-id lookup
                 fr.status = 'dispatched'

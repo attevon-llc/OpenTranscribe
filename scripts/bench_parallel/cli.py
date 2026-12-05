@@ -12,6 +12,7 @@ from pathlib import Path
 
 import redis
 from bench_common import load_redis_url
+from bench_identity import IdentityError, run_identity
 
 from bench_parallel.backend_api import (
     BENCH_UPLOAD_PREFIX,
@@ -22,10 +23,70 @@ from bench_parallel.backend_api import (
     get_valid_token,
 )
 from bench_parallel.config import BACKEND_URL, GPU_DEVICE_ID
+from bench_parallel.engine_backend import (
+    EXIT_FALLBACK,
+    SelectionError,
+    add_arguments,
+    apply_selection,
+    asr_provenance_sql,
+    asr_provenance_verdict,
+    selection_from,
+)
 from bench_parallel.formatting import now_ts
 from bench_parallel.models import BatchResult
 from bench_parallel.report_files import write_reports
 from bench_parallel.runner import run_batch
+
+
+def _selection_and_identity(parser: argparse.ArgumentParser, args: argparse.Namespace):
+    """The requested backend and the commit and card this run is recorded against."""
+    try:
+        return selection_from(args), run_identity(None if args.dry_run else args.gpu_id)
+    except (SelectionError, IdentityError) as exc:
+        parser.error(str(exc))
+
+
+def _apply_selection_or_exit(selection, token: str) -> None:
+    """Write the engine settings the run asked for; exit 1 when the stack refuses them."""
+    if not selection.engine:
+        return
+    try:
+        apply_selection(selection, token, BACKEND_URL)
+    except SelectionError as exc:
+        print(f'ERROR: {exc}', file=sys.stderr)
+        sys.exit(1)
+    print(f'Pipeline backend: {selection.record()}')
+
+
+def _write_run_reports(args, all_batches, files, selection, identity) -> str:
+    """Write the reports with the selection, card and ASR provenance; returns the verdict."""
+    corpus_total_h = sum(f['duration'] for f in files) / 3600 if args.corpus_file else None
+    corpus_label = Path(args.corpus_file).name if args.corpus_file else None
+    run_uuids = [fr.uuid for b in all_batches for fr in b.file_results]
+    verdict = asr_provenance_verdict(db_query(asr_provenance_sql(run_uuids)), selection)
+    write_reports(
+        all_batches,
+        Path(args.output),
+        corpus_total_audio_h=corpus_total_h,
+        corpus_name=corpus_label,
+        run_label=args.run_label,
+        run_meta={
+            'selection': selection.record(),
+            'identity': identity,
+            'asr_provenance': verdict,
+        },
+    )
+    return verdict
+
+
+def _exit_on_fallback(verdict: str, selection) -> None:
+    """Exit ``EXIT_FALLBACK`` when the Python path served a file the engine was asked to serve."""
+    if verdict != 'yes':
+        print(
+            f'FALLBACK: a file was not served by the requested engine runtime {selection.record()}',
+            file=sys.stderr,
+        )
+        sys.exit(EXIT_FALLBACK)
 
 
 def main():
@@ -143,7 +204,9 @@ def main():
         help='Label embedded in metrics.json identifying this run '
         '(e.g. phase1_a6000_solo_conc8). Used by the collator.',
     )
+    add_arguments(parser)
     args = parser.parse_args()
+    selection, identity = _selection_and_identity(parser, args)
 
     batch_sizes = [int(x.strip()) for x in args.batches.split(',')]
     max_files = max(batch_sizes)
@@ -267,6 +330,7 @@ def main():
     r = redis.from_url(load_redis_url(), decode_responses=False)
     r.ping()
     print('Redis connected.')
+    _apply_selection_or_exit(selection, token)
 
     # Sequential mode: process each file individually (for duration curve testing)
     if args.sequential:
@@ -299,19 +363,11 @@ def main():
                 upload_mode=args.upload,
                 audio_dir=args.audio_dir,
                 stats_containers=stats_containers,
+                asr_model=selection.asr_model,
             )
             all_batches.append(batch_result)
 
-        # Write reports
-        corpus_total_h = sum(f['duration'] for f in files) / 3600 if args.corpus_file else None
-        corpus_label = Path(args.corpus_file).name if args.corpus_file else None
-        write_reports(
-            all_batches,
-            output_dir,
-            corpus_total_audio_h=corpus_total_h,
-            corpus_name=corpus_label,
-            run_label=args.run_label,
-        )
+        verdict = _write_run_reports(args, all_batches, files, selection, identity)
     finally:
         # Uploads exist whether or not the run finished: Ctrl-C and a failed batch leave
         # them just as a clean run does. --keep-uploads opts out.
@@ -326,3 +382,4 @@ def main():
                 )
 
     print(f'\nBenchmark complete at {now_ts()}')
+    _exit_on_fallback(verdict, selection)

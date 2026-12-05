@@ -453,3 +453,24 @@ fn advance_moves_live_rows_and_counts_the_step() {
     assert_eq!(pos, [4, 3, 3, 12, 12]);
     assert_eq!(step, 8);
 }
+
+#[test]
+fn gemv_rounds_each_dot_product_plus_bias_once() {
+    let (rows, inputs, outputs) = (3, 64, 5);
+    let x = values(rows * inputs, 18, 1.0);
+    let w = values(outputs * inputs, 19, 1.0);
+    let bias = values(outputs, 20, 4.0);
+    for b in [Some(bias.as_slice()), None] {
+        let y = gemv(&x, inputs, &w, b);
+        assert_eq!(y.len(), rows * outputs);
+        for r in 0..rows {
+            for o in 0..outputs {
+                let mut sum = b.map_or(0.0, |b| f64::from(b[o]));
+                for i in 0..inputs {
+                    sum += f64::from(x[r * inputs + i]) * f64::from(w[o * inputs + i]);
+                }
+                assert_eq!(y[r * outputs + o], round_f16(sum as f32), "({r}, {o})");
+            }
+        }
+    }
+}

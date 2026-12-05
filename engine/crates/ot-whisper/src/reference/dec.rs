@@ -339,6 +339,17 @@ impl Capture<'_> {
     }
 }
 
+/// `wdec_gemv_*`: `y[r][o] = round(x[r] · w[o] + bias[o])` for `x` `[rows][inputs]` and `w`
+/// `[outputs][inputs]`, the bias added before the one rounding, as `torch.addmm` does:
+/// [`super::ops::linear`] rounded to FP16.
+#[must_use]
+pub fn gemv(x: &[f32], inputs: usize, w: &[f32], bias: Option<&[f32]>) -> Vec<f32> {
+    super::ops::linear(x, inputs, w, bias)
+        .into_iter()
+        .map(round_f16)
+        .collect()
+}
+
 /// `wdec_advance`: `pos[r] += 1` for every live row `r < pos.len()`, and the step counter.
 pub fn advance(flags: &[u32], pos: &mut [i32], positions: usize, step: &mut u32) {
     *step += 1;

@@ -104,3 +104,17 @@ class = "accumulation_order"
 
 [kernels.wdec_cross_combine]
 class = "accumulation_order"
+
+# FP32 sums in another order than the reference's f64 dot products (reference::dec::gemv), the
+# bias added before the one rounding as in both.
+[kernels.wdec_gemv_1]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_2]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_4]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_8]
+class = "accumulation_order"

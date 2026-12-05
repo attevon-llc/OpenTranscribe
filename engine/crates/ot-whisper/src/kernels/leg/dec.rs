@@ -1,7 +1,9 @@
 //! Kernel-leg cases of the `wdec` area: every step kernel against [`crate::reference::dec`] on a
 //! turbo-sized lane (width 1280, 20 heads, 448 positions, 1,500 frames) with groups of `W` ∈
 //! {1, 5, 8} rows at mixed positions (0 and 447 included), a done row, an idle row and capture
-//! on two rows.
+//! on two rows; and the skinny GEMMs (`gemv.rs`).
+
+mod gemv;
 
 use std::sync::Arc;
 
@@ -457,7 +459,7 @@ impl<'a> Case<'a> {
     }
 }
 
-/// Every `wdec` kernel for `W` ∈ {1, 5, 8}.
+/// Every `wdec` kernel: the step kernels for `W` ∈ {1, 5, 8}, then the GEMVs.
 ///
 /// # Errors
 ///
@@ -473,5 +475,6 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
         case.cross(&mut out)?;
         case.advance(&mut out)?;
     }
+    gemv::rows(&step, stream, tolerances, &mut out)?;
     Ok(out)
 }

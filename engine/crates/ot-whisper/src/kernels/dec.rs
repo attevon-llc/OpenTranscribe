@@ -7,10 +7,12 @@
 //! from them, so a captured step graph replays unchanged (WN-3). The step order is in the kernel
 //! source's docs (`engine/kernels/ot-whisper-kernels/src/wdec.rs`): [`DecoderStep::embed`], then
 //! per layer [`DecoderStep::kv_write`], [`DecoderStep::self_attn`], [`DecoderStep::cross_attn`]
-//! around the GEMMs and layer norms, and after the search kernels [`DecoderStep::advance`].
+//! around the GEMMs and layer norms, and after the search kernels [`DecoderStep::advance`]. The
+//! GEMMs of up to [`MAX_ROWS`] rows can be [`DecoderStep::gemv`].
 
 mod attn;
 mod cross;
+mod gemv;
 
 use cudakit::cudarc::driver::{
     CudaFunction, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
@@ -18,6 +20,7 @@ use cudakit::cudarc::driver::{
 use cudakit::{Error, check_len, element_count};
 
 pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH};
+pub use self::gemv::{Linear, MAX_ROWS};
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};
 pub use crate::reference::dec::StepShape;
@@ -31,6 +34,10 @@ pub const ENTRIES: &[&str] = &[
     cross::PV,
     cross::COMBINE,
     ADVANCE,
+    gemv::ENTRIES[0],
+    gemv::ENTRIES[1],
+    gemv::ENTRIES[2],
+    gemv::ENTRIES[3],
 ];
 
 const EMBED: &str = "wdec_embed";
@@ -127,6 +134,7 @@ pub struct DecoderStep {
     pv: CudaFunction,
     combine: CudaFunction,
     advance: CudaFunction,
+    gemv: [CudaFunction; 4],
 }
 
 /// Checks the shape every step kernel relies on and the row state's lengths.
@@ -186,6 +194,12 @@ impl DecoderStep {
             pv: kernels.function(cross::PV)?,
             combine: kernels.function(cross::COMBINE)?,
             advance: kernels.function(ADVANCE)?,
+            gemv: [
+                kernels.function(gemv::ENTRIES[0])?,
+                kernels.function(gemv::ENTRIES[1])?,
+                kernels.function(gemv::ENTRIES[2])?,
+                kernels.function(gemv::ENTRIES[3])?,
+            ],
         })
     }
 

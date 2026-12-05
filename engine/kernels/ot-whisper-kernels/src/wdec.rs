@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Decoder step kernels: embedding, KV write, self-attention, cross-attention and position
-//! advance (WN plan section 2.4, rows 11-16 and 18), on the lane device state of plan section 5.0.
+//! Decoder step kernels: embedding, KV write, self-attention, cross-attention, skinny GEMV and
+//! position advance (WN plan section 2.4, rows 11-18), on the lane device state of plan section
+//! 5.0.
 //!
 //! # The step
 //!
@@ -35,13 +36,18 @@
 //! embedding sum, the scaled query, the attention scores and probabilities, and the attention
 //! output. The host references are `ot_whisper::reference::dec`.
 //!
-//! Ported from mimizuku `kernels/whisper.cu:304-453, 495` at `0a0aced` (`embed`, `kv_write`,
-//! `self_attn`, `cross_scores`, `cross_pv`, `cross_combine`, `advance`), with the position read
+//! The decoder's projections are GEMMs of `rows × d` against the weights; for decode-sized row
+//! counts `wdec_gemv_{1,2,4,8}` do them, kept only where LN-H measures them faster than a tuned
+//! cuBLASLt plan.
+//!
+//! Ported from mimizuku `kernels/whisper.cu:304-567` at `0a0aced` (`embed`, `kv_write`,
+//! `self_attn`, `cross_scores`, `cross_pv`, `cross_combine`, `advance`, `gemv_*`), with the position read
 //! per row instead of from one batch counter (plan F5), so rows at different positions share a
 //! step.
 
 mod attn;
 mod cross;
+pub mod gemv;
 pub mod xattn;
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};

@@ -56,6 +56,10 @@ entry_points = [
   "wdec_cross_pv",
   "wdec_cross_combine",
   "wdec_advance",
+  "wdec_gemv_1",
+  "wdec_gemv_2",
+  "wdec_gemv_4",
+  "wdec_gemv_8",
 ]
 
 [[area]]

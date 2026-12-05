@@ -47,6 +47,7 @@ def _db_with_an_emptied_profile() -> MagicMock:
         organization_id=None,
         embedding_count=1,
         last_embedding_update=None,
+        voice_state="ok",
     )
     db.query.return_value.filter.return_value.all.return_value = []  # no member left
     return db

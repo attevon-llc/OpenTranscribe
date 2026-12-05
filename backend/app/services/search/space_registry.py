@@ -93,10 +93,9 @@ def select_model(
     if model_id not in allow_list:
         raise ModelSelectionRefusedError(REASON_NOT_ALLOWED)
     wanted = identity_for(spec_for(model_id, PROVIDER_REMOTE))
-    candidates = [s for s in served.serving(wanted) if s.identity.model == hf_repo_id(model_id)]
-    if not candidates:
+    identity = served.served_identity(wanted, hf_repo_id(model_id))
+    if identity is None:
         raise ModelSelectionRefusedError(REASON_NOT_SERVED)
-    identity = candidates[0].identity
     key = identity.space_key()
     needs_new_space = key not in live_space_keys
     if needs_new_space and len(live_space_keys) >= max_spaces:

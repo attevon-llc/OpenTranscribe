@@ -134,6 +134,17 @@ class ServedRegistry:
         """Served models that produce ``identity``'s vectors (``identity.matches``)."""
         return [s for s in self._by_fingerprint.values() if identity.matches(s.identity)]
 
+    def served_identity(self, wanted: SpaceIdentity, model: str) -> SpaceIdentity | None:
+        """The identity of the first server producing ``wanted``'s vectors with exactly ``model``.
+
+        Callers get the pinned identity (which names the space) without reaching into the
+        served entries themselves. ``None`` when no server serves that model in that space.
+        """
+        for space in self.serving(wanted):
+            if space.identity.model == model:
+                return space.identity
+        return None
+
 
 def _catalog_dimension(model: str) -> int | None:
     info = OPENSEARCH_EMBEDDING_MODELS.get(f"huggingface/{model}")

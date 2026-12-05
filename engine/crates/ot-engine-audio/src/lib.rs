@@ -11,6 +11,7 @@
 pub mod child;
 pub mod decoder;
 pub mod errors;
+pub mod ingest;
 pub mod metrics;
 pub mod protocol;
 pub mod range_cache;

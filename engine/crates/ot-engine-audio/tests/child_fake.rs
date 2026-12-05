@@ -1,6 +1,8 @@
 //! The parent side of a decode, against a child that speaks the protocol (no libav, no sandbox).
 
 mod common;
+#[path = "common/session.rs"]
+mod session;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,7 +14,8 @@ use ot_engine_audio::metrics::FailureReason;
 use ot_engine_audio::session::{ChildDecoder, ChildSettings};
 use ot_engine_audio::source::FetchError;
 
-use common::*;
+use common::{Recorder, decoder, settings};
+use session::{BrokenSource, MemorySource, drain, request};
 
 type Check = fn(&DecodeError) -> bool;
 

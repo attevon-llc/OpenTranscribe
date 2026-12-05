@@ -3,9 +3,11 @@
   "_clamp_chunks_index_topology",
   "_clamp_pool_and_batch_floors",
   "_closed_deployment_mode",
+  "_floor_embedding_inflight",
   "_floor_statement_timeout",
   "_normalize_max_upload_bytes",
   "_validate_embedding_mode",
+  "_validate_embedding_provider",
   "_validate_reranker_torch_threads",
   "assemble_cors_origins"
  ],
@@ -1242,6 +1244,26 @@
    "annotation": "<class 'str'>",
    "default": "''"
   },
+  "SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
+  "SEARCH_EMBEDDING_INFLIGHT": {
+   "annotation": "<class 'int'>",
+   "default": "2"
+  },
+  "SEARCH_EMBEDDING_PROVIDER": {
+   "annotation": "<class 'str'>",
+   "default": "'opensearch'"
+  },
+  "SEARCH_EMBEDDING_REMOTE_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "SEARCH_EMBEDDING_REMOTE_URLS": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
   "SEARCH_FUSION_STRATEGY": {
    "annotation": "<class 'str'>",
    "default": "'rrf'"
@@ -1497,12 +1519,14 @@
  },
  "members": [
   "_OPENSEARCH_EMBEDDING_MODES",
+  "_SEARCH_EMBEDDING_PROVIDERS",
   "_abc_impl",
   "_calculate_keys",
   "_clamp_chunks_index_topology",
   "_clamp_pool_and_batch_floors",
   "_closed_deployment_mode",
   "_copy_and_set_values",
+  "_floor_embedding_inflight",
   "_floor_statement_timeout",
   "_get_value",
   "_iter",
@@ -1515,6 +1539,7 @@
   "_settings_restore_init_kwarg_names",
   "_settings_warn_unused_config_keys",
   "_validate_embedding_mode",
+  "_validate_embedding_provider",
   "_validate_reranker_torch_threads",
   "assemble_cors_origins",
   "db_role_split_requested",

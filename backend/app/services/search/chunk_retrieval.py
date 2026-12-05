@@ -25,6 +25,7 @@ from app.services.opensearch_service import get_opensearch_client
 from app.services.search.fusion import FusionConfig
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_infra import ensure_fusion_pipeline
+from app.services.search.semantic_clause import semantic_clause
 
 logger = logging.getLogger(__name__)
 
@@ -305,17 +306,10 @@ def _build_body(
         "language",
     ]
 
-    if use_neural and model_id:
-        neural_clause = {
-            "neural": {
-                "embedding": {
-                    "query_text": query,
-                    "model_id": model_id,
-                    "k": dynamic_rrf_window(size),
-                }
-            }
-        }
-
+    neural_clause = (
+        semantic_clause(query, dynamic_rrf_window(size), model_id=model_id) if use_neural else None
+    )
+    if neural_clause is not None:
         if search_mode == "semantic":
             # Vector only — no BM25 leg, and therefore no RRF pipeline needed.
             return {
@@ -345,6 +339,11 @@ def _build_body(
         "_source": source_fields,
         "track_total_hits": False,
     }
+
+
+def _is_fused(body: dict[str, Any]) -> bool:
+    """Whether a retrieval body has two legs to fuse (a provider outage leaves one)."""
+    return "hybrid" in body.get("query", {})
 
 
 def retrieve_chunks(
@@ -436,8 +435,9 @@ def retrieve_chunks(
 
     params = {}
     # The fusion pipeline fuses the two legs of a hybrid query. A semantic-only or
-    # BM25-only body has one leg, so applying it would be meaningless work.
-    if use_neural_query and model_id and search_mode != "semantic":
+    # BM25-only body has one leg, so applying it would be meaningless work. Read off the
+    # body, not the inputs: a provider outage leaves a BM25-only body (#1232).
+    if _is_fused(body):
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:
@@ -597,7 +597,7 @@ def retrieve_digests(
     body["_source"] = [*body["_source"], "digest_section"]
 
     params = {}
-    if use_neural_query and model_id and search_mode != "semantic":
+    if _is_fused(body):
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:

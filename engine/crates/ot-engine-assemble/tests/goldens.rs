@@ -1,0 +1,54 @@
+//! `goldens_equal_python`: every stage of the Rust port equals what the Python oracle wrote.
+//! The goldens and how they are made: `scripts/engine_fixtures/gen_assembly_goldens.py`.
+
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests assert by panicking"
+)]
+
+mod common;
+
+use common::{Case, assert_stage, case_names, load};
+use ot_engine_assemble::{clamp_overlapping_timestamps, deduplicate_segments};
+
+fn dedup_and_clamp(segments: Vec<ot_engine_assemble::Segment>) -> Vec<ot_engine_assemble::Segment> {
+    let mut out = deduplicate_segments(segments);
+    clamp_overlapping_timestamps(&mut out);
+    out
+}
+
+/// Dedup and clamp on the raw segments, for the cases that record that stage.
+#[test]
+fn dedup_and_clamp_equal_python_on_raw_segments() {
+    let mut checked = 0;
+    for name in case_names() {
+        let case: Case = load(&name);
+        if case.stage("dedup_clamp").is_some() {
+            assert_stage(
+                &case,
+                "dedup_clamp",
+                &dedup_and_clamp(case.raw.clone()),
+                false,
+            );
+            checked += 1;
+        }
+    }
+    assert!(
+        checked >= 15,
+        "only {checked} cases carry the dedup_clamp stage"
+    );
+}
+
+/// Dedup and clamp on Python's own sentence-split output, so they are tested on the real
+/// Karpathy segments without needing the splitter.
+#[test]
+fn dedup_and_clamp_equal_python_after_the_python_split() {
+    for name in case_names() {
+        let case = load(&name);
+        let split = case
+            .stage("split")
+            .expect("every case records the split stage");
+        assert_stage(&case, "clean", &dedup_and_clamp(split), false);
+    }
+}

@@ -1,5 +1,17 @@
 //! Transcript post-processing, ported from the Python pipeline with Python as the golden oracle:
-//! sentence splitting, segment dedup, speaker assignment and boundary resolution (Wave 2 plan
-//! section 6, L2-D). It depends on no other engine crate.
+//! sentence splitting, segment dedup, speaker assignment and boundary resolution. It depends on
+//! no other engine crate and does no I/O.
+//!
+//! Each step is the Python function of the same name, and its output equals the Python output
+//! on the committed goldens (`backend/tests/fixtures/engine_assembly/`).
 
 #![forbid(unsafe_code)]
+
+mod clamp;
+mod dedup;
+mod text;
+mod types;
+
+pub use clamp::clamp_overlapping_timestamps;
+pub use dedup::deduplicate_segments;
+pub use types::{Granularity, Segment, Turn, Word};

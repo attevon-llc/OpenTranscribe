@@ -20,9 +20,17 @@
   process sees an edit within `SETTINGS_CACHE_TTL`.
 - **Deployment cost, the thing to know:** the file lives on the OpenSearch node. `docker-compose.yml`
   mounts `${SEARCH_SYNONYMS_HOST_DIR:-${MODEL_CACHE_DIR}/opensearch-synonyms}` read-only at
-  `config/analysis` in OpenSearch and read-write at `/search-synonyms` in `backend`. `create_versioned_index`
-  calls `ensure_synonym_file()` first because an index naming a missing file cannot be created.
-  A managed domain (`OPENSEARCH_AUTH=sigv4`) has no such file: no filter is added, the API answers 409
+  `config/analysis` in OpenSearch and read-write at `/search-synonyms` in `backend`. An index naming a
+  missing file cannot be created (`400 Failed to build analyzers: [syn_search]`), and only the backend
+  mounts the directory, so the backend writes the placeholder file **at startup** (`main.py`, before
+  `ensure_indices_exist`); `create_versioned_index` calls `ensure_synonym_file()` again. A process without
+  the mount (a Celery worker indexing the first transcript, a test runner) can still be the first to
+  create the index: when OpenSearch rejects the synonym analyzer, `create_versioned_index` retries with
+  `synonym_analysis.without_synonym_analyzer(body)` and logs a WARNING, so indexing never fails over an
+  optional feature; that index then answers `search.synonyms.needs_rebuild` until its copy rebuild.
+  Every installer creates the host directory (`test_synonyms_dir_provisioned_by_every_installer.py`);
+  `tests/integration/test_chunk_index_create_from_scratch_opensearch.py` asks the stack under test
+  whether it provisioned the file. A managed domain (`OPENSEARCH_AUTH=sigv4`) has no such file: no filter is added, the API answers 409
   `search.synonyms.unsupported`, the UI says so. Multi-node clusters need the file on every node.
 - **Not offered:** per-tenant synonyms (an index analyzer is per index), a file upload, multi-word
   synonym highlighting (a synonym hit has no `<mark>`; SQ-H owns highlights).

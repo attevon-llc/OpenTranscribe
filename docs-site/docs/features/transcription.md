@@ -176,6 +176,7 @@ In addition to local Whisper models, OpenTranscribe supports cloud ASR providers
 | **Speechmatics** | Tested |
 | **Gladia** | Tested |
 | **pyannote.ai** | Tested |
+| **OpenAI-compatible server** (your own `/v1/audio/transcriptions` endpoint; base URL required, API key optional, audio is sent to that server) | Experimental |
 
 "Experimental" means the provider has not been fully tested against a live account with real API keys — it should work, but results may vary. See [Provider Caveats](#provider-caveats) below before relying on a specific provider for diarization or large files.
 

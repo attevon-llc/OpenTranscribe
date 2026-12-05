@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ot_engine_assemble::{Granularity, Segment, SmoothingConfig, Turn, Word};
+use ot_engine_assemble::{Granularity, PunktTokenizer, Segment, SmoothingConfig, Turn, Word};
 use serde::Deserialize;
 
 /// The directory of the goldens, from the crate's manifest directory.
@@ -92,6 +92,7 @@ struct GoldenSegment {
 #[derive(Deserialize)]
 struct OutFile {
     stages: BTreeMap<String, Vec<GoldenSegment>>,
+    sentence_spans: Vec<Option<Vec<(usize, usize)>>>,
 }
 
 /// One case: its input and the Python output of every stage.
@@ -102,6 +103,8 @@ pub struct Case {
     pub granularity: Granularity,
     pub smoothing_on: SmoothingConfig,
     stages: BTreeMap<String, Vec<GoldenSegment>>,
+    /// Punkt spans (code-point offsets) of each raw segment's stripped text; `None` if blank.
+    pub sentence_spans: Vec<Option<Vec<(usize, usize)>>>,
 }
 
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> T {
@@ -181,6 +184,7 @@ pub fn load(name: &str) -> Case {
             margin_threshold: input.smoothing_on.margin_threshold,
         },
         stages: out.stages,
+        sentence_spans: out.sentence_spans,
     }
 }
 
@@ -302,4 +306,27 @@ pub fn assert_stage(case: &Case, stage: &str, got: &[Segment], margins: bool) {
     if let Some(diff) = first_difference(got, &want, margins) {
         panic!("{} / {stage}: {diff}", case.name);
     }
+}
+
+/// The NLTK `punkt_tab` English model: `OT_PUNKT_PARAMS_DIR`, else `tokenizers/punkt_tab/english`
+/// under an `NLTK_DATA` entry or `~/nltk_data`, the places NLTK looks. Fails loudly when absent.
+pub fn punkt() -> PunktTokenizer {
+    let model = |root: PathBuf| root.join("tokenizers/punkt_tab/english");
+    let mut candidates: Vec<PathBuf> = std::env::var_os("OT_PUNKT_PARAMS_DIR")
+        .map(PathBuf::from)
+        .into_iter()
+        .collect();
+    if let Some(paths) = std::env::var_os("NLTK_DATA") {
+        candidates.extend(std::env::split_paths(&paths).map(model));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        candidates.push(model(Path::new(&home).join("nltk_data")));
+    }
+    let dir = candidates
+        .iter()
+        .find(|dir| dir.join("ortho_context.tab").is_file())
+        .unwrap_or_else(|| {
+            panic!("the NLTK punkt_tab English model is not installed; looked in {candidates:?}")
+        });
+    PunktTokenizer::from_dir(dir).expect("the Punkt model loads")
 }

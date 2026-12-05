@@ -3,7 +3,7 @@
 
 /// Python's `str.isspace` for one character: Unicode White_Space plus the four ASCII separator
 /// controls U+001C to U+001F that Python also counts as whitespace.
-fn is_py_space(c: char) -> bool {
+pub(crate) fn is_py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 

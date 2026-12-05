@@ -9,10 +9,10 @@
 
 mod common;
 
-use common::{Case, assert_stage, case_names, load};
+use common::{Case, assert_stage, case_names, load, punkt};
 use ot_engine_assemble::{
     SmoothingConfig, assign_speakers, clamp_overlapping_timestamps, deduplicate_segments,
-    finalize_segments,
+    finalize_segments, split_sentences,
 };
 
 fn dedup_and_clamp(segments: Vec<ot_engine_assemble::Segment>) -> Vec<ot_engine_assemble::Segment> {
@@ -100,6 +100,58 @@ fn finalize_segments_equals_python_with_smoothing_off_and_on() {
             "finalized_on",
             &finalize_segments(assigned, Some(&case.smoothing_on)),
             true,
+        );
+    }
+}
+
+const NEEDS_MODEL: &str =
+    "needs the NLTK punkt_tab English model: OT_PUNKT_PARAMS_DIR, NLTK_DATA or ~/nltk_data";
+
+/// `sentence_split_points_equal_nltk`: the Punkt port finds NLTK's sentence spans, to the code
+/// point, in every raw segment of every case.
+#[test]
+#[ignore = "needs the NLTK punkt_tab English model: OT_PUNKT_PARAMS_DIR, NLTK_DATA or ~/nltk_data"]
+fn sentence_split_points_equal_nltk() {
+    let tokenizer = punkt();
+    let (mut texts, mut spans) = (0, 0);
+    for name in case_names() {
+        let case = load(&name);
+        assert_eq!(case.raw.len(), case.sentence_spans.len(), "{name}");
+        for (i, (segment, want)) in case.raw.iter().zip(&case.sentence_spans).enumerate() {
+            let text = segment
+                .text
+                .trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c));
+            let Some(want) = want else {
+                assert!(text.is_empty(), "{name} segment {i}");
+                continue;
+            };
+            assert_eq!(
+                &tokenizer.span_tokenize(text),
+                want,
+                "{name} segment {i}: {text:?}"
+            );
+            texts += 1;
+            spans += want.len();
+        }
+    }
+    assert!(
+        texts >= 100 && spans >= 150,
+        "{texts} texts, {spans} spans: {NEEDS_MODEL}"
+    );
+}
+
+/// Sentence splitting against Python's `split` stage.
+#[test]
+#[ignore = "needs the NLTK punkt_tab English model: OT_PUNKT_PARAMS_DIR, NLTK_DATA or ~/nltk_data"]
+fn split_sentences_equals_python() {
+    let tokenizer = punkt();
+    for name in case_names() {
+        let case = load(&name);
+        assert_stage(
+            &case,
+            "split",
+            &split_sentences(case.raw.clone(), &tokenizer),
+            false,
         );
     }
 }

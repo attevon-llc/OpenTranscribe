@@ -141,6 +141,14 @@ RULES: tuple[Rule, ...] = (
         ('whisperx.', 'pyannote.', 'torch.load'),
     ),
     Rule(
+        # A call into ot-engine: an Embed over a whole recording is a decode plus a model
+        # pass, bounded only by its gRPC deadline (minutes), and it queues behind other work
+        # at the engine's admission (Wave E plan, section 4.5 item 13).
+        'session-engine',
+        frozenset({'embed_items', 'run_embed', 'engine_capacity', 'grpc_transport'}),
+        ('engine_client.', 'EmbedStub', 'JobsStub', 'AdminStub'),
+    ),
+    Rule(
         'session-smtp',
         frozenset({'send_email', 'sendmail', 'send_message'}),
         ('smtplib.',),

@@ -50,6 +50,9 @@ Detectors
         ``__exit__`` calls ``shutdown(wait=True)`` with **no timeout**, so a per-future
         ``result(timeout=30)`` is decorative: one wedged child holds the block, and the
         transaction, indefinitely.
+    session-engine
+        An ot-engine call (``Embed``, ``Admin.Capacity``) inside a session body: a decode
+        plus a model pass over a whole recording, bounded only by its gRPC deadline.
     session-param-slow-work
         **The interprocedural rule.** A function that both ACCEPTS a ``Session`` and performs
         slow work. The caller's ``with session_scope()`` is then one frame up, where no

@@ -70,6 +70,13 @@ SELFTEST_CASES: tuple[tuple[str, str], ...] = (
         '            send_email(cfg, ["a@b"], "s", "<p/>")\n',
     ),
     (
+        'session-engine',
+        'def task(file_id):\n'
+        '    with session_scope() as db:\n'
+        '        plan = load_plan(db, file_id)\n'
+        '        results, fp = embed_items(bucket="b", key=plan.key, items=plan.items)\n',
+    ),
+    (
         'session-thread-pool',
         'def task():\n'
         '    with session_scope() as db:\n'
@@ -192,6 +199,11 @@ SELFTEST_CLEAN: tuple[str, ...] = (
     '        rows = db.query(M).all()\n'
     '        names = [str(r.filename) for r in rows]\n'
     '    opensearch_client.search(index="i", body={"q": names})\n',
+    # The engine call done right: read the plan, close the session, then call the engine.
+    'def task(file_id):\n'
+    '    with session_scope() as db:\n'
+    '        plan = load_plan(db, file_id)\n'
+    '    results, fp = embed_items(bucket="b", key=plan.key, items=plan.items)\n',
     # The canonical fix: read -> slow work with no session -> write.
     'def task(uuid):\n'
     '    with session_scope() as db:\n'

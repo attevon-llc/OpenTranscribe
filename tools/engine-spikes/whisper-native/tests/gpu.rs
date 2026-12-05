@@ -1,7 +1,7 @@
 //! Kernel correctness on the GPU, for the coordinator's M0-N leg (never run in a lane)
 //!
 //! ```text
-//! CUDA_VISIBLE_DEVICES=1 OT_WHISPER_KERNELS=<build-ptx.sh out dir> \
+//! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_WHISPER_KERNELS=<build-ptx.sh out dir> \
 //!   cargo test --release --features cuda --test gpu -- --ignored --test-threads=1
 //! ```
 //!
@@ -18,7 +18,7 @@ use ot_whisper::gpu::kernels::{Arg, Kernels, int, long};
 use ot_whisper::gpu::mem::{Arena, Buf, read, write};
 use ot_whisper::gpu::weights::{Linear, Norm};
 
-const REASON: &str = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS";
+const REASON: &str = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS";
 
 type R<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -72,7 +72,7 @@ fn worst(a: &[f32], b: &[f32]) -> f32 {
 }
 
 #[test]
-#[ignore = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
+#[ignore = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
 fn layernorm_matches_cpu() -> R {
     let dev = device()?;
     let (rows, d) = (7, 1280);
@@ -106,7 +106,7 @@ fn layernorm_matches_cpu() -> R {
 }
 
 #[test]
-#[ignore = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
+#[ignore = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
 fn gemv_and_cublaslt_agree_with_cpu() -> R {
     let mut dev = device()?;
     let (n, k) = (512, 1280);
@@ -148,7 +148,7 @@ fn gemv_and_cublaslt_agree_with_cpu() -> R {
 }
 
 #[test]
-#[ignore = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
+#[ignore = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
 fn flash_attention_matches_cpu() -> R {
     let dev = device()?;
     let (t, heads, hd) = (1500, 2, 64);
@@ -197,7 +197,7 @@ fn flash_attention_matches_cpu() -> R {
 }
 
 #[test]
-#[ignore = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
+#[ignore = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
 fn device_log_mel_matches_the_cpu_reference() -> R {
     let dev = device()?;
     for n_mels in [80usize, 128] {
@@ -221,7 +221,7 @@ fn device_log_mel_matches_the_cpu_reference() -> R {
 }
 
 #[test]
-#[ignore = "M0-N: needs GPU 1 (CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
+#[ignore = "M0-N: needs GPU 1 (CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) and OT_WHISPER_KERNELS"]
 fn cross_kv_relayout_is_head_contiguous() -> R {
     let dev = device()?;
     let (layers, d, t) = (2usize, 128usize, 1500usize);

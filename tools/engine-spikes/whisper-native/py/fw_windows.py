@@ -4,7 +4,7 @@
     # CPU: decode, Silero VAD and window assembly exactly as BatchedInferencePipeline does
     python fw_windows.py dump AUDIO --out DIR [--vad-json '{"threshold": 0.5}']
 
-    # GPU (M0-N only, CUDA_VISIBLE_DEVICES=1): the faster-whisper baseline on those windows
+    # GPU (M0-N only, CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1): the faster-whisper baseline on those windows
     python fw_windows.py baseline DIR --model PATH_OR_ID [--batch-size 8] [--language en]
 
 `dump` writes DIR/audio.f32 (16 kHz mono float32, little-endian: the exact samples faster-whisper

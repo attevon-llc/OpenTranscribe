@@ -12,7 +12,7 @@
 //!   also of scriptrs' `scriptrs-scheduler-prep-*` threads (its `frontend.rs` work) while it
 //!   transcribes `--file`.
 //!
-//! Run with `CUDA_VISIBLE_DEVICES=<n>` (never GPU 0). Wrap in `nsys profile --trace=cuda` for the
+//! Run with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>` (never GPU 0). Wrap in `nsys profile --trace=cuda` for the
 //! measured memcpy totals.
 
 use std::path::PathBuf;

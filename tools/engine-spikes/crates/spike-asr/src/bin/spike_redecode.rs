@@ -11,7 +11,7 @@
 //! absolute times and `system_meta.region` = the clip's span in the recording: score each against
 //! the reference restricted to that region.
 //!
-//! Run with `CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
+//! Run with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
 
 use std::path::PathBuf;
 

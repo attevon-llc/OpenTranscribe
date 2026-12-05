@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The `transformers` oracle for `whisper-native parity` (survey §8 token parity), GPU, M0-N only.
 
-    CUDA_VISIBLE_DEVICES=1 backend/venv/bin/python -I hf_reference.py \
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 backend/venv/bin/python -I hf_reference.py \
         --snapshot HF_SNAPSHOT_DIR --manifest EXPORTED_DIR/manifest.json \
         --windows WINDOWS_DIR --count 20 --language en --out REF_DIR
 

@@ -1,7 +1,7 @@
 """faster-whisper 1.2.1 reference hypotheses for S3, run inside the existing GPU worker image
 (never installed on the host).
 
-    CUDA_VISIBLE_DEVICES=1 python3 fw_reference.py --model-dir /models/faster-whisper-large-v3-turbo \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 python3 fw_reference.py --model-dir /models/faster-whisper-large-v3-turbo \\
         --model-label turbo --compute-type int8_float16 --corpus parity_ami_test16.json \\
         --audio-dir /mnt/nas/datasets/speech --out-dir OUT --result OUT/S3-fw.json
 

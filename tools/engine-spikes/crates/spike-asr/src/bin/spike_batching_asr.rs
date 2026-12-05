@@ -9,7 +9,7 @@
 //! scheduler with that `max_batch` (and `decoder_rows` at least 64), so "batch size" is driven
 //! through the scheduler's own knobs. Solo capacity is measured first at the largest cap.
 //!
-//! Run with `CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
+//! Run with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
 
 use std::path::PathBuf;
 use std::sync::Arc;

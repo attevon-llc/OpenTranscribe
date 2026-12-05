@@ -173,8 +173,8 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
 - **Do NOT add `aggs` to the collapsed hybrid body** (grep "Do NOT add" in `collapse_bodies.py`):
   OpenSearch 3.4 throws `ArrayIndexOutOfBoundsException` in `score-ranker-processor` when
   cardinality aggs meet hybrid + collapse + RRF. `total_files` is derived from collapsed results.
-- RRF + collapse **strips inner-hit highlights** — hence `_detect_keyword_match_fallback` and
-  `_generate_synthetic_snippet`. Don't "simplify" those away.
+- RRF + collapse **strips inner-hit highlights**: keep `_detect_keyword_match_fallback` and
+  `_generate_synthetic_snippet`; `hybrid_highlight.py` re-highlights the page (#1076 SQ-H, its docstring).
 - **Keyword (BM25-only) search does NOT send `collapse.inner_hits` (#1064).** OpenSearch runs
   inner hits as one sub-search per collapsed group, and each one rewrites the fuzzy clauses and
   sets up the highlighter again. That fixed cost multiplied by the 200-group over-fetch made

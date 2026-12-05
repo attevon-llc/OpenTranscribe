@@ -11,6 +11,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.exceptions import ServiceUnavailableError
 from app.services.search.chunk_index_topology import read_alias
 from app.services.search.collapse_bodies import _build_collapsed_bm25_body
+from app.services.search.hybrid_highlight import hybrid_text_leg
 from app.services.search.result_processing import _process_collapsed_results
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
@@ -102,6 +103,32 @@ def _backfill_starved_groups(
         body=bm25_body,
         highlight=highlight,
         file_uuids=frozenset(hit.file_uuid for hit in new_hits),
+    )
+
+
+def _hydrate_fused_page(
+    service: "HybridSearchService",
+    client: Any,
+    page_hits: list[SearchHit],
+    backfill: "_BackfillHighlights | None",
+    search_body: dict[str, Any],
+    query: str,
+    is_fused_rrf: bool,
+) -> None:
+    """Re-highlight the fused hybrid page's keyword chunks (#1076 SQ-H, arm H2).
+
+    The fused body's inner hits come back without highlights (RRF + collapse), so the page's
+    chunks are re-asked with the text leg's own query. Backfilled groups were highlighted from
+    the BM25 body already.
+    """
+    text_leg = hybrid_text_leg(search_body) if is_fused_rrf else None
+    if text_leg is None:
+        return
+    fused_hits = [
+        h for h in page_hits if backfill is None or h.file_uuid not in backfill.file_uuids
+    ]
+    service._hydrate_hybrid_highlights(
+        client, fused_hits, text_leg, search_body["highlight"], query
     )
 
 
@@ -345,6 +372,8 @@ def _search_with_collapse(
             query,
             sources,
         )
+
+    _hydrate_fused_page(service, client, result.results, backfill, search_body, query, is_fused_rrf)
 
     # Deferred semantic highlighting for current page
     service._apply_semantic_highlights(result.results, query)

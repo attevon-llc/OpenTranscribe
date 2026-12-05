@@ -22,8 +22,10 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 import score_asr_parity
+import score_diar_parity
 from parity import ami_nxt
 from parity import asr_metrics
+from parity import diar_metrics
 from parity import icsi_nxt
 from parity import schema
 
@@ -484,3 +486,218 @@ def test_asr_cli_rejects_a_recording_without_a_reference(tmp_path: Path) -> None
     )
     assert rc == 2
     assert not (tmp_path / "o.json").exists()
+
+
+# --------------------------------------------------------------------------------------------
+# Diarization metrics
+# --------------------------------------------------------------------------------------------
+
+_KARPATHY = Path(
+    "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
+)
+
+
+def _turn(start: float, end: float, speaker: str) -> dict[str, Any]:
+    return {"start": start, "end": end, "speaker": speaker}
+
+
+def _write_rttm(path: Path, turns: list[tuple[float, float, str]]) -> Path:
+    lines = [f"SPEAKER REC1 1 {s:.3f} {e - s:.3f} <NA> <NA> {spk} <NA> <NA>" for s, e, spk in turns]
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def _diar_counts(
+    tmp_path: Path,
+    ref_turns: list[tuple[float, float, str]],
+    hyp_turns: list[dict[str, Any]],
+    *,
+    region: tuple[float, float],
+    duration_s: float | None,
+    crop: bool = True,
+) -> Any:
+    rttm = _write_rttm(tmp_path / "REC1.rttm", ref_turns)
+    ref = schema.parse_reference(_ref_doc([], turns_rttm=str(rttm), scored_region=list(region)))
+    hyp = schema.parse_hypothesis(_hyp_doc([], turns=hyp_turns, duration_s=duration_s))
+    return diar_metrics.count_recording(ref, hyp, [], crop=crop)
+
+
+_REF_AB = [(0.0, 10.0, "A"), (10.0, 20.0, "B")]
+
+
+def test_identical_turns_score_zero_der_and_jer(tmp_path: Path) -> None:
+    counts = _diar_counts(
+        tmp_path,
+        _REF_AB,
+        [_turn(0, 10, "x"), _turn(10, 20, "y")],
+        region=(0.0, 20.0),
+        duration_s=20.0,
+    )
+    m = diar_metrics.summarize([counts])
+    assert m["der_c0"]["value"] == 0.0
+    assert m["der_c0p25"]["value"] == 0.0
+    assert m["jer"]["value"] == 0.0
+    assert m["der_c0"]["n"] == 20.0
+
+
+def test_missed_speech_der_and_jer_match_hand_computation(tmp_path: Path) -> None:
+    """Ref A 0-10, B 10-20; hyp x 0-10, y 10-18 (the last 2 s of B are missed).
+
+    Collar 0: reference speech 20 s, 2 s missed, nothing else, DER = 2/20 = 0.1. JER: speaker A
+    Jaccard error 0 (10/10 overlap); speaker B 1 - 8/10 = 0.2; JER is their mean 0.1.
+    Collar 0.25 (pyannote: 0.125 s each side of every reference boundary, so 0.5 s removed in all:
+    0-0.125, 9.875-10.125, 19.875-20): scored speech 19.5 s; missed 18-19.875 = 1.875 s, so
+    DER = 1.875/19.5 = 0.096154. Cross-checked with pyannote.metrics called directly.
+    """
+    counts = _diar_counts(
+        tmp_path,
+        _REF_AB,
+        [_turn(0, 10, "x"), _turn(10, 18, "y")],
+        region=(0.0, 20.0),
+        duration_s=20.0,
+    )
+    m = diar_metrics.summarize([counts])
+    assert m["der_c0"]["value"] == pytest.approx(0.1)
+    assert m["der_c0_missed"]["value"] == pytest.approx(0.1)
+    assert m["der_c0_false_alarm"]["value"] == 0.0
+    assert m["der_c0_confusion"]["value"] == 0.0
+    assert m["der_c0p25"]["value"] == pytest.approx(1.875 / 19.5)
+    assert m["der_c0p25"]["n"] == pytest.approx(19.5)
+    assert m["jer"]["value"] == pytest.approx(0.1)
+
+    from pyannote.core import Annotation
+    from pyannote.core import Segment
+    from pyannote.metrics.diarization import DiarizationErrorRate
+
+    ref, hyp = Annotation(), Annotation()
+    for s, e, spk in _REF_AB:
+        ref[Segment(s, e)] = spk
+    hyp[Segment(0, 10)] = "x"
+    hyp[Segment(10, 18)] = "y"
+    assert DiarizationErrorRate(collar=0.25)(ref, hyp) == pytest.approx(1.875 / 19.5)
+
+
+def test_one_speaker_for_two_is_confusion_and_jer_penalised(tmp_path: Path) -> None:
+    """Hyp labels all 20 s as one speaker: nothing missed, 10 s confused, DER = 10/20 = 0.5.
+
+    JER: the single hyp speaker can map to only one reference speaker. For that one the Jaccard
+    is 10/20 so error 0.5; the other has no partner, error 1.0; JER = (0.5 + 1.0) / 2 = 0.75.
+    """
+    counts = _diar_counts(
+        tmp_path, _REF_AB, [_turn(0, 20, "x")], region=(0.0, 20.0), duration_s=20.0
+    )
+    m = diar_metrics.summarize([counts])
+    assert m["der_c0"]["value"] == pytest.approx(0.5)
+    assert m["der_c0_confusion"]["value"] == pytest.approx(0.5)
+    assert m["der_c0_missed"]["value"] == 0.0
+    assert m["jer"]["value"] == pytest.approx(0.75)
+
+
+def test_crop_trap(tmp_path: Path) -> None:
+    """A reference twice as long as the hypothesis audio: DER 0.5 uncropped, 0 cropped.
+
+    Reference A 0-100 and B 100-200 (200 s of speech); the hypothesis labels only the first
+    100 s, correctly, and its audio is 100 s long. Uncropped, the 100 s of B reads as missed:
+    100/200 = 0.5. Cropped to the hypothesis audio ([0, 100]) both sides agree: DER 0.
+    """
+    ref_turns = [(0.0, 100.0, "A"), (100.0, 200.0, "B")]
+    hyp_turns = [_turn(0, 100, "x")]
+    kwargs: dict[str, Any] = {"region": (0.0, 200.0), "duration_s": 100.0}
+    uncropped = diar_metrics.summarize(
+        [_diar_counts(tmp_path, ref_turns, hyp_turns, crop=False, **kwargs)]
+    )
+    cropped = diar_metrics.summarize([_diar_counts(tmp_path, ref_turns, hyp_turns, **kwargs)])
+    assert uncropped["der_c0"]["value"] == pytest.approx(0.5)
+    assert cropped["der_c0"]["value"] == 0.0
+    assert cropped["der_c0"]["n"] == pytest.approx(100.0)
+
+
+def test_diar_aggregate_pools_seconds(tmp_path: Path) -> None:
+    """Recording 1 is the 2 s-missed case (DER 0.1 over 20 s); recording 2 is perfect over 10 s.
+
+    Pooled DER = 2 / 30 = 0.066667 (the mean of 0.1 and 0 would be 0.05).
+    """
+    first = _diar_counts(
+        tmp_path,
+        _REF_AB,
+        [_turn(0, 10, "x"), _turn(10, 18, "y")],
+        region=(0.0, 20.0),
+        duration_s=20.0,
+    )
+    second = _diar_counts(
+        tmp_path, [(0.0, 10.0, "A")], [_turn(0, 10, "x")], region=(0.0, 10.0), duration_s=10.0
+    )
+    agg = diar_metrics.summarize([first, second])
+    assert agg["der_c0"]["value"] == pytest.approx(2 / 30)
+    assert agg["der_c0"]["n"] == pytest.approx(30.0)
+
+
+def test_rttm_speaker_labels_with_spaces_stay_distinct(tmp_path: Path) -> None:
+    """ "Andrej Karpathy" and "Andrej Smith" would collapse to one speaker if only field 8 were read."""
+    ref_turns = [(0.0, 10.0, "Andrej Karpathy"), (10.0, 20.0, "Andrej Smith")]
+    counts = _diar_counts(
+        tmp_path,
+        ref_turns,
+        [_turn(0, 10, "x"), _turn(10, 20, "y")],
+        region=(0.0, 20.0),
+        duration_s=20.0,
+    )
+    m = diar_metrics.summarize([counts])
+    assert m["der_c0"]["value"] == 0.0
+    assert m["jer"]["n"] == 2.0
+
+
+def test_diar_cli_is_deterministic_and_rejects_missing_rttm(tmp_path: Path) -> None:
+    rttm = _write_rttm(tmp_path / "REC1.rttm", _REF_AB)
+    hyp_dir, ref_dir = tmp_path / "hyp", tmp_path / "ref"
+    hyp_dir.mkdir()
+    ref_dir.mkdir()
+    turns = [_turn(0, 10, "x"), _turn(10, 18, "y")]
+    (hyp_dir / "REC1.json").write_text(json.dumps(_hyp_doc([], turns=turns, duration_s=20.0)))
+    # relative turns_rttm: found next to the reference JSON
+    (ref_dir / "REC1.json").write_text(
+        json.dumps(_ref_doc([], turns_rttm="REC1.rttm", scored_region=[0.0, 20.0]))
+    )
+    (ref_dir / "REC1.rttm").write_text(rttm.read_text())
+    outs = [tmp_path / "a.json", tmp_path / "b.json"]
+    for out in outs:
+        args = ["--hyp", str(hyp_dir), "--ref", str(ref_dir), "--out", str(out)]
+        assert score_diar_parity.main([*args, "--rttm-root", str(tmp_path / "nowhere")]) == 0
+    assert outs[0].read_bytes() == outs[1].read_bytes()
+    doc = json.loads(outs[0].read_text())
+    assert doc["kind"] == "diar"
+    assert doc["aggregate"]["der_c0"]["value"] == pytest.approx(0.1)
+    assert doc["regions"]["REC1"] == [0.0, 20.0]
+
+    (ref_dir / "REC1.rttm").unlink()
+    missing = ["--hyp", str(hyp_dir), "--ref", str(ref_dir), "--out", str(tmp_path / "c.json")]
+    assert score_diar_parity.main([*missing, "--rttm-root", str(tmp_path / "nowhere")]) == 2
+
+
+@pytest.mark.skipif(not _KARPATHY.is_dir(), reason="Karpathy reference clip not on this machine")
+def test_karpathy_clip_scores_perfect_when_cropped_and_catastrophic_when_not(
+    tmp_path: Path,
+) -> None:
+    """The real trap: reference.rttm labels 3,989 s, the clip is the first 600 s.
+
+    A hypothesis equal to the reference over the clip scores DER 0 once cropped to 600 s; the same
+    hypothesis scored over the whole reference loses ~85% of the speech as missed.
+    """
+    from rttm_io import read_rttm
+
+    ann = read_rttm(_KARPATHY / "reference.rttm")
+    hyp_turns = [
+        _turn(seg.start, min(seg.end, 600.0), label)
+        for seg, _, label in ann.itertracks(yield_label=True)
+        if seg.start < 600.0
+    ]
+    base: dict[str, Any] = {
+        "ref_turns": [(s.start, s.end, label) for s, _, label in ann.itertracks(yield_label=True)],
+        "hyp_turns": hyp_turns,
+    }
+    ref_end = max(end for _, end, _ in base["ref_turns"])
+    kwargs: dict[str, Any] = {"region": (0.0, ref_end), "duration_s": 600.0}
+    cropped = diar_metrics.summarize([_diar_counts(tmp_path, crop=True, **base, **kwargs)])
+    uncropped = diar_metrics.summarize([_diar_counts(tmp_path, crop=False, **base, **kwargs)])
+    assert cropped["der_c0"]["value"] == pytest.approx(0.0, abs=1e-6)
+    assert uncropped["der_c0"]["value"] > 0.8

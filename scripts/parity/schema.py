@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,7 @@ class Reference:
     words: tuple[RefWord, ...]
     turns_rttm: str
     scored_region: tuple[float, float]
+    source_dir: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,7 +185,7 @@ def _load_json(path: Path) -> Any:
 
 def load_reference(path: Path) -> Reference:
     try:
-        return parse_reference(_load_json(path))
+        return replace(parse_reference(_load_json(path)), source_dir=path.parent)
     except SchemaError as exc:
         raise SchemaError(f'{path}: {exc}') from exc
 

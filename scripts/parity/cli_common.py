@@ -22,7 +22,9 @@ class InputError(Exception):
     """Bad CLI input; reported on stderr with exit code 2."""
 
 
-def build_parser(description: str) -> argparse.ArgumentParser:
+def build_parser(
+    description: str, extra_args: Callable[[argparse.ArgumentParser], None] | None = None
+) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument('--hyp', type=Path, required=True, help='ot-parity-hyp/v1 file or directory')
     ap.add_argument('--ref', type=Path, required=True, help='ot-parity-ref/v1 file or directory')
@@ -31,6 +33,8 @@ def build_parser(description: str) -> argparse.ArgumentParser:
         '--recordings',
         help='comma-separated recording ids to score (default: every hypothesis in --hyp)',
     )
+    if extra_args:
+        extra_args(ap)
     return ap
 
 
@@ -58,9 +62,10 @@ def run(
     description: str,
     argv: Sequence[str] | None,
     score: Callable[[str, dict, argparse.Namespace], dict],
+    extra_args: Callable[[argparse.ArgumentParser], None] | None = None,
 ) -> int:
     """Parse arguments, load pairs, call ``score(system, pairs, args)``, write the document."""
-    args = build_parser(description).parse_args(argv)
+    args = build_parser(description, extra_args).parse_args(argv)
     try:
         system, pairs = load_pairs(args.hyp, args.ref, args.recordings)
         doc = score(system, pairs, args)

@@ -1,0 +1,34 @@
+# Metric names and label keys of ot-engine (wave-1 plan section 2.5). Checked by
+# tests/metrics_labels.rs; a change here is a reviewed change to the metrics contract.
+ot_engine_admission_rejections_total reason
+ot_engine_config_info profile,config_sha256,engine_version
+ot_engine_d2h_bytes_total kind
+ot_engine_decode_audio_seconds_total
+ot_engine_decode_bytes_read_total
+ot_engine_decode_first_audio_seconds container
+ot_engine_decode_object_bytes_total
+ot_engine_decode_wall_seconds_total
+ot_engine_deferred_release_audio_seconds
+ot_engine_edge_blocked_seconds_total edge
+ot_engine_edge_depth edge
+ot_engine_gpu_memory_used_bytes
+ot_engine_gpu_utilization
+ot_engine_h2d_bytes_total kind
+ot_engine_host_pcm_bytes format
+ot_engine_inflight_audio_seconds
+ot_engine_job_rtf kind
+ot_engine_jobs_total outcome
+ot_engine_model_batch_size model,op
+ot_engine_model_compute_seconds model,op,phase
+ot_engine_model_exec_count_total model,op
+ot_engine_model_inference_count_total model,op
+ot_engine_model_loaded model
+ot_engine_model_pending model,class
+ot_engine_model_queue_seconds model,class
+ot_engine_model_request_total model,outcome
+ot_engine_pcie_copies_total direction,stage,memory
+ot_engine_queue_depth class
+ot_engine_stage_inflight stage
+ot_engine_stage_seconds stage
+ot_engine_vram_bytes kind
+ot_engine_vram_lease_error_bytes model

@@ -390,18 +390,10 @@ class TestMFALoginFlow:
         # auto-wait for; settle on the login POST instead of a fixed wait (issue #431).
         page.wait_for_load_state("networkidle")
 
-        mfa_input = page.locator("input[autocomplete='one-time-code'], input[maxlength='6']")
-        mfa_text = page.locator(
-            ":has-text('verification code'), :has-text('authenticator'), :has-text('two-factor')"
-        )
-
-        has_mfa_prompt = mfa_input.count() > 0 or mfa_text.count() > 0
-
-        if not has_mfa_prompt:
-            if "/login" not in page.url:
-                pytest.skip("MFA not enforced during login")
-
-        assert has_mfa_prompt, "MFA code prompt should appear after password login"
+        # `#mfaCode` is the login page's MFA step input (routes/login/+page.svelte). The API
+        # call above already proved MFA is required, so there is no "not enforced" branch.
+        expect(page.locator("#mfaCode")).to_be_visible(timeout=APP_SHELL_READY_MS)
+        expect(page.locator("#email")).to_have_count(0)
 
     def test_mfa_wrong_code_stays_on_prompt(
         self, page: Page, mfa_test_user, base_url: str, backend_url: str

@@ -155,6 +155,28 @@ def _is_port_open(host: str, port: int, timeout: float = 2.0) -> bool:
         return False
 
 
+def _keycloak_ready() -> bool:
+    """True once the master realm answers: the port opens well before the realm is served."""
+    try:
+        with urllib.request.urlopen(
+            f"{KEYCLOAK_URL}/realms/master/.well-known/openid-configuration", timeout=5
+        ) as resp:
+            return bool(resp.status == 200)
+    except OSError:
+        return False
+
+
+def _wait_keycloak_ready(timeout_s: float = 180.0) -> None:
+    """Poll Keycloak readiness with a bounded deadline (management port 9000 is not published)."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if _keycloak_ready():
+            return
+        # Kept (issue #431): poll interval between readiness probes, no page involved.
+        time.sleep(2)
+    pytest.fail(f"Keycloak not ready within {timeout_s:.0f}s")
+
+
 def _lldap_graphql(query: str, token: str) -> dict:
     """Execute a GraphQL query against LLDAP."""
     data = json.dumps({"query": query}).encode()
@@ -413,18 +435,7 @@ def ensure_keycloak_running(request, base_url: str, backend_url: str):
     )
     request.addfinalizer(lambda: stop_overlay(handle))
     if handle.started_by_test:
-        for _ in range(60):
-            if _is_port_open("localhost", KEYCLOAK_PORT):
-                # Kept (issue #431): Keycloak's port opens before its realm import/DB
-                # migration finishes, with no observable signal until then — this fixed
-                # grace period is what's under test, not a UI wait.
-                time.sleep(5)  # Extra wait for Keycloak startup
-                break
-            # Kept (issue #431): container-startup TCP poll interval, no Playwright page in
-            # this fixture.
-            time.sleep(2)
-        else:
-            pytest.fail("Keycloak failed to start within 2 minutes")
+        _wait_keycloak_ready()
 
     token = _keycloak_admin_token()
 

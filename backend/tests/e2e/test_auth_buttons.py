@@ -364,17 +364,8 @@ class TestLDAPLogin:
         # Wait for content
         page.wait_for_load_state("networkidle", timeout=10000)
 
-        # The networkidle above already settled the page, so the old fixed 3 s wait was
-        # redundant (issue #431).
-        # Page should load without errors (may have zero images if no files uploaded)
-        console_errors = []
-        page.on(
-            "console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None
-        )
-
-        # No JS errors should occur
-        body_text = page.text_content("body")
-        assert body_text is not None
+        expect(page.locator(".gallery-action-buttons")).to_be_visible(timeout=APP_SHELL_READY_MS)
+        expect(page.locator(".user-button").first).to_be_visible(timeout=15000)
 
     def test_ldap_invalid_password(self, page: Page, base_url: str):
         """Bad LDAP credentials are rejected.

@@ -1,0 +1,28 @@
+[package]
+name = "ot-whisper"
+description = "Native Whisper runtime: decode options, search semantics, quality rules and the host reference."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# DN-2 (docs/design/v080_opt_wn_native_whisper_plan.md section 10) may move this crate to
+# Apache-2.0; until the owner decides it carries the workspace licence. NOTICE lists the MIT code
+# whose semantics are ported here.
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2.workspace = true
+half.workspace = true
+# Not used directly: selects the bundled zlib, so the compression ratio does not depend on the
+# zlib a host or image happens to ship.
+libz-sys.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+# Python writes the shortest round-trip repr; parse it back to the same bits.
+serde_json = { workspace = true, features = ["float_roundtrip"] }

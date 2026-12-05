@@ -18,6 +18,7 @@ members = [
   "crates/ot-ptx-sm75",
   "crates/ot-ptx-sm80",
   "crates/ot-ptx-sm120",
+  "crates/ot-whisper",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -43,6 +44,12 @@ proptest = "=1.12.0"
 protox = "=0.10.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.3"
+# zlib's own deflate (bundled, static): Python's `zlib.compress` is what faster-whisper's
+# compression ratio measures, and miniz_oxide and zlib-rs give different lengths (LN-C3).
+# Docs: https://docs.rs/flate2/1.1.11/flate2/#implementation
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib"] }
+half = { version = "=2.7.1", default-features = false }
+libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 thiserror = "=2.0.21"
 toml = "=1.2.3"
 tonic = { version = "=0.14.9", default-features = false }

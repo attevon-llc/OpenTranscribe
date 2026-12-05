@@ -189,6 +189,8 @@ engine/
     ot-engine-server    binary `ot-engine`: tonic services, axum routes,
                         auth, health, CLI                                    (L1-C; L1-E, L1-K add)
     ot-ptx-sm75 / -sm80 / -sm120   generated kernel artifact crates          (L1-G)
+    ot-whisper          native Whisper runtime; depends on no engine crate (WN-10;
+                        docs/design/v080_opt_wn_native_whisper_plan.md)    (LN-A, LN-C*)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -204,6 +206,7 @@ engine/
   `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
   the ledger).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
+- `ot-whisper` depends on no internal crate; the engine adapter lives in `ot-engine-asr` (WN-10).
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

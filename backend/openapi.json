@@ -4939,6 +4939,11 @@
               "tag_names": []
             }
           },
+          "scope_files_available": {
+            "default": 0,
+            "title": "Scope Files Available",
+            "type": "integer"
+          },
           "scope_unavailable": {
             "default": false,
             "title": "Scope Unavailable",

@@ -91,12 +91,18 @@ def scope_is_unavailable(db: Session, ctx: RequestContext, scope: ChatScope) -> 
     someone else's recording exists (GH #514). Speakers narrow within recordings and do not
     keep a scope alive.
     """
-    return (
-        _only_explicit_files(scope)
-        and reachable_file_count(
-            db, scope.file_uuids, user_id=ctx.user.id, organization_id=ctx.org_id
-        )
-        == 0
+    return _only_explicit_files(scope) and available_scope_file_count(db, ctx, scope) == 0
+
+
+def available_scope_file_count(db: Session, ctx: RequestContext, scope: ChatScope) -> int:
+    """How many of the recordings ``scope`` picks explicitly the caller can still reach.
+
+    The same rule :func:`scope_is_unavailable` applies, as a number: the chat context bar shows
+    it, so a deleted pick stops counting as a source (#1213). Unreachable and nonexistent
+    picks count alike, so the number confirms nothing about another user's recordings.
+    """
+    return reachable_file_count(
+        db, scope.file_uuids, user_id=ctx.user.id, organization_id=ctx.org_id
     )
 
 

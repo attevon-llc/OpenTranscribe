@@ -87,3 +87,26 @@ def test_someone_elses_recording_reads_exactly_like_a_destroyed_one(
     assert scope_is_unavailable(db_session, stranger, scope) is True
     assert scope_is_unavailable(db_session, stranger, nobodys) is True
     assert scope_is_unavailable(db_session, RequestContext(user=other_user), scope) is False
+
+
+def test_the_detail_counts_only_the_picked_recordings_still_reachable(
+    client, user_token_headers, normal_user, other_user, db_session
+):
+    """The context bar's source count (#1213): a deleted pick, or one the caller cannot reach,
+    no longer counts. Before this the bar read ``scope.file_uuids.length`` and still said
+    "2 sources" with one of them gone."""
+    mine = _file(db_session, normal_user, status="completed")
+    theirs = _file(db_session, other_user, status="completed")
+    scope = {"file_uuids": [str(mine.uuid), str(uuid_pkg.uuid4()), str(theirs.uuid)]}
+
+    created = _create(client, user_token_headers, scope)
+    detail = client.get(f"/api/chat/conversations/{created['uuid']}", headers=user_token_headers)
+
+    assert detail.status_code == status.HTTP_200_OK, detail.text
+    assert len(detail.json()["scope"]["file_uuids"]) == 3
+    assert detail.json()["scope_files_available"] == 1
+    assert detail.json()["scope_unavailable"] is False
+
+
+def test_a_scope_with_no_picks_reports_no_available_count(client, user_token_headers):
+    assert _create(client, user_token_headers, {})["scope_files_available"] == 0

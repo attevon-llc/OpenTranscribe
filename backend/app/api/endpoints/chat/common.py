@@ -22,6 +22,7 @@ from app.schemas.chat import ChatScope
 from app.schemas.chat import ConversationDetail
 from app.schemas.chat import ConversationSettings
 from app.schemas.chat import ConversationSummary
+from app.services.chat.context_resolver import available_scope_file_count
 from app.services.chat.context_resolver import scope_is_unavailable
 from app.services.chat.conversation_queries import find_user_conversation
 from app.services.chat.conversation_queries import llm_config_uuid_for_id
@@ -190,6 +191,7 @@ def to_detail(
     llm_config_uuid = None
     if conversation.llm_config_id is not None:
         llm_config_uuid = llm_config_uuid_for_id(db, conversation.llm_config_id)
+    scope = ChatScope(**conversation.scope)
 
     return ConversationDetail(
         uuid=str(conversation.uuid),
@@ -200,13 +202,14 @@ def to_detail(
         updated_at=conversation.updated_at,
         message_count=message_count,
         project_uuid=str(conversation.project.uuid) if conversation.project else None,
-        scope=ChatScope(**conversation.scope),
+        scope=scope,
         settings=conversation_settings(conversation),
         llm_config_uuid=llm_config_uuid,
         use_context=resolve_use_context(conversation, user_defaults),
         scope_unavailable=scope_is_unavailable(
             db, ctx, resolve_effective_scope(conversation, conversation.project)
         ),
+        scope_files_available=available_scope_file_count(db, ctx, scope),
     )
 
 

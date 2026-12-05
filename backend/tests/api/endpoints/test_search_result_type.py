@@ -37,11 +37,19 @@ SEARCH_PATH = "/api/search"
 # a throwaway index that the helpers below keep in step with Postgres.
 pytestmark = pytest.mark.usefixtures("summary_plane")
 
+# The transcript-only shape. `query_match` (#1076 SQ-H, the parsed query view) and the
+# page-independent total fields `total_files_estimated` / `reachable_files` /
+# `results_capped` (SQ, `services/search/notes/speed-and-limits.md`) belong to the
+# TRANSCRIPT leg, so they are part of this shape; no `summary_*` key is.
 _DEFAULT_KEYS = {
     "query",
+    "query_match",
     "results",
     "total_results",
     "total_files",
+    "total_files_estimated",
+    "reachable_files",
+    "results_capped",
     "page",
     "page_size",
     "total_pages",

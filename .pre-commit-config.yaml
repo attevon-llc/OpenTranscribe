@@ -68,6 +68,9 @@ repos:
     hooks:
       - id: mypy
         files: ^(backend|\.claude/skills)/
+        # Generated engine stubs (scripts/gen-engine-proto.sh): handed both engine_pb2.py and its
+        # .pyi, mypy reports a duplicate module; callers still read the .pyi through imports.
+        exclude: ^backend/app/engine_client/_gen/
         # Anchored so guard-hidden-mypy below runs in the SAME typed world (a second copy of
         # this list would drift from backend/requirements*.txt).
         additional_dependencies: &mypy_env
@@ -101,6 +104,8 @@ repos:
           - pillow==13.0.0
           - playwright==1.65.2
           - prometheus-client==0.26.0
+          # protobuf ships py.typed; the engine client (app/engine_client) types against it.
+          - protobuf==7.36.2
           - pydantic==2.14.3
           - pydantic-settings==2.16.3
           - pyotp==2.12.1
@@ -719,6 +724,21 @@ repos:
         language: system
         files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine-spikes-gate\.sh$
         pass_filenames: false
+
+  # The committed Python stubs of the ot-engine contract equal what engine/proto generates.
+  # language: python gives the hook its own env with exactly the grpcio-tools pin of
+  # backend/requirements-dev.txt (the pre-commit CI job installs nothing else), and
+  # `--python python` points the script at that env. About a second, so commit stage; CI runs
+  # this stage, so the drift check is not repeated in a separate CI step.
+  - repo: local
+    hooks:
+      - id: engine-proto-drift
+        name: ot-engine Python stubs match engine/proto (regenerate with scripts/gen-engine-proto.sh)
+        entry: scripts/gen-engine-proto.sh --check --python python
+        language: python
+        additional_dependencies: ['grpcio-tools==1.85.3']
+        pass_filenames: false
+        files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.9.0.6

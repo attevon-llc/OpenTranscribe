@@ -61,6 +61,12 @@ def test_planted_unused_function_fails(tmp_path: Path, capsys: pytest.CaptureFix
     assert f"{KEY}: 1 finding(s) (new violation" in capsys.readouterr().err
 
 
+def test_generated_engine_stubs_are_not_scanned(tmp_path: Path) -> None:
+    # grpcio-tools output (scripts/gen-engine-proto.sh) defines servicers nobody calls by name.
+    root = _tree(tmp_path, {"backend/app/engine_client/_gen/engine_pb2_grpc.py": UNUSED})
+    assert _run(root) == 0
+
+
 def test_used_function_passes(tmp_path: Path) -> None:
     body = "def helper():\n    return 1\n\n\nVALUE = helper()\n"
     root = _tree(tmp_path, {"backend/app/ok.py": body})

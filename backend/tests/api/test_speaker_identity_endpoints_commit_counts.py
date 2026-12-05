@@ -70,7 +70,7 @@ def test_rejecting_a_suggestion_commits_twice(client, user_token_headers, normal
     assert _verify(client, db_session, user_token_headers, speaker, action="reject") == 2
 
 
-def test_creating_a_profile_from_a_speaker_commits_four_times(
+def test_creating_a_profile_from_a_speaker_commits_five_times(
     client, user_token_headers, normal_user, db_session
 ):
     speaker = _speaker(db_session, normal_user)
@@ -82,6 +82,14 @@ def test_creating_a_profile_from_a_speaker_commits_four_times(
         action="create_profile",
         profile_name="New Person",
     )
-    # Two of its own, plus one each from the profile-embedding and cluster-centroid rebuilds,
-    # which now end their read transaction before the OpenSearch phase.
-    assert commits == 4
+    # Measured: one of its own (the profile and link); update_profile_embedding's two (end
+    # the read transaction before the OpenSearch phase, then, the speaker having no
+    # voiceprint, the short write marking the profile needs_sample, LE-B); and
+    # speaker_cleanup._refresh_profiles' two (zero the unrebuildable embedding's count, end
+    # the read before the OpenSearch erase).
+    assert commits == 5
+    profile = (
+        db_session.query(SpeakerProfile).filter_by(user_id=normal_user.id, name="New Person").one()
+    )
+    db_session.refresh(profile)
+    assert profile.voice_state == "needs_sample"

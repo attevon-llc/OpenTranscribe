@@ -17,6 +17,7 @@ from app.services.opensearch_service.alias_swap import apply_alias_actions
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 
 from . import chunk_index_topology as topology
+from .derived_fields import ensure_derived_fields_pipeline
 from .index_schema import _INDEX_VERSION
 from .index_schema import ADDITIVE_MAPPING_STEPS
 
@@ -44,6 +45,9 @@ def ensure_chunks_index_exists() -> bool:
         return False
 
     try:
+        # Every index of the plane names this pipeline as its final pipeline once it was
+        # built from the current body; a missing one rejects every write to it.
+        ensure_derived_fields_pipeline()
         current = topology.describe(client)
         if current.exists:
             for index in current.rewrite_indices:
@@ -103,6 +107,7 @@ def create_versioned_index(
 
     if spec.provider == PROVIDER_OPENSEARCH and ingest_pipeline is None:
         ingest_pipeline = settings.OPENSEARCH_NEURAL_PIPELINE
+    ensure_derived_fields_pipeline()
     body = build_versioned_index_body(
         spec,
         created_at=datetime.datetime.now(datetime.UTC).isoformat(),
@@ -182,6 +187,9 @@ def _apply_pending_additive_steps(index_name: str) -> None:
     is precisely a case this mechanism is not for (bump ``_INDEX_VERSION``
     instead).
 
+    **Stops before a ``needs_rebuild`` step** (new analyzers): it cannot be applied to an open
+    index, and a later in-place step is not applied past it, so the stamp never skips a step.
+
     **Deliberately never starts a rebuild.** Nothing an additive step needs to do
     requires a second index, and reaching for one here would turn a live,
     zero-downtime field addition into a full re-embed. See
@@ -198,7 +206,20 @@ def _apply_pending_additive_steps(index_name: str) -> None:
         meta = mapping.get(index_name, {}).get("mappings", {}).get("_meta", {}) or {}
         current_additive = int(meta.get("additive_version", 0) or 0)
 
-        pending = [step for step in ADDITIVE_MAPPING_STEPS if step.version > current_additive]
+        pending = []
+        for step in ADDITIVE_MAPPING_STEPS:
+            if step.version <= current_additive:
+                continue
+            if step.needs_rebuild:
+                # New analysis cannot be added to an open index: only a copy-mode rebuild
+                # (copy_rebuild.py) brings the index to this step, and the stamp stays below it
+                # until then, which is what ``index_health.backfill_pending`` reads.
+                logger.info(
+                    f"Index '{index_name}' needs a copy-mode rebuild for additive step "
+                    f"{step.version}: {step.description}"
+                )
+                break
+            pending.append(step)
         if not pending:
             logger.debug(
                 f"Index '{index_name}' additive schema is current "

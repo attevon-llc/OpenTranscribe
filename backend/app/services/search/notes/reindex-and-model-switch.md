@@ -40,6 +40,31 @@ retained index with ITS spec, so the previous model must still be servable.
   (`chunk_index_topology.across_swap`, on the four read entry points). Only the corruption repair still
   replaces the live index destructively (`index_health._replace_live_index`, one alias call).
 
+### Copy-mode rebuild (#1076 SQ-M): a mapping change without re-embedding
+
+A mapping-only change (a new field, a new analyzer) needs no new vectors. `POST /search/rebuild`
+with `{"strategy": "copy"}` (`copy_rebuild.dispatch_copy_rebuild`) runs the same lifecycle with
+`search_index_run.kind = 'copy'`: the target takes the LIVE index's own `_meta.embedding` spec, a
+background `_reindex` (`wait_for_completion=false`, polled by `tasks/chunk_copy_task.py`, which
+re-queues itself with a deadline and holds no worker) moves every document with `dest.pipeline`
+unset, then Lane A's catch-up, verify and atomic swap run unchanged. No model is activated. Extra
+verify: a stratified sample of 200 documents must have cosine >= 0.999999 between the live and the
+new vector (`chunk_rebuild_verify.vector_mismatches`; raw cosine of two stored vectors, no score
+conversion). Files written during the run are re-embedded by the catch-up, as in any rebuild.
+
+- **One implementation of derived fields.** Every versioned index sets
+  `index.final_pipeline = chunk_derived_fields_v1` (`derived_fields.py` + `derived_fields.painless`):
+  `content_<lang>` for the bounded `language_fields.SEARCH_LANGUAGE_FIELDS`, and the
+  `embedding_space` backfill. It runs for ordinary writes and for `_reindex`. The pipeline must
+  exist before an index naming it is written; `create_versioned_index` and
+  `ensure_chunks_index_exists` ensure it and heal drift.
+- **Additive step 5 `needs_rebuild`.** It carries new analyzers (`trigram`), which cannot be added to an
+  open index, so `_apply_pending_additive_steps` stops before it and the live index's stamp stays at
+  4 until a copy rebuild brings it to 5. `index_health.backfill_pending()` (also
+  `GET /search/rebuild` -> `backfill_pending`) is that stamp compared with `REBUILD_STEP_VERSION`.
+- `embedding_space` is stamped by every bulk write (`embedding_space.stamp_embedding_space`) with the
+  single default space until #978's per-tenant spaces.
+
 ## Switching the embedding model (#437) — one implementation, and it fans out
 
 **Clearing a cache re-embeds nothing.** Two vectors from two different models occupy the same

@@ -1,0 +1,26 @@
+// Derived chunk fields, computed in ONE place for ordinary writes and for _reindex (#1076 SQ-M).
+// Set as index.final_pipeline, so it also runs after the ML Commons embedding pipeline and on
+// every document a copy-mode rebuild moves.
+//
+//  * content_<lang>: the text of a document written in one of params.languages, so the language's
+//    analyzer sees only documents in that language.
+//  * embedding_space: backfilled with params.default_space where a document does not name one.
+if (ctx['embedding_space'] == null) {
+  ctx['embedding_space'] = params['default_space'];
+}
+def language = ctx['language'];
+def content = ctx['content'];
+if (!(language instanceof String) || !(content instanceof String)) {
+  return;
+}
+String code = ((String) language).toLowerCase();
+int cut = code.indexOf('-');
+if (cut < 0) {
+  cut = code.indexOf('_');
+}
+if (cut > 0) {
+  code = code.substring(0, cut);
+}
+if (params['languages'].contains(code)) {
+  ctx['content_' + code] = content;
+}

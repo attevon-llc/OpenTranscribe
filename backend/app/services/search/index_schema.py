@@ -2,6 +2,7 @@
 
 import copy
 from dataclasses import dataclass
+from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -9,6 +10,9 @@ from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.search.availability_field import AVAILABILITY_FIELD
 from app.services.search.availability_field import AVAILABILITY_MAPPING
+from app.services.search.derived_fields import DERIVED_FIELDS_PIPELINE_ID
+from app.services.search.embedding_space import EMBEDDING_SPACE_FIELD
+from app.services.search.language_fields import language_field_properties
 
 if TYPE_CHECKING:
     from app.services.embeddings.types import EmbeddingSpec
@@ -52,12 +56,23 @@ class AdditiveMappingStep:
             applied step is safe by construction, not just by the version gate
             in :func:`_apply_pending_additive_steps`.
         description: One line, for the log line that records it happened.
-        properties: The ``mappings.properties`` fragment this step adds.
+        properties: The ``mappings.properties`` fragment this step adds. A step that adds
+            multi-fields to an existing field names only the new ``fields``; the fragment is
+            deep-merged into the base mapping.
+        analysis: ``settings.analysis`` entries the step's fields use. Analysis settings
+            cannot change on an open index, so a step that carries any is ``needs_rebuild``.
+        needs_rebuild: The step cannot be applied in place with ``put_mapping``; only a new
+            index created from the current body has it, and the existing documents get the
+            derived values from a copy-mode rebuild (``copy_rebuild.py``). The in-place walk
+            stops before such a step, so ``additive_version`` is what tells ``index_health``
+            that a backfill is pending.
     """
 
     version: int
     description: str
     properties: dict[str, Any]
+    analysis: dict[str, dict[str, Any]] = field(default_factory=dict)
+    needs_rebuild: bool = False
 
 
 #: Append here for the next additive field. Never edit a landed entry's
@@ -120,20 +135,91 @@ ADDITIVE_MAPPING_STEPS: tuple[AdditiveMappingStep, ...] = (
             AVAILABILITY_FIELD: AVAILABILITY_MAPPING,
         },
     ),
+    AdditiveMappingStep(
+        version=5,
+        description=(
+            "search-as-you-type, trigram and synonym subfields, content_<lang> fields and "
+            "embedding_space (#1076 SQ-M)"
+        ),
+        needs_rebuild=True,
+        analysis={
+            "analyzer": {
+                # The did-you-mean phrase suggester's field: shingles, NO stemming, so a
+                # suggestion is a word that was actually said
+                # (https://docs.opensearch.org/latest/search-plugins/searching-data/did-you-mean/).
+                "trigram": {
+                    "type": "custom",
+                    "tokenizer": "standard",
+                    "filter": ["lowercase", "trigram_shingle"],
+                }
+            },
+            "filter": {
+                "trigram_shingle": {
+                    "type": "shingle",
+                    "min_shingle_size": 2,
+                    "max_shingle_size": 3,
+                }
+            },
+        },
+        properties={
+            "content": {
+                "fields": {
+                    "trigram": {"type": "text", "analyzer": "trigram"},
+                    # Index analyzer only. The synonym search analyzer needs a synonym filter
+                    # in the index analysis settings, which SQ-L decides (updatable file or a
+                    # copy rebuild); see the plan section 8.1.
+                    "syn": {"type": "text", "analyzer": "standard"},
+                }
+            },
+            "title": {"fields": {"sayt": {"type": "search_as_you_type"}}},
+            "speaker": {"fields": {"sayt": {"type": "search_as_you_type"}}},
+            EMBEDDING_SPACE_FIELD: {"type": "keyword"},
+            **language_field_properties(),
+        },
+    ),
 )
 
 #: The highest step version — what a freshly created index is stamped with, and
 #: what ``_apply_pending_additive_steps`` brings an existing index up to.
 _ADDITIVE_VERSION = max((step.version for step in ADDITIVE_MAPPING_STEPS), default=0)
 
+
 #: Union of every step's field additions, folded into the base mapping so a
 #: FRESH index is created with them already present — only an EXISTING index
 #: needs the incremental ``put_mapping`` walk.
-_ADDITIVE_MAPPING_ADDITIONS: dict[str, dict[str, Any]] = {
-    field: definition
-    for step in ADDITIVE_MAPPING_STEPS
-    for field, definition in step.properties.items()
-}
+def _merge(base: dict[str, Any], addition: dict[str, Any]) -> dict[str, Any]:
+    """Deep-merge ``addition`` into a copy of ``base`` (nested dicts merge, leaves replace)."""
+    merged = copy.deepcopy(base)
+    for key, value in addition.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
+
+
+def _step_properties() -> dict[str, dict[str, Any]]:
+    merged: dict[str, Any] = {}
+    for step in ADDITIVE_MAPPING_STEPS:
+        merged = _merge(merged, step.properties)
+    return merged
+
+
+def _step_analysis() -> dict[str, dict[str, Any]]:
+    merged: dict[str, Any] = {}
+    for step in ADDITIVE_MAPPING_STEPS:
+        merged = _merge(merged, step.analysis)
+    return merged
+
+
+#: What the steps add to the base mapping, merged field by field (a step may add only a
+#: subfield to a field the base defines).
+_ADDITIVE_MAPPING_ADDITIONS: dict[str, dict[str, Any]] = _step_properties()
+
+#: The step that most recently needed a rebuild: an index stamped below it has a backfill pending.
+REBUILD_STEP_VERSION = max(
+    (step.version for step in ADDITIVE_MAPPING_STEPS if step.needs_rebuild), default=0
+)
 
 # Index config for transcript chunks
 #
@@ -143,7 +229,7 @@ _ADDITIVE_MAPPING_ADDITIONS: dict[str, dict[str, Any]] = {
 # (chunk_rebuild.py) creates its new versioned index with the current values.
 # Defaults (1 shard, 0 replicas) are the shipped single-node topology and are pinned by
 # tests/unit/test_index_topology.py — do not change them here.
-TRANSCRIPT_CHUNKS_INDEX_BODY = {
+TRANSCRIPT_CHUNKS_INDEX_BODY: dict[str, Any] = {
     "settings": {
         "index": {
             "knn": True,
@@ -239,13 +325,20 @@ TRANSCRIPT_CHUNKS_INDEX_BODY = {
             # services/ingest_artifacts/index_mapping.py so Stage 2 could pin the
             # shape and Stage 3 could apply it unchanged.
             **digest_mapping.TARGET_MAPPING_ADDITIONS,
-            # Additive (MINOR) fields — see ADDITIVE_MAPPING_STEPS. Folded in here
-            # so a FRESH index already has them; an existing index gets them via
-            # _apply_pending_additive_steps instead of a version bump + reindex.
-            **_ADDITIVE_MAPPING_ADDITIONS,
         },
     },
 }
+
+# Additive (MINOR) fields and their analysis — see ADDITIVE_MAPPING_STEPS. Folded in here so a
+# FRESH index already has them. An existing index gets the in-place steps through
+# _apply_pending_additive_steps and the rebuild-only steps through a copy-mode rebuild.
+_BODY_SETTINGS = TRANSCRIPT_CHUNKS_INDEX_BODY["settings"]
+_BODY_MAPPINGS = TRANSCRIPT_CHUNKS_INDEX_BODY["mappings"]
+_BODY_SETTINGS["analysis"] = _merge(_BODY_SETTINGS["analysis"], _step_analysis())
+# Derived fields come from ONE ingest script, for ordinary writes and _reindex alike
+# (derived_fields.py). The pipeline must exist before the index is written to.
+_BODY_SETTINGS["index"]["final_pipeline"] = DERIVED_FIELDS_PIPELINE_ID
+_BODY_MAPPINGS["properties"] = _merge(_BODY_MAPPINGS["properties"], _ADDITIVE_MAPPING_ADDITIONS)
 
 
 def _get_index_body_with_dimension(dimension: int) -> dict[str, Any]:

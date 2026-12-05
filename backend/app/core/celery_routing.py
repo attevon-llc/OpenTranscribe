@@ -92,6 +92,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "search.chunk_rebuild_start": {"queue": CeleryQueues.UTILITY},
     "search.chunk_rebuild_batch": {"queue": CeleryQueues.EMBEDDING},
     "search.chunk_rebuild_finalize": {"queue": CeleryQueues.UTILITY},
+    "search.chunk_copy_poll": {"queue": CeleryQueues.UTILITY},
     "search.chunk_rebuild_rollback": {"queue": CeleryQueues.UTILITY},
     "search.chunk_index_maintain": {"queue": CeleryQueues.UTILITY},
     "search_index_maintenance": {"queue": CeleryQueues.CPU},

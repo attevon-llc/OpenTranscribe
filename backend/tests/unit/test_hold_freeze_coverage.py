@@ -1027,6 +1027,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/chunk_rebuild_task.py::finalize_chunk_rebuild_task",
             "tasks/chunk_rebuild_task.py::rollback_chunk_rebuild_task",
             "tasks/chunk_rebuild_task.py::maintain_chunk_index_task",
+            "tasks/chunk_copy_task.py::poll_chunk_copy_task",
             "tasks/rename_digest_task.py::regenerate_rename_digests",
             "tasks/rename_propagation_task.py::propagate_speaker_rename",
             "tasks/rename_propagation_task.py::propagate_title_rename",

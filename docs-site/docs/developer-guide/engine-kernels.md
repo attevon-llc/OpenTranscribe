@@ -38,8 +38,9 @@ for each exact capability at or above its tier: 75, 80, **86** (the RTX 3080 Ti 
 tunes on), 89, 90 and 120. At run time `ot-engine-gpu::runtime::OtRuntime` loads the exact
 cubin for the device, or the PTX for the driver to JIT, and never substitutes silently.
 
-The Whisper kernels (track WN) are their own project (`ot-whisper-kernels`, tier crates
-`ot-whisper-ptx-*`) in the same directory and build with the same image and pins.
+The Whisper kernels (track WN) are their own project, `whisper` (`ot-whisper-kernels`, tier
+crates `ot-whisper-ptx-sm75` and `-sm80`, embedded by `ot-whisper`), in the same directory and
+built with the same image and pins. See [Whisper kernels](#whisper-kernels) below.
 
 ## The pins
 
@@ -128,3 +129,34 @@ chunks; each takes the next best by a block-wide maximum below the previous winn
 no sort and no library call. `ot_engine_gpu::topk::topk_reference` implements the same contract
 on the host and is the oracle of the GPU parity test (`tests/topk_gpu.rs`, run with
 `OT_ENGINE_REQUIRE_GPU=1` and `CUDA_VISIBLE_DEVICES` set to a card other than GPU 0).
+
+## Whisper kernels (`whisper` project)
+
+The native Whisper runtime's kernels (plan `docs/design/v080_opt_wn_native_whisper_plan.md`,
+section 2.4) are one cudakit-build project, so they build, check and hand over on their own:
+
+| Area | Tiers | Kernels | Lane |
+|---|---|---|---|
+| `wenc` | sm75 | `wenc_im2col1`, `wenc_im2col2` (tap-major), `wenc_add_pos`, `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias`, `wenc_xkv_pack` | LN-B1 |
+| `wgelu` | sm75 | `wgelu_erf`: PyTorch's FP32 expression with libdevice's `__nv_erff`, in its own area because a libdevice call changes how cuda-oxide links an area | LN-B1 |
+| `wattn` | sm75 (traps), sm80 | `wattn_enc_flash_f16`: fused encoder attention on `mma.sync` and `cp.async`; the host drops the trapping sm75 variant, so a Turing card fails to load it with a typed error | LN-B1 |
+| `wdec`, `wsearch`, `walign`, `wmel` | sm75 | decoder step, search, alignment and log-mel kernels | LN-B2..B4 |
+
+Build and check them like the engine's, naming the project:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
+  -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
+  ot-kernel-builder:918bbde cargo xtask kernels build --project whisper wenc wgelu wattn
+```
+
+Every kernel has a host reference in `ot-whisper/src/reference/` and a kernel-leg case in
+`ot_whisper::kernels::leg`, judged with its class in `ot-whisper/tests/kernel_tolerances.toml`.
+The GELU's oracle is PyTorch's own CUDA table of all 65,536 FP16 inputs
+(`scripts/wn_oracle/oracle_gelu_table.py`), because no other `erff` reproduces it bit for bit.
+On a card other than GPU 0:
+
+```bash
+CUDA_VISIBLE_DEVICES=1 OT_WHISPER_REQUIRE_GPU=1 \
+  cargo test -p ot-whisper --features kernels --test kernels_gpu -- --nocapture
+```

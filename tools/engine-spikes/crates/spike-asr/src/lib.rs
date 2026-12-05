@@ -1,5 +1,7 @@
 //! Helpers shared by the ASR spike binaries.
 
+#[cfg(feature = "cuda")]
+pub mod batching_exec;
 pub mod inputs;
 #[cfg(feature = "cuda")]
 pub mod live;

@@ -28,6 +28,11 @@ path = "src/bin/spike_parakeet.rs"
 required-features = ["cuda"]
 
 [[bin]]
+name = "spike-batching-asr"
+path = "src/bin/spike_batching_asr.rs"
+required-features = ["cuda"]
+
+[[bin]]
 name = "spike-redecode"
 path = "src/bin/spike_redecode.rs"
 required-features = ["cuda"]

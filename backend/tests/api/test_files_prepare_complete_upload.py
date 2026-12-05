@@ -584,7 +584,6 @@ def test_prepare_then_complete_round_trip(client, user_token_headers, sample_wav
         assert body["status"] == "pending"
         assert body["file_size"] == len(sample_wav_bytes)
     finally:
-        try:
-            minio_client.remove_object(settings.MEDIA_BUCKET_NAME, storage_path)
-        except Exception:
-            pass  # best-effort cleanup of the staged test object
+        # Not swallowed: a cleanup failure means a staged object leaked into dev storage, and
+        # the traceback naming the cause is wanted. (S3 remove_object on an absent key is a no-op.)
+        minio_client.remove_object(settings.MEDIA_BUCKET_NAME, storage_path)

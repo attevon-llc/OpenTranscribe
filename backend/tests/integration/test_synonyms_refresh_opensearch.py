@@ -2,7 +2,9 @@
 
 Pending the wave run. Needs the stack started with the ``opensearch-synonyms`` mount
 (``docker-compose.yml``): the test writes the rule file on the HOST side of that bind mount,
-``$MODEL_CACHE_DIR/opensearch-synonyms``. A rule added after the document was indexed makes the
+``$SEARCH_SYNONYMS_HOST_DIR`` (a ``--fresh`` stack's own ``.fresh/<name>/opensearch-synonyms``;
+``run-integration-tests.sh`` reads it off the stack's OpenSearch container), else
+``$MODEL_CACHE_DIR/opensearch-synonyms`` (the default stack). A rule added after the document was indexed makes the
 query match, and removing it makes it stop, with no reindex and no index close in between.
 """
 
@@ -17,8 +19,9 @@ import pytest
 from tests.fixtures.opensearch_test_index import delete_test_index
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-_HOST_DIR = (
-    Path(os.environ.get("MODEL_CACHE_DIR", Path(__file__).resolve().parents[3] / "models"))
+_HOST_DIR = Path(
+    os.environ.get("SEARCH_SYNONYMS_HOST_DIR")
+    or Path(os.environ.get("MODEL_CACHE_DIR", Path(__file__).resolve().parents[3] / "models"))
     / "opensearch-synonyms"
 )
 

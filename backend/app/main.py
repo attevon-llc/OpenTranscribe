@@ -203,8 +203,12 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         from app.services.opensearch_service import ensure_indices_exist
         from app.services.opensearch_service import ensure_v4_index_exists
         from app.services.search.index_health import check_and_repair_chunks_index
+        from app.services.search.synonyms import ensure_synonym_file
         from app.utils.boot_once import run_once_per_boot
 
+        # Only this process mounts the synonym directory, and OpenSearch refuses to create the
+        # chunk index while its rule file is absent; a worker may create it first (#1076 SQ-L).
+        ensure_synonym_file()
         ensure_indices_exist()
         ensure_v4_index_exists()
         if run_once_per_boot("opensearch_repair_indices"):

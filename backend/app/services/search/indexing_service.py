@@ -129,7 +129,13 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             logger.warning(f"No segments to index for file {file_uuid}")
             return {"chunk_count": 0, "reason": "no_segments"}
 
-        ensure_chunks_index_exists()
+        if not ensure_chunks_index_exists():
+            # Never write to an alias that may not exist: OpenSearch would auto-create a
+            # concrete, dynamically mapped ``transcript_chunks`` (every string ``text``) that
+            # later breaks every keyword sort and aggregation. Fail; the retry overwrites.
+            raise RuntimeError(
+                f"The chunk index could not be created or verified; not indexing {file_uuid}"
+            )
         ensure_search_pipeline_exists()
 
         if upload_time is None:

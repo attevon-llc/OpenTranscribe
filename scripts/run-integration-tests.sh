@@ -187,6 +187,8 @@ UNIT_ENV=(env -u REDIS_HOST -u REDIS_PORT -u REDIS_PASSWORD -u REDIS_URL -u CELE
 # Every pytest phase invokes "$PYTEST_PY": backend/venv, or the stack's image via the shim.
 # shellcheck source=lib/gate-container.sh
 source "$SCRIPT_DIR/lib/gate-container.sh"
+# shellcheck source=lib/gate-synonyms-dir.sh
+source "$SCRIPT_DIR/lib/gate-synonyms-dir.sh"
 gc_setup "$PYTEST_RUNTIME" "$_backend" || { echo -e "${RED}pytest runtime not ready (--host-venv for a quick host run)${NC}"; exit 1; }
 
 cd "$PROJECT_ROOT/backend"
@@ -678,6 +680,9 @@ except Exception:
             echo -e "${YELLOW}⚠ OPENSEARCH_TEST_MODEL_ID not provisioned: ${_mid_why}; the hybrid completeness tests will skip${NC}"
         fi
     fi
+    # The synonyms refresh test writes the directory the stack's OpenSearch reads (lib below).
+    _syn_env="$(gate_synonyms_env)"
+    [ -z "$_syn_env" ] || { [ "${#INTEGRATION_ENV[@]}" -gt 0 ] || INTEGRATION_ENV=(env); INTEGRATION_ENV+=("$_syn_env"); }
     # --- END integration-env ---
     # Split in two (I1): the throwaway-container modules run concurrently with the live-stack
     # ones. The first lane is `-n 4 --dist loadfile` (a module stays on one worker, which its

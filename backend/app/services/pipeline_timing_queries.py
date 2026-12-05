@@ -1,9 +1,24 @@
-"""Persisted pipeline-timing reads for the admin timing routes. None of these commit."""
+"""Persisted pipeline-timing queries: the admin timing routes' reads and the stage records.
+
+None of these commit; the caller's session scope does.
+"""
 
 from __future__ import annotations
 
+import uuid as uuid_pkg
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Row
+from sqlalchemy import func
+from sqlalchemy import insert
+from sqlalchemy import literal
+from sqlalchemy import select
+from sqlalchemy import tuple_
 from sqlalchemy.orm import Session
 
+from app.models.media import MediaFile
+from app.models.pipeline_stage_record import PipelineStageRecord
 from app.models.pipeline_timing import FilePipelineTiming
 
 
@@ -20,3 +35,49 @@ def list_recent_timing_rows(
     if user_id is not None:
         q = q.filter(FilePipelineTiming.user_id == user_id)
     return q.limit(limit).all()
+
+
+def insert_stage_records(db: Session, rows: list[dict[str, Any]]) -> None:
+    """Insert every row in ONE statement. ``rows`` carry the columns of ``PipelineStageRecord``
+    except ``id`` and ``uuid``, which are assigned here (the public key is never client input)."""
+    if rows:
+        db.execute(
+            insert(PipelineStageRecord).values([{**r, "uuid": uuid_pkg.uuid4()} for r in rows])
+        )
+
+
+def file_audio_seconds(db: Session, file_id: int) -> float | None:
+    """The file's duration in seconds, or ``None`` when it has none or is gone."""
+    return db.execute(
+        select(MediaFile.duration).where(MediaFile.id == file_id)
+    ).scalar_one_or_none()
+
+
+def stage_waterfall_page(
+    db: Session,
+    file_id: int,
+    *,
+    after: tuple[datetime, int] | None,
+    limit: int,
+) -> list[Row[Any]]:
+    """One file's stage records in ``(started_at, id)`` order, strictly after the cursor.
+
+    The cursor is the ``(started_at, id)`` of the last row of the previous page. ``rtf`` is the
+    realtime factor, ``audio_seconds / (duration_ms / 1000)``: ``NULL`` when the record has no
+    audio seconds or took no measurable time.
+    """
+    rtf = (
+        PipelineStageRecord.audio_seconds / func.nullif(PipelineStageRecord.duration_ms / 1000.0, 0)
+    ).label("rtf")
+    stmt = (
+        select(PipelineStageRecord, rtf)
+        .where(PipelineStageRecord.file_id == file_id)
+        .order_by(PipelineStageRecord.started_at, PipelineStageRecord.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(
+            tuple_(PipelineStageRecord.started_at, PipelineStageRecord.id)
+            > tuple_(literal(after[0]), literal(after[1]))
+        )
+    return list(db.execute(stmt).all())

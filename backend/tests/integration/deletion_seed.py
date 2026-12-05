@@ -387,6 +387,14 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
     )
     db.execute(
         text(
+            "INSERT INTO pipeline_stage_record (uuid, task_id, file_id, stage, source, "
+            "started_at, duration_ms, outcome) "
+            "VALUES (gen_random_uuid(), :task, :fid, 'asr', 'python', now(), 1000, 'success')"
+        ),
+        params,
+    )
+    db.execute(
+        text(
             "INSERT INTO speaker_match (uuid, speaker1_id, speaker2_id, confidence) "
             "VALUES (gen_random_uuid(), :s1, :s2, 0.42)"
         ),

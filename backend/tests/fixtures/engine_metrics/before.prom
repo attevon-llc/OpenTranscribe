@@ -1,0 +1,23 @@
+# HELP ot_engine_decode_audio_seconds_total Audio seconds decoded.
+# TYPE ot_engine_decode_audio_seconds_total counter
+ot_engine_decode_audio_seconds_total 3600
+# TYPE ot_engine_decode_bytes_read_total counter
+ot_engine_decode_bytes_read_total 1000
+# TYPE ot_engine_decode_object_bytes_total counter
+ot_engine_decode_object_bytes_total 4000
+# TYPE ot_engine_h2d_bytes_total counter
+ot_engine_h2d_bytes_total{kind="pcm"} 100000000
+ot_engine_h2d_bytes_total{kind="features"} 0
+# TYPE ot_engine_d2h_bytes_total counter
+ot_engine_d2h_bytes_total{kind="alignment"} 20000000
+# TYPE ot_engine_pcie_copies_total counter
+ot_engine_pcie_copies_total{direction="h2d",stage="asr",memory="pinned"} 10
+ot_engine_pcie_copies_total{direction="h2d",stage="diarization",memory="upstream"} 5
+# TYPE ot_engine_decode_first_audio_seconds histogram
+ot_engine_decode_first_audio_seconds_bucket{container="wav",le="+Inf"} 2
+ot_engine_decode_first_audio_seconds_sum{container="wav"} 0.5
+ot_engine_decode_first_audio_seconds_count{container="wav"} 2
+# TYPE ot_engine_stage_seconds histogram
+ot_engine_stage_seconds_bucket{stage="diarization",le="+Inf"} 2
+ot_engine_stage_seconds_sum{stage="diarization"} 40
+ot_engine_stage_seconds_count{stage="diarization"} 2

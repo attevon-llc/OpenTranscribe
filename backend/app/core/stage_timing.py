@@ -39,6 +39,12 @@ The stages, in pipeline order (see ``docs-site/docs/operations/monitoring.md``):
 
 There is no separate alignment stage: word timestamps come out of the decoder itself.
 
+Persisted records (#1171): ``record`` also appends one entry per run to the task's Redis buffer
+(``app/core/stage_records``), when a task id is known (explicit or bound), and the task's timing
+flush writes the buffer to ``pipeline_stage_record``. Those rows may carry the engine's own
+stage names (:data:`ENGINE_STAGES`, from ``stage_timings`` of a job result); the Prometheus
+labels above stay the fixed Python set.
+
 Recording never breaks or slows a stage: a failure to log or observe is logged at DEBUG and
 swallowed, and the collectors are built on first use (after a worker has switched
 ``prometheus_client`` to multiprocess mode), costing a few dictionary operations per stage.
@@ -55,6 +61,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from redis.exceptions import RedisError
+
+from app.core import stage_records
+
 logger = logging.getLogger(__name__)
 
 STAGES: tuple[str, ...] = (
@@ -70,6 +80,20 @@ STAGES: tuple[str, ...] = (
 )
 OUTCOMES: tuple[str, ...] = ("success", "failure")
 OTHER_STAGE = "other"
+#: The engine's stage names (``StageTimings.seconds`` keys, engine contract v1).
+ENGINE_STAGES: tuple[str, ...] = (
+    "queue",
+    "fetch",
+    "decode",
+    "vad",
+    "asr",
+    "diarization",
+    "embed",
+    "assemble",
+    "redact",
+)
+#: What a persisted record's ``stage`` may be: the Python stages, the engine's, else ``other``.
+RECORD_STAGES: tuple[str, ...] = (*STAGES, *(s for s in ENGINE_STAGES if s not in STAGES))
 
 #: 50 ms to 2 h: VAD and speaker assignment take well under a second on short files, while
 #: ASR and diarization of multi-hour recordings need the long tail.
@@ -138,6 +162,11 @@ def stage_label(name: str) -> str:
     return name if name in STAGES else OTHER_STAGE
 
 
+def record_stage_label(name: str) -> str:
+    """``name`` when a persisted record may carry it, else :data:`OTHER_STAGE`."""
+    return name if name in RECORD_STAGES else OTHER_STAGE
+
+
 @contextmanager
 def bind(task_id: Any = None, file_id: Any = None) -> Iterator[None]:
     """Attach ids to every stage recorded inside the block (log line only, never a label)."""
@@ -148,6 +177,11 @@ def bind(task_id: Any = None, file_id: Any = None) -> Iterator[None]:
         _ids.reset(token)
 
 
+def current_task_id() -> str | None:
+    """The task id bound by :func:`bind` or an enclosing :func:`stage`, if any."""
+    return _ids.get()[0]
+
+
 def record(
     name: str,
     seconds: float,
@@ -155,8 +189,9 @@ def record(
     *,
     task_id: Any = None,
     file_id: Any = None,
+    device: str | None = None,
 ) -> None:
-    """Log and observe one finished stage run. Never raises."""
+    """Log, observe and buffer one finished stage run. Never raises."""
     label = stage_label(name)
     outcome = outcome if outcome in OUTCOMES else "failure"
     bound_task, bound_file = _ids.get()
@@ -177,6 +212,28 @@ def record(
         collectors.total.labels(label, outcome).inc()
     except (ValueError, TypeError) as exc:  # timing must never break a stage
         logger.warning("Could not observe stage timing for %s: %s", label, exc, exc_info=True)
+    _buffer(task_id or bound_task, record_stage_label(name), seconds, outcome, device)
+
+
+def _buffer(
+    task_id: str | None, label: str, seconds: float, outcome: str, device: str | None
+) -> None:
+    """Append the run to its task's record buffer; a run with no task id has no flush to join."""
+    if not task_id:
+        return
+    seconds = max(0.0, seconds)
+    entry = stage_records.StageRecord(
+        stage=label,
+        source="python",
+        started_at=time.time() - seconds,
+        duration_ms=round(seconds * 1000),
+        outcome=outcome,
+        device=device,
+    )
+    try:
+        stage_records.push(str(task_id), [entry])
+    except (RedisError, OSError, ValueError, TypeError) as exc:  # never break a stage
+        logger.debug("Could not buffer stage record for %s: %s", label, exc, exc_info=True)
 
 
 class StageRun:
@@ -193,13 +250,15 @@ class StageRun:
 
 
 @contextmanager
-def stage(name: str, *, task_id: Any = None, file_id: Any = None) -> Iterator[StageRun]:
+def stage(
+    name: str, *, task_id: Any = None, file_id: Any = None, device: str | None = None
+) -> Iterator[StageRun]:
     """Time the block as one run of pipeline stage ``name``.
 
     Exactly one :func:`record` per entry: ``success`` when the block completes, ``failure``
     when it raises (the exception propagates unchanged) or calls ``run.fail()``. Usable as a
     decorator too, recording one run per call. ``task_id`` / ``file_id`` also bind for
-    nested stages.
+    nested stages. ``device`` (``cpu`` or ``gpu``) is stored with the persisted record only.
     """
     start = time.perf_counter()
     run = StageRun()
@@ -211,4 +270,11 @@ def stage(name: str, *, task_id: Any = None, file_id: Any = None) -> Iterator[St
             raised = False
         finally:
             outcome = "failure" if raised or run.failed else "success"
-            record(name, time.perf_counter() - start, outcome, task_id=task_id, file_id=file_id)
+            record(
+                name,
+                time.perf_counter() - start,
+                outcome,
+                task_id=task_id,
+                file_id=file_id,
+                device=device,
+            )

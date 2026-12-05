@@ -345,6 +345,7 @@ def _finalize(gpu_result: dict) -> dict:
         # Both are no-ops when ENABLE_BENCHMARK_TIMING is off.
         benchmark_timing.mark(task_id, "postprocess_end")
         _persist_timing_row(task_id, file_id, user_id)
+        _persist_stage_records(task_id, file_id)
         # Everything after this — indexing, clustering, summary, redaction — writes its
         # markers to Redis *after* the row above is saved, which is why those columns were
         # always null. Re-flush once the tail has had time to finish; the upsert merges, and
@@ -519,7 +520,19 @@ def flush_pipeline_timing_tail(task_id: str, file_id: int, user_id: int) -> dict
     even though every marker is sitting in Redis.
     """
     _persist_timing_row(task_id, file_id, user_id)
+    _persist_stage_records(task_id, file_id)
     return {"status": "flushed", "file_id": file_id}
+
+
+def _persist_stage_records(task_id: str, file_id: int) -> None:
+    """Write the task's buffered stage records (#1171), whether or not benchmark timing is on.
+
+    The buffer is taken atomically, so the tail flush after this one inserts only what was
+    recorded in between. Best-effort: the service logs its own failures.
+    """
+    from app.services.pipeline_stage_record_service import persist_stage_records
+
+    persist_stage_records(task_id, file_id)
 
 
 def _persist_timing_row(task_id: str, file_id: int, user_id: int) -> None:

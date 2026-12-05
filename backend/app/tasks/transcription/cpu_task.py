@@ -10,6 +10,7 @@ import os
 import tempfile
 from typing import Any
 
+from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.enums import TranscriptionStage
@@ -176,7 +177,11 @@ def transcribe_cpu_task(self: Any, preprocess_context: dict) -> dict:
     # inside this block -- outside it `stand_down_if_requested` has no run to ask about and
     # silently never fires. The context manager's reset is what stops celery's REUSED pool
     # thread from carrying this run's id into the next task.
-    with cancellation_scope(task_id, file_uuid), run_heartbeat(task_id):
+    with (
+        cancellation_scope(task_id, file_uuid),
+        run_heartbeat(task_id),
+        stage_timing.bind(task_id, file_id),
+    ):
         try:
             # issue #823: the cheapest place to catch a cancel that landed while this
             # message sat in the broker queue -- one Redis read, before any download,

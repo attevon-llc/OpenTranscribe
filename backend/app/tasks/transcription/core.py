@@ -478,6 +478,7 @@ def transcribe_gpu_task(self: Any, preprocess_context: dict) -> dict:
     with (
         cancellation_scope(task_id, file_uuid),
         run_heartbeat(task_id),
+        stage_timing.bind(task_id, file_id),
         contextlib.ExitStack() as admission,
     ):
         try:

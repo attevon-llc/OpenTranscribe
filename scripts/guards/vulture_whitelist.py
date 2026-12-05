@@ -135,4 +135,6 @@ WHITELIST = (
     _.stamp_required_features,
     _.job_result_to_raw_inference,
     _.ResultAssembler,
+    # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
+    _.stage_waterfall_page,
 )

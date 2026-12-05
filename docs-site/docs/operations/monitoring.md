@@ -202,6 +202,30 @@ raise. Useful queries:
 - share of pipeline time per stage: `sum by (stage) (rate(pipeline_stage_duration_seconds_sum[1h]))`
 - failure ratio per stage: `sum by (stage) (rate(pipeline_stage_total{outcome="failure"}[15m])) / sum by (stage) (rate(pipeline_stage_total[15m]))`
 
+#### Persisted stage records
+
+The metrics above say how stages behave in aggregate; they cannot say what happened to one file.
+Every stage run is also stored in the `pipeline_stage_record` table (one row per run: task, file,
+stage, `source` `python` or `engine`, start, `duration_ms`, `outcome`, `device` `cpu` or `gpu`,
+and `audio_seconds` for the stages whose speed scales with audio length). Rows are written once,
+in one batch, when the task's timing is flushed; they go with the file when it is deleted. When
+an engine runs a job, its own stage timings (`queue`, `fetch`, `decode`, `vad`, `asr`,
+`diarization`, `embed`, `assemble`, `redact`) are stored as `engine` rows, with the host-device
+transfer and decode figures in `extra`.
+
+The realtime factor of a run is `audio_seconds / (duration_ms / 1000)`:
+
+```sql
+SELECT stage, source, round((audio_seconds / (duration_ms / 1000.0))::numeric, 1) AS rtf
+FROM pipeline_stage_record
+WHERE file_id = :file_id AND audio_seconds IS NOT NULL AND duration_ms > 0
+ORDER BY started_at, id;
+```
+
+`./opentr.sh bench parity` scores a finished benchmark run against the parity thresholds and,
+with `--engine-metrics`, records the engine's efficiency counters (`eff.*`) from its `/metrics`
+page; run `./opentr.sh bench parity --help` for the flags.
+
 ### Worker-loss metrics (alert on these, never scale on them)
 
 `celery_queue_reserved` counts only work a live worker holds. A transcription stage left

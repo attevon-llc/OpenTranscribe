@@ -71,10 +71,14 @@ pub fn run(root: &Path, check: bool) -> Result<(), LicencesError> {
     })
 }
 
-/// One trailing newline, as the repository's end-of-file hook leaves every text file; without
-/// this the hook would rewrite the generated file and `--check` would then fail.
+/// LF line endings and one trailing newline, as the repository's mixed-line-ending and
+/// end-of-file hooks leave every text file; without this the hooks would rewrite the generated
+/// file (some crates ship CRLF licence texts) and `--check` would then fail.
 fn normalise(raw: &[u8]) -> String {
-    let mut text = String::from_utf8_lossy(raw).trim_end().to_owned();
+    let mut text = String::from_utf8_lossy(raw)
+        .replace("\r\n", "\n")
+        .trim_end()
+        .to_owned();
     text.push('\n');
     text
 }
@@ -87,5 +91,10 @@ mod tests {
     fn output_ends_with_exactly_one_newline() {
         assert_eq!(normalise(b"a\n\n\n"), "a\n");
         assert_eq!(normalise(b"a"), "a\n");
+    }
+
+    #[test]
+    fn crlf_licence_texts_become_lf() {
+        assert_eq!(normalise(b"MIT\r\n\r\ntext\r\n"), "MIT\n\ntext\n");
     }
 }

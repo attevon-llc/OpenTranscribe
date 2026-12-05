@@ -132,7 +132,7 @@ def plan_move(
         raise MoveRefusedError("move_open")
     if rebuild_run_queries.active_run(db) is not None:
         raise MoveRefusedError("run_in_progress")
-    return MoveRequest(organization_id, model_name, selection.identity, triggered_by)
+    return MoveRequest(organization_id, model_name, selection.space_identity, triggered_by)
 
 
 def check_disk(organization_id: int | None, source_index: str) -> None:

@@ -78,7 +78,7 @@ def _slots(
 ) -> list[ServedSlot]:
     slots = []
     for entry in served.spaces:
-        identity = entry.identity
+        identity = entry.space_identity
         fingerprint = identity.fingerprint()
         info: Mapping[str, object] = (
             OPENSEARCH_EMBEDDING_MODELS.get(f"huggingface/{identity.model}") or {}
@@ -117,7 +117,7 @@ def overview(
         count = tenants.get(space.id, 0)
         if identity is not None:
             for slot in served.serving(identity):
-                fingerprint = slot.identity.fingerprint()
+                fingerprint = slot.space_identity.fingerprint()
                 tenants_by_fingerprint[fingerprint] = (
                     tenants_by_fingerprint.get(fingerprint, 0) + count
                 )

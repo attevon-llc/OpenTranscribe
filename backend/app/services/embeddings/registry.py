@@ -99,7 +99,7 @@ class HttpServerProbe:
 class ServedSpace:
     """One served model: its identity and the URLs (replicas) that serve it."""
 
-    identity: SpaceIdentity
+    space_identity: SpaceIdentity
     urls: tuple[str, ...]
 
 
@@ -107,7 +107,7 @@ class ServedRegistry:
     """The result of one discovery pass. Immutable view plus a round-robin cursor."""
 
     def __init__(self, served: Sequence[ServedSpace]) -> None:
-        self._by_fingerprint = {s.identity.fingerprint(): s for s in served}
+        self._by_fingerprint = {s.space_identity.fingerprint(): s for s in served}
         self._cursor = itertools.count()
         self._lock = threading.Lock()
 
@@ -132,7 +132,7 @@ class ServedRegistry:
 
     def serving(self, identity: SpaceIdentity) -> list[ServedSpace]:
         """Served models that produce ``identity``'s vectors (``identity.matches``)."""
-        return [s for s in self._by_fingerprint.values() if identity.matches(s.identity)]
+        return [s for s in self._by_fingerprint.values() if identity.matches(s.space_identity)]
 
     def served_identity(self, wanted: SpaceIdentity, model: str) -> SpaceIdentity | None:
         """The identity of the first server producing ``wanted``'s vectors with exactly ``model``.
@@ -141,8 +141,8 @@ class ServedRegistry:
         served entries themselves. ``None`` when no server serves that model in that space.
         """
         for space in self.serving(wanted):
-            if space.identity.model == model:
-                return space.identity
+            if space.space_identity.model == model:
+                return space.space_identity
         return None
 
 

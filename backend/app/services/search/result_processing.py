@@ -1,7 +1,6 @@
 """Turning collapsed OpenSearch responses into ranked, paginated ``SearchHit`` pages."""
 
 import logging
-import re
 import time
 from typing import Any
 
@@ -10,8 +9,8 @@ from app.services.search.highlighting import _detect_keyword_match_fallback
 from app.services.search.highlighting import _extract_highlighted_field
 from app.services.search.highlighting import _extract_snippet_and_match_type
 from app.services.search.highlighting import _generate_synthetic_snippet
-from app.services.search.highlighting import _get_word_stem
-from app.services.search.highlighting import snowball_language_for
+from app.services.search.highlighting import build_word_patterns
+from app.services.search.query_view import highlight_terms
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchOccurrence
 from app.services.search.search_types import SearchResponse
@@ -133,19 +132,7 @@ def _process_inner_hits(
     # Pre-compile word-boundary patterns for keyword detection (hybrid fallback).
     # Uses word boundaries + stemming instead of substring 'in' to prevent
     # false positives like "art" matching "artificial".
-    query_words = [w.lower() for w in query.split() if len(w) >= 2] if query else []
-    word_patterns: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = []
-    if query_words:
-        stem_language = snowball_language_for(language)
-        for qw in query_words:
-            qw_stem = _get_word_stem(qw, stem_language) if stem_language else qw
-            word_patterns.append(
-                (
-                    qw,
-                    re.compile(rf"\b{re.escape(qw)}\w{{0,5}}\b", re.IGNORECASE),
-                    re.compile(rf"\b{re.escape(qw_stem)}\w{{0,5}}\b", re.IGNORECASE),
-                )
-            )
+    word_patterns = build_word_patterns(query, language) if query else []
 
     for inner_hit in inner_hit_list:
         inner_source = inner_hit.get("_source", {})
@@ -220,6 +207,7 @@ def _process_inner_hits(
                 speaker_highlighted=speaker_highlighted,
                 has_keyword_match=has_keyword_match,
                 highlight_type="keyword" if has_keyword_match else "semantic",
+                chunk_id=inner_hit.get("_id", ""),
             )
         )
         if inner_score > best_score:
@@ -310,7 +298,7 @@ def _process_collapsed_results(
     )
 
     results: list[SearchHit] = []
-    query_lower = query.lower().strip() if query else ""
+    query_lower = " ".join(highlight_terms(query)).lower() if query else ""
 
     for outer_hit in outer_hits:
         source = outer_hit.get("_source", {})

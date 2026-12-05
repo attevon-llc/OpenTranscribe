@@ -138,7 +138,7 @@ def test_count_runs_outside_the_transaction(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 5}
+    assert response.json()["total"] == 5
     assert trackers[-1].seen == {"count_matches": False}, trackers[-1].observations
     assert trackers[-1].opened >= 1
 

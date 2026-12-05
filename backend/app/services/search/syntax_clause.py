@@ -24,10 +24,15 @@ def _escape(word: str) -> str:
     return "".join(f"\\{char}" if char in _RESERVED else char for char in word)
 
 
+def is_prefix_item(item: Item) -> bool:
+    """A bare word of 3+ characters ending in ``*`` is a prefix match."""
+    return not item.phrase and len(item.text) >= 3 and item.text.endswith("*")
+
+
 def _render_item(item: Item) -> str:
     if item.phrase:
         return '"' + item.text.replace("\\", "\\\\") + '"'
-    if len(item.text) >= 3 and item.text.endswith("*"):
+    if is_prefix_item(item):
         return _escape(item.text[:-1]) + "*"
     return _escape(item.text)
 

@@ -25,6 +25,33 @@ RESULT_TYPE_TO_SOURCES: dict[str, frozenset[str]] = {
 }
 
 
+class QueryMatchItemSchema(BaseModel):
+    """One word or phrase the query asks to find in a transcript (#1076 SQ-H)."""
+
+    text: str
+    phrase: bool = Field(False, description="A quoted phrase: its words must be adjacent")
+    prefix: bool = Field(False, description="A `word*` prefix match (`text` has no `*`)")
+
+
+class QueryMatchViewSchema(BaseModel):
+    """What the parsed query looks for, so the in-file find bar matches by the results page's rules.
+
+    ``include`` are the words and phrases to mark; ``exclude`` are the ``-word`` / ``-"phrase"``
+    exclusions, which keep a segment from being a match. Produced by the one parser
+    (``services/search/query_view``); the SPA never re-parses the query.
+    """
+
+    include: list[QueryMatchItemSchema] = Field(default_factory=list)
+    exclude: list[QueryMatchItemSchema] = Field(default_factory=list)
+
+
+class SearchCountResponse(BaseModel):
+    """``GET /search/count``: matching chunks, and the parsed query the count was run for."""
+
+    total: int
+    query: QueryMatchViewSchema
+
+
 class SetEmbeddingModelSchema(BaseModel):
     """Request to change embedding model."""
 

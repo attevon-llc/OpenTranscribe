@@ -8997,8 +8997,10 @@ export interface paths {
          * Search Match Count
          * @description Lightweight transcript match-count for the in-page find bar.
          *
-         *     Returns just ``{"total": N}`` — the number of transcript chunks matching ``q``
-         *     (optionally within a single file). This is intentionally far cheaper than the full
+         *     Returns ``{"total": N, "query": {"include": [...], "exclude": [...]}}``: the number of
+         *     transcript chunks matching ``q`` (optionally within a single file), and what the parsed
+         *     query looks for, so the find bar matches loaded text by the same rules the results page
+         *     searched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full
          *     hybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),
          *     so it stays fast under concurrent use: the find bar polls it as the user types to
          *     learn whether matches exist beyond the segments currently loaded in the browser.
@@ -9135,7 +9137,7 @@ export interface paths {
         put?: never;
         /**
          * Set Embedding Model
-         * @description Set the embedding model and reindex every user's transcripts.
+         * @description Set the embedding model: rebuild every user's transcripts into a new index, then swap.
          *
          *     The settings-UI entry point. It delegates to
          *     ``services/search/model_switch`` — it used to write the settings row and
@@ -9188,11 +9190,10 @@ export interface paths {
          *
          *     The model must be registered and deployed first. This will:
          *
-         *     1. Persist the model **and its dimension** to settings
-         *     2. Update the neural ingest pipeline with the new model
-         *     3. Recreate the index if the dimension changed
-         *     4. Dispatch a reindex for **every** user that owns transcripts
-         *     5. Reset search caches
+         *     1. Rebuild every user's transcripts into a new versioned index with the new
+         *        model (``chunk_rebuild.py``, #1232 Lane A)
+         *     2. At the swap: persist the model **and its dimension**, repoint the live
+         *        ingest pipeline, and move the aliases in one atomic call
          *
          *     Step 1 used to be missing (issue #437), so the reindex coordinator then read
          *     the *previous* dimension and recreated the index a second time at the wrong
@@ -9336,6 +9337,95 @@ export interface paths {
          *         Dict with undeploy status.
          */
         post: operations["undeploy_neural_model_api_search_models_neural__model_name__undeploy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rebuild Status
+         * @description The chunk-plane topology as the cluster reports it, and the active run if any.
+         */
+        get: operations["rebuild_status_api_search_rebuild_get"];
+        put?: never;
+        /**
+         * Start Rebuild
+         * @description Rebuild every transcript into a new index (optionally with another model), then swap.
+         *
+         *     Search keeps answering from the current index until the swap; the previous index stays
+         *     for ``SEARCH_INDEX_ROLLBACK_RETENTION_HOURS``. ``strategy="copy"`` applies a mapping change
+         *     to the current index and the current model without re-embedding (vectors are kept); it
+         *     takes no ``model_name``.
+         */
+        post: operations["start_rebuild_api_search_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Rebuild
+         * @description Stop a rebuild that is still building; its half-built index is deleted.
+         */
+        post: operations["cancel_rebuild_api_search_rebuild_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Rebuild
+         * @description End the rollback window now: delete the previous index (audited).
+         */
+        post: operations["finish_rebuild_api_search_rebuild_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollback Rebuild
+         * @description Queue a swap back to the previous index (inside the rollback window only).
+         */
+        post: operations["rollback_rebuild_api_search_rebuild_rollback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14228,6 +14318,17 @@ export interface components {
             scope: string;
             /** Username */
             username: string;
+        };
+        /** Body_start_rebuild_api_search_rebuild_post */
+        Body_start_rebuild_api_search_rebuild_post: {
+            /** Model Name */
+            model_name?: string | null;
+            /**
+             * Strategy
+             * @default rebuild
+             * @enum {string}
+             */
+            strategy: "rebuild" | "copy";
         };
         /** Body_update_ai_summary_setting_api_user_settings_ai_summary_put */
         Body_update_ai_summary_setting_api_user_settings_ai_summary_put: {
@@ -20124,6 +20225,40 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * QueryMatchItemSchema
+         * @description One word or phrase the query asks to find in a transcript (#1076 SQ-H).
+         */
+        QueryMatchItemSchema: {
+            /**
+             * Phrase
+             * @description A quoted phrase: its words must be adjacent
+             * @default false
+             */
+            phrase: boolean;
+            /**
+             * Prefix
+             * @description A `word*` prefix match (`text` has no `*`)
+             * @default false
+             */
+            prefix: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
+         * QueryMatchViewSchema
+         * @description What the parsed query looks for, so the in-file find bar matches by the results page's rules.
+         *
+         *     ``include`` are the words and phrases to mark; ``exclude`` are the ``-word`` / ``-"phrase"``
+         *     exclusions, which keep a segment from being a match. Produced by the one parser
+         *     (``services/search/query_view``); the SPA never re-parses the query.
+         */
+        QueryMatchViewSchema: {
+            /** Exclude */
+            exclude?: components["schemas"]["QueryMatchItemSchema"][];
+            /** Include */
+            include?: components["schemas"]["QueryMatchItemSchema"][];
+        };
         /** QuestionStats */
         QuestionStats: {
             /**
@@ -20924,6 +21059,15 @@ export interface components {
             subject_type: "org_member" | "organization";
             /** Subject User Uuid */
             subject_user_uuid?: string | null;
+        };
+        /**
+         * SearchCountResponse
+         * @description ``GET /search/count``: matching chunks, and the parsed query the count was run for.
+         */
+        SearchCountResponse: {
+            query: components["schemas"]["QueryMatchViewSchema"];
+            /** Total */
+            total: number;
         };
         /**
          * SegmentSpeakerUpdate
@@ -37733,9 +37877,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["SearchCountResponse"];
                 };
             };
             /** @description Validation Error */
@@ -38056,6 +38198,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebuild_status_api_search_rebuild_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    start_rebuild_api_search_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Body_start_rebuild_api_search_rebuild_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_rebuild_api_search_rebuild_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    finish_rebuild_api_search_rebuild_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    rollback_rebuild_api_search_rebuild_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

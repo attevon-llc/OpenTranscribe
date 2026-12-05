@@ -1,0 +1,52 @@
+[package]
+name = "spike-demux"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Audio-only demux spikes S8 and S13: ffmpeg CLI baseline, isolated child, ranged-GET relay and the libav ot-demux child"
+
+[features]
+default = []
+# The ot-demux child (design (a)): libav through ffmpeg-next with a custom AVIOContext. Needs
+# libavformat, libavcodec, libswresample and libavutil development files (pkg-config).
+libav = ["dep:ffmpeg-next"]
+# Same, building FFmpeg from source (no system development files; slow).
+libav-build = ["libav", "ffmpeg-next/build"]
+
+# https presigned URLs (the local MinIO is plain http).
+tls = ["ureq/rustls"]
+
+[[bin]]
+name = "spike-demux"
+path = "src/bin/spike_demux.rs"
+
+[[bin]]
+name = "ot-demux-child"
+path = "src/bin/ot_demux_child.rs"
+required-features = ["libav"]
+
+[dependencies]
+spike-asr-common = { path = "../spike-asr-common" }
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Isolation for the child: user and network namespaces, rlimits, no_new_privs (all safe wrappers;
+# the one unsafe call is `Command::pre_exec`), and seccompiler (rust-vmm) for the allow-list.
+nix = { version = "=0.32.0", default-features = false, features = ["sched", "resource", "process", "fs"] }
+seccompiler = "=0.5.0"
+# Ranged GETs for the parent. http only unless `tls` is on; every call has a timeout.
+ureq = { version = "=3.5.2", default-features = false }
+# Pinned exactly. Audio decode only: no filter, scaling or device code is compiled.
+ffmpeg-next = { version = "=9.1.0", default-features = false, features = ["codec", "format", "software-resampling"], optional = true }
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

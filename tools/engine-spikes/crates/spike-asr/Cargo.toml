@@ -1,0 +1,75 @@
+[package]
+name = "spike-asr"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ASR-side Wave 0 spike binaries (run by the coordinator in M0; the lane only compiles them)"
+
+[features]
+default = []
+# scriptrs (Parakeet, Nemotron streaming) on native CUDA; driver-only build, no toolkit needed.
+cuda = ["dep:scriptrs"]
+# CTranslate2 through ct2rs: CPU build (ruy, int8). Builds CTranslate2 from source (cmake, minutes).
+ct2 = ["dep:ct2rs", "dep:ct2rs-sys"]
+# speakrs (diarization) on native CUDA for the co-residency spike S7; driver-only build, sm80 PTX.
+speakrs = ["dep:speakrs"]
+# CUDA CTranslate2 with cuDNN (the Whisper encoder's conv needs it); needs the CUDA toolkit to build.
+ct2-cuda = ["ct2", "ct2rs/cuda", "ct2rs/cudnn"]
+
+[lib]
+name = "spike_asr"
+path = "src/lib.rs"
+
+[[bin]]
+name = "spike-parakeet"
+path = "src/bin/spike_parakeet.rs"
+required-features = ["cuda"]
+
+[[bin]]
+name = "spike-batching-asr"
+path = "src/bin/spike_batching_asr.rs"
+required-features = ["cuda"]
+
+[[bin]]
+name = "spike-redecode"
+path = "src/bin/spike_redecode.rs"
+required-features = ["cuda"]
+
+[[bin]]
+name = "spike-stream"
+path = "src/bin/spike_stream.rs"
+required-features = ["cuda"]
+
+[[bin]]
+name = "spike-residency"
+path = "src/bin/spike_residency.rs"
+required-features = ["cuda", "ct2", "speakrs"]
+
+[[bin]]
+name = "spike-whisper-ct2"
+path = "src/bin/spike_whisper_ct2.rs"
+required-features = ["ct2"]
+
+[dependencies]
+spike-asr-common = { path = "../spike-asr-common" }
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+scriptrs = { workspace = true, features = ["cuda", "vad", "low-precision"], optional = true }
+
+# ct2rs 0.11.5 (MIT) over CTranslate2 4.9.x. ct2rs::Whisper keeps its sys::Whisper private, so the
+# direct `align` call goes through ct2rs-sys, pinned to the same version.
+speakrs = { version = "=0.8.1", default-features = false, features = ["cuda-rtx30"], optional = true }
+ct2rs = { version = "=0.11.5", default-features = false, features = ["whisper", "ruy", "cuda-small-binary"], optional = true }
+ct2rs-sys = { version = "=0.11.5", default-features = false, optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

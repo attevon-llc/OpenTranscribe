@@ -1,0 +1,40 @@
+[package]
+name = "spike-transfer"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "S12: host-device transfer throughput, bytes per audio hour and front-end CPU cost"
+
+[features]
+default = []
+# Also measure the scriptrs front end: CPU seconds of its scheduler prep threads on a long file.
+scriptrs = ["dep:spike-asr", "dep:scriptrs", "spike-asr/cuda"]
+
+[lib]
+name = "spike_transfer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "spike-transfer"
+path = "src/bin/spike_transfer.rs"
+
+[dependencies]
+spike-asr-common = { path = "../spike-asr-common" }
+spike-asr = { path = "../spike-asr", optional = true }
+scriptrs = { workspace = true, features = ["cuda", "vad", "low-precision"], optional = true }
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# cudarc (pinned CUDA driver bindings) comes through cudakit, the same pin the engine crates use.
+cudakit = { version = "=0.3.0" }
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

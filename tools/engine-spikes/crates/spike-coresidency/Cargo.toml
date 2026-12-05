@@ -24,7 +24,7 @@ ct2-cuda = ["ct2", "ct2rs/cuda"]
 clap = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
 ct2rs = { workspace = true, optional = true }
-scriptrs = { workspace = true, optional = true }
+scriptrs = { workspace = true, features = ["online", "long-form"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 spike-common.workspace = true

@@ -40,6 +40,7 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "BSL-1.0",
+  # webpki-roots ships Mozilla's CA bundle as data under a data licence (ureq `tls` feature).
   "CDLA-Permissive-2.0",
   "ISC",
   "MIT",
@@ -48,6 +49,19 @@ allow = [
   "Zlib",
 ]
 confidence-threshold = 0.9
+
+# WTFPL, accepted 2026-12-05 for the two ffmpeg-next binding crates (the spike's ot-demux child).
+# WTFPL is a permissive FSF-free licence. The libraries they bind are a separate matter: FFmpeg is
+# LGPL-2.1+ and the child must link it dynamically as a separate process (plan section 3.11.2);
+# `libav-build` here builds the default LGPL configuration, no GPL or nonfree flags.
+# RETIRE WHEN: the engine's demux is chosen (design (a) or (b)) and this workspace is deleted.
+[[licenses.exceptions]]
+crate = "ffmpeg-next"
+allow = ["WTFPL"]
+
+[[licenses.exceptions]]
+crate = "ffmpeg-sys-next"
+allow = ["WTFPL"]
 
 [licenses.private]
 # Workspace crates are `publish = false` (AGPL-3.0-only like the repo); they are not checked

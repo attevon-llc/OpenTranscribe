@@ -1,0 +1,69 @@
+# Standalone workspace for the v0.8.0 Wave 0 measurement spikes (S1-S14).
+#
+# Not part of any product build: `publish = false`, its own Cargo.lock, exact version pins.
+# If D1 = in-repo, Wave 1 moves the reusable parts to `engine/crates/ot-engine-bench/` and deletes
+# the rest. This workspace exists for measurement and must not grow into the engine.
+#
+# Members are globbed, so a lane adds a spike by adding a directory under `crates/`, never by
+# editing this list. Shared dependency pins live in [workspace.dependencies].
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+# A dependency is added by the spike that first needs it. The avencera crates are pinned exactly
+# (risk R1: single-maintainer crates with moving APIs).
+spike-common = { path = "crates/spike-common" }
+spike-diar = { path = "crates/spike-diar" }
+clap = { version = "=4.6.10", features = ["derive"] }
+# speakrs 0.8.1: https://docs.rs/speakrs/0.8.1, https://github.com/avencera/speakrs (README,
+# docs/cuda.md). No backend is on by default; a spike enables `cuda-rtx30` or `cuda` itself.
+speakrs = { version = "=0.8.1", default-features = false, features = ["online"] }
+# scriptrs 0.5.1: https://docs.rs/scriptrs/0.5.1, https://github.com/avencera/scriptrs (README
+# "CUDA", "Many inputs and concurrent requests"). `cuda` is chosen per spike.
+scriptrs = { version = "=0.5.1", default-features = false, features = ["online", "long-form"] }
+# cudakit 0.3.0: https://docs.rs/cudakit/0.3.0, https://github.com/avencera/cudakit (docs/guide.md).
+cudakit = { version = "=0.3.0", features = ["libraries"] }
+# ct2rs 0.11.5 (CTranslate2 bindings): https://docs.rs/ct2rs/0.11.5. Default features build the
+# CPU backend; a spike adds `cuda` for the GPU build.
+ct2rs = { version = "=0.11.5", features = ["whisper"] }
+half = "=2.7.1"
+hound = "=3.5.1"
+nvml-wrapper = "=0.13.0"
+rand = "=0.9.5"
+rand_chacha = "=0.9.0"
+rand_distr = "=0.5.1"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# Already in the tree through speakrs 0.8.1 (hf-fetch); same version, so no duplicate.
+sha2 = "=0.10.9"
+thiserror = "=2.0.21"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+too_many_lines = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+
+[profile.release]
+debug = "line-tables-only"

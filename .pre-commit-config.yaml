@@ -682,6 +682,44 @@ repos:
         files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
 
   # Shell script linting
+  # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
+  # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
+  # home of the cargo invocations. `language: system` needs cargo (rustup stable >= the workspace
+  # rust-version) and, for the deny hook, `cargo install cargo-deny --locked`: a missing tool
+  # fails the hook, it does not skip.
+  - repo: local
+    hooks:
+      - id: engine-spikes-fmt
+        name: engine spikes - cargo fmt --check
+        entry: scripts/engine-spikes-gate.sh fmt
+        language: system
+        files: ^tools/engine-spikes/.*\.(rs|toml)$
+        pass_filenames: false
+      - id: engine-spikes-clippy
+        name: engine spikes - cargo clippy -D warnings
+        entry: scripts/engine-spikes-gate.sh clippy
+        language: system
+        files: ^tools/engine-spikes/
+        pass_filenames: false
+      - id: engine-spikes-test
+        name: engine spikes - cargo test --locked
+        entry: scripts/engine-spikes-gate.sh test
+        language: system
+        files: ^tools/engine-spikes/
+        pass_filenames: false
+      - id: engine-spikes-doc
+        name: engine spikes - cargo doc (warnings denied)
+        entry: scripts/engine-spikes-gate.sh doc
+        language: system
+        files: ^tools/engine-spikes/
+        pass_filenames: false
+      - id: engine-spikes-deny
+        name: engine spikes - cargo deny check
+        entry: scripts/engine-spikes-gate.sh deny
+        language: system
+        files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine-spikes-gate\.sh$
+        pass_filenames: false
+
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.9.0.6
     hooks:

@@ -1,0 +1,1078 @@
+{
+  "schema": "ot-embed-windows/v1",
+  "rule": "reference turns >= 3 s with no overlapping other speaker, taken at an even stride across recordings in manifest order, clipped to 30 s",
+  "windows": [
+    {
+      "id": "EN2002a_001",
+      "recording_id": "EN2002a",
+      "wav": "ami/audio/EN2002a.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 68.768,
+      "end_s": 84.80799999999999
+    },
+    {
+      "id": "EN2002a_002",
+      "recording_id": "EN2002a",
+      "wav": "ami/audio/EN2002a.Mix-Headset.wav",
+      "speaker": "MEE073",
+      "start_s": 707.744,
+      "end_s": 712.5830000000001
+    },
+    {
+      "id": "EN2002a_003",
+      "recording_id": "EN2002a",
+      "wav": "ami/audio/EN2002a.Mix-Headset.wav",
+      "speaker": "MEE071",
+      "start_s": 1119.344,
+      "end_s": 1130.624
+    },
+    {
+      "id": "EN2002a_004",
+      "recording_id": "EN2002a",
+      "wav": "ami/audio/EN2002a.Mix-Headset.wav",
+      "speaker": "FEO070",
+      "start_s": 1798.176,
+      "end_s": 1809.904
+    },
+    {
+      "id": "EN2002b_001",
+      "recording_id": "EN2002b",
+      "wav": "ami/audio/EN2002b.Mix-Headset.wav",
+      "speaker": "FEO070",
+      "start_s": 24.159,
+      "end_s": 28.546999999999997
+    },
+    {
+      "id": "EN2002b_002",
+      "recording_id": "EN2002b",
+      "wav": "ami/audio/EN2002b.Mix-Headset.wav",
+      "speaker": "MEE073",
+      "start_s": 1499.616,
+      "end_s": 1505.487
+    },
+    {
+      "id": "EN2002b_003",
+      "recording_id": "EN2002b",
+      "wav": "ami/audio/EN2002b.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 1603.664,
+      "end_s": 1607.391
+    },
+    {
+      "id": "EN2002c_001",
+      "recording_id": "EN2002c",
+      "wav": "ami/audio/EN2002c.Mix-Headset.wav",
+      "speaker": "MEE071",
+      "start_s": 414.288,
+      "end_s": 419.819
+    },
+    {
+      "id": "EN2002c_002",
+      "recording_id": "EN2002c",
+      "wav": "ami/audio/EN2002c.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 2319.978,
+      "end_s": 2323.844
+    },
+    {
+      "id": "EN2002d_001",
+      "recording_id": "EN2002d",
+      "wav": "ami/audio/EN2002d.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 203.056,
+      "end_s": 206.78400000000002
+    },
+    {
+      "id": "EN2002d_002",
+      "recording_id": "EN2002d",
+      "wav": "ami/audio/EN2002d.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 1738.8,
+      "end_s": 1741.818
+    },
+    {
+      "id": "EN2002d_003",
+      "recording_id": "EN2002d",
+      "wav": "ami/audio/EN2002d.Mix-Headset.wav",
+      "speaker": "FEO072",
+      "start_s": 1859.68,
+      "end_s": 1865.28
+    },
+    {
+      "id": "ES2004a_001",
+      "recording_id": "ES2004a",
+      "wav": "ami/audio/ES2004a.Mix-Headset.wav",
+      "speaker": "MEO015",
+      "start_s": 63.063,
+      "end_s": 66.416
+    },
+    {
+      "id": "ES2004a_002",
+      "recording_id": "ES2004a",
+      "wav": "ami/audio/ES2004a.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 170.288,
+      "end_s": 186.12800000000001
+    },
+    {
+      "id": "ES2004a_003",
+      "recording_id": "ES2004a",
+      "wav": "ami/audio/ES2004a.Mix-Headset.wav",
+      "speaker": "MEE014",
+      "start_s": 850.96,
+      "end_s": 862.224
+    },
+    {
+      "id": "ES2004b_001",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 92.51,
+      "end_s": 99.168
+    },
+    {
+      "id": "ES2004b_002",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "MEE014",
+      "start_s": 212.369,
+      "end_s": 218.528
+    },
+    {
+      "id": "ES2004b_003",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "MEE014",
+      "start_s": 261.424,
+      "end_s": 272.08
+    },
+    {
+      "id": "ES2004b_004",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "MEO015",
+      "start_s": 636.71,
+      "end_s": 653.053
+    },
+    {
+      "id": "ES2004b_005",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "MEO015",
+      "start_s": 747.584,
+      "end_s": 752.16
+    },
+    {
+      "id": "ES2004b_006",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 976.049,
+      "end_s": 1006.049
+    },
+    {
+      "id": "ES2004b_007",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 1595.36,
+      "end_s": 1603.024
+    },
+    {
+      "id": "ES2004b_008",
+      "recording_id": "ES2004b",
+      "wav": "ami/audio/ES2004b.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 2270.032,
+      "end_s": 2283.8720000000003
+    },
+    {
+      "id": "ES2004c_001",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 144.704,
+      "end_s": 165.44
+    },
+    {
+      "id": "ES2004c_002",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 270.169,
+      "end_s": 289.728
+    },
+    {
+      "id": "ES2004c_003",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "MEE014",
+      "start_s": 874.784,
+      "end_s": 904.784
+    },
+    {
+      "id": "ES2004c_004",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "MEO015",
+      "start_s": 1534.419,
+      "end_s": 1537.488
+    },
+    {
+      "id": "ES2004c_005",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 1609.44,
+      "end_s": 1614.3200000000002
+    },
+    {
+      "id": "ES2004c_006",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 1791.904,
+      "end_s": 1798.464
+    },
+    {
+      "id": "ES2004c_007",
+      "recording_id": "ES2004c",
+      "wav": "ami/audio/ES2004c.Mix-Headset.wav",
+      "speaker": "MEE014",
+      "start_s": 1950.016,
+      "end_s": 1955.184
+    },
+    {
+      "id": "ES2004d_001",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 36.576,
+      "end_s": 39.648
+    },
+    {
+      "id": "ES2004d_002",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 615.996,
+      "end_s": 631.472
+    },
+    {
+      "id": "ES2004d_003",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 741.504,
+      "end_s": 744.864
+    },
+    {
+      "id": "ES2004d_004",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 945.44,
+      "end_s": 950.336
+    },
+    {
+      "id": "ES2004d_005",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE016",
+      "start_s": 1267.264,
+      "end_s": 1276.8
+    },
+    {
+      "id": "ES2004d_006",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 1662.0,
+      "end_s": 1665.904
+    },
+    {
+      "id": "ES2004d_007",
+      "recording_id": "ES2004d",
+      "wav": "ami/audio/ES2004d.Mix-Headset.wav",
+      "speaker": "FEE013",
+      "start_s": 2064.51,
+      "end_s": 2077.552
+    },
+    {
+      "id": "IS1009a_001",
+      "recording_id": "IS1009a",
+      "wav": "ami/audio/IS1009a.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 196.336,
+      "end_s": 202.43200000000002
+    },
+    {
+      "id": "IS1009a_002",
+      "recording_id": "IS1009a",
+      "wav": "ami/audio/IS1009a.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 367.232,
+      "end_s": 375.968
+    },
+    {
+      "id": "IS1009a_003",
+      "recording_id": "IS1009a",
+      "wav": "ami/audio/IS1009a.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 751.36,
+      "end_s": 758.032
+    },
+    {
+      "id": "IS1009b_001",
+      "recording_id": "IS1009b",
+      "wav": "ami/audio/IS1009b.Mix-Headset.wav",
+      "speaker": "FIO089",
+      "start_s": 479.632,
+      "end_s": 509.632
+    },
+    {
+      "id": "IS1009b_002",
+      "recording_id": "IS1009b",
+      "wav": "ami/audio/IS1009b.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 1323.792,
+      "end_s": 1342.128
+    },
+    {
+      "id": "IS1009b_003",
+      "recording_id": "IS1009b",
+      "wav": "ami/audio/IS1009b.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1709.84,
+      "end_s": 1721.1809999999998
+    },
+    {
+      "id": "IS1009b_004",
+      "recording_id": "IS1009b",
+      "wav": "ami/audio/IS1009b.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 1927.728,
+      "end_s": 1945.4080000000001
+    },
+    {
+      "id": "IS1009c_001",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 81.36,
+      "end_s": 88.24
+    },
+    {
+      "id": "IS1009c_002",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 130.133,
+      "end_s": 137.715
+    },
+    {
+      "id": "IS1009c_003",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 161.392,
+      "end_s": 172.688
+    },
+    {
+      "id": "IS1009c_004",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 204.656,
+      "end_s": 208.576
+    },
+    {
+      "id": "IS1009c_005",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 351.296,
+      "end_s": 371.296
+    },
+    {
+      "id": "IS1009c_006",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 441.728,
+      "end_s": 453.072
+    },
+    {
+      "id": "IS1009c_007",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 541.152,
+      "end_s": 545.4240000000001
+    },
+    {
+      "id": "IS1009c_008",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIO084",
+      "start_s": 926.032,
+      "end_s": 941.09
+    },
+    {
+      "id": "IS1009c_009",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIO084",
+      "start_s": 1124.08,
+      "end_s": 1131.6799999999998
+    },
+    {
+      "id": "IS1009c_010",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1517.152,
+      "end_s": 1520.544
+    },
+    {
+      "id": "IS1009c_011",
+      "recording_id": "IS1009c",
+      "wav": "ami/audio/IS1009c.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1640.464,
+      "end_s": 1647.6
+    },
+    {
+      "id": "IS1009d_001",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 55.888,
+      "end_s": 64.672
+    },
+    {
+      "id": "IS1009d_002",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 172.665,
+      "end_s": 191.47199999999998
+    },
+    {
+      "id": "IS1009d_003",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 240.384,
+      "end_s": 262.768
+    },
+    {
+      "id": "IS1009d_004",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 302.864,
+      "end_s": 311.296
+    },
+    {
+      "id": "IS1009d_005",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 333.232,
+      "end_s": 338.535
+    },
+    {
+      "id": "IS1009d_006",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 488.88,
+      "end_s": 491.936
+    },
+    {
+      "id": "IS1009d_007",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 528.336,
+      "end_s": 536.528
+    },
+    {
+      "id": "IS1009d_008",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIO087",
+      "start_s": 570.432,
+      "end_s": 573.568
+    },
+    {
+      "id": "IS1009d_009",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 914.905,
+      "end_s": 918.136
+    },
+    {
+      "id": "IS1009d_010",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1030.512,
+      "end_s": 1034.2079999999999
+    },
+    {
+      "id": "IS1009d_011",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIO089",
+      "start_s": 1438.096,
+      "end_s": 1442.448
+    },
+    {
+      "id": "IS1009d_012",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIO089",
+      "start_s": 1541.228,
+      "end_s": 1546.832
+    },
+    {
+      "id": "IS1009d_013",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1649.792,
+      "end_s": 1654.297
+    },
+    {
+      "id": "IS1009d_014",
+      "recording_id": "IS1009d",
+      "wav": "ami/audio/IS1009d.Mix-Headset.wav",
+      "speaker": "FIE088",
+      "start_s": 1768.0,
+      "end_s": 1771.472
+    },
+    {
+      "id": "TS3003a_001",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 116.64,
+      "end_s": 139.296
+    },
+    {
+      "id": "TS3003a_002",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 263.136,
+      "end_s": 279.968
+    },
+    {
+      "id": "TS3003a_003",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 439.392,
+      "end_s": 449.616
+    },
+    {
+      "id": "TS3003a_004",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 683.568,
+      "end_s": 690.208
+    },
+    {
+      "id": "TS3003a_005",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1048.4,
+      "end_s": 1053.472
+    },
+    {
+      "id": "TS3003a_006",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1321.394,
+      "end_s": 1324.656
+    },
+    {
+      "id": "TS3003a_007",
+      "recording_id": "TS3003a",
+      "wav": "ami/audio/TS3003a.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1443.744,
+      "end_s": 1447.936
+    },
+    {
+      "id": "TS3003b_001",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 109.14,
+      "end_s": 120.184
+    },
+    {
+      "id": "TS3003b_002",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 211.992,
+      "end_s": 228.254
+    },
+    {
+      "id": "TS3003b_003",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 264.54,
+      "end_s": 273.463
+    },
+    {
+      "id": "TS3003b_004",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 321.992,
+      "end_s": 329.601
+    },
+    {
+      "id": "TS3003b_005",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 365.094,
+      "end_s": 370.279
+    },
+    {
+      "id": "TS3003b_006",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 385.868,
+      "end_s": 389.976
+    },
+    {
+      "id": "TS3003b_007",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 417.383,
+      "end_s": 436.878
+    },
+    {
+      "id": "TS3003b_008",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 479.6,
+      "end_s": 496.36
+    },
+    {
+      "id": "TS3003b_009",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 584.201,
+      "end_s": 609.6320000000001
+    },
+    {
+      "id": "TS3003b_010",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 675.023,
+      "end_s": 696.951
+    },
+    {
+      "id": "TS3003b_011",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 725.454,
+      "end_s": 741.568
+    },
+    {
+      "id": "TS3003b_012",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 870.992,
+      "end_s": 876.896
+    },
+    {
+      "id": "TS3003b_013",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD0010ID",
+      "start_s": 1004.658,
+      "end_s": 1011.224
+    },
+    {
+      "id": "TS3003b_014",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1111.031,
+      "end_s": 1126.014
+    },
+    {
+      "id": "TS3003b_015",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1209.608,
+      "end_s": 1213.042
+    },
+    {
+      "id": "TS3003b_016",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1308.529,
+      "end_s": 1326.176
+    },
+    {
+      "id": "TS3003b_017",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD0010ID",
+      "start_s": 1380.562,
+      "end_s": 1383.6599999999999
+    },
+    {
+      "id": "TS3003b_018",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1448.645,
+      "end_s": 1457.1299999999999
+    },
+    {
+      "id": "TS3003b_019",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1513.878,
+      "end_s": 1521.6799999999998
+    },
+    {
+      "id": "TS3003b_020",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1661.539,
+      "end_s": 1675.546
+    },
+    {
+      "id": "TS3003b_021",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1736.91,
+      "end_s": 1744.486
+    },
+    {
+      "id": "TS3003b_022",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1767.733,
+      "end_s": 1771.336
+    },
+    {
+      "id": "TS3003b_023",
+      "recording_id": "TS3003b",
+      "wav": "ami/audio/TS3003b.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 2024.118,
+      "end_s": 2032.165
+    },
+    {
+      "id": "TS3003c_001",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 61.048,
+      "end_s": 75.997
+    },
+    {
+      "id": "TS3003c_002",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 141.27,
+      "end_s": 157.616
+    },
+    {
+      "id": "TS3003c_003",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 216.342,
+      "end_s": 235.488
+    },
+    {
+      "id": "TS3003c_004",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 268.123,
+      "end_s": 292.256
+    },
+    {
+      "id": "TS3003c_005",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 340.432,
+      "end_s": 362.91200000000003
+    },
+    {
+      "id": "TS3003c_006",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 440.388,
+      "end_s": 443.89
+    },
+    {
+      "id": "TS3003c_007",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 522.781,
+      "end_s": 539.31
+    },
+    {
+      "id": "TS3003c_008",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 593.368,
+      "end_s": 609.7280000000001
+    },
+    {
+      "id": "TS3003c_009",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 643.264,
+      "end_s": 651.6800000000001
+    },
+    {
+      "id": "TS3003c_010",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 685.566,
+      "end_s": 702.336
+    },
+    {
+      "id": "TS3003c_011",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 767.072,
+      "end_s": 774.208
+    },
+    {
+      "id": "TS3003c_012",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD0010ID",
+      "start_s": 836.04,
+      "end_s": 853.911
+    },
+    {
+      "id": "TS3003c_013",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 919.838,
+      "end_s": 924.418
+    },
+    {
+      "id": "TS3003c_014",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 961.51,
+      "end_s": 970.264
+    },
+    {
+      "id": "TS3003c_015",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1307.584,
+      "end_s": 1314.924
+    },
+    {
+      "id": "TS3003c_016",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1569.28,
+      "end_s": 1573.1879999999999
+    },
+    {
+      "id": "TS3003c_017",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1693.849,
+      "end_s": 1705.312
+    },
+    {
+      "id": "TS3003c_018",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 2010.544,
+      "end_s": 2014.462
+    },
+    {
+      "id": "TS3003c_019",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 2161.746,
+      "end_s": 2164.9790000000003
+    },
+    {
+      "id": "TS3003c_020",
+      "recording_id": "TS3003c",
+      "wav": "ami/audio/TS3003c.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 2208.013,
+      "end_s": 2216.697
+    },
+    {
+      "id": "TS3003d_001",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 80.779,
+      "end_s": 100.92099999999999
+    },
+    {
+      "id": "TS3003d_002",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD0010ID",
+      "start_s": 171.754,
+      "end_s": 184.66899999999998
+    },
+    {
+      "id": "TS3003d_003",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 262.148,
+      "end_s": 265.369
+    },
+    {
+      "id": "TS3003d_004",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 570.845,
+      "end_s": 575.8620000000001
+    },
+    {
+      "id": "TS3003d_005",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD0010ID",
+      "start_s": 749.598,
+      "end_s": 754.0799999999999
+    },
+    {
+      "id": "TS3003d_006",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1001.052,
+      "end_s": 1005.53
+    },
+    {
+      "id": "TS3003d_007",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1101.737,
+      "end_s": 1114.8010000000002
+    },
+    {
+      "id": "TS3003d_008",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1243.824,
+      "end_s": 1247.184
+    },
+    {
+      "id": "TS3003d_009",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 1549.451,
+      "end_s": 1555.248
+    },
+    {
+      "id": "TS3003d_010",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1640.72,
+      "end_s": 1655.602
+    },
+    {
+      "id": "TS3003d_011",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1761.904,
+      "end_s": 1768.336
+    },
+    {
+      "id": "TS3003d_012",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD012ME",
+      "start_s": 1928.16,
+      "end_s": 1931.488
+    },
+    {
+      "id": "TS3003d_013",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 2093.555,
+      "end_s": 2098.64
+    },
+    {
+      "id": "TS3003d_014",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD011UID",
+      "start_s": 2228.203,
+      "end_s": 2238.992
+    },
+    {
+      "id": "TS3003d_015",
+      "recording_id": "TS3003d",
+      "wav": "ami/audio/TS3003d.Mix-Headset.wav",
+      "speaker": "MTD009PM",
+      "start_s": 2478.189,
+      "end_s": 2481.477
+    }
+  ]
+}

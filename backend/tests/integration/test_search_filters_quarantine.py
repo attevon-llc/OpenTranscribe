@@ -301,9 +301,7 @@ def test_a_collection_membership_change_reaches_the_collection_facet(chunk_index
     db_session.add(member)
     db_session.flush()
     update_file_access_index.run([media_file.id])
-    assert _keys(service.get_facets("budget", user_id=user.id)["collections"]) == {
-        str(collection.id): 1
-    }
+    assert _keys(service.get_facets("budget", user_id=user.id)["collections"]) == {collection.id: 1}
 
     db_session.delete(member)
     db_session.flush()

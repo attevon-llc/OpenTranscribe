@@ -183,3 +183,21 @@ fn load_order_names_known_models_once() {
     );
     assert!(err.contains("listed twice"), "{err}");
 }
+
+#[test]
+fn batching_tables_follow_the_batcher_rules() {
+    let ok = operator(
+        "[models.whisper-large-v3-turbo.batching]\npreferred_batch_sizes = [4, 8]\n\
+         max_batch = 8\nmax_queue_delay_us = 2000\n",
+    );
+    assert!(check_file(ok.path()).is_ok());
+    let bad = operator(
+        "[models.parakeet-tdt-0_6b-v3.batching]\npreferred_batch_sizes = [8, 4, 16]\n\
+         max_batch = 8\nlive_open_max_batch = 9\n",
+    );
+    let err = check_file(bad.path()).unwrap_err().to_string();
+    let p = "models.parakeet-tdt-0_6b-v3.batching";
+    assert!(err.contains(&format!("{p}.preferred_batch_sizes")), "{err}");
+    assert!(err.contains("strictly ascending"), "{err}");
+    assert!(err.contains(&format!("{p}.live_open_max_batch")), "{err}");
+}

@@ -276,6 +276,24 @@ pub struct AsrModelConfig {
     pub backend: AsrRuntime,
     /// VRAM this model holds.
     pub vram: VramLease,
+    /// The model's dynamic batcher.
+    pub batching: BatchingConfig,
+}
+
+/// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatchingConfig {
+    /// Batch sizes sent as soon as they can be formed, ascending; empty for none.
+    pub preferred_batch_sizes: Resolvable<Vec<u32>>,
+    /// Largest batch.
+    pub max_batch: Resolvable<u32>,
+    /// How long the oldest item may wait for a preferred batch, microseconds.
+    pub max_queue_delay_us: Resolvable<u32>,
+    /// Items each class may queue before a submission is refused.
+    pub max_queue_size: u32,
+    /// Largest batch while a live session is open (the gate L4-A sets).
+    pub live_open_max_batch: u32,
 }
 
 /// Placement of a model.

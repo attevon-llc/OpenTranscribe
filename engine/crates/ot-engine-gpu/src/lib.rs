@@ -13,6 +13,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod batcher;
 pub mod caps;
 pub mod card;
 pub mod clock;

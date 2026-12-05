@@ -76,3 +76,19 @@ workspace_mb = 1500
 weights_mb = 1400
 # SWEEP-ONLY (S7): the plan's capped workspace of 1.65 GB.
 workspace_mb = 1700
+
+[models.whisper-large-v3-turbo.batching]
+# SWEEP-ONLY (S14): powers of two up to the cap; a preferred size changes latency, never results.
+preferred_batch_sizes = [4, 8]
+# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti (wave-2 plan section 3.2).
+max_batch = 8
+# SWEEP-ONLY (S14): the plan's sample delay.
+max_queue_delay_us = 2000
+
+[models.parakeet-tdt-0_6b-v3.batching]
+# SWEEP-ONLY (S14): powers of two up to the cap; a preferred size changes latency, never results.
+preferred_batch_sizes = [4, 8]
+# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti (wave-2 plan section 3.2).
+max_batch = 8
+# SWEEP-ONLY (S14): the plan's sample delay.
+max_queue_delay_us = 2000

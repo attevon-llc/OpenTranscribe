@@ -175,6 +175,18 @@ weights_mb = { pending = "S7" }
 # CTranslate2's pool at the largest batch class, MB (its allocator is bounded from outside).
 workspace_mb = { pending = "S3" }
 
+[models.whisper-large-v3-turbo.batching]
+# Batch sizes sent as soon as they can be formed (Triton's preferred_batch_size), ascending.
+preferred_batch_sizes = { pending = "S14" }
+# Largest batch (the knee of S14's batch sweep).
+max_batch = { pending = "S14" }
+# How long the oldest item may wait for a preferred batch, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# Largest batch while a live session is open; nothing opens one until L4-A.
+live_open_max_batch = 1
+
 [models.parakeet-tdt-0_6b-v3]
 # "pinned" or "lazy"; lazy for the same reason as Whisper.
 residency = "lazy"
@@ -186,3 +198,15 @@ backend = "scriptrs"
 weights_mb = { pending = "S7" }
 # The scriptrs caches under U1's CacheBudget, MB.
 workspace_mb = { pending = "S7" }
+
+[models.parakeet-tdt-0_6b-v3.batching]
+# Batch sizes sent as soon as they can be formed (Triton's preferred_batch_size), ascending.
+preferred_batch_sizes = { pending = "S14" }
+# Largest batch (the knee of S14's batch sweep).
+max_batch = { pending = "S14" }
+# How long the oldest item may wait for a preferred batch, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# Largest batch while a live session is open; nothing opens one until L4-A.
+live_open_max_batch = 1

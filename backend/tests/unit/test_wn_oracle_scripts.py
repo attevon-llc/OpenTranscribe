@@ -38,6 +38,7 @@ _REQUIRED = {
     "search_semantics_ct2.py": {"ctranslate2", "transformers", "torch", "numpy"},
     "search_semantics_faster_whisper.py": {"faster-whisper", "numpy"},
     "oracle_gelu_table.py": {"torch", "numpy"},
+    "oracle_mel.py": {"faster-whisper", "transformers", "numpy"},
 }
 _BLOCK = re.compile(r"(?m)^# /// script$\s(?P<body>(?:^#(?: .*)?$\s)+?)^# ///$")
 
@@ -74,7 +75,11 @@ def _baseline_pins() -> dict[str, str]:
 def test_inline_pins_equal_the_baseline_pins(name: str) -> None:
     """Fails when the baseline moves (ctranslate2, faster-whisper, torch, ...) and an oracle does not."""
     requires_python, pins = _script_pins(name)
-    assert requires_python.startswith(">=3.12")
+    # An oracle is a recorded reference: its interpreter is pinned as tightly as its packages.
+    # An open ">=3.12" let uv pick CPython 3.15, for which torch 2.11.0 has no wheel.
+    assert re.fullmatch(r"==3\.12\.\*", requires_python), (
+        f"{name}: requires-python {requires_python!r} must be the bounded form '==3.12.*'"
+    )
     assert _REQUIRED[name] <= set(pins), f"{name} is missing {_REQUIRED[name] - set(pins)}"
     baseline = _baseline_pins()
     drifted = {p: (v, baseline[p]) for p, v in pins.items() if p in baseline and baseline[p] != v}

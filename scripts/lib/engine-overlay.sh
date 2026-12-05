@@ -239,8 +239,9 @@ engine_container_present() {
 # `rebuild-backend` assembles its own chain: a deployment that has the engine keeps its overlay, or
 # the rebuilt workers come back with the default DIAR_NATIVE_URL (the sidecar) and diarization
 # silently falls back to in-process PyAnnote. Never starts an engine nobody asked for.
+# Usage: engine_rebuild_overlay "$NO_ENGINE_FLAG"   (passed, so the caller visibly uses what it parsed)
 engine_rebuild_overlay() {
-  [ -z "${NO_ENGINE_FLAG:-}" ] || return 0
+  [ -z "${1:-}" ] || return 0
   if [ -z "${WITH_ENGINE_FLAG:-}" ] && engine_container_present; then
     WITH_ENGINE_FLAG="auto"
     echo "⚙️  the engine is part of this deployment — keeping its overlay so the workers keep DIAR_NATIVE_URL."

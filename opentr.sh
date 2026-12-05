@@ -117,12 +117,11 @@ require_env_file_or_die() {
 # .env. These are all genuinely optional (storage paths, nginx server name, GPU
 # device id, ports).
 #
-# Keep this list in sync with what the two files actually expand:
-# backend/tests/unit/test_shell_env_var_guards.py fails the build on any
-# unguarded expansion that is missing here. GPU_DEVICE_ID was the one that got
-# away — common.sh tested it bare, so `./opentr.sh start dev` died with
-# "GPU_DEVICE_ID: unbound variable" on any checkout without a .env.
+# Keep this list in sync with what the two files actually expand: backend/tests/unit/test_shell_env_var_guards.py
+# fails the build on any unguarded expansion that is missing here. GPU_DEVICE_ID was the one that got away:
+# common.sh tested it bare, so `./opentr.sh start dev` died "unbound variable" on a checkout without a .env.
 : "${NGINX_SERVER_NAME:=}"
+: "${WITH_ENGINE_SWEEP_FLAG:=}"
 : "${MINIO_NAS_PATH:=}"
 : "${POSTGRES_DATA_PATH:=}"
 : "${OPENSEARCH_DATA_PATH:=}"
@@ -2469,7 +2468,7 @@ start_app() {
       _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]:?set by scripts/lib/embeddings-overlay.sh}")
     fi
     if [ -n "$WITH_ENGINE_FLAG" ]; then
-      _aux_services+=("${FRESH_ENGINE_SERVICES[@]}")
+      _aux_services+=("${FRESH_ENGINE_SERVICES[@]:?set by scripts/lib/engine-overlay.sh}")
       _aux_files+=("$(overlay_file_for WITH_ENGINE_FLAG)")
       engine_fresh_pin "$FRESH_NAME"
     fi
@@ -4064,7 +4063,7 @@ case "$1" in
     # mode keys off the sidecar container this deployment already has, so it never
     # starts one nobody asked for; see add_diar_native_overlay for why that predicate
     # and not the config one.
-    engine_rebuild_overlay
+    engine_rebuild_overlay "${NO_ENGINE_FLAG:-}"
     add_diar_native_overlay rebuild
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as

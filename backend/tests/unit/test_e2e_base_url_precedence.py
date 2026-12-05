@@ -23,6 +23,7 @@ separately in ``test_e2e_mixed_stack_guard.py`` — that module is new code with
 from __future__ import annotations
 
 import configparser
+import re
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,8 @@ def base_url(request):
     return FRONTEND_URL
 """
 
+_PLAYWRIGHT_FLAG = re.compile(r"\s*--(?:browser|tracing|screenshot|video) \S+")
+
 _PROBE_TEST = """
 def test_probe(base_url):
     print(f"RESOLVED_BASE_URL={base_url}")
@@ -59,11 +62,17 @@ def test_probe(base_url):
 
 def _make_probe_pytester(pytester: pytest.Pytester) -> None:
     """Wire up a pytester sandbox with the REAL pytest.ini plus the fixture stand-in."""
-    # `--browser chromium` is pytest-playwright's flag, and CI installs only requirements-ci.txt
-    # (no playwright), so the sandbox pytest would die with "unrecognized arguments: --browser".
-    # Nothing in this probe launches a browser; every other line of the real ini is kept.
-    ini_text = _E2E_PYTEST_INI.read_text().replace("--browser chromium ", "")
-    assert "--browser" not in ini_text, "pytest.ini's browser flag changed shape; update this strip"
+    # `--browser`, `--tracing` and `--screenshot` are pytest-playwright's flags, and neither CI
+    # (requirements-ci.txt) nor the gate's test image installs playwright, so the sandbox pytest
+    # would die with "unrecognized arguments" and print no summary. Nothing in this probe launches
+    # a browser; every other line of the real ini is kept.
+    lines = _E2E_PYTEST_INI.read_text().splitlines()
+    stripped = [_PLAYWRIGHT_FLAG.sub("", ln) if ln.startswith("addopts") else ln for ln in lines]
+    assert stripped != lines, (
+        "pytest.ini's addopts no longer carry playwright flags; drop the strip"
+    )
+    assert not any(_PLAYWRIGHT_FLAG.search(ln) for ln in stripped if ln.startswith("addopts"))
+    ini_text = "\n".join(stripped)
     pytester.makefile(".ini", pytest=ini_text)
     pytester.makeconftest(_BASE_URL_FIXTURE_CONFTEST)
     pytester.makepyfile(test_probe=_PROBE_TEST)

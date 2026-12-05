@@ -38,9 +38,10 @@ EXEMPT_CLASSES: list[tuple[str, str]] = [
         "and rewrites those lines to OT_IMAGE_TAG in the packaged copy.",
     ),
     (
-        r"opentranscribe-[a-z-]+:(bench|latest)",
+        r"opentranscribe-[a-z-]+:(bench|latest|dev)",
         "Local build tags (docker-compose.bench*.yml, docker-compose.benchmark.yml, and the dev "
-        "override's OT_DEV_IMAGE_TAG default): built from this checkout, never pulled.",
+        "override's OT_DEV_IMAGE_TAG default, and docker-compose.engine.yml's :dev ot-engine "
+        "image, which `./opentr.sh build --with-engine` builds): built from this checkout, never pulled.",
     ),
     (
         r"opentranscribe-backend-test:latest",

@@ -16,14 +16,15 @@ bench_stack_env() {
   # The diarization overlays go LAST, the order every other stack uses (see add_gpu_overlay in
   # opentr.sh). Without them celery-worker has no DIAR_NATIVE_URL and every bench row measures
   # the PyAnnote fallback instead of the selected engine.
-  local engine="${BENCH_DIAR_ENGINE:-sidecar}" diar
+  local engine="${BENCH_DIAR_ENGINE:-sidecar}"
+  # shellcheck disable=SC2034  # read by the bench arm of opentr.sh, which sources this file
+  BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml -f docker-compose.diar-native.yml -f docker-compose.diar-native-gpu.yml"
   case "$engine" in
-    sidecar) diar="-f docker-compose.diar-native.yml -f docker-compose.diar-native-gpu.yml" ;;
-    engine) diar="-f docker-compose.engine.yml -f docker-compose.engine-gpu.yml" ;;
+    sidecar) ;;
+    # The engine replaces the sidecar overlays in place: both set DIAR_NATIVE_URL.
+    engine) BENCH_COMPOSE="${BENCH_COMPOSE%% -f docker-compose.diar-native.yml*} -f docker-compose.engine.yml -f docker-compose.engine-gpu.yml" ;;
     *) echo "❌ BENCH_DIAR_ENGINE must be engine or sidecar (got '$engine')"; exit 2 ;;
   esac
-  # shellcheck disable=SC2034  # read by the bench arm of opentr.sh, which sources this file
-  BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml $diar"
   # The sidecar runs the image this bench builds, on the bench worker's card; so does the
   # redaction worker. Unset, both fall back to their compose default card.
   export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-opentranscribe-backend:bench}"

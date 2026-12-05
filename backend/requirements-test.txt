@@ -25,3 +25,8 @@ pytest-xdist==3.8.0  # Parallel execution — pyproject addopts uses "-n auto"
 # Postgres advisory lock; without a timeout a genuine lock cycle hangs the run forever
 # instead of failing (issue #431).
 pytest-timeout==2.4.0
+# The REAL plugin whose ini/option interaction unit/test_e2e_base_url_precedence.py proves (#965).
+# On a workstation pytest-playwright pulls it in and requirements-ci.txt pins it for CI; the gate's
+# test image installs neither playwright nor CI's list, so without it `--base-url` does not exist
+# there and the second test of that file dies with "unrecognized arguments". Same pin as CI.
+pytest-base-url==2.1.0

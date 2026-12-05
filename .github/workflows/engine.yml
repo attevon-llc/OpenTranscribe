@@ -1,7 +1,8 @@
 name: Engine
 
 # The five Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, plus the
-# layering test (it runs inside `test`: engine/crates/ot-engine-server/tests/layering.rs).
+# licence inventory check and the layering test (it runs inside `test`:
+# engine/crates/ot-engine-server/tests/layering.rs).
 #
 # This workflow is the ONLY CI runner of the engine-* pre-commit hooks: pre-commit.yml skips them
 # (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
@@ -27,8 +28,9 @@ concurrency:
 permissions: {}
 
 env:
-  # Pinned: `cargo install --locked` of this exact version, cached below.
+  # Pinned: `cargo install --locked` of these exact versions, cached below.
   CARGO_DENY_VERSION: 0.20.2
+  CARGO_ABOUT_VERSION: 0.9.3
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -57,13 +59,16 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             ~/.cargo/bin/cargo-deny
+            ~/.cargo/bin/cargo-about
             .claude/tmp/cargo-target/hooks
-          key: engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          key: engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
           restore-keys: |
-            engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-
+            engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-
 
-      - name: Install cargo-deny
-        run: command -v cargo-deny || cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+      - name: Install cargo-deny and cargo-about
+        run: |
+          command -v cargo-deny || cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+          command -v cargo-about || cargo install cargo-about --locked --version "$CARGO_ABOUT_VERSION" --features cli
 
       - name: fmt
         run: scripts/engine-cargo-hook.sh fmt
@@ -79,3 +84,9 @@ jobs:
 
       - name: deny
         run: scripts/engine-cargo-hook.sh deny
+
+      # THIRD_PARTY_LICENSES.md must match Cargo.lock; a dependency change that forgot to
+      # regenerate it fails here (`cargo xtask licences` rewrites it).
+      - name: licence inventory is current
+        working-directory: engine
+        run: cargo xtask licences --check

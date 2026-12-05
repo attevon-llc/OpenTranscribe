@@ -1,24 +1,94 @@
 //! `cargo xtask <task>`: repository chores for the engine workspace.
 //!
-//! Each lane adds its own task (licences, proto generation, kernel checks, the upstream pin
-//! checker) as a module; this entry point only dispatches.
+//! Each lane adds its own task (proto generation, kernel checks, the upstream pin checker) as a
+//! module; this entry point only parses the command line and dispatches.
 
 #![forbid(unsafe_code)]
 
+mod licences;
+
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cargo xtask <task>\n\ntasks:\n  (none yet)";
+const USAGE: &str = "usage: cargo xtask <task>\n\n\
+tasks:\n  licences [--check]   write (or verify) THIRD_PARTY_LICENSES.md with cargo-about";
+
+/// A parsed command line.
+#[derive(Debug, PartialEq, Eq)]
+enum Task {
+    Help,
+    Licences { check: bool },
+}
+
+/// Parses the arguments after the program name; `Err` carries the message to print.
+fn parse(args: &[String]) -> Result<Task, String> {
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["-h" | "--help"] => Ok(Task::Help),
+        ["licences"] => Ok(Task::Licences { check: false }),
+        ["licences", "--check"] => Ok(Task::Licences { check: true }),
+        other => Err(format!("unknown arguments {other:?}\n{USAGE}")),
+    }
+}
+
+/// The engine workspace root: the parent of this crate's manifest directory.
+fn workspace_root() -> PathBuf {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    manifest.parent().map_or(manifest.clone(), PathBuf::from)
+}
 
 fn main() -> ExitCode {
-    let task = std::env::args().nth(1);
-    match task.as_deref() {
-        Some("-h" | "--help") => {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let task = match parse(&args) {
+        Ok(task) => task,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    match task {
+        Task::Help => {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{USAGE}");
-            ExitCode::from(2)
-        }
+        Task::Licences { check } => match licences::run(&workspace_root(), check) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("xtask licences: {error}");
+                ExitCode::FAILURE
+            }
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Task, parse};
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn licences_and_its_check_flag_parse() {
+        assert_eq!(
+            parse(&args(&["licences"])),
+            Ok(Task::Licences { check: false })
+        );
+        assert_eq!(
+            parse(&args(&["licences", "--check"])),
+            Ok(Task::Licences { check: true })
+        );
+    }
+
+    #[test]
+    fn anything_else_is_rejected_with_the_usage() {
+        let message = parse(&args(&["licences", "--force"])).unwrap_err();
+        assert!(message.contains("usage: cargo xtask"));
+        assert!(parse(&args(&[])).is_err());
     }
 }

@@ -110,6 +110,12 @@ def test_ci_runs_every_engine_gate() -> None:
         )
 
 
+def test_ci_checks_the_licence_inventory_is_current() -> None:
+    workflow = ENGINE_WORKFLOW.read_text(encoding="utf-8")
+    assert "cargo xtask licences --check" in workflow
+    assert (ENGINE / "THIRD_PARTY_LICENSES.md").is_file()
+
+
 def test_precommit_workflow_leaves_the_engine_gates_to_engine_yml() -> None:
     """pre-commit.yml skips the engine hooks, and only because engine.yml runs every one."""
     workflow = yaml.safe_load(PRECOMMIT_WORKFLOW.read_text(encoding="utf-8"))

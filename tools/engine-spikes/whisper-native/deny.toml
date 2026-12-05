@@ -1,0 +1,41 @@
+# cargo-deny policy of the native Whisper spike. Starting point: scriptrs' deny.toml at
+# 859cea0 (the blueprint crate), narrowed to what this crate pulls in.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # paste is unmaintained (no vulnerability); it is a build-time macro of tokenizers 0.22.2,
+    # the version faster-whisper's tokenizer pins (0.22.x), with no maintained alternative
+    { id = "RUSTSEC-2024-0436", reason = "build-time macro of tokenizers; unmaintained, not vulnerable" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "AGPL-3.0-or-later",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "CDLA-Permissive-2.0",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -44,9 +44,9 @@ repos:
     hooks:
       - id: ruff
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
       - id: ruff-format
-        files: ^(backend|scripts|\.claude/skills)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
 
   # Python type checking
   #
@@ -793,6 +793,38 @@ repos:
         language: system
         pass_filenames: false
         files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite|blackwell)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|security-scan\.sh|lib/manifest_platform_check\.py|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+
+  # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
+  # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace
+  # these if the crate becomes a member of that workspace. Build output goes to
+  # .claude/tmp/cargo-target/, never into the tree.
+  - repo: local
+    hooks:
+      - id: whisper-native-fmt
+        name: whisper-native cargo fmt
+        entry: tools/engine-spikes/whisper-native/scripts/gate.sh fmt
+        language: system
+        pass_filenames: false
+        files: ^tools/engine-spikes/whisper-native/
+      - id: whisper-native-clippy
+        name: whisper-native cargo clippy -D warnings
+        entry: tools/engine-spikes/whisper-native/scripts/gate.sh clippy
+        language: system
+        pass_filenames: false
+        files: ^tools/engine-spikes/whisper-native/
+      - id: whisper-native-test
+        name: whisper-native cargo test --locked
+        entry: tools/engine-spikes/whisper-native/scripts/gate.sh test
+        language: system
+        pass_filenames: false
+        files: ^tools/engine-spikes/whisper-native/
+      - id: whisper-native-doc-deny
+        name: whisper-native cargo doc and cargo deny
+        entry: bash -c 'tools/engine-spikes/whisper-native/scripts/gate.sh doc && tools/engine-spikes/whisper-native/scripts/gate.sh deny'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^tools/engine-spikes/whisper-native/
 
   # Commit message linting (optional)
   - repo: https://github.com/compilerla/conventional-pre-commit

@@ -1,0 +1,64 @@
+whisper-native (OpenTranscribe spike S11)
+
+Host code in this directory is AGPL-3.0-or-later, as the rest of the repository. The CUDA
+kernels in kernels/ are Apache-2.0 (OpenTranscribe owner ruling D18, so they can be offered
+upstream to avencera/cudakit consumers).
+
+Parts of this directory are ported from mimizuku, https://github.com/hayatree/mimizuku at
+0a0aceddb2f4a9670388ca2eaa93d4a074f8365e, licensed Apache-2.0 OR MIT:
+
+  - kernels/whisper.cu: the encoder and decoder kernels of mimizuku's kernels/whisper.cu
+    (layer norms, residual + layer norm, GELU, im2col conv stem, flash encoder attention,
+    embedding, KV cache, self-attention, split cross-attention with alignment-head capture,
+    greedy argmax with suppression, the device position counter, GEMV kernels), modified
+    (raw-score capture, per-row done states, probabilities for word timing, log-mel kernels)
+  - src/gpu/: the weight placement and decode-step structure of mimizuku's src/model.rs and
+    src/transcribe.rs
+  - py/hf_reference.py: the per-stage reference pattern of mimizuku's scripts/hf_reference.py
+
+mimizuku's NOTICE, reproduced in full:
+
+mimizuku
+Copyright (c) 2026 hayatree
+
+mimizuku is an independent Rust and CUDA implementation of Whisper inference. It was written to match Hugging Face
+Transformers, so parts of it are translations of that code into another language, modified and restructured
+(batched decoding, CUDA graphs, own kernels). Those parts derive from:
+
+- Hugging Face Transformers (https://github.com/huggingface/transformers)
+  Copyright 2022-2024 The HuggingFace Inc. team; audio_utils.py also by the librosa and torchaudio authors
+  Apache License 2.0
+  Log-mel features (WhisperFeatureExtractor, mel filter bank), token timestamps from the alignment heads
+  (_extract_token_timestamps: normalisation, median filter, dynamic time warping), generation settings.
+
+- Whisper (https://github.com/openai/whisper)
+  Copyright (c) 2022 OpenAI, MIT License
+  Model architecture, byte-level BPE decoding, and the timing method that Transformers follows.
+
+The Apache License 2.0 is in LICENSE-APACHE. Whisper's MIT licence:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+  the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+No model weights are included.
+
+Further sources ported here (all permissive):
+
+  - faster-whisper 1.2.1 (MIT, Copyright (c) 2023 SYSTRAN): tokenizer.py, transcribe.py
+    (find_alignment, add_word_timestamps, merge_punctuations, get_suppressed_tokens),
+    vad.py (SpeechTimestampsMap), feature_extractor.py -> src/tokenizer.rs, src/words.rs,
+    src/windows.rs, src/mel.rs
+  - CTranslate2 4.8.4 (MIT, Copyright (c) 2019 The OpenNMT Authors): src/models/whisper.cc
+    (align), src/dtw.cc, src/ops/median_filter_cpu.cc -> src/timing.rs
+  - scriptrs 859cea0 and cudakit ba44686 (Apache-2.0, Copyright Praveen Perera): structure
+    of the kernel area, profile and launch code in src/gpu/

@@ -405,3 +405,6 @@ pipreports/
 # pytest-testmon data (per checkout; never ships)
 .testmondata*
 backend/.testmondata*
+
+# Rust build output; lanes build into .claude/tmp/cargo-target/ instead
+tools/engine-spikes/**/target/

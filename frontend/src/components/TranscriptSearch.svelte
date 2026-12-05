@@ -9,6 +9,14 @@
   import axiosInstance from '$lib/axios';
   import { isRequestCancelled } from '$lib/axios';
   import { createDebouncedHandler } from '$lib/utils/debounce';
+  import {
+    hasExcluded,
+    includeRanges,
+    includesAny,
+    literalView,
+    readQueryMatchView,
+    type QueryMatchView,
+  } from '$lib/transcript/queryMatcher';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
 
@@ -25,15 +33,21 @@
 
   let searchQuery = '';
   let currentMatch = 0; // 1-based index into loaded matches
-  let totalMatches = 0; // literal matches within the LOADED window
+  let totalMatches = 0; // matches within the LOADED window
   let searchMatches: SearchMatch[] = [];
   let searchBar: SearchBar;
   let isVisible = false;
 
+  // What the query looks for, parsed by the server's one parser (phrases, -x, OR, word*) and
+  // returned with the count, so this bar finds what the results page found. `queryViewFor` is
+  // the query it was parsed from: a view for an older query is never applied to a newer one.
+  let queryView: QueryMatchView | null = null;
+  let queryViewFor = '';
+
   // Whole-transcript completeness (backend, file-scoped keyword search). OpenSearch
   // tokenization means this count is approximate, so it is used only as a "there are
   // more matches in unloaded segments" signal — never shown as the authoritative
-  // literal count. Literal matching stays consistent everywhere.
+  // count of loaded matches.
   let backendTotal: number | null = null;
   let backendLoading = false;
   let reqSeq = 0;
@@ -47,11 +61,13 @@
 
   const backendDebounced = createDebouncedHandler(() => probeBackend(searchQuery), 300);
 
-  // ---- Local (literal, in-loaded-window) search -----------------------------
+  // ---- Local (in-loaded-window) search --------------------------------------
 
   function computeMatches(query: string): SearchMatch[] {
-    const normalizedQuery = query.toLowerCase().trim();
-    if (!normalizedQuery || !transcriptSegments?.length) return [];
+    if (!query.trim() || !transcriptSegments?.length) return [];
+    // The server's parse when it is for this query; otherwise the query as one literal word
+    // (no file to ask, or the request failed).
+    const view = queryView && queryViewFor === query ? queryView : literalView(query);
 
     const speakerMapping = new SvelteMap<string, string>();
     speakerList.forEach((speaker: Speaker) => {
@@ -62,19 +78,18 @@
     transcriptSegments.forEach((segment, segmentIndex) => {
       if (!segment || typeof segment.text !== 'string') return;
 
-      const text = segment.text.toLowerCase();
-      let textIndex = 0;
-      while ((textIndex = text.indexOf(normalizedQuery, textIndex)) !== -1) {
-        matches.push({ segmentIndex, start: textIndex, length: normalizedQuery.length, type: 'text' });
-        textIndex += normalizedQuery.length;
+      if (!hasExcluded(segment.text, view)) {
+        for (const range of includeRanges(segment.text, view)) {
+          matches.push({ segmentIndex, start: range.start, length: range.length, type: 'text' });
+        }
       }
 
       const speakerLabel = segment.speaker_label || segment.speaker?.name || '';
       const displayName = speakerMapping.get(speakerLabel) || segment.speaker?.display_name || speakerLabel;
-      if (speakerLabel.toLowerCase().includes(normalizedQuery)) {
+      if (includesAny(speakerLabel, view)) {
         matches.push({ segmentIndex, start: 0, length: speakerLabel.length, type: 'speaker' });
       }
-      if (displayName !== speakerLabel && displayName.toLowerCase().includes(normalizedQuery)) {
+      if (displayName !== speakerLabel && includesAny(displayName, view)) {
         matches.push({ segmentIndex, start: 0, length: displayName.length, type: 'speaker' });
       }
     });
@@ -116,15 +131,28 @@
       clearSearch();
       return;
     }
-    performLocalSearch(query); // instant, literal
+    performLocalSearch(query); // instant: the query as one literal word until its parse arrives
     backendLoading = true; // show progress until the probe resolves
-    backendDebounced.trigger(); // whole-transcript completeness (debounced)
+    backendDebounced.trigger(); // parse + whole-transcript completeness (debounced)
+  }
+
+  // The server's parse arrived: re-match the loaded window by it, keeping the user's position.
+  function applyParsedView() {
+    const hadMatches = totalMatches > 0;
+    reindexLocal();
+    if (!hadMatches && totalMatches > 0) {
+      currentMatch = 1;
+      emitResults();
+      navigateToMatch(0);
+    }
   }
 
   function clearSearch() {
     backendDebounced.cleanup();
     backendController?.abort();
     reqSeq++;
+    queryView = null;
+    queryViewFor = '';
     searchMatches = [];
     totalMatches = 0;
     currentMatch = 0;
@@ -156,9 +184,12 @@
       });
       if (seq !== reqSeq) return; // stale — a newer query superseded this one
       backendTotal = typeof resp.data?.total === 'number' ? resp.data.total : 0;
+      queryView = readQueryMatchView(resp.data?.query);
+      queryViewFor = query;
+      if (queryView) applyParsedView();
     } catch (err) {
       if (isRequestCancelled(err)) return;
-      // Degrade gracefully to loaded-window-only search.
+      // Degrade gracefully to loaded-window-only search of the query as one literal word.
       if (seq === reqSeq) backendTotal = null;
     } finally {
       if (seq === reqSeq) backendLoading = false;

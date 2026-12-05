@@ -71,6 +71,9 @@ fn main() -> ExitCode {
         "abort" => run(apply(&policy(30, None)), || -> std::io::Result<()> {
             std::process::abort()
         }),
+        "exec-map" | "exec-protect" | "sendto-addr" => {
+            run(apply(&policy(30, None)), || misuse(mode))
+        }
         "fork" => {
             if apply(&policy(30, None)).is_err() {
                 return ExitCode::from(2);
@@ -106,4 +109,52 @@ fn run<T>(
         Ok(_) => ExitCode::SUCCESS,
         Err(_) => ExitCode::from(1),
     }
+}
+
+/// Calls that the filter restricts by argument; each must die of the filter, not return.
+fn misuse(mode: &str) -> std::io::Result<()> {
+    const PAGE: usize = 4096;
+    // SAFETY: a plain mmap with valid arguments, made to see whether the filter lets it through;
+    // the memory it maps is never touched.
+    let map = |prot: i32| unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            PAGE,
+            prot,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        )
+    };
+    match mode {
+        "exec-map" => {
+            map(libc::PROT_READ | libc::PROT_EXEC);
+        }
+        "exec-protect" => {
+            let page = map(libc::PROT_READ | libc::PROT_WRITE);
+            // SAFETY: mprotect on the page just mapped; the page is never touched.
+            unsafe { libc::mprotect(page, PAGE, libc::PROT_READ | libc::PROT_EXEC) };
+        }
+        _ => {
+            let addr = libc::sockaddr_in {
+                sin_family: 2,
+                sin_port: 0,
+                sin_addr: libc::in_addr { s_addr: 0 },
+                sin_zero: [0; 8],
+            };
+            let size = u32::try_from(std::mem::size_of::<libc::sockaddr_in>()).unwrap_or(0);
+            // SAFETY: sendto with a valid buffer and a valid sockaddr_in; the filter decides first.
+            unsafe {
+                libc::sendto(
+                    1,
+                    b"x".as_ptr().cast(),
+                    1,
+                    0,
+                    std::ptr::from_ref(&addr).cast(),
+                    size,
+                )
+            };
+        }
+    }
+    Ok(())
 }

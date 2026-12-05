@@ -78,3 +78,11 @@ fn an_aborting_child_dies_of_sigabrt_not_of_the_filter() {
     let (status, _) = run(&["abort"], b"");
     assert_eq!(status.signal(), Some(6), "{status:?}");
 }
+
+#[test]
+fn memory_can_not_become_executable_and_sockets_take_no_address() {
+    for mode in ["exec-map", "exec-protect", "sendto-addr"] {
+        let (status, _) = run(&[mode], b"");
+        assert_eq!(status.signal(), Some(SIGSYS), "{mode}: {status:?}");
+    }
+}

@@ -250,12 +250,8 @@ pub const ALLOWED: &[Allowed] = allow! {
     SYS_readv: "vectored read on the channel",
     SYS_write: "write the channel (stdout)",
     SYS_writev: "vectored write on the channel",
-    SYS_recvfrom: "receive on the connected socketpair",
-    SYS_sendto: "send on the connected socketpair",
     SYS_close: "close inherited descriptors",
-    SYS_mmap: "allocator and libav buffers",
     SYS_munmap: "allocator",
-    SYS_mprotect: "allocator guard pages, thread stacks",
     SYS_mremap: "allocator growing a block",
     SYS_madvise: "allocator returning memory",
     SYS_brk: "allocator heap",
@@ -279,6 +275,17 @@ pub const ALLOWED: &[Allowed] = allow! {
     SYS_exit_group: "process exit",
     SYS_restart_syscall: "resume after a stop signal",
 };
+
+/// Allowed only with an argument condition (built in [`programs`]), one reason per syscall.
+pub const RESTRICTED: &[Allowed] = allow! {
+    SYS_mmap: "allocator and libav buffers; never PROT_EXEC (S8 to confirm libav needs no JIT)",
+    SYS_mprotect: "allocator guard pages, thread stacks; never PROT_EXEC",
+    SYS_recvfrom: "receive on the connected socketpair; no source address buffer",
+    SYS_sendto: "send on the connected socketpair; no destination address",
+};
+
+/// `PROT_EXEC`.
+const PROT_EXEC: u64 = 0x4;
 
 /// A thread is a `clone` with exactly these flags set (what `pthread_create` passes, plus TLS and
 /// tid bookkeeping bits that are not part of the mask).
@@ -333,6 +340,29 @@ pub fn programs(own_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
         vec![SeccompRule::new(vec![thread_only]).map_err(|e| fail(&e))?],
     );
     rules.insert(libc::SYS_clone3, Vec::new());
+    // No executable memory: mmap and mprotect take their protection in argument 2.
+    for nr in [libc::SYS_mmap, libc::SYS_mprotect] {
+        let not_exec = SeccompCondition::new(
+            2,
+            SeccompCmpArgLen::Dword,
+            SeccompCmpOp::MaskedEq(PROT_EXEC),
+            0,
+        )
+        .map_err(|e| fail(&e))?;
+        rules.insert(
+            nr,
+            vec![SeccompRule::new(vec![not_exec]).map_err(|e| fail(&e))?],
+        );
+    }
+    // The socketpair is connected: a send or receive never needs an address (argument 4).
+    for nr in [libc::SYS_sendto, libc::SYS_recvfrom] {
+        let no_address = SeccompCondition::new(4, SeccompCmpArgLen::Qword, SeccompCmpOp::Eq, 0)
+            .map_err(|e| fail(&e))?;
+        rules.insert(
+            nr,
+            vec![SeccompRule::new(vec![no_address]).map_err(|e| fail(&e))?],
+        );
+    }
     // abort(): glibc raises SIGABRT with tgkill(own pid, tid, SIGABRT). Without this a failed
     // allocation under RLIMIT_AS dies of the filter and reads as a seccomp kill. Only the child's
     // own process and only SIGABRT: it cannot signal the parent or anything else.
@@ -389,7 +419,7 @@ mod tests {
 
     #[test]
     fn the_allow_list_has_no_network_file_exec_or_signal_syscalls() {
-        let allowed: Vec<i64> = ALLOWED.iter().map(|a| a.nr).collect();
+        let allowed: Vec<i64> = ALLOWED.iter().chain(RESTRICTED).map(|a| a.nr).collect();
         let mut forbidden = vec![
             libc::SYS_socket,
             libc::SYS_connect,
@@ -455,12 +485,17 @@ mod tests {
         assert!(
             ALLOWED
                 .iter()
+                .chain(RESTRICTED)
                 .all(|a| !a.reason.is_empty() && a.name.starts_with("SYS_"))
         );
-        let mut numbers: Vec<i64> = ALLOWED.iter().map(|a| a.nr).collect();
+        let mut numbers: Vec<i64> = ALLOWED.iter().chain(RESTRICTED).map(|a| a.nr).collect();
         numbers.sort_unstable();
         numbers.dedup();
-        assert_eq!(numbers.len(), ALLOWED.len(), "no duplicates");
+        assert_eq!(
+            numbers.len(),
+            ALLOWED.len() + RESTRICTED.len(),
+            "no duplicates"
+        );
         assert_eq!(programs(std::process::id()).unwrap().len(), 2);
     }
 }

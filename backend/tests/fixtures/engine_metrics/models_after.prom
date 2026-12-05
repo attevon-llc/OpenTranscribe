@@ -1,0 +1,27 @@
+# TYPE ot_engine_decode_audio_seconds_total counter
+ot_engine_decode_audio_seconds_total 7200
+# TYPE ot_engine_decode_wall_seconds_total counter
+ot_engine_decode_wall_seconds_total 108
+# TYPE ot_engine_model_batch_size histogram
+ot_engine_model_batch_size_bucket{model="parakeet",op="encode",le="+Inf"} 40
+ot_engine_model_batch_size_sum{model="parakeet",op="encode"} 340
+ot_engine_model_batch_size_count{model="parakeet",op="encode"} 40
+ot_engine_model_batch_size_bucket{model="whisper-large-v3",op="generate",le="+Inf"} 5
+ot_engine_model_batch_size_sum{model="whisper-large-v3",op="generate"} 20
+ot_engine_model_batch_size_count{model="whisper-large-v3",op="generate"} 5
+# TYPE ot_engine_model_queue_seconds histogram
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="interactive",le="0.1"} 50
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="interactive",le="0.5"} 55
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="interactive",le="1.0"} 60
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="interactive",le="+Inf"} 60
+ot_engine_model_queue_seconds_sum{model="parakeet",class="interactive"} 12
+ot_engine_model_queue_seconds_count{model="parakeet",class="interactive"} 60
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="bulk",le="0.1"} 30
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="bulk",le="0.5"} 35
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="bulk",le="1.0"} 40
+ot_engine_model_queue_seconds_bucket{model="parakeet",class="bulk",le="+Inf"} 40
+ot_engine_model_queue_seconds_sum{model="parakeet",class="bulk"} 9
+ot_engine_model_queue_seconds_count{model="parakeet",class="bulk"} 40
+# TYPE ot_engine_vram_bytes gauge
+ot_engine_vram_bytes{kind="nvml_used"} 5000
+ot_engine_vram_bytes{kind="leased_weights"} 3000

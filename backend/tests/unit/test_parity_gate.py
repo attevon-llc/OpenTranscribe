@@ -256,3 +256,26 @@ def test_diar_gate_rebases_only_the_diar_baselines(gate_inputs):
     }
     assert others == {k: thresholds["metrics"][k] for k in others}
     assert others
+
+
+@pytest.mark.parametrize(
+    ("family", "metric", "good", "bad"),
+    [
+        ("fairness", "short_file_ratio", 0.41, 0.13),
+        ("lid", "wrong_routes", 0, 1),
+        ("rss", "per_job_mb", 299.0, 301.0),
+        ("cancel", "latency_s", 1.9, 2.1),
+        ("reattach", "ok", 1, 0),
+        ("light", "word_start_timed_coverage", 1.0, 0.98),
+    ],
+)
+def test_wave2_gate_keys_pass_inside_the_bound_and_fail_outside_it(
+    tmp_path, family, metric, good, bad
+):
+    thresholds = json.loads(_THRESHOLDS_FILE.read_text())
+    rules = [r for r in thresholds["metrics"].values() if r["family"] == family]
+    assert [r["metric"] for r in rules] == [metric]
+    assert rules[0]["why"], "every Wave 2 key states why its bound is what it is"
+
+    assert _run(tmp_path, _scores(**{metric: good}), thresholds, family).returncode == 0
+    assert _run(tmp_path, _scores(**{metric: bad}), thresholds, family).returncode == 1

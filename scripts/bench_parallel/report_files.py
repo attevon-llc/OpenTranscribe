@@ -18,6 +18,7 @@ def write_reports(
     corpus_total_audio_h: float | None = None,
     corpus_name: str | None = None,
     run_label: str = '',
+    run_meta: dict | None = None,
 ):
     """Write CSV reports, machine-readable metrics.json, and final summary."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -252,6 +253,9 @@ def write_reports(
         'timestamp': timestamp,
         'corpus_name': corpus_name,
         'corpus_total_audio_h': corpus_total_audio_h,
+        # selection / identity / asr_provenance: the pipeline backend asked for, the commit and
+        # card that ran it, and whether the engine served every file (G2 rows are void otherwise).
+        **(run_meta or {}),
         'batches': summary_rows,
         # Corpus filename per uploaded uuid: scripts/export_hypotheses.py maps back to recordings.
         'files': [
@@ -260,6 +264,9 @@ def write_reports(
                 'filename': fr.filename,
                 'status': fr.status,
                 'batch_size': batch.batch_size,
+                # Per-file speed, for scripts/bench_parallel/fairness.py.
+                'duration_s': fr.duration_s,
+                'wall_elapsed_s': round(fr.wall_elapsed, 3),
             }
             for batch in all_batches
             for fr in batch.file_results

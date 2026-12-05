@@ -201,12 +201,13 @@ def delete_uploaded_files(token: str, uuids: list[str]) -> int:
     return failed
 
 
-def upload_file(token: str, path: str) -> str:
+def upload_file(token: str, path: str, model: str = '') -> str:
     """Upload a fresh file via the real user flow (POST /api/files + X-File-Hash).
 
     Returns the new MediaFile uuid (which auto-triggers the transcription
     pipeline), or '' on failure. Used by --upload mode so each level simulates
-    a user uploading files rather than reprocessing existing ones.
+    a user uploading files rather than reprocessing existing ones. ``model`` is the per-file
+    ASR model (the upload's ``whisper_model`` parameter); empty leaves the user's default.
     """
     import hashlib
     import mimetypes
@@ -225,6 +226,7 @@ def upload_file(token: str, path: str) -> str:
             resp = requests.post(
                 f'{BACKEND_URL}/api/files',
                 headers={'Authorization': f'Bearer {token}', 'X-File-Hash': h.hexdigest()},
+                params={'whisper_model': model} if model else None,
                 files={'file': (_upload_name(p.name), fh, content_type)},
                 timeout=3600,
             )

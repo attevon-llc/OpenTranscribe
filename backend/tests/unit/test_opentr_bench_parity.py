@@ -109,12 +109,26 @@ def test_engine_metrics_without_a_url_is_refused(tmp_path):
     result = subprocess.run(
         ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity",
          "--set", "ami_test16", "--family", "diar", "--system", "s", "--run", str(tmp_path),
-         "--db-container", "c", "--engine-metrics"],
+         "--db-container", "c", "--engine-metrics", "--engine-gpu", "1"],
         capture_output=True, text=True, timeout=60, cwd=_REPO, check=False,
     )  # fmt: skip
 
     assert result.returncode == 2
     assert "--engine-url" in result.stderr
+
+
+@pytest.mark.parametrize("gpu", [[], ["--engine-gpu", "one"]])
+def test_engine_metrics_without_a_card_is_refused(tmp_path, gpu):
+    (tmp_path / "metrics.json").write_text("{}")
+    result = subprocess.run(
+        ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity",
+         "--set", "ami_test16", "--family", "diar", "--system", "s", "--run", str(tmp_path),
+         "--db-container", "c", "--engine-metrics", "--engine-url", "http://e/metrics", *gpu],
+        capture_output=True, text=True, timeout=60, cwd=_REPO, check=False,
+    )  # fmt: skip
+
+    assert result.returncode == 2
+    assert "--engine-gpu" in result.stderr
 
 
 def test_help_is_exit_0():

@@ -37,7 +37,7 @@ snapshot = _load()
 
 def _score(*extra: str, out: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"), *extra,
+        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"), "--cpu-only", *extra,
          "--system", "v080-test", "--out", str(out)],
         capture_output=True,
         text=True,
@@ -97,7 +97,7 @@ def test_no_audio_between_scrapes_has_null_values_the_gate_refuses(tmp_path):
     same.write_text((_FIXTURES / "after.prom").read_text())
     out = tmp_path / "eff.json"
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--before", str(same), "--after", str(same),
+        [sys.executable, str(_SCRIPT), "score", "--before", str(same), "--after", str(same), "--cpu-only",
          "--system", "idle", "--out", str(out)],
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
@@ -131,7 +131,7 @@ def test_no_audio_between_scrapes_has_null_values_the_gate_refuses(tmp_path):
 def test_a_missing_input_is_exit_2(tmp_path):
     result = subprocess.run(
         [sys.executable, str(_SCRIPT), "score", "--after", str(tmp_path / "nope.prom"),
-         "--system", "x", "--out", str(tmp_path / "o.json")],
+         "--cpu-only", "--system", "x", "--out", str(tmp_path / "o.json")],
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
     assert result.returncode == 2
@@ -166,3 +166,111 @@ def test_scrape_reads_the_text_over_http(tmp_path):
 def test_scrape_refuses_a_non_http_url():
     with pytest.raises(snapshot.InputError):
         snapshot.scrape("file:///etc/passwd")
+
+
+def _models(tmp_path: Path, *extra: str) -> dict:
+    out = tmp_path / "eff.json"
+    result = subprocess.run(
+        [sys.executable, str(_SCRIPT), "score", "--before", str(_FIXTURES / "models_before.prom"),
+         "--after", str(_FIXTURES / "models_after.prom"), "--cpu-only", *extra,
+         "--system", "models", "--out", str(out)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    doc: dict = json.loads(out.read_text())
+    return doc
+
+
+def test_batch_size_queue_p95_and_frontend_seconds_are_per_model_and_per_audio_hour(tmp_path):
+    agg = _models(tmp_path)["aggregate"]
+
+    # (340 - 40) batch items over (40 - 10) batches; whisper had no scrape before: 20 / 5.
+    assert agg["eff.batch_size_mean.parakeet.encode"] == {"value": 10.0, "n": 30}
+    assert agg["eff.batch_size_mean.whisper-large-v3.generate"] == {"value": 4.0, "n": 5}
+    # Pooled over both classes the cumulative counts are 80, 90, 100, 100 at 0.1, 0.5, 1.0, +Inf;
+    # rank 95 falls in (0.5, 1.0]: 0.5 + 0.5 * (95 - 90) / (100 - 90).
+    assert agg["eff.queue_p95_s.parakeet"] == {"value": 0.75, "n": 100}
+    # (108 - 36) wall seconds over one audio hour.
+    assert agg["eff.decode_wall_s_per_audio_hour"]["value"] == 72.0
+
+
+def test_vram_peak_is_the_highest_value_over_the_after_scrape_and_every_sample(tmp_path):
+    peaks = tmp_path / "peaks.json"
+    peaks.write_text(
+        json.dumps(
+            {
+                "scrapes": [
+                    'ot_engine_vram_bytes{kind="nvml_used"} 9000\n',
+                    'ot_engine_vram_bytes{kind="nvml_used"} 7000\n'
+                    'ot_engine_vram_bytes{kind="leased_weights"} 3500\n'
+                    'ot_engine_vram_bytes{kind="external"} 1000\n',
+                ]
+            }
+        )
+    )
+    agg = _models(tmp_path, "--vram-peaks", str(peaks))["aggregate"]
+
+    assert agg["eff.vram_peak_bytes_nvml_used"] == {"value": 9000.0, "n": 3}
+    assert agg["eff.vram_peak_bytes_leased_weights"]["value"] == 3500.0
+    assert agg["eff.vram_peak_bytes_external"]["value"] == 1000.0
+
+
+def test_without_samples_the_peak_is_the_after_scrape_alone(tmp_path):
+    agg = _models(tmp_path)["aggregate"]
+
+    assert agg["eff.vram_peak_bytes_nvml_used"] == {"value": 5000.0, "n": 1}
+
+
+def test_a_histogram_with_no_observations_has_a_null_quantile():
+    assert snapshot.histogram_quantile(0.95, {0.1: 0.0, float("inf"): 0.0}) is None
+    assert (
+        snapshot.histogram_quantile(0.5, {1.0: 4.0, float("inf"): 10.0}) == 1.0
+    )  # the highest finite bound
+
+
+def test_the_run_block_names_the_card_or_says_cpu_only(tmp_path):
+    doc = _models(tmp_path)
+
+    assert doc["run"]["gpu"] is None
+    assert doc["run"]["commit"]  # the commit is always recorded
+
+
+def test_a_card_or_cpu_only_is_required(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"),
+         "--system", "x", "--out", str(tmp_path / "o.json")],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert result.returncode == 2  # argparse: one of --gpu / --cpu-only
+
+
+def test_the_watch_keeps_the_vram_lines_and_stops_at_its_deadline():
+    body = (
+        "# HELP ot_engine_vram_bytes x\n# TYPE ot_engine_vram_bytes gauge\n"
+        'ot_engine_vram_bytes{kind="nvml_used"} 42\nother_metric 1\n'
+    )
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = snapshot.watch(f"http://127.0.0.1:{server.server_port}/metrics", 0.05, 0.2)
+    finally:
+        server.shutdown()
+
+    assert len(got["scrapes"]) >= 2
+    assert all("other_metric" not in text and "nvml_used" in text for text in got["scrapes"])
+
+
+@pytest.mark.parametrize("duration", [0, -1, 7 * 3600])
+def test_the_watch_refuses_an_unbounded_or_empty_duration(duration):
+    with pytest.raises(snapshot.InputError):
+        snapshot.watch("http://127.0.0.1:1/metrics", 1.0, duration)

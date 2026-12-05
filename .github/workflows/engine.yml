@@ -90,3 +90,14 @@ jobs:
       - name: licence inventory is current
         working-directory: engine
         run: cargo xtask licences --check
+
+      # The pin ledger (engine/upstream/pins.toml). Offline: files, sha256, order, held PR text.
+      # Online: each patch applies, in order, to a fresh checkout of its upstream tag (this
+      # needs network access to github.com; CI cannot see the local clones, so it never runs
+      # --local). Both are skipped cleanly by an empty ledger: no crate, no work.
+      - name: upstream pins (offline)
+        working-directory: engine
+        run: cargo xtask upstream check --offline
+      - name: upstream pins (patches apply to a fresh tag checkout)
+        working-directory: engine
+        run: cargo xtask upstream check --online

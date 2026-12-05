@@ -137,48 +137,34 @@ profile exists, S7 passes it on the command line and records the value.
 30-minute mixed run. For the third order, also the two budgets the GPU test asserts. These fill
 the evidence table of the U1 PR text.
 
-## pins.toml values (for L1-J)
+## The pin ledger and its checker (L1-J)
 
-```toml
-[[crate]]
-name = "scriptrs"
-upstream_repo = "https://github.com/avencera/scriptrs"
-upstream_tag = "v0.5.1"
-upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
-fork_repo = ""            # empty until a fork is active (L2-A, if U1 is unmerged at Wave 2)
-fork_rev = ""
-[[crate.patch]]
-file = "patches/scriptrs/0001-explicit-cache-budget.patch"
-sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
-upstream_pr = ""          # URL once opened
-fork_by = "wave-2"
+`engine/upstream/pins.toml` is the machine-readable form of the ledger above: per crate, the
+upstream tag and commit, the local clone and branch, and the patches in apply order, each with its
+sha256 and the proposal id whose held PR text is in `docs/design/v080_upstream_proposals.md`.
+`fork_repo` and `fork_rev` are reserved for a possible later fork; the checker rejects them while
+no published fork is allowed. If a patch is regenerated, update its sha256 in the same commit.
+
+```bash
+cd engine
+cargo xtask upstream check --offline   # ledger only: files, sha256, order, no unlisted patch,
+                                       # held PR text, deny.toml allows no git source
+cargo xtask upstream check --local     # + the clone at local_clone: clean, branch checked out,
+                                       # tag resolves to upstream_commit, branch = tag + exactly
+                                       # the listed patches (commit count, patch-id, tree hash)
+cargo xtask upstream check --online    # + each patch applies, in order, to a fresh clone of the
+                                       # upstream tag (needs network)
 ```
 
-If the patch is regenerated after review, update its sha256 here and in pins.toml in the same
-commit.
+Local runs use `--offline --local`. CI (`.github/workflows/engine.yml`) cannot see
+`/mnt/nvm/repos/<crate>`, so it runs `--offline` and `--online`; the second needs network access
+to github.com, which GitHub-hosted runners have. `--local` checks the working tree too, because
+Docker takes the clone as a build context: the branch must be checked out and clean.
 
 ## Open items
 
-1. **How CI and other machines get the patched code** (owner rule of 2026-12-05: not solved by
-   a push). Local builds use the clone at `/mnt/nvm/repos/<crate>` through a `[patch]` (path).
-   CI and any other host cannot see that path. Options for the owner:
-   - publish a fork (for example `attevon-llc/scriptrs`) and pin `fork_rev` in `pins.toml`;
-   - have CI rebuild the branch from `upstream_commit` plus the listed patch files, which L1-J's
-     online check already does to compare trees.
-
-   Until one is chosen, nothing in `engine/` may depend on a patched API. Wave 1 does not: no
-   workspace crate depends on scriptrs yet (Wave 1 plan §13.4). **Owner of the decision:** the
-   owner. **Needed by:** L2-A's first commit, at the start of Wave 2, if U1 is still unmerged.
-2. **The clone location.** The lane could not create `/mnt/nvm/repos/scriptrs`: the session's
-   permission rules denied it. The branch exists for now in the lane's scratch clone,
-   `.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs` (branch `ot/v080-explicit-cache-budget`,
-   commit `fdc42fd`). The coordinator moves it with:
-
-   ```bash
-   git clone https://github.com/avencera/scriptrs /mnt/nvm/repos/scriptrs
-   git -C /mnt/nvm/repos/scriptrs fetch \
-     /mnt/nvm/repos/transcribe-app/.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs \
-     ot/v080-explicit-cache-budget:ot/v080-explicit-cache-budget
-   ```
-
-   Then it deletes the scratch clone. The commit hash, and so the patch's sha256, stay the same.
+1. **How CI and other machines get the patched code.** Local builds and the engine image use the
+   clone at `/mnt/nvm/repos/<crate>`. CI and other hosts cannot see it. The checker's `--online`
+   mode proves the patch files alone reproduce the branch from the tag, so CI can rebuild it from
+   `upstream_commit` plus the listed patches; publishing a fork stays the owner's call. Nothing in
+   `engine/` may depend on a patched API until L2-A wires one. Wave 1 does not.

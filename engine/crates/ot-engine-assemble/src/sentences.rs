@@ -7,10 +7,10 @@ use crate::types::{Segment, Word};
 /// Splits each segment whose text holds more than one sentence into one segment per sentence.
 ///
 /// A segment with words is cut at the words that make up each sentence, so the pieces keep the
-/// recogniser's times; a sentence none of whose words can be found takes its share of the
-/// segment's time by character position. A segment without words is cut by character position
-/// alone, rounded to milliseconds, and keeps its speaker. Segments whose text is blank are
-/// dropped.
+/// recogniser's times, and every word lands in exactly one piece; a sentence that no word falls to
+/// takes its share of the segment's time by character position. A segment without words is cut by
+/// character position alone, rounded to milliseconds. Every piece keeps the segment's speaker.
+/// Segments whose text is blank are dropped.
 #[must_use]
 pub fn split_sentences(segments: Vec<Segment>, tokenizer: &PunktTokenizer) -> Vec<Segment> {
     let mut result = Vec::with_capacity(segments.len());
@@ -73,51 +73,58 @@ fn by_position(segment: &Segment, chars: &[char], spans: &[(usize, usize)]) -> V
 }
 
 fn by_words(segment: &Segment, chars: &[char], spans: &[(usize, usize)]) -> Vec<Segment> {
-    let mut offset = 0;
-    let mut pieces = Vec::with_capacity(spans.len());
-    for &span in spans {
-        let Some(text) = sentence_text(chars, span) else {
-            continue;
-        };
-        let (words, next) = words_of_sentence(&text, &segment.words, offset);
-        offset = next;
-        let (start, end) = match (words.first(), words.last()) {
-            (Some(first), Some(last)) => (first.start, last.end),
-            _ => interpolate(segment, chars.len(), span),
-        };
-        pieces.push(Segment {
-            text,
-            start,
-            end,
-            speaker: None,
-            words,
-        });
-    }
-    pieces
+    let sentences: Vec<(&(usize, usize), String)> = spans
+        .iter()
+        .filter_map(|span| Some((span, sentence_text(chars, *span)?)))
+        .collect();
+    let texts: Vec<&str> = sentences.iter().map(|(_, text)| text.as_str()).collect();
+    let groups = assign_words(&texts, &segment.words);
+    sentences
+        .into_iter()
+        .zip(groups)
+        .map(|((&span, text), words)| {
+            let (start, end) = match (words.first(), words.last()) {
+                (Some(first), Some(last)) => (first.start, last.end),
+                _ => interpolate(segment, chars.len(), span),
+            };
+            Segment {
+                text,
+                start,
+                end,
+                speaker: segment.speaker.clone(),
+                words,
+            }
+        })
+        .collect()
 }
 
-/// The words, from `offset` on, that appear in order in `sentence` (compared lower-cased and
-/// trimmed), and the offset after them. Stops at the first word that does not: a word the
-/// sentence lacks is left for the next sentence.
-fn words_of_sentence(sentence: &str, words: &[Word], offset: usize) -> (Vec<Word>, usize) {
-    let sentence = sentence.to_lowercase();
-    let mut matched = Vec::new();
-    let mut pos = 0;
-    let mut index = offset;
-    while let Some(word) = words.get(index) {
-        let needle = py_strip(&word.text).to_lowercase();
-        if needle.is_empty() {
-            index += 1;
-            continue;
-        }
-        let Some(found) = sentence[pos..].find(&needle) else {
-            break;
-        };
-        matched.push(word.clone());
-        pos += found + needle.len();
-        index += 1;
+/// Gives every word to exactly one sentence, in order (compared lower-cased and trimmed).
+///
+/// Walks the words once, holding the current sentence and a cursor in its text. A word found at or
+/// after the cursor belongs to the current sentence. One not found there but found in the next
+/// sentence starts that sentence. Any other word (a spelling the recogniser and the text disagree
+/// on, or a word with no text) stays with the sentence of the word before it, the first sentence
+/// when it comes first, so no word is lost.
+fn assign_words(sentences: &[&str], words: &[Word]) -> Vec<Vec<Word>> {
+    let mut groups: Vec<Vec<Word>> = vec![Vec::new(); sentences.len()];
+    if sentences.is_empty() {
+        return groups;
     }
-    (matched, index)
+    let lowered: Vec<String> = sentences.iter().map(|s| s.to_lowercase()).collect();
+    let (mut current, mut pos) = (0, 0);
+    for word in words {
+        let needle = py_strip(&word.text).to_lowercase();
+        if !needle.is_empty() {
+            if let Some(found) = lowered[current][pos..].find(&needle) {
+                pos += found + needle.len();
+            } else if let Some(found) = lowered.get(current + 1).and_then(|s| s.find(&needle)) {
+                current += 1;
+                pos = found + needle.len();
+            }
+        }
+        groups[current].push(word.clone());
+    }
+    groups
 }
 
 #[cfg(test)]
@@ -131,19 +138,43 @@ mod tests {
         assert!((round_ms(1.0005) - 1.0).abs() < f64::EPSILON);
     }
 
-    #[test]
-    fn a_word_the_sentence_lacks_stops_the_matching() {
-        let words: Vec<Word> = [" Alpha", " beta.", " MISSING", " delta."]
+    fn texts_of(groups: &[Vec<Word>]) -> Vec<Vec<&str>> {
+        groups
             .iter()
-            .map(|t| Word::new(*t, 0.0, 1.0, 1.0))
-            .collect();
-        let (matched, next) = words_of_sentence("Alpha beta.", &words, 0);
-        assert_eq!((matched.len(), next), (2, 2));
-        let (matched, next) = words_of_sentence("Gamma delta.", &words, next);
+            .map(|g| g.iter().map(|w| w.text.trim()).collect())
+            .collect()
+    }
+
+    fn words(texts: &[&str]) -> Vec<Word> {
+        texts.iter().map(|t| Word::new(*t, 0.0, 1.0, 1.0)).collect()
+    }
+
+    #[test]
+    fn a_word_no_sentence_has_stays_with_the_sentence_before_it() {
+        let input = words(&[" Alpha", " beta.", " MISSING", " delta."]);
+        let groups = assign_words(&["Alpha beta.", "Gamma delta."], &input);
         assert_eq!(
-            (matched.len(), next),
-            (0, 2),
-            "the stray word blocks the rest"
+            texts_of(&groups),
+            [vec!["Alpha", "beta.", "MISSING"], vec!["delta."]]
         );
+    }
+
+    #[test]
+    fn a_leading_stray_word_goes_to_the_first_sentence() {
+        let input = words(&[" zzz", " One.", " Two."]);
+        let groups = assign_words(&["One.", "Two."], &input);
+        assert_eq!(texts_of(&groups), [vec!["zzz", "One."], vec!["Two."]]);
+    }
+
+    #[test]
+    fn a_word_with_no_text_is_kept() {
+        let input = words(&[" One.", " ", " Two."]);
+        let groups = assign_words(&["One.", "Two."], &input);
+        assert_eq!(texts_of(&groups), [vec!["One.", ""], vec!["Two."]]);
+    }
+
+    #[test]
+    fn no_sentences_means_no_groups() {
+        assert!(assign_words(&[], &words(&[" a"])).is_empty());
     }
 }

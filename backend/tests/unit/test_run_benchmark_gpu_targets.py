@@ -1,0 +1,107 @@
+"""``scripts/run_benchmark.py`` must never reserve a forbidden GPU, and must bench the real stack.
+
+GPU 0 on this workstation runs unrelated work. Before this guard the ``a6000_solo``,
+``dual_gpu_scale``, ``gpu_split`` and ``duration_curve`` phases targeted it, and every phase's
+redaction worker inherited ``REDACTION_GPU_DEVICE_ID``'s default of ``0``, so even ``ti_solo``
+reserved it. The device set of a phase is derived from ``phase_env()``'s output, the same env
+compose interpolates, so a card that is reserved cannot be missing from the check.
+"""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_PLAIN_CONCS = (1, 2, 8)
+
+
+@pytest.fixture
+def rb() -> ModuleType:
+    sys.path.insert(0, str(_SCRIPTS))
+    try:
+        return importlib.import_module("run_benchmark")
+    finally:
+        sys.path.remove(str(_SCRIPTS))
+
+
+def _phase(rb: ModuleType, name: str):
+    (phase,) = [p for p in rb.PHASES if p.name == name]
+    return phase
+
+
+def test_no_default_phase_touches_forbidden_gpu(rb):
+    default_phases = [p for p in rb.PHASES if p.default_run]
+    assert default_phases, "no default phase left, so this test would assert nothing"
+    for phase in default_phases:
+        for conc in _PLAIN_CONCS:
+            devices = rb.phase_devices(phase, conc)
+            assert devices, f"{phase.name} reserves no device at all"
+            assert not devices & {0}, f"{phase.name} (conc={conc}) reserves GPU 0: {devices}"
+
+
+def test_no_phase_at_all_touches_gpu_zero(rb):
+    assert rb.PHASES
+    reserved = {p.name: rb.phase_devices(p, 1) for p in rb.PHASES}
+    assert all(0 not in devices for devices in reserved.values()), reserved
+
+
+def test_dual_a6000_phase_is_gone(rb):
+    assert "dual_a6000" not in {p.name for p in rb.PHASES}
+
+
+def test_non_default_phases_are_the_gpu2_ones(rb):
+    assert {p.name for p in rb.PHASES if not p.default_run} == {
+        "a6000_solo",
+        "dual_gpu_scale",
+        "gpu_split",
+    }
+
+
+def test_redaction_and_sidecar_follow_phase(rb):
+    env = rb.phase_env(_phase(rb, "ti_solo"), 1, 0, 0)
+    assert env["GPU_DEVICE_ID"] == env["REDACTION_GPU_DEVICE_ID"] == env["DIAR_NATIVE_GPU"] == "1"
+
+
+def test_gpu_split_sidecar_and_redaction_use_the_diarize_card(rb):
+    env = rb.phase_env(_phase(rb, "gpu_split"), 1, 2, 2)
+    assert env["GPU_TRANSCRIBE_DEVICE_ID"] == "2"
+    assert env["GPU_DIARIZE_DEVICE_ID"] == "1"
+    assert env["REDACTION_GPU_DEVICE_ID"] == env["DIAR_NATIVE_GPU"] == "1"
+    assert rb.phase_devices(_phase(rb, "gpu_split"), 1) == {1, 2}
+
+
+def test_gpu_scale_devices(rb):
+    assert rb.phase_devices(_phase(rb, "dual_gpu_scale"), 1) == {1, 2}
+
+
+def test_main_refuses_forbidden_phase(rb, monkeypatch):
+    monkeypatch.setattr(rb, "FORBIDDEN_GPUS", frozenset({1}))
+
+    def _no_compose(*_a, **_k):
+        raise AssertionError("compose() was called before the forbidden-GPU check")
+
+    monkeypatch.setattr(rb, "compose", _no_compose)
+    monkeypatch.setattr(sys, "argv", ["run_benchmark.py", "--phases", "ti_solo", "--smoke"])
+    with pytest.raises(SystemExit) as exc:
+        rb.main()
+    assert exc.value.code == 2
+
+
+def test_forbidden_gpus_default_and_env(rb, monkeypatch):
+    assert rb.forbidden_gpus_from_env({}) == frozenset({0})
+    assert rb.forbidden_gpus_from_env({"OT_FORBIDDEN_GPUS": "0,3"}) == frozenset({0, 3})
+
+
+def test_gpu_override_moves_a_solo_phase_and_is_validated(rb, monkeypatch):
+    moved = rb.with_gpu_override(_phase(rb, "ti_solo"), 2)
+    assert rb.phase_devices(moved, 1) == {2}
+    with pytest.raises(SystemExit) as exc:
+        rb.check_forbidden([rb.with_gpu_override(_phase(rb, "ti_solo"), 0)])
+    assert exc.value.code == 2
+    with pytest.raises(SystemExit):
+        rb.with_gpu_override(_phase(rb, "gpu_split"), 2)

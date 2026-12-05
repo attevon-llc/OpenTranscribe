@@ -14,7 +14,7 @@ force-recreate — the failure modes of the old soak script are gone by design.
 
 Usage (via the wrapper):
     ./opentr.sh bench all   [--smoke|--quick|--full] [--phases a,b,c]
-    ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N]
+    ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N] [--gpu N]
 
 Resume: re-run the same command. Any level whose metrics.json already exists is
 skipped, so an interrupted multi-hour run resumes where it stopped.
@@ -30,7 +30,8 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
@@ -68,47 +69,48 @@ def log(msg: str) -> None:
 # ---------------------------------------------------------------------------
 # Phase definitions
 # ---------------------------------------------------------------------------
+def forbidden_gpus_from_env(environ: Mapping[str, str]) -> frozenset[int]:
+    """GPUs no phase may reserve (the default is the card reserved for unrelated work)."""
+    return frozenset(int(x) for x in environ.get('OT_FORBIDDEN_GPUS', '0').split(',') if x.strip())
+
+
+FORBIDDEN_GPUS = forbidden_gpus_from_env(os.environ)
+
+
 @dataclass
 class Phase:
     name: str
     mode: str  # solo | gpu-scale | gpu-split
     profile: str
-    gpu_device: int = 0  # host GPU to monitor + run on (solo)
+    gpu_device: int = 1  # host GPU to monitor + run on (solo); the scaled/transcribe card otherwise
     sweep: list[int] = field(default_factory=list)  # solo concurrency sweep
     shuffle: bool = False
     sequential: bool = False
-    # gpu-scale device overrides (None -> defaults: scaled=GPU0, default-worker=GPU1).
-    scale_device_id: int | None = None
-    default_device_id: int | None = None
-    # homogeneous=True -> both cards run at the A6000 best concurrency (dual-A6000),
-    # else the default worker uses the Ti best (A6000+Ti mix).
-    homogeneous: bool = False
-    # default_run=False -> only runs when explicitly named in --phases (e.g. uses the
-    # LLM GPU, so it must never run in a plain --full sweep).
+    # gpu-scale: scaled workers on scale_device_id, the default worker on default_device_id.
+    scale_device_id: int = 2
+    default_device_id: int = 1
+    # gpu-split: transcribe on one card, diarize (and the sidecar + redaction) on the other.
+    transcribe_device_id: int = 2
+    diarize_device_id: int = 1
+    # default_run=False -> only runs when explicitly named in --phases (GPU 2 is usable only
+    # when nvidia-smi shows it idle, so it must never run in a plain --full sweep).
     default_run: bool = True
 
 
 PHASES: list[Phase] = [
     Phase(
-        'a6000_solo', 'solo', 'mixed', gpu_device=0, sweep=[1, 4, 8, 10, 12, 16, 20], shuffle=True
-    ),
-    Phase('ti_solo', 'solo', 'by_duration', gpu_device=1, sweep=[1, 2, 3, 4]),
-    Phase('dual_gpu_scale', 'gpu-scale', 'mixed', gpu_device=0, shuffle=True),
-    Phase('gpu_split', 'gpu-split', 'mixed', gpu_device=0, shuffle=True),
-    Phase('duration_curve', 'solo', 'by_duration', gpu_device=0, sequential=True),
-    # Dual-A6000 (GPU 0 + GPU 2): both big cards at the A6000 peak concurrency.
-    # GPU 2 is normally the LLM card, so this is opt-in only (--phases dual_a6000).
-    Phase(
-        'dual_a6000',
-        'gpu-scale',
+        'a6000_solo',
+        'solo',
         'mixed',
-        gpu_device=0,
+        gpu_device=2,
+        sweep=[1, 4, 8, 10, 12, 16, 20],
         shuffle=True,
-        scale_device_id=2,
-        default_device_id=0,
-        homogeneous=True,
         default_run=False,
     ),
+    Phase('ti_solo', 'solo', 'by_duration', gpu_device=1, sweep=[1, 2, 3, 4]),
+    Phase('dual_gpu_scale', 'gpu-scale', 'mixed', gpu_device=2, shuffle=True, default_run=False),
+    Phase('gpu_split', 'gpu-split', 'mixed', gpu_device=2, shuffle=True, default_run=False),
+    Phase('duration_curve', 'solo', 'by_duration', gpu_device=1, sequential=True),
 ]
 
 
@@ -299,7 +301,7 @@ def build_subset(tier: str, dest: Path) -> tuple[Path, int, float]:
 # ---------------------------------------------------------------------------
 # Pre-flight
 # ---------------------------------------------------------------------------
-def preflight(skip_build: bool) -> None:
+def preflight(skip_build: bool, devices: set[int]) -> None:
     log('===== PRE-FLIGHT =====')
     if not CORPUS.exists():
         sys.exit(f'FATAL: corpus not found: {CORPUS}')
@@ -321,7 +323,7 @@ def preflight(skip_build: bool) -> None:
     log('GPU state:\n' + res.stdout.strip())
     for line in res.stdout.strip().splitlines():
         idx, used, _util = (p.strip() for p in line.split(','))
-        if idx in ('0', '1') and int(used) > 2000:
+        if int(idx) in devices and int(used) > 2000:
             log(
                 f'WARNING: GPU {idx} already using {used} MB — results may be skewed. '
                 'Ensure no competing OpenTranscribe load is running.'
@@ -506,30 +508,63 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'GPU_SCALE_DEFAULT_WORKER': '0',
         'ENGINE_GPU_SPLIT': 'false',
     }
+    # The redaction worker and the diar-native sidecar are pinned to the phase's primary card
+    # (the diarize card for gpu-split) so neither falls back to its compose default of device 0.
+    primary = phase.gpu_device
     if phase.mode == 'solo':
         env['GPU_DEVICE_ID'] = str(phase.gpu_device)
         env['GPU_CONCURRENT_REQUESTS'] = str(conc)
     elif phase.mode == 'gpu-scale':
         # Dual-GPU: a scaled worker on one card + the default worker on the other.
-        # Defaults: scaled=GPU0 (A6000), default-worker=GPU1 (Ti). dual_a6000 overrides
-        # to scaled=GPU2, default-worker=GPU0 (both A6000). dual_a6000 = scaled-worker
-        # concurrency, dual_ti = default-worker concurrency.
+        # dual_a6000 = scaled-worker concurrency, dual_ti = default-worker concurrency.
         env['GPU_SCALE_ENABLED'] = 'true'
         env['GPU_SCALE_DEFAULT_WORKER'] = '1'
-        env['GPU_SCALE_DEVICE_ID'] = str(
-            phase.scale_device_id if phase.scale_device_id is not None else 0
-        )
+        env['GPU_SCALE_DEVICE_ID'] = str(phase.scale_device_id)
         env['GPU_SCALE_WORKERS'] = str(dual_a6000)
-        env['GPU_DEVICE_ID'] = str(
-            phase.default_device_id if phase.default_device_id is not None else 1
-        )
+        env['GPU_DEVICE_ID'] = str(phase.default_device_id)
         env['GPU_CONCURRENT_REQUESTS'] = str(dual_ti)
+        primary = phase.default_device_id
     elif phase.mode == 'gpu-split':
         env['ENGINE_GPU_SPLIT'] = 'true'
-        env['GPU_TRANSCRIBE_DEVICE_ID'] = '0'
-        env['GPU_DIARIZE_DEVICE_ID'] = '1'
+        env['GPU_TRANSCRIBE_DEVICE_ID'] = str(phase.transcribe_device_id)
+        env['GPU_DIARIZE_DEVICE_ID'] = str(phase.diarize_device_id)
         env['GPU_CONCURRENT_REQUESTS'] = str(conc)
+        primary = phase.diarize_device_id
+    env['REDACTION_GPU_DEVICE_ID'] = str(primary)
+    env['DIAR_NATIVE_GPU'] = str(primary)
     return env
+
+
+_DEVICE_ENV_KEYS = (
+    'GPU_DEVICE_ID',
+    'GPU_SCALE_DEVICE_ID',
+    'GPU_TRANSCRIBE_DEVICE_ID',
+    'GPU_DIARIZE_DEVICE_ID',
+    'REDACTION_GPU_DEVICE_ID',
+    'DIAR_NATIVE_GPU',
+)
+
+
+def phase_devices(phase: Phase, conc: int = 1) -> set[int]:
+    """Every GPU id the phase's env reserves, read from ``phase_env()`` itself."""
+    env = phase_env(phase, conc, conc, conc)
+    return {int(env[k]) for k in _DEVICE_ENV_KEYS if k in env}
+
+
+def with_gpu_override(phase: Phase, gpu: int) -> Phase:
+    """Move a solo phase to another card (``--gpu N``); multi-card phases cannot be moved."""
+    if phase.mode != 'solo':
+        sys.exit(f'--gpu applies to solo phases only; {phase.name} is {phase.mode}.')
+    return replace(phase, gpu_device=gpu)
+
+
+def check_forbidden(selected: list[Phase]) -> None:
+    """Refuse (exit 2) any phase whose devices intersect FORBIDDEN_GPUS. Runs before any compose call."""
+    for phase in selected:
+        hit = phase_devices(phase) & FORBIDDEN_GPUS
+        if hit:
+            log(f'REFUSED: phase {phase.name} would reserve forbidden GPU(s) {sorted(hit)}.')
+            sys.exit(2)
 
 
 def files_and_profile(mode: str) -> tuple[list[str], str]:
@@ -736,6 +771,12 @@ def main() -> None:
     tier.add_argument('--full', action='store_true', help='full ~58h corpus (paper run)')
     ap.add_argument('--phases', default='', help='comma list to limit which phases run')
     ap.add_argument('--conc', type=int, default=0, help='single concurrency override (solo phases)')
+    ap.add_argument(
+        '--gpu',
+        type=int,
+        default=None,
+        help='run a solo phase on this GPU instead of its default (refused if forbidden)',
+    )
     ap.add_argument('--skip-build', action='store_true', help='skip rebuilding the bench image')
     ap.add_argument(
         '--fresh',
@@ -748,7 +789,7 @@ def main() -> None:
     tier_name = 'smoke' if args.smoke else 'full' if args.full else 'quick'
     only = {p.strip() for p in args.phases.split(',') if p.strip()}
     # Explicitly-named phases always run; an unfiltered run includes only default_run
-    # phases (excludes e.g. dual_a6000, which uses the LLM GPU).
+    # phases (excludes the GPU 2 phases, which need an idle card).
     if only:
         selected = [p for p in PHASES if p.name in only]
     else:
@@ -756,10 +797,14 @@ def main() -> None:
     if not selected:
         sys.exit(f'No phases matched {only}. Known: {[p.name for p in PHASES]}')
 
+    if args.gpu is not None:
+        selected = [with_gpu_override(p, args.gpu) for p in selected]
+    check_forbidden(selected)
+
     log(f'Benchmark tier={tier_name}  phases={[p.name for p in selected]}')
     if args.fresh:
         clear_results(selected)
-    preflight(args.skip_build)
+    preflight(args.skip_build, set().union(*(phase_devices(p) for p in selected)))
 
     corpus_path, n_files, hours = build_subset(tier_name, OUTROOT / f'corpus_{tier_name}.json')
     log(f'corpus subset ({tier_name}): {n_files} files, {hours:.1f}h audio')
@@ -776,10 +821,7 @@ def main() -> None:
         elif phase.mode in ('gpu-scale', 'gpu-split'):
             a6 = 2 if tier_name == 'smoke' else best_conc('a6000_solo', A6000_VRAM_CEILING, 8)
             ti = 2 if tier_name == 'smoke' else best_conc('ti_solo', TI_VRAM_CEILING, 2)
-            if phase.homogeneous:
-                # Both cards are A6000 -> run both at the A6000 best concurrency.
-                run_level(phase, a6, corpus_path, n_files, a6, a6)
-            elif phase.mode == 'gpu-scale':
+            if phase.mode == 'gpu-scale':
                 run_level(phase, ti, corpus_path, n_files, a6, ti)
             else:  # gpu-split
                 conc = 2 if tier_name == 'smoke' else a6

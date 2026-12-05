@@ -835,3 +835,20 @@ TRASH_PURGE_BATCH_SIZE = 200
 #: ``terms`` clause, and this cap keeps that clause far below ``index.max_terms_count``
 #: (65,536). A constant, not a setting: raising it is a capacity decision about the index.
 HIDDEN_MEDIA_PER_USER_CAP = 10_000
+
+
+# --- Service tokens (issue #1393) -------------------------------------------------------
+# Per-token columns and coded limits, not SystemSettings and not env vars. The bounds are
+# also CHECK constraints on ``service_token`` (v473).
+SERVICE_TOKEN_DEFAULT_TTL_DAYS = 90
+SERVICE_TOKEN_MAX_TTL_DAYS = 365
+SERVICE_TOKEN_DEFAULT_RATE_PER_MINUTE = 120
+SERVICE_TOKEN_MAX_RATE_PER_MINUTE = 6000
+SERVICE_TOKEN_DEFAULT_MAX_CONCURRENT_JOBS = 2
+SERVICE_TOKEN_MAX_CONCURRENT_JOBS = 50
+SERVICE_TOKEN_CONCURRENCY_RETRY_AFTER_SECONDS = 30
+SERVICE_TOKEN_LAST_USED_RESOLUTION_SECONDS = 60
+SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE = 10
+SERVICE_TOKEN_ROTATION_DEFAULT_GRACE_HOURS = 24
+SERVICE_TOKEN_ROTATION_MAX_GRACE_HOURS = 168
+SERVICE_TOKEN_EXPIRING_SOON_DAYS = 14

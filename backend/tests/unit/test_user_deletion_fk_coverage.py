@@ -452,6 +452,22 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
         "v382, and documented as such in models/CLAUDE.md: provisioning survives the "
         "issuing admin's departure, or an IdP integration dies with a personnel change.",
     ),
+    "service_token.created_by": Disposition(
+        SET_NULL,
+        "ServiceToken",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v473 (issue #1393): an integration credential outlives the super_admin who issued "
+        "it, like scim_token.created_by; the audit trail keeps the issuer.",
+    ),
+    "service_token.revoked_by": Disposition(
+        SET_NULL,
+        "ServiceToken",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v473: a revoked token stays revoked when the revoking admin leaves; revoked_at is "
+        "the state, revoked_by only its attribution.",
+    ),
     "email_notification_config.created_by": Disposition(
         SET_NULL,
         "EmailNotificationConfig",

@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks and v472's outbox flag.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag and v473's service tokens.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -36,6 +36,7 @@ class DataSafetyFacts:
     has_requested_source_language: bool
     has_owner_since: bool
     has_audit_outbox_line_written: bool
+    has_service_token: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -68,6 +69,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         has_owner_since=cat.has_column("user_group", "owner_since"),
         # v472: whether an outbox row's audit line is already written. Keyed on the column.
         has_audit_outbox_line_written=cat.has_column("audit_outbox", "line_written"),
+        # v473: service accounts and their tokens (issue #1393). Keyed on the lifetime CHECK
+        # the revision creates with the table, its last object.
+        has_service_token=cat.has_constraint("ck_service_token_lifetime"),
     )
 
 
@@ -107,7 +111,12 @@ def matches_v472(f: SchemaFacts) -> bool:
     return matches_v471(f) and f.data_safety.has_audit_outbox_line_written
 
 
+def matches_v473(f: SchemaFacts) -> bool:
+    return matches_v472(f) and f.data_safety.has_service_token
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v473, "v473_add_service_tokens"),
     (matches_v472, "v472_add_audit_outbox_line_written"),
     (matches_v471, "v471_add_owner_since"),
     (matches_v470, "v470_add_requested_source_language"),

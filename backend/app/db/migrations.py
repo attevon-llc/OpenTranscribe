@@ -136,8 +136,8 @@ _concurrent_index_retry_done = False
 def _retry_concurrent_indexes() -> None:
     """Build the post-upgrade indexes (once per process) without ever blocking startup.
 
-    v458's ``speaker`` index, v463's ``media_file`` trash index and v467's ``content_hold``
-    platform index: their revisions build nothing themselves; this is where the indexes come
+    v458's ``speaker`` index, v463's ``media_file`` trash index, v467's ``content_hold``
+    platform index and v473's service-account index on ``user``: their revisions build nothing themselves; this is where the indexes come
     from. A build that cannot get its locks
     within ``BUILD_LOCK_TIMEOUT_SECONDS`` is logged and retried on the next start. Never raises.
     """
@@ -148,6 +148,7 @@ def _retry_concurrent_indexes() -> None:
     from app.db import concurrent_indexes
     from app.db.chat_indexes import CHAT_INDEXES
     from app.db.hold_indexes import HOLD_INDEXES
+    from app.db.service_account_indexes import SERVICE_ACCOUNT_INDEXES
     from app.db.speaker_indexes import SPEAKER_INDEXES
     from app.db.trash_indexes import TRASH_INDEXES
 
@@ -162,6 +163,7 @@ def _retry_concurrent_indexes() -> None:
                 ("media_file", TRASH_INDEXES, "deleted_at"),
                 ("content_hold", HOLD_INDEXES, "authority"),
                 ("chat_message", CHAT_INDEXES, "citations"),
+                ("user", SERVICE_ACCOUNT_INDEXES, "auth_type"),
             ):
                 if not catalog.has_column(table, column):
                     continue

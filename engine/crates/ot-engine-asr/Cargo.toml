@@ -27,6 +27,18 @@ uuid = { workspace = true, optional = true }
 # Turns on `test-fakes` for this crate's own tests, so `cargo test --workspace` runs them.
 ot-engine-asr = { path = ".", features = ["test-fakes"] }
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
+# The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
+# hypothesis's audio hash.
+clap.workspace = true
+hound.workspace = true
+ot-engine-vad = { workspace = true, features = ["vad-ort", "test-fakes"] }
+sha2.workspace = true
+
+# One backend on one file -> ot-parity-hyp/v1 (Wave 2 plan section 4.3); real backends register
+# behind their own features.
+[[example]]
+name = "asr_file"
+required-features = ["test-fakes"]
 
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]

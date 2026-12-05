@@ -1889,12 +1889,15 @@ version = "0.8.0"
 name = "ot-engine-asr"
 version = "0.8.0"
 dependencies = [
+ "clap",
+ "hound",
  "ot-engine-asr",
  "ot-engine-audio",
  "ot-engine-core",
  "ot-engine-vad",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",

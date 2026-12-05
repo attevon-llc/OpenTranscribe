@@ -1,0 +1,88 @@
+{
+  "audio_sha256": "381ebc1f5b5677e849a267e9c3249581be462776ee1502e3301971f35c1722f4",
+  "duration_s": 10.0,
+  "recording_id": "sample_short",
+  "schema": "ot-parity-hyp/v1",
+  "system": "ot-engine-asr/fake",
+  "system_meta": {
+    "asr_model": "fake",
+    "asr_provider": "ot-engine",
+    "catalog_id": "fake",
+    "diarization_provider": null,
+    "engine_version": "0.8.0",
+    "vad": "silero"
+  },
+  "turns": [],
+  "words": [
+    {
+      "end": 0.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 0.0,
+      "w": "w0.0"
+    },
+    {
+      "end": 1.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 1.0,
+      "w": "w0.1"
+    },
+    {
+      "end": 2.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 2.0,
+      "w": "w0.2"
+    },
+    {
+      "end": 3.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 3.0,
+      "w": "w0.3"
+    },
+    {
+      "end": 4.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 4.0,
+      "w": "w0.4"
+    },
+    {
+      "end": 5.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 5.0,
+      "w": "w0.5"
+    },
+    {
+      "end": 6.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 6.0,
+      "w": "w0.6"
+    },
+    {
+      "end": 7.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 7.0,
+      "w": "w0.7"
+    },
+    {
+      "end": 8.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 8.0,
+      "w": "w0.8"
+    },
+    {
+      "end": 9.5,
+      "p": 0.8999999761581421,
+      "speaker": null,
+      "start": 9.0,
+      "w": "w0.9"
+    }
+  ]
+}

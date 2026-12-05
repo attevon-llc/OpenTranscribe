@@ -18,3 +18,13 @@ pub trait VadModel: Send {
     /// Forgets the state, ready for another recording.
     fn reset(&mut self);
 }
+
+impl<M: VadModel + ?Sized> VadModel for Box<M> {
+    fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError> {
+        (**self).push(pcm)
+    }
+
+    fn reset(&mut self) {
+        (**self).reset();
+    }
+}

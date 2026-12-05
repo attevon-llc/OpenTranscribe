@@ -66,7 +66,7 @@ pub enum ErrorClass {
     Cancelled,
 }
 
-/// The user-facing sentences. One table; `error_table_matches_python_texts` pins it.
+/// The user-facing sentences. One table; `backend/tests/unit/test_engine_audio_error_texts.py` pins it.
 pub mod text {
     /// A zero-length file.
     pub const EMPTY: &str = "This file is empty and contains no content to process.";

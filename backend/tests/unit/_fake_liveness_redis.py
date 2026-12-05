@@ -72,6 +72,12 @@ class FakeRedis:
         self.ttls[name] = int(time)
         return True
 
+    def ttl(self, name: str) -> int:
+        """Redis TTL semantics: -2 for a missing key, -1 for a key with no expiry."""
+        if not any(name in space for space in self._keyspaces()):
+            return -2
+        return self.ttls.get(name, -1)
+
     def incr(self, name: str, amount: int = 1) -> int:
         value = int(self.store.get(name, "0")) + amount
         self.store[name] = str(value)

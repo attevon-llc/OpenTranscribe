@@ -123,6 +123,8 @@ pub struct DecodeConfig {
     pub address_space_mib: u64,
     /// Hosts a presigned URL may point at; empty refuses URLs.
     pub allowed_hosts: Vec<String>,
+    /// Whether a host on the allow-list may resolve to a loopback, private or shared address.
+    pub allow_private_networks: bool,
 }
 
 /// Directories the engine reads and writes.

@@ -99,6 +99,15 @@ fn env_override_parses_nested_keys() {
 }
 
 #[test]
+fn private_networks_are_refused_unless_the_deployment_allows_them() {
+    let refused = load_with(None, &MapEnv::default()).unwrap().config;
+    assert!(!refused.decode.allow_private_networks);
+    let env = MapEnv::new([("OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS", "true")]);
+    let allowed = load_with(None, &env).unwrap().config;
+    assert!(allowed.decode.allow_private_networks);
+}
+
+#[test]
 fn the_window_rule_is_spelt_as_documented() {
     use ot_engine_config::{Resolvable, WindowRule};
     for (spelt, rule) in [

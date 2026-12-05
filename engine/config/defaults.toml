@@ -58,6 +58,11 @@ min_rt_factor = 20.0
 address_space_mib = 1024
 # Hosts a presigned URL may point at; empty refuses URLs.
 allowed_hosts = []
+# Whether an allowed host may resolve to a loopback, private (RFC 1918, unique-local) or shared
+# (100.64/10) address. Off: a forged URL cannot reach an internal service. A deployment whose
+# object store is on the compose network (MinIO) turns it on in its own environment, and only
+# for that deployment; link-local (the cloud metadata address) is refused whatever this says.
+allow_private_networks = false
 
 [scratch]
 # Read-only handoff directory shared with the Python workers.

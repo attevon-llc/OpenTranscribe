@@ -449,8 +449,15 @@ def restore_to_front(tag: str, connection: Any = None) -> bool:
                 "Not restoring delivery %s: exchange %r has no queue bindings", tag, exchange
             )
             return False
+        delivered_at: float | None = client.zscore(channel.unacked_index_key, tag)
         channel.qos.restore_by_tag(tag, leftmost=False)
-        return not client.hexists(channel.unacked_key, tag)
+        if not client.hexists(channel.unacked_key, tag):
+            return True
+        # kombu keeps the delivery tag in the payload, so an idle consumer that takes the
+        # restored message straight back re-enters it in ``unacked`` under the SAME tag, with a
+        # new delivery time. Presence alone read that successful restore as a failure (#1179).
+        retaken_at: float | None = client.zscore(channel.unacked_index_key, tag)
+        return retaken_at != delivered_at
     finally:
         if owns_connection:
             conn.release()

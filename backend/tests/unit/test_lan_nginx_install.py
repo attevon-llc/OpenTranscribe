@@ -302,7 +302,8 @@ def test_server_certificate_is_issued_by_a_local_ca_devices_can_trust(tmp_path):
     leaf_text = _x509_text(ssl_dir / "server.crt")
     assert re.search(r"Basic Constraints: critical\s+CA:FALSE", leaf_text)
     assert "TLS Web Server Authentication" in leaf_text
-    assert "Issuer: O = OpenTranscribe, CN = OpenTranscribe Local CA" in leaf_text
+    # OpenSSL 3.0 prints "O = X, CN = Y"; 3.5 (the backend image) prints "O=X, CN=Y".
+    assert re.search(r"Issuer: O ?= ?OpenTranscribe, CN ?= ?OpenTranscribe Local CA", leaf_text)
 
     # The chain a device would build: trusting only ca.crt must validate the leaf.
     verify = subprocess.run(

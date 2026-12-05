@@ -13,7 +13,11 @@ name = "ot-whisper-bench"
 path = "src/main.rs"
 
 [dependencies]
+clap.workspace = true
 ot-whisper.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

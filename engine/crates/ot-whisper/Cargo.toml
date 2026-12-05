@@ -1,6 +1,6 @@
 [package]
 name = "ot-whisper"
-description = "Native Whisper runtime: decode options, search semantics, quality rules and the host reference."
+description = "Native Whisper runtime: decode options, search semantics, quality rules, the host reference and the parity helpers."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,9 +20,13 @@ half.workspace = true
 # Not used directly: selects the bundled zlib, so the compression ratio does not depend on the
 # zlib a host or image happens to ship.
 libz-sys.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+strsim.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
-serde.workspace = true
+tempfile.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

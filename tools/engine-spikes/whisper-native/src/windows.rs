@@ -221,6 +221,29 @@ mod tests {
     }
 
     #[test]
+    fn loads_a_dump_in_fw_windows_format() {
+        // the key set `py/fw_windows.py dump` writes, VadOptions included (ignored here)
+        let dir = tempfile::tempdir().expect("tempdir");
+        let doc = r#"{"source": "a.wav", "samples": 4, "sample_rate": 16000,
+            "vad": {"threshold": 0.5, "max_speech_duration_s": 30},
+            "speech_chunks": [{"start": 1, "end": 3}],
+            "windows": [{"offset": 0.0, "duration": 0.000125, "ranges": [[1, 3]]}]}"#;
+        std::fs::write(dir.path().join("windows.json"), doc).expect("write");
+        let audio: Vec<u8> = [0.5f32, 1.0, 2.0, 3.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        std::fs::write(dir.path().join("audio.f32"), &audio).expect("write");
+        let (f, a) = WindowFile::load(dir.path()).expect("load");
+        assert_eq!(f.windows[0].audio(&a).expect("audio"), vec![1.0, 2.0]);
+        std::fs::write(dir.path().join("audio.f32"), &audio[..12]).expect("write");
+        assert!(
+            WindowFile::load(dir.path()).is_err(),
+            "sample count mismatch"
+        );
+    }
+
+    #[test]
     fn seek_and_num_frames() {
         let w = Window {
             offset: 12.345_678,

@@ -15,13 +15,11 @@ from fastapi import Depends
 from fastapi import Query
 from sqlalchemy.orm import Session
 
-from app.api.deps_context import get_current_context
-from app.api.endpoints.auth import get_current_active_user
+from app.api.service_scopes import MediaReadContext
+from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
-from app.models.user import User
 from app.schemas.transcript import TranscriptSegmentsPage
 from app.services.file_route_queries import page_transcript_segments
-from app.services.request_context import RequestContext
 from app.services.speaker_provenance_view import ProvenanceViewer
 from app.services.speaker_status_service import SpeakerStatusService
 
@@ -45,14 +43,14 @@ MAX_SEGMENT_PAGE_SIZE = 2000
 @router.get("/{file_uuid}/segments", response_model=TranscriptSegmentsPage)
 def get_file_segments(
     file_uuid: UUID,
+    current_user: MediaReadUser,
+    ctx: MediaReadContext,
     segment_limit: int = Query(
         500, ge=1, le=MAX_SEGMENT_PAGE_SIZE, description="Number of segments to return"
     ),
     segment_offset: int = Query(0, ge=0, description="Offset for pagination"),
     redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
     """Get paginated transcript segments for a file.
 

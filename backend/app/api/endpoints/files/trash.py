@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.service_scopes import MediaDeleteContext
+from app.api.service_scopes import MediaDeleteUser
 from app.core.exceptions import DomainError
 from app.core.exceptions import ResourceNotFoundError
 from app.db.base import get_db
@@ -139,9 +141,9 @@ def _not_in_trash_or_404(db: Session, file_uuid: str, ctx: RequestContext) -> No
 def purge_file(
     file_uuid: str,
     request: Request,
+    ctx: MediaDeleteContext,
+    _active: MediaDeleteUser,
     db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-    _active: User = Depends(get_current_active_user),
 ) -> TrashPurgeQueued:
     """Delete a trashed file forever. 409 when it is not in the trash, held or under takedown."""
     try:

@@ -26923,7 +26923,11 @@
       "OAuth2PasswordBearer": {
         "flows": {
           "password": {
-            "scopes": {},
+            "scopes": {
+              "media:delete": "Move the service account's files to the trash and purge them.",
+              "media:read": "Read the service account's own files, captions and segments.",
+              "media:submit": "Upload media files for transcription as the service account."
+            },
             "tokenUrl": "/api/auth/token"
           }
         },
@@ -39674,7 +39678,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:submit"
+            ]
           }
         ],
         "summary": "Upload Media File",
@@ -40258,7 +40264,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:submit"
+            ]
           }
         ],
         "summary": "Prepare Upload",
@@ -40663,7 +40671,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:delete"
+            ]
           }
         ],
         "summary": "Cancel Upload",
@@ -40756,7 +40766,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:read"
+            ]
           }
         ],
         "summary": "Get Media File",
@@ -41174,7 +41186,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:read"
+            ]
           }
         ],
         "summary": "Get Caption Track",
@@ -41900,7 +41914,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:delete"
+            ]
           }
         ],
         "summary": "Purge File",
@@ -42258,7 +42274,9 @@
         },
         "security": [
           {
-            "OAuth2PasswordBearer": []
+            "OAuth2PasswordBearer": [
+              "media:read"
+            ]
           }
         ],
         "summary": "Get File Segments",

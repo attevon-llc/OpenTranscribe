@@ -10,4 +10,15 @@ Keys are ``"METHOD /api/path"`` (the route template), values the single scope re
 
 from __future__ import annotations
 
-SERVICE_TOKEN_ROUTES: dict[str, str] = {}
+SERVICE_TOKEN_ROUTES: dict[str, str] = {
+    # Submit: prepare the record, then upload the bytes (X-File-ID, X-Skip-Summary).
+    "POST /api/files/prepare": "media:submit",
+    "POST /api/files": "media:submit",
+    # Read: poll the file, then fetch captions and segments.
+    "GET /api/files/{file_uuid}": "media:read",
+    "GET /api/files/{file_uuid}/captions": "media:read",
+    "GET /api/files/{file_uuid}/segments": "media:read",
+    # Delete: move to the trash, then purge (two calls; see the docs page).
+    "DELETE /api/files/{file_uuid}": "media:delete",
+    "DELETE /api/files/{file_uuid}/purge": "media:delete",
+}

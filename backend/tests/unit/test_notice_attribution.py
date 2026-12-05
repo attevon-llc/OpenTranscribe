@@ -44,6 +44,13 @@ REQUIRED_CREDITS = {
     # libopenblas0, and as the explicit /opt/diar-native/lib copy diar-server loads via
     # DT_RPATH (issue #721).
     "OpenBLAS": r"openblas",
+    # The native engine image (engine/docker/Dockerfile) loads these from the speakrs model
+    # repository at the revision its pinned speakrs crate names (speakrs 0.8.1 MODEL_REVISION).
+    "speakrs model repository": r"avencera/speakrs-models",
+    "speakrs model revision": r"67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",
+    "segmentation-3.0 (MIT)": r"segmentation-3\.0",
+    "WeSpeaker ResNet34 (CC-BY-4.0)": r"wespeaker resnet34",
+    "community-1 PLDA (CC-BY-4.0)": r"community-1 plda",
 }
 
 

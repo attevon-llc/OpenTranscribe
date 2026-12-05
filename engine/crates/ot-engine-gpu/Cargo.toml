@@ -1,0 +1,17 @@
+[package]
+name = "ot-engine-gpu"
+description = "NVML, VRAM ledger, pinned staging pool, CUDA runtime glue, top-k and DevicePcm."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Placeholders for the backend features of the server (plan section 2.1); the lane that owns this
+# crate makes each one enable its real dependency.
+[features]
+kernels = []

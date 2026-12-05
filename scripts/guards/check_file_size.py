@@ -18,7 +18,7 @@ Soft targets (about half the hard cap) are only reported, as a count and the lar
 they never fail.
 
 Scope: tracked files under ``backend/``, ``scripts/``, ``frontend/src/``,
-``frontend/scripts/``, ``docs-site/src/`` and root ``*.sh``.
+``frontend/scripts/``, ``docs-site/src/``, ``engine/`` (Rust) and root ``*.sh``.
 
 The baseline is ``path<TAB>lines<TAB>reason`` and can only shrink (see ``_baseline.py``).
 
@@ -49,8 +49,9 @@ SCOPE_DIRS = (
     'frontend/src/',
     'frontend/scripts/',
     'docs-site/src/',
+    'engine/',
 )
-CODE_SUFFIXES = ('.py', '.ts', '.js', '.mjs', '.sh')
+CODE_SUFFIXES = ('.py', '.ts', '.js', '.mjs', '.sh', '.rs')
 CODE_CAP = 1000
 TEST_CAP = 1500
 SVELTE_TOTAL_CAP = 2000

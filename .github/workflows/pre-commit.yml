@@ -50,6 +50,10 @@ env:
   # because the pre-push leg of this same workflow re-checks the same files. Not for local
   # commits, which run the pre-commit stage alone. SKIP: https://pre-commit.com/#temporarily-disabling-hooks
   SUPERSEDED_COMMIT_HOOKS: frontend-check,bandit,guard-stylelint-staged
+  # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
+  # skip them here instead of running each twice. backend/tests/unit/test_engine_gates_wired.py
+  # fails if this list and the engine hooks or engine.yml disagree.
+  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,eslint-typed,guard-stylelint-staged,guard-stylelint
 
 jobs:
@@ -137,7 +141,7 @@ jobs:
           # scripts/guards/) cannot find anything on a PR that touches neither; `--all-files`
           # would still run them, which is what made a backend-only PR pay for npm and vite.
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
-          SKIP: ${{ format('{0},{1}', env.SUPERSEDED_COMMIT_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
+          SKIP: ${{ format('{0},{1},{2}', env.SUPERSEDED_COMMIT_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
 
       # ⚠️ BOTH stages, always (issue #688). `pre-commit run` with no --hook-stage runs
       # DEFAULT-stage hooks only, and .pre-commit-config.yaml sets
@@ -164,7 +168,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0}', env.FRONTEND_ONLY_HOOKS) || 'openapi-snapshot' }}
+          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1}', env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0}', env.ENGINE_GATE_HOOKS) }}
 
       # Negative control for the mypy hook (issue #1271). The hook runs in an isolated virtualenv;
       # a typed package missing from its additional_dependencies makes mypy treat it as Any and

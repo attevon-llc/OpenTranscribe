@@ -1,0 +1,67 @@
+# cargo-deny gates for the engine workspace: licences, bans, sources, advisories.
+#
+# Starting point: tools/engine-spikes/deny.toml and /mnt/nvm/repos/diar-native/deny.toml (same
+# house rules). Docs: https://embarkstudios.github.io/cargo-deny/
+#
+# Run: `cargo deny check` from engine/ (scripts/engine-cargo-hook.sh deny). House rules: no
+# blanket allows; every exception names ONE crate, says why, and states what retires it.
+
+[graph]
+# The images run on Linux only: amd64 (CUDA and CPU) and arm64 (CPU).
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+# The cuda features are opt-in; check them all or their dependency trees stay unaudited.
+all-features = true
+
+[output]
+feature-depth = 1
+
+[advisories]
+# A yanked crate means the lockfile cannot be reproduced from crates.io.
+yanked = "deny"
+# Report unmaintained crates anywhere in the graph, not only in the workspace.
+unmaintained = "all"
+# Every entry silences a real advisory, so it states the finding, why it does not apply, the
+# date and what retires it. Empty on purpose.
+ignore = []
+
+[licenses]
+# Permissive licences, plus MPL-2.0 (file-scoped copyleft; fine for unmodified crates).
+# Nothing here may carry a source-disclosure obligation into our binaries beyond that.
+allow = [
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Workspace crates are `publish = false`, so their own AGPL-3.0-or-later (D18) is not checked
+# against the list above.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+
+# cudakit retains the primary CUDA context through its own cudarc. A second cudarc in the tree
+# means two contexts or two versions of the driver bindings (cudakit README, "cudarc"): depend
+# on `cudakit::cudarc` and never on upstream cudarc as well.
+[[bans.deny]]
+crate = "cudarc"
+deny-multiple-versions = true
+reason = "one cudarc only: use the copy cudakit re-exports"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# L1-J adds the avencera fork URLs here, each with the PR that retires it.
+allow-git = []

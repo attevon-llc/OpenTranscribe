@@ -1,0 +1,86 @@
+# The OpenTranscribe engine workspace (v0.8.0): the Rust media pipeline behind the backend.
+# Crate map and layering: docs/design/v080_opt_wave1_plan.md section 2.1. A crate is added to
+# the map in that document first; `tests/layering.rs` in ot-engine-server fails when this list
+# and the map disagree.
+#
+# Docs: https://doc.rust-lang.org/cargo/reference/workspaces.html
+[workspace]
+resolver = "3"
+members = [
+  "crates/ot-engine-proto",
+  "crates/ot-engine-config",
+  "crates/ot-engine-core",
+  "crates/ot-engine-audio",
+  "crates/ot-demux",
+  "crates/ot-engine-gpu",
+  "crates/ot-engine-diar",
+  "crates/ot-engine-server",
+  "crates/ot-ptx-sm75",
+  "crates/ot-ptx-sm80",
+  "crates/ot-ptx-sm120",
+  "xtask",
+]
+# `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
+exclude = ["kernels", "fuzz"]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2024"
+# speakrs 0.8.1 and scriptrs 0.5.1 declare 1.96 (F17); rust-toolchain.toml pins the compiler.
+rust-version = "1.96"
+# D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-* crates, which
+# say Apache-2.0 in their own manifest.
+license = "AGPL-3.0-or-later"
+publish = false
+repository = "https://github.com/attevon-llc/OpenTranscribe"
+
+[workspace.dependencies]
+# Exact pins only (`=x.y.z`); a lane adds a crate here when it first needs it, with the docs
+# page it read in its commit trailer.
+cargo_metadata = "=0.23.1"
+thiserror = "=2.0.21"
+
+ot-engine-proto = { path = "crates/ot-engine-proto" }
+ot-engine-config = { path = "crates/ot-engine-config" }
+ot-engine-core = { path = "crates/ot-engine-core" }
+ot-engine-audio = { path = "crates/ot-engine-audio" }
+ot-demux = { path = "crates/ot-demux" }
+ot-engine-gpu = { path = "crates/ot-engine-gpu" }
+ot-engine-diar = { path = "crates/ot-engine-diar" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# Warnings are turned into errors by the gates (`-D warnings`), so this is a hard rule.
+missing_docs = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
+await_holding_lock = "deny"
+# Together these make `#[expect(lint, reason = "...")]` the only way to silence a lint.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+too_many_lines = "warn"
+
+# Build caches grow by gigabytes and the disk is shared (owner rule, 2026-12-05): the dev and
+# test profiles carry line tables only for our crates and no debug info for dependencies or
+# build scripts. Incremental compilation is off in .cargo/config.toml.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.dev.build-override]
+debug = false
+
+[profile.release]
+# Line tables keep profiles and panics readable at no runtime cost.
+debug = "line-tables-only"

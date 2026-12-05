@@ -1,0 +1,6 @@
+# The engine image needs engine/ and backend/docker/ffmpeg.sh from the repository root context.
+# Everything else stays out: faster context upload, and no .env or data can reach a layer.
+*
+!engine/
+!backend/docker/ffmpeg.sh
+engine/target/

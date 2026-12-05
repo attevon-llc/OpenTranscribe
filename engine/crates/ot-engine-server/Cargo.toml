@@ -1,0 +1,36 @@
+[package]
+name = "ot-engine-server"
+description = "The `ot-engine` binary: tonic services, axum routes, auth, health and CLI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "ot-engine"
+path = "src/main.rs"
+
+[dependencies]
+ot-engine-proto.workspace = true
+ot-engine-config.workspace = true
+ot-engine-core.workspace = true
+ot-engine-audio.workspace = true
+ot-engine-gpu.workspace = true
+ot-engine-diar.workspace = true
+
+# Backend features of the image (plan section 2.1), forwarded to the crates that own them.
+[features]
+default = []
+cpu = ["ot-engine-diar/cpu"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30"]
+cuda = ["ot-engine-diar/cuda"]
+kernels = ["ot-engine-gpu/kernels"]
+gender = ["ot-engine-diar/gender"]
+
+[dev-dependencies]
+cargo_metadata.workspace = true
+
+[lints]
+workspace = true

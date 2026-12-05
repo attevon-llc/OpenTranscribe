@@ -1,0 +1,92 @@
+name: Engine
+
+# The five Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, plus the
+# licence inventory check and the layering test (it runs inside `test`:
+# engine/crates/ot-engine-server/tests/layering.rs).
+#
+# This workflow is the ONLY CI runner of the engine-* pre-commit hooks: pre-commit.yml skips them
+# (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
+# arm is called through scripts/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
+# CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
+# arm is missing here. Later lanes add their steps beside these (xtask kernels check,
+# xtask upstream check --offline, the proto drift check).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master, main, develop, 'release/**']
+    paths:
+      - 'engine/**'
+      - 'scripts/engine-cargo-hook.sh'
+      - '.github/workflows/engine.yml'
+
+# A new push to the same PR supersedes the running one; a merge_group run is never cancelled.
+concurrency:
+  group: engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  # Pinned: `cargo install --locked` of these exact versions, cached below.
+  CARGO_DENY_VERSION: 0.20.2
+  CARGO_ABOUT_VERSION: 0.9.3
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gates:
+    name: Engine gates (fmt, clippy, test, doc, deny)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # engine/rust-toolchain.toml names the compiler; with no argument rustup installs exactly
+      # that (rustup book, "Overrides"), so CI and the Dockerfile cannot drift from it.
+      - name: Install the pinned toolchain
+        working-directory: engine
+        run: rustup toolchain install && rustc --version
+
+      - name: Cache cargo registry, cargo-deny and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/bin/cargo-about
+            .claude/tmp/cargo-target/hooks
+          key: engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-
+
+      - name: Install cargo-deny and cargo-about
+        run: |
+          command -v cargo-deny || cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+          command -v cargo-about || cargo install cargo-about --locked --version "$CARGO_ABOUT_VERSION" --features cli
+
+      - name: fmt
+        run: scripts/engine-cargo-hook.sh fmt
+
+      - name: clippy
+        run: scripts/engine-cargo-hook.sh clippy
+
+      - name: test (includes the layering test)
+        run: scripts/engine-cargo-hook.sh test
+
+      - name: doc
+        run: scripts/engine-cargo-hook.sh doc
+
+      - name: deny
+        run: scripts/engine-cargo-hook.sh deny
+
+      # THIRD_PARTY_LICENSES.md must match Cargo.lock; a dependency change that forgot to
+      # regenerate it fails here (`cargo xtask licences` rewrites it).
+      - name: licence inventory is current
+        working-directory: engine
+        run: cargo xtask licences --check

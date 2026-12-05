@@ -41,6 +41,7 @@ GROUPS = (
     'Python (non-test)',
     'TypeScript/JS (non-test)',
     'Shell (non-test)',
+    'Rust (non-test)',
     'Tests (py/ts/js/sh)',
     'Svelte <script> logic',
     'Svelte total file',
@@ -55,6 +56,7 @@ _BY_CAPS = {
 _CODE_BY_SUFFIX = {
     '.py': 'Python (non-test)',
     '.sh': 'Shell (non-test)',
+    '.rs': 'Rust (non-test)',
     '.ts': 'TypeScript/JS (non-test)',
     '.js': 'TypeScript/JS (non-test)',
     '.mjs': 'TypeScript/JS (non-test)',

@@ -6544,5 +6544,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Сервисный токен создан",
   "settings.auditLog.events.serviceTokenRotate": "Сервисный токен заменён",
   "settings.auditLog.events.serviceTokenRevoke": "Сервисный токен отозван",
-  "settings.auditLog.events.serviceTokenRefused": "Сервисный токен отклонён"
+  "settings.auditLog.events.serviceTokenRefused": "Сервисный токен отклонён",
+  "searchFacets.title": "Фасеты",
+  "searchFacets.scopeNote": "Подсчитываются файлы, содержащие ваши слова.",
+  "searchFacets.speakers": "Говорящие",
+  "searchFacets.tags": "Теги",
+  "searchFacets.languages": "Языки",
+  "searchFacets.fileTypes": "Типы файлов",
+  "searchFacets.collections": "Коллекции",
+  "searchFacets.dates": "Месяц загрузки",
+  "searchFacets.audio": "Аудио",
+  "searchFacets.video": "Видео",
+  "searchFacets.showMore": "Показать больше",
+  "searchFacets.showLess": "Показать меньше",
+  "searchFacets.unavailable": "Фасеты временно недоступны.",
+  "searchFacets.empty": "Для этого поиска нечего считать."
 }

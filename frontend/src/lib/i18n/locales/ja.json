@@ -6274,5 +6274,19 @@
   "settings.auditLog.events.serviceTokenCreate": "サービストークン作成",
   "settings.auditLog.events.serviceTokenRotate": "サービストークンのローテーション",
   "settings.auditLog.events.serviceTokenRevoke": "サービストークンの取り消し",
-  "settings.auditLog.events.serviceTokenRefused": "サービストークン拒否"
+  "settings.auditLog.events.serviceTokenRefused": "サービストークン拒否",
+  "searchFacets.title": "ファセット",
+  "searchFacets.scopeNote": "件数は、入力した語を含むファイルの数です。",
+  "searchFacets.speakers": "話者",
+  "searchFacets.tags": "タグ",
+  "searchFacets.languages": "言語",
+  "searchFacets.fileTypes": "ファイル形式",
+  "searchFacets.collections": "コレクション",
+  "searchFacets.dates": "アップロード月",
+  "searchFacets.audio": "音声",
+  "searchFacets.video": "動画",
+  "searchFacets.showMore": "さらに表示",
+  "searchFacets.showLess": "表示を減らす",
+  "searchFacets.unavailable": "ファセットは一時的に利用できません。",
+  "searchFacets.empty": "この検索には集計する項目がありません。"
 }

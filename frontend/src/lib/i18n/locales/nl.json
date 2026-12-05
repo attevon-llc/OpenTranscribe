@@ -6364,5 +6364,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Servicetoken aangemaakt",
   "settings.auditLog.events.serviceTokenRotate": "Servicetoken geroteerd",
   "settings.auditLog.events.serviceTokenRevoke": "Servicetoken ingetrokken",
-  "settings.auditLog.events.serviceTokenRefused": "Servicetoken geweigerd"
+  "settings.auditLog.events.serviceTokenRefused": "Servicetoken geweigerd",
+  "searchFacets.title": "Facetten",
+  "searchFacets.scopeNote": "Tellingen zijn bestanden die uw woorden bevatten.",
+  "searchFacets.speakers": "Sprekers",
+  "searchFacets.tags": "Tags",
+  "searchFacets.languages": "Talen",
+  "searchFacets.fileTypes": "Bestandstypen",
+  "searchFacets.collections": "Collecties",
+  "searchFacets.dates": "Uploadmaand",
+  "searchFacets.audio": "Audio",
+  "searchFacets.video": "Video",
+  "searchFacets.showMore": "Meer tonen",
+  "searchFacets.showLess": "Minder tonen",
+  "searchFacets.unavailable": "Facetten zijn tijdelijk niet beschikbaar.",
+  "searchFacets.empty": "Niets te tellen voor deze zoekopdracht."
 }

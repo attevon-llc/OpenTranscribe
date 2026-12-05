@@ -6454,5 +6454,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Jeton de service créé",
   "settings.auditLog.events.serviceTokenRotate": "Jeton de service renouvelé",
   "settings.auditLog.events.serviceTokenRevoke": "Jeton de service révoqué",
-  "settings.auditLog.events.serviceTokenRefused": "Jeton de service refusé"
+  "settings.auditLog.events.serviceTokenRefused": "Jeton de service refusé",
+  "searchFacets.title": "Facettes",
+  "searchFacets.scopeNote": "Les nombres sont des fichiers contenant vos mots.",
+  "searchFacets.speakers": "Intervenants",
+  "searchFacets.tags": "Étiquettes",
+  "searchFacets.languages": "Langues",
+  "searchFacets.fileTypes": "Types de fichier",
+  "searchFacets.collections": "Collections",
+  "searchFacets.dates": "Mois d'envoi",
+  "searchFacets.audio": "Audio",
+  "searchFacets.video": "Vidéo",
+  "searchFacets.showMore": "Afficher plus",
+  "searchFacets.showLess": "Afficher moins",
+  "searchFacets.unavailable": "Les facettes sont temporairement indisponibles.",
+  "searchFacets.empty": "Rien à compter pour cette recherche."
 }

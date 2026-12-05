@@ -6274,5 +6274,19 @@
   "settings.auditLog.events.serviceTokenCreate": "服务令牌已创建",
   "settings.auditLog.events.serviceTokenRotate": "服务令牌已轮换",
   "settings.auditLog.events.serviceTokenRevoke": "服务令牌已撤销",
-  "settings.auditLog.events.serviceTokenRefused": "服务令牌被拒绝"
+  "settings.auditLog.events.serviceTokenRefused": "服务令牌被拒绝",
+  "searchFacets.title": "分面",
+  "searchFacets.scopeNote": "计数为包含您所输入词语的文件数。",
+  "searchFacets.speakers": "说话人",
+  "searchFacets.tags": "标签",
+  "searchFacets.languages": "语言",
+  "searchFacets.fileTypes": "文件类型",
+  "searchFacets.collections": "合集",
+  "searchFacets.dates": "上传月份",
+  "searchFacets.audio": "音频",
+  "searchFacets.video": "视频",
+  "searchFacets.showMore": "显示更多",
+  "searchFacets.showLess": "显示更少",
+  "searchFacets.unavailable": "分面暂时不可用。",
+  "searchFacets.empty": "此搜索没有可统计的内容。"
 }

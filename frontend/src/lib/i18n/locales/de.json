@@ -6364,5 +6364,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Service-Token erstellt",
   "settings.auditLog.events.serviceTokenRotate": "Service-Token rotiert",
   "settings.auditLog.events.serviceTokenRevoke": "Service-Token widerrufen",
-  "settings.auditLog.events.serviceTokenRefused": "Service-Token abgelehnt"
+  "settings.auditLog.events.serviceTokenRefused": "Service-Token abgelehnt",
+  "searchFacets.title": "Facetten",
+  "searchFacets.scopeNote": "Gezählt werden Dateien, die Ihre Wörter enthalten.",
+  "searchFacets.speakers": "Sprecher",
+  "searchFacets.tags": "Tags",
+  "searchFacets.languages": "Sprachen",
+  "searchFacets.fileTypes": "Dateitypen",
+  "searchFacets.collections": "Sammlungen",
+  "searchFacets.dates": "Upload-Monat",
+  "searchFacets.audio": "Audio",
+  "searchFacets.video": "Video",
+  "searchFacets.showMore": "Mehr anzeigen",
+  "searchFacets.showLess": "Weniger anzeigen",
+  "searchFacets.unavailable": "Facetten sind vorübergehend nicht verfügbar.",
+  "searchFacets.empty": "Für diese Suche gibt es nichts zu zählen."
 }

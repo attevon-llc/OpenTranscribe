@@ -6454,5 +6454,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Token di servizio creato",
   "settings.auditLog.events.serviceTokenRotate": "Token di servizio ruotato",
   "settings.auditLog.events.serviceTokenRevoke": "Token di servizio revocato",
-  "settings.auditLog.events.serviceTokenRefused": "Token di servizio rifiutato"
+  "settings.auditLog.events.serviceTokenRefused": "Token di servizio rifiutato",
+  "searchFacets.title": "Faccette",
+  "searchFacets.scopeNote": "I conteggi sono file che contengono le tue parole.",
+  "searchFacets.speakers": "Relatori",
+  "searchFacets.tags": "Tag",
+  "searchFacets.languages": "Lingue",
+  "searchFacets.fileTypes": "Tipi di file",
+  "searchFacets.collections": "Raccolte",
+  "searchFacets.dates": "Mese di caricamento",
+  "searchFacets.audio": "Audio",
+  "searchFacets.video": "Video",
+  "searchFacets.showMore": "Mostra altro",
+  "searchFacets.showLess": "Mostra meno",
+  "searchFacets.unavailable": "Le faccette non sono temporaneamente disponibili.",
+  "searchFacets.empty": "Niente da contare per questa ricerca."
 }

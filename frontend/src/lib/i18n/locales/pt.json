@@ -6454,5 +6454,19 @@
   "settings.auditLog.events.serviceTokenCreate": "Token de serviço criado",
   "settings.auditLog.events.serviceTokenRotate": "Token de serviço rotacionado",
   "settings.auditLog.events.serviceTokenRevoke": "Token de serviço revogado",
-  "settings.auditLog.events.serviceTokenRefused": "Token de serviço recusado"
+  "settings.auditLog.events.serviceTokenRefused": "Token de serviço recusado",
+  "searchFacets.title": "Facetas",
+  "searchFacets.scopeNote": "As contagens são de arquivos que contêm suas palavras.",
+  "searchFacets.speakers": "Falantes",
+  "searchFacets.tags": "Tags",
+  "searchFacets.languages": "Idiomas",
+  "searchFacets.fileTypes": "Tipos de arquivo",
+  "searchFacets.collections": "Coleções",
+  "searchFacets.dates": "Mês de envio",
+  "searchFacets.audio": "Áudio",
+  "searchFacets.video": "Vídeo",
+  "searchFacets.showMore": "Mostrar mais",
+  "searchFacets.showLess": "Mostrar menos",
+  "searchFacets.unavailable": "As facetas estão temporariamente indisponíveis.",
+  "searchFacets.empty": "Nada para contar nesta pesquisa."
 }

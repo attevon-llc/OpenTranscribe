@@ -27,6 +27,7 @@ mod error;
 pub mod governor;
 pub mod nvml;
 pub mod registry;
+pub mod runner;
 #[cfg(feature = "kernels-sm75")]
 pub mod runtime;
 pub mod select;

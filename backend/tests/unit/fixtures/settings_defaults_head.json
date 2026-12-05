@@ -1289,6 +1289,10 @@
    "annotation": "<class 'float'>",
    "default": "0.005"
   },
+  "SEARCH_HYBRID_PAGINATION_DEPTH": {
+   "annotation": "<class 'int'>",
+   "default": "0"
+  },
   "SEARCH_INDEX_RETRY_BASE_DELAY_S": {
    "annotation": "<class 'int'>",
    "default": "30"

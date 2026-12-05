@@ -1126,6 +1126,18 @@ not DB-backed; a measured winner becomes the default in a release rather than a 
 setting. Weights must be positive, the recency decay strictly between 0 and 1. See
 `backend/app/services/search/notes/relevance-arms.md` before changing any of them.
 
+### Speed and limit arms — measurement knobs, deliberately env-only
+
+`SEARCH_HYBRID_PAGINATION_DEPTH` (default `0`, which keeps the fused hybrid window at ten times
+the page size) sets the hybrid query's `pagination_depth`, the number of results each of the
+keyword and semantic legs contributes per shard before fusion (#1076). `SEARCH_MAX_OVERFETCH`
+(above) is the most files one result list can page through; past it the Search page says
+"Showing the top N files" instead of capping in silence.
+
+Every default is the current behaviour. They exist to be measured (`scripts/benchmark_rag.py
+--surface search` has a flag for each); see
+`backend/app/services/search/notes/speed-and-limits.md` before changing any of them.
+
 ### Per-variable reference — cloud ASR
 
 Every variable below is the **deployment-wide fallback**. A user who configures a

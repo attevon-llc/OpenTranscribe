@@ -162,6 +162,11 @@ class SearchSettings(BaseSettings):
     # files a result list can page through (#1076 SQ-P measures p95 at 1,000 / 2,000 / 5,000 and
     # sets it). Above it the page states the cap. Bounded by OpenSearch's index.max_result_window.
     SEARCH_MAX_OVERFETCH: int = Field(default=1000, ge=100, le=10000)
+    # Speed and limit arms (#1076 SQ-P, plan section 9). Env-only measurement knobs (#566), each
+    # defaulting to the behaviour before it existed: services/search/notes/speed-and-limits.md.
+    # The fused hybrid window's per-subquery depth (the hybrid query's `pagination_depth`).
+    # 0 = the page-1 over-fetch it has always been (10 x page size, capped as above).
+    SEARCH_HYBRID_PAGINATION_DEPTH: int = Field(default=0, ge=0, le=10000)
     # Chunk threshold above which bulk indexing temporarily disables OpenSearch
     # refresh (sets refresh_interval=-1) for the target index to avoid one
     # segment-refresh per bulk batch. The interval is restored afterwards so

@@ -191,21 +191,20 @@ def _build_collapsed_search_body(
                 )
                 return body, False
 
+            hybrid: dict[str, Any] = {
+                "queries": [
+                    {
+                        "bool": {
+                            "must": [text_query_clause],
+                            "filter": filters,
+                        }
+                    },
+                    neural_clause,
+                ]
+            }
             body = {
-                "size": 0,  # Placeholder — set by _apply_sort_clause
-                "query": {
-                    "hybrid": {
-                        "queries": [
-                            {
-                                "bool": {
-                                    "must": [text_query_clause],
-                                    "filter": filters,
-                                }
-                            },
-                            neural_clause,
-                        ]
-                    }
-                },
+                "size": 0,  # Placeholder — set below
+                "query": {"hybrid": hybrid},
                 "collapse": collapse_config,
                 "highlight": {"fields": highlight_fields},
                 "_source": {"excludes": ["embedding"]},
@@ -224,9 +223,9 @@ def _build_collapsed_search_body(
             # shown twice across 9 pages. Keyword matches past the window
             # stay reachable through the backfill, whose BM25 order is stable
             # as ITS window grows.
-            body["size"] = service._apply_sort_clause(
-                body, sort_by, sort_order, 1, page_size, use_search_pipeline=True
-            )
+            depth = _fused_window_depth(service, body, sort_by, sort_order, page_size)
+            hybrid["pagination_depth"] = depth
+            body["size"] = depth
             return body, True
 
     # BM25-only collapse
@@ -243,6 +242,29 @@ def _build_collapsed_search_body(
         ),
         False,
     )
+
+
+def _fused_window_depth(
+    service: "HybridSearchService",
+    body: dict[str, Any],
+    sort_by: str,
+    sort_order: str,
+    page_size: int,
+) -> int:
+    """The fused hybrid window, as the hybrid query's ``pagination_depth`` (#1076 SQ-P).
+
+    ``pagination_depth`` is the documented per-shard, per-subquery depth; without it OpenSearch
+    takes each subquery's depth from ``from + size``, which is how this window used to be set.
+    The request's ``size`` stays equal to it, so the fused documents collapsed into groups are
+    the same window. ``SEARCH_HYBRID_PAGINATION_DEPTH`` sets it for a measured arm; 0 keeps the
+    page-1 over-fetch. Never a function of the page (#1079).
+
+    Docs: https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/pagination/
+    """
+    page_one = service._apply_sort_clause(
+        body, sort_by, sort_order, 1, page_size, use_search_pipeline=True
+    )
+    return settings.SEARCH_HYBRID_PAGINATION_DEPTH or page_one
 
 
 def _bm25_leg_is_starved(

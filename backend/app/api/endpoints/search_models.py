@@ -6,16 +6,13 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
-from fastapi import Query
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_current_admin_user
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
-from app.core.exceptions import ServiceUnavailableError
 from app.models.user import User
-from app.schemas.search import SetEmbeddingModelSchema
 from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
@@ -64,102 +61,6 @@ def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
     except ReindexDispatchError as e:
         logger.error(f"Model switch rebuild could not be queued: {e}")
         raise HTTPException(status_code=503, detail=str(e)) from e
-
-
-def _deployed_model_names() -> set[str]:
-    """Names of every model OpenSearch can currently embed with.
-
-    Feeds the ``ready`` flag on the picker. Without it the settings UI offered every
-    model identically, and choosing one that had never been downloaded answered **409
-    with instructions to POST two API endpoints by hand** — which is not a UI. The
-    409 itself is correct and stays (#437): recording a selection whose pipeline
-    cannot emit the new dimension makes the reindex coordinator delete the chunks
-    index and then fail every write. What was missing was any way to see the
-    condition coming, or to satisfy it.
-
-    ONE cluster call for all models, not one per model: this runs on every settings
-    page load. Failure returns the empty set, so an unreachable cluster renders every
-    model as not-ready — the switch would refuse anyway, and claiming readiness we
-    cannot confirm is the direction that ends in a deleted index.
-    """
-    try:
-        from app.services.search.ml_model_service import get_ml_model_service
-
-        return {
-            str(model.get("name", ""))
-            for model in get_ml_model_service().list_models(deployed_only=True, raise_on_error=True)
-        }
-    except ServiceUnavailableError:
-        # Fail direction stated above: an unreachable registry reads as nothing ready.
-        logger.warning("Could not resolve deployed models; reporting none as ready", exc_info=True)
-        return set()
-
-
-@router.get("/models")
-def get_embedding_models(
-    current_user: User = Depends(get_current_active_user),
-) -> dict[str, Any]:
-    """
-    Get available embedding models for search indexing.
-
-    Returns the list of sentence transformer models that can be used
-    for semantic search embedding.
-
-    ``languages`` and ``language_type`` are part of the payload because the settings UI
-    is where a model is actually chosen, and without them a multilingual model was
-    identifiable only by reading its display name. The ops endpoint has returned both
-    all along; the two views disagreed for no reason.
-    """
-    from app.services.search.settings_service import get_search_embedding_model
-
-    # Resolved ONCE, outside the comprehension: inside it this would be one cluster
-    # round trip per model on every settings page load.
-    deployed = _deployed_model_names()
-    models = [
-        {
-            "model_id": model_name,
-            "name": info["name"],
-            "dimension": info["dimension"],
-            "description": info["description"],
-            "size_mb": info["size_mb"],
-            "languages": info["languages"],
-            "language_type": info["language_type"],
-            "ready": model_name in deployed,
-        }
-        for model_name, info in OPENSEARCH_EMBEDDING_MODELS.items()
-    ]
-
-    return {
-        "models": models,
-        "current_model_id": get_search_embedding_model(),
-    }
-
-
-@router.post("/models")
-def set_embedding_model(
-    request: SetEmbeddingModelSchema,
-    ctx: RequestContext = Depends(get_current_context),
-    current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
-    """Set the embedding model: rebuild every user's transcripts into a new index, then swap.
-
-    The settings-UI entry point. It delegates to
-    ``services/search/model_switch`` — it used to write the settings row and
-    nothing else, which changed the recorded model and the index dimension while
-    leaving the ingest pipeline embedding with the previous model (issue #437).
-    """
-    ctx.bypass.require_deployment_scope("Switching the embedding model")
-    applied = switch_model(request.model_id, current_user.id)
-    model_info = OPENSEARCH_EMBEDDING_MODELS[request.model_id]
-    return {
-        **applied,
-        "status": "model_changed",
-        "model_id": applied["model_name"],
-        "message": (
-            f"Rebuilding the search index with {model_info['name']}. Search keeps using "
-            "the current model until the rebuild swaps over."
-        ),
-    }
 
 
 @router.get("/models/neural")
@@ -383,48 +284,6 @@ def undeploy_neural_model(
         "status": "undeployed",
         "model_id": model_id,
         "model_name": model_name,
-    }
-
-
-@router.put("/models/neural/active")
-def set_active_neural_model(
-    model_name: str = Query(..., description="Model name to set as active"),
-    ctx: RequestContext = Depends(get_current_context),
-    current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
-    """Set the active neural model for search and reindex every user's transcripts.
-
-    The model must be registered and deployed first. This will:
-
-    1. Rebuild every user's transcripts into a new versioned index with the new
-       model (``chunk_rebuild.py``, #1232 Lane A)
-    2. At the swap: persist the model **and its dimension**, repoint the live
-       ingest pipeline, and move the aliases in one atomic call
-
-    Step 1 used to be missing (issue #437), so the reindex coordinator then read
-    the *previous* dimension and recreated the index a second time at the wrong
-    size; step 4 used to cover only the caller, leaving every other user's chunks
-    in the old model's vector space. Both live in
-    ``services/search/model_switch.apply_embedding_model_switch``, which
-    ``POST /search/models`` shares — the two endpoints were each doing a different
-    half of the same job.
-
-    Args:
-        model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
-
-    Returns:
-        Dict with status, reindex task ids, and the post-switch provenance survey.
-    """
-    ctx.bypass.require_deployment_scope("Switching the active neural model")
-    applied = switch_model(model_name, current_user.id)
-    model_info = OPENSEARCH_EMBEDDING_MODELS[model_name]
-    return {
-        **applied,
-        "status": "active_model_set",
-        "message": (
-            f"Rebuilding the search index with {model_info['name']}. Search keeps using "
-            "the current model until the rebuild swaps over."
-        ),
     }
 
 

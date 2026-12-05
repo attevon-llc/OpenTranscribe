@@ -52,12 +52,6 @@ class SearchCountResponse(BaseModel):
     query: QueryMatchViewSchema
 
 
-class SetEmbeddingModelSchema(BaseModel):
-    """Request to change embedding model."""
-
-    model_id: str = Field(..., description="Model ID from the registry")
-
-
 # Neural Search Model Schemas
 
 

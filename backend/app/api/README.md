@@ -179,7 +179,8 @@ GET    /tasks/system/health
 GET    /search, /search/count, /search/facets, /search/suggestions   # Hybrid BM25 + neural search
 POST   /search/reindex;  GET /search/reindex/status;  POST /search/reindex/stop
 GET    /search/index-health;  POST /search/repair-indices, /search/reembed-degraded
-GET/POST /search/models, /search/models/neural/...                    # Neural model register/deploy/activate (admin)
+GET /search/spaces, PUT /search/personal-model, /search/space-runs/...   # Embedding spaces and tenant moves (admin)
+/search/models/neural/...                                              # Neural model register/deploy (admin)
 ```
 
 ### User Settings (`user_settings.py` and siblings)

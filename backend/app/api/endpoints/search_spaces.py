@@ -24,13 +24,16 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.search_spaces import AllowListUpdate
 from app.schemas.search_spaces import MoveAccepted
 from app.schemas.search_spaces import MoveActionAccepted
 from app.schemas.search_spaces import MoveRefusal
+from app.schemas.search_spaces import SearchSpacesOverview
 from app.schemas.search_spaces import SpaceRunPage
 from app.schemas.search_spaces import StartMove
 from app.services.request_context import RequestContext
 from app.services.search import space_admin
+from app.services.search import space_overview
 from app.services.search.space_admin import MoveRefusedError
 
 logger = logging.getLogger(__name__)
@@ -110,6 +113,38 @@ def cancel(run_uuid: uuid_pkg.UUID) -> MoveActionAccepted:
 def refused(exc: MoveRefusedError) -> HTTPException:
     """The typed 409 of a refused request (``MoveRefusal``)."""
     return HTTPException(status_code=409, detail={"reason": exc.reason, "message": str(exc)})
+
+
+@router.get("/spaces", response_model=SearchSpacesOverview)
+def get_search_spaces(
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+    current_user: User = Depends(get_current_admin_user),
+) -> SearchSpacesOverview:
+    """Served models, every recent space with its health and size, and the allow-list."""
+    ctx.bypass.require_deployment_scope(_SCOPE)
+    return space_overview.overview(db, space_admin.served_registry())
+
+
+@router.put(
+    "/allowed-models",
+    response_model=list[str],
+    responses=REFUSAL_RESPONSES,
+)
+def set_allowed_models(
+    body: AllowListUpdate,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+    current_user: User = Depends(get_current_admin_user),
+) -> list[str]:
+    """Choose the catalog models organization admins may pick from (409 on an unknown name)."""
+    ctx.bypass.require_deployment_scope(_SCOPE)
+    try:
+        stored = space_overview.set_allow_list(db, body.models)
+    except MoveRefusedError as exc:
+        raise refused(exc) from exc
+    db.commit()
+    return stored
 
 
 @router.get("/space-runs", response_model=SpaceRunPage)

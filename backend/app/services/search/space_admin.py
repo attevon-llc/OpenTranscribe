@@ -251,7 +251,7 @@ def claim_rollback(
 # --------------------------------------------------------------------------------------
 
 
-def _ref(space: Any) -> SpaceRef:
+def space_ref(space: Any) -> SpaceRef:
     return SpaceRef(
         uuid=space.uuid,
         space_key=space.space_key,
@@ -274,8 +274,12 @@ def _view(row: Any, spaces: dict[int, Any], orgs: dict[int, uuid_pkg.UUID]) -> S
         kind=row.kind,
         state=row.state,
         organization_uuid=orgs.get(row.organization_id) if row.organization_id else None,
-        source_space=_ref(spaces[row.source_space_id]) if row.source_space_id in spaces else None,
-        target_space=_ref(spaces[row.target_space_id]) if row.target_space_id in spaces else None,
+        source_space=space_ref(spaces[row.source_space_id])
+        if row.source_space_id in spaces
+        else None,
+        target_space=space_ref(spaces[row.target_space_id])
+        if row.target_space_id in spaces
+        else None,
         created_at=row.created_at,
         swapped_at=row.swapped_at,
         finished_at=row.finished_at,
@@ -322,7 +326,7 @@ def tenant_view(db: Session, organization_id: int | None) -> TenantSearchModel:
     history = tenant_move_queries.tenant_runs(db, organization_id, before=None, limit=10)
     open_row = tenant_move_queries.open_move(db, organization_id)
     return TenantSearchModel(
-        current_space=_ref(current),
+        current_space=space_ref(current),
         allowed_models=allowed_models(db, organization_id),
         open_run=_views(db, [open_row])[0] if open_row is not None else None,
         recent_runs=_views(db, history),

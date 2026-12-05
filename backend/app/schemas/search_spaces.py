@@ -109,3 +109,89 @@ class MoveRefusal(BaseModel):
     """The body of a 409: why the move was refused (one fixed sentence per reason)."""
 
     detail: MoveRefusalDetail
+
+
+class ServedSlot(BaseModel):
+    """One model an embedding server serves now (a registry slot), and who uses it."""
+
+    model: str
+    catalog_name: str | None = Field(
+        None, description="The catalog key of this model; null when it is not in the catalog."
+    )
+    fingerprint: str
+    dimension: int
+    window_tokens: int
+    dtype_class: str = Field(description="fp32 or fp16.")
+    replicas: int = Field(description="Servers that serve exactly this model (round-robin).")
+    tenants: int = Field(description="Tenants whose space is produced by this slot.")
+    space_keys: list[str]
+    ram_mb_cpu: int | None = Field(None, description="Measured catalog RAM; null until measured.")
+    vram_mb_fp32: int | None = None
+    vram_mb_fp16: int | None = None
+
+
+class SpaceStat(BaseModel):
+    """One vector space with its health and what the cluster holds for it."""
+
+    space: SpaceRef
+    health: str = Field(
+        description="ok, not_served (no server serves its model) or no_identity (index written "
+        "before identities were recorded)."
+    )
+    tenants: int
+    doc_count: int | None = Field(None, description="Null when the cluster could not be read.")
+    size_bytes: int | None = None
+
+
+class SearchSpacesOverview(BaseModel):
+    """What the platform admin sees: served models, spaces, and the organization allow-list."""
+
+    provider: str
+    max_spaces: int
+    slots: list[ServedSlot]
+    spaces: list[SpaceStat]
+    personal_space_uuid: uuid_pkg.UUID | None = Field(
+        None, description="The space the personal scope reads and writes today."
+    )
+    catalog_models: list[str]
+    allowed_models: list[str] | None = Field(
+        None, description="The stored allow-list; null while no platform admin has set one."
+    )
+
+
+class AllowListUpdate(BaseModel):
+    """The catalog models organization admins may pick from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    models: list[str] = Field(max_length=64)
+
+
+class ModelBaseline(BaseModel):
+    """One committed measurement (never a live one)."""
+
+    model_name: str
+    benchmark: str
+    metric: str
+    value: float
+
+
+class LanguageCount(BaseModel):
+    language: str | None = Field(None, description="ISO code of the file's language; null unknown.")
+    files: int
+
+
+class LanguageMix(BaseModel):
+    """The language mix of a tenant's files, and the committed numbers that frame the choice."""
+
+    total_files: int
+    known_files: int = Field(description="Files whose language is known.")
+    non_english_files: int
+    non_english_percent: float | None = Field(
+        None, description="Of the known files; null when none has a known language."
+    )
+    languages: list[LanguageCount]
+    suggest_multilingual: bool
+    current_model_multilingual: bool
+    english_baseline: ModelBaseline
+    multilingual_baseline: ModelBaseline

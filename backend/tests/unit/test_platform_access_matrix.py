@@ -182,7 +182,7 @@ def test_deployment_scope_routes_ask_for_the_right_in_their_code(derived):
         "POST /api/search/reindex/stop",
         "POST /api/search/repair-indices",
         "POST /api/search/reembed-degraded",
-        "PUT /api/search/models/neural/active",
+        "PUT /api/search/personal-model",
         "POST /api/admin/data-integrity",
     }, sorted(scoped)
     assert all(matrix.uses_deployment_scope(sources[k]) for k in scoped), sorted(scoped)

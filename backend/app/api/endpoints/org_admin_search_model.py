@@ -24,12 +24,14 @@ from app.api.endpoints.search_spaces import refused
 from app.api.endpoints.search_spaces import roll_back
 from app.api.endpoints.search_spaces import start
 from app.db.base import get_db
+from app.schemas.search_spaces import LanguageMix
 from app.schemas.search_spaces import MoveAccepted
 from app.schemas.search_spaces import MoveActionAccepted
 from app.schemas.search_spaces import StartMove
 from app.schemas.search_spaces import TenantSearchModel
 from app.services.request_context import RequestContext
 from app.services.search import space_admin
+from app.services.search import space_overview
 from app.services.search.space_admin import MoveRefusedError
 
 router = APIRouter()
@@ -44,6 +46,14 @@ def get_search_model(
         return space_admin.tenant_view(db, org_id_of(ctx))
     except MoveRefusedError as exc:
         raise refused(exc) from exc
+
+
+@router.get("/language-mix", response_model=LanguageMix)
+def get_language_mix(
+    db: Session = Depends(get_db), ctx: RequestContext = Depends(require_org_admin)
+) -> LanguageMix:
+    """The language mix of the organization's files beside the committed model scores."""
+    return space_overview.language_mix(db, org_id_of(ctx))
 
 
 @router.put("", status_code=202, response_model=MoveAccepted, responses=REFUSAL_RESPONSES)

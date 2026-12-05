@@ -95,12 +95,6 @@ OPS = (
     ),
     Op(
         "POST",
-        "/api/search/models",
-        "app.api.endpoints.search_models.switch_model",
-        kwargs={"json": {"model_id": MODEL}},
-    ),
-    Op(
-        "POST",
         f"/api/search/models/neural/{MODEL}/register",
         "app.services.search.ml_model_service.get_ml_model_service",
     ),
@@ -113,12 +107,6 @@ OPS = (
         "POST",
         f"/api/search/models/neural/{MODEL}/undeploy",
         "app.services.search.ml_model_service.get_ml_model_service",
-    ),
-    Op(
-        "PUT",
-        "/api/search/models/neural/active",
-        "app.api.endpoints.search_models.switch_model",
-        kwargs={"params": {"model_name": MODEL}},
     ),
     Op(
         "POST",

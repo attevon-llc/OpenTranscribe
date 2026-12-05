@@ -199,16 +199,25 @@ fn check_descriptors(
     Ok(())
 }
 
+/// The newest Landlock ABI whose filesystem rights are requested best effort.
+const NEWEST_ABI: ABI = ABI::V5;
+
 /// Step 4: no filesystem access, except read-only for `readable`.
 ///
 /// # Errors
-/// [`SandboxError::Landlock`] when the kernel lacks Landlock or the ruleset is not fully enforced.
+/// [`SandboxError::Landlock`] when the kernel lacks Landlock (ABI V1 is required) or the ruleset
+/// cannot be built or applied.
 pub fn landlock(readable: &[PathBuf]) -> Result<(), SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Landlock(e.to_string());
-    let abi = ABI::V1;
+    // ABI V1 is the floor and a hard requirement: a kernel without Landlock fails every decode
+    // (fail closed, never an unsandboxed child). Rights of newer ABIs are added best effort, so a
+    // newer kernel restricts more (truncate, ioctl on devices) and an older one still enforces V1.
     let mut ruleset = Ruleset::default()
         .set_compatibility(CompatLevel::HardRequirement)
-        .handle_access(AccessFs::from_all(abi))
+        .handle_access(AccessFs::from_all(ABI::V1))
+        .map_err(|e| fail(&e))?
+        .set_compatibility(CompatLevel::BestEffort)
+        .handle_access(AccessFs::from_all(NEWEST_ABI))
         .map_err(|e| fail(&e))?
         .create()
         .map_err(|e| fail(&e))?;
@@ -219,11 +228,10 @@ pub fn landlock(readable: &[PathBuf]) -> Result<(), SandboxError> {
             .map_err(|e| fail(&e))?;
     }
     let status = ruleset.restrict_self().map_err(|e| fail(&e))?;
-    if status.ruleset != RulesetStatus::FullyEnforced {
-        return Err(SandboxError::Landlock(format!(
-            "not fully enforced: {:?}",
-            status.ruleset
-        )));
+    if status.ruleset == RulesetStatus::NotEnforced {
+        return Err(SandboxError::Landlock(
+            "the kernel does not enforce Landlock".into(),
+        ));
     }
     Ok(())
 }

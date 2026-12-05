@@ -137,6 +137,7 @@
     // working endpoints and no consumer, so the feature existed only as an API.
     { id: 'mappings', label: $t('settings.authentication.tab.mappings') },
     { id: 'scim', label: $t('settings.authentication.tab.scim') },
+    { id: 'serviceTokens', label: $t('settings.authentication.tab.serviceTokens') },
     // Periodic LDAP reconciliation/deprovisioning sweep (issue #484). Same gap
     // as group-mappings above had: `/admin/directory-sync` was a fully working
     // API with no admin UI, so directory_sync.enabled could only ever be
@@ -480,6 +481,9 @@
         <!-- Self-contained CRUD over /admin/scim-tokens; not part of the
              auth-config payload. -->
         <LazySection load={authTabLoaders.scim} let:Component><Component /></LazySection>
+      {:else if activeTab === 'serviceTokens'}
+        <!-- Self-contained CRUD over /admin/service-accounts (#1393). -->
+        <LazySection load={authTabLoaders.serviceTokens} let:Component><Component /></LazySection>
       {:else if activeTab === 'directorySync'}
         <!-- Self-contained: it owns its own load/save against
              /admin/directory-sync and does not share the auth-config payload. -->

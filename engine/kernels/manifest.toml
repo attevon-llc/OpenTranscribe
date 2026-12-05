@@ -42,7 +42,7 @@ entry_points = ["wgelu_erf"]
 project = "whisper"
 name = "wattn"
 state = "source-only"
-entry_points = []
+entry_points = ["wattn_enc_flash_f16"]
 
 [[area]]
 project = "whisper"

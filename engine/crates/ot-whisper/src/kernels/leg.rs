@@ -3,8 +3,9 @@
 //!
 //! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
-//! cases are in their own file: [`enc`] for `wenc` and `wgelu`.
+//! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`.
 
+pub mod attn;
 pub mod enc;
 
 use std::path::{Path, PathBuf};
@@ -81,6 +82,7 @@ pub fn run(
 ) -> Result<Vec<LegRow>, LegError> {
     let mut rows = enc::gelu_rows(runtime, tolerances, &oracles.gelu_table)?;
     rows.extend(enc::rows(runtime, tolerances)?);
+    rows.extend(attn::rows(runtime, tolerances)?);
     Ok(rows)
 }
 

@@ -59,3 +59,8 @@ class = "accumulation_order"
 
 [kernels.wenc_add_layernorm]
 class = "accumulation_order"
+
+# Fused like SDPA: FP32 scores, online softmax, FP16 probabilities; judged against the FP32
+# reference (reference::attn::plain).
+[kernels.wattn_enc_flash_f16]
+class = "fused"

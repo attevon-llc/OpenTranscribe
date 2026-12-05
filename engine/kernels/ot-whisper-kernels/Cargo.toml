@@ -41,6 +41,9 @@ wmel = []
 tier-sm80 = []
 
 [dependencies]
+# Unrolls the attention's fragment loops so every array index is a constant and the accumulators
+# stay in registers (cuda-oxide leaves loops this size rolled); scriptrs pins the same version.
+seq-macro = "=0.3.6"
 # Keep the rev equal to the `cuda_oxide_rev` pin in engine/xtask/src/kernels/projects.rs and the
 # CUDA_OXIDE_REV build argument of engine/docker/Dockerfile.kernel-builder.
 cuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "918bbde123671153b29a89542f1781f1c7494c14" }

@@ -1,0 +1,180 @@
+//! The layering of the engine workspace (plan section 2.1), read from `cargo metadata`.
+//!
+//! A new crate, or a dependency that points the wrong way, fails here instead of in review.
+//! Only normal and build dependencies count: a dev-dependency does not reach a shipped binary.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use cargo_metadata::{DependencyKind, MetadataCommand};
+
+/// Crates that never name a tonic, axum or CUDA crate as a dependency.
+const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
+
+/// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
+fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>> {
+    BTreeMap::from([
+        ("ot-engine-proto", Some(&[][..])),
+        ("ot-engine-config", Some(&[][..])),
+        ("ot-engine-core", Some(&["ot-engine-config"][..])),
+        ("ot-engine-audio", Some(&["ot-engine-core"][..])),
+        ("ot-demux", Some(&[][..])),
+        ("ot-engine-gpu", Some(&["ot-engine-core"][..])),
+        (
+            "ot-engine-diar",
+            Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),
+        ),
+        ("ot-engine-server", None),
+        ("ot-ptx-sm75", Some(&[][..])),
+        ("ot-ptx-sm80", Some(&[][..])),
+        ("ot-ptx-sm120", Some(&[][..])),
+        ("xtask", Some(&[][..])),
+    ])
+}
+
+/// What one workspace crate depends on, split into workspace crates and everything else.
+#[derive(Debug, Default)]
+struct Deps {
+    internal: BTreeSet<String>,
+    external: BTreeSet<String>,
+}
+
+fn violations(graph: &BTreeMap<String, Deps>) -> Vec<String> {
+    let allowed = allowed_internal();
+    let mut found = Vec::new();
+    let names: BTreeSet<&str> = graph.keys().map(String::as_str).collect();
+    let expected: BTreeSet<&str> = allowed.keys().copied().collect();
+    for extra in names.difference(&expected) {
+        found.push(format!(
+            "{extra} is not in the crate map (plan section 2.1)"
+        ));
+    }
+    for missing in expected.difference(&names) {
+        found.push(format!(
+            "{missing} is in the crate map but not in the workspace"
+        ));
+    }
+    for (name, deps) in graph {
+        if let Some(Some(permitted)) = allowed.get(name.as_str()) {
+            for dep in deps
+                .internal
+                .iter()
+                .filter(|d| !permitted.contains(&d.as_str()))
+            {
+                found.push(format!("{name} must not depend on {dep}"));
+            }
+        }
+        if name != "ot-engine-server" && deps.internal.contains("ot-engine-proto") {
+            found.push(format!(
+                "{name} depends on ot-engine-proto; only ot-engine-server may"
+            ));
+        }
+        if name == "ot-engine-core" {
+            for dep in &deps.external {
+                if CORE_BANNED_PREFIXES.iter().any(|p| dep.starts_with(p)) {
+                    found.push(format!("ot-engine-core must not depend on {dep}"));
+                }
+            }
+        }
+    }
+    found
+}
+
+fn workspace_graph() -> Result<BTreeMap<String, Deps>, cargo_metadata::Error> {
+    let metadata = MetadataCommand::new().exec()?;
+    let members: BTreeSet<_> = metadata.workspace_members.iter().collect();
+    let in_workspace: BTreeSet<&str> = metadata
+        .packages
+        .iter()
+        .filter(|p| members.contains(&p.id))
+        .map(|p| p.name.as_str())
+        .collect();
+    let mut graph = BTreeMap::new();
+    for package in metadata.packages.iter().filter(|p| members.contains(&p.id)) {
+        let mut deps = Deps::default();
+        for dep in package
+            .dependencies
+            .iter()
+            .filter(|d| d.kind != DependencyKind::Development)
+        {
+            let set = if in_workspace.contains(dep.name.as_str()) {
+                &mut deps.internal
+            } else {
+                &mut deps.external
+            };
+            set.insert(dep.name.clone());
+        }
+        graph.insert(package.name.to_string(), deps);
+    }
+    Ok(graph)
+}
+
+fn graph_of(edges: &[(&str, &[&str], &[&str])]) -> BTreeMap<String, Deps> {
+    edges
+        .iter()
+        .map(|(name, internal, external)| {
+            let deps = Deps {
+                internal: internal.iter().map(|s| (*s).to_owned()).collect(),
+                external: external.iter().map(|s| (*s).to_owned()).collect(),
+            };
+            ((*name).to_owned(), deps)
+        })
+        .collect()
+}
+
+fn clean_edges() -> Vec<(
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+)> {
+    allowed_internal()
+        .into_keys()
+        .map(|name| (name, &[][..], &[][..]))
+        .collect()
+}
+
+#[test]
+fn the_workspace_follows_the_crate_map() -> Result<(), cargo_metadata::Error> {
+    let found = violations(&workspace_graph()?);
+    assert!(found.is_empty(), "layering violations: {found:#?}");
+    Ok(())
+}
+
+#[test]
+fn core_depending_on_tonic_is_reported() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-engine-core");
+    edges.push(("ot-engine-core", &["ot-engine-config"], &["tonic"]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(found, ["ot-engine-core must not depend on tonic"]);
+}
+
+#[test]
+fn core_depending_on_an_internal_crate_other_than_config_is_reported() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-engine-core");
+    edges.push(("ot-engine-core", &["ot-engine-gpu"], &[]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(found, ["ot-engine-core must not depend on ot-engine-gpu"]);
+}
+
+#[test]
+fn only_the_server_may_depend_on_the_proto_crate() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-engine-diar");
+    edges.push(("ot-engine-diar", &["ot-engine-proto"], &[]));
+    let found = violations(&graph_of(&edges));
+    assert!(found.contains(
+        &"ot-engine-diar depends on ot-engine-proto; only ot-engine-server may".to_owned()
+    ));
+}
+
+#[test]
+fn a_crate_missing_from_the_map_is_reported() {
+    let mut edges = clean_edges();
+    edges.push(("ot-engine-surprise", &[], &[]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(
+        found,
+        ["ot-engine-surprise is not in the crate map (plan section 2.1)"]
+    );
+}

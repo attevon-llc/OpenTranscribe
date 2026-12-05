@@ -1,0 +1,12 @@
+[package]
+name = "ot-engine-config"
+description = "TOML schema, layered loading and validation of the engine configuration; pure."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

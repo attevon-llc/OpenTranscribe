@@ -1,0 +1,17 @@
+# Clippy lint parameters. Lint LEVELS live in [workspace.lints] in Cargo.toml and `-D warnings`
+# on the command line (scripts/engine-cargo-hook.sh); this file sets parameters only.
+# Docs: https://doc.rust-lang.org/clippy/lint_configuration.html
+
+# Tests may assert with unwrap/expect/panic: a failed assertion is the point.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# Functions stay about one concern: 100 lines is the limit the spike workspace already uses.
+too-many-lines-threshold = 100
+# Default is 25; 20 keeps branching readable without flagging ordinary match arms.
+cognitive-complexity-threshold = 20
+# A call site with more than 5 arguments wants a struct (default is 7).
+too-many-arguments-threshold = 5
+# Nothing outside this workspace depends on its API, so exported items are linted like private.
+avoid-breaking-exported-api = false

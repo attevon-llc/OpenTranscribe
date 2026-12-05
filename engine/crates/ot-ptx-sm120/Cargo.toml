@@ -1,0 +1,12 @@
+[package]
+name = "ot-ptx-sm120"
+description = "Generated PTX kernel artifacts for sm120 (Apache-2.0, like engine/kernels)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,3 @@
+[alias]
+# `cargo xtask licences` etc.; the subcommands live in engine/xtask.
+xtask = "run --package xtask --"

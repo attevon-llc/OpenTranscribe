@@ -24,14 +24,20 @@ Three steps; ``dump`` is CPU, the others are GPU legs (CUDA_VISIBLE_DEVICES, nev
     CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py windows \\
         --manifest M --dumps DUMPS_DIR --set O200 --model MODEL_DIR --beam 1,5 [--hotwords TEXT] --out OUT
 
-    # 3. whole-file hypotheses (`ot-parity-hyp/v1`) and timing, through BatchedInferencePipeline
+    # 3. whole-file hypotheses (`ot-parity-hyp/v1`), timing, tokens and window dumps, through
+    #    BatchedInferencePipeline
     CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py hyp \\
-        --files FILES.json --audio-root D --model MODEL_DIR --beam 1,5 --out OUT
+        --files FILES.json --audio-root D [--recordings ID,ID] --model MODEL_DIR --beam 1,5 --out OUT
 
 ``windows`` calls ``BatchedInferencePipeline.generate_segment_batched``, the pipeline's own batch
 decode (temperature 0, no fallback), on features computed exactly as the pipeline does.
 ``hyp`` runs ``transcribe`` with the product's settings (word timestamps, VAD, no conditioning on
-previous text). The windows the two decode are the manifest's.
+previous text). The windows the two decode are the manifest's. ``hyp`` lays out ``OUT`` as
+``wn_hyp_files`` describes: hypotheses in ``OUT/<system>/`` (the directory to score), timing and
+per-window tokens beside it, and each file's windows, prompt ids and s16 audio in
+``OUT/windows/<recording>/`` for ``ot-whisper-bench transcribe --windows OUT/windows``. The dumped
+prompt is the plain one; a ``--hotwords`` system decodes with a longer prompt that ``transcribe``
+does not reproduce.
 """
 
 from __future__ import annotations
@@ -49,6 +55,13 @@ from wn_common import (
     require_gpu_selection,
     sha256_file,
     write_manifest,
+)
+from wn_hyp_files import (
+    file_windows_doc,
+    merge_timing,
+    merge_tokens,
+    pcm_s16,
+    tokens_by_window,
 )
 from wn_windows import SR, decode_and_window, source_audio_path, window_audio
 
@@ -180,32 +193,84 @@ def words_from_segments(segments) -> list[dict]:
     return words
 
 
+def dump_file_windows(
+    model, entry: dict, path: Path, vad: dict | None, a: argparse.Namespace
+) -> list:
+    """Write ``OUT/windows/<recording>/`` for one file; returns its windows' metadata."""
+    from faster_whisper.tokenizer import Tokenizer
+    from faster_whisper.transcribe import get_suppressed_tokens
+
+    tokenizer = Tokenizer(
+        model.hf_tokenizer, model.model.is_multilingual, task='transcribe', language=a.language
+    )
+    windowed = decode_and_window(path, dict(vad) if vad else None)
+    recording = entry_recording(entry)
+    target = a.out / 'windows' / recording
+    target.mkdir(parents=True, exist_ok=True)
+    pcm_s16(windowed['audio']).tofile(target / 'audio.s16')
+    doc = file_windows_doc(
+        recording_id=recording, audio_sha256=entry.get('sha256'),
+        samples=windowed['audio'].shape[0],
+        prompt=model.get_prompt(tokenizer, [], without_timestamps=True),
+        suppress_tokens=get_suppressed_tokens(tokenizer, [-1]), vad=windowed['options'],
+        meta=windowed['meta'], ranges=windowed['ranges'], model=Path(a.model).name,
+        language=a.language,
+    )  # fmt: skip
+    dump_json(target / 'windows.json', doc)
+    return windowed['meta']
+
+
+def entry_recording(entry: dict) -> str:
+    return entry.get('recording_id') or Path(entry['filename']).name.split('.')[0]
+
+
+def selected_files(files_path: Path, recordings: str | None) -> list[dict]:
+    """The manifest's files, or only ``recordings`` (comma list); an unknown id is an error."""
+    files = json.loads(files_path.read_text())['files']
+    if not recordings:
+        return files
+    wanted = [r for r in recordings.split(',') if r]
+    by_id = {entry_recording(e): e for e in files}
+    missing = [r for r in wanted if r not in by_id]
+    if missing:
+        raise SystemExit(f'{files_path}: no recording {missing}')
+    return [by_id[r] for r in wanted]
+
+
 def cmd_hyp(a: argparse.Namespace) -> None:
     import faster_whisper
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     if a.device == 'cuda':
         require_gpu_selection()
-    files = json.loads(a.files.read_text())['files']
+    files = selected_files(a.files, a.recordings)
     model = WhisperModel(a.model, device=a.device, compute_type=a.compute_type)
     pipe = BatchedInferencePipeline(model)
     vad = json.loads(a.manifest.read_text())['vad'] if a.manifest else None
+    metas = {
+        entry_recording(e): dump_file_windows(model, e, a.audio_root / e['filename'], vad, a)
+        for e in files
+    }
     for beam in (int(b) for b in a.beam.split(',')):
         for hot in [None, a.hotwords] if a.hotwords else [None]:
             system = f'fw{faster_whisper.__version__}-{Path(a.model).name}-beam{beam}' + (
                 '-hotwords' if hot else ''
             )
-            timings = []
+            timings, tokens = [], {}
             for entry in files:
                 path = a.audio_root / entry['filename']
-                recording = entry.get('recording_id') or Path(entry['filename']).name.split('.')[0]
+                recording = entry_recording(entry)
                 t0 = time.perf_counter()
                 segments, info = pipe.transcribe(
                     str(path), language=a.language, batch_size=BATCH, beam_size=beam, word_timestamps=True,
-                    without_timestamps=True, hotwords=hot, **({'vad_parameters': vad} if vad else {}),
+                    without_timestamps=True, hotwords=hot, **({'vad_parameters': dict(vad)} if vad else {}),
                 )  # fmt: skip
-                words = words_from_segments(list(segments))
+                segments = list(segments)
+                words = words_from_segments(segments)
                 wall = time.perf_counter() - t0
+                tokens[recording] = tokens_by_window(
+                    [(s.start, s.tokens) for s in segments], metas[recording]
+                )
                 target = a.out / system
                 target.mkdir(parents=True, exist_ok=True)
                 dump_json(
@@ -225,7 +290,9 @@ def cmd_hyp(a: argparse.Namespace) -> None:
                     f'{system} {recording}: {len(words)} words, {info.duration / wall:.1f}x real time',
                     file=sys.stderr,
                 )
-            dump_json(a.out / f'timing.{system}.json', {'system': system, 'files': timings})
+            merge_timing(a.out, system, timings)
+            merge_tokens(a.out, system, tokens)
+            print(a.out / system)
 
 
 def main() -> None:
@@ -264,6 +331,7 @@ def main() -> None:
     h.add_argument('--files', type=Path, required=True, help='a parity_*.json corpus manifest')
     h.add_argument('--audio-root', type=Path, required=True)
     h.add_argument('--manifest', type=Path, help='wn_oracle_windows.json, for its VAD options')
+    h.add_argument('--recordings', help='comma list of recording ids (default: every file)')
     common(h)
     h.set_defaults(func=cmd_hyp)
     a = ap.parse_args()

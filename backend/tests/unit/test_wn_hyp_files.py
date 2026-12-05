@@ -1,0 +1,135 @@
+"""The whole-file hypothesis layout both Whisper engines write (scripts/wn_oracle/wn_hyp_files.py).
+
+`ot-whisper-bench transcribe` decodes the windows the faster-whisper oracle dumps, so the dump
+must hold exactly what the pipeline decoded (the segment-to-window mapping refuses anything
+else), the s16 audio must be a lossless copy, and the timing and token side files must merge by
+recording so a corpus decoded in two calls ends with one file per system.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+_REPO = Path(__file__).resolve().parents[3]
+_DIR = _REPO / "scripts" / "wn_oracle"
+if str(_DIR) not in sys.path:
+    sys.path.insert(0, str(_DIR))
+
+import wn_hyp_files as files
+
+
+def _meta(*offsets: float) -> list[dict[str, float]]:
+    return [{"offset": o, "duration": 1.0} for o in offsets]
+
+
+def test_the_windows_doc_carries_what_transcribe_reads() -> None:
+    doc = files.file_windows_doc(
+        recording_id="ES2004a",
+        audio_sha256="ab",
+        samples=48_000,
+        prompt=(50258, 50259, 50360, 50364),
+        suppress_tokens=(50362, 1, 50362),
+        vad={"min_silence_duration_ms": 160},
+        meta=_meta(0.5, 2.0),
+        ranges=[[(8000, 16000), (20000, 24000)], [(32000, 48000)]],
+        model="turbo",
+        language="en",
+    )
+    assert doc["schema"] == "ot-wn-file-windows/v1"
+    assert doc["sample_rate"] == 16000 and doc["samples"] == 48_000 and doc["pcm"] == "audio.s16"
+    assert doc["prompt"] == [50258, 50259, 50360, 50364]
+    assert doc["suppress_tokens"] == [1, 50362], "sorted and unique"
+    assert doc["windows"][0] == {
+        "offset": 0.5,
+        "duration": 1.0,
+        "ranges": [[8000, 16000], [20000, 24000]],
+    }
+    json.dumps(doc)  # plain JSON types only
+
+
+def test_meta_and_ranges_must_pair_up() -> None:
+    with pytest.raises(ValueError):
+        files.file_windows_doc(
+            recording_id="r", audio_sha256=None, samples=1, prompt=[1], suppress_tokens=[],
+            vad={}, meta=_meta(0.0, 1.0), ranges=[[(0, 1)]], model="m", language="en",
+        )  # fmt: skip
+
+
+def test_pcm_is_the_exact_s16_of_decode_audio_floats() -> None:
+    s16 = np.array([-32768, -1, 0, 1, 12345, 32767], dtype=np.int16)
+    audio = s16.astype(np.float32) / 32768.0  # faster_whisper.audio.decode_audio
+    out = files.pcm_s16(audio)
+    assert out.dtype == np.dtype("<i2") and np.array_equal(out, s16)
+
+
+@pytest.mark.parametrize("bad", [[0.5 / 32768.0], [1.0], [-1.5]])
+def test_pcm_refuses_audio_that_is_not_s16(bad: list[float]) -> None:
+    with pytest.raises(ValueError):
+        files.pcm_s16(np.array(bad, dtype=np.float32))
+
+
+def test_one_segment_per_window_maps_to_its_tokens() -> None:
+    got = files.tokens_by_window([(0.5, (1, 2)), (2.123, [3])], _meta(0.5, 2.12345))
+    assert got == [[1, 2], [3]]
+
+
+@pytest.mark.parametrize(
+    "segments",
+    [
+        [(0.5, [1])],  # a window without its segment
+        [(0.5, [1]), (2.0, [2]), (3.0, [3])],  # a split window
+        [(0.5, [1]), (2.5, [2])],  # a segment of another window
+    ],
+)
+def test_segments_that_are_not_the_dumped_windows_are_refused(
+    segments: list[tuple[float, list[int]]],
+) -> None:
+    with pytest.raises(ValueError):
+        files.tokens_by_window(segments, _meta(0.5, 2.0))
+
+
+def test_side_files_merge_by_recording_outside_the_scored_directory(tmp_path: Path) -> None:
+    files.merge_timing(tmp_path, "s", [{"recording_id": "b", "audio_s": 2.0, "wall_s": 1.0}])
+    files.merge_tokens(tmp_path, "s", {"b": [[1]]})
+    files.merge_timing(
+        tmp_path,
+        "s",
+        [
+            {"recording_id": "a", "audio_s": 1.0, "wall_s": 0.5},
+            {"recording_id": "b", "audio_s": 2.0, "wall_s": 0.25},
+        ],
+    )
+    files.merge_tokens(tmp_path, "s", {"a": [[2, 3]]})
+    timing = json.loads((tmp_path / "timing.s.json").read_text())
+    assert timing["system"] == "s"
+    assert [(f["recording_id"], f["wall_s"]) for f in timing["files"]] == [("a", 0.5), ("b", 0.25)]
+    tokens = json.loads((tmp_path / "tokens.s.json").read_text())
+    assert tokens["recordings"] == {"a": [[2, 3]], "b": [[1]]}
+    assert not (tmp_path / "s").exists(), "side files never go into the scored directory"
+
+
+def test_the_oracle_selects_recordings_by_id(tmp_path: Path) -> None:
+    oracle = importlib.import_module("oracle_real_faster_whisper")
+    manifest = tmp_path / "files.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "files": [
+                    {"recording_id": "ES2004a", "filename": "ami/audio/ES2004a.Mix-Headset.wav"},
+                    {"filename": "ami/audio/IS1009a.Mix-Headset.wav"},
+                ]
+            }
+        )
+    )
+    every = oracle.selected_files(manifest, None)
+    assert [oracle.entry_recording(e) for e in every] == ["ES2004a", "IS1009a"]
+    picked = oracle.selected_files(manifest, "IS1009a")
+    assert [oracle.entry_recording(e) for e in picked] == ["IS1009a"]
+    with pytest.raises(SystemExit, match="no recording"):
+        oracle.selected_files(manifest, "ES2004a,EN2001a")

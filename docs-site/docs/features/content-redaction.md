@@ -113,7 +113,7 @@ Off by default (opt-in). Each user controls, for their **own** uploads:
 - Enable/disable redaction and individual detectors
 - Which categories to redact (profanity, PII, toxicity, custom)
 - Which PII entity types to mask
-- **Mask style:** `[CATEGORY]` label (default), asterisks `****`, first-letter `f***`, or blurred (hover to reveal)
+- **Mask style:** `[CATEGORY]` label (default), asterisks `****`, first-letter `f***`, or blurred text (hover to reveal)
 - Custom words to redact + an allowlist (never redact)
 - Toxicity sensitivity threshold
 - Whether to mask before sending to AI/LLM features. A model running on your own infrastructure receives unmasked text unless an administrator mandates masking; remote providers always receive masked text (see [LLM integration](./llm-integration.md#what-reaches-the-provider))
@@ -138,6 +138,21 @@ original text), and if the policy cannot be read at all the export is withheld. 
 header says **Redacted** whenever any text in it is masked. An administrator's non-owner reveal
 is not offered for Word and PDF, because it applies to a live request that a background job does
 not have.
+
+## What redaction does not cover
+
+Redaction applies to the **transcript text**: the transcript view, summaries, search snippets,
+chat context and text exports. It does **not** change the recording itself.
+
+- **Audio:** the spoken words stay audible when the file is played, including the speaker
+  preview clips. Masked text on screen does not mute the matching moment in the audio.
+- **Video:** the picture is unchanged, and so is any text or face visible in it.
+- **Original download:** downloading the original media file always returns the original
+  recording, unredacted.
+
+The file player shows "Audio is not redacted" under the transcript while redacted text is
+displayed. If a recording must not be heard or seen, restrict who can access the file; redaction
+alone does not protect the media.
 
 ## Privacy & security
 

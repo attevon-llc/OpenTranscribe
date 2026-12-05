@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.roles import VALID_ROLES
+from tests.fixtures.value_set_checks import value_set_check_names
 
 _SEEDED = "seeded-by-test-schema-constraint-rejections"
 
@@ -82,6 +83,30 @@ def _new_speaker(conn, user_id: int, media_file_id: int) -> int:
 # ---------------------------------------------------------------------------
 
 
+def test_the_value_set_detector_counts_a_duplicate_list_and_not_a_cross_column_rule(db_session):
+    """The detector behind the one-CHECK rule must still see the v380/v387 duplicate.
+
+    A temporary table carries the canonical list, the byte-identical legacy duplicate and
+    a v473-style shape rule that mentions ``role`` without listing its values.
+    """
+    conn = db_session.connection()
+    conn.execute(
+        text(
+            "CREATE TEMP TABLE ck_detector_probe (role VARCHAR(20), kind VARCHAR(20), "
+            "CONSTRAINT ck_probe_role_valid CHECK (role IN ('user', 'admin')), "
+            "CONSTRAINT probe_role_legacy CHECK (role IN ('user', 'admin')), "
+            "CONSTRAINT ck_probe_shape CHECK (kind <> 'service' OR role = 'user')) "
+            "ON COMMIT DROP"
+        )
+    )
+
+    assert value_set_check_names(conn, "ck_detector_probe", "role") == [
+        "ck_probe_role_valid",
+        "probe_role_legacy",
+    ]
+    assert value_set_check_names(conn, "ck_detector_probe", "kind") == []
+
+
 def test_role_has_exactly_one_check_constraint(db_session):
     """``user.role`` must be governed by ONE constraint, not two identical ones.
 
@@ -92,20 +117,8 @@ def test_role_has_exactly_one_check_constraint(db_session):
     later, at every login of the new kind, as a ``CheckViolation`` on JIT provisioning.
     ``v387`` drops the duplicate; this is the assertion that keeps it dropped.
     """
-    names = (
-        db_session.connection()
-        .execute(
-            text(
-                "SELECT c.conname FROM pg_constraint c JOIN pg_class t ON c.conrelid = t.oid "
-                "WHERE t.relname = 'user' AND c.contype = 'c' "
-                "AND pg_get_constraintdef(c.oid) LIKE '%role%' "
-                "AND pg_get_constraintdef(c.oid) NOT LIKE '%is_superuser%'"
-            )
-        )
-        .scalars()
-        .all()
-    )
-    assert list(names) == ["ck_user_role_valid"], (
+    names = value_set_check_names(db_session.connection(), "user", "role")
+    assert names == ["ck_user_role_valid"], (
         f"expected exactly one role CHECK, found {names}. Two constraints saying the "
         "same thing means the next widening only reaches one of them."
     )

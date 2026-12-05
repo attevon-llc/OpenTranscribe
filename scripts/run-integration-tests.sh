@@ -28,6 +28,8 @@
 #   ./scripts/run-integration-tests.sh --skip-gpu     # drop the GPU phase
 #   ./scripts/run-integration-tests.sh --overlay-only # ONLY the overlay_gated integration tests (needs --with-mock-asr/--with-mock-llm up)
 #   ./scripts/run-integration-tests.sh --export-capability  # + real diar-native model export (~150s, needs HUGGINGFACE_TOKEN)
+#   ./scripts/run-integration-tests.sh --host-venv    # pytest on backend/venv: quick loop, NOT the shipped env
+# pytest phases run by default INSIDE the stack's own backend image (scripts/lib/gate-container.sh).
 
 set -euo pipefail
 
@@ -73,6 +75,7 @@ CLEANUP=false
 RUN_GPU=true
 EXPORT_CAPABILITY=false
 OVERLAY_ONLY=false
+PYTEST_RUNTIME="${GATE_PYTEST_RUNTIME:-container}"
 TARGET_ARGS=()
 while [ $# -gt 0 ]; do
     arg="$1"
@@ -87,6 +90,8 @@ while [ $# -gt 0 ]; do
         --skip-gpu) RUN_GPU=false ;;
         --export-capability) EXPORT_CAPABILITY=true ;;
         --overlay-only) OVERLAY_ONLY=true ;;
+        --host-venv) PYTEST_RUNTIME=host ;;
+        --in-container) PYTEST_RUNTIME=container ;;
         -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo -e "${RED}Unknown option: $arg${NC}"; exit 2 ;;
     esac
@@ -178,6 +183,11 @@ fi
 # cannot reach it either.
 UNIT_ENV=(env -u REDIS_HOST -u REDIS_PORT -u REDIS_PASSWORD -u REDIS_URL -u CELERY_BROKER_URL)
 # --- END stack-redis-env ---
+
+# Every pytest phase invokes "$PYTEST_PY": backend/venv, or the stack's image via the shim.
+# shellcheck source=lib/gate-container.sh
+source "$SCRIPT_DIR/lib/gate-container.sh"
+gc_setup "$PYTEST_RUNTIME" "$_backend" || { echo -e "${RED}pytest runtime not ready (--host-venv for a quick host run)${NC}"; exit 1; }
 
 cd "$PROJECT_ROOT/backend"
 
@@ -518,7 +528,7 @@ if ! $OVERLAY_ONLY; then
 # printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
 # only attribution any of those skips has.
 run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
-    "${UNIT_ENV[@]}" "$VENV_PY" -m pytest "${NO_SELECT[@]}" tests/ "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
+    "${UNIT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
     --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
 
 # 2. The security suites again, this time under FIPS_MODE=true.
@@ -529,7 +539,7 @@ run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
 # that used to sit here re-executed 394 tests phase 1 had already run (proved by node-id diff of
 # the two junit artifacts: 0 of 394 absent from unit.xml) under `env` variables no test reads.
 run_phase_watching_skips "Security suites (FIPS_MODE=true)" "$FIPS_SKIP_CEILING" \
-    "${UNIT_ENV[@]}" FIPS_MODE=true "$VENV_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
+    "${UNIT_ENV[@]}" FIPS_MODE=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
     "${SKIP_REASONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gated-fips-on.xml"
 fi
 
@@ -707,7 +717,7 @@ except Exception:
         FAILED_PHASES=()
         SKIPPED_PHASES=()
         run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
-            nice -n 10 "${EXPORT_ENV[@]}" "$VENV_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
+            nice -n 10 "${EXPORT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
             -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
             --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
             "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
@@ -731,7 +741,7 @@ except Exception:
     T4_PID=$!
     fi
     run_phase_watching_skips "Integration-marked tests" "$INTEGRATION_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "${INTEGRATION_ENV[@]}" "${EXPORT_ENV[@]}" "$VENV_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
+        "${REDIS_ENV[@]}" "${INTEGRATION_ENV[@]}" "${EXPORT_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
         "${INTEGRATION_LIVE_IGNORES[@]}" \
         -o addopts="" -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
         --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
@@ -789,11 +799,11 @@ fi
 # invocation with a DIFFERENT -m expression that happens not to select `gpu` would
 # make every gpu test in it error with `cuda-device-guard` instead of running.
 #
-# ⚠️ This phase runs in the VENV, so the three container-only diarization suites
-# (test_diarizer_lifecycle / test_diarization_perf_gates / test_diarization_regression)
-# report as SKIPS here, not passes: their `ensure_container` fixture needs /.dockerenv,
-# and their audio/RTTM fixtures live at /app paths that only exist inside the benchmark
-# container. They have their own entry point — see the pointer printed below.
+# ⚠️ The three diarization suites (test_diarizer_lifecycle / test_diarization_perf_gates /
+# test_diarization_regression) report as SKIPS here, not passes, in BOTH runtimes: on the host
+# `ensure_container` needs /.dockerenv, and in the gate container (GPU_ENV: one card, never 0)
+# their audio/RTTM fixtures at /app/benchmark and /app/docs are not mounted. They have their
+# own entry point — see the pointer printed below.
 if $RUN_GPU; then
     # Collected from the paths that hold `gpu`-marked tests, not all of tests/ — the same
     # narrowing (and the same guard) the integration phase above already has. `-m gpu` over
@@ -802,7 +812,7 @@ if $RUN_GPU; then
     # these paths, so one added elsewhere cannot go silently unrun the way `gpu` itself did
     # before #297.
     run_phase_watching_skips "GPU-marked tests" "$GPU_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "$VENV_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/test_cuda_device_guard.py \
+        "${REDIS_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/test_cuda_device_guard.py \
         -o addopts="" -m "$GPU_SELECTION" -q --tb=short --strict-markers \
         --timeout="${GPU_TEST_TIMEOUT:-1800}" \
         "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"
@@ -866,7 +876,7 @@ fi
 # already in for months. Without `-rs` the skip would also have had no recorded reason: the
 # `-o addopts=""` drops pyproject's flags, and this phase never restored them.
 run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
-    env RUN_SCHEMA_DRIFT_TESTS=true "$VENV_PY" -m pytest "${NO_SELECT[@]}" tests/unit/test_schema_drift.py \
+    env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/test_schema_drift.py \
     -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 
 # 5b. DB session lifetime. A session held across slow non-DB work keeps a transaction open,
@@ -918,7 +928,7 @@ fi
 if $SEARCH_QUALITY; then
     run_phase_watching_skips "Search quality harness (corpus-dependent)" \
         "$SEARCH_QUALITY_SKIP_CEILING" \
-        env RUN_SEARCH_QUALITY_TESTS=true "$VENV_PY" -m pytest "${NO_SELECT[@]}" tests/test_search_quality.py \
+        env RUN_SEARCH_QUALITY_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/test_search_quality.py \
         -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 fi
 

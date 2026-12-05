@@ -1,0 +1,129 @@
+#!/bin/bash
+#
+# Drop-in for backend/venv/bin/python that runs the given python argv INSIDE the gate's test
+# image, so a gate phase written as `"$PYTEST_PY" -m pytest ...` runs on the Python, packages,
+# ffmpeg and model caches that ship instead of on the host venv.
+#
+#   scripts/gate-container-python.sh -m pytest tests/unit -q          # runs in the container
+#   scripts/gate-container-python.sh --dry-run -m pytest tests/ -q    # print the docker argv, exit 4
+#
+# Configured ONLY through OT_GC_* variables, which scripts/lib/gate-container.sh (gc_setup)
+# exports after it has resolved the stack's image and built the test image once:
+#   OT_GC_IMAGE            test image tag (opentranscribe-backend-test:gate-...)
+#   OT_GC_ROOT             the checkout under test, mounted at the SAME path
+#   OT_GC_MODEL_CACHE_DIR  MODEL_CACHE_DIR; its subdirs mount where the workers mount them
+#   OT_GC_GIT_COMMON_DIR   shared git dir of a worktree (same path), so `git` works in tests
+#   OT_GC_DOCKER_GID       group of /var/run/docker.sock, for the tests that drive docker
+#   OT_GC_EXTRA_MOUNTS     ':'-separated extra same-path dirs (a GATE_ARTIFACT_DIR elsewhere)
+#   OT_GC_GPU              set per phase, ONLY on GPU phases: device ids for `--gpus`. Never 0.
+#
+# Why each docker flag (scripts/notes/dev-test-gate.md has the long form):
+#   --network host   conftest pins POSTGRES_HOST=localhost and probes the stack's PUBLISHED
+#                    ports, and suites start throwaway containers and reach their published
+#                    ports on localhost. Host networking keeps every address identical to host
+#                    mode; joining the compose network would break both.
+#   --pid host       testrun-registry liveness and the tests that read `ps` / nvidia-smi
+#                    process lists see host pids, as the host sweeps that judge them do.
+#   same-path mounts tmp paths and checkout paths a test hands to `docker run -v` resolve on
+#                    the host daemon to the same files (docker-out-of-docker).
+#   --mount          not -v: a missing bind source is an ERROR, never a root-owned empty stub.
+#   -e NAME          the host environment is forwarded by NAME, so values (passwords) never
+#                    appear in argv, `ps` or --dry-run output.
+set -euo pipefail
+
+DRY_RUN=false
+if [[ "${1:-}" == "--dry-run" ]]; then
+    DRY_RUN=true
+    shift
+fi
+
+for v in OT_GC_IMAGE OT_GC_ROOT OT_GC_MODEL_CACHE_DIR; do
+    if [[ -z "${!v:-}" ]]; then
+        echo "gate-container-python: $v is not set. This shim is configured by" \
+            "scripts/lib/gate-container.sh (gc_setup), which run-integration-tests.sh calls." >&2
+        exit 2
+    fi
+done
+
+# Interpreter-, host- and session-level variables. Everything else the gate (or the operator)
+# exported reaches the container exactly as it reaches the venv in host mode.
+_gc_deny_exact=" PATH HOME USER LOGNAME SHELL PWD OLDPWD SHLVL _ HOSTNAME TMPDIR TMP TEMP
+    VIRTUAL_ENV VIRTUAL_ENV_PROMPT PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
+    PYTHONEXECUTABLE LD_LIBRARY_PATH LD_PRELOAD CUDA_VISIBLE_DEVICES NVIDIA_VISIBLE_DEVICES
+    HF_HOME TORCH_HOME NLTK_DATA SENTENCE_TRANSFORMERS_HOME DOCKER_HOST DOCKER_CONTEXT
+    DOCKER_CONFIG DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK SSH_AGENT_PID
+    SSH_CONNECTION SSH_CLIENT SSH_TTY MAIL LS_COLORS LESSOPEN LESSCLOSE LANG LANGUAGE "
+_gc_forwardable() {
+    local n=$1
+    [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+    case "$n" in OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_*) return 1 ;; esac
+    [[ "$_gc_deny_exact" != *[[:space:]]"$n"[[:space:]]* ]]
+}
+
+# shellcheck source=scripts/lib/gate-container.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gate-container.sh"   # gc_valid_gpu
+
+root=$OT_GC_ROOT
+args=(run --rm --network host --pid host --label org.opentranscribe.gate-pytest=1 -w "$root/backend")
+
+_gc_mount() { args+=(--mount "type=bind,src=$1,dst=$2"); }
+_gc_mount "$root" "$root"
+# The dev stack mounts ./backend:/app; doing the same makes the image's PYTHONPATH=/app name
+# the checkout's code, so a subprocess importing `app` from another cwd gets the code under test.
+_gc_mount "$root/backend" /app
+_gc_mount /tmp /tmp
+if [[ -n "${OT_GC_GIT_COMMON_DIR:-}" && "$OT_GC_GIT_COMMON_DIR" != "$root"/* ]]; then
+    _gc_mount "$OT_GC_GIT_COMMON_DIR" "$OT_GC_GIT_COMMON_DIR"
+fi
+if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
+    IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
+    for d in "${_gc_extra[@]}"; do
+        [[ -n "$d" ]] && _gc_mount "$d" "$d"
+    done
+fi
+# Same targets as the workers in docker-compose.yml (and the backend's /ml-models).
+mcd=$OT_GC_MODEL_CACHE_DIR
+for sub in huggingface torch nltk_data sentence-transformers; do
+    [[ -d "$mcd/$sub" ]] && _gc_mount "$mcd/$sub" "/home/appuser/.cache/$sub"
+done
+[[ -d "$mcd/opensearch-ml" ]] && _gc_mount "$mcd/opensearch-ml" /ml-models
+if [[ -S /var/run/docker.sock ]]; then
+    _gc_mount /var/run/docker.sock /var/run/docker.sock
+    [[ -n "${OT_GC_DOCKER_GID:-}" ]] && args+=(--group-add "$OT_GC_DOCKER_GID")
+fi
+
+if [[ -n "${OT_GC_GPU:-}" ]]; then
+    if ! gc_valid_gpu "$OT_GC_GPU"; then
+        echo "gate-container-python: refusing OT_GC_GPU='$OT_GC_GPU' (device ordinals only," \
+            "and never GPU 0: root CLAUDE.md reserves it for unrelated work)" >&2
+        exit 2
+    fi
+    args+=(--gpus "\"device=$OT_GC_GPU\"")
+else
+    # Inert under runc (this host's default runtime); under a daemon whose DEFAULT runtime is
+    # nvidia it is what keeps a non-GPU phase from seeing every card (NVIDIA Container Toolkit:
+    # NVIDIA_VISIBLE_DEVICES=void behaves like runc).
+    args+=(-e NVIDIA_VISIBLE_DEVICES=void)
+fi
+
+# The lane gate runs its throwaway-container lane at `nice -n 10`; niceness does not cross into
+# a container, so carry it over as the documented CPU weight (default 1024).
+_gc_nice=$(nice)
+if (( _gc_nice > 0 )); then
+    args+=(--cpu-shares "$(( 1024 * (20 - _gc_nice) / 20 ))")
+fi
+
+while IFS= read -r name; do
+    _gc_forwardable "$name" && args+=(-e "$name")
+done < <(compgen -e | sort -u)
+
+args+=("$OT_GC_IMAGE" python "$@")
+
+if $DRY_RUN; then
+    printf 'docker'
+    printf ' %q' "${args[@]}"
+    printf '\n'
+    # 4 = NOT MEASURED: a dry run must never read as a pass in any gate phase.
+    exit 4
+fi
+exec docker "${args[@]}"

@@ -38,6 +38,7 @@ pub fn settings() -> ChildSettings {
         read_chunk_bytes: 64 * 1024,
         reap_grace: Duration::from_millis(300),
         first_audio_timeout: Duration::from_secs(10),
+        max_concurrent: 8,
     }
 }
 

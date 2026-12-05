@@ -255,3 +255,70 @@ async fn a_child_that_stops_reading_ends_at_the_wall_deadline() {
         "{error:?}"
     );
 }
+
+#[derive(Default)]
+struct Unreaped(std::sync::Mutex<Vec<i64>>);
+
+impl ot_engine_audio::metrics::DecodeMetrics for Unreaped {
+    fn failure(&self, _: FailureReason) {}
+    fn first_audio(&self, _: ot_engine_audio::decoder::ContainerKind, _: Duration) {}
+    fn decoded(&self, _: Duration, _: Duration) {}
+    fn bytes(&self, _: u64, _: u64) {}
+    fn host_pcm_bytes(&self, _: ot_engine_audio::spool::PcmFormat, _: i64) {}
+    fn unreaped_children(&self, delta: i64) {
+        if let Ok(mut deltas) = self.0.lock() {
+            deltas.push(delta);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unreaped_child_keeps_its_slot_and_is_counted() {
+    let recorder = Arc::new(Recorder::default());
+    let metrics = Arc::new(Unreaped::default());
+    // A child that ignores EOF and SIGTERM for two seconds, in a decoder with one slot.
+    let command = ChildCommand {
+        program: "/bin/sh".into(),
+        args: vec!["-c".into(), "trap '' TERM; sleep 2".into()],
+    };
+    let settings = ChildSettings {
+        first_audio_timeout: Duration::from_millis(200),
+        reap_grace: Duration::from_millis(150),
+        max_concurrent: 1,
+        ..settings()
+    };
+    let decoder = ChildDecoder::with(command, settings, recorder.clone(), metrics.clone());
+    let first = decoder
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    assert!(first.probe.await.unwrap().is_err());
+    for _ in 0..100 {
+        if decoder.unreaped_children() == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(
+        decoder.unreaped_children(),
+        1,
+        "the child that ignored SIGTERM is counted"
+    );
+
+    // The slot is still taken: the next session cannot even start its child until the first one
+    // is really gone (about two seconds after it started), then times out like the first.
+    let waited = std::time::Instant::now();
+    let second = decoder
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    assert!(second.probe.await.unwrap().is_err());
+    assert!(
+        waited.elapsed() > Duration::from_millis(900),
+        "started too early: {:?}",
+        waited.elapsed()
+    );
+    assert_eq!(
+        metrics.0.lock().unwrap()[..2],
+        [1, -1],
+        "counted up, then down once it was gone"
+    );
+}

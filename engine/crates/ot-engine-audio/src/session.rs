@@ -7,11 +7,13 @@
 //! limit or a filter kill fails only this session.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use tokio::net::UnixStream;
-use tokio::sync::{mpsc, oneshot};
+use tokio::process::Child;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio::time::Instant;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
@@ -36,6 +38,9 @@ pub struct ChildSettings {
     pub reap_grace: Duration,
     /// Time the child has to produce its first block (`decode.first_audio_timeout_s`).
     pub first_audio_timeout: Duration,
+    /// Children alive at once (`decode.concurrency`). A slot is held until the child process is
+    /// really gone, not until the parent gave up waiting for it.
+    pub max_concurrent: usize,
 }
 
 /// Decodes in a child process speaking [`crate::protocol`].
@@ -44,6 +49,8 @@ pub struct ChildDecoder {
     settings: ChildSettings,
     supervisor: Arc<dyn Supervisor>,
     metrics: Arc<dyn DecodeMetrics>,
+    slots: Arc<Semaphore>,
+    unreaped: Arc<AtomicUsize>,
 }
 
 impl ChildDecoder {
@@ -65,11 +72,19 @@ impl ChildDecoder {
         metrics: Arc<dyn DecodeMetrics>,
     ) -> Self {
         Self {
+            slots: Arc::new(Semaphore::new(settings.max_concurrent.max(1))),
+            unreaped: Arc::new(AtomicUsize::new(0)),
             command,
             settings,
             supervisor,
             metrics,
         }
+    }
+
+    /// Children that outlived their session and are still running (they ignored SIGTERM). Their
+    /// slots stay taken; a server that sees more than zero here should report itself degraded.
+    pub fn unreaped_children(&self) -> usize {
+        self.unreaped.load(Ordering::Relaxed)
     }
 }
 
@@ -101,11 +116,18 @@ impl Decoder for ChildDecoder {
             metrics: Arc::clone(&self.metrics),
             probe_tx: Some(probe_tx),
             blocks_tx,
+            unreaped: Arc::clone(&self.unreaped),
         };
         let command = self.command.clone();
+        let slots = Arc::clone(&self.slots);
         tokio::spawn(async move {
+            let permit = match run.acquire_slot(slots).await {
+                Ok(permit) => permit,
+                Err(DecodeError::Cancelled) => return,
+                Err(error) => return run.fail(error).await,
+            };
             match spawn_child(&command).await {
-                Ok(spawned) => run.drive(spawned).await,
+                Ok(spawned) => run.drive(spawned, permit).await,
                 Err(_) => run.fail(DecodeError::Child(FailureReason::Exit)).await,
             }
         });
@@ -124,6 +146,7 @@ struct Run {
     metrics: Arc<dyn DecodeMetrics>,
     probe_tx: Option<oneshot::Sender<Result<StreamProbe, DecodeError>>>,
     blocks_tx: mpsc::Sender<Result<PcmBlock, DecodeError>>,
+    unreaped: Arc<AtomicUsize>,
 }
 
 /// Counters of one conversation.
@@ -135,7 +158,38 @@ struct Tally {
 }
 
 impl Run {
-    async fn drive(mut self, spawned: Spawned) {
+    /// Waits for a decode slot, for no longer than the wall clock and not past a dropped session.
+    async fn acquire_slot(
+        &self,
+        slots: Arc<Semaphore>,
+    ) -> Result<OwnedSemaphorePermit, DecodeError> {
+        let deadline = Instant::now() + self.req.limits.wall_clock;
+        tokio::select! {
+            biased;
+            () = self.blocks_tx.closed() => Err(DecodeError::Cancelled),
+            got = tokio::time::timeout_at(deadline, slots.acquire_owned()) => match got {
+                Ok(Ok(permit)) => Ok(permit),
+                _ => Err(DecodeError::Child(FailureReason::Timeout)),
+            },
+        }
+    }
+
+    /// A child that ignored SIGTERM is still running. Its slot (and so its share of CPU and
+    /// memory) stays taken until the kernel ends it; nothing here ever sends SIGKILL.
+    fn keep_until_gone(&self, mut child: Child, permit: OwnedSemaphorePermit) {
+        self.unreaped.fetch_add(1, Ordering::Relaxed);
+        self.metrics.unreaped_children(1);
+        let (unreaped, metrics) = (Arc::clone(&self.unreaped), Arc::clone(&self.metrics));
+        tokio::spawn(async move {
+            // Unbounded on purpose: this only watches a process that nothing else can end.
+            let _ = child.wait().await;
+            unreaped.fetch_sub(1, Ordering::Relaxed);
+            metrics.unreaped_children(-1);
+            drop(permit);
+        });
+    }
+
+    async fn drive(mut self, spawned: Spawned, permit: OwnedSemaphorePermit) {
         let Spawned { channel, mut child } = spawned;
         let mut framed = Framed::new(channel, codec(self.cache.max_read()));
         let mut tally = Tally::default();
@@ -155,6 +209,11 @@ impl Run {
         drop(framed);
         let reaped = reap(&mut child, self.settings.reap_grace, &*self.supervisor).await;
         self.supervisor.reaped(&reaped);
+        if reaped.exit.is_none() {
+            self.keep_until_gone(child, permit);
+        } else {
+            drop(permit);
+        }
         let Err(error) = result else { return };
         let error = match error {
             DecodeError::Child(FailureReason::Exit) => {

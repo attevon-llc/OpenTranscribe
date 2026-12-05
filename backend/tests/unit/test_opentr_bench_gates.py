@@ -31,10 +31,15 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OPENTR = _REPO_ROOT / "opentr.sh"
 _BENCH_OVERLAY = _REPO_ROOT / "docker-compose.bench.yml"
+_BENCH_STACK_LIB = _REPO_ROOT / "scripts" / "lib" / "bench-stack.sh"
 
 #: Container-name prefix the bench overlay assigns. Read from the overlay rather than
 #: hard-coded, so renaming it there cannot leave this test asserting a stale prefix.
 _BENCH_PREFIX = "otbench-"
+
+#: The image the bench overlay builds. It is an image name, not a container name, so the dev
+#: stack's container-names scan below must not read it as a gate on the dev stack.
+_BENCH_IMAGE = "opentranscribe-backend:bench"
 
 
 def _opentr_source() -> str:
@@ -78,7 +83,7 @@ def test_no_bench_arm_gates_on_the_dev_stacks_container_names():
     offenders = [
         line.strip()
         for line in block.splitlines()
-        if "opentranscribe" in line and not line.lstrip().startswith("#")
+        if "opentranscribe" in line.replace(_BENCH_IMAGE, "") and not line.lstrip().startswith("#")
     ]
     assert not offenders, (
         "these lines in the `bench` subcommand reference the DEV stack's container names, so "
@@ -239,3 +244,31 @@ def test_flowers_healthcheck_targets_its_own_port_and_url_prefix():
         "the probe must use the configured url_prefix — Flower's /healthcheck lives under it, "
         "and hard-coding the default breaks the moment someone sets FLOWER_URL_PREFIX"
     )
+
+
+def test_bench_compose_loads_the_diar_native_sidecar_overlays():
+    """``BENCH_COMPOSE`` without them benches the PyAnnote fallback, not the v0.7.0 default.
+
+    They must come after the bench overlay, the order every other opentr.sh stack uses.
+    """
+    assert re.search(r"^    bench_stack_env$", _bench_block(_opentr_source()), re.MULTILINE)
+    match = re.search(r'^\s*BENCH_COMPOSE="([^"]+)"', _BENCH_STACK_LIB.read_text(), re.MULTILINE)
+    assert match, "BENCH_COMPOSE is no longer assigned a literal in scripts/lib/bench-stack.sh"
+    files = re.findall(r"-f (\S+)", match.group(1))
+    native = ["docker-compose.diar-native.yml", "docker-compose.diar-native-gpu.yml"]
+    for overlay in native:
+        assert overlay in files, f"BENCH_COMPOSE lacks {overlay}"
+    assert files.index(native[0]) > files.index("docker-compose.bench.yml")
+    assert files.index(native[1]) > files.index(native[0])
+
+
+def test_bench_exports_the_sidecar_image_and_cards():
+    block = _BENCH_STACK_LIB.read_text()
+    for var in ("DIAR_NATIVE_IMAGE", "DIAR_NATIVE_GPU"):
+        assert re.search(rf"^\s*export {var}=", block, re.MULTILINE), (
+            f"bench block never exports {var}"
+        )
+    # The models dir is exported by the shared resolver, not re-implemented here.
+    assert re.search(r"^\s*resolve_diar_native_models_dir$", block, re.MULTILINE)
+    assert re.search(r"^\s*export REDACTION_GPU_DEVICE_ID=", block, re.MULTILINE)
+    assert re.search(r"^\s*export GPU_DEVICE_ID=", block, re.MULTILINE)

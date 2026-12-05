@@ -11,7 +11,7 @@
 //! takes L1-D's WAV handoff and needs no child, and anything else is refused with the same typed
 //! refusal as an engine without ingest (`FAILED_PRECONDITION`, [`super::unavailable`]). When the
 //! child lands, `PendingDecoder` and the mapping in `refusal` go, and the child is built with
-//! `ChildSettings { require_sandbox: true, .. }`.
+//! `crate::decode_settings::child_settings` (`require_sandbox: true`, always).
 
 use std::ops::Deref;
 use std::sync::Arc;
@@ -24,7 +24,6 @@ use ot_engine_audio::ingest::{
 };
 use ot_engine_audio::source::{HttpTimeouts, MediaSource};
 use ot_engine_audio::spool::{F32Map, PcmFormat, SpoolDir};
-use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_audio::stage::{DecodeStage, FetchInput, FetchStage};
 use ot_engine_audio::waveform::WAVEFORM_SAMPLE_RATE;
 use ot_engine_config::EngineConfig;
@@ -95,10 +94,7 @@ impl AudioIngest {
         })?;
         let ingest_cfg = IngestConfig {
             scratch_root: cfg.scratch.root.clone().into(),
-            ssrf: Arc::new(SsrfPolicy::new(
-                cfg.decode.allowed_hosts.iter().cloned(),
-                false,
-            )),
+            ssrf: Arc::new(crate::decode_settings::ssrf_policy(&cfg.decode)),
             http: HTTP,
             object_store: None,
             min_rt_factor: cfg.decode.min_rt_factor,

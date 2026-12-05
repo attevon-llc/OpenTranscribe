@@ -99,6 +99,66 @@ fn env_override_parses_nested_keys() {
 }
 
 #[test]
+fn private_networks_are_refused_unless_the_deployment_allows_them() {
+    let refused = load_with(None, &MapEnv::default()).unwrap().config;
+    assert!(!refused.decode.allow_private_networks);
+    let env = MapEnv::new([("OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS", "true")]);
+    let allowed = load_with(None, &env).unwrap().config;
+    assert!(allowed.decode.allow_private_networks);
+}
+
+#[test]
+fn card_keys_default_to_no_declaration_and_host_card_zero_forbidden() {
+    let gpu = load_with(None, &MapEnv::default()).unwrap().config.gpu;
+    assert_eq!(gpu.declared, "");
+    assert_eq!(gpu.forbidden, ["0"]);
+}
+
+#[test]
+fn card_keys_take_pci_bus_ids_from_the_operator_file_and_the_environment() {
+    let f =
+        operator("[gpu]\ndeclared = \"00000000:04:00.0\"\nforbidden = [\"00000000:03:00.0\"]\n");
+    let gpu = load_with(Some(&f), &MapEnv::default()).unwrap().config.gpu;
+    assert_eq!(gpu.declared, "00000000:04:00.0");
+    assert_eq!(gpu.forbidden, ["00000000:03:00.0"]);
+    // The overlay exports these unquoted: the environment layer must keep them strings.
+    let env = MapEnv::new([
+        ("OT_ENGINE__GPU__DECLARED", "00000000:84:00.0"),
+        (
+            "OT_ENGINE__GPU__FORBIDDEN",
+            "[\"00000000:03:00.0\",\"GPU-2ca96ee7-c611-0ddb-8797-36b18f42f6d5\"]",
+        ),
+    ]);
+    let gpu = load_with(Some(&f), &env).unwrap().config.gpu;
+    assert_eq!(gpu.declared, "00000000:84:00.0");
+    assert_eq!(
+        gpu.forbidden,
+        [
+            "00000000:03:00.0",
+            "GPU-2ca96ee7-c611-0ddb-8797-36b18f42f6d5"
+        ]
+    );
+}
+
+#[test]
+fn the_window_rule_is_spelt_as_documented() {
+    use ot_engine_config::{Resolvable, WindowRule};
+    for (spelt, rule) in [
+        ("tile_to_10s", WindowRule::TileTo10s),
+        ("native_length", WindowRule::NativeLength),
+    ] {
+        let f = operator(&format!(
+            "[models.speakrs-community1.embed]\nwindow_rule = \"{spelt}\"\n"
+        ));
+        let c = load_with(Some(&f), &MapEnv::default()).unwrap().config;
+        assert_eq!(
+            c.models.speakrs_community1.embed.window_rule,
+            Resolvable::Value(rule)
+        );
+    }
+}
+
+#[test]
 fn a_malformed_env_value_names_the_variable() {
     let env = MapEnv::new([("OT_ENGINE__GPU__PCM_ARENA_MB", "lots")]);
     let text = issues(&load_with(None, &env).unwrap_err());

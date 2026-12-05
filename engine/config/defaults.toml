@@ -22,6 +22,15 @@ reserved_external_mb = { pending = "L0-G item 3a" }
 pcm_arena_mb = 0
 # Cubin tier: sm75, sm80, sm86, sm89, sm120 or none.
 kernel_tier = "sm86"
+# The card this engine must run on: a PCI bus id (00000000:04:00.0), a GPU- UUID or a host
+# index (nvidia-smi's); "" declares none. The engine reads the identity of the card it opened
+# from the driver and refuses to start on any other.
+declared = ""
+# Cards the engine must never open, named the same way. Host card 0 by default (it runs
+# unrelated work on the development host). Inside a container a host index cannot be proven,
+# so a containerised deployment names the cards by PCI bus id or UUID
+# (OT_ENGINE__GPU__FORBIDDEN='["00000000:03:00.0"]').
+forbidden = ["0"]
 
 [admission]
 # Audio seconds that may be in flight at once.
@@ -58,6 +67,11 @@ min_rt_factor = 20.0
 address_space_mib = 1024
 # Hosts a presigned URL may point at; empty refuses URLs.
 allowed_hosts = []
+# Whether an allowed host may resolve to a loopback, private (RFC 1918, unique-local) or shared
+# (100.64/10) address. Off: a forged URL cannot reach an internal service. A deployment whose
+# object store is on the compose network (MinIO) turns it on in its own environment, and only
+# for that deployment; link-local (the cloud metadata address) is refused whatever this says.
+allow_private_networks = false
 
 [scratch]
 # Read-only handoff directory shared with the Python workers.
@@ -100,8 +114,9 @@ log_format = "json"
 [models.speakrs-community1]
 # "pinned" (loaded at start) or "lazy" (loaded on first use).
 residency = "pinned"
-# Directory of the model files.
-dir = "/models/engine/speakrs"
+# Directory of the model files: <models root>/speakrs/<revision>, where `ot-engine models pull`
+# puts the set pinned in engine/models/manifest.toml (a test keeps the two in step).
+dir = "/models/engine/speakrs/67f963b6a1d94fcd4678948237b3cc8bd69bf1d8"
 # "cuda", "cuda-fast" or "cpu".
 mode = "cuda"
 # Segmentation precision: "fp32" or "tf32".

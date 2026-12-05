@@ -1,0 +1,44 @@
+# GPU reservation for the engine — ADDITIVE, load ONLY next to docker-compose.gpu.yml and
+# docker-compose.engine.yml (opentr.sh's engine_configure appends it when an nvidia runtime is
+# present). Same split as docker-compose.diar-native-gpu.yml and for the same reason (#660):
+# compose has no `if`, so the device reservation cannot share a file with the CPU-safe base.
+#
+# One process per card: the engine opens the card it can see as ordinal 0, so the container
+# sees exactly one GPU, the one named by ENGINE_GPU_DEVICE_ID. `--gpu-device N` moves it with
+# the rest of the stack. The default is GPU 1; there is no `:-0` anywhere in this file, because
+# GPU 0 of this workstation runs unrelated work and an overlay must never fall back onto it.
+# opentr.sh also refuses a stack whose engine would land on a card in OT_FORBIDDEN_GPUS.
+#
+# While the Python GPU worker still runs Whisper it shares the card, so
+# ENGINE_RESERVED_EXTERNAL_MB tells the engine's VRAM budget what that worker holds. opentr.sh
+# exports it as OT_ENGINE__GPU__RESERVED_EXTERNAL_MB only when it is set; unset, the profile
+# (or the sweep operator file) decides.
+#
+# SPEAKRS_CUDA_TUNE_FILE is set here, by the deployment, and equals the config default
+# `models.speakrs-community1.tune_file`; speakrs reads it at model load (F14) and writes it when
+# it tunes. CUDA_CACHE_PATH keeps the JIT cache of the driver on the models volume, so a restart
+# does not recompile (M1 row E8 measures a cold and a warm cache).
+
+services:
+  ot-engine:
+    environment:
+      - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-auto}
+      # Bare entry on purpose (see docker-compose.diar-native.yml SPEAKRS_ARENA_SHRINK): unset
+      # means the key is absent, so the profile's value stands; `:-` would define it empty.
+      - OT_ENGINE__GPU__RESERVED_EXTERNAL_MB
+      # The card the engine must run on and the cards it must never open, as PCI bus ids that
+      # opentr.sh reads from nvidia-smi for ENGINE_GPU_DEVICE_ID and OT_FORBIDDEN_GPUS. The engine
+      # proves the card it opened by identity and refuses a different one (config `[gpu] declared`
+      # and `forbidden`); unset, the operator file or the config default decides.
+      - OT_ENGINE__GPU__DECLARED
+      - OT_ENGINE__GPU__FORBIDDEN
+      - SPEAKRS_CUDA_TUNE_FILE=/models/engine/tune/speakrs.json
+      - CUDA_CACHE_PATH=/models/engine/cuda-cache
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+              device_ids: ['${ENGINE_GPU_DEVICE_ID:-1}']

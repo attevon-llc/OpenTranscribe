@@ -15,6 +15,7 @@ GPU_DEVICE_VARS=(
   GPU_TRANSCRIBE_DEVICE_ID  # --with-gpu-split transcribe (docker-compose.gpu-split.yml)
   GPU_DIARIZE_DEVICE_ID     # --with-gpu-split diarize    (docker-compose.gpu-split.yml)
   DIAR_NATIVE_GPU           # diar-native sidecar         (docker-compose.diar-native.yml)
+  ENGINE_GPU_DEVICE_ID      # --with-engine engine        (docker-compose.engine-gpu.yml)
 )
 
 # What the CALLER exported for each of them, captured before `source ./.env`

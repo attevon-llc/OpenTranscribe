@@ -9,6 +9,8 @@ use ot_engine_config::{
     ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, canonical, check_file, load,
 };
 
+use ot_engine_server::card_rules::CardRules;
+
 /// Exit code for a configuration that does not load or validate.
 const EXIT_INVALID: u8 = 2;
 /// Exit code for a valid configuration that still has pending values, under `--deny-pending`.
@@ -62,6 +64,10 @@ pub fn run(command: &ConfigCommand, out: &mut dyn Write, err: &mut dyn Write) ->
 fn check(args: &CheckArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
     match check_file(&args.file) {
         Ok(loaded) => {
+            if let Err(e) = CardRules::from_config(&loaded.config.gpu) {
+                let _ = writeln!(err, "invalid configuration:\n{e}");
+                return ExitCode::from(EXIT_INVALID);
+            }
             let _ = report(&loaded, out);
             if args.deny_pending && !loaded.pending.is_empty() {
                 let _ = writeln!(err, "{} value(s) still pending", loaded.pending.len());
@@ -108,6 +114,10 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
     };
     match load(&inputs) {
         Ok(loaded) => {
+            if let Err(e) = CardRules::from_config(&loaded.config.gpu) {
+                let _ = writeln!(err, "invalid configuration:\n{e}");
+                return ExitCode::from(EXIT_INVALID);
+            }
             let _ = write!(out, "{}", canonical(&loaded.config));
             ExitCode::SUCCESS
         }

@@ -1,0 +1,70 @@
+# Pinned model sets of the engine (plan D2): which repository, which revision, and every file
+# with its size and sha256. `ot-engine models pull --set <name>` downloads a set into
+# <models root>/<dir>/<revision>/ and refuses a file whose hash differs; `ot-engine models
+# verify` re-hashes and writes the marker `engine-provision.json`; `serve` reads the marker.
+#
+# The speakrs repository and revision are the crate's own constants (speakrs::models::
+# MODEL_REPOSITORY and MODEL_REVISION), and the file list is `required_model_files(mode)` for the
+# native modes; a test (tests/models_cli.rs) fails when this file and the pinned crate disagree.
+#
+# `size = 0` and `sha256 = ""` mean "not locked yet": `pull` still downloads (so the hashes can
+# be taken), `verify` fails closed. The coordinator runs `./opentr.sh engine models lock --set
+# diar` once after a pull and commits the result (`chore(engine): lock the speakrs model hashes`).
+#
+# Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
+# the operator's own deployment and never redistributed by this project.
+
+schema = 1
+
+[sets.diar]
+repository = "avencera/speakrs-models"
+revision = "67f963b6a1d94fcd4678948237b3cc8bd69bf1d8"
+# Under the models root: speakrs/<revision>/.
+dir = "speakrs"
+license = "CC-BY-4.0"
+gated = false
+
+[[sets.diar.files]]
+name = "plda_lda.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "plda_tr.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "plda_mu.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "plda_psi.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "plda_mean1.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "plda_mean2.npy"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "wespeaker-voxceleb-resnet34.min_num_samples.txt"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "segmentation-3.0.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.diar.files]]
+name = "wespeaker-multimask-tail.safetensors"
+size = 0
+sha256 = ""

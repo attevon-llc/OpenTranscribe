@@ -1,0 +1,113 @@
+---
+title: Engine (preview)
+description: Run the v0.8.0 Rust engine beside the stack, provision its models offline, and check it
+---
+
+# Engine (preview)
+
+`ot-engine` is the v0.8.0 Rust service that takes over the diarization and speaker-embedding hop.
+The Python side keeps its APIs, routing and Celery jobs; only the call that used to go to the
+diar-native sidecar goes to the engine. **Nothing changes unless you ask**: in this preview the
+engine is opt-in and the sidecar stays the default.
+
+## Start it
+
+```bash
+./opentr.sh engine models pull --set diar            # once: fetch the pinned models (see below)
+./opentr.sh start dev --with-engine                  # CPU-safe on its own
+./opentr.sh start dev --with-engine --gpu-device 1   # the engine and the other AI workers on GPU 1
+./opentr.sh start dev --fresh try1 --with-engine     # an isolated copy of the whole stack
+```
+
+The flag adds `docker-compose.engine.yml`, and `docker-compose.engine-gpu.yml` next to the GPU
+overlay when an NVIDIA runtime is present. It sets `DIAR_NATIVE_URL=http://ot-engine:8710` on the
+backend and the workers, because the engine serves the sidecar's routes (`/diarize`,
+`/embed_window`, `/healthz`, `/readyz`). Both set the same variable, so `--with-engine` together
+with `--with-diar-native` exits 2, and `--with-engine` stops the sidecar from auto-loading.
+`--no-engine` is the explicit off.
+
+| Detail | Behaviour |
+|---|---|
+| Port | None published. The engine listens on `:8710` (HTTP) and `:8711` (gRPC) inside the compose network. |
+| GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1). `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused by `./opentr.sh`, and the engine itself refuses to open it: opentr.sh passes the card and the forbidden cards as PCI bus ids (`gpu.declared`, `gpu.forbidden`), which the engine checks against the identity the driver reports. |
+| Shared card | While the Python worker still runs Whisper on the same card, set `ENGINE_RESERVED_EXTERNAL_MB` so the engine's VRAM budget accounts for it. |
+| `--fresh` | The service, the spool volume, the secret file, the models directory and the image tag are all per deployment, under `.fresh/<name>/engine/`. |
+| `rebuild-backend` | Keeps the engine overlay of a deployment that has the engine, so rebuilt workers keep their URL. |
+
+## The internal secret
+
+The engine refuses a call to its compatible routes without `Authorization: Bearer <secret>`. The
+secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created
+on first use and never printed; `OT_ENGINE_SECRET_FILE` moves it). Compose mounts it as a secret on
+the engine and on every service that calls it, and `OT_ENGINE_INTERNAL_SECRET_FILE` names the
+mount for the Python clients. It is never an environment variable.
+
+## Models, offline
+
+The engine loads its models from a pinned set listed in `engine/models/manifest.toml`: repository,
+commit and the size and sha256 of every file. The `diar` set is `avencera/speakrs-models`,
+CC-BY-4.0, ungated; attribution is in `NOTICE`. Nothing in the serving container touches the
+network.
+
+```bash
+./opentr.sh engine models pull --set diar     # one-shot container; refuses a file that differs from the manifest
+./opentr.sh engine models verify --set diar   # re-hash and write the marker engine-provision.json
+./opentr.sh engine models status              # verified | stale | unverified | failed, with the command to run
+```
+
+`scripts/download-models.sh` runs the same two steps when the engine image is built (set
+`OT_ENGINE_MODELS=false` to skip, `true` to require it). Files land in
+`<MODEL_CACHE_DIR>/engine/speakrs/<revision>/`.
+
+| State | Meaning |
+|---|---|
+| `verified` | The marker, the manifest entry and the files agree. |
+| `stale` | The manifest entry changed since `verify`; pull and verify again. |
+| `unverified` | No marker yet. |
+| `failed` | A file is missing or the wrong size. |
+
+Until the maintainers lock the manifest (`./opentr.sh engine models lock --set diar` after a pull,
+committed as a manifest change), `verify` fails closed: the sets carry names but no hashes.
+
+## Configuration and the pending values
+
+The engine reads layered TOML: built-in defaults, the GPU profile, an operator file, then
+`OT_ENGINE__<SECTION>__<KEY>` variables. Some values wait for a measurement and are marked pending;
+`ot-engine serve` refuses to start while one is left, and
+`./opentr.sh engine config print --effective` and `ot-engine config check <file> --deny-pending`
+show them.
+
+For the wave sweep only, `./opentr.sh start dev --with-engine --with-engine-sweep` mounts
+`engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**, chosen to be safe on
+a 12 GB card. It is never mounted by default; numbers taken with it are not release numbers.
+
+The in-network MinIO is a private address, which the engine's URL fence refuses unless the
+deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
+exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.
+
+## Check it
+
+```bash
+./opentr.sh engine healthcheck            # the process is serving
+./opentr.sh engine healthcheck --ready    # models verified and loaded; exits 1 while degraded
+./opentr.sh engine selftest               # the checks that need the container or a GPU
+./opentr.sh engine config print --effective
+```
+
+`/healthz` reports `engine = "ot-engine"`, the engine version, the profile, the configuration hash
+and the contract version. The admin stats payload carries them (`models.diarization.sidecar.engine`,
+with `Admin.Capacity` checked against this client's contract major: another major is reported as a
+reason, not served). `/readyz` is 503, and `/healthz` says `degraded`, while a decoder child
+outlives its session (`ot_engine_decode_unreaped_children` above 0): its slot stays taken until
+the container restarts. A file served by the engine is recorded with provider `ot-engine/speakrs`
+and the model revision, not `native`.
+
+`./opentr.sh engine <args>` runs `ot-engine <args>` in the engine container of the deployment you
+name with `--fresh <name>` (the engine publishes no port); `--dry-run` prints the command.
+`models pull` and `models lock` use a one-shot container instead.
+
+## Measuring with it
+
+`BENCH_DIAR_ENGINE=engine ./opentr.sh bench phase ti_solo --smoke` puts the engine in the bench
+stack in place of the sidecar and asserts that every file was served by it; a level served by
+PyAnnote, or by the other engine, is recorded as a fallback.

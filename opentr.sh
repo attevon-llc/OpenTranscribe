@@ -34,6 +34,10 @@ source ./scripts/lib/gpu-device.sh
 source ./scripts/lib/bench-stack.sh
 # shellcheck source=scripts/lib/bench-parity.sh
 source ./scripts/lib/bench-parity.sh
+# shellcheck source=scripts/lib/bench-rag.sh
+source ./scripts/lib/bench-rag.sh
+# shellcheck source=scripts/lib/engine-overlay.sh
+source ./scripts/lib/engine-overlay.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -208,7 +212,7 @@ show_help() {
   echo "                         repoints one worker and leaves five behind just makes two stacks"
   echo "                         fight over one card: GPU_DEVICE_ID, REDACTION_GPU_DEVICE_ID,"
   echo "                         GPU_SCALE_DEVICE_ID, GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID,"
-  echo "                         DIAR_NATIVE_GPU (the sidecar — omitted from this list until #719)."
+  echo "                         DIAR_NATIVE_GPU (the sidecar), ENGINE_GPU_DEVICE_ID (the --with-engine engine)."
   echo "                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own"
   echo "                         card on purpose — co-locating a multi-GB LLM with transcription is"
   echo "                         what that separation prevents); use LLM_TEST_GPU_DEVICE_ID=N ./opentr.sh"
@@ -256,6 +260,7 @@ show_help() {
   echo "                         Default model: Gemma 4 E4B (AWQ), GPU 2. See"
   echo "                         docker-compose.llm-test.yml for the Ollama alternative."
   embeddings_usage
+  engine_usage
   echo "  --with-diar-native   - Start the native diarization sidecar (diar-server), the"
   echo "                         PRIMARY engine when engine.diarizer_backend=native."
   echo "                         GPU: DIAR_NATIVE_GPU, else GPU_DEVICE_ID; the sidecar"
@@ -885,6 +890,7 @@ OVERLAY_TABLE=(
   "WITH_MONITORING_FLAG|docker-compose.monitoring.yml|monitoring"
   "WITH_LLM_TEST_FLAG|docker-compose.llm-test.yml|llm_test"
   "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|embeddings"
+  "WITH_ENGINE_FLAG|docker-compose.engine.yml|engine"
 )
 
 # Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
@@ -907,6 +913,7 @@ overlay_banner() {
       echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
       echo "   Scenarios: ok (default) error malformed upload-reject" ;;
     embeddings) embeddings_banner ;;
+    engine) engine_banner ;;
     llm_test)
       echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
       echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
@@ -2159,6 +2166,7 @@ parse_stack_options() {
   NO_DIAR_NATIVE_FLAG=""
   WITH_LLM_TEST_FLAG=""
   WITH_EMBEDDINGS_FLAG=""
+  WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -2323,6 +2331,9 @@ parse_stack_options() {
         embeddings_parse_flag "$1" || exit 2
         shift
         ;;
+      --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
+      --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
+      --with-engine-sweep) WITH_ENGINE_SWEEP_FLAG="--with-engine-sweep"; shift ;;
       --with-keycloak-test)
         WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
         shift
@@ -2355,6 +2366,7 @@ parse_stack_options() {
         ;;
     esac
   done
+  engine_resolve_flags
 }
 
 
@@ -2455,6 +2467,14 @@ start_app() {
       _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]:?set by scripts/lib/embeddings-overlay.sh}")
       _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
       _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]:?set by scripts/lib/embeddings-overlay.sh}")
+    fi
+    if [ -n "$WITH_ENGINE_FLAG" ]; then
+      _aux_services+=("${FRESH_ENGINE_SERVICES[@]}")
+      _aux_files+=("$(overlay_file_for WITH_ENGINE_FLAG)")
+      engine_fresh_pin "$FRESH_NAME"
+    fi
+    if [ -n "$WITH_ENGINE_SWEEP_FLAG" ]; then
+      _aux_files+=("docker-compose.engine-sweep.yml")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
@@ -2828,6 +2848,8 @@ start_app() {
   # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
   # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
   add_diar_native_overlay start
+  add_flag_overlay WITH_ENGINE_FLAG
+  engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
   add_flag_overlay WITH_EMBEDDINGS_FLAG
@@ -3306,6 +3328,8 @@ reset_and_init() {
   # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
   # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
   add_diar_native_overlay start
+  add_flag_overlay WITH_ENGINE_FLAG
+  engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
 
@@ -3946,6 +3970,11 @@ case "$1" in
     service_cmd_run shell "$@"
     ;;
 
+  engine)
+    shift
+    engine_run "$@"
+    ;;
+
   backup)
     shift
     backup_restore_run backup "$@"
@@ -3985,6 +4014,7 @@ case "$1" in
     NAS_FLAG=""
     WITH_DIAR_NATIVE_FLAG=""
     NO_DIAR_NATIVE_FLAG=""
+    WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
     shift || true  # drop "rebuild-backend"
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -4000,6 +4030,8 @@ case "$1" in
           NO_DIAR_NATIVE_FLAG="--no-diar-native"
           shift
           ;;
+        --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
+        --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
         *)
           echo "❌ rebuild-backend: unknown option '$1' (it rebuilds the default dev stack only; for a --fresh stack re-run: ./opentr.sh start dev --fresh <name>)" >&2
           exit 2
@@ -4032,6 +4064,7 @@ case "$1" in
     # mode keys off the sidecar container this deployment already has, so it never
     # starts one nobody asked for; see add_diar_native_overlay for why that predicate
     # and not the config one.
+    engine_rebuild_overlay
     add_diar_native_overlay rebuild
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as
@@ -4499,103 +4532,7 @@ case "$1" in
         ;;
 
       rag)
-        # Retrieval-quality benchmark (#403 Stage 1) — a PEER of the GPU arms
-        # above, not a mode of them. It measures nDCG/recall/MRR over an
-        # already-injected eval corpus and needs no GPU, no ASR and no LLM.
-        #
-        # It runs against a --fresh deployment rather than the otbench stack,
-        # because the corpus is injected there by scripts/inject-eval-corpus.sh
-        # and the measurement must be reproducible against a NAMED, isolated
-        # dataset. Same lesson as #399: address the target deployment's own
-        # container names and published ports, never the dev stack's — a bench
-        # arm that validates the wrong stack reports the wrong number.
-        RAG_FRESH_NAME=""
-        RAG_PORT_OFFSET=""
-        RAG_ARGS=()
-        shift 2  # drop "bench rag"
-        while [[ $# -gt 0 ]]; do
-          case "$1" in
-            --fresh|--port-offset)
-              if [[ $# -lt 2 ]]; then
-                echo "❌ $1 requires a value."
-                exit 1
-              fi
-              # start sanitizes the name into the project/offset-file name; match it.
-              if [[ "$1" == "--fresh" ]]; then
-                RAG_FRESH_NAME="$(fresh_sanitize_name "$2")"
-              else
-                RAG_PORT_OFFSET="$2"
-              fi
-              shift 2 ;;
-            *)             RAG_ARGS+=("$1"); shift ;;
-          esac
-        done
-
-        if [[ -n "$RAG_FRESH_NAME" && -z "$RAG_PORT_OFFSET" ]]; then
-          RAG_OFFSET_FILE=".fresh/${RAG_FRESH_NAME}.offset"
-          if [[ -f "$RAG_OFFSET_FILE" ]]; then
-            RAG_PORT_OFFSET="$(tr -d '[:space:]' < "$RAG_OFFSET_FILE")"
-          else
-            echo "❌ No offset recorded for fresh deployment '${RAG_FRESH_NAME}' (${RAG_OFFSET_FILE})."
-            echo "   Pass --port-offset N, or check './opentr.sh fresh-list'."
-            exit 1
-          fi
-        fi
-        RAG_PORT_OFFSET="${RAG_PORT_OFFSET:-0}"
-        if ! [[ "$RAG_PORT_OFFSET" =~ ^[0-9]+$ ]]; then
-          echo "❌ --port-offset must be a non-negative integer, got '${RAG_PORT_OFFSET}'."
-          exit 1
-        fi
-
-        # Verify the deployment we are about to measure is actually up, by ITS
-        # container names (otfresh-<name>-*), before exporting anything.
-        if [[ -n "$RAG_FRESH_NAME" ]]; then
-          RAG_OS_CONTAINER="otfresh-${RAG_FRESH_NAME}-opensearch"
-          if [ "$(docker ps --format '{{.Names}}' | grep -c "^${RAG_OS_CONTAINER}$")" -eq 0 ]; then
-            echo "❌ '${RAG_OS_CONTAINER}' is not running — the corpus is indexed there."
-            echo "   Start it:  ./opentr.sh start dev --fresh ${RAG_FRESH_NAME} --port-offset ${RAG_PORT_OFFSET}"
-            exit 1
-          fi
-        fi
-
-        # OT_EVAL_PYTHON exists because a git worktree does not carry the venv:
-        # it lives in the main checkout, and the harness runs on the host.
-        RAG_PYTHON="${OT_EVAL_PYTHON:-backend/venv/bin/python}"
-        if [[ ! -x "$RAG_PYTHON" ]]; then
-          echo "❌ No usable interpreter at '${RAG_PYTHON}'."
-          echo "   Create backend/venv (see 'Backend / venv' in CLAUDE.md), or set"
-          echo "   OT_EVAL_PYTHON=/path/to/venv/bin/python (needed in a worktree)."
-          exit 1
-        fi
-        if ! "$RAG_PYTHON" -c "import pytrec_eval" 2>/dev/null; then
-          echo "❌ The metric engine is missing. It is an EVAL-ONLY dependency, kept out of"
-          echo "   requirements.txt and the published images for licence reasons:"
-          echo "   ${RAG_PYTHON} -m pip install -r backend/requirements-eval.txt"
-          exit 1
-        fi
-
-        # Assigned, not defaulted: opentr.sh has already loaded .env, whose hosts
-        # are docker-network names (`postgres`, `opensearch`). The harness runs on
-        # the HOST, against published ports, so those names do not resolve.
-        RAG_HOST="${OT_EVAL_HOST:-localhost}"
-        export POSTGRES_HOST="$RAG_HOST"
-        export OPENSEARCH_HOST="$RAG_HOST"
-        export MINIO_HOST="$RAG_HOST"
-        export REDIS_HOST="$RAG_HOST"
-        export POSTGRES_PORT=$((5176 + RAG_PORT_OFFSET))
-        export REDIS_PORT=$((5177 + RAG_PORT_OFFSET))
-        export MINIO_PORT=$((5178 + RAG_PORT_OFFSET))
-        export OPENSEARCH_PORT=$((5180 + RAG_PORT_OFFSET))
-
-        echo "🔎 RAG retrieval benchmark (#403 Stage 1)"
-        [[ -n "$RAG_FRESH_NAME" ]] && echo "   Deployment: otfresh-${RAG_FRESH_NAME} (offset +${RAG_PORT_OFFSET})"
-        echo "   OpenSearch: ${OPENSEARCH_HOST}:${OPENSEARCH_PORT}   Postgres: ${POSTGRES_HOST}:${POSTGRES_PORT}"
-        echo "   No GPU, no ASR, no LLM — retrieval only (D6)."
-        echo ""
-        # Exit with the harness's own status. opentr.sh ends in `exit 0`, so a
-        # bench arm that just runs a command reports success however it failed —
-        # and this one is meant to be usable as a gate.
-        "$RAG_PYTHON" scripts/benchmark_rag.py "${RAG_ARGS[@]}"
+        bench_rag "${@:3}"
         exit $?
         ;;
 

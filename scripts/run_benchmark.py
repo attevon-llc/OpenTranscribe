@@ -50,6 +50,7 @@ PY = REPO / 'backend' / 'venv' / 'bin' / 'python'
 # the bench measures the PyAnnote fallback instead of v0.7.0's default native sidecar.
 _CORE_FILES = ['docker-compose.yml', 'docker-compose.gpu.yml', 'docker-compose.bench.yml']
 _DIAR_NATIVE_FILES = ['docker-compose.diar-native.yml', 'docker-compose.diar-native-gpu.yml']
+_ENGINE_FILES = ['docker-compose.engine.yml', 'docker-compose.engine-gpu.yml']
 BASE_FILES = _CORE_FILES + _DIAR_NATIVE_FILES
 GPU_SCALE_FILES = (
     _CORE_FILES
@@ -69,6 +70,28 @@ HEALTH_TIMEOUT = 240
 PING_TIMEOUT = 300
 PRELOAD_TIMEOUT = 240
 MIN_FREE_GB = 30
+
+
+def diar_engine_from_env(environ: Mapping[str, str]) -> str:
+    """``BENCH_DIAR_ENGINE``: which diarization engine the bench stack runs (default ``sidecar``)."""
+    value = environ.get('BENCH_DIAR_ENGINE', 'sidecar') or 'sidecar'
+    if value not in ('engine', 'sidecar'):
+        sys.exit(f'BENCH_DIAR_ENGINE must be engine or sidecar, got {value!r}.')
+    return value
+
+
+#: ``engine`` benches the v0.8.0 Rust engine in place of the diar-native sidecar; the stack, the
+#: corpus and the provenance assertion follow the selection.
+DIAR_ENGINE = diar_engine_from_env(os.environ)
+#: What media_file.diarization_provider records for each engine (diarizer_native.py).
+EXPECTED_PROVIDERS = {'sidecar': 'native', 'engine': 'ot-engine/speakrs'}
+
+
+def with_selected_engine(files: list[str]) -> list[str]:
+    """``files`` with the diar-native overlays swapped for the engine's when ``engine`` is chosen."""
+    if DIAR_ENGINE != 'engine':
+        return files
+    return [f for f in files if f not in _DIAR_NATIVE_FILES] + _ENGINE_FILES
 
 
 def log(msg: str) -> None:
@@ -211,7 +234,13 @@ def docker_rm_force(service_prefix: str) -> None:
 
 def teardown(env: dict) -> None:
     """Stop + wipe the bench stack. Safe: scoped to project otbench, *_bench_data only."""
-    compose(['down', '-v', '--remove-orphans'], ALL_FILES, env=env, profile='', check=False)
+    compose(
+        ['down', '-v', '--remove-orphans'],
+        with_selected_engine(ALL_FILES),
+        env=env,
+        profile='',
+        check=False,
+    )
     # Stragglers (scaled/split workers can linger if a profile run was interrupted).
     docker_rm_force('celery-worker-gpu')
 
@@ -563,7 +592,30 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         primary = phase.diarize_device_id
     env['REDACTION_GPU_DEVICE_ID'] = str(primary)
     env['DIAR_NATIVE_GPU'] = str(primary)
+    if DIAR_ENGINE == 'engine':
+        # The engine runs on the diarize card too, and brings its own secret file and image.
+        env['ENGINE_GPU_DEVICE_ID'] = str(primary)
+        env['OT_ENGINE_SECRET_FILE'] = str(engine_secret_file())
     return env
+
+
+def engine_secret_file() -> Path:
+    """The internal secret of the bench stack, created once through the shared shell helper."""
+    path = Path(
+        os.environ.get('OT_ENGINE_SECRET_FILE', REPO / 'secrets' / 'ot_engine_internal_secret')
+    )
+    subprocess.run(
+        [
+            'bash',
+            '-c',
+            'source "$1/scripts/lib/engine-overlay.sh" && engine_ensure_secret "$2"',
+            'x',
+            str(REPO),
+            str(path),
+        ],
+        check=True,
+    )
+    return path
 
 
 _DEVICE_ENV_KEYS = (
@@ -573,6 +625,7 @@ _DEVICE_ENV_KEYS = (
     'GPU_DIARIZE_DEVICE_ID',
     'REDACTION_GPU_DEVICE_ID',
     'DIAR_NATIVE_GPU',
+    'ENGINE_GPU_DEVICE_ID',
 )
 
 
@@ -600,10 +653,10 @@ def check_forbidden(selected: list[Phase]) -> None:
 
 def files_and_profile(mode: str) -> tuple[list[str], str]:
     if mode == 'gpu-scale':
-        return GPU_SCALE_FILES, 'gpu-scale'
+        return with_selected_engine(GPU_SCALE_FILES), 'gpu-scale'
     if mode == 'gpu-split':
-        return GPU_SPLIT_FILES, 'gpu-split'
-    return BASE_FILES, ''
+        return with_selected_engine(GPU_SPLIT_FILES), 'gpu-split'
+    return with_selected_engine(BASE_FILES), ''
 
 
 def gpu_workers_for(mode: str) -> list[str]:
@@ -628,20 +681,24 @@ def oom_detected(gpu_workers: list[str]) -> bool:
     return False
 
 
-# The provider media_file.diarization_provider records when the native sidecar served diarization
-# (diarizer_native.py sets "native"; the PyAnnote fallback records "pyannote").
-NATIVE_PROVIDER = 'native'
+# media_file.diarization_provider records who served diarization (EXPECTED_PROVIDERS above);
+# the PyAnnote fallback records "pyannote".
 # Levels whose files were not all served by the sidecar; main() exits non-zero if any.
 FALLBACK_LEVELS: list[str] = []
 
 
-def provenance_verdict(rows: list[list[str]]) -> str:
-    """'yes' only if there is at least one row and every row names the native sidecar.
+def provenance_verdict(rows: list[list[str]], expected: str | None = None) -> str:
+    """'yes' only if there is at least one row and every row names the selected engine.
+
+    ``expected`` defaults to the provider of ``BENCH_DIAR_ENGINE``'s choice: ``native`` for the
+    sidecar, ``ot-engine/speakrs`` for the engine. A level served by anything else, PyAnnote
+    included, is a fallback.
 
     A NULL/empty provider and "no rows" both fail closed: a level whose engine cannot be
     proven is never mixed into the baseline.
     """
-    if rows and all(r and r[0] == NATIVE_PROVIDER for r in rows):
+    want = expected or EXPECTED_PROVIDERS[DIAR_ENGINE]
+    if rows and all(r and r[0] == want for r in rows):
         return 'yes'
     return 'fallback'
 
@@ -742,7 +799,10 @@ def run_level(
             log(f'ABORT: benchmark_parallel exited {rc} for {label} — not recording.')
             return None
         if provenance_verdict(fetch_provenance()) != 'yes':
-            log(f'FALLBACK: {label} was not served entirely by the native sidecar.')
+            log(
+                f'FALLBACK: {label} was not served entirely by the selected engine '
+                f'({DIAR_ENGINE}: {EXPECTED_PROVIDERS[DIAR_ENGINE]}).'
+            )
             FALLBACK_LEVELS.append(label)
             if stable != 'oom':
                 stable = 'fallback'

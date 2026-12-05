@@ -10,6 +10,8 @@ use ot_engine_core::QueueConfig;
 use ot_engine_core::admission::AdmissionLimits;
 use ot_engine_core::registry::RegistryConfig;
 
+use crate::card_rules::{CardRules, CardRulesError};
+
 /// How often finished results are swept for expiry.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -24,6 +26,9 @@ pub enum SettingsError {
         /// Its value.
         value: String,
     },
+    /// A `[gpu]` card key names no card.
+    #[error(transparent)]
+    Card(#[from] CardRulesError),
     /// A size does not fit this platform.
     #[error("{key} = {value} does not fit in memory on this platform")]
     Size {
@@ -57,6 +62,8 @@ pub struct Settings {
     pub compat_routes_require_secret: bool,
     /// `observability.log_format`.
     pub log_format: LogFormat,
+    /// `gpu.declared` and `gpu.forbidden`, parsed.
+    pub card_rules: CardRules,
     /// The resolved GPU profile.
     pub profile: String,
     /// sha256 of the effective configuration.
@@ -81,7 +88,8 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// [`SettingsError`] when a listener address does not parse or a size does not fit.
+    /// [`SettingsError`] when a listener address does not parse, a size does not fit or a
+    /// `[gpu]` card key names no card.
     pub fn from_loaded(loaded: &Loaded) -> Result<Self, SettingsError> {
         let c = &loaded.config;
         // Config integers are counts and seconds well inside f64's exact range.
@@ -118,6 +126,7 @@ impl Settings {
             secret_file: PathBuf::from(&c.auth.internal_secret_file),
             compat_routes_require_secret: c.auth.compat_routes_require_secret,
             log_format: c.observability.log_format,
+            card_rules: CardRules::from_config(&c.gpu)?,
             profile: loaded.profile.clone(),
             config_sha256: loaded.sha256.clone(),
             config: c.clone(),

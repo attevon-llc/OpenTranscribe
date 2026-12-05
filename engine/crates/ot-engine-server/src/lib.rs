@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod card_rules;
+pub mod decode_settings;
 pub mod diar;
 pub mod gpu_glue;
 pub mod grpc;
@@ -12,6 +14,7 @@ pub mod http;
 pub mod ingest;
 pub mod jobs;
 pub mod logging;
+pub mod models;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

@@ -46,11 +46,11 @@ mod real {
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{
-        CudaDevice, DeviceSelection, Governor, ModelId, Residency, StaticLedger, VramBudget,
-        VramProbe,
+        CudaDevice, Governor, ModelId, Residency, StaticLedger, VramBudget, VramProbe,
     };
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
+    use crate::card_rules::CardRules;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
@@ -94,8 +94,9 @@ mod real {
 
     /// The card and its ledger, for a CUDA mode.
     fn ledger(cfg: &EngineConfig) -> Result<(Arc<CudaDevice>, Arc<StaticLedger>), String> {
-        let selected = DeviceSelection::new(0)
-            .resolve_system()
+        let selected = CardRules::from_config(&cfg.gpu)
+            .map_err(|e| e.to_string())?
+            .resolve_system(0)
             .map_err(|e| format!("the card cannot be selected: {e}"))?;
         let device = Arc::new(
             CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,

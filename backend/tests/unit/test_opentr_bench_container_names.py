@@ -391,6 +391,10 @@ def test_bench_rag_is_a_peer_arm_that_targets_an_isolated_deployment():
 
     rag = block[block.index("      rag)") :]
     rag = rag[: rag.index("\n      help|*)")]
+    # The arm itself is `bench_rag`, which lives in scripts/lib/bench-rag.sh (opentr.sh's size is
+    # ratcheted); the assertions below are about the whole arm.
+    assert "bench_rag " in rag, "the rag arm no longer delegates to scripts/lib/bench-rag.sh"
+    rag += (OPENTR.parent / "scripts" / "lib" / "bench-rag.sh").read_text(encoding="utf-8")
 
     assert "otfresh-${RAG_FRESH_NAME}-opensearch" in rag, (
         "the rag arm no longer verifies the fresh deployment's OWN OpenSearch "

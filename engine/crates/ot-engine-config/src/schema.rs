@@ -48,6 +48,13 @@ pub struct GpuConfig {
     pub pcm_arena_mb: u64,
     /// Cubin tier of the card.
     pub kernel_tier: KernelTier,
+    /// The card this engine must run on: a PCI bus id, a `GPU-` UUID or a host index; empty
+    /// declares none. The engine proves the card it opened by identity and refuses a different
+    /// one. Only the shape is checked here; the engine parses it with the GPU crate's matcher.
+    pub declared: String,
+    /// Cards the engine must never open, named the same way. A host index cannot be proven
+    /// inside a container: name those cards by PCI bus id or UUID there.
+    pub forbidden: Vec<String>,
 }
 
 /// Which kernel artifact crate serves the card.
@@ -123,6 +130,8 @@ pub struct DecodeConfig {
     pub address_space_mib: u64,
     /// Hosts a presigned URL may point at; empty refuses URLs.
     pub allowed_hosts: Vec<String>,
+    /// Whether a host on the allow-list may resolve to a loopback, private or shared address.
+    pub allow_private_networks: bool,
 }
 
 /// Directories the engine reads and writes.
@@ -241,6 +250,7 @@ pub enum MathMode {
 #[serde(rename_all = "snake_case")]
 pub enum WindowRule {
     /// Tile short audio to 10 s.
+    #[serde(rename = "tile_to_10s")]
     TileTo10s,
     /// Keep the native length.
     NativeLength,

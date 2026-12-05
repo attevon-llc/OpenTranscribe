@@ -12,7 +12,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import ColumnElement
+from sqlalchemy import func
 from sqlalchemy import text
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -236,3 +239,48 @@ def resolve_review(
         {"id": review_id, "user": user_id, "resolution": ReviewResolution(resolution).value},
     )
     return bool(rows_changed(result))
+
+
+def void_open_reviews_of_speakers(db: Session, speaker_ids: Any) -> int:
+    """Close as ``gone`` every open review of these speakers (a voiceprint purge ran over them).
+
+    Args:
+        db: Session; the caller commits with its own change.
+        speaker_ids: A ``SELECT speaker.id`` (the purge's scope), used as ``IN (...)``.
+
+    A voided review can no longer drive a re-embed, so a purged voice is never re-created
+    from the review queue.
+    """
+    review = SpeakerIdentityReview
+    result = db.execute(
+        update(review)
+        .where(review.resolved_at.is_(None), review.speaker_id.in_(speaker_ids))
+        .values(resolved_at=func.now(), resolution=ReviewResolution.GONE.value)
+        .execution_options(synchronize_session=False)
+    )
+    return rows_changed(result)
+
+
+def void_open_reviews_of_owner(
+    db: Session, *, user_id: int | None = None, organization_id: int | None = None
+) -> int:
+    """Close as ``gone`` the open reviews an erasure's subject owns (user, member, organization).
+
+    ``user_id`` alone: everything the user owns; with ``organization_id``: the member's reviews
+    in that organization; ``organization_id`` alone: the organization's.
+    """
+    review = SpeakerIdentityReview
+    if user_id is None and organization_id is None:
+        raise ValueError("an erasure names a user or an organization")
+    where: list[ColumnElement[bool]] = [review.resolved_at.is_(None)]
+    if user_id is not None:
+        where.append(review.owner_user_id == user_id)
+    if organization_id is not None:
+        where.append(review.organization_id == organization_id)
+    result = db.execute(
+        update(review)
+        .where(*where)
+        .values(resolved_at=func.now(), resolution=ReviewResolution.GONE.value)
+        .execution_options(synchronize_session=False)
+    )
+    return rows_changed(result)

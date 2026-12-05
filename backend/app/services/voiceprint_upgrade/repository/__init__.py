@@ -47,6 +47,8 @@ from app.services.voiceprint_upgrade.repository.reviews import get_review
 from app.services.voiceprint_upgrade.repository.reviews import insert_reviews
 from app.services.voiceprint_upgrade.repository.reviews import list_reviews
 from app.services.voiceprint_upgrade.repository.reviews import resolve_review
+from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews_of_owner
+from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews_of_speakers
 from app.services.voiceprint_upgrade.repository.runs import RunRow
 from app.services.voiceprint_upgrade.repository.runs import bump_totals
 from app.services.voiceprint_upgrade.repository.runs import create_run_if_absent
@@ -110,4 +112,6 @@ __all__ = [
     "set_run_progress",
     "set_run_state",
     "set_throttle",
+    "void_open_reviews_of_owner",
+    "void_open_reviews_of_speakers",
 ]

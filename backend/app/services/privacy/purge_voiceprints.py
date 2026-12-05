@@ -561,6 +561,7 @@ def purge_voiceprints_postgres(
             "files_skipped_quarantined",
             "profiles_retained",
             "identity_history_events_deleted",
+            "upgrade_reviews_voided",
         )
     }
     from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
@@ -729,6 +730,13 @@ def purge_voiceprints_postgres(
     )
     # What a voiceprint wrote is also gone from the speakers' history (#1336).
     counts["identity_history_events_deleted"] = forget_voiceprint_events(
+        db, _scope_speaker_ids(scope)
+    )
+    # An open voiceprint-upgrade review must not re-create a purged voice (its re-embed checks
+    # that the review is still open), so the purge closes them in the same commit.
+    from app.services.voiceprint_upgrade import repository as upgrade_repo
+
+    counts["upgrade_reviews_voided"] = upgrade_repo.void_open_reviews_of_speakers(
         db, _scope_speaker_ids(scope)
     )
     if pending_task_id is not None:

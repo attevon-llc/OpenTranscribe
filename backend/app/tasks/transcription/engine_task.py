@@ -25,6 +25,7 @@ import random
 import time
 from typing import Any
 
+from app.core import local_asr_catalog
 from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.constants import ENGINE_BUSY_JITTER_S
@@ -76,16 +77,18 @@ _DEADLINE_RETRY_S = 30.0
 
 
 def engine_model_id(family: str, model_name: str | None) -> str:
-    """The engine's model id for a catalog id (``large-v3-turbo`` -> ``whisper-large-v3-turbo``).
+    """The engine's model id for a model name: the catalog entry's ``engine_id``.
 
-    Empty means "the family's default". The ids are the descriptors' ``engine_id`` (plan
-    section 2.5): ``whisper-`` plus the catalog id, and a Parakeet id as it is.
+    Empty means "the family's default": no model named, or a model of another family (a Whisper
+    id kept in the plan while the user's family is Parakeet). A name outside the catalog goes
+    through unchanged, for the engine to refuse.
     """
     if not model_name:
         return ""
-    if family == "whisper" and not model_name.startswith("whisper-"):
-        return f"whisper-{model_name}"
-    return model_name
+    entry = local_asr_catalog.find(model_name)
+    if entry is None:
+        return model_name
+    return entry.engine_id if entry.family == family else ""
 
 
 def _job_inputs(

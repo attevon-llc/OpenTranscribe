@@ -15,11 +15,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.services.engine_switch import asr_family_of
+from app.core import local_asr_catalog
 from app.services.engine_switch import enabled_families
 from app.services.pipeline_plan import PipelinePlan
 
 from .hooks import DispatchBlockedError
+from .user_settings import _get_user_transcription_settings
 
 #: ``detail["code"]`` of the refusal of a model whose family cannot run here.
 ASR_FAMILY_UNAVAILABLE = "asr_family_unavailable"
@@ -43,20 +44,32 @@ class EngineRoute:
         return cls(**data) if data else None
 
 
+def _family_for(db: Session, user_id: int, whisper_model: str | None) -> str:
+    """The family a file runs on: its named model's catalog family, else the user's choice.
+
+    ``auto`` (the deployment default) maps to Whisper; ``parakeet`` is only ever the user's or
+    the deployment's explicit choice, or a named Parakeet model.
+    """
+    named = local_asr_catalog.find(whisper_model) if whisper_model else None
+    if named is not None:
+        return named.family
+    chosen = _get_user_transcription_settings(db, user_id)["asr_family"]
+    return "parakeet" if chosen == "parakeet" else "whisper"
+
+
 def resolve_engine_route(
-    db: Session, plan: PipelinePlan, *, whisper_model: str | None
+    db: Session, plan: PipelinePlan, *, whisper_model: str | None, user_id: int
 ) -> EngineRoute | None:
     """The engine route for a file, ``None`` for the Python path.
 
     Raises:
-        DispatchBlockedError: 409 ``asr_family_unavailable``, a Parakeet model while Parakeet
-            is not enabled. The Python path cannot run it, and it is never silently run on
+        DispatchBlockedError: 409 ``asr_family_unavailable``, Parakeet (a named model or the
+            user's family) while Parakeet is not enabled. The Python path cannot run it, and it is never silently run on
             Whisper.
     """
     if plan.transcription.engine != "local_gpu":
         return None
-    model = whisper_model or plan.transcription.model
-    family = asr_family_of(model)
+    family = _family_for(db, user_id, whisper_model)
     enabled = enabled_families(db)
     if family not in enabled:
         if family == "parakeet":

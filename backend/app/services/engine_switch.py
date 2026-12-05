@@ -43,8 +43,3 @@ def enabled_families(db: Session) -> frozenset[str]:
     if backend.lower() != ENGINE_PIPELINE_BACKEND_ENGINE or not engine_registered():
         return frozenset()
     return parse_families(values.get(ENGINE_FAMILIES_KEY))
-
-
-def asr_family_of(model: str | None) -> str:
-    """The engine family a local model id belongs to (``parakeet*`` or Whisper)."""
-    return "parakeet" if (model or "").lower().startswith("parakeet") else "whisper"

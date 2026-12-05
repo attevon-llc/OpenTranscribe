@@ -23,12 +23,20 @@ def _counts(run: RunRow) -> dict[str, Any]:
     return {key: int(totals.get(key, 0)) for key in (*keys, "residuals")}
 
 
-def run_paused(run: RunRow) -> None:
-    """The run needs a person (model changed, model unpinned, verify mismatch)."""
+def run_paused(run: RunRow, detail: dict[str, Any] | None = None) -> None:
+    """The run needs a person (model changed or unpinned, verify mismatch, held voices).
+
+    ``detail`` carries counts and uuids only (never a name, title or text).
+    """
     notify_migration_admin(
         run.started_by_user_id,
         PAUSED_EVENT,
-        {"run_uuid": run.uuid, "pause_reason": run.pause_reason, "totals": _counts(run)},
+        {
+            "run_uuid": run.uuid,
+            "pause_reason": run.pause_reason,
+            "totals": _counts(run),
+            **(detail or {}),
+        },
     )
 
 

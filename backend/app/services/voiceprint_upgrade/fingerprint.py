@@ -10,6 +10,7 @@ with ``model_unpinned`` instead of writing vectors nobody can attribute.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from app.core import embedding_models
 from app.engine_client.embed import EmbedFingerprint
@@ -62,7 +63,7 @@ def fill_index_meta(fingerprint: EmbedFingerprint) -> None:
         update_speaker_index_meta(missing)
 
 
-def pause(run: RunRow, reason: PauseReason) -> StepResult:
+def pause(run: RunRow, reason: PauseReason, detail: dict[str, Any] | None = None) -> StepResult:
     """Pause a running run for a person, tell the admin who started it, stop the chain."""
     with _db.session_scope() as db:
         paused = repo.set_run_state(
@@ -74,5 +75,5 @@ def pause(run: RunRow, reason: PauseReason) -> StepResult:
         )
     if paused is not None:
         logger.error("Voiceprint upgrade %s paused: %s", run.uuid, reason.value)
-        notify.run_paused(paused)
+        notify.run_paused(paused, detail)
     return StepResult.stop()

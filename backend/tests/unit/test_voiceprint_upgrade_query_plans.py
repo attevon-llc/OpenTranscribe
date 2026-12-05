@@ -389,3 +389,48 @@ def test_the_uuid_lookups_use_their_unique_indexes(db_session, seeded):
     )
     (profiles,) = _worker_indexed(db_session, lambda: reads.profile_uuids(db_session, [1, 2, 3]))
     assert "Index" in by_uuid and "Index" in profiles, (by_uuid, profiles)
+
+
+def _core_plans(db, call) -> list[str]:
+    """Plans of the SQLAlchemy Core statements ``call`` issues (binds rendered as literals)."""
+    from sqlalchemy.dialects import postgresql
+
+    captured: list = []
+    real = db.execute
+
+    def spy(stmt, *a, **k):
+        captured.append(stmt)
+        return real(stmt, *a, **k)
+
+    db.execute = spy
+    try:
+        call()
+    finally:
+        del db.execute
+    db.execute(text("SET LOCAL enable_seqscan = off"))
+    sqls = [
+        str(s.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+        for s in captured
+    ]
+    return ["\n".join(r[0] for r in db.execute(text("EXPLAIN " + sql))) for sql in sqls]
+
+
+def test_the_held_voice_scans_use_indexes(db_session, seeded):
+    from app.services.voiceprint_upgrade.repository import holds
+
+    db_session.execute(
+        text("UPDATE media_file SET legal_hold = true WHERE id = :f"), {"f": seeded["first_file"]}
+    )
+    db_session.execute(text("ANALYZE media_file"))
+    assert holds.held_items_page(db_session, seeded["run"].id, 0, 500), "control: a held item"
+    calls = {
+        "items": lambda: holds.held_items_page(db_session, seeded["run"].id, 0, 500),
+        "profiles": lambda: holds.held_profiles_page(db_session, 0, 500),
+        "profile_ids": lambda: holds.held_profile_ids(db_session, [1, 2, 3]),
+    }
+    plans = {name: _core_plans(db_session, call) for name, call in calls.items()}
+    assert all(len(p) == 1 for p in plans.values()), plans
+    for (plan,) in plans.values():
+        for table in ("voiceprint_upgrade_item", "speaker", "speaker_profile"):
+            assert f"Seq Scan on {table}\n" not in plan + "\n", plan
+            assert f"Seq Scan on {table} " not in plan, plan

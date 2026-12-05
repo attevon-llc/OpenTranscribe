@@ -97,6 +97,9 @@ class PauseReason(StrEnum):
     #: can be checked against it: fail closed rather than write unattributable vectors.
     MODEL_UNPINNED = "model_unpinned"
     VERIFY_MISMATCH = "verify_mismatch"
+    #: A voiceprint of a legally held file has no ``speakers_v5`` copy yet, so deleting the
+    #: legacy index would destroy it (open question O-2 pending: fail closed).
+    HELD_VOICEPRINTS_UNMIGRATED = "held_voiceprints_unmigrated"
 
 
 class ReviewReason(StrEnum):

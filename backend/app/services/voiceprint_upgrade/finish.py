@@ -6,7 +6,9 @@ Verify runs in pages (state ``verifying``) and only counts; it changes nothing:
 2. ``profiles``: every profile is ``ok`` with a v5 profile document or ``needs_sample`` without;
 3. ``final``: exactly this run is open, and ``totals`` equals a fresh grouped recount of items.
 
-Any mismatch pauses the run with ``verify_mismatch`` and the legacy indexes are NOT deleted. Only a
+Any mismatch pauses the run with ``verify_mismatch`` and the legacy indexes are NOT deleted.
+Before both the final check and the delete, a held file's voice that exists only in the legacy
+index pauses the run with ``held_voiceprints_unmigrated`` (``held.py``; O-2 pending, fail closed). Only a
 clean verify reaches ``finish``, which deletes ``speakers_v3``, ``speakers_v4`` and
 ``speakers_v3_backup``, checks each is gone, completes the run and tells the admin.
 """
@@ -20,6 +22,7 @@ from datetime import datetime
 from app.core.embedding_models import get_speaker_index_v5
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint
+from app.services.voiceprint_upgrade import held
 from app.services.voiceprint_upgrade import notify
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade import source_index
@@ -79,7 +82,24 @@ def _verify_profiles(run: RunRow, cursor: dict) -> StepResult:
     )
 
 
+def _held_gap_pause(run: RunRow) -> StepResult | None:
+    """Pause (and keep every legacy index) while a held voice exists only in the legacy index."""
+    gap = held.unmigrated_held_voices(run)
+    if not gap:
+        return None
+    logger.error(
+        "Voiceprint upgrade %s: %d held speaker(s) and %d held profile(s) have no v5 copy",
+        run.uuid,
+        gap.speakers,
+        gap.profiles,
+    )
+    return fingerprint.pause(run, PauseReason.HELD_VOICEPRINTS_UNMIGRATED, gap.to_json())
+
+
 def _verify_final(run: RunRow, cursor: dict) -> StepResult:
+    blocked = _held_gap_pause(run)
+    if blocked is not None:
+        return blocked
     with _db.session_scope() as db:
         open_ = repo.open_run(db)
         current = repo.get_run(db, run.uuid)
@@ -122,7 +142,13 @@ def run_verify(run: RunRow) -> StepResult:
 
 
 def run_finish(run: RunRow) -> StepResult:
-    """Delete the legacy indexes (each checked gone), complete the run, notify. Ends the chain."""
+    """Delete the legacy indexes (each checked gone), complete the run, notify. Ends the chain.
+
+    The held-voice check runs again here: a hold placed after verify must still stop the delete.
+    """
+    blocked = _held_gap_pause(run)
+    if blocked is not None:
+        return blocked
     still_there = source_index.delete_legacy_indices()
     if still_there:
         logger.error("Voiceprint upgrade %s: legacy indexes not deleted: %s", run.uuid, still_there)

@@ -1013,15 +1013,15 @@ _T_STATUS = (
     "reset_file_for_retry, which refuses a held file"
 )
 
-#: Wave E open question O-2, applied as its recommendation: a voiceprint vector is DERIVED,
-#: re-computable index data (like the search index), not frozen content. The upgrade re-embeds a
-#: held file's speakers from the unchanged audio and stored timestamps, never alters the
-#: transcript, names or links, and the legacy vectors it deletes at finish are preserved by the
-#: pre-upgrade OpenSearch snapshot the upgrade guide mandates.
+#: Wave E open question O-2 is PENDING the owner, so the upgrade fails closed on holds: it only
+#: ADDS a v5 copy of a held file's voiceprint (from the unchanged audio and timestamps; no
+#: transcript, name or link changes), never erases a held profile's centroid, and pauses with
+#: ``held_voiceprints_unmigrated`` instead of deleting a legacy index while any held voice has no
+#: v5 copy (``services/voiceprint_upgrade/held.py``). Nothing held is destroyed or altered.
 _T_VOICEPRINT_UPGRADE = (
-    "re-derives voiceprint vectors (derived, re-computable index data, plan O-2) from a held "
-    "file's unchanged audio and timestamps; changes no transcript, name or link, and the legacy "
-    "vectors it retires are kept by the mandated pre-upgrade OpenSearch snapshot"
+    "only adds v5 copies of a held file's voiceprints and refuses to delete a legacy index while "
+    "a held voice lacks one (fail closed until the owner rules on O-2); changes no transcript, "
+    "name or link and erases no held centroid"
 )
 
 TASK_EXEMPT: dict[str, str] = {

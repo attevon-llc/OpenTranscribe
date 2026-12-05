@@ -22,10 +22,12 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 
+from app.services.profile_embedding_service import ProfileEmbeddingService
 from app.services.speaker_cleanup import SpeakerImpact
 from app.services.speaker_cleanup import reconcile_speaker_impact
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import repository as repo
+from app.services.voiceprint_upgrade.repository import holds
 from app.services.voiceprint_upgrade.repository import worker_reads as reads
 from app.services.voiceprint_upgrade.repository.runs import RunRow
 from app.services.voiceprint_upgrade.step_types import StepResult
@@ -46,13 +48,27 @@ def _after(run: RunRow) -> int:
     return int((run.cursor or {}).get("after", 0))
 
 
-def _profile_page(run: RunRow, phase: Phase) -> list[tuple[int, int]]:
-    """``(profile_id, owner_id)`` of the next page."""
+def _profile_page(run: RunRow, phase: Phase) -> tuple[list[tuple[int, int]], set[int]]:
+    """``(profile_id, owner_id)`` of the next page, and which of them hold a held voice."""
     with _db.session_scope() as db:
         if phase == Phase.REBUILD_PROFILES_1:
             refs = repo.profiles_to_rebuild(db, run.id, 1, _after(run), BATCH)
-            return [(p.id, p.user_id) for p in refs]
-        return [(p.id, p.user_id) for p in reads.profiles_page(db, _after(run), BATCH)]
+            page = [(p.id, p.user_id) for p in refs]
+        else:
+            page = [(p.id, p.user_id) for p in reads.profiles_page(db, _after(run), BATCH)]
+        return page, holds.held_profile_ids(db, [p for p, _ in page])
+
+
+def _rebuild_held(profile_ids: set[int]) -> None:
+    """Refresh a held profile's centroid from whatever members migrated, never erase it.
+
+    ``strict=False``: with no member vector the stored centroid is left as it is (the strict
+    reconcile would erase it, and a held file's voice cannot be recomputed). ``held.py`` then
+    keeps the legacy index while such a profile has no v5 copy.
+    """
+    for profile_id in sorted(profile_ids):
+        with _db.session_scope() as db:
+            ProfileEmbeddingService.update_profile_embedding(db, profile_id, strict=False)
 
 
 def _cluster_page(run: RunRow) -> list[tuple[int, str, int]]:
@@ -87,12 +103,14 @@ def _finish_page(run: RunRow, phase: Phase, last_id: int | None, residuals: int)
 def run_rebuild_profiles(run: RunRow) -> StepResult:
     """Rebuild the next ≤ 50 profiles of the phase's set, grouped by owner."""
     phase = Phase(run.phase)
-    page = _profile_page(run, phase)
+    page, held = _profile_page(run, phase)
     if not page:
         return _finish_page(run, phase, None, 0)
+    _rebuild_held(held)
     by_owner: dict[int, set[int]] = defaultdict(set)
     for profile_id, owner in page:
-        by_owner[owner].add(profile_id)
+        if profile_id not in held:
+            by_owner[owner].add(profile_id)
     impacts = [SpeakerImpact(owner_ids={o}, profile_ids=ids) for o, ids in by_owner.items()]
     return _finish_page(run, phase, max(p for p, _ in page), _reconcile(impacts))
 

@@ -12,9 +12,6 @@ repository.workspace = true
 # Builds `tests/bin/fake_child.rs`, a protocol-speaking child for the parent-side tests. The
 # crate enables it for itself through the dev-dependency below.
 test-child = []
-# The `Stage` adapters over ot-engine-core's job types (src/stage.rs). They need L1-C's core, which
-# was not merged when this crate was written; the coordinator deletes this feature on merging.
-core-stages = []
 
 [[bin]]
 name = "fake-child"

@@ -20,7 +20,6 @@ pub mod session;
 pub mod source;
 pub mod spool;
 pub mod ssrf;
-#[cfg(feature = "core-stages")]
 pub mod stage;
 pub mod wav;
 pub mod waveform;

@@ -1,9 +1,7 @@
 //! The ingest stages as the engine core's [`Stage`] implementations.
 //!
 //! Thin adapters over [`Ingest`]: they turn a `JobCtx` into a [`JobHandle`], write the timings and
-//! decode facts into the job's meter, and map every failure onto an [`EngineError`]. Compiled
-//! with the `core-stages` feature, which L1-D's lane could not build before L1-C's job types
-//! were merged; the coordinator removes the gate on merging the two.
+//! decode facts into the job's meter, and map every failure onto an [`EngineError`].
 
 use std::sync::Arc;
 

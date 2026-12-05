@@ -1,6 +1,5 @@
 //! The ingest stages through the engine core's `Stage` trait and a real admission controller.
 
-#![cfg(feature = "core-stages")]
 #![expect(clippy::unwrap_used, reason = "tests assert by panicking")]
 
 mod common;

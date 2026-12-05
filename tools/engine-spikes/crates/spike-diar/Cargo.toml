@@ -1,0 +1,41 @@
+[package]
+name = "spike-diar"
+description = "Diarization-side measurement spikes: speakrs speed and DER inputs, tuning, embedding drift, calibration, batching"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Internal: the speakrs-backed code. Never selected alone; use a CUDA feature.
+gpu = ["dep:speakrs"]
+# Driver-only kernels for Ampere (RTX 30 series, A10, A6000): the card these spikes target.
+cuda-rtx30 = ["gpu", "speakrs/cuda-rtx30"]
+# Every kernel tier plus the cuDNN/cuBLAS fallback; the second build the plan asks for.
+cuda = ["gpu", "speakrs/cuda"]
+# Per-stage segmentation and embedding timings. speakrs exposes them only behind its `_metrics`
+# feature (listed in its docs.rs feature set); it is off for the speed rows.
+stage-timings = ["speakrs?/_metrics"]
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+speakrs = { workspace = true, optional = true }
+spike-common.workspace = true
+thiserror.workspace = true
+
+[[bin]]
+name = "spike-speakrs-diarize"
+path = "src/bin/spike-speakrs-diarize.rs"
+required-features = ["gpu"]
+
+[[bin]]
+name = "spike-speakrs-tune"
+path = "src/bin/spike-speakrs-tune.rs"
+required-features = ["gpu"]
+
+[lints]
+workspace = true

@@ -32,7 +32,10 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target
 cd "$WORKSPACE"
 
 # "<package>:<comma separated features>" pairs, one per GPU build the gates must compile.
-GPU_FEATURE_SETS=()
+GPU_FEATURE_SETS=(
+  "spike-diar:cuda-rtx30,stage-timings"
+  "spike-diar:cuda"
+)
 
 run_fmt() { cargo fmt --all -- --check; }
 

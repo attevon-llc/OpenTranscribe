@@ -18,8 +18,13 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
-# Added by the spike that first needs them: spike-common (path), clap, speakrs, cudakit, half,
-# scriptrs, ct2rs. The avencera crates are pinned exactly (risk R1: single-maintainer crates).
+# A dependency is added by the spike that first needs it. The avencera crates are pinned exactly
+# (risk R1: single-maintainer crates with moving APIs).
+spike-common = { path = "crates/spike-common" }
+clap = { version = "=4.6.10", features = ["derive"] }
+# speakrs 0.8.1: https://docs.rs/speakrs/0.8.1, https://github.com/avencera/speakrs (README,
+# docs/cuda.md). No backend is on by default; a spike enables `cuda-rtx30` or `cuda` itself.
+speakrs = { version = "=0.8.1", default-features = false, features = ["online"] }
 hound = "=3.5.1"
 nvml-wrapper = "=0.13.0"
 serde = { version = "=1.0.229", features = ["derive"] }

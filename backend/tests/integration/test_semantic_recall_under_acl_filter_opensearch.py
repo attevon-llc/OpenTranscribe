@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from app.services.search.space_routing import resolve
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
@@ -138,6 +139,7 @@ def _semantic_files(user_id: int, client: Any, name: str, monkeypatch) -> list[s
         has_speaker_filter=False,
         use_neural=True,
         search_pipeline=ensure_fusion_pipeline(),
+        space=resolve(None),
     )
     return [hit.file_uuid for hit in response.results]
 

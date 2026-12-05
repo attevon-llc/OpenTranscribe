@@ -39,6 +39,7 @@ from typing import Any
 
 import pytest
 
+from app.services.search.space_routing import resolve
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
@@ -329,6 +330,7 @@ def _search(
         has_speaker_filter=bool(fs.get("speakers")),
         use_neural=neural,
         search_pipeline=pipeline,
+        space=resolve(None),
     )
 
 

@@ -25,6 +25,11 @@ pub struct ScratchFileSource {
 }
 
 impl ScratchFileSource {
+    /// The open file, for readers that need `Read + Seek` (the WAV handoff).
+    pub fn file(&self) -> &File {
+        &self.file
+    }
+
     /// Opens `path` (absolute under `root`, or relative to it).
     ///
     /// # Errors

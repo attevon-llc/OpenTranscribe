@@ -31,6 +31,7 @@ bytes.workspace = true
 cap-fs-ext.workspace = true
 cap-std.workspace = true
 futures-util.workspace = true
+hound.workspace = true
 landlock.workspace = true
 libc.workspace = true
 memmap2.workspace = true

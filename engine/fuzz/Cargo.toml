@@ -13,12 +13,27 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "=0.4.13"
+ot-engine-audio = { path = "../crates/ot-engine-audio" }
 ot-engine-proto = { path = "../crates/ot-engine-proto" }
 prost = "=0.14.6"
 
 [[bin]]
 name = "decode_job_request"
 path = "fuzz_targets/decode_job_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "child_frames"
+path = "fuzz_targets/child_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wav_header"
+path = "fuzz_targets/wav_header.rs"
 test = false
 doc = false
 bench = false

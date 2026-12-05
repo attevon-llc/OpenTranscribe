@@ -97,6 +97,8 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"]
 # rustix: https://docs.rs/rustix/1.1.6 (safe wrappers over fadvise, setrlimit, prctl, kill).
 rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
 url = "=2.5.9"
+# WAV handoff: https://docs.rs/hound/3.5.1 (WavReader, WavSpec).
+hound = "=3.5.1"
 # Sandbox (L1-D): https://docs.rs/seccompiler/0.5.0, https://docs.rs/landlock/0.4.8,
 # https://docs.rs/libc/0.2.191 (syscall numbers only).
 seccompiler = { version = "=0.5.0", default-features = false }

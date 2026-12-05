@@ -107,3 +107,24 @@ def test_an_opensearch_score_is_converted_before_the_threshold(world, monkeypatc
     drive(world, world.run(), until="catchup")
     assert fakes.knn == {}
     assert world.reviews() == [(sid, "low_confidence", None, None)]
+
+
+def test_the_rematch_knn_is_limited_to_the_files_accessible_profiles(world, monkeypatch):
+    """A profile the upload matcher could not propose for this file is never a candidate."""
+    from app.services.voiceprint_upgrade import rematch
+
+    fakes = install_identity_fakes(world, monkeypatch)
+    own, foreign = world.profile("Own"), world.profile("Foreign")
+    sid, suuid = world.speaker(
+        world.file(), display_name="Own", profile_id=own, identity_source="voiceprint"
+    )
+    fakes.knn[suuid] = [
+        {"profile_id": foreign, "similarity": 0.97},
+        {"profile_id": own, "similarity": 0.90},
+    ]
+    monkeypatch.setattr(
+        rematch, "accessible_profiles", lambda db, page: {sp.media_file_id: {own} for sp in page}
+    )
+    drive(world, world.run(), until="catchup")
+    assert fakes.accessible and fakes.accessible[0] == {own}
+    assert world.reviews() == [], "a profile outside the file's reach was proposed"

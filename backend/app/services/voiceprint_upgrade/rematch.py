@@ -25,6 +25,7 @@ import numpy as np
 
 from app.services.opensearch_service.profiles import msearch_profile_knn_batch
 from app.services.opensearch_service.speaker_read import get_speaker_embeddings_batch
+from app.services.permission_service import PermissionService
 from app.services.speaker_identity_rules import blacklisted_profile_ids
 from app.services.speaker_identity_rules import cannot_link_partners
 from app.services.speaker_matching.thresholds import ConfidenceLevel
@@ -70,23 +71,43 @@ def _blocked(db, speaker_ids: list[int]) -> dict[int, set[int]]:
     return blocked
 
 
+def accessible_profiles(db, page: list[RematchSpeaker]) -> dict[int, set[int]]:
+    """Each file's matchable profiles, as the upload matcher computes them (shared collections
+    included): one lookup per distinct file of the page, never per speaker."""
+    return {
+        file_id: PermissionService.get_accessible_profile_ids_for_file(db, user_id, file_id)
+        for file_id, user_id in {(sp.media_file_id, sp.user_id) for sp in page}
+    }
+
+
 def machine_reviews(
-    run: RunRow, page: list[RematchSpeaker], blocked: dict[int, set[int]]
+    run: RunRow,
+    page: list[RematchSpeaker],
+    blocked: dict[int, set[int]],
+    accessible: dict[int, set[int]],
 ) -> list[NewReview]:
-    """The rule for machine identities over one page (no session open)."""
+    """The rule for machine identities over one page (no session open).
+
+    The kNN runs per file with that file's accessible profiles, like the upload matcher, so a
+    candidate is one the matcher itself could have proposed.
+    """
     vectors = get_speaker_embeddings_batch([sp.speaker_uuid for sp in page], strict=True)
-    groups: dict[tuple[int, int | None], dict[str, list[float]]] = defaultdict(dict)
+    groups: dict[int, dict[str, list[float]]] = defaultdict(dict)
+    scope: dict[int, tuple[int, int | None]] = {}
     for sp in page:
         if sp.speaker_uuid in vectors:
-            groups[(sp.user_id, sp.organization_id)][sp.speaker_uuid] = vectors[sp.speaker_uuid]
+            groups[sp.media_file_id][sp.speaker_uuid] = vectors[sp.speaker_uuid]
+            scope[sp.media_file_id] = (sp.user_id, sp.organization_id)
     matches: dict[str, list[dict]] = {}
-    for (user_id, org_id), embeddings in groups.items():
+    for file_id, embeddings in groups.items():
+        user_id, org_id = scope[file_id]
         matches.update(
             msearch_profile_knn_batch(
                 embeddings,
                 user_id,
                 threshold=ConfidenceLevel.HIGH,
                 k=KNN_K,
+                accessible_profile_ids=accessible.get(file_id),
                 organization_id=org_id,
                 strict=True,
             )
@@ -148,12 +169,13 @@ def run_rematch(run: RunRow) -> StepResult:
         if stage == MACHINE:
             page = repo.machine_identity_speakers(db, run.id, after, BATCH)
             blocked = _blocked(db, [sp.speaker_id for sp in page])
+            accessible = accessible_profiles(db, page)
         else:
             page = repo.human_linked_speakers(db, run.id, after, BATCH)
             uuids = reads.profile_uuids(db, [sp.profile_id for sp in page])
             threshold = read_thresholds(db).outlier_threshold
     if page and stage == MACHINE:
-        reviews = machine_reviews(run, page, blocked)
+        reviews = machine_reviews(run, page, blocked, accessible)
     elif page:
         reviews = outlier_reviews(run, page, uuids, threshold)
     else:

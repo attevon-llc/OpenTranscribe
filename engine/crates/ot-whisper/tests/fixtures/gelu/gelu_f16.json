@@ -1,0 +1,10 @@
+{
+  "capability": [
+    8,
+    6
+  ],
+  "cuda": "13.0",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "entries": 65536,
+  "torch": "2.11.0+cu130"
+}

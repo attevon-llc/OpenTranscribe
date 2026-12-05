@@ -9,12 +9,13 @@
 # container: https://github.com/avencera/cudakit/blob/master/scripts/setup-gpu-box.sh
 #
 # Building kernels needs no GPU: cuda-oxide and ptxas only compile. Build the image from the
-# repository root, then run the xtask on a bind mount of the checkout as your own user:
+# repository root, then run the xtask through scripts/kernel-builder.sh, which bind-mounts the
+# checkout as your own user, fetches the crates once with network, and runs every build and
+# check with `--network none` and `cargo --offline --locked`:
 #
 #   docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:918bbde engine/docker
-#   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
-#     -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
-#     ot-kernel-builder:918bbde cargo xtask kernels build
+#   scripts/kernel-builder.sh fetch
+#   scripts/kernel-builder.sh build
 #
 # docs-site/docs/developer-guide/engine-kernels.md is the full procedure. To move a pin, change
 # it here AND in projects.rs (and the kernel crates' cuda-device rev) in one commit, rebuild every

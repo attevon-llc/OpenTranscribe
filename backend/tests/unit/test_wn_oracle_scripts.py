@@ -273,7 +273,7 @@ def test_the_ordinal_check_alone_refuses_gpu_zero_and_junk(script: Path, gpu: st
     )
 
 
-def test_the_kernel_leg_plans_build_check_kernels_then_stages_per_model() -> None:
+def test_the_kernel_leg_plans_fetch_build_check_kernels_then_stages_per_model() -> None:
     done = _leg(
         _KERNEL_LEG,
         "--dry-run",
@@ -287,10 +287,12 @@ def test_the_kernel_leg_plans_build_check_kernels_then_stages_per_model() -> Non
     assert done.returncode == 0, done.stderr
     steps = [line for line in done.stdout.splitlines() if line.startswith("+ ")]
     kinds = [
-        "build"
-        if " kernels build " in s
+        "fetch"
+        if "kernel-builder.sh fetch" in s
+        else "build"
+        if "kernel-builder.sh build " in s
         else "check"
-        if " kernels check " in s
+        if "kernel-builder.sh check " in s
         else "kernels"
         if " kernels --all " in s
         else "stages"
@@ -298,9 +300,10 @@ def test_the_kernel_leg_plans_build_check_kernels_then_stages_per_model() -> Non
         else "?"
         for s in steps
     ]
-    assert kinds == ["build", "check", "kernels", "stages", "stages"], steps
-    assert "--project whisper" in steps[0] and "K-9.json" in steps[2]
-    assert "--model <models-dir>/turbo" in steps[3] and "--model <models-dir>/large-v3" in steps[4]
+    assert kinds == ["fetch", "build", "check", "kernels", "stages", "stages"], steps
+    assert "--project whisper" in steps[1] and "--project whisper --rebuild" in steps[2]
+    assert "K-9.json" in steps[3]
+    assert "--model <models-dir>/turbo" in steps[4] and "--model <models-dir>/large-v3" in steps[5]
 
 
 def _key_prefix(step: str) -> str:

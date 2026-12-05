@@ -241,6 +241,7 @@ pub enum MathMode {
 #[serde(rename_all = "snake_case")]
 pub enum WindowRule {
     /// Tile short audio to 10 s.
+    #[serde(rename = "tile_to_10s")]
     TileTo10s,
     /// Keep the native length.
     NativeLength,

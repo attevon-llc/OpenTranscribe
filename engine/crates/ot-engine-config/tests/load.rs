@@ -99,6 +99,24 @@ fn env_override_parses_nested_keys() {
 }
 
 #[test]
+fn the_window_rule_is_spelt_as_documented() {
+    use ot_engine_config::{Resolvable, WindowRule};
+    for (spelt, rule) in [
+        ("tile_to_10s", WindowRule::TileTo10s),
+        ("native_length", WindowRule::NativeLength),
+    ] {
+        let f = operator(&format!(
+            "[models.speakrs-community1.embed]\nwindow_rule = \"{spelt}\"\n"
+        ));
+        let c = load_with(Some(&f), &MapEnv::default()).unwrap().config;
+        assert_eq!(
+            c.models.speakrs_community1.embed.window_rule,
+            Resolvable::Value(rule)
+        );
+    }
+}
+
+#[test]
 fn a_malformed_env_value_names_the_variable() {
     let env = MapEnv::new([("OT_ENGINE__GPU__PCM_ARENA_MB", "lots")]);
     let text = issues(&load_with(None, &env).unwrap_err());

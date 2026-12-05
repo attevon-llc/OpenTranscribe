@@ -106,8 +106,8 @@ def test_thumbnail_other_user_forbidden(client, other_user_auth_headers, normal_
     response = client.get(
         f"/api/files/{media_file.uuid}/thumbnail", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "Access denied to this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_thumbnail_public_file_no_auth_passes_authz(client, normal_user, db_session):
@@ -288,8 +288,8 @@ def test_stream_url_other_user_forbidden(client, other_user_auth_headers, normal
     response = client.get(
         f"/api/files/{media_file.uuid}/stream-url", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_stream_url_nonexistent_404(client, user_token_headers):
@@ -342,8 +342,8 @@ def test_prepare_download_other_user_forbidden(
         headers=other_user_auth_headers,
         params={"mode": "audio_original"},
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_prepare_download_nonexistent_404(client, user_token_headers):

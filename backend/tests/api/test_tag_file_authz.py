@@ -381,7 +381,7 @@ def test_conceal_inaccessible_only_changes_the_no_access_answer(
     assert caught.value.status_code == status_code
 
 
-def test_the_helper_does_not_conceal_by_default_for_an_out_of_scope_file(db_session, other_user):
+def test_the_helper_conceals_by_default_for_an_out_of_scope_file(db_session, other_user):
     media_file = make_file(db_session, other_user, None)
 
     with pytest.raises(DomainError) as caught:
@@ -389,4 +389,4 @@ def test_the_helper_does_not_conceal_by_default_for_an_out_of_scope_file(db_sess
             db_session, media_file.uuid, other_user.id + 10_000, organization_id=987654
         )
 
-    assert caught.value.status_code == 403
+    assert caught.value.status_code == 404

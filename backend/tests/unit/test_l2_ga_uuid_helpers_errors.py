@@ -237,20 +237,20 @@ def test_file_permission_quarantined_is_404_even_for_owner(world):
     _refusal(exc, 404, "File not found")
 
 
-def test_file_permission_tenant_mismatch_is_403(world):
+def test_file_permission_tenant_mismatch_is_concealed_as_404(world):
     media = _file(world["db"], world["owner"], org_id=None)
-    with pytest.raises(DENIED) as exc:
+    with pytest.raises(NOT_FOUND) as exc:
         get_file_by_uuid_with_permission(
             world["db"], media.uuid, world["owner"].id, organization_id=987654
         )
-    _refusal(exc, 403, "You do not have permission to access this file")
+    _refusal(exc, 404, "File not found")
 
 
-def test_file_permission_stranger_is_403(world):
+def test_file_permission_stranger_is_concealed_as_404(world):
     media = _file(world["db"], world["owner"])
-    with pytest.raises(DENIED) as exc:
+    with pytest.raises(NOT_FOUND) as exc:
         get_file_by_uuid_with_permission(world["db"], media.uuid, world["stranger"].id)
-    _refusal(exc, 403, "You do not have permission to access this file")
+    _refusal(exc, 404, "File not found")
 
 
 def test_file_permission_viewer_share_cannot_edit_is_403(world):

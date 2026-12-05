@@ -221,7 +221,7 @@ def test_editing_someone_elses_segment_is_403(
         json={"text": "rewritten"},
     )
 
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
     db_session.expire_all()
     db_session.refresh(segment)
     assert segment.text == "private words"

@@ -85,8 +85,8 @@ def test_summarize_nonexistent_404(client, user_token_headers):
 def test_summarize_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user, with_transcript=True)
     response = client.post(f"/api/files/{mf.uuid}/summarize", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_summarize_no_transcript_400(client, user_token_headers, normal_user, db_session):
@@ -137,8 +137,8 @@ def test_get_summary_nonexistent_404(client, user_token_headers):
 def test_get_summary_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user)
     response = client.get(f"/api/files/{mf.uuid}/summary", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_get_summary_none_available_404(client, user_token_headers, normal_user, db_session):
@@ -193,7 +193,7 @@ def test_delete_summary_postgres(client, user_token_headers, normal_user, db_ses
 def test_delete_summary_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user)
     response = client.delete(f"/api/files/{mf.uuid}/summary", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------
@@ -243,7 +243,7 @@ def test_identify_speakers_other_user_403(client, other_user_auth_headers, norma
     response = client.post(
         f"/api/files/{mf.uuid}/identify-speakers", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------

@@ -63,7 +63,7 @@ def test_a_file_the_user_cannot_see_is_refused_like_the_sync_export(
         headers=other_user_auth_headers,
         params={"format": "txt"},
     )
-    assert response.status_code == sync.status_code == 403
+    assert response.status_code == sync.status_code == 404
     assert document_export.dispatched == []
 
 
@@ -71,7 +71,7 @@ def test_another_organizations_file_is_refused(support_world, document_export):
     response = document_export.post(
         support_world.client, support_world.org_admin_headers, support_world.other_org_file
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert document_export.dispatched == []
     # CONTROL: an owner passes the permission check on their own personal-scope file (it has no
     # transcript, which is the NEXT gate, so that is the answer that proves access was granted)

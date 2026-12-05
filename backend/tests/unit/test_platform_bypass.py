@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import AccessDeniedError
+from app.core.exceptions import ResourceNotFoundError
 from app.models.collection import Collection
 from app.models.media import MediaFile
 from app.models.organization import Organization
@@ -239,16 +240,16 @@ def test_file_helper_single_mode_admin_passes_a_foreign_tenant_file(
     assert found.id == row.id
 
 
-def test_file_helper_multi_mode_admin_is_refused_with_403(admin_user, normal_user, db_session):
+def test_file_helper_multi_mode_admin_is_refused_as_not_found(admin_user, normal_user, db_session):
     org = _org(db_session)
     row = _file(db_session, normal_user, organization_id=org.id)
     bypass = build_bypass(db_session, admin_user, None)
     assert bypass.mode is TenancyMode.MULTI
-    with pytest.raises(AccessDeniedError) as exc:
+    with pytest.raises(ResourceNotFoundError) as exc:
         get_file_by_uuid_with_permission(
             db_session, row.uuid, admin_user.id, bypass=bypass, organization_id=None
         )
-    assert exc.value.status_code == 403
+    assert exc.value.status_code == 404
 
 
 def test_file_helper_without_a_bypass_refuses_even_a_single_mode_admin(
@@ -256,9 +257,9 @@ def test_file_helper_without_a_bypass_refuses_even_a_single_mode_admin(
 ):
     """Nothing reaches the platform role by default; a caller must hand the bypass in."""
     row = _file(db_session, normal_user)
-    with pytest.raises(AccessDeniedError) as exc:
+    with pytest.raises(ResourceNotFoundError) as exc:
         get_file_by_uuid_with_permission(db_session, row.uuid, admin_user.id, organization_id=None)
-    assert exc.value.status_code == 403
+    assert exc.value.status_code == 404
 
 
 def test_file_helper_owner_still_passes_in_multi_mode(normal_user, db_session):

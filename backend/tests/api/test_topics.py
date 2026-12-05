@@ -86,8 +86,8 @@ def test_get_suggestions_nonexistent_file_404(client, user_token_headers):
 def test_get_suggestions_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user)
     response = client.get(f"/api/files/{mf.uuid}/suggestions", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_get_suggestions_none_is_204_not_404(client, user_token_headers, normal_user, db_session):
@@ -213,7 +213,7 @@ def test_auto_label_no_suggestion_404(client, user_token_headers, normal_user, d
 def test_auto_label_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user)
     response = client.post(f"/api/files/{mf.uuid}/auto-label", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------

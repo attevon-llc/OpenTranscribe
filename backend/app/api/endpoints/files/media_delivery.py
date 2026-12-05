@@ -528,15 +528,15 @@ def get_thumbnail(
             )
             if not perm:
                 raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Access denied to this file",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="File not found",
                 )
         elif not platform_allowed and getattr(db_file, "organization_id", None) != org_id:
             # Direct owner: still enforce the tenant gate so a personal-scope
             # request can't fetch an org-stamped file's thumbnail (and vice versa).
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied to this file",
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="File not found",
             )
 
     return get_thumbnail_streaming_response(db_file)

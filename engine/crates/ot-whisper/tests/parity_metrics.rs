@@ -6,8 +6,8 @@
 
 use half::f16;
 use ot_whisper::parity::{
-    Agreement, Hypothesis, HypothesisWord, ParityError, ScoreReport, ToleranceFile, compare_f16,
-    compare_f32, compare_tokens, token_edit_distance, ulp_distance_f16,
+    Agreement, Hypothesis, HypothesisWord, ParityError, Scale, ScoreReport, ToleranceFile,
+    compare_f16, compare_f32, compare_tokens, token_edit_distance, ulp_distance_f16,
 };
 
 const TOLERANCES: &str = include_str!("kernel_tolerances.toml");
@@ -29,7 +29,7 @@ fn a_planted_one_ulp_difference_fails_exact_and_passes_one_rounding() -> Result<
         .collect();
     let mut actual = expected.clone();
     actual[17] = f16::from_bits(actual[17].to_bits() + 1);
-    let agreement = compare_f16(&actual, &expected)?;
+    let agreement = compare_f16(&actual, &expected, Scale::Plain)?;
     assert_eq!(agreement.max_ulp, Some(1));
     assert_eq!(agreement.differing, 1);
 
@@ -57,7 +57,7 @@ fn one_rounding_rejects_too_many_differing_elements_and_a_two_ulp_step() -> Resu
     for value in many.iter_mut().take(5) {
         *value = f16::from_bits(value.to_bits() + 1);
     }
-    let verdict = tolerance.check(&compare_f16(&many, &expected)?);
+    let verdict = tolerance.check(&compare_f16(&many, &expected, Scale::Plain)?);
     assert!(
         verdict
             .failures
@@ -67,7 +67,7 @@ fn one_rounding_rejects_too_many_differing_elements_and_a_two_ulp_step() -> Resu
 
     let mut two = expected.clone();
     two[0] = f16::from_bits(two[0].to_bits() + 2);
-    let verdict = tolerance.check(&compare_f16(&two, &expected)?);
+    let verdict = tolerance.check(&compare_f16(&two, &expected, Scale::Plain)?);
     assert!(verdict.failures.iter().any(|f| f.contains("max_ulp")));
     Ok(())
 }
@@ -140,7 +140,7 @@ fn a_tolerance_on_ulps_cannot_judge_f32_data_and_a_nan_never_passes() -> Result<
 #[test]
 fn lengths_must_match() {
     assert!(matches!(
-        compare_f16(&halves(&[1.0]), &halves(&[1.0, 2.0])),
+        compare_f16(&halves(&[1.0]), &halves(&[1.0, 2.0]), Scale::Plain),
         Err(ParityError::LengthMismatch {
             actual: 1,
             expected: 2
@@ -158,7 +158,16 @@ fn the_committed_classes_are_the_plans_provisional_ones() -> Result<(), ParityEr
         (rounding.max_ulp, rounding.max_differing_fraction),
         (Some(1), Some(0.0001))
     );
-    assert_eq!(file.class("accumulation_order")?.max_ulp, Some(2));
+    let accumulation = file.class("accumulation_order")?;
+    assert_eq!(accumulation.max_ulp, None);
+    assert_eq!(
+        (
+            accumulation.max_scaled_excess,
+            accumulation.max_rel_l2,
+            accumulation.max_differing_fraction
+        ),
+        (Some(9e-5), Some(1.1e-4), Some(0.036))
+    );
     assert_eq!(file.class("fused")?.max_rel_l2, Some(0.002));
     assert_eq!(file.class("front_end")?.max_abs, Some(0.001));
     Ok(())
@@ -176,24 +185,32 @@ fn an_unlisted_kernel_has_no_tolerance() -> Result<(), ParityError> {
 
 #[test]
 fn loosening_a_class_needs_a_reason_and_tightening_does_not() -> Result<(), ParityError> {
-    let loose = format!("{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 4\n");
+    let loose = format!(
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_scaled_excess = 1e-4\n"
+    );
     assert!(matches!(
         ToleranceFile::parse(&loose),
         Err(ParityError::LooseWithoutReason(_))
     ));
 
     let reasoned = format!(
-        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 4\nreason = \"measured 2 ulp on large-v3 rows, times two\"\n"
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_scaled_excess = 1e-4\nreason = \"measured 2 ulp on large-v3 rows, times two\"\n"
     );
     assert_eq!(
-        ToleranceFile::parse(&reasoned)?.tolerance_for("k")?.max_ulp,
-        Some(4)
+        ToleranceFile::parse(&reasoned)?
+            .tolerance_for("k")?
+            .max_scaled_excess,
+        Some(1e-4)
     );
 
-    let tight = format!("{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 1\n");
+    let tight = format!(
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_scaled_excess = 1e-5\n"
+    );
     assert_eq!(
-        ToleranceFile::parse(&tight)?.tolerance_for("k")?.max_ulp,
-        Some(1)
+        ToleranceFile::parse(&tight)?
+            .tolerance_for("k")?
+            .max_scaled_excess,
+        Some(1e-5)
     );
 
     let wider = format!("{TOLERANCES}\n[kernels.k]\nclass = \"exact\"\nmax_ulp = 1\n");
@@ -332,6 +349,7 @@ fn agreements_become_gateable_metrics() -> Result<(), ParityError> {
     let agreement = Agreement {
         n: 1000,
         max_ulp: Some(2),
+        max_scaled_excess: None,
         differing: 10,
         rel_l2: 1e-3,
         max_abs: 0.5,

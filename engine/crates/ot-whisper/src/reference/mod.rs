@@ -10,6 +10,7 @@
 //!   [`enc`] and [`attn`] (LN-B1), [`dec`] (LN-B2), [`mel`] (LN-B3), [`align`] (LN-B4).
 //! - [`dec_step`]: a whole decoder step on the lane state, composed from [`dec`] and [`ops`]
 //!   (LN-B2), checked against `transformers` in `tests/dec_step.rs`.
+//! - [`scale`]: the per-element error scales the accumulating kernels are judged at (K-1).
 
 pub mod align;
 pub mod attn;
@@ -19,4 +20,5 @@ pub mod enc;
 pub mod mel;
 pub mod model;
 pub mod ops;
+pub mod scale;
 pub mod search;

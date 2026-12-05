@@ -58,9 +58,12 @@ fn every_kernel_is_inside_its_tolerance() {
     let mut failed = Vec::new();
     for row in &rows {
         eprintln!(
-            "{:<24} max_ulp {:?} differing {} of {} rel_l2 {:.3e} max_abs {:.3e} {}  [{}]",
+            "{:<24} max_ulp {:?} gamma {} differing {} of {} rel_l2 {:.3e} max_abs {:.3e} {}  [{}]",
             row.kernel,
             row.agreement.max_ulp,
+            row.agreement
+                .max_scaled_excess
+                .map_or_else(|| "-".to_owned(), |g| format!("{g:.3e}")),
             row.agreement.differing,
             row.agreement.n,
             row.agreement.rel_l2,

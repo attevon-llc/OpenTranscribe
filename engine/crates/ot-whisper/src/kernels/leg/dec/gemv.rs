@@ -10,8 +10,9 @@ use cudakit::cudarc::driver::CudaStream;
 use super::super::{LegError, LegRow, judge_f16, upload};
 use super::fp16_uniform;
 use crate::kernels::dec::{DecoderStep, Linear};
-use crate::parity::ToleranceFile;
+use crate::parity::{Scale, ToleranceFile};
 use crate::reference::dec as reference;
+use crate::reference::scale as reference_scale;
 
 /// `(outputs, inputs, bias)` of turbo's decoder projections, cycled over the row counts: the
 /// fused QKV, the MLP's two, and a vocabulary-like head without a bias whose width is not a
@@ -22,6 +23,41 @@ const SHAPES: [(usize, usize, bool); 4] = [
     (1280, 5120, true),
     (4099, 1280, false),
 ];
+
+/// `(rows, seed)` of the GEMV cases: every row count from 1 to 8.
+pub fn cases() -> impl Iterator<Item = (usize, u32)> {
+    (1..=8).zip((70..).step_by(3))
+}
+
+/// One GEMV case's inputs: `x` `[rows][inputs]`, `w` `[outputs][inputs]`, `bias` `[outputs]`.
+pub struct GemvCase {
+    /// Output columns.
+    pub outputs: usize,
+    /// The reduction's length.
+    pub inputs: usize,
+    /// Whether `bias` is added.
+    pub has_bias: bool,
+    /// The rows.
+    pub x: Vec<f32>,
+    /// The weights.
+    pub w: Vec<f32>,
+    /// The bias.
+    pub bias: Vec<f32>,
+}
+
+/// The inputs of the case with `rows` rows.
+#[must_use]
+pub fn case(rows: usize, seed: u32) -> GemvCase {
+    let (outputs, inputs, has_bias) = SHAPES[rows % SHAPES.len()];
+    GemvCase {
+        outputs,
+        inputs,
+        has_bias,
+        x: fp16_uniform(rows * inputs, seed, 1.0),
+        w: fp16_uniform(outputs * inputs, seed + 1, 0.05),
+        bias: fp16_uniform(outputs, seed + 2, 1.0),
+    }
+}
 
 /// The kernel that serves `rows` rows.
 fn entry(rows: usize) -> &'static str {
@@ -44,11 +80,15 @@ pub(super) fn rows(
     tolerances: &ToleranceFile,
     out: &mut Vec<LegRow>,
 ) -> Result<(), LegError> {
-    for (rows, seed) in (1..=8).zip((70..).step_by(3)) {
-        let (outputs, inputs, has_bias) = SHAPES[rows % SHAPES.len()];
-        let x = fp16_uniform(rows * inputs, seed, 1.0);
-        let w = fp16_uniform(outputs * inputs, seed + 1, 0.05);
-        let bias = fp16_uniform(outputs, seed + 2, 1.0);
+    for (rows, seed) in cases() {
+        let GemvCase {
+            outputs,
+            inputs,
+            has_bias,
+            x,
+            w,
+            bias,
+        } = case(rows, seed);
         let want = reference::gemv(&x, inputs, &w, has_bias.then_some(bias.as_slice()));
         let (x_dev, w_dev, bias_dev) = (
             upload(stream, &x)?,
@@ -64,14 +104,15 @@ pub(super) fn rows(
         };
         let mut y = stream.alloc_zeros::<u16>(rows * outputs)?;
         step.gemv(stream, &x_dev.as_view(), &linear, &mut y.as_view_mut())?;
+        let scale = reference_scale::gemv(&x, inputs, &w, has_bias.then_some(bias.as_slice()));
         out.push(judge_f16(
             entry(rows),
             format!(
                 "{rows} rows, [{outputs}, {inputs}], {}",
                 if has_bias { "bias" } else { "no bias" }
             ),
-            &stream.clone_dtoh(&y)?,
-            &want,
+            (&stream.clone_dtoh(&y)?, &want),
+            Scale::PerElement(&scale),
             tolerances,
         )?);
     }

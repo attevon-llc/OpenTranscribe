@@ -16,9 +16,19 @@ max_ulp = 0
 max_ulp = 1
 max_differing_fraction = 0.0001
 
-# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax.
+# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax. Plan section
+# 3.2. Elements are judged per element against the sum of their terms' magnitudes
+# (`reference::scale`): `max_scaled_excess` is the error beyond one FP16 step over that scale,
+# the `γ` of the comparison. The plain `max_ulp = 2` of the first leg counted values that cancel
+# to near zero in their own fine steps and read up to 222 ulp of errors far below one step at
+# the scale of their terms (K-1). The relative L2 error and the share of differing elements stop
+# small systematic defects (a wrong epsilon, the unbiased variance, rounding toward zero, a
+# constant bias) that move every element by less than a step. The class limits are the largest
+# K-1 figure of the class times two; each kernel sets its own, tighter, from its K-1 rows.
 [classes.accumulation_order]
-max_ulp = 2
+max_scaled_excess = 9e-5
+max_rel_l2 = 1.1e-4
+max_differing_fraction = 0.036
 
 # Fused encoder attention against the FP32 reference.
 [classes.fused]
@@ -69,12 +79,22 @@ class = "exact"
 [kernels.wenc_add_pos]
 class = "one_rounding"
 
-# FP32 statistics in another order than the reference's f64 ones.
+# FP32 statistics in another order than the reference's f64 ones. On rows with a large mean the
+# mean held in one FP32 word is what limits near-zero outputs (K-1: 8 ulp plain, 1 at scale); any
+# FP32 statistic, PyTorch's Welford included, does the same (tests/kernel_numerics).
 [kernels.wenc_layernorm]
 class = "accumulation_order"
+# K-1: rel_l2 9.39e-6, 1,130 of 1.92M differ; host emulation γ 2.37e-8.
+max_scaled_excess = 5e-8
+max_rel_l2 = 1.9e-5
+max_differing_fraction = 1.2e-3
 
 [kernels.wenc_add_layernorm]
 class = "accumulation_order"
+# K-1: rel_l2 9.03e-6, 1,126 of 1.92M differ; host emulation γ 2.53e-8.
+max_scaled_excess = 5.1e-8
+max_rel_l2 = 1.9e-5
+max_differing_fraction = 1.2e-3
 
 # Fused like SDPA: FP32 scores, online softmax, FP16 probabilities; judged against the FP32
 # reference (reference::attn::plain).
@@ -109,6 +129,10 @@ class = "exact"
 
 [kernels.wdec_self_attn]
 class = "accumulation_order"
+# K-1: rel_l2 9.26e-6 (W = 5), 62 of 19,200 differ; host emulation γ 4.5e-5 (W = 5).
+max_scaled_excess = 9e-5
+max_rel_l2 = 1.9e-5
+max_differing_fraction = 6.5e-3
 
 # Judged through the probabilities wdec_cross_pv captures, which are computed from its scores
 # and statistics.
@@ -117,23 +141,50 @@ class = "accumulation_order"
 
 [kernels.wdec_cross_pv]
 class = "accumulation_order"
+# Probabilities are sums of positive terms, so each is its own scale (judged at |e|), and
+# the plain distance holds: K-1 measured 1 ulp, rel_l2 4.24e-10, 4 of 2.7M differ.
+max_ulp = 2
+max_rel_l2 = 8.5e-10
+max_differing_fraction = 3e-6
 
 [kernels.wdec_cross_combine]
 class = "accumulation_order"
+# K-1: rel_l2 5.19e-5 (W = 8), 68 of 3,840 differ (W = 1); host emulation γ 2.97e-5.
+max_scaled_excess = 6e-5
+max_rel_l2 = 1.1e-4
+max_differing_fraction = 3.6e-2
 
 # FP32 sums in another order than the reference's f64 dot products (reference::dec::gemv), the
 # bias added before the one rounding as in both.
 [kernels.wdec_gemv_1]
 class = "accumulation_order"
+# One kernel body for every row count: γ is the family's, host emulation 3.70e-9 (bit for bit
+# with the device on all eight K-1 rows).
+# K-1: rel_l2 2.60e-7, 3 of 5,120 differ.
+max_scaled_excess = 7.5e-9
+max_rel_l2 = 5.3e-7
+max_differing_fraction = 1.2e-3
 
 [kernels.wdec_gemv_2]
 class = "accumulation_order"
+# K-1: rel_l2 1.28e-7, 4 of 2,560 differ.
+max_scaled_excess = 7.5e-9
+max_rel_l2 = 2.6e-7
+max_differing_fraction = 3.2e-3
 
 [kernels.wdec_gemv_4]
 class = "accumulation_order"
+# K-1: rel_l2 2.70e-6, 8 of 12,297 differ.
+max_scaled_excess = 7.5e-9
+max_rel_l2 = 5.4e-6
+max_differing_fraction = 1.3e-3
 
 [kernels.wdec_gemv_8]
 class = "accumulation_order"
+# K-1: rel_l2 1.49e-5, 13 of 7,680 differ.
+max_scaled_excess = 7.5e-9
+max_rel_l2 = 3e-5
+max_differing_fraction = 3.4e-3
 
 # The search kernels (LN-B4), judged by replaying ct2_search.json on the device
 # (kernels::leg::search). The rules are judged through every replayed window and directly on the
@@ -158,6 +209,8 @@ class = "search_beam"
 # A softmax over the text vocabulary, summed in another order than the reference's.
 [kernels.wsearch_token_prob]
 class = "accumulation_order"
+# Probabilities, judged at |e| as wdec_cross_pv; K-1 measured 0 ulp.
+max_ulp = 2
 
 # Row sums in another order than the reference's; judged through walign_post.
 [kernels.walign_norm]
@@ -165,3 +218,5 @@ class = "accumulation_order"
 
 [kernels.walign_post]
 class = "accumulation_order"
+# Judged at |e|; K-1 measured 0 ulp.
+max_ulp = 2

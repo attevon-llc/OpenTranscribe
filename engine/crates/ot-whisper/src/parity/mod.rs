@@ -15,7 +15,7 @@ mod tolerance;
 use std::path::PathBuf;
 
 pub use hypothesis::{HYPOTHESIS_SCHEMA, Hypothesis, HypothesisWord};
-pub use metrics::{Agreement, compare_f16, compare_f32, ulp_distance_f16};
+pub use metrics::{Agreement, Scale, compare_f16, compare_f32, scaled_excess, ulp_distance_f16};
 pub use report::{SCORE_SCHEMA, ScoreReport};
 pub use tokens::{TokenAgreement, compare_tokens, token_edit_distance};
 pub use tolerance::{Tolerance, ToleranceFile, Verdict};

@@ -24,7 +24,7 @@ use cudakit::cudarc::driver::{CudaSlice, CudaStream};
 use half::f16;
 
 use super::WhisperRuntime;
-use crate::parity::{Agreement, ParityError, ToleranceFile, Verdict, compare_f16};
+use crate::parity::{Agreement, ParityError, Scale, ToleranceFile, Verdict, compare_f16};
 
 /// One kernel case on the device against its oracle.
 #[derive(Debug, Clone)]
@@ -125,17 +125,30 @@ pub(crate) fn judge(
     })
 }
 
-/// Judges FP16 device output against an FP32 reference rounded to FP16.
+/// Each value's magnitude as its own scale: the scale of a sum of positive terms, such as a
+/// softmax probability, where no cancellation can make the value smaller than its terms.
+pub(crate) fn magnitudes(values: &[f32]) -> Vec<f64> {
+    values.iter().map(|v| f64::from(v.abs())).collect()
+}
+
+/// Judges FP16 device output against an FP32 reference rounded to FP16, each element's error
+/// scaled by `scale` (an accumulating kernel's per-element scale from `reference::scale`, or
+/// [`Scale::Plain`] for kernels judged in plain ulp).
 pub(crate) fn judge_f16(
     kernel: &'static str,
     case: String,
-    device: &[u16],
-    reference: &[f32],
+    (device, reference): (&[u16], &[f32]),
+    scale: Scale<'_>,
     tolerances: &ToleranceFile,
 ) -> Result<LegRow, LegError> {
     let actual: Vec<f16> = device.iter().map(|bits| f16::from_bits(*bits)).collect();
     let expected: Vec<f16> = reference.iter().map(|v| f16::from_f32(*v)).collect();
-    judge(kernel, case, compare_f16(&actual, &expected)?, tolerances)
+    judge(
+        kernel,
+        case,
+        compare_f16(&actual, &expected, scale)?,
+        tolerances,
+    )
 }
 
 /// Deterministic FP16 values (held in `f32`) in about `[offset - scale, offset + scale)`:

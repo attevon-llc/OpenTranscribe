@@ -63,3 +63,16 @@ window_rule = "tile_to_10s"
 max_windows_per_unit = 32
 # SWEEP-ONLY (S14).
 max_queue_delay_us = 2000
+
+[models.whisper-large-v3-turbo.vram]
+# SWEEP-ONLY (S7): large-v3-turbo's ~1.6 GB of fp16 weights, rounded up. Lazy, so not summed
+# into the budget; a lease this size is refused rather than overcommitted.
+weights_mb = 1700
+# SWEEP-ONLY (S3): the top of the plan's 2.0-3.2 GB range for weights plus pool, minus weights.
+workspace_mb = 1500
+
+[models.parakeet-tdt-0_6b-v3.vram]
+# SWEEP-ONLY (S7): the plan's 1.30 GB of fp16 weights, rounded up.
+weights_mb = 1400
+# SWEEP-ONLY (S7): the plan's capped workspace of 1.65 GB.
+workspace_mb = 1700

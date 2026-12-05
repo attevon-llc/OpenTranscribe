@@ -3,8 +3,10 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::card::{CudaCard, CudaIdentity, NvmlCard, PciAddress};
+use crate::clock::Clock;
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
 use crate::{GpuError, MemoryProbe, ModelEvents, ModelId, VramProbe};
@@ -381,5 +383,39 @@ impl ModelEvents for RecordingEvents {
 
     fn model_loaded(&self, model: &ModelId, loaded: bool) {
         self.push(ModelEvent::Loaded(model.as_str().to_owned(), loaded));
+    }
+}
+
+/// A [`Clock`] that moves only when the test advances it.
+#[derive(Debug)]
+pub struct ManualClock {
+    start: Instant,
+    elapsed: Mutex<Duration>,
+}
+
+impl Default for ManualClock {
+    fn default() -> Self {
+        Self {
+            start: Instant::now(),
+            elapsed: Mutex::default(),
+        }
+    }
+}
+
+impl ManualClock {
+    /// Move the clock forward by `by`.
+    pub fn advance(&self, by: Duration) {
+        *self.elapsed.lock().unwrap_or_else(PoisonError::into_inner) += by;
+    }
+
+    /// Time since the clock was made.
+    pub fn elapsed(&self) -> Duration {
+        *self.elapsed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Clock for ManualClock {
+    fn now(&self) -> Instant {
+        self.start + self.elapsed()
     }
 }

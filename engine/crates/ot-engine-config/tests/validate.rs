@@ -151,3 +151,35 @@ fn pending_marker_with_extra_keys_is_rejected() {
             .contains("unknown key `mb`")
     );
 }
+
+#[test]
+fn a_pinned_asr_model_counts_against_the_budget() {
+    let pinned = format!(
+        "{}[models.whisper-large-v3-turbo]\nresidency = \"pinned\"\n\
+         [models.whisper-large-v3-turbo.vram]\nweights_mb = 10\nworkspace_mb = 20\n",
+        OVER_BUDGET.replace("= 300", "= 400")
+    );
+    let loaded = check_file(operator(&pinned).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(400));
+    let over = pinned.replace("weights_mb = 10", "weights_mb = 11");
+    let err = check_file(operator(&over).path()).unwrap_err().to_string();
+    assert!(err.contains("over budget"), "{err}");
+}
+
+#[test]
+fn load_order_names_known_models_once() {
+    let ok = operator(
+        "[registry]\nload_order = [\"speakrs-community1\", \"whisper-large-v3-turbo\", \
+         \"parakeet-tdt-0_6b-v3\"]\n",
+    );
+    assert!(check_file(ok.path()).is_ok());
+    let bad = operator(
+        "[registry]\nload_order = [\"parakeet\", \"speakrs-community1\", \"speakrs-community1\"]\n",
+    );
+    let err = check_file(bad.path()).unwrap_err().to_string();
+    assert!(
+        err.contains("registry.load_order") && err.contains("not a model id"),
+        "{err}"
+    );
+    assert!(err.contains("listed twice"), "{err}");
+}

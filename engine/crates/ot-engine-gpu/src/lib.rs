@@ -15,6 +15,7 @@
 
 pub mod caps;
 pub mod card;
+pub mod clock;
 #[expect(
     unsafe_code,
     reason = "pinned allocation and asynchronous copies are driver FFI"
@@ -24,6 +25,7 @@ pub mod device;
 mod error;
 pub mod governor;
 pub mod nvml;
+pub mod registry;
 #[cfg(feature = "kernels-sm75")]
 pub mod runtime;
 pub mod select;
@@ -40,6 +42,7 @@ pub mod fake;
 
 pub use caps::ClassCap;
 pub use card::{CardRef, CudaCard, CudaIdentity, NvmlCard, PciAddress, VerifiedCard};
+pub use clock::{Clock, SystemClock};
 pub use cuda::{CudaDevice, CudaPinned, DriverIdentity};
 pub use device::{CopySpan, CopyToken, DeviceBackend, Direction};
 pub use error::GpuError;
@@ -49,6 +52,10 @@ pub use governor::{
     VramSnapshot,
 };
 pub use nvml::{GpuIdentity, GpuMetricsSink, GpuSample, NvmlLib, NvmlSampler, NvmlSource};
+pub use registry::{
+    LoadError, LoadedModel, ModelHandle, ModelLoader, ModelRegistry, ModelSpec, ModelState,
+    RegistryError, RegistrySettings, RunError, UnitError, WorkGuard,
+};
 pub use select::{DeviceSelection, SelectedDevice, VisibleDevices};
 pub use staging::{Download, Mode, PinnedBlock, PinnedPool, TransferSink, Upload};
 

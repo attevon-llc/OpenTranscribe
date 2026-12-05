@@ -1991,6 +1991,8 @@ version = "0.8.0"
 dependencies = [
  "cudakit",
  "nvml-wrapper",
+ "ot-engine-config",
+ "ot-engine-core",
  "ot-engine-gpu",
  "ot-ptx-sm120",
  "ot-ptx-sm75",

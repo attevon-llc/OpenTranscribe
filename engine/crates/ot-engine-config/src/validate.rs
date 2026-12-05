@@ -140,6 +140,26 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
         60_000,
     );
     model_ranges(k, c);
+    registry(k, c);
+}
+
+/// `registry.min_residency_s` is bounded; `registry.load_order` names each model once, and only
+/// models the config has.
+fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
+    let r = &c.registry;
+    k.range("registry.min_residency_s", r.min_residency_s, 0, 86_400);
+    let known = c.models.placements().map(|(id, _, _)| id);
+    for (i, id) in r.load_order.iter().enumerate() {
+        if !known.contains(&id.as_str()) {
+            k.fail(
+                "registry.load_order",
+                id,
+                format!("is not a model id; known: {}", known.join(", ")),
+            );
+        } else if r.load_order[..i].contains(id) {
+            k.fail("registry.load_order", id, "is listed twice");
+        }
+    }
 }
 
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
@@ -206,24 +226,23 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
-    let m = &c.models.speakrs_community1;
-    let pinned = m.residency == Residency::Pinned;
+    let pinned = c
+        .models
+        .placements()
+        .into_iter()
+        .filter(|(_, residency, _)| *residency == Residency::Pinned)
+        .flat_map(|(_, _, vram)| {
+            [
+                vram.weights_mb.value().copied(),
+                vram.workspace_mb.value().copied(),
+            ]
+        });
     let terms = [
         g.headroom_mb.value().copied(),
         g.reserved_external_mb.value().copied(),
         Some(g.pcm_arena_mb),
-        if pinned {
-            m.vram.weights_mb.value().copied()
-        } else {
-            Some(0)
-        },
-        if pinned {
-            m.vram.workspace_mb.value().copied()
-        } else {
-            Some(0)
-        },
     ];
-    let committed_mb = terms.into_iter().sum::<Option<u64>>();
+    let committed_mb = terms.into_iter().chain(pinned).sum::<Option<u64>>();
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
         && committed > budget
     {

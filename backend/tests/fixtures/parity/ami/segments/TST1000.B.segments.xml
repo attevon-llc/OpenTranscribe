@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST1000.B.segs" xmlns:nite="http://nite.sourceforge.net/">
+   <segment nite:id="TST1000.sync.4" channel="1" transcriber_start="0.95" transcriber_end="2.0">
+      <nite:child href="TST1000.B.words.xml#id(TST1000.B.words0)..id(TST1000.B.words4)"/>
+   </segment>
+</nite:root>

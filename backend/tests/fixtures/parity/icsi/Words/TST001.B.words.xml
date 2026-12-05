@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST001.B.words" xmlns:nite="http://nite.sourceforge.net/">
+   <w nite:id="TST001.w.20" starttime="2.000" endtime="2.400" c="W">Yes</w>
+   <w nite:id="TST001.w.21" starttime="2.400" endtime="2.400" c="HYPH">-</w>
+   <w nite:id="TST001.w.22" starttime="2.400" endtime="2.700" c="W">sir</w>
+</nite:root>

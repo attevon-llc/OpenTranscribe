@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST001.A.segs" xmlns:nite="http://nite.sourceforge.net/">
+   <segment nite:id="TST001.segment.1" starttime="0.900" endtime="2.000" participant="mn001" timing-provenance="segment">
+      <nite:child href="TST001.A.words.xml#id(TST001.vocalsound.1)..id(TST001.w.5)"/>
+   </segment>
+   <segment nite:id="TST001.segment.2" starttime="3.900" endtime="4.600" participant="mn001" timing-provenance="segment">
+      <nite:child href="TST001.A.words.xml#id(TST001.w.6)"/>
+   </segment>
+</nite:root>

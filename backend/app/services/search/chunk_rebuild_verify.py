@@ -32,7 +32,9 @@ _ACCESS_FIELDS = ("accessible_user_ids", "organization_id", AVAILABILITY_FIELD)
 Fingerprint = tuple[int, tuple[int, ...], int | None, str | None]
 
 
-def _pages(client: Any, index: str) -> Iterator[list[dict[str, Any]]]:
+def _pages(
+    client: Any, index: str, filters: list[dict[str, Any]] | None
+) -> Iterator[list[dict[str, Any]]]:
     after: dict[str, Any] | None = None
     while True:
         composite: dict[str, Any] = {
@@ -41,22 +43,20 @@ def _pages(client: Any, index: str) -> Iterator[list[dict[str, Any]]]:
         }
         if after is not None:
             composite["after"] = after
-        response = client.search(
-            index=index,
-            body={
-                "size": 0,
-                "aggs": {
-                    "files": {
-                        "composite": composite,
-                        "aggs": {
-                            "sample": {
-                                "top_hits": {"size": 1, "_source": {"includes": _ACCESS_FIELDS}}
-                            }
-                        },
-                    }
-                },
+        body: dict[str, Any] = {
+            "size": 0,
+            "aggs": {
+                "files": {
+                    "composite": composite,
+                    "aggs": {
+                        "sample": {"top_hits": {"size": 1, "_source": {"includes": _ACCESS_FIELDS}}}
+                    },
+                }
             },
-        )
+        }
+        if filters:
+            body["query"] = {"bool": {"filter": filters}}
+        response = client.search(index=index, body=body)
         agg = (response.get("aggregations") or {}).get("files") or {}
         buckets = agg.get("buckets") or []
         if not buckets:
@@ -80,14 +80,19 @@ def fingerprint_of(bucket: dict[str, Any]) -> Fingerprint:
     )
 
 
-def file_fingerprints(client: Any, index: str) -> dict[str, Fingerprint]:
+def file_fingerprints(
+    client: Any, index: str, filters: list[dict[str, Any]] | None = None
+) -> dict[str, Fingerprint]:
     """Every file of ``index`` and its fingerprint. ``index`` must be CONCRETE.
+
+    ``filters`` narrows the survey to one tenant's documents (a tenant move compares only the
+    files it moves; the index is shared with other tenants).
 
     Raises:
         OpenSearchException: a page could not be read. A verification never guesses.
     """
     result: dict[str, Fingerprint] = {}
-    for page in _pages(client, index):
+    for page in _pages(client, index, filters):
         for bucket in page:
             result[str(bucket["key"]["file"])] = fingerprint_of(bucket)
     return result

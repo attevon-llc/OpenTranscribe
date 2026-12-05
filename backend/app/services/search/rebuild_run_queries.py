@@ -13,12 +13,13 @@ from typing import Any
 from typing import cast
 
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy import tuple_
 from sqlalchemy import update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
-from app.models.search_index_run import ACTIVE_RUN_STATES
+from app.models.search_index_run import ACTIVE_STATES_SQL
 from app.models.search_index_run import SearchIndexRun
 
 #: Columns a run's owner may move after it was created.
@@ -47,10 +48,12 @@ def get_run(db: Session, run_uuid: uuid_pkg.UUID) -> SearchIndexRun | None:
 
 
 def active_run(db: Session) -> SearchIndexRun | None:
-    """The run holding the slot. Index: ``uq_search_index_run_one_active`` (partial)."""
-    return db.execute(
-        select(SearchIndexRun).where(SearchIndexRun.state.in_(ACTIVE_RUN_STATES))
-    ).scalar_one_or_none()
+    """The run holding the slot. Index: ``uq_search_index_run_one_active`` (partial).
+
+    The predicate is the index's own text, so the planner proves the implication; a tenant move
+    inside its rollback window does not hold the slot (v477).
+    """
+    return db.execute(select(SearchIndexRun).where(text(ACTIVE_STATES_SQL))).scalar_one_or_none()
 
 
 def update_run(db: Session, run_uuid: uuid_pkg.UUID, **values: Any) -> int:

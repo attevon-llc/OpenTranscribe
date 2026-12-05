@@ -40,11 +40,21 @@ def would_cross_high_watermark(
     return total_bytes - after < threshold
 
 
-def disk_refusal(client: Any, live_index: str) -> str | None:
-    """A fixed refusal sentence when a second copy of ``live_index`` would not fit, else None."""
+TENANT_DISK_SENTENCE = (
+    "The move needs a copy of the tenant's search documents, and that copy would put the "
+    "OpenSearch disk past its high watermark. Free disk space first."
+)
+
+
+def disk_refusal(client: Any, live_index: str, *, share: float = 1.0) -> str | None:
+    """A fixed refusal sentence when a copy of ``live_index`` would not fit, else None.
+
+    ``share`` is the fraction of the index that is copied: 1.0 for a rebuild, the tenant's share
+    of the documents for a tenant move (which then answers with its own sentence).
+    """
     allocation = client.cat.allocation(format="json", bytes="b") or []
     size_rows = client.cat.indices(index=live_index, format="json", bytes="b") or []
-    needed = sum(int(row.get("store.size") or 0) for row in size_rows)
+    needed = int(sum(int(row.get("store.size") or 0) for row in size_rows) * share)
     cluster = client.cluster.get_settings(include_defaults=True, flat_settings=True) or {}
     key = "cluster.routing.allocation.disk.watermark.high"
     watermark = next(
@@ -61,6 +71,8 @@ def disk_refusal(client: Any, live_index: str) -> str | None:
         if total and would_cross_high_watermark(
             total_bytes=total, used_bytes=used, needed_bytes=needed, watermark=watermark
         ):
+            if share < 1.0:
+                return TENANT_DISK_SENTENCE
             return (
                 "A rebuild needs a second copy of the search index, and that copy would put "
                 "the OpenSearch disk past its high watermark. Free disk space first."

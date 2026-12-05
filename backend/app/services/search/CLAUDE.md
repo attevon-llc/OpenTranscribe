@@ -97,7 +97,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 - **Versioned indices, one family per vector space (#1232 A, #978 SM-B):** a tenant reads
   `space_routing.resolve(org).read_alias` (never bare `read_alias()`), bulk-writes its family's write alias,
-  deletes/counts/rewrites via `all_alias()`; `mget` a concrete index. `test_chunks_index_read_write_discipline.py`; `../embeddings/CLAUDE.md`.
+  deletes/counts/rewrites via `all_alias()`; `mget` a concrete index. `test_chunks_index_read_write_discipline.py`; `../embeddings/CLAUDE.md`. A tenant changes space by a **tenant move** (rebuild engine, no freeze, v477 slot rule): `notes/tenant-move.md`.
 - Neural search on by default (`OPENSEARCH_NEURAL_SEARCH_ENABLED=true`); default model
   `all-MiniLM-L6-v2` (384d, 80 MB). Tiers in `core/embedding_models.py:OPENSEARCH_EMBEDDING_MODELS`
   (fast 384d / balanced 768d / best, English + multilingual). Offline pre-fetch:

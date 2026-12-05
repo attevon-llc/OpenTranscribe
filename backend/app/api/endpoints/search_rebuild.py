@@ -36,7 +36,7 @@ _UNAVAILABLE = "The search index could not be read. Check that OpenSearch is run
 
 def _require_run(state: RebuildState) -> runs.RebuildRun:
     run = runs.active_run()
-    if run is None or run.state != state.value:
+    if run is None or run.kind == runs.RUN_KIND_TENANT_MOVE or run.state != state.value:
         raise HTTPException(status_code=409, detail="No search index rebuild is in that state.")
     return run
 

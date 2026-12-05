@@ -36,6 +36,7 @@ from tests.state_resets import reset_tenancy_mode_cache
 
 SENTINEL = 418
 MODEL = next(iter(OPENSEARCH_EMBEDDING_MODELS))
+RUN_UUID = "0192e9f4-7c1d-7a3e-9b2c-3d4e5f60a1b2"
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,22 @@ OPS = (
     Op("POST", "/api/search/rebuild/cancel", "app.services.search.chunk_rebuild_run.active_run"),
     Op("POST", "/api/search/rebuild/rollback", "app.services.search.chunk_rebuild_run.active_run"),
     Op("POST", "/api/search/rebuild/finish", "app.services.search.chunk_rebuild_run.active_run"),
+    Op(
+        "PUT",
+        "/api/search/personal-model",
+        "app.services.search.space_admin.plan_start",
+        kwargs={"json": {"model_name": MODEL}},
+    ),
+    Op(
+        "POST",
+        f"/api/search/space-runs/{RUN_UUID}/cancel",
+        "app.services.search.space_admin.cancel_move",
+    ),
+    Op(
+        "POST",
+        f"/api/search/space-runs/{RUN_UUID}/rollback",
+        "app.services.search.space_admin.served_registry",
+    ),
     Op(
         "POST",
         "/api/search/repair-indices",

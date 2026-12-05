@@ -155,10 +155,11 @@ class BulkIndexMixin(IndexTargetMixin):
     def _stamp_space(self, documents: list[dict[str, Any]], organization_id: int | None) -> None:
         """Stamp ``embedding_space``: the family's value, or the default for a rebuild copy.
 
-        A rebuild's explicit target keeps whatever the copied document already carries.
+        A rebuild's explicit target stamps its family's value (``ChunkIndexTarget.space_stamp``)
+        and keeps whatever a copied document already carries.
         """
         if self.target_index is not None:
-            stamp_embedding_space(documents)
+            stamp_embedding_space(documents, self.target_index.space_stamp)
             return
         stamp_embedding_space(documents, resolve(organization_id).stamp)
 

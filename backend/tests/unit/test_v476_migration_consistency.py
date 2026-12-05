@@ -36,7 +36,7 @@ CREATE TABLE system_settings (id SERIAL PRIMARY KEY, key VARCHAR(100) UNIQUE, va
 
 _RUN = (
     "INSERT INTO search_index_run (uuid, kind, state, source_index, target_index, model_name, "
-    "previous_model_name, spec, target_space_id) VALUES (gen_random_uuid(), :kind, 'building', "
+    "previous_model_name, spec, target_space_id) VALUES (gen_random_uuid(), :kind, 'failed', "
     "'a', 'b', 'm', 'p', CAST('{}' AS jsonb), :target)"
 )
 

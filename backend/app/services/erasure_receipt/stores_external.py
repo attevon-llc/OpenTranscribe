@@ -120,10 +120,21 @@ def _os_transcripts(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _os_chunks(scope: ErasureScope, captured: Captured) -> int:
-    from app.services.search.indexing_service import TranscriptIndexingService
+    """Documents of every plane of the erased files, in EVERY vector space (#978).
 
-    service = TranscriptIndexingService()
-    return sum(int(service.count_file_documents(u)) for u in captured.file_uuids)
+    Counted over the family pattern (``transcript_chunks*``: the original family, each named
+    space's family, a building or retained index of a tenant move), not through the alias the
+    delete uses (``transcript_chunks_all``), so a copy in an index that never joined that alias is
+    still seen. One ``terms`` count per batch of files, never one query per file.
+    """
+    from app.core.config import settings
+
+    pattern = f"{settings.OPENSEARCH_CHUNKS_INDEX}*"
+    ids = captured.file_uuids
+    return sum(
+        _count(pattern, {"terms": {"file_uuid": ids[i : i + _BATCH]}})
+        for i in range(0, len(ids), _BATCH)
+    )
 
 
 def _os_summaries(scope: ErasureScope, captured: Captured) -> int:

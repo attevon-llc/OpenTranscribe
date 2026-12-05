@@ -76,6 +76,7 @@ def test_no_bypass_keys_are_known_capabilities():
                 "org.audit_logs",
                 "org.legal_hold",
                 "org.defaults",
+                "search.model_choice",
                 "speaker_attributes.migration",
                 "url_ingest",
                 "audio_extraction",

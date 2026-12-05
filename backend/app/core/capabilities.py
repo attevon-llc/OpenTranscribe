@@ -163,6 +163,7 @@ COMMUNITY_CAPABILITIES: dict[str, bool] = {
     "org.legal_hold": False,  # org-admin legal hold on the org's own files/collections (#1276)
     "org.audit_logs": False,  # org-admin audit screen + export of the org's own events (#1277)
     "org.defaults": False,  # org-level default settings/policies
+    "search.model_choice": False,  # org-admin pick of the organization's embedding model (#978)
     "llm.byok": False,  # bring-your-own LLM key (cloud tier-gated extra)
     "redaction.policy": True,  # enforcement floor (org admin in cloud; operator here)
     # -- platform (staff / self-host operator config & ops) ----------------------
@@ -224,6 +225,7 @@ CAPABILITY_AUDIENCE: dict[str, str] = {
     "org.legal_hold": AUDIENCE_ORG_ADMIN,
     "org.audit_logs": AUDIENCE_ORG_ADMIN,
     "org.defaults": AUDIENCE_ORG_ADMIN,
+    "search.model_choice": AUDIENCE_ORG_ADMIN,
     "llm.byok": AUDIENCE_ORG_ADMIN,
     "redaction.policy": AUDIENCE_ORG_ADMIN,
     "auth.config_ui": AUDIENCE_PLATFORM,
@@ -327,6 +329,7 @@ NO_PLATFORM_BYPASS: frozenset[str] = frozenset(
         "org.audit_logs",
         "org.legal_hold",
         "org.defaults",
+        "search.model_choice",
         "speaker_attributes.migration",
         "url_ingest",
         "audio_extraction",

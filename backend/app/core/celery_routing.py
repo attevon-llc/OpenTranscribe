@@ -95,6 +95,12 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "search.chunk_copy_poll": {"queue": CeleryQueues.UTILITY},
     "search.chunk_rebuild_rollback": {"queue": CeleryQueues.UTILITY},
     "search.chunk_index_maintain": {"queue": CeleryQueues.UTILITY},
+    # Tenant move between embedding spaces (#978 SM-C): same split as the rebuild.
+    "search.tenant_move_start": {"queue": CeleryQueues.UTILITY},
+    "search.tenant_move_batch": {"queue": CeleryQueues.EMBEDDING},
+    "search.tenant_move_finalize": {"queue": CeleryQueues.UTILITY},
+    "search.tenant_move_rollback": {"queue": CeleryQueues.UTILITY},
+    "search.tenant_move_maintain": {"queue": CeleryQueues.UTILITY},
     "search_index_maintenance": {"queue": CeleryQueues.CPU},
     "search_index_selfheal": {"queue": CeleryQueues.CPU},
     "index_file_summary": {"queue": CeleryQueues.CPU},

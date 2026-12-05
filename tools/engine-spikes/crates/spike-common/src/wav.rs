@@ -59,10 +59,28 @@ pub fn read_mono_16k_from(reader: impl Read, context: &str) -> Result<Vec<f32>> 
     }
 }
 
+/// The `[start_s, end_s)` slice of 16 kHz samples, clamped to the audio.
+#[must_use]
+pub fn slice_seconds(audio: &[f32], start_s: f64, end_s: f64) -> &[f32] {
+    let to_index =
+        |seconds: f64| ((seconds.max(0.0) * f64::from(SAMPLE_RATE)) as usize).min(audio.len());
+    let (start, end) = (to_index(start_s), to_index(end_s));
+    &audio[start..end.max(start)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn slices_by_seconds_and_clamps_to_the_audio() {
+        let audio: Vec<f32> = (0..32_000).map(|i| i as f32).collect();
+        assert_eq!(slice_seconds(&audio, 0.5, 0.5001).len(), 1);
+        assert_eq!(slice_seconds(&audio, 1.0, 5.0).len(), 16_000);
+        assert!(slice_seconds(&audio, 3.0, 4.0).is_empty());
+        assert!(slice_seconds(&audio, 1.5, 1.0).is_empty());
+    }
 
     fn wav_bytes(rate: u32, channels: u16, samples: &[i16]) -> Vec<u8> {
         let spec = hound::WavSpec {

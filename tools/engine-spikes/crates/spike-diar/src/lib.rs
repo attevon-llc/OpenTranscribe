@@ -4,6 +4,12 @@
 
 pub mod cli;
 pub mod diarize;
+pub mod drift;
+#[cfg(feature = "gpu")]
+pub mod embed;
 #[cfg(feature = "gpu")]
 pub mod engine;
 pub mod hyp;
+pub mod migration;
+pub mod tile;
+pub mod windows;

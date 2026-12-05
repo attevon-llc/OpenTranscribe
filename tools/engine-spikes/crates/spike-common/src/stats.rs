@@ -71,6 +71,20 @@ pub fn cosine(a: &[f32], b: &[f32]) -> Option<f64> {
     (denom > 0.0).then(|| dot / denom)
 }
 
+/// Mean cosine over all unordered pairs; `None` below two vectors or when a pair has no cosine.
+#[must_use]
+pub fn mean_pairwise_cosine(vectors: &[Vec<f32>]) -> Option<f64> {
+    let mut total = 0.0;
+    let mut pairs = 0_u32;
+    for (i, a) in vectors.iter().enumerate() {
+        for b in &vectors[i + 1..] {
+            total += cosine(a, b)?;
+            pairs += 1;
+        }
+    }
+    (pairs > 0).then(|| total / f64::from(pairs))
+}
+
 /// L2-normalise in place; returns `false` (leaving the vector untouched) for a zero vector.
 pub fn l2_normalise(vector: &mut [f32]) -> bool {
     let norm = vector
@@ -106,6 +120,14 @@ mod tests {
         assert!(cosine(&[1.0, 0.0], &[0.0, 1.0]).unwrap().abs() < 1e-12);
         assert_eq!(cosine(&[1.0], &[1.0, 2.0]), None);
         assert_eq!(cosine(&[0.0, 0.0], &[1.0, 0.0]), None);
+    }
+
+    #[test]
+    fn mean_pairwise_cosine_averages_every_pair() {
+        let vectors = [vec![1.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]];
+        // pairs: (0,1)=1, (0,2)=0, (1,2)=0
+        assert!((mean_pairwise_cosine(&vectors).unwrap() - 1.0 / 3.0).abs() < 1e-12);
+        assert_eq!(mean_pairwise_cosine(&vectors[..1]), None);
     }
 
     #[test]

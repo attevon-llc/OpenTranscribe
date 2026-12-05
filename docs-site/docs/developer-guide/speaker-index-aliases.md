@@ -24,7 +24,7 @@ alias from `speakers_v3` and adds it to `speakers_v4`: no copy, no downtime.
 The reverse swap is mechanically possible, but `swap_speaker_alias()` has one production caller
 (the migration task) and is only passed the v4 index. No endpoint, task or UI swaps back, which is
 why the operator page names a backup restore as the only rollback. The relevant functions are
-`swap_speaker_alias()`, `get_active_versioned_index()` and `get_write_index()` in the OpenSearch
+`swap_speaker_alias()` and `get_active_versioned_index()` in the OpenSearch
 service layer.
 
 ## Embedding consistency repair

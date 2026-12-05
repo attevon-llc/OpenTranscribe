@@ -221,3 +221,59 @@ def test_a_delivery_the_restarted_process_really_holds_is_left_alone(
 
     assert actions["restored"] == []
     assert summary["orphaned"] == 0, summary
+
+
+class _RestoreChannel:
+    """kombu's Redis channel as ``restore_to_front`` sees it: the ``unacked`` hash and its
+    delivery-time index, and a QoS whose restore an idle consumer may take straight back."""
+
+    unacked_key = "unacked"
+    unacked_index_key = "unacked_index"
+
+    def __init__(self, *, retaken: bool, restores: bool = True):
+        self.unacked: dict[str, str] = {"tag": _gpu_stage("run", "stage")}
+        self.index: dict[str, float] = {"tag": 1000.0}
+        self.client = self
+        self.qos = self
+        self._retaken, self._restores = retaken, restores
+
+    def hget(self, _key, tag):
+        return self.unacked.get(tag)
+
+    def hexists(self, _key, tag):
+        return tag in self.unacked
+
+    def zscore(self, _key, tag):
+        return self.index.get(tag)
+
+    def get_table(self, _exchange):
+        return [("gpu", "", "gpu")]
+
+    def restore_by_tag(self, tag, leftmost=False):
+        if not self._restores:
+            return
+        payload = self.unacked.pop(tag)
+        del self.index[tag]
+        if self._retaken:
+            # The restored payload carries its delivery tag, so the consumer's QoS.append
+            # re-adds it under the same tag with a new delivery time.
+            self.unacked[tag] = payload
+            self.index[tag] = 2000.0
+
+
+class _RestoreConn:
+    def __init__(self, channel: _RestoreChannel):
+        self.default_channel = channel
+
+
+@pytest.mark.parametrize(
+    ("retaken", "restores", "expected"),
+    [(False, True, True), (True, True, True), (False, False, False)],
+    ids=["restored-and-waiting", "restored-and-retaken-at-once", "not-restored"],
+)
+def test_a_restore_an_idle_consumer_takes_straight_back_still_counts(retaken, restores, expected):
+    """The restarted-in-place worker is idle on the queue, so it BRPOPs the restored message
+    before the reaper looks again, and the entry is back in ``unacked`` under the same tag."""
+    channel = _RestoreChannel(retaken=retaken, restores=restores)
+
+    assert broker_orphans.restore_to_front("tag", connection=_RestoreConn(channel)) is expected

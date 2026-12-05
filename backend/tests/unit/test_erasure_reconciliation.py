@@ -39,6 +39,14 @@ from app.models.user import User
 from app.services import erasure_ledger_service as ledger
 from tests.audit_maintenance import audit_maintenance
 
+# One worker for the whole module. The sweep walks EVERY committed ledger entry (the index
+# check stamps ``index_checked_at`` on each completed one), not only this test's, and the
+# empty-ledger test deletes them all. Spread over xdist workers, one test's sweep and another's
+# whole-table DELETE locked the same committed rows in opposite orders: DeadlockDetected in the
+# wave-4 gate (server log: ``DELETE FROM erasure_ledger`` against ``UPDATE erasure_ledger SET
+# index_checked_at ... WHERE id = 302``). Product code never deletes ledger rows.
+pytestmark = pytest.mark.xdist_group("erasure_ledger_global")
+
 
 def _mk_user(db, label: str = "sweep", *, role: str = "user") -> User:
     """Create a user. ``is_superuser`` is derived, never set independently.

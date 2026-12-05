@@ -42,11 +42,7 @@ def availability_indices(monkeypatch, db_session):
     tests would pass vacuously.
     """
     from app.core.config import settings
-    from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V3
-    from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
-    from app.core.embedding_models import get_speaker_index
-    from app.core.embedding_models import get_speaker_index_v3
-    from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import get_speaker_index_v5
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service import indices as os_indices
     from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
@@ -69,15 +65,16 @@ def availability_indices(monkeypatch, db_session):
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
     monkeypatch.setattr(os_indices, "_availability_mapping_checked", set())
     monkeypatch.setattr(os_indices, "_tenant_mapping_checked", set())
-    v3, v4, alias = get_speaker_index_v3(), get_speaker_index_v4(), get_speaker_index()
-    created = [chunks, transcripts, v3, v4]
+    created = [chunks, transcripts, get_speaker_index_v5()]
     try:
         create_test_index(client, chunks, index_admin._get_index_body_with_dimension(384))
         point_chunks_plane(monkeypatch, chunks, client=client)
         create_test_index(client, transcripts, os_indices.transcript_index_body())
-        os_indices._ensure_versioned_speaker_index(v3, PYANNOTE_EMBEDDING_DIMENSION_V3)
-        os_indices._ensure_versioned_speaker_index(v4, PYANNOTE_EMBEDDING_DIMENSION_V4)
-        client.indices.put_alias(index=v4, name=alias)
+        # The product bootstrap, not a hand-built layout: every speaker reader calls
+        # ensure_indices_exist, which moves the alias to v5, so an index the fixture aliased
+        # itself would be abandoned by the first read.
+        assert os_indices.ensure_speaker_index_v5() is not None
+        assert os_indices.ensure_alias_on_v5() in ("moved", "unchanged")
         invalidate_active_speaker_index_cache()
         pipelines.reset_neural_pipeline_state()
         yield client

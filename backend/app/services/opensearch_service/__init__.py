@@ -30,7 +30,6 @@ from app.services.opensearch_service.aliases import _reindex_and_alias
 from app.services.opensearch_service.aliases import get_active_speaker_index
 from app.services.opensearch_service.aliases import get_active_versioned_index
 from app.services.opensearch_service.aliases import get_speaker_embedding_dimension
-from app.services.opensearch_service.aliases import get_write_index
 from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
 from app.services.opensearch_service.aliases import migrate_to_alias_based_indices
 from app.services.opensearch_service.aliases import swap_speaker_alias
@@ -152,7 +151,6 @@ __all__ = [
     "get_speaker_embedding",
     "get_speaker_embedding_dimension",
     "get_speaker_embeddings_batch",
-    "get_write_index",
     "index_transcript",
     "invalidate_active_speaker_index_cache",
     "iter_speaker_embeddings",

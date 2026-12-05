@@ -73,20 +73,6 @@ def get_active_versioned_index() -> str:
     return alias_name
 
 
-def get_write_index() -> str:
-    """Get the correct index to write speaker embeddings to based on current mode.
-
-    Writes always target the concrete versioned index, never the alias.
-    This ensures we write to the correct dimension index.
-    """
-    from app.services.embedding_mode_service import EmbeddingModeService
-
-    mode = EmbeddingModeService.get_current_mode()
-    if mode == "v3":
-        return get_speaker_index_v3()
-    return get_speaker_index_v4()
-
-
 def migrate_to_alias_based_indices() -> dict[str, Any]:
     """One-time migration: convert concrete 'speakers' index to alias-based scheme.
 

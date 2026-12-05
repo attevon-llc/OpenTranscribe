@@ -156,16 +156,16 @@ def test_a_reindex_of_a_trashed_file_writes_trashed_documents(availability_indic
 def test_a_trashed_files_voice_is_not_matched_and_comes_back_on_restore(
     availability_indices, db_session
 ):
-    from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
-    from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import SPEAKER_EMBEDDING_DIMENSION
+    from app.core.embedding_models import get_speaker_index_v5
     from app.services.opensearch_service.matching import find_matching_speaker
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)
-    vector = [((i % 7) + 1) / 10.0 for i in range(PYANNOTE_EMBEDDING_DIMENSION_V4)]
+    vector = [((i % 7) + 1) / 10.0 for i in range(SPEAKER_EMBEDDING_DIMENSION)]
     # Written without an availability value, the shape of a voiceprint from before the field.
     availability_indices.index(
-        index=get_speaker_index_v4(),
+        index=get_speaker_index_v5(),
         id=str(uuid_pkg.uuid4()),
         refresh=True,
         body={

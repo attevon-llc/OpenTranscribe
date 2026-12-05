@@ -27,7 +27,15 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "redaction"
 
 @pytest.fixture()
 def seeded_file():
-    """Create a user + completed media file + segments; yield (file_id, user_id); clean up."""
+    """Create a throwaway user + completed media file + segments; yield ids; remove all of it.
+
+    The user is always this fixture's own. It used to borrow ``db.query(User).first()`` (the
+    stack's first account) and the tests commit redaction settings on it, so one run's
+    ``redaction_categories`` (with ``pii``) leaked into the next run's "default" config and the
+    custom word came back masked as ``[NAME]``.
+    """
+    from sqlalchemy import text
+
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
@@ -35,10 +43,9 @@ def seeded_file():
     from app.models.user import User
 
     segs = json.loads((FIXTURES / "segments.json").read_text())
-    created = {}
-    with session_scope() as db:
-        user = db.query(User).first()
-        if user is None:
+    created: dict[str, int] = {}
+    try:
+        with session_scope() as db:
             user = User(
                 email=f"redaction-test-{uuidlib.uuid4().hex[:8]}@example.com",
                 hashed_password="x",
@@ -46,43 +53,47 @@ def seeded_file():
             )
             db.add(user)
             db.flush()
-        file_uuid = uuidlib.uuid4()
-        mf = MediaFile(
-            uuid=file_uuid,
-            user_id=user.id,
-            filename="redaction_fixture.wav",
-            # Unique per seed: storage_path is UNIQUE, and the two tests here run on different
-            # xdist workers at once, so a shared literal made one of them fail on setup.
-            storage_path=f"test/redaction_fixture-{file_uuid}.wav",
-            file_size=1,
-            content_type="audio/wav",
-            language="en",
-            status=FileStatus.COMPLETED,
-        )
-        db.add(mf)
-        db.flush()
-        for s in segs:
-            db.add(
-                TranscriptSegment(
-                    uuid=uuidlib.uuid4(),
-                    media_file_id=mf.id,
-                    start_time=s["start"],
-                    end_time=s["end"],
-                    text=s["text"],
-                    words=s.get("words"),
-                )
+            created["user_id"] = int(user.id)
+            file_uuid = uuidlib.uuid4()
+            mf = MediaFile(
+                uuid=file_uuid,
+                user_id=user.id,
+                filename="redaction_fixture.wav",
+                # Unique per seed: storage_path is UNIQUE, and the two tests here run on
+                # different xdist workers at once, so a shared literal failed one on setup.
+                storage_path=f"test/redaction_fixture-{file_uuid}.wav",
+                file_size=1,
+                content_type="audio/wav",
+                language="en",
+                status=FileStatus.COMPLETED,
             )
-        db.commit()
-        created = {"file_id": int(mf.id), "user_id": int(user.id)}
+            db.add(mf)
+            db.flush()
+            for s in segs:
+                db.add(
+                    TranscriptSegment(
+                        uuid=uuidlib.uuid4(),
+                        media_file_id=mf.id,
+                        start_time=s["start"],
+                        end_time=s["end"],
+                        text=s["text"],
+                        words=s.get("words"),
+                    )
+                )
+            db.commit()
+            created["file_id"] = int(mf.id)
 
-    yield created
-
-    with session_scope() as db:
-        from app.models.media import MediaFile
-
-        leftover = db.query(MediaFile).filter(MediaFile.id == created["file_id"]).first()
-        if leftover:
-            db.delete(leftover)  # cascades to segments
+        yield created
+    finally:
+        with session_scope() as db:
+            if "file_id" in created:
+                leftover = db.query(MediaFile).filter(MediaFile.id == created["file_id"]).first()
+                if leftover:
+                    db.delete(leftover)  # cascades to segments
+                    db.flush()  # before the raw user DELETE, which the media_file FK guards
+            if "user_id" in created:
+                # user_setting rows go with the account (ON DELETE CASCADE).
+                db.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": created["user_id"]})
             db.commit()
 
 

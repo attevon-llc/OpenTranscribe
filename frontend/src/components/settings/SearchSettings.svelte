@@ -16,6 +16,7 @@
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import Banner from '$components/ui/Banner.svelte';
+  import SearchSynonymsSettings from './SearchSynonymsSettings.svelte';
 
   const confirmDialog = createConfirmDialog();
   const {
@@ -644,6 +645,8 @@
       </button>
     </div>
   {/if}
+
+  <SearchSynonymsSettings />
 
   <!-- Index health moved to Data Integrity section -->
 {/if}

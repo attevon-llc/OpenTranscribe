@@ -6,6 +6,21 @@ fmt|clippy|test|doc|deny`, run by the `engine-*` pre-commit hooks and by
 `.github/workflows/engine.yml`. Build output goes outside the tree, for example
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`, and `cargo clean` removes it.
 
+## Which GPU the engine opens
+
+On this host CUDA's device order differs from nvidia-smi's: CUDA defaults to
+`CUDA_DEVICE_ORDER=FASTEST_FIRST`, nvidia-smi, NVML and Docker `device_ids` use PCI bus order,
+so `CUDA_VISIBLE_DEVICES=1` with the order unset is the A6000 at 84:00 (nvidia-smi 2), not the
+3080 Ti at 04:00 (nvidia-smi 1). Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside every host-side
+`CUDA_VISIBLE_DEVICES` (`backend/tests/unit/test_cuda_device_order_guard.py` holds the scripts to
+it). The engine does not rely on that: `ot_engine_gpu::DeviceSelection` reads the ordinal's PCI bus
+id and UUID from the driver (no context), finds the same card in NVML by PCI bus id, and refuses
+it when it is the forbidden card (host card 0 by default; a PCI bus id or UUID also works) or not
+the card the configuration or `CUDA_VISIBLE_DEVICES` names, with an error that names both. Inside
+a container NVML numbers only the cards it was given, so there the forbidden and intended cards
+must be named by PCI bus id or UUID; a host index fails closed. Check a mapping without opening a
+device with `python3 scripts/gpu-device-order-probe.py`.
+
 ## Patched upstream crates
 
 Where a patch to `scriptrs`, `speakrs` or `cudakit` is ready but not merged upstream, the engine

@@ -97,9 +97,11 @@ git -C "$U1" switch -c ot/v080-explicit-cache-budget v0.5.1   # skip if the bran
 git -C "$U1" am "$REPO/engine/upstream/patches/scriptrs/0001-explicit-cache-budget.patch"
 
 # 1. The patch's own GPU test, on GPU 1 (CUDA_VISIBLE_DEVICES remaps it to ordinal 0;
-#    GPU 0 is never used). SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory
-#    S2 uses.
-(cd "$U1" && CUDA_VISIBLE_DEVICES=1 SCRIPTRS_NATIVE_MODELS=<native weights dir> \
+#    GPU 0 is never used). The index is nvidia-smi's only under CUDA_DEVICE_ORDER=PCI_BUS_ID:
+#    CUDA's default FASTEST_FIRST makes "1" the A6000 at 84:00 on this host.
+#    SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory S2 uses.
+(cd "$U1" && CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+  SCRIPTRS_NATIVE_MODELS=<native weights dir> \
   cargo test --release --features cuda,long-form --lib gpu_caches_keep_a_byte_budget \
   -- --ignored --nocapture)
 

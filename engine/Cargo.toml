@@ -73,6 +73,13 @@ tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 
+# LN-C1: Whisper weight export and loading, and the FP32 host reference's exact-erf GELU.
+# Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/memmap2/0.9.12/memmap2/struct.Mmap.html ;
+# https://docs.rs/libm/0.2.16/libm/fn.erf.html
+safetensors = { version = "=0.8.0", default-features = false, features = ["std"] }
+memmap2 = "=0.9.12"
+libm = "=0.2.16"
+
 # L1-C: engine core and server.
 prometheus-client = "=0.26.0"
 uuid = "=1.29.3"
@@ -97,7 +104,6 @@ bytes = "=1.12.2"
 cap-std = "=4.0.3"
 # PcmSpool: https://docs.rs/memmap2/0.9.12 (MmapOptions, Advice), https://docs.rs/bytemuck/1.25.2.
 bytemuck = "=1.25.2"
-memmap2 = "=0.9.12"
 cap-fs-ext = "=4.0.3"
 object_store = { version = "=0.14.2", default-features = false, features = ["aws"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
@@ -162,6 +168,12 @@ debug = false
 
 [profile.dev.build-override]
 debug = false
+
+# The FP32 host reference of ot-whisper runs a whole Whisper encoder (about 2 GMAC on the
+# synthetic model) in its CPU tests; unoptimised that takes minutes per input.
+# Docs: https://doc.rust-lang.org/cargo/reference/profiles.html#overrides
+[profile.dev.package.ot-whisper]
+opt-level = 3
 
 [profile.release]
 # Line tables keep profiles and panics readable at no runtime cost.

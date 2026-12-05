@@ -27,6 +27,7 @@ No GPU is used. torch and transformers import lazily so ``--help`` works anywher
 from __future__ import annotations
 
 import argparse
+import os
 import random
 from pathlib import Path
 
@@ -194,4 +195,7 @@ def main() -> None:
 
 
 if __name__ == '__main__':
+    # The committed fixtures were made with four OpenMP threads, and the end-of-text row (a
+    # quantile over a matmul) changes bits with the count; torch reads it at import.
+    os.environ.setdefault('OMP_NUM_THREADS', '4')
     main()

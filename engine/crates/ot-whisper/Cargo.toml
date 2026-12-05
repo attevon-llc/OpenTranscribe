@@ -1,6 +1,6 @@
 [package]
 name = "ot-whisper"
-description = "Native Whisper runtime: decode options, search semantics, quality rules, the host reference and the parity helpers."
+description = "Native Whisper runtime: weight export and loading, decode options, search semantics, quality rules, the host reference and the parity helpers."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,11 +17,15 @@ workspace = true
 [dependencies]
 flate2.workspace = true
 half.workspace = true
+libm.workspace = true
 # Not used directly: selects the bundled zlib, so the compression ratio does not depend on the
 # zlib a host or image happens to ship.
 libz-sys.workspace = true
+memmap2.workspace = true
+safetensors.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 strsim.workspace = true
 thiserror.workspace = true
 toml.workspace = true

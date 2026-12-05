@@ -60,3 +60,63 @@ fn help_lists_the_subcommand() -> Result<(), std::io::Error> {
     assert!(text(&out.stdout).contains("tolerances"));
     Ok(())
 }
+
+#[test]
+fn export_whisper_writes_a_manifest_for_the_synthetic_model()
+-> Result<(), Box<dyn std::error::Error>> {
+    let model = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../ot-whisper/tests/fixtures/synth/model"
+    );
+    let out = tempfile::tempdir()?;
+    let out_dir = out.path().to_string_lossy().into_owned();
+    let args = [
+        "export-whisper",
+        "--model-dir",
+        model,
+        "--out",
+        &out_dir,
+        "--license",
+        "NOASSERTION",
+        "--repository",
+        "opentranscribe/synthetic-whisper",
+        "--revision",
+        "fixture",
+    ];
+    let done = run(&args)?;
+    assert!(done.status.success(), "{}", text(&done.stderr));
+    assert!(
+        text(&done.stdout).contains("exported 75 tensors"),
+        "{}",
+        text(&done.stdout)
+    );
+    let manifest = std::fs::read_to_string(out.path().join("manifest.json"))?;
+    assert!(manifest.contains("\"dtype\": \"f16\""), "{manifest}");
+    Ok(())
+}
+
+#[test]
+fn export_whisper_outside_a_hub_cache_needs_the_source() -> Result<(), std::io::Error> {
+    let model = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../ot-whisper/tests/fixtures/synth/model"
+    );
+    let out = tempfile::tempdir()?;
+    let out_dir = out.path().to_string_lossy().into_owned();
+    let done = run(&[
+        "export-whisper",
+        "--model-dir",
+        model,
+        "--out",
+        &out_dir,
+        "--license",
+        "MIT",
+    ])?;
+    assert_eq!(done.status.code(), Some(1));
+    assert!(
+        text(&done.stderr).contains("pass it explicitly"),
+        "{}",
+        text(&done.stderr)
+    );
+    Ok(())
+}

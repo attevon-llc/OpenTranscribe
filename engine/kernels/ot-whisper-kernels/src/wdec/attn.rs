@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The body of [`super::wdec_self_attn`]: one row and one head per block of
+//! The body of `wdec_self_attn`: one row and one head per block of
 //! [`super::ATTN_THREADS`] threads.
 //!
 //! mimizuku `self_attn` (`whisper.cu:321-366` at `0a0aced`) line by line, with the keys and
@@ -51,7 +51,7 @@ impl SelfCall {
 /// # Safety
 ///
 /// Every thread of a block of [`super::ATTN_THREADS`] threads calls it; `pos < MAX_POSITIONS`;
-/// the buffers hold the shapes of [`super::wdec_self_attn`]; `shared` points at the block's own
+/// the buffers hold the shapes of `wdec_self_attn`; `shared` points at the block's own
 /// arrays of the sizes [`Shared`] names.
 #[inline(always)]
 pub(super) unsafe fn self_attention(

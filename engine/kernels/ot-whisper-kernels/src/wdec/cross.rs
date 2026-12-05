@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The bodies of [`super::wdec_cross_scores`] and [`super::wdec_cross_pv`]: one 64-frame chunk
+//! The bodies of `wdec_cross_scores` and `wdec_cross_pv`: one 64-frame chunk
 //! of one head of one group per block of [`super::ATTN_THREADS`] threads.
 //!
 //! mimizuku `cross_scores` and `cross_pv` (`whisper.cu:368-441` at `0a0aced`): FP16 scores and
@@ -155,12 +155,12 @@ pub(super) struct ScoreShared {
     pub(super) chunk: *mut f32,
 }
 
-/// See [`super::wdec_cross_scores`].
+/// See `wdec_cross_scores`.
 ///
 /// # Safety
 ///
 /// Every thread of a block of [`super::ATTN_THREADS`] threads calls it; `call.width <=
-/// MAX_WIDTH`; the buffers hold the shapes of [`super::wdec_cross_scores`]; `shared` points at
+/// MAX_WIDTH`; the buffers hold the shapes of `wdec_cross_scores`; `shared` points at
 /// the block's own arrays.
 #[inline(always)]
 #[expect(
@@ -288,11 +288,11 @@ pub(super) struct PvShared {
     pub(super) stats: *mut f32,
 }
 
-/// See [`super::wdec_cross_pv`].
+/// See `wdec_cross_pv`.
 ///
 /// # Safety
 ///
-/// As [`scores`], for the shapes of [`super::wdec_cross_pv`].
+/// As [`scores`], for the shapes of `wdec_cross_pv`.
 #[inline(always)]
 #[expect(
     clippy::too_many_arguments,

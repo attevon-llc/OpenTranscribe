@@ -13,12 +13,10 @@ cargo_metadata.workspace = true
 cudakit-build.workspace = true
 serde.workspace = true
 sha2.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [lints]
 workspace = true

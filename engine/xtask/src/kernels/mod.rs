@@ -9,6 +9,8 @@
 //! - an area's state in `kernels/manifest.toml`: lanes commit source only and the coordinator
 //!   builds in the pinned image, so an area is `source-only` until its first build;
 //! - the generated embed module (`embeds.rs`), so a build changes no hand-written code;
+//! - a project whose built and source-only areas coexist (`scope.rs`): cudakit-build sees only
+//!   the built areas, with each area's source hash independent of the others' state;
 //! - the gate: a project with a source-only area must not have its kernel features on in any
 //!   default build or image, and every entry point the manifest lists must be a `#[kernel]` in
 //!   the source and an `.entry` in every built PTX variant.
@@ -20,6 +22,7 @@ pub mod embeds;
 pub mod gate;
 pub mod manifest;
 pub mod projects;
+mod scope;
 
 use std::path::{Path, PathBuf};
 
@@ -163,23 +166,35 @@ pub fn run(command: &Command, default_root: &Path) -> Result<(), KernelsError> {
 }
 
 /// Builds `areas` (all when empty), marks them built, regenerates the embed module.
+///
+/// The build runs on the project narrowed to the areas that have artifacts once it is done
+/// (those already built plus `areas`), so the tier crates embed only files that exist and every
+/// source hash is the one `check` recomputes ([`scope::narrow`]).
 fn build(
     project: &KernelProject,
     root: &Path,
     areas: &[String],
     cubins_only: bool,
 ) -> Result<(), KernelsError> {
-    let built = if cubins_only {
-        project.build.build_cubins(root, areas)
-    } else {
-        project.build.build(root, areas)
-    };
-    built.map_err(|error| KernelsError::Toolchain(format!("{error:#}")))?;
+    let manifest = manifest::Manifest::read(root)?;
     let names: Vec<&str> = if areas.is_empty() {
         project.build.areas.iter().map(|area| area.name()).collect()
     } else {
         areas.iter().map(String::as_str).collect()
     };
+    let mut with_artifacts: Vec<&str> = manifest
+        .areas_of(project.build.name)
+        .filter(|area| area.state == manifest::State::Built)
+        .map(|area| area.name.as_str())
+        .collect();
+    with_artifacts.extend(&names);
+    let narrowed = scope::narrow(&project.build, root, &with_artifacts)?;
+    let built = if cubins_only {
+        narrowed.project.build_cubins(root, areas)
+    } else {
+        narrowed.project.build(root, areas)
+    };
+    built.map_err(|error| KernelsError::Toolchain(format!("{error:#}")))?;
     manifest::mark_built(root, project.build.name, &names)?;
     write_embeds(project, root)
 }

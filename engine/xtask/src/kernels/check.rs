@@ -3,12 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use cudakit_build::{Area, Project};
+use cudakit_build::Area;
 
 use super::gate::{self, Dep, Package};
 use super::manifest::{AreaEntry, Manifest, State};
 use super::projects::KernelProject;
-use super::{KernelsError, embeds};
+use super::{KernelsError, embeds, scope};
 
 /// Checks `projects` under `root`; `rebuild` also rebuilds cubins byte for byte (pinned
 /// ptxas required).
@@ -124,7 +124,8 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-/// cudakit-build's check over the built areas, then the PTX entry points of each variant.
+/// cudakit-build's check over the built areas (narrowed by [`scope::narrow`], so source-only
+/// areas neither fail it nor change its hashes), then the PTX entry points of each variant.
 fn built_problems(
     project: &KernelProject,
     root: &Path,
@@ -139,14 +140,14 @@ fn built_problems(
         .copied()
         .filter(|area| built.contains(&area.name()))
         .collect();
-    // cudakit-build takes `&'static [Area]`; the xtask is a short-lived process.
-    let restricted = Project {
-        areas: Box::leak(built_areas.clone().into_boxed_slice()),
-        ..project.build
-    };
     let mut problems = Vec::new();
-    if let Err(error) = restricted.check(root, rebuild) {
-        problems.push(format!("{}: {error:#}", project.build.name));
+    match scope::narrow(&project.build, root, built) {
+        Ok(narrowed) => {
+            if let Err(error) = narrowed.project.check(root, rebuild) {
+                problems.push(format!("{}: {error:#}", project.build.name));
+            }
+        }
+        Err(error) => problems.push(format!("{}: {error}", project.build.name)),
     }
     for area in &built_areas {
         let Some(entry) = areas.iter().find(|entry| entry.name == area.name()) else {

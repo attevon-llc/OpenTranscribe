@@ -600,8 +600,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 73
-    assert len(pinned) == 117
+    assert len(_MODERN_CHAIN) == 74
+    assert len(pinned) == 118
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):

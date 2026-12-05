@@ -25,7 +25,7 @@ from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
 
 REVISION = "v474_add_chat_message_source"
-DOWN_REVISION = "v472_add_audit_outbox_line_written"
+DOWN_REVISION = "v473_add_service_tokens"
 
 _V472_TABLES = (
     "CREATE TABLE media_file (id SERIAL PRIMARY KEY, uuid UUID NOT NULL UNIQUE);"

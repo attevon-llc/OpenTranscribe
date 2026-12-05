@@ -35,7 +35,7 @@ The downgrade drops the table and the two columns: provenance and the marks are 
 answers' text is not (a withdrawn answer was already emptied and stays so).
 
 Revision ID: v474_add_chat_message_source
-Revises: v472_add_audit_outbox_line_written
+Revises: v473_add_service_tokens
 Create Date: 2026-12-04
 """
 
@@ -43,7 +43,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v474_add_chat_message_source"
-down_revision = "v472_add_audit_outbox_line_written"
+down_revision = "v473_add_service_tokens"
 branch_labels = None
 depends_on = None
 

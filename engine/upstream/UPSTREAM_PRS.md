@@ -159,26 +159,13 @@ commit.
 
 ## Open items
 
-1. **How CI and other machines get the patched code** (owner rule of 2026-12-05: not solved by
-   a push). Local builds use the clone at `/mnt/nvm/repos/<crate>` through a `[patch]` (path).
-   CI and any other host cannot see that path. Options for the owner:
-   - publish a fork (for example `attevon-llc/scriptrs`) and pin `fork_rev` in `pins.toml`;
-   - have CI rebuild the branch from `upstream_commit` plus the listed patch files, which L1-J's
-     online check already does to compare trees.
-
-   Until one is chosen, nothing in `engine/` may depend on a patched API. Wave 1 does not: no
-   workspace crate depends on scriptrs yet (Wave 1 plan §13.4). **Owner of the decision:** the
-   owner. **Needed by:** L2-A's first commit, at the start of Wave 2, if U1 is still unmerged.
-2. **The clone location.** The lane could not create `/mnt/nvm/repos/scriptrs`: the session's
-   permission rules denied it. The branch exists for now in the lane's scratch clone,
-   `.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs` (branch `ot/v080-explicit-cache-budget`,
-   commit `fdc42fd`). The coordinator moves it with:
-
-   ```bash
-   git clone https://github.com/avencera/scriptrs /mnt/nvm/repos/scriptrs
-   git -C /mnt/nvm/repos/scriptrs fetch \
-     /mnt/nvm/repos/transcribe-app/.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs \
-     ot/v080-explicit-cache-budget:ot/v080-explicit-cache-budget
-   ```
-
-   Then it deletes the scratch clone. The commit hash, and so the patch's sha256, stay the same.
+1. **How CI and other machines get the patched code.** **Decided: local repos + build contexts,
+   2026-12-05.** Local builds patch the clone at `/mnt/nvm/repos/<crate>` through a Cargo
+   `[patch]` (path); the engine image takes each clone as a named Docker build context
+   (`scripts/engine-image-build.sh`, one `ENGINE_PATCH_<CRATE>` variable per crate), and records
+   the branch and commit as an image label. No fork is published and nothing is pushed. CI cannot
+   see the clones, so it builds against crates.io and skips anything that needs a patched API.
+   How: `engine/README.md`, "Patched upstream crates". The fork rule above still applies if a
+   patch is unmerged by its "fork by" date. Wave 1 depends on no patched API.
+2. **The clone location.** Resolved: the clone is at `/mnt/nvm/repos/scriptrs`, branch
+   `ot/v080-explicit-cache-budget`, commit `fdc42fd`, the same commit and so the same patch sha256.

@@ -86,6 +86,26 @@ def test_checkout_tmp_and_caches_mount_where_the_code_expects(tmp_path: Path) ->
     assert "-v" not in words
 
 
+def test_a_worktree_env_symlink_resolves_inside_the_container(tmp_path: Path) -> None:
+    """conftest reads <checkout>/.env for DB credentials; a worktree's is a symlink to the main
+    checkout's, so its target must be mounted at its own path or every DB test fails auth."""
+    root, main = tmp_path / "wt", tmp_path / "main"
+    (root / "backend").mkdir(parents=True)
+    main.mkdir()
+    (main / ".env").write_text("", encoding="utf-8")
+    (root / ".env").symlink_to(main / ".env")
+    words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root)}))
+    assert f"type=bind,src={main}/.env,dst={main}/.env,readonly" in words
+
+
+def test_a_dangling_or_absent_env_adds_no_mount(tmp_path: Path) -> None:
+    root = tmp_path / "wt"
+    (root / "backend").mkdir(parents=True)
+    (root / ".env").symlink_to(tmp_path / "nowhere" / ".env")
+    words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root)}))
+    assert not any(".env" in w for w in words)
+
+
 def test_no_gpu_unless_the_phase_asks(tmp_path: Path) -> None:
     words = _argv(_dry_run(tmp_path))
     assert "--gpus" not in words

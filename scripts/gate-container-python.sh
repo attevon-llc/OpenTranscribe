@@ -99,6 +99,13 @@ _gc_mount /tmp /tmp
 if [[ -n "${OT_GC_GIT_COMMON_DIR:-}" && "$OT_GC_GIT_COMMON_DIR" != "$root"/* ]]; then
     _gc_mount "$OT_GC_GIT_COMMON_DIR" "$OT_GC_GIT_COMMON_DIR"
 fi
+# conftest reads <checkout>/.env for the DB/MinIO credentials. In a worktree that is a symlink to
+# the main checkout's .env (opentr.sh links it), which the container does not otherwise see, so it
+# dangled and every DB test failed on the password. Mount the target, read-only, at its own path.
+if [[ -L "$root/.env" ]] && _gc_env_target="$(realpath -e -- "$root/.env" 2>/dev/null)" \
+    && [[ "$_gc_env_target" != "$root"/* ]]; then
+    args+=(--mount "type=bind,src=$_gc_env_target,dst=$_gc_env_target,readonly")
+fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
     for d in "${_gc_extra[@]}"; do

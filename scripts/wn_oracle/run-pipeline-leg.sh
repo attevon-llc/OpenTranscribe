@@ -1,12 +1,17 @@
 #!/bin/bash
 # Pipeline leg (P-n) of the native Whisper track: score the native engine against faster-whisper on
 # whole files (P3), then the throughput, VRAM and determinism sweeps (P4). The coordinator runs it,
-# on a card with nothing else on it, never a lane.
+# on a card with nothing else on it, never a lane. The correctness steps may share a card under
+# the shared lock; the RTF and VRAM sweep (--with-sweep) is a timing row and runs ONLY under the
+# exclusive lock in the quiet window, never inside a correctness leg.
 #
 # Usage: scripts/wn_oracle/run-pipeline-leg.sh --gpu N --out DIR [options]
 #
 #   --gpu N            card to measure on: an idle one, never GPU 0 (required)
-#   --out DIR          e.g. docs/benchmark-results/v080/wn/P-2 (required)
+#   --out DIR          committed results, e.g. docs/benchmark-results/v080/wn/P-2 (required): only
+#                      the small score, gate and determinism files
+#   --work-dir DIR     hypotheses and raw run data, large and git-ignored (default
+#                      <main checkout>/benchmark/results/v080/wn/<basename of --out>)
 #   --models LIST      turbo,large-v3 (default); native weights at <models-dir>/<name>, the
 #                      faster-whisper model at <fw-models-dir>/<name>
 #   --models-dir DIR   exported native weights (default: $WN_MODELS_DIR)
@@ -16,18 +21,21 @@
 #   --beam LIST        1,5 (default); 1 is the greedy mode, 5 the beam-5 mode
 #   --sets LIST        ami-test16,karpathy,karpathy-10m,ladder (default). The first three are
 #                      scored; ladder is speed only (the sweep reads it)
-#   --refs DIR         ot-parity-ref/v1 files (default benchmark/parity_refs; build them with
-#                      scripts/parity/build_word_refs.py)
+#   --refs DIR         ot-parity-ref/v1 files (default <main checkout>/benchmark/parity_refs, which
+#                      a worktree does not have; build them with scripts/parity/build_word_refs.py).
+#                      The leg refuses if it is missing.
+#   --with-sweep       also run the RTF/VRAM sweep (off by default). It is a timing row: run it
+#                      only under the exclusive lock in the quiet window, with nothing else on the host
 #   --dry-run          print the commands and run none
 #   --step-timeout-min N   budget of each step in minutes (default 240)
 #   -h, --help
 #
 # Environment: OT_FORBIDDEN_GPUS (default 0); WN_PYTHON, the interpreter for the scorers (default
 # the backend venv, which has scipy and meeteval). Per model and beam the leg writes
-#   <out>/<model>/fw/        faster-whisper hypotheses (once per leg) and their scores
-#   <out>/<model>/native/    ot-whisper-bench hypotheses and their scores
+#   <work-dir>/<model>/{fw,native}/hyp-<set>-<mode>   hypotheses (large, git-ignored)
+#   <out>/<model>/{fw,native}/scores-<set>-<mode>.json   their scores
 #   <out>/<model>/gate-<set>-<mode>.md   parity_gate.py --family whisper --key-prefix wn.<set>.<mode>.
-# plus <out>/sweep.json and <out>/<model>/determinism.json. The faster-whisper scores are also copied to
+# plus <out>/<model>/determinism.json, and <out>/sweep.json with --with-sweep. The faster-whisper scores are also copied to
 # docs/benchmark-results/v080/wn/fw/scores_<set>_<mode>.json, where the gate rules read their baseline.
 set -euo pipefail
 
@@ -37,8 +45,8 @@ source "$here/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-gpu="" out="" models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}" oracle="${WN_ORACLE_DIR:-}"
-beams="1,5" sets="ami-test16,karpathy,karpathy-10m,ladder" refs="$LEG_REPO/benchmark/parity_refs" step_timeout=240
+gpu="" out="" work_dir="" with_sweep=0 models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}" oracle="${WN_ORACLE_DIR:-}"
+beams="1,5" sets="ami-test16,karpathy,karpathy-10m,ladder" refs="" step_timeout=240
 while (( $# )); do
     case "$1" in
         --gpu) gpu="${2:-}"; shift 2 ;;
@@ -49,6 +57,8 @@ while (( $# )); do
         --oracle) oracle="${2:-}"; shift 2 ;;
         --beam) beams="${2:-}"; shift 2 ;;
         --sets) sets="${2:-}"; shift 2 ;;
+        --work-dir) work_dir="${2:-}"; shift 2 ;;
+        --with-sweep) with_sweep=1; shift ;;
         --refs) refs="${2:-}"; shift 2 ;;
         --dry-run) LEG_DRY_RUN=1; shift ;;
         --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
@@ -58,6 +68,9 @@ while (( $# )); do
 done
 leg_check_gpu "$gpu"
 [[ -n "$out" ]] || leg_die "--out is required"
+main_checkout="$(leg_main_checkout)" || leg_die "cannot resolve the main checkout (git rev-parse --git-common-dir)"
+[[ -n "$work_dir" ]] || work_dir="$main_checkout/benchmark/results/v080/wn/$(basename "${out%/}")"
+[[ -n "$refs" ]] || refs="$main_checkout/benchmark/parity_refs"
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
 [[ "$beams" =~ ^[0-9]+(,[0-9]+)*$ ]] || leg_die "--beam must be a comma list of beam sizes"
 if (( LEG_DRY_RUN == 0 )); then
@@ -66,6 +79,10 @@ else
     models_dir="${models_dir:-<models-dir>}"
     fw_dir="${fw_dir:-<fw-models-dir>}"
     oracle="${oracle:-<oracle-dir>}"
+fi
+if [[ ! -d "$refs" ]]; then
+    msg="--refs '$refs' does not exist: build the references once with scripts/parity/build_word_refs.py (the git-ignored benchmark/ tree lives in the main checkout, $main_checkout)"
+    if (( LEG_DRY_RUN == 0 )); then leg_die "$msg"; else echo "warning: $msg" >&2; fi
 fi
 # The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
 py="${WN_PYTHON:-/mnt/nvm/repos/transcribe-app/backend/venv/bin/python}"
@@ -106,13 +123,15 @@ for model in "${model_list[@]}"; do
         for beam in "${beam_list[@]}"; do
             mode="$(mode_name "$beam")"
             dir="$out/$model"
+            work="$work_dir/$model"
             leg_step "$step_timeout" "${fw[@]}" hyp --files "$files" --audio-root "$root" --model "$fw_dir/$model" \
-                --beam "$beam" --out "$dir/fw/hyp-$key-$mode"
+                --beam "$beam" --out "$work/fw/hyp-$key-$mode"
             leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" --files "$files" \
-                --audio-root "$root" --beam "$beam" --out "$dir/native/hyp-$key-$mode"
+                --audio-root "$root" --beam "$beam" --out "$work/native/hyp-$key-$mode"
             [[ "$refsub" != "-" ]] || continue
             for side in fw native; do
-                leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$dir/$side/hyp-$key-$mode" \
+                leg_step 1 mkdir -p "$dir/$side"
+                leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$work/$side/hyp-$key-$mode" \
                     --ref "$refs/$refsub" --out "$dir/$side/scores-$key-$mode.json"
             done
             leg_step 1 mkdir -p "$baseline_dir"
@@ -123,8 +142,11 @@ for model in "${model_list[@]}"; do
         done
     done
 done
-leg_step "$step_timeout" "${bench[@]}" sweep --models-dir "$models_dir" --models "$models" --groups 1,2,4,8,16 \
-    --beam "$beams" --report "$out/sweep.json"
+if (( with_sweep )); then
+    leg_step 1 mkdir -p "$out"
+    leg_step "$step_timeout" "${bench[@]}" sweep --models-dir "$models_dir" --models "$models" --groups 1,2,4,8,16 \
+        --beam "$beams" --report "$out/sweep.json"
+fi
 # Determinism (LN-C2): the decode lane at G = 1 and 8 and in reverse refill order, on the O200 oracle
 # windows. It runs on the device the bench's lane is built for (host FP32 until the CUDA lane device lands).
 for model in "${model_list[@]}"; do

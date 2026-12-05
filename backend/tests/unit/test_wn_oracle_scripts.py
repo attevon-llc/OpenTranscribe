@@ -332,7 +332,7 @@ def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> No
     assert all("--family whisper" in g and "parity_thresholds.json" in g for g in gates)
     assert sum("score_asr_parity.py" in s for s in steps) == 8
     assert sum(" transcribe " in s for s in steps) == 6 and sum(" hyp " in s for s in steps) == 6
-    assert steps[-3].endswith("P-9/sweep.json")
+    assert not any(" sweep " in s for s in steps), "the timing sweep is opt-in (--with-sweep)"
     # Determinism per model, on that model's oracle windows (LN-C2's bench subcommand).
     assert steps[-1].endswith("P-9/turbo/determinism.json")
     assert " determinism --model <models-dir>/turbo --oracle <oracle-dir>/turbo " in steps[-1]
@@ -393,3 +393,79 @@ def test_the_whisper_family_without_a_prefix_still_means_the_baseline_rows(tmp_p
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
     assert done.returncode == 2 and "wn." not in done.stderr.split("no aggregate metric")[0]
+
+
+def _plan(*extra: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return _leg(
+        _PIPELINE_LEG,
+        "--dry-run",
+        "--gpu",
+        "2",
+        "--out",
+        "docs/benchmark-results/v080/wn/P-9",
+        "--models",
+        "turbo",
+        "--sets",
+        "ami-test16",
+        "--beam",
+        "1",
+        *extra,
+        env=env,
+    )
+
+
+def _main_checkout() -> Path:
+    common = subprocess.run(
+        ["git", "-C", str(_REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return Path(common).parent
+
+
+def test_the_pipeline_leg_keeps_hypotheses_out_of_the_committed_tree() -> None:
+    done = _plan("--work-dir", "/scratch/wn-P-9")
+    assert done.returncode == 0, done.stderr
+    steps = [ln for ln in done.stdout.splitlines() if ln.startswith("+ ")]
+    hyp = [s for s in steps if "hyp-" in s and "scores-" not in s]
+    assert hyp and all("/scratch/wn-P-9/turbo/" in s for s in hyp), hyp
+    scores = [s for s in steps if "score_asr_parity.py" in s]
+    assert scores and all("--out docs/benchmark-results/v080/wn/P-9/turbo/" in s for s in scores)
+
+
+def test_the_pipeline_leg_defaults_work_dir_and_refs_to_the_main_checkout() -> None:
+    done = _plan()
+    assert done.returncode == 0, done.stderr
+    main = _main_checkout()
+    assert f"{main}/benchmark/results/v080/wn/P-9/turbo/" in done.stdout
+    assert f"--ref {main}/benchmark/parity_refs/ami" in done.stdout
+
+
+def test_the_pipeline_leg_refuses_missing_refs_before_running_anything(tmp_path: Path) -> None:
+    done = _leg(
+        _PIPELINE_LEG,
+        "--gpu",
+        "2",
+        "--out",
+        str(tmp_path / "out"),
+        "--models-dir",
+        str(tmp_path),
+        "--fw-models-dir",
+        str(tmp_path),
+        "--oracle",
+        str(tmp_path),
+        "--refs",
+        str(tmp_path / "no-such-refs"),
+    )
+    assert done.returncode == 2, done.stdout
+    assert "no-such-refs" in done.stderr and "build_word_refs.py" in done.stderr
+    assert "+ " not in done.stdout
+
+
+def test_the_rtf_and_vram_sweep_is_opt_in() -> None:
+    assert " sweep " not in _plan().stdout
+    with_sweep = _plan("--with-sweep")
+    assert with_sweep.returncode == 0, with_sweep.stderr
+    assert " sweep " in with_sweep.stdout
+    assert "exclusive lock" in _leg(_PIPELINE_LEG, "--help").stdout

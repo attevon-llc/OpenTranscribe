@@ -85,12 +85,16 @@ fn render_lookup(out: &mut String, project: &KernelProject, tiers: &[Tier], kind
     );
     for (index, tier) in tiers.iter().enumerate() {
         if index > 0 {
-            let features = crate_features(project, *tier)
+            let features: Vec<String> = crate_features(project, *tier)
                 .iter()
                 .map(|feature| format!("feature = \"{feature}\""))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let _ = writeln!(out, "    #[cfg(any({features}))]");
+                .collect();
+            // `any(..)` of one predicate trips clippy's `non_minimal_cfg` in the host crate.
+            let predicate = match features.as_slice() {
+                [one] => one.clone(),
+                many => format!("any({})", many.join(", ")),
+            };
+            let _ = writeln!(out, "    #[cfg({predicate})]");
         }
         let _ = writeln!(
             out,
@@ -181,7 +185,7 @@ pub fn render(project: &KernelProject, built: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::render;
-    use crate::kernels::projects::ENGINE;
+    use crate::kernels::projects::{ENGINE, WHISPER};
 
     #[test]
     fn a_source_only_area_embeds_nothing() {
@@ -189,6 +193,19 @@ mod tests {
         assert!(text.contains("pub(crate) const fn topk() -> AreaPtx {\n    AreaPtx::EMPTY\n}"));
         assert!(!text.contains("tier_ptx!("), "{text}");
         assert!(!text.contains("ot_ptx_"), "{text}");
+    }
+
+    #[test]
+    fn a_tier_crate_one_feature_enables_gets_a_plain_cfg() {
+        // The Whisper project's top tier (sm80) is enabled by one feature only.
+        let text = render(&WHISPER, &["wenc", "wattn"]);
+        assert!(
+            text.contains("    #[cfg(feature = \"kernels-sm80\")]\n"),
+            "{text}"
+        );
+        assert!(!text.contains("any(feature = \"kernels-sm80\")"), "{text}");
+        let engine = render(&ENGINE, &["topk"]);
+        assert!(!engine.contains("#[cfg(feature"), "{engine}");
     }
 
     #[test]

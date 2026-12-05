@@ -29,8 +29,11 @@ from typing import Any
 from typing import cast
 from unittest import mock
 
+from sqlalchemy import Delete
+from sqlalchemy import Update
 from sqlalchemy import false
 from sqlalchemy import select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.models.erasure import ErasureLedgerEntry
@@ -173,8 +176,14 @@ class _FakeSession:
     def query(self, model, *rest) -> _FakeQuery:
         return _FakeQuery(self._present.get(model))
 
-    def execute(self, statement, *args, **kwargs) -> _FakeQuery:
-        """A 2.0-style read (which voiceprints a hold keeps): no rows, like every query here."""
+    def execute(self, statement, *args, **kwargs) -> _FakeQuery | CursorResult:
+        """A 2.0-style read (which voiceprints a hold keeps): no rows, like every query here.
+
+        A 2.0-style UPDATE / DELETE (voiding the subject's upgrade reviews) matches no row:
+        a cursor result with ``rowcount`` 0, the type the repository's row count requires.
+        """
+        if isinstance(statement, (Update, Delete)):
+            return mock.Mock(spec=CursorResult, rowcount=0)
         return _FakeQuery(None)
 
     def delete(self, obj) -> None:

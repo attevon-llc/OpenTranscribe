@@ -1,0 +1,80 @@
+<!--
+  ChatScopeUnavailable.svelte — the conversation's recordings were all deleted (issue #1213).
+
+  The scope keeps its dead UUIDs on purpose (dropping them would widen it to "everything"), and
+  the server refuses the next turn with 409. Both ways forward are the user's explicit choice:
+  pick other recordings, or deliberately search everything.
+-->
+<script lang="ts">
+  import { createEventDispatcher } from 'svelte';
+  import { t } from '$stores/locale';
+
+  const dispatch = createEventDispatcher<{ choose: void; searchAll: void }>();
+</script>
+
+<div class="scope-unavailable" role="alert" data-testid="chat-scope-unavailable">
+  <span class="message">{$t('chat.scopeUnavailable.message')}</span>
+  <div class="actions">
+    <button
+      type="button"
+      class="action primary"
+      data-testid="chat-scope-unavailable-choose"
+      on:click={() => dispatch('choose')}
+    >
+      {$t('chat.scopeUnavailable.choose')}
+    </button>
+    <button
+      type="button"
+      class="action"
+      data-testid="chat-scope-unavailable-all"
+      on:click={() => dispatch('searchAll')}
+    >
+      {$t('chat.scopeUnavailable.searchAll')}
+    </button>
+  </div>
+</div>
+
+<style>
+  .scope-unavailable {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    box-sizing: border-box;
+    width: calc(100% - 2 * var(--chat-gutter));
+    max-width: 52rem;
+    margin: var(--space-3) auto 0;
+    padding: var(--space-2-5) var(--space-3-5);
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--warning-bg);
+    color: var(--text-color);
+    font-size: var(--font-size-md);
+  }
+
+  .message {
+    flex: 1 1 16rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .action {
+    padding: var(--space-1) var(--space-2-5);
+    border: 1px solid currentcolor;
+    border-radius: var(--radius-md);
+    background: none;
+    color: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+
+  .action.primary {
+    border-color: var(--primary-color);
+    color: var(--primary-on-surface);
+    font-weight: var(--font-weight-medium);
+  }
+</style>

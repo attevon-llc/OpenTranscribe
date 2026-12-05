@@ -224,6 +224,12 @@ export interface ChatMessage {
   reasoning_content?: string | null;
   citations?: ChatSource[] | null;
   msg_metadata?: ChatMessageMetadata | null;
+  /**
+   * Set when a recording this answer drew on was destroyed (#1213). `source_deleted`: the text
+   * is kept and marked. `withdrawn`: the text was erased or hidden by a takedown, so `content`
+   * is empty and the UI shows a placeholder.
+   */
+  source_state?: 'source_deleted' | 'withdrawn' | null;
   prompt_tokens?: number | null;
   completion_tokens?: number | null;
   total_tokens?: number | null;
@@ -296,6 +302,8 @@ export interface Conversation extends ConversationSummary {
   llm_config_uuid: string | null;
   /** Resolved value: per-conversation override, else the user's default. */
   use_context: boolean;
+  /** Every recording the scope picks was destroyed; the next turn is refused (409). #1213 */
+  scope_unavailable?: boolean;
 }
 
 export interface ConversationList {
@@ -513,7 +521,8 @@ export type ChatErrorCode =
   | 'export_failed'
   | 'transcript_not_ready'
   | 'llm_budget_exceeded'
-  | 'llm_budget_unavailable';
+  | 'llm_budget_unavailable'
+  | 'chat_scope_unavailable';
 
 export type ChatStreamEvent =
   | {

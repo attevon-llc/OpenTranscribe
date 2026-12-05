@@ -135,6 +135,18 @@ PG_STORES: tuple[PgStore, ...] = (
     _owned("pg.speaker_collection", "speaker_collection"),
     _owned("pg.speaker_cluster", "speaker_cluster"),
     _owned("pg.chat_conversation", "chat_conversation"),
+    # Which chat answers drew on the captured files (issue #1213). The row outlives the file with
+    # ``media_file_id`` NULLed (FK SET NULL), so nothing names the file afterwards.
+    PgStore(
+        "pg.chat_message_source",
+        "chat_message_source",
+        {
+            k: f"media_file_id = ANY({_ANY_F})"
+            for k in ("user", "org_member", "organization", "file")
+        },
+        disposition="de_attributed",
+        reason="chat_provenance",
+    ),
     _owned("pg.summary_prompt", "summary_prompt"),
     _owned("pg.user_setting", "user_setting"),
     _owned("pg.custom_vocabulary", "custom_vocabulary"),

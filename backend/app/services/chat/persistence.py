@@ -19,6 +19,7 @@ from app.core.threadpool import run_in_chat_thread
 from app.models.chat import ROLE_ASSISTANT
 from app.services.chat import citations as citations_mod
 from app.services.chat import limits
+from app.services.chat import message_source_queries
 from app.services.chat.hooks import ChatCompletionContext
 from app.services.chat.hooks import fire_message_complete
 from app.services.chat.turn import ChatTurn
@@ -207,6 +208,14 @@ def _persist_reply(
                 error=turn.error,
             )
             db.add(message)
+            # The recordings this answer drew on, cited or only offered, in the same
+            # transaction: an answer never exists without its provenance (issue #1213).
+            pairs = citations_mod.provenance_pairs(
+                turn.offered_citations, used_citations, turn.overview_file_uuids
+            )
+            if pairs:
+                db.flush()
+                message_source_queries.insert_message_sources(db, int(message.id), pairs)
 
             conversation.last_message_at = datetime.now(UTC)
             if is_first_exchange and not conversation.title:

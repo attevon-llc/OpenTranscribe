@@ -423,6 +423,13 @@ def _delete_user_media_files(db: Session, user_id: int) -> None:
             for row in db.query(MediaFile.uuid).filter(MediaFile.id.in_(media_ids)).all()
         ]
         scrub_chat_citations(db, file_uuids)
+        # Answers derived from these recordings, in any account's chat, are kept and marked
+        # (an account removal is an ordinary delete; erasure goes through purge_media_file).
+        # Before the bulk delete, which NULLs the link this reads (issue #1213).
+        from app.services.chat.derived_message_policy import DestroyTrigger
+        from app.services.chat.derived_message_policy import apply_on_destroy
+
+        apply_on_destroy(db, list(media_ids), trigger=DestroyTrigger.ORDINARY)
 
         # Now delete the media files
         db.query(MediaFile).filter(MediaFile.user_id == user_id).delete(synchronize_session=False)

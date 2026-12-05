@@ -39,6 +39,22 @@ def find_user_conversation(
     )
 
 
+def existing_file_count(db: Session, file_uuids: Collection[str]) -> int:
+    """How many of these uuids still name a ``media_file`` row, in any state (issue #1213).
+
+    Answers "were these destroyed", not "may this caller read them": one indexed count on the
+    unique ``media_file.uuid``. A caller only acts on zero.
+    """
+    if not file_uuids:
+        return 0
+    return int(
+        db.query(func.count(models.MediaFile.id))
+        .filter(models.MediaFile.uuid.in_(list(file_uuids)))
+        .scalar()
+        or 0
+    )
+
+
 def message_counts(db: Session, conversation_ids: list[int]) -> dict[int, int]:
     """Message counts for a page of conversations, in one query."""
     if not conversation_ids:

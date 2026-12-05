@@ -69,9 +69,11 @@ from app.services.chat.conversation_queries import newest_message_id
 from app.services.chat.conversation_queries import recent_history
 from app.services.chat.conversation_queries import supersede_assistant_replies_after
 from app.services.chat.conversation_queries import supersede_message_range
+from app.services.chat.derived_message_policy import read_view
 from app.services.chat.frames import sse
 from app.services.chat.hooks import ChatDispatchContext
 from app.services.chat.hooks import fire_before_message
+from app.services.chat.message_source_queries import quarantined_source_message_ids
 from app.services.chat.prompt_budget import resolve_answer_tokens
 from app.services.chat.prompting import build_system_prompt
 from app.services.chat.service import ChatService
@@ -126,6 +128,7 @@ def _serialize_message(message: ChatMessage) -> dict:
         "model": message.model,
         "status": message.status,
         "error": message.error,
+        "source_state": message.source_state,
         "created_at": message.created_at,
     }
 
@@ -185,6 +188,7 @@ def list_messages(
     )
     for message, citations in zip(serialized, citation_lists, strict=True):
         message["citations"] = citations
+    _apply_source_policy(db, rows, serialized, reviewer=unavailable_list_exempt(ctx.bypass))
 
     return MessageList(
         messages=serialized,
@@ -192,6 +196,24 @@ def list_messages(
         limit=limit,
         offset=offset,
     )
+
+
+def _apply_source_policy(
+    db: Session, rows: list[ChatMessage], serialized: list[dict], *, reviewer: bool
+) -> None:
+    """Show each answer as the deleted-source policy allows (issue #1213).
+
+    A withdrawn answer reads empty; one that drew on a recording now under takedown reads as
+    withdrawn for everyone but a takedown reviewer, with the row untouched. One query per page.
+    """
+    hidden = set() if reviewer else quarantined_source_message_ids(db, [row.id for row in rows])
+    for row, message in zip(rows, serialized, strict=True):
+        message["content"], message["reasoning_content"], message["source_state"] = read_view(
+            message["content"],
+            message["reasoning_content"],
+            message["source_state"],
+            hidden_by_takedown=row.id in hidden,
+        )
 
 
 def _drop_invalid_citations(serialized: list[dict], conversation_uuid: str) -> None:

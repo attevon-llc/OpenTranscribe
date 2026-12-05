@@ -14634,6 +14634,8 @@ export interface components {
             reasoning_content?: string | null;
             /** Role */
             role: string;
+            /** Source State */
+            source_state?: ("source_deleted" | "withdrawn") | null;
             /**
              * Status
              * @default complete
@@ -15446,6 +15448,11 @@ export interface components {
              *     }
              */
             scope: components["schemas"]["ChatScope"];
+            /**
+             * Scope Unavailable
+             * @default false
+             */
+            scope_unavailable: boolean;
             /** @default {} */
             settings: components["schemas"]["ConversationSettings"];
             /** Title */

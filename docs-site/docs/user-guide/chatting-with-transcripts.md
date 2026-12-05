@@ -222,6 +222,20 @@ off *Use my transcripts* for questions that aren't about your recordings.
 
 **Settings → AI & Chat → AI usage** shows what you have used, by feature, with an estimated cost. If an administrator has set a token limit and you reach it, chat is refused before the request is sent until the limit resets; see [AI usage and token limits](./admin-panel.md#ai-usage-and-token-limits) and [Usage Tracking](../features/usage-tracking.md).
 
+## When a recording is deleted
+
+An answer is a summary of the recordings it drew on, so what happens to it depends on why the recording went away.
+
+| What happened | What you see in chat |
+|---|---|
+| You deleted the recording (or it was removed by trash or retention) | The answer stays, with the note *This answer was based on a recording that has since been deleted.* The links to that recording are gone. |
+| The recording was erased under GDPR | The answer text is removed and replaced with *This answer was removed because a recording it used was erased or is under review.* Your own question stays. |
+| The recording is under a takedown review | The answer is hidden and shows the same placeholder. Nothing is destroyed, so if the review clears the recording the answer comes back. |
+
+If every recording a conversation was limited to has been deleted, chat does not quietly search everything instead. A banner appears above the message box and sending is refused until you choose: **Choose recordings** opens the recording picker, and **Search all my recordings** removes the limit on purpose. The conversation is never archived or changed for you.
+
+Older answers created before this behaviour shipped are linked to a deleted recording only through the sources they cited, so an answer that used an excerpt without citing it may not carry the note.
+
 ## Requirements
 
 Chat needs a language model configured in **Settings → LLM Provider Configuration** (OpenAI, Anthropic,

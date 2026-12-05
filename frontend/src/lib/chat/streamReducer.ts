@@ -208,6 +208,12 @@ function onError(s: ChatState, event: Frame<'error'>): ChatState {
       reasoningStreaming: false,
       reasoningDurationMs: reasoningDuration(m),
     })),
+    // The refusal is the server telling us the scope is dead; show the banner now rather than
+    // after a reload re-reads the conversation.
+    activeConversation:
+      event.code === 'chat_scope_unavailable' && s.activeConversation
+        ? { ...s.activeConversation, scope_unavailable: true }
+        : s.activeConversation,
     error: event.code,
     rateLimitedUntil:
       event.code === 'rate_limited' && event.retryAfter

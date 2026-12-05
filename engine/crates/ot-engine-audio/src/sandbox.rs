@@ -14,7 +14,8 @@
 //! and `no-new-privs`, so a same-UID child can neither change identity nor create a user
 //! namespace. The allow-list removes what a same-UID process could do to its parent: no
 //! `socket`/`connect`/`bind`, no `open*`, no `execve`, no `kill`/`tgkill`/`ptrace`/`process_vm_*`,
-//! no `prctl` after setup, no namespace calls (`unshare`, `setns`, `clone` with `CLONE_NEW*`).
+//! no `prctl` after setup, no namespace calls (`unshare`, `setns`), and `clone` only as a thread
+//! (no `fork`, no `CLONE_PARENT`, no `CLONE_NEW*`).
 //!
 //! `PR_SET_PDEATHSIG` fires when the parent *thread* that spawned the child exits, so the engine
 //! spawns children from a runtime worker thread, which lives as long as the runtime.
@@ -242,8 +243,23 @@ pub const ALLOWED: &[Allowed] = allow! {
     SYS_restart_syscall: "resume after a stop signal",
 };
 
-/// `clone` flags that create a namespace; a `clone` carrying any of them is refused.
-const CLONE_NEW_MASK: u64 = 0x0002_0000 // CLONE_NEWNS
+/// A thread is a `clone` with exactly these flags set (what `pthread_create` passes, plus TLS and
+/// tid bookkeeping bits that are not part of the mask).
+const CLONE_THREAD_REQUIRED: u64 = 0x0000_0100 // CLONE_VM
+    | 0x0000_0200 // CLONE_FS
+    | 0x0000_0400 // CLONE_FILES
+    | 0x0000_0800 // CLONE_SIGHAND
+    | 0x0001_0000 // CLONE_THREAD
+    | 0x0004_0000; // CLONE_SYSVSEM
+
+/// `clone` flags a thread never carries: another process (`CLONE_PARENT`, `CLONE_VFORK`, no
+/// `CLONE_THREAD` at all is caught by the required set), tracing, a pidfd, and every namespace.
+const CLONE_THREAD_FORBIDDEN: u64 = 0x0000_1000 // CLONE_PIDFD
+    | 0x0000_2000 // CLONE_PTRACE
+    | 0x0000_4000 // CLONE_VFORK
+    | 0x0000_8000 // CLONE_PARENT
+    | 0x0002_0000 // CLONE_NEWNS
+    | 0x0080_0000 // CLONE_UNTRACED
     | 0x0200_0000 // CLONE_NEWCGROUP
     | 0x0400_0000 // CLONE_NEWUTS
     | 0x0800_0000 // CLONE_NEWIPC
@@ -265,17 +281,19 @@ pub fn programs() -> Result<Vec<BpfProgram>, SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Seccomp(e.to_string());
     let mut rules: BTreeMap<i64, Vec<SeccompRule>> =
         ALLOWED.iter().map(|a| (a.nr, Vec::new())).collect();
-    // clone: threads yes, namespaces no.
-    let no_namespaces = SeccompCondition::new(
+    // clone: a thread and nothing else (the idea of Chromium's RestrictCloneToThreads): every
+    // required flag set and no forbidden one, so `fork`, `vfork`, `CLONE_PARENT` and every
+    // namespace flag fall through to kill-process.
+    let thread_only = SeccompCondition::new(
         0,
         SeccompCmpArgLen::Qword,
-        SeccompCmpOp::MaskedEq(CLONE_NEW_MASK),
-        0,
+        SeccompCmpOp::MaskedEq(CLONE_THREAD_REQUIRED | CLONE_THREAD_FORBIDDEN),
+        CLONE_THREAD_REQUIRED,
     )
     .map_err(|e| fail(&e))?;
     rules.insert(
         libc::SYS_clone,
-        vec![SeccompRule::new(vec![no_namespaces]).map_err(|e| fail(&e))?],
+        vec![SeccompRule::new(vec![thread_only]).map_err(|e| fail(&e))?],
     );
     rules.insert(libc::SYS_clone3, Vec::new());
     let allow_list = SeccompFilter::new(

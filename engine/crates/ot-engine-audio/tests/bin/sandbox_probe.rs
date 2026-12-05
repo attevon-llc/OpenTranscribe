@@ -68,6 +68,19 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         }
+        "fork" => {
+            if apply(&policy(30, None)).is_err() {
+                return ExitCode::from(2);
+            }
+            // SAFETY: the probe is single-threaded and the child only calls `_exit`.
+            let pid = unsafe { libc::fork() };
+            if pid == 0 {
+                // SAFETY: `_exit` is async-signal-safe and never returns.
+                unsafe { libc::_exit(0) }
+            }
+            // Reaching this line means the filter let `fork` through.
+            ExitCode::from(1)
+        }
         "stray-fd" => {
             let _stray = std::fs::File::open("/etc/hostname");
             match apply(&policy(30, None)) {

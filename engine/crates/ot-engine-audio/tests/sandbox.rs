@@ -65,3 +65,9 @@ fn an_inherited_descriptor_is_refused_not_ignored() {
     let (status, _) = run(&["stray-fd"], b"");
     assert!(status.success(), "{status:?}");
 }
+
+#[test]
+fn the_child_cannot_fork() {
+    let (status, _) = run(&["fork"], b"");
+    assert_eq!(status.signal(), Some(SIGSYS), "{status:?}");
+}

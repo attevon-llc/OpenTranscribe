@@ -37,6 +37,7 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
 from app.services.ingest_artifacts import index_mapping as digest_mapping
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -160,7 +161,7 @@ def chunk_index(monkeypatch, db_session):
     name = f"test_summary_plane_{uuid_pkg.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
         pipelines.reset_neural_pipeline_state()
         yield client
@@ -508,7 +509,7 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
     name = f"test_summary_plane_semantic_{uuid_pkg.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
         pipelines.reset_neural_pipeline_state()
         index_admin.ensure_chunks_index_exists()

@@ -27,6 +27,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy import text
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.integration.deletion_seed import DELRES_PREFIX
@@ -110,7 +111,6 @@ def sandbox(monkeypatch) -> Iterator[tuple[object, str]]:
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
     tag = uuid_pkg.uuid4().hex[:12]
     chunks = f"delres-reconcile-{tag}"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", chunks)
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", f"delres-absent-t-{tag}")
     monkeypatch.setattr(settings, "OPENSEARCH_SUMMARY_INDEX", f"delres-absent-s-{tag}")
     monkeypatch.setattr(sweeper, "get_speaker_index", lambda: f"delres-absent-sp-{tag}")
@@ -119,6 +119,7 @@ def sandbox(monkeypatch) -> Iterator[tuple[object, str]]:
         create_test_index(
             client, chunks, {"mappings": {"properties": {"file_uuid": {"type": "keyword"}}}}
         )
+        point_chunks_plane(monkeypatch, chunks, client=client)
         yield client, chunks
     finally:
         delete_test_index(client, chunks)

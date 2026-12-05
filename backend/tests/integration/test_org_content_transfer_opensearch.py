@@ -17,6 +17,7 @@ import pytest
 from app.services.org_content_transfer import restamp_documents
 from app.services.search.availability_field import AVAILABILITY_FIELD
 from app.services.search.availability_field import exclude_unavailable_clause
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -52,11 +53,11 @@ def indices(monkeypatch):
     assert client is not None
     tag = uuid.uuid4().hex[:8]
     chunks, transcripts = f"test_oct_chunks_{tag}", f"test_oct_transcripts_{tag}"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", chunks)
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", transcripts)
     try:
         for name in (chunks, transcripts):
             create_test_index(client, name, MAPPING)
+        point_chunks_plane(monkeypatch, chunks, client=client)
         for file_id, availability in (
             (LIVE, "available"),
             (HELD, "available"),

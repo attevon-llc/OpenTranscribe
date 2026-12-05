@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tests.fixtures.chunks_plane import point_chunks_plane
+
 KEYWORD = {"type": "keyword"}
 
 
@@ -115,7 +117,7 @@ def test_startup_ensures_the_field_on_the_chunks_transcripts_and_every_speaker_i
     from app.core.config import settings
     from app.services.opensearch_service import indices
 
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_t")
+    point_chunks_plane(monkeypatch, "chunks_t")
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", "transcripts_t")
     monkeypatch.setattr(
         "app.services.opensearch_service.speaker_maintenance.speaker_embedding_indices",

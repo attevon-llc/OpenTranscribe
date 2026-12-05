@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.unit._rebuild_run_store import MemoryRunStore
@@ -41,7 +42,6 @@ def _vector(seed: int) -> list[float]:
 
 @pytest.fixture
 def plane(monkeypatch: pytest.MonkeyPatch):
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service.alias_swap import apply_alias_actions
     from app.services.search import chunk_index_topology as topology
@@ -54,8 +54,7 @@ def plane(monkeypatch: pytest.MonkeyPatch):
     client = get_opensearch_client()
     assert client is not None
     prefix = f"e2e-chunks-copy-{uuid.uuid4().hex[:8]}"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
-    monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", f"{prefix}-read")
+    point_chunks_plane(monkeypatch, prefix, read=f"{prefix}-read")
     monkeypatch.setattr(topology, "bump_generation", lambda: 0)
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", lambda: None)
     monkeypatch.setattr(runs, "store", MemoryRunStore())

@@ -20,6 +20,7 @@ import uuid as uuid_pkg
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -83,7 +84,7 @@ def summary_plane(monkeypatch, db_session, _summary_plane_index):
         yield db_session
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _test_session)
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", _summary_plane_index)
+    point_chunks_plane(monkeypatch, _summary_plane_index, client=client)
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
     pipelines.reset_neural_pipeline_state()
     hybrid.reset_neural_search_state()

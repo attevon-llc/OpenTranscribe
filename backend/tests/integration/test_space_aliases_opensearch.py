@@ -21,6 +21,7 @@ import uuid
 import pytest
 from opensearchpy.exceptions import RequestError
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -40,7 +41,6 @@ LARGE = "mpnet-768-w128-bbbbbbbb"
 
 @pytest.fixture
 def families(monkeypatch: pytest.MonkeyPatch):
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service.alias_swap import apply_alias_actions
     from app.services.search import chunk_index_topology as topology
@@ -49,8 +49,7 @@ def families(monkeypatch: pytest.MonkeyPatch):
     client = get_opensearch_client()
     assert client is not None, "the integration marker promised a reachable cluster"
     prefix = f"e2e-spaces-{uuid.uuid4().hex[:8]}"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
-    monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", f"{prefix}-read")
+    point_chunks_plane(monkeypatch, prefix, read=f"{prefix}-read")
     indices = {
         None: (topology.versioned_index_name(1), 384),
         SMALL: (topology.versioned_index_name(1, space_key=SMALL), 384),

@@ -46,6 +46,7 @@ from app.services.search.fusion import search_pipeline_id
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.index_admin import _get_index_body_with_dimension
 from app.services.search.pipelines import ensure_search_pipeline_exists
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
@@ -214,7 +215,7 @@ def client() -> Any:
             resp = os_client.bulk(body=actions, refresh=True, request_timeout=600)
             assert not resp.get("errors"), "bulk seed reported errors"
             with pytest.MonkeyPatch.context() as mp:
-                mp.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", index)
+                point_chunks_plane(mp, index, client=os_client)
                 mp.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
                 mp.setattr(HybridSearchService, "_check_neural_search_available", lambda self: True)
                 mp.setattr(HybridSearchService, "_get_neural_model_id", lambda self: model_id)

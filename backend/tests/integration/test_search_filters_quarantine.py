@@ -29,6 +29,7 @@ import pytest
 
 from app.models.media import MediaFile
 from app.models.user import User
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -71,7 +72,7 @@ def chunk_index(monkeypatch, db_session):
     name = f"test_search_filters_quarantine_{uuid_pkg.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", f"{name}_absent")
         monkeypatch.setattr(settings, "OPENSEARCH_SPEAKER_INDEX", f"{name}_speakers_absent")
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)

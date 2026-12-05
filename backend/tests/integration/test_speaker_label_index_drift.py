@@ -61,6 +61,7 @@ from sqlalchemy.orm import Session
 
 from app.models.speaker import Speaker
 from app.utils.speaker_labels import canonical_speaker_label_for_row
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -134,7 +135,6 @@ def isolated_chunk_index(monkeypatch):
     The real mapping is load-bearing: ``speaker`` is a ``keyword`` and ``speaker_id`` must be
     aggregatable, which is what the sweep's terms aggregation depends on.
     """
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import index_admin
 
@@ -150,7 +150,7 @@ def isolated_chunk_index(monkeypatch):
     name = f"test_label_drift_{uuid.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         yield client, name
     finally:
         delete_test_index(client, name)

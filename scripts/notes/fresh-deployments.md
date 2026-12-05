@@ -68,7 +68,7 @@ so nothing here re-implements a competing global timeout.
 `FRESH_{LDAP,SMB,MONITORING}_SERVICES` fed into the generated overlay, volumes via the project
 name. Keycloak and Authentik declare no `container_name` in their compose files (the compose
 project namespaces them automatically), so neither needs a `_SERVICES` entry — only ports and the
-aux-file record. `--with-mock-llm` / `--with-mock-asr` / `--with-llm-test` / `--with-pki` /
+aux-file record. `--with-mock-llm` / `--with-mock-asr` / `--with-llm-test` / `--with-embeddings` / `--with-pki` /
 `--with-diar-native` are isolated the same way (`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST,PKI}_PORT_VARS`,
 `FRESH_{MOCK_LLM,MOCK_ASR,DIAR_NATIVE,LLM_TEST}_SERVICES`); `--with-watch` / `--with-backup` are the
 exemptions (below).

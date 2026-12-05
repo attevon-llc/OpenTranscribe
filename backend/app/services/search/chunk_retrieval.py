@@ -23,6 +23,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.services.opensearch_service import get_opensearch_client
 from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.fusion import FusionConfig
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_infra import ensure_fusion_pipeline
@@ -349,6 +350,7 @@ def _is_fused(body: dict[str, Any]) -> bool:
     return "hybrid" in body.get("query", {})
 
 
+@retried_across_swap
 def retrieve_chunks(
     query: str,
     *,
@@ -497,6 +499,7 @@ def _digest_hit_to_chunk(hit: dict[str, Any]) -> ChunkHit | None:
     )
 
 
+@retried_across_swap
 def retrieve_digests(
     query: str,
     *,

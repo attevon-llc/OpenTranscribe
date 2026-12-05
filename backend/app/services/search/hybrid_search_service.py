@@ -55,6 +55,7 @@ from app.services.search import suggestions
 from app.services.search import summary_plane_search
 from app.services.search import two_phase_search
 from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
 from app.services.search.query_building import _parse_query_operators
@@ -141,6 +142,7 @@ class HybridSearchService:
         """This module's ``_ensure_infrastructure``, looked up per call (see :meth:`_client`)."""
         return _ensure_infrastructure(fusion)
 
+    @retried_across_swap
     def search(
         self,
         query: str,

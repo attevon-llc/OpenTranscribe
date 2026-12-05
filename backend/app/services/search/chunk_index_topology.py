@@ -24,9 +24,11 @@ The alias moves themselves are built here as pure action lists and sent through 
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import asdict
 from dataclasses import dataclass
 from typing import Any
@@ -44,6 +46,7 @@ from .index_schema import _INDEX_VERSION
 from .index_schema import CHUNKS_ALIAS_NAME
 
 logger = logging.getLogger(__name__)
+
 
 #: Redis counter bumped on every swap or rollback. Query-side caches of "which spec and which
 #: model embed queries" key on it, so every process notices a swap made by another one.
@@ -366,6 +369,47 @@ def live_spec() -> EmbeddingSpec | None:
             _spec_cache.clear()
             _spec_cache[generation] = spec
     return spec
+
+
+def across_swap[T](run: Callable[[], T]) -> T:
+    """Run a chunk-plane read once, and once more if an alias swap landed while it ran.
+
+    A query is embedded in the live index's space before it is sent (the ML Commons model id,
+    or an app provider's vector), and the swap can move the read alias in between. The query
+    then lands on an index of another space: a 400 for a different dimension, which the
+    callers degrade to BM25 or an empty result, or silently wrong neighbours for the same
+    dimension. The generation counter (:func:`bump_generation`) is read before and after; a
+    change means this answer straddled the swap, so it is computed again, now entirely in the
+    new space. A failure that coincides with a swap is retried the same way. One retry only:
+    swaps are minutes apart at the very least.
+    """
+    before = current_generation()
+    try:
+        result = run()
+    except Exception:
+        if _moved_since(before):
+            logger.info("A chunk read failed across an index swap; retrying once")
+            return run()
+        raise
+    if _moved_since(before):
+        logger.info("A chunk read straddled an index swap; retrying once")
+        return run()
+    return result
+
+
+def retried_across_swap[**P, T](fn: Callable[P, T]) -> Callable[P, T]:
+    """Decorator form of :func:`across_swap` for the chunk-plane read entry points."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        return across_swap(lambda: fn(*args, **kwargs))
+
+    return wrapper
+
+
+def _moved_since(before: int | None) -> bool:
+    after = current_generation()
+    return before is not None and after is not None and after != before
 
 
 def reset_live_spec_cache() -> None:

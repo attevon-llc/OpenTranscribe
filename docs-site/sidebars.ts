@@ -80,6 +80,7 @@ const sidebars: SidebarsConfig = {
         'authentication/pki',
         'authentication/proxy',
         'authentication/groups',
+        'authentication/service-tokens',
         'authentication/email-delivery',
         'configuration/password-policy',
       ],

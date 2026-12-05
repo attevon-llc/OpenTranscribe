@@ -39,6 +39,7 @@ repository = "https://github.com/attevon-llc/OpenTranscribe"
 # page it read in its commit trailer.
 cargo_metadata = "=0.23.1"
 thiserror = "=2.0.21"
+proptest = "=1.12.0"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

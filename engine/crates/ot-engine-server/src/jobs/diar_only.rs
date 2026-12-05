@@ -58,9 +58,6 @@ fn validate(req: &pb::JobRequest) -> Result<(), EngineError> {
     if req.assembly.as_ref().map(pb::AssemblyOptions::mode) == Some(pb::AssemblyMode::Assigned) {
         return Err(unsupported("assigned assembly", "jobs.assembly"));
     }
-    if req.return_waveform {
-        return Err(unsupported("a waveform", "result.waveform"));
-    }
     if !req.diarization.as_ref().is_some_and(|d| d.enabled) {
         return Err(ingest::invalid(
             "a diarization job needs diarization.enabled",
@@ -104,8 +101,11 @@ impl Stage for RequestStage {
             .as_ref()
             .ok_or_else(|| ingest::invalid("source is missing"))?;
         let ingest = self.ingest.as_ref().ok_or_else(ingest::unavailable)?;
+        if req.return_waveform && !ingest.serves_waveform() {
+            return Err(unsupported("a waveform", "result.waveform"));
+        }
         let got = ingest
-            .ingest(ctx, source, req.audio_stream_index, false)
+            .ingest(ctx, source, req.audio_stream_index, req.return_waveform)
             .await?;
         Ok(DiarJob {
             pcm: got.pcm,

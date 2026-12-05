@@ -51,6 +51,8 @@ mod real {
     };
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
+    use crate::ingest::Ingest;
+    use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
 
     const MIB: u64 = 1024 * 1024;
@@ -215,6 +217,8 @@ mod real {
             device_ledger.as_ref().map(|(_, l)| &**l as &dyn Governor);
         let probe: Option<&dyn VramProbe> =
             device_ledger.as_ref().map(|(d, _)| &**d as &dyn VramProbe);
+        let ingest: Arc<dyn Ingest> =
+            Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
         report_lease_error(ctx, report.lease_error_bytes, report.leased_bytes);
         if spec.tune_file.is_some() && !report.tune_file_active {
@@ -239,7 +243,7 @@ mod real {
         Ok(Wiring {
             runner: runner.handle(),
             owner: Some(runner),
-            ingest: None,
+            ingest: Some(ingest),
             info,
             window_rule,
             embed,

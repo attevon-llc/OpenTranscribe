@@ -17,6 +17,7 @@ use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
 use ot_engine_diar::{DiarBackend, HostPcm, Runner, RunnerConfig};
 use ot_engine_proto::v1 as pb;
 use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
+use ot_engine_server::ingest::audio::AudioIngest;
 use ot_engine_server::ingest::{BoxFuture, Ingest, Ingested};
 use ot_engine_server::routes::{Components, RouteCtx, RouteError};
 use ot_engine_server::secret::Secret;
@@ -63,6 +64,8 @@ pub struct Options {
     pub script: FakeScript,
     pub ingest: bool,
     pub settings: fn(&mut Settings),
+    /// Use L1-D's real ingest over this scratch directory instead of the fake.
+    pub scratch: Option<std::path::PathBuf>,
 }
 
 impl Default for Options {
@@ -71,6 +74,7 @@ impl Default for Options {
             script: FakeScript::default(),
             ingest: true,
             settings: |_| {},
+            scratch: None,
         }
     }
 }
@@ -87,6 +91,11 @@ pub async fn start(opts: Options) -> DiarEngine {
     let log = FakeLog::new();
     let mut settings = common::settings();
     (opts.settings)(&mut settings);
+    if let Some(dir) = &opts.scratch {
+        settings.config.scratch.root = dir.display().to_string();
+        settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
+    }
+    let scratch = opts.scratch.is_some();
     let register_log = Arc::clone(&log);
     let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
         let backend = FakeBackend::new(opts.script, register_log);
@@ -108,7 +117,14 @@ pub async fn start(opts: Options) -> DiarEngine {
             ctx.readiness.fault_latch(),
             tokio::runtime::Handle::current(),
         )?;
-        let ingest: Option<Arc<dyn Ingest>> = opts.ingest.then(|| Arc::new(FakeIngest) as _);
+        let ingest: Option<Arc<dyn Ingest>> = if scratch {
+            Some(Arc::new(AudioIngest::from_config(
+                &ctx.settings.config,
+                Arc::clone(ctx.metrics),
+            )?))
+        } else {
+            opts.ingest.then(|| Arc::new(FakeIngest) as _)
+        };
         install(
             ctx,
             c,

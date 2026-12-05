@@ -1,10 +1,11 @@
-//! The seam to fetching and decoding media (L1-D).
+//! The seam to fetching and decoding media: [`audio`] is L1-D's implementation of it.
 //!
-//! Everything L1-E serves that starts from a recording (a diarization job, `/diarize`, `Embed`
-//! with a `source`) gets its samples from an [`Ingest`]. L1-D's fetch and decode stages
-//! implement it over `PcmSpool`; until they are merged no ingest is registered and those
-//! requests are refused as a missing capability, while `Embed` with inline samples and
-//! `/embed_window` with `samples_b64` work without one.
+//! Everything that starts from a recording (a diarization job, `/diarize`, `Embed` with a
+//! `source`) gets its samples from an [`Ingest`]. [`audio::AudioIngest`] implements it over
+//! L1-D's fetch and decode stages and `PcmSpool`; tests substitute a fake. `Embed` with inline
+//! samples and `/embed_window` with `samples_b64` need none.
+
+pub mod audio;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -28,6 +29,11 @@ pub struct Ingested {
 
 /// Fetches and decodes a source to host PCM.
 pub trait Ingest: Send + Sync + 'static {
+    /// Whether `want_waveform` is honoured (the feature `result.waveform`).
+    fn serves_waveform(&self) -> bool {
+        false
+    }
+
     /// Reads `source`, decodes the chosen audio stream, and corrects the job's charged duration
     /// to the decoded one with [`JobCtx::correct_duration`].
     fn ingest<'a>(

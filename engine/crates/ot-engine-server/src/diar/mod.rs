@@ -137,8 +137,11 @@ pub fn install(
         sizes,
     ));
 
-    components.job_pipeline = Some(pipelines::job_pipeline(&core, &runner, ingest, sizes));
     components.features.extend(FEATURES);
+    if ingest.as_ref().is_some_and(|i| i.serves_waveform()) {
+        components.features.push("result.waveform");
+    }
+    components.job_pipeline = Some(pipelines::job_pipeline(&core, &runner, ingest, sizes));
     components.loaded_models.push(MODEL_ID.to_owned());
     components
         .health

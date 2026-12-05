@@ -13,6 +13,7 @@ historical weights, because its own A/B (#363) measured a different surface.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from app.core.config import settings
 
@@ -42,3 +43,38 @@ def boost_suffix(weight: float) -> str:
 def boosted(field: str, weight: float) -> str:
     """``title`` and ``4.0`` -> ``"title^4"``."""
     return f"{field}^{boost_suffix(weight)}"
+
+
+def recency_decayed(text_clause: dict[str, Any]) -> dict[str, Any]:
+    """Wrap a BM25 text clause in a Gaussian decay on ``upload_time`` (arm 2); off = unchanged.
+
+    The decay multiplies the clause's score (``function_score``, default ``boost_mode``
+    ``multiply``), so within one file, whose chunks share an ``upload_time``, the order of
+    chunks does not move; across files a newer one outranks an older one of equal text score.
+    It goes inside the leg's ``bool.must`` so everything that reads that structure (the split
+    keyword execution, the page highlight pass) still finds it. A browse (``match_all``) has no
+    text score to decay and is left alone.
+
+    Docs: https://docs.opensearch.org/latest/query-dsl/compound/function-score/ (decay functions:
+    ``origin`` defaults to ``now`` on a date field, ``scale`` takes a unit, ``decay`` is the
+    multiplier at ``scale`` from the origin).
+    """
+    if not settings.SEARCH_RECENCY_ENABLED or text_clause == {"match_all": {}}:
+        return text_clause
+    return {
+        "function_score": {
+            "query": text_clause,
+            "functions": [
+                {
+                    "gauss": {
+                        "upload_time": {
+                            "origin": "now",
+                            "scale": f"{settings.SEARCH_RECENCY_SCALE_DAYS}d",
+                            "decay": settings.SEARCH_RECENCY_DECAY,
+                        }
+                    }
+                }
+            ],
+            "boost_mode": "multiply",
+        }
+    }

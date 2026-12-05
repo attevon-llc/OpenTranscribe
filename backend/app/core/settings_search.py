@@ -138,6 +138,10 @@ class SearchSettings(BaseSettings):
     # Boost on the ``title`` / ``speaker`` fields of the Search page's BM25 leg (historical 2 / 3).
     SEARCH_BOOST_TITLE: float = Field(default=2.0, gt=0)
     SEARCH_BOOST_SPEAKER: float = Field(default=3.0, gt=0)
+    # Gaussian recency decay on ``upload_time``, BM25 leg only. Off unless the owner asks (Q11).
+    SEARCH_RECENCY_ENABLED: bool = False
+    SEARCH_RECENCY_SCALE_DAYS: int = Field(default=180, ge=1)
+    SEARCH_RECENCY_DECAY: float = Field(default=0.5, gt=0, lt=1)
     SEARCH_BULK_BATCH_SIZE: int = 100
     SEARCH_NEURAL_BATCH_SIZE: int = 5
     REINDEX_PARALLEL_WORKERS: int = 4

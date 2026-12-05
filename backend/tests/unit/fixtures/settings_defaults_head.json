@@ -1329,6 +1329,18 @@
    "annotation": "<class 'str'>",
    "default": "'min_max'"
   },
+  "SEARCH_RECENCY_DECAY": {
+   "annotation": "<class 'float'>",
+   "default": "0.5"
+  },
+  "SEARCH_RECENCY_ENABLED": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
+  "SEARCH_RECENCY_SCALE_DAYS": {
+   "annotation": "<class 'int'>",
+   "default": "180"
+  },
   "SEARCH_RRF_RANK_CONSTANT": {
    "annotation": "<class 'int'>",
    "default": "30"

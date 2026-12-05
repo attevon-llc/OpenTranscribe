@@ -123,6 +123,7 @@
           "aws",
           "speechmatics",
           "gladia",
+          "openai_compatible",
           "pyannote"
         ],
         "title": "ASRProvider",

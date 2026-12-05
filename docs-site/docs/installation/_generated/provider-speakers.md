@@ -21,6 +21,7 @@
 | Amazon Transcribe | Medical (`medical`) | Yes | Word | max | tested |
 | Speechmatics | Standard (`standard`) | Yes | Word | none | tested |
 | Gladia | Standard (`standard`) | Yes | Word | none | tested |
+| OpenAI-compatible (bring your own endpoint) | Model name you provide (`custom`) | No (text only) | Word | none | experimental |
 | pyannote.ai | Parakeet (NVIDIA) (`parakeet`) | Yes | Word | min, max, num | tested |
 | pyannote.ai | Whisper Large V3 Turbo (`whisper-large-v3-turbo`) | Yes | Word | min, max, num | tested |
 | pyannote.ai (speaker detection only) | account default | Yes (speakers only, no text) | n/a (turns are merged onto your transcript) | min, max, num |  |

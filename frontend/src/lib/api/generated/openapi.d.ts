@@ -13378,7 +13378,7 @@ export interface components {
          * ASRProvider
          * @enum {string}
          */
-        ASRProvider: "local" | "deepgram" | "assemblyai" | "openai" | "google" | "azure" | "aws" | "speechmatics" | "gladia" | "pyannote";
+        ASRProvider: "local" | "deepgram" | "assemblyai" | "openai" | "google" | "azure" | "aws" | "speechmatics" | "gladia" | "openai_compatible" | "pyannote";
         /**
          * ASRSwitchResult
          * @description Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of

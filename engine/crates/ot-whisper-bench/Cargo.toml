@@ -1,0 +1,19 @@
+[package]
+name = "ot-whisper-bench"
+description = "Bench and leg binary of ot-whisper: kernel, stage, pipeline and sweep legs run by the coordinator."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "ot-whisper-bench"
+path = "src/main.rs"
+
+[dependencies]
+ot-whisper.workspace = true
+
+[lints]
+workspace = true

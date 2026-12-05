@@ -15,10 +15,11 @@ members = [
   "crates/ot-engine-gpu",
   "crates/ot-engine-diar",
   "crates/ot-engine-server",
+  "crates/ot-whisper",
+  "crates/ot-whisper-bench",
   "crates/ot-ptx-sm75",
   "crates/ot-ptx-sm80",
   "crates/ot-ptx-sm120",
-  "crates/ot-whisper",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -30,7 +31,7 @@ edition = "2024"
 # speakrs 0.8.1 and scriptrs 0.5.1 declare 1.96 (F17); rust-toolchain.toml pins the compiler.
 rust-version = "1.96"
 # D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-* crates, which
-# say Apache-2.0 in their own manifest.
+# say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional).
 license = "AGPL-3.0-or-later"
 publish = false
 repository = "https://github.com/attevon-llc/OpenTranscribe"
@@ -90,6 +91,7 @@ ot-engine-audio = { path = "crates/ot-engine-audio" }
 ot-demux = { path = "crates/ot-demux" }
 ot-engine-gpu = { path = "crates/ot-engine-gpu" }
 ot-engine-diar = { path = "crates/ot-engine-diar" }
+ot-whisper = { path = "crates/ot-whisper" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

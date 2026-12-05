@@ -1202,6 +1202,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-whisper-bench"
+version = "0.8.0"
+dependencies = [
+ "ot-whisper",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

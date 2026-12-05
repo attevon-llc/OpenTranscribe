@@ -4,10 +4,10 @@ description = "Native Whisper runtime: decode options, search semantics, quality
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# DN-2 (docs/design/v080_opt_wn_native_whisper_plan.md section 10) may move this crate to
-# Apache-2.0; until the owner decides it carries the workspace licence. NOTICE lists the MIT code
-# whose semantics are ported here.
-license.workspace = true
+# DN-2 (docs/design/v080_opt_wn_native_whisper_plan.md section 10), provisional default: the
+# runtime is Apache-2.0 so it can go upstream with the kernels. NOTICE lists the MIT code whose
+# semantics are ported here.
+license = "Apache-2.0"
 publish.workspace = true
 repository.workspace = true
 

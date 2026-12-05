@@ -311,3 +311,44 @@ pub fn file_matches(path: &Path, expected_size: u64, expected_sha: &str) -> bool
     !expected_sha.is_empty()
         && file_digest(path).is_ok_and(|(s, h)| s == expected_size && h == expected_sha)
 }
+
+/// The model set the engine's `models.speakrs-community1.dir` points at.
+pub const SERVED_SET: &str = "diar";
+
+/// The state the serving process reports at start for the configured models directory.
+///
+/// `dir` must be `<models root>/<set dir>/<revision>` of the embedded manifest's [`SERVED_SET`],
+/// so a configuration that points anywhere else, or at another revision than the one pinned,
+/// reads `failed` with the reason, instead of loading files nobody verified. The cheap check
+/// [`evaluate`] does then runs against the models root above it.
+#[must_use]
+pub fn serve_status(dir: &Path) -> Status {
+    let manifest = match Manifest::embedded() {
+        Ok(m) => m,
+        Err(e) => return status(State::Failed, e.to_string()),
+    };
+    let Ok(set) = manifest.set(SERVED_SET) else {
+        return status(
+            State::Failed,
+            format!("the manifest has no set `{SERVED_SET}`"),
+        );
+    };
+    let tail = Path::new(&set.dir).join(&set.revision);
+    let root = dir
+        .ancestors()
+        .nth(2)
+        .filter(|_| dir.ends_with(&tail))
+        .map(Path::to_path_buf);
+    match root {
+        Some(root) => evaluate(&root, &manifest, SERVED_SET),
+        None => status(
+            State::Failed,
+            format!(
+                "models.speakrs-community1.dir is {} but the manifest pins <models root>/{}; \
+                 set the directory `ot-engine models pull --set {SERVED_SET}` fills",
+                dir.display(),
+                tail.display()
+            ),
+        ),
+    }
+}

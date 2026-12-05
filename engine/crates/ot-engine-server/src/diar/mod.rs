@@ -11,6 +11,7 @@ mod health;
 mod pipelines;
 pub mod speakrs;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use ot_engine_core::metrics::EngineMetrics;
@@ -25,6 +26,7 @@ pub use pipelines::{CompatDiarIn, Diarizer};
 
 use crate::http::compat;
 use crate::ingest::Ingest;
+use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The model id of the one diarization and embedding model of Wave 1.
@@ -165,6 +167,26 @@ pub fn install(
 ///
 /// Registration failures other than a model that cannot be made ready.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    // Models are only loaded from a set `ot-engine models verify` has hashed against the
+    // manifest; anything else is reported with the command that fixes it (plan D2).
+    let provisioned = provision::serve_status(Path::new(
+        &ctx.settings.config.models.speakrs_community1.dir,
+    ));
+    if provisioned.state != State::Verified {
+        tracing::error!(state = provisioned.state.as_str(), reason = %provisioned.reason, "the models are not provisioned");
+        let mut fields = health::unverified_fields(&provisioned.reason, &ctx.settings.config);
+        fields.insert(
+            "models_state".into(),
+            serde_json::json!(provisioned.state.as_str()),
+        );
+        components.health.extend(fields);
+        components.not_ready = Some(format!(
+            "models {}: {}",
+            provisioned.state.as_str(),
+            provisioned.reason
+        ));
+        return Ok(());
+    }
     match speakrs::load_from_config(ctx) {
         Ok(wiring) => install(ctx, components, wiring),
         Err(reason) => {

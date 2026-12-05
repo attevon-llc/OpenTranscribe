@@ -382,13 +382,9 @@ def test_the_keyset_walks_are_index_scans(db_session, seeded):
     assert "media_file_pkey" in plan, plan
 
 
-def test_the_uuid_lookups_use_their_unique_indexes(db_session, seeded):
-    speaker_uuid = db_session.execute(text("SELECT uuid FROM speaker LIMIT 1")).scalar_one()
-    (by_uuid,) = _worker_indexed(
-        db_session, lambda: reads.speaker_by_uuid(db_session, str(speaker_uuid))
-    )
+def test_the_profile_uuid_lookup_uses_the_primary_key(db_session, seeded):
     (profiles,) = _worker_indexed(db_session, lambda: reads.profile_uuids(db_session, [1, 2, 3]))
-    assert "Index" in by_uuid and "Index" in profiles, (by_uuid, profiles)
+    assert "Index" in profiles, profiles
 
 
 def _core_plans(db, call) -> list[str]:

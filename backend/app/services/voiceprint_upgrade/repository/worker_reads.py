@@ -232,12 +232,3 @@ def profile_uuids(db: Session, profile_ids: Sequence[int]) -> dict[int, str]:
         {"ids": ids},
     ).all()
     return {int(i): str(u) for i, u in rows}
-
-
-def speaker_by_uuid(db: Session, speaker_uuid: str) -> tuple[int, int, int] | None:
-    """``(speaker_id, media_file_id, owner_id)`` of a speaker by its public uuid (unique index)."""
-    row = db.execute(
-        text("SELECT id, media_file_id, user_id FROM speaker WHERE uuid = CAST(:u AS uuid)"),
-        {"u": str(speaker_uuid)},
-    ).first()
-    return (int(row[0]), int(row[1]), int(row[2])) if row else None

@@ -2,14 +2,17 @@
 
 Every container start or stop changes the host network, and Chromium then aborts in-flight
 requests (net::ERR_NETWORK_CHANGED): two crash-looping containers of another project failed 1-4
-random e2e page boots per run (A16). run-e2e.sh refuses to run while this reports anything.
+random e2e page boots per run (A16). run-e2e.sh and run-auth-e2e.sh refuse to run while this reports anything.
 """
 
 from __future__ import annotations
 
 import datetime
 import importlib.util
+import subprocess
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location(
@@ -59,8 +62,60 @@ def test_a_container_without_a_project_is_named_by_its_container_name() -> None:
     assert host_churn.offenders(states, "otfresh-rel", 120, NOW) == {"testcontainers-ryuk-1": 1}
 
 
-def test_run_e2e_refuses_on_churn_before_any_phase() -> None:
-    script = (REPO_ROOT / "scripts" / "e2e" / "run-e2e.sh").read_text()
-    check = script.index("host_churn.py")
-    assert check < script.index("EXIT_NOT_MEASURED=4")
-    assert "E2E_ALLOW_HOST_CHURN" in script[check - 600 : check + 900]
+_GUARD = REPO_ROOT / "scripts" / "lib" / "host-churn-guard.sh"
+
+
+def _run_guard(tmp_path: Path, churn_rc: int, allow: str | None) -> subprocess.CompletedProcess:
+    """Run ``refuse_on_host_churn`` with a stub ``python3`` that reports ``churn_rc``."""
+    stub = tmp_path / "python3"
+    stub.write_text(
+        f"#!/bin/sh\necho 'op-x (3 container(s) started or stopped)'\nexit {churn_rc}\n"
+    )
+    stub.chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "PROJECT_ROOT": str(REPO_ROOT)}
+    if allow is not None:
+        env["E2E_ALLOW_HOST_CHURN"] = allow
+    return subprocess.run(
+        ["bash", "-c", f'source "{_GUARD}"; refuse_on_host_churn otfresh-x; echo reached'],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+
+
+def test_the_guard_exits_not_measured_on_churn(tmp_path: Path) -> None:
+    result = _run_guard(tmp_path, churn_rc=1, allow=None)
+    assert result.returncode == 4
+    assert "reached" not in result.stdout
+    assert "op-x" in result.stderr
+
+
+def test_the_guard_passes_a_quiet_host_and_an_explicit_override(tmp_path: Path) -> None:
+    assert _run_guard(tmp_path, churn_rc=0, allow=None).stdout.strip() == "reached"
+    overridden = _run_guard(tmp_path, churn_rc=1, allow="owner said so")
+    assert overridden.returncode == 0
+    assert "host churn check skipped" in overridden.stderr
+
+
+def test_the_guard_refuses_when_docker_cannot_be_asked(tmp_path: Path) -> None:
+    assert _run_guard(tmp_path, churn_rc=2, allow=None).returncode == 4
+
+
+@pytest.mark.parametrize(
+    ("runner", "first_phase"),
+    [
+        ("scripts/e2e/run-e2e.sh", "EXIT_NOT_MEASURED=4"),
+        # The auth runner had no check: its wave-5 LDAP/Keycloak phase ran while another project
+        # restarted 23 containers, and the admin login page never booted.
+        ("scripts/run-auth-e2e.sh", "phase_1_auth_buttons\n"),
+    ],
+)
+def test_every_browser_runner_refuses_on_churn_before_any_phase(
+    runner: str, first_phase: str
+) -> None:
+    script = (REPO_ROOT / runner).read_text()
+    assert "lib/host-churn-guard.sh" in script
+    call = script.index("refuse_on_host_churn ")
+    assert call < script.rindex(first_phase)

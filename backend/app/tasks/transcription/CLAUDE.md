@@ -169,3 +169,26 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   exception. Detection of a dead worker's stage takes `BROKER_ORPHAN_STALE_SECONDS` (120) plus up
   to one `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` (60) sweep. Pinned by
   `unit/test_billiard_shutdown_is_not_acked.py`.
+
+## The engine chain (opt-in, `--with-engine`; plan `docs/design/v080_opt_wave2_plan.md` section 8)
+
+- **Routing is decided once, at dispatch** (`engine_routing.resolve_engine_route`, next to the
+  pipeline plan) and rides the stage context as `engine_route`. `engine.pipeline_backend`
+  (`python` default | `engine`) and `engine.engine_families` (`parakeet`, `whisper`, `external`;
+  default none) are DB-backed `SystemSettings` (admin API `POST /api/admin/engine-settings/update`);
+  `services/engine_switch.enabled_families` also requires the engine secret to be mounted, so a
+  deployment without an engine never routes to one. Only `local_gpu` transcription is a candidate;
+  CPU models and cloud providers keep their own links. A Parakeet model while Parakeet is not
+  enabled is refused at dispatch: 409 `asr_family_unavailable`.
+- **Chain:** `preprocess` (lite: no ffmpeg WAV, no temp object, no waveform task) -> `engine_job`
+  (queue `engine`, consumed by `celery-cloud-asr-worker`; a gRPC stream, no GPU slot, heartbeat,
+  cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the SAME
+  `finalize_raw_inference` + `_validate_and_save_stage_result` the GPU task uses) ->
+  `finalize_transcription`.
+- **Cloud and BYO transcripts:** with `external` enabled, this server's speaker detection
+  (`post_stage_local`) is a diarization-only engine job (`asr.family = external`, no transcript)
+  through `services/diarization/engine_provider`; the vendor-diarizer leg of `parallel_cloud` is
+  unchanged. The post stage then stages no WAV (`reads_audio_path = False`).
+- **Name-based call graph trap:** `test_processing_gate_coverage` follows calls by NAME, so a
+  generic helper name (`classify`, `forget`, `_fail`) in the engine modules makes every route that
+  reaches a same-named call look like it starts processing. Keep engine helper names unique.

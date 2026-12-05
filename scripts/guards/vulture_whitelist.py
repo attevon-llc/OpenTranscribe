@@ -130,4 +130,7 @@ WHITELIST = (
     _.pick_cap,
     _.declared_component_license,
     _.UserRow,
+    # [extension-seam] The thin client of the ot-engine contract (backend/app/engine_client, plan: docs/design/v080_opt_wave1_plan.md section 4.5), built and unit-tested before the engine has a caller in the backend: job_result_to_raw_inference and ResultAssembler are called by the thin transcription task that replaces the GPU stage. Delete each entry as its caller lands.
+    _.job_result_to_raw_inference,
+    _.ResultAssembler,
 )

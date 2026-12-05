@@ -32,9 +32,11 @@ import functools
 import inspect
 import logging
 import threading
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
+from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
@@ -160,6 +162,29 @@ def _is_original_family(tenant: TenantSpace, spec: EmbeddingSpec) -> bool:
     if own is None:
         return False
     return tenant.space_key == original.space_key() or own.matches(original)
+
+
+def target_family(organization_id: int | None, space_key: str, spec: dict[str, Any]) -> str | None:
+    """The family ``organization_id`` would read after a flip to this space: ``None`` = original.
+
+    A space whose identity is the one the original family holds routes there (``resolve``), so a
+    move INTO it must copy into that family, not into a named one that nothing would read. It is
+    the same decision :func:`resolve` makes for an explicit row.
+    """
+    tenant = TenantSpace(
+        organization_id=organization_id,
+        explicit=True,
+        space_id=0,
+        space_uuid=uuid.uuid4(),
+        space_key=space_key,
+        spec=spec,
+        pending_space_id=None,
+        generation=0,
+    )
+    parsed = _spec_of(tenant)
+    if parsed is not None and _is_original_family(tenant, parsed):
+        return None
+    return space_key
 
 
 def _named_provider(spec: EmbeddingSpec) -> tuple[EmbeddingProvider | None, str | None]:

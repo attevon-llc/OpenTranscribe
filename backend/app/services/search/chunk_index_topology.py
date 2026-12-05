@@ -107,6 +107,19 @@ def _name_re(space_key: str | None = None) -> re.Pattern[str]:
     return re.compile(rf"^{re.escape(write_alias())}_v\d+_{digits}$")
 
 
+def space_key_of_index(index: str) -> str | None:
+    """The space key a named family's concrete index name carries, else ``None``.
+
+    ``transcript_chunks__<space>_0001`` -> ``<space>``; the original family's names (and any
+    other string) give ``None``.
+    """
+    prefix = f"{write_alias()}__"
+    if not index.startswith(prefix):
+        return None
+    match = re.match(rf"^(?P<space>.+)_\d{{{_SEQUENCE_DIGITS},}}$", index[len(prefix) :])
+    return match.group("space") if match else None
+
+
 def parse_sequence(index: str, space_key: str | None = None) -> int | None:
     """The sequence number of a versioned index name, or ``None`` for any other name."""
     match = _name_re(space_key).match(index)
@@ -320,12 +333,15 @@ class ChunkIndexTarget:
         spec: The ``EmbeddingSpec`` its vectors are made with.
         ingest_pipeline: The pipeline a bulk action names under the ``opensearch`` provider.
         provenance: The ``embedding_model`` label stamped on its documents (#437).
+        space_stamp: The ``embedding_space`` value its documents carry (``default`` in the
+            original family, the space key in a named one).
     """
 
     index: str
     spec: EmbeddingSpec
     ingest_pipeline: str | None
     provenance: str
+    space_stamp: str = "default"
 
 
 def live_index(client: Any | None = None, space_key: str | None = None) -> str | None:

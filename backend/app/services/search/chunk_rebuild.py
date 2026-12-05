@@ -189,8 +189,12 @@ def _freeze(index: str, frozen: bool) -> None:
     _os().indices.put_settings(index=index, body={"index": {"blocks": {"write": frozen}}})
 
 
-def files_written_since(index: str, since_epoch: float) -> set[str]:
+def files_written_since(
+    index: str, since_epoch: float, filters: list[dict[str, Any]] | None = None
+) -> set[str]:
     """Files ``index`` holds documents for that were indexed at or after ``since_epoch``.
+
+    ``filters`` (a tenant move's tenant clause) narrows it to one tenant's documents.
 
     The belt under the Redis dirty set: it reads the live index itself, so a write whose
     dirty mark was lost (a Redis blip) is still re-copied. Paged with a ``composite``
@@ -209,11 +213,12 @@ def files_written_since(index: str, since_epoch: float) -> set[str]:
         }
         if after is not None:
             composite["after"] = after
+        recent: dict[str, Any] = {"range": {"indexed_at": {"gte": since}}}
         response = client.search(
             index=index,
             body={
                 "size": 0,
-                "query": {"range": {"indexed_at": {"gte": since}}},
+                "query": {"bool": {"filter": [recent, *filters]}} if filters else recent,
                 "aggs": {"files": {"composite": composite}},
             },
         )
@@ -226,12 +231,22 @@ def files_written_since(index: str, since_epoch: float) -> set[str]:
 
 
 def catch_up(
-    run: RebuildRun, target: ChunkIndexTarget, recopy: Recopy, *, live: str, since: float
+    run: RebuildRun,
+    target: ChunkIndexTarget,
+    recopy: Recopy,
+    *,
+    live: str,
+    since: float,
+    filters: list[dict[str, Any]] | None = None,
 ) -> int:
-    """Re-copy every dirty, failed or recently written file into ``target``; returns how many."""
+    """Re-copy every dirty, failed or recently written file into ``target``; returns how many.
+
+    ``filters`` limits the index sweep to one tenant (a tenant move); the dirty set holds every
+    tenant's writes, so the move's ``recopy`` skips files that are not the tenant's.
+    """
     runs.requeue_failed(run.run_id)
     _os().indices.refresh(index=live)
-    runs.mark_files_dirty(run.run_id, files_written_since(live, since))
+    runs.mark_files_dirty(run.run_id, files_written_since(live, since, filters))
     copied = 0
     while batch := runs.pop_dirty(run.run_id, _CATCH_UP_BATCH):
         recopy(target, batch)
@@ -239,8 +254,15 @@ def catch_up(
     return copied
 
 
-def verify_and_repair(live: str, target: ChunkIndexTarget, recopy: Recopy) -> None:
+def verify_and_repair(
+    live: str,
+    target: ChunkIndexTarget,
+    recopy: Recopy,
+    filters: list[dict[str, Any]] | None = None,
+) -> None:
     """Compare ``live`` and ``target``; re-copy mismatches once; raise if any remain.
+
+    ``filters`` compares only one tenant's documents (a tenant move).
 
     A file Postgres no longer holds as completed is a live-side orphan: ``recopy`` reports it
     and it does not block. Every other remaining difference does.
@@ -249,7 +271,8 @@ def verify_and_repair(live: str, target: ChunkIndexTarget, recopy: Recopy) -> No
     for index in (live, target.index):
         client.indices.refresh(index=index)
     first = verify.mismatched_files(
-        verify.file_fingerprints(client, live), verify.file_fingerprints(client, target.index)
+        verify.file_fingerprints(client, live, filters),
+        verify.file_fingerprints(client, target.index, filters),
     )
     if not first:
         return
@@ -261,7 +284,8 @@ def verify_and_repair(live: str, target: ChunkIndexTarget, recopy: Recopy) -> No
     client.indices.refresh(index=target.index)
     remaining = (
         verify.mismatched_files(
-            verify.file_fingerprints(client, live), verify.file_fingerprints(client, target.index)
+            verify.file_fingerprints(client, live, filters),
+            verify.file_fingerprints(client, target.index, filters),
         )
         - gone
     )
@@ -381,7 +405,7 @@ def rollback(run: RebuildRun, recopy: Recopy) -> None:
     finally:
         _delete_pipeline(pipeline)
     apply_alias_actions(client, topology.retire_actions(run.target_index))
-    _audit_retired(run.target_index, run.triggered_by, reason="rollback")
+    audit_retired(run.target_index, run.triggered_by, reason="rollback")
     runs.set_state(run, RebuildState.ROLLED_BACK)
     runs.release_active(run.run_id)
     _after_generation_change()
@@ -392,7 +416,7 @@ def retire_previous(run: RebuildRun, *, actor: int | None = None) -> None:
     if run.state != RebuildState.SWAPPED.value:
         raise RebuildConflictError("There is no retained index to retire.")
     apply_alias_actions(_client.opensearch_client, topology.retire_actions(run.source_index))
-    _audit_retired(run.source_index, actor if actor is not None else run.triggered_by, "retention")
+    audit_retired(run.source_index, actor if actor is not None else run.triggered_by, "retention")
     runs.set_state(run, RebuildState.RETIRED)
     runs.release_active(run.run_id)
 
@@ -421,7 +445,7 @@ def fail(run: RebuildRun, sentence: str) -> None:
     runs.release_active(run.run_id)
 
 
-def _audit_retired(index: str, actor: int | None, reason: str) -> None:
+def audit_retired(index: str, actor: int | None, reason: str) -> None:
     from app.auth.audit import audit_logger
     from app.auth.audit_events import AuditEventType
     from app.auth.audit_events import AuditOutcome

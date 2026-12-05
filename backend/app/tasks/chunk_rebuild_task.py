@@ -219,7 +219,12 @@ def start_chunk_rebuild_task(
 def chunk_rebuild_batch_task(run_id: str, file_ids: list[int]) -> dict[str, Any]:
     """Copy one batch into the run's target index; the last batch triggers the swap."""
     run = runs.load_run(run_id)
-    if run is None or run.state != RebuildState.BUILDING.value or runs.active_run_id() != run_id:
+    if (
+        run is None
+        or run.kind == runs.RUN_KIND_TENANT_MOVE
+        or run.state != RebuildState.BUILDING.value
+        or runs.active_run_id() != run_id
+    ):
         return {"status": "stood_down"}
     target = run.target()
     failed: list[str] = []
@@ -245,7 +250,11 @@ def finalize_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
         if not acquired:
             return {"status": "skipped", "reason": "index_structure_lock_busy"}
         run = runs.load_run(run_id)
-        if run is None or run.state != RebuildState.BUILDING.value:
+        if (
+            run is None
+            or run.kind == runs.RUN_KIND_TENANT_MOVE
+            or (run.state != RebuildState.BUILDING.value)
+        ):
             return {"status": "not_building"}
         try:
             chunk_rebuild.swap(run, copy_files_into)
@@ -262,7 +271,7 @@ def rollback_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
         if not acquired:
             return {"status": "skipped", "reason": "index_structure_lock_busy"}
         run = runs.load_run(run_id)
-        if run is None:
+        if run is None or run.kind == runs.RUN_KIND_TENANT_MOVE:
             return {"status": "unknown_run"}
         try:
             chunk_rebuild.rollback(run, copy_files_into)
@@ -282,7 +291,8 @@ def maintain_chunk_index_task() -> dict[str, Any]:
         migrated = migrate_legacy_index()
         runs.restore_lease()
         run = runs.active_run()
-        if run is None:
+        if run is None or run.kind == runs.RUN_KIND_TENANT_MOVE:
+            # A tenant move is driven by ``tasks/tenant_move_task.py``.
             return {"status": "idle", "migrated": migrated}
         ends = run.retention_ends_at
         if run.state == RebuildState.SWAPPED.value and ends is not None and time.time() >= ends:

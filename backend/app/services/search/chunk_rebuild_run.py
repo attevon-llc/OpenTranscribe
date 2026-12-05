@@ -34,11 +34,13 @@ from app.core.redis import get_request_redis
 from app.db.session_utils import session_scope
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import EmbeddingSpec
+from app.services.search import chunk_index_topology as topology
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.chunk_index_topology import spec_from_meta
 from app.services.search.chunk_index_topology import spec_to_meta
 
 from . import rebuild_run_queries as queries
+from .embedding_space import DEFAULT_EMBEDDING_SPACE
 
 logger = logging.getLogger(__name__)
 
@@ -54,21 +56,30 @@ _LEASE_GRACE_SECONDS = 86400
 #: The two strategies of a chunk-index rebuild, stored as ``search_index_run.kind``.
 RUN_KIND_REBUILD = "rebuild"
 RUN_KIND_COPY = "copy"
+RUN_KIND_TENANT_MOVE = "tenant_move"
 
 
 class RebuildState(StrEnum):
-    """Where a run is. Only the first three hold ``ACTIVE_KEY``."""
+    """Where a run is. The first four are active; which of them hold the one-run slot is ``ACTIVE_STATES_SQL``."""
 
     BUILDING = "building"
     SWAPPING = "swapping"
     SWAPPED = "swapped"
+    ROLLING_BACK = "rolling_back"
     FAILED = "failed"
     CANCELLED = "cancelled"
     ROLLED_BACK = "rolled_back"
     RETIRED = "retired"
 
 
-ACTIVE_STATES = frozenset({RebuildState.BUILDING, RebuildState.SWAPPING, RebuildState.SWAPPED})
+ACTIVE_STATES = frozenset(
+    {
+        RebuildState.BUILDING,
+        RebuildState.SWAPPING,
+        RebuildState.SWAPPED,
+        RebuildState.ROLLING_BACK,
+    }
+)
 
 
 class RebuildConflictError(SearchIndexError):
@@ -96,8 +107,12 @@ class RebuildRun:
         finished_at: Epoch seconds, once the run reached a terminal state.
         total_batches: Build batches dispatched (finished ones: :func:`done_batches`).
         error: A fixed sentence when the run failed.
-        kind: ``rebuild`` (re-embed from Postgres) or ``copy`` (``_reindex`` keeping the
-            vectors; ``copy_rebuild.py``). Stored in ``search_index_run.kind``.
+        kind: ``rebuild`` (re-embed from Postgres), ``copy`` (``_reindex`` keeping the
+            vectors; ``copy_rebuild.py``) or ``tenant_move`` (one tenant re-embedded into another
+            space's family; ``tenant_move.py``). Stored in ``search_index_run.kind``.
+        organization_id: A tenant move's tenant (``None`` is the personal scope); unused otherwise.
+        source_space_id: A tenant move's current space (``search_embedding_space.id``).
+        target_space_id: A tenant move's destination space.
     """
 
     run_id: str
@@ -117,6 +132,9 @@ class RebuildRun:
     total_batches: int = 0
     error: str | None = None
     kind: str = RUN_KIND_REBUILD
+    organization_id: int | None = None
+    source_space_id: int | None = None
+    target_space_id: int | None = None
 
     def target(self) -> ChunkIndexTarget:
         """Where the build writes, and in which vector space."""
@@ -125,6 +143,7 @@ class RebuildRun:
             spec=self.spec,
             ingest_pipeline=self.build_pipeline,
             provenance=provenance_label(self.model_name, self.spec),
+            space_stamp=space_stamp_of(self.target_index),
         )
 
     @property
@@ -142,6 +161,13 @@ class RebuildRun:
         data["dirty_files"] = dirty_count(self.run_id)
         data["done_batches"] = done_batches(self.run_id)
         return data
+
+
+def space_stamp_of(index: str) -> str:
+    """The ``embedding_space`` value documents of ``index``'s family carry (``default`` for the
+    original family, else the space key its name carries)."""
+    key = topology.space_key_of_index(index)
+    return DEFAULT_EMBEDDING_SPACE if key is None else key
 
 
 def provenance_label(model_name: str, spec: EmbeddingSpec) -> str:
@@ -241,6 +267,9 @@ def _row_values(run: RebuildRun) -> dict[str, Any]:
         "total_batches": run.total_batches,
         "error": run.error,
         "created_at": _stamp(run.started_at),
+        "organization_id": run.organization_id,
+        "source_space_id": run.source_space_id,
+        "target_space_id": run.target_space_id,
     }
 
 
@@ -268,6 +297,9 @@ def _from_row(row: Any) -> RebuildRun | None:
         total_batches=int(row.total_batches),
         error=row.error,
         kind=row.kind,
+        organization_id=row.organization_id,
+        source_space_id=row.source_space_id,
+        target_space_id=row.target_space_id,
     )
 
 
@@ -293,6 +325,24 @@ def load_run(run_id: str) -> RebuildRun | None:
 def create_run(run: RebuildRun) -> bool:
     """Record a new run and take the live lease. False when another run is active."""
     if not store.insert(run):
+        return False
+    get_request_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
+    return True
+
+
+def reacquire(run: RebuildRun, state: RebuildState) -> bool:
+    """Move a run that left the slot (a tenant move in its window) back into ``state`` and take
+    the live lease. ``False`` when another run holds the slot (``uq_search_index_run_one_active``).
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    previous = run.state
+    try:
+        set_state(run, state)
+    except IntegrityError as exc:
+        if "uq_search_index_run_one_active" not in str(exc):
+            raise
+        run.state = previous
         return False
     get_request_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
     return True
@@ -337,7 +387,8 @@ def set_state(run: RebuildRun, state: RebuildState, *, error: str | None = None)
     run.state = state.value
     if error is not None:
         run.error = error
-    if state == RebuildState.SWAPPED:
+    if state == RebuildState.SWAPPED and run.swapped_at is None:
+        # A tenant move stamps its flip time earlier; the rollback window counts from it.
         run.swapped_at = time.time()
     if state not in ACTIVE_STATES:
         run.finished_at = time.time()
@@ -352,6 +403,11 @@ def count_batch_done(run_id: str) -> int:
     value = int(redis.incr(key))
     redis.expire(key, _ttl())
     return value
+
+
+def reset_batch_count(run_id: str) -> None:
+    """Forget the finished-batch count (a resumed build counts its re-dispatched batches again)."""
+    get_request_redis().delete(f"{_DONE_PREFIX}{run_id}")
 
 
 def done_batches(run_id: str) -> int:

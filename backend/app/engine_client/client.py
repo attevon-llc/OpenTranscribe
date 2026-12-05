@@ -34,9 +34,12 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc
 from app.engine_client.admin_status import grpc_target
 from app.engine_client.contract import ContractMismatchError
+from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import check_capacity
+from app.engine_client.contract import stamp_required_features
 from app.engine_client.errors import EngineCancelledError
 from app.engine_client.errors import EngineError
+from app.engine_client.errors import EngineFeatureMissingError
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.errors import error_from_job_error
 from app.engine_client.errors import error_from_rpc
@@ -135,12 +138,15 @@ class EngineClient:
         self._features: frozenset[str] | None = None
         self._features_at = 0.0
 
-    def _stubs(self) -> tuple[engine_pb2_grpc.JobsStub, engine_pb2_grpc.AdminStub]:
+    def _open(self) -> grpc.Channel:
         with self._lock:
             if self._channel is None:
                 self._channel = grpc.insecure_channel(self._target, options=_CHANNEL_OPTIONS)
                 self._channel.subscribe(self._on_connectivity)
-            channel = self._channel
+            return self._channel
+
+    def _stubs(self) -> tuple[engine_pb2_grpc.JobsStub, engine_pb2_grpc.AdminStub]:
+        channel = self._open()
         return engine_pb2_grpc.JobsStub(channel), engine_pb2_grpc.AdminStub(channel)
 
     def _on_connectivity(self, state: grpc.ChannelConnectivity) -> None:
@@ -199,6 +205,31 @@ class EngineClient:
         jobs, _ = self._stubs()
         call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata())
         return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4))
+
+    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedReply:
+        """One ``Embed.Embed`` call, after the contract and feature check.
+
+        Args:
+            request: Built by ``engine_client.embed``; its ``required_features`` is stamped here.
+            timeout_s: The call's gRPC deadline.
+
+        Raises:
+            EngineFeatureMissingError: The request needs a feature the engine does not serve;
+                nothing was sent.
+            EngineError: The call failed (typed by its status, with the engine's retry delay).
+        """
+        try:
+            stamp_required_features(request, self.capacity())
+        except FeatureNotAdvertisedError as exc:
+            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        stub = engine_pb2_grpc.EmbedStub(self._open())
+        try:
+            reply: pb.EmbedReply = stub.Embed(request, timeout=timeout_s, metadata=self._metadata())
+        except grpc.RpcError as exc:
+            # A failed call may mean a restarted engine of another build: check it again.
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+        return reply
 
     def cancel(self, job_id: str) -> bool:
         """Ask the engine to cancel a job; ``False`` when it did not know it (not an error)."""

@@ -29,7 +29,6 @@ from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import EmbedItem
 from app.engine_client.embed import EmbedResult
-from app.engine_client.embed import EmbedTransport
 from app.engine_client.embed import Priority
 from app.engine_client.embed import embed_items
 from app.services.audio_segment_utils import group_segments_by_speaker
@@ -109,14 +108,13 @@ def run_embed(
     priority: Priority,
     job_id: str,
     deadline_s: float,
-    transport: EmbedTransport | None = None,
 ) -> tuple[list[EmbedResult], EmbedFingerprint | None]:
     """Call the engine once for the file's items (no session may be open).
 
     Returns ``([], None)`` when no speaker has a usable window, without calling the engine.
 
     Raises:
-        EmbedCallError: The engine refused or failed the call.
+        EngineError: The engine refused or failed the call.
     """
     if not plan.items:
         return [], None
@@ -128,7 +126,6 @@ def run_embed(
         priority=priority,
         job_id=job_id,
         deadline_s=deadline_s,
-        transport=transport,
     )
 
 

@@ -18,9 +18,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 
-from app.engine_client.embed import EmbedCallError
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import Priority
+from app.engine_client.errors import EngineError
 from app.services import minio_service
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import voiceprints_allowed_for_file
@@ -184,7 +184,7 @@ def _media_missing(out: Outcome, speakers: Iterable[SpeakerRow], reason: ItemRea
             out.review(speaker, ReviewReason.MEDIA_MISSING)
 
 
-def _engine_failure(out: Outcome, exc: EmbedCallError, planned: list[SpeakerRow]) -> StepResult:
+def _engine_failure(out: Outcome, exc: EngineError, planned: list[SpeakerRow]) -> StepResult:
     status = exc.status
     if status == "RESOURCE_EXHAUSTED":
         delay = exc.retry_after_s if exc.retry_after_s is not None else 5.0
@@ -330,7 +330,7 @@ def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
             job_id=f"vpu:{out.run.uuid}:{read.file.uuid}:{expected}",
             deadline_s=EMBED_DEADLINE_S,
         )
-    except EmbedCallError as exc:
+    except EngineError as exc:
         return _engine_failure(out, exc, planned), None
     if fingerprint is None or fingerprint.model_revision != expected:
         logger.error(

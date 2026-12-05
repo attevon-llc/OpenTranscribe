@@ -14,6 +14,7 @@ from app.engine_client._gen import engine_pb2_grpc
 
 FEATURES = [
     "admin.capacity",
+    "embed.windows",
     "jobs.asr",
     "jobs.assembly",
     "jobs.diarize",
@@ -25,8 +26,11 @@ FEATURES = [
 ]
 
 
-class FakeEngine(engine_pb2_grpc.JobsServicer, engine_pb2_grpc.AdminServicer):
-    """Scriptable: ``script(request, context)`` yields the events of a Submit."""
+class FakeEngine(
+    engine_pb2_grpc.JobsServicer, engine_pb2_grpc.AdminServicer, engine_pb2_grpc.EmbedServicer
+):
+    """Scriptable: ``script(request, context)`` yields the events of a Submit, and
+    ``embed_script(request, context)`` returns the reply of an ``Embed``."""
 
     def __init__(self, script: Callable[..., Iterator[pb.JobEvent]] | None = None, major: int = 1):
         self.script = script or (lambda request, context: iter(()))
@@ -38,12 +42,22 @@ class FakeEngine(engine_pb2_grpc.JobsServicer, engine_pb2_grpc.AdminServicer):
         self.metadata: list[dict[str, str]] = []
         self.forget_error: grpc.StatusCode | None = None
         self.cancel_seen = threading.Event()
+        self.embed_script: Callable[..., pb.EmbedReply] = lambda request, context: pb.EmbedReply()
+        self.embed_requests: list[pb.EmbedRequest] = []
+        self.embed_metadata: list[dict[str, str]] = []
+        self.features = list(FEATURES)
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
         self.capacity_calls += 1
         return pb.CapacityReply(
-            contract_version=pb.ContractVersion(major=self.major, minor=0), features=FEATURES
+            contract_version=pb.ContractVersion(major=self.major, minor=0),
+            features=self.features,
         )
+
+    def Embed(self, request, context):  # noqa: N802 - generated servicer name
+        self.embed_requests.append(request)
+        self.embed_metadata.append(dict(context.invocation_metadata()))
+        return self.embed_script(request, context)
 
     def Submit(self, request, context):  # noqa: N802 - generated servicer name
         self.requests.append(request)
@@ -66,6 +80,7 @@ def serve(engine: FakeEngine) -> tuple[grpc.Server, str]:
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
     engine_pb2_grpc.add_JobsServicer_to_server(engine, server)
     engine_pb2_grpc.add_AdminServicer_to_server(engine, server)
+    engine_pb2_grpc.add_EmbedServicer_to_server(engine, server)
     port = server.add_insecure_port("127.0.0.1:0")
     server.start()
     return server, f"127.0.0.1:{port}"

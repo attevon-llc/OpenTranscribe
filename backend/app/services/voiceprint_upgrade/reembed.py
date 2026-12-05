@@ -27,8 +27,8 @@ import logging
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.engine_client.embed import EmbedCallError
 from app.engine_client.embed import Priority
+from app.engine_client.errors import EngineError
 from app.services import minio_service
 from app.services.speaker_cleanup import SpeakerImpact
 from app.services.speaker_cleanup import reconcile_speaker_impact
@@ -138,7 +138,7 @@ def reembed_speaker(speaker_uuid: str, review_uuid: str) -> ReembedResult:
             job_id=f"vpu-review:{review_uuid}",
             deadline_s=DEADLINE_S,
         )
-    except EmbedCallError as exc:
+    except EngineError as exc:
         logger.warning("Re-embed for review %s failed: %s", review_uuid, exc.status)
         return ReembedResult.ENGINE_FAILED
     if expected is None or fingerprint is None or fingerprint.model_revision != expected:

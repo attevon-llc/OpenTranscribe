@@ -7,7 +7,7 @@ import logging
 
 import pytest
 
-from app.engine_client.embed import EmbedCallError
+from app.engine_client.errors import engine_error_for
 from app.services.voiceprint_upgrade import embed_phase
 from app.services.voiceprint_upgrade.runner import run_one_step
 from tests.unit._vpu_fakes import drive
@@ -31,7 +31,9 @@ def ready(monkeypatch, db_session, normal_user):
 
 def test_an_engine_refusal_logs_its_status_not_its_text(ready, caplog):
     world, run, key = ready
-    world.engine.error = EmbedCallError("FAILED_PRECONDITION", f"cannot read s3://media/{key}")
+    world.engine.error = engine_error_for(
+        "FAILED_PRECONDITION", message=f"cannot read s3://media/{key}"
+    )
     with caplog.at_level(logging.DEBUG):
         run_one_step(run.uuid)
     assert "FAILED_PRECONDITION" in caplog.text

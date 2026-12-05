@@ -315,7 +315,10 @@ def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> No
     assert all("--family whisper" in g and "parity_thresholds.json" in g for g in gates)
     assert sum("score_asr_parity.py" in s for s in steps) == 8
     assert sum(" transcribe " in s for s in steps) == 6 and sum(" hyp " in s for s in steps) == 6
-    assert steps[-2].endswith("P-9/sweep.json") and steps[-1].endswith("P-9/determinism.json")
+    assert steps[-3].endswith("P-9/sweep.json")
+    # Determinism per model, on that model's oracle windows (LN-C2's bench subcommand).
+    assert steps[-1].endswith("P-9/turbo/determinism.json")
+    assert " determinism --model <models-dir>/turbo --oracle <oracle-dir>/turbo " in steps[-1]
     assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
 
 

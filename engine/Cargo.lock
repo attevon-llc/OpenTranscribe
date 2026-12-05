@@ -2050,6 +2050,9 @@ version = "0.8.0"
 dependencies = [
  "clap",
  "ot-whisper",
+ "safetensors",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]

@@ -1,9 +1,13 @@
 //! `ot-whisper-bench`: the measurement binary of `ot-whisper` (WN plan section 3.4).
 //!
 //! The coordinator runs it in kernel and pipeline legs; lanes never run it on a GPU. Legs are
-//! added as subcommands by the lanes that own them. The subcommands here need no GPU.
+//! added as subcommands by the lanes that own them. The subcommands here need no GPU;
+//! `determinism` runs the decode lane on the FP32 host reference until the CUDA lane device
+//! lands, which makes it practical on the synthetic model only.
 
 #![forbid(unsafe_code)]
+
+mod determinism;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -50,6 +54,34 @@ enum Command {
         #[arg(long)]
         revision: Option<String>,
     },
+    /// Decode an oracle window set through the decode lane at several group counts and refill
+    /// orders and report how many windows keep their tokens (WN plan section 3.2)
+    Determinism {
+        /// Exported model directory (export-whisper output)
+        #[arg(long)]
+        model: PathBuf,
+        /// O-real-T directory: reference.json and reference.safetensors
+        #[arg(long)]
+        oracle: PathBuf,
+        /// Group counts, comma separated
+        #[arg(long, value_delimiter = ',', default_value = "1,8")]
+        groups: Vec<usize>,
+        /// Beam widths, comma separated (1 is greedy)
+        #[arg(long, value_delimiter = ',', default_value = "1,5")]
+        beam: Vec<usize>,
+        /// New-token limit per window
+        #[arg(long)]
+        max_new_tokens: Option<u32>,
+        /// Decode only the first N windows
+        #[arg(long)]
+        limit: Option<usize>,
+        /// Decode steps per check
+        #[arg(long, default_value_t = 8)]
+        steps_per_check: usize,
+        /// Where to write determinism.json
+        #[arg(long)]
+        report: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -64,6 +96,10 @@ enum BenchError {
     Parity(#[from] ParityError),
     #[error(transparent)]
     Export(#[from] ExportError),
+    #[error(transparent)]
+    Determinism(#[from] determinism::DeterminismError),
+    #[error("{0}: {1}")]
+    Write(PathBuf, String),
 }
 
 fn run(cli: Cli) -> Result<(), BenchError> {
@@ -96,6 +132,39 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 manifest.source.repository,
                 manifest.source.revision,
                 out.display()
+            );
+        }
+        Command::Determinism {
+            model,
+            oracle,
+            groups,
+            beam,
+            max_new_tokens,
+            limit,
+            steps_per_check,
+            report,
+        } => {
+            let args = determinism::Args {
+                model,
+                oracle,
+                groups,
+                beams: beam,
+                max_new_tokens,
+                limit,
+                steps_per_check,
+            };
+            let doc = determinism::run(&args)?;
+            let text = serde_json::to_string_pretty(&doc)
+                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
+            std::fs::write(&report, text + "\n")
+                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
+            let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
+            println!(
+                "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
+                doc.rows.len(),
+                doc.windows,
+                doc.device,
+                report.display()
             );
         }
     }

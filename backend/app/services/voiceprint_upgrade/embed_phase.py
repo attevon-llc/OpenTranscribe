@@ -224,8 +224,8 @@ def _apply_results(out: Outcome, read: FileRead, results, planned: dict[str, Spe
     return to_write
 
 
-def _write_and_verify(out: Outcome, read: FileRead, plan, to_write) -> None:
-    written = write_vectors(plan, to_write)
+def _write_and_verify(out: Outcome, read: FileRead, plan, to_write, model_revision: str) -> None:
+    written = write_vectors(plan, to_write, model_revision=model_revision)
     by_uuid = plan.speakers
     for uuid in written.refused:
         out.mark(by_uuid[uuid], ItemStatus.SKIPPED_PRIVACY, ItemReason.POLICY_OFF)
@@ -344,6 +344,6 @@ def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
         return StepResult.stop(), None
     to_write = _apply_results(out, read, results, plan.speakers)
     if to_write:
-        _write_and_verify(out, read, plan, to_write)
+        _write_and_verify(out, read, plan, to_write, fingerprint.model_revision)
     fp_check.fill_index_meta(fingerprint)
     return StepResult.pace(), fingerprint

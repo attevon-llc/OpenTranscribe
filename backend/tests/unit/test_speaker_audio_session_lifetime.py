@@ -22,6 +22,7 @@ from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.opensearch_service import speaker_space
 from app.services.voiceprint_upgrade import embed_file
 from app.services.voiceprint_upgrade import fingerprint
 from app.tasks import speaker_embedding_reassignment_task as rsb
@@ -77,6 +78,7 @@ def embedding_task_env(db_session, monkeypatch):
     # --- the engine (it reads the object itself: nothing is downloaded or transcoded) ---
     engine = _FakeEngine(tracker)
     monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
+    monkeypatch.setattr(speaker_space, "expected_revision", lambda: _REV)
     recorded["engine"] = engine
 
     # --- profile matching (legitimately needs a session) ---
@@ -141,6 +143,22 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     assert result["speakers_processed"] == len(speakers)
 
 
+def test_vectors_from_another_model_skip_the_stage_and_store_nothing(
+    db_session, normal_user, embedding_task_env, monkeypatch
+):
+    """The engine answered with a model ``speakers_v5`` does not hold: nothing is matched or
+    stored, and the stage reports ``skipped``, not ``success``."""
+    tracker = embedding_task_env
+    monkeypatch.setattr(speaker_space, "expected_revision", lambda: "avencera/other@rev")
+    media_file, _ = make_transcribed_file(db_session, normal_user)
+
+    result = seb.extract_speaker_embeddings_task.apply(args=[str(media_file.uuid)]).get()
+
+    assert result == {"status": "skipped", "reason": "embedding_model_mismatch"}
+    assert "speaker_matching" not in tracker.seen, "vectors of another model reached matching"
+    assert tracker.depth == 0
+
+
 def test_extract_speaker_embeddings_releases_scope_when_inference_fails(
     db_session, normal_user, embedding_task_env, monkeypatch
 ):
@@ -203,7 +221,8 @@ def reassignment_env(db_session, monkeypatch):
     monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
     monkeypatch.setattr(fingerprint, "_v5_meta", lambda: {"model_revision": _REV})
 
-    def _write(docs):
+    def _write(docs, *, model_revision=None):
+        recorded["write_revision"] = model_revision
         tracker.observe("opensearch_write")
         recorded["written"] = docs
         return {"items": [{"index": {"_id": d["speaker_uuid"], "status": 200}} for d in docs]}
@@ -247,6 +266,7 @@ def test_reassignment_holds_no_transaction_across_the_engine_call_and_the_write(
     assert tracker.max_depth == 1, "session scopes must not nest"
     assert tracker.depth == 0
 
+    assert tracker.recorded["write_revision"] == _REV, "the write declares its producing model"
     written = {d["speaker_uuid"]: d["speaker_id"] for d in tracker.recorded["written"]}
     assert written == {str(speakers[1].uuid): speakers[1].id, str(speakers[0].uuid): speakers[0].id}
 

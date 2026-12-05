@@ -147,7 +147,7 @@ def reembed_speaker(speaker_uuid: str, review_uuid: str) -> ReembedResult:
     good = [
         r for r in results if r.status == "ok" and r.quality is not None and r.quality >= gate.floor
     ]
-    if not good or not write_vectors(plan, good).written:
+    if not good or not write_vectors(plan, good, model_revision=expected).written:
         return ReembedResult.TOO_UNCLEAR
     # P3: an erasure, a purge or a policy change that raced the call wins.
     after = _gate(speaker_uuid, review_uuid)

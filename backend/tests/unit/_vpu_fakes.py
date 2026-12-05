@@ -107,7 +107,7 @@ class FakeOpenSearch:
                 self.docs.get(action["delete"]["_index"], {}).pop(action["delete"]["_id"], None)
         return {"errors": False, "items": []}
 
-    def write(self, docs: list[dict]) -> dict:
+    def write(self, docs: list[dict], *, model_revision: str | None = None) -> dict:
         """Stand-in for ``bulk_add_speaker_embeddings_v4`` (it writes to v5 by uuid)."""
         self.tracker.observe("opensearch.bulk_write")
         items = []

@@ -146,22 +146,29 @@ class WriteOutcome:
     failed: set[str] = field(default_factory=set)
 
 
-BulkWriter = Callable[[list[dict[str, Any]]], dict[str, Any] | None]
+#: ``(docs, *, model_revision) -> bulk response``.
+BulkWriter = Callable[..., dict[str, Any] | None]
 
 
-def _default_writer(docs: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _default_writer(
+    docs: list[dict[str, Any]], *, model_revision: str | None
+) -> dict[str, Any] | None:
     from app.services.opensearch_service.speaker_write import bulk_add_speaker_embeddings_v4
 
-    return bulk_add_speaker_embeddings_v4(docs)
+    return bulk_add_speaker_embeddings_v4(docs, model_revision=model_revision)
 
 
 def write_vectors(
     plan: EmbedPlan,
     results: Sequence[EmbedResult],
     *,
+    model_revision: str,
     writer: BulkWriter | None = None,
 ) -> WriteOutcome:
     """Bulk-write the ``ok`` results of ``plan`` (one request); no session may be open.
+
+    ``model_revision`` is the engine fingerprint's: the writer refuses the batch when it is
+    not the model ``speakers_v5`` holds (``opensearch_service.speaker_space``).
 
     A document the writer leaves out of its response was refused by the privacy backstop; a
     response item with an error, or no response at all, is a failure to retry.
@@ -188,7 +195,7 @@ def write_vectors(
         )
     if not docs:
         return outcome
-    response = (writer or _default_writer)(docs)
+    response = (writer or _default_writer)(docs, model_revision=model_revision)
     asked = {d["speaker_uuid"] for d in docs}
     if response is None:
         # None is both "every entry refused" and "the request failed"; retrying is the safe

@@ -177,7 +177,8 @@ def _install_engine_reembed(rec: dict[str, Any], monkeypatch) -> None:
                 ),
             )
 
-    def bulk_write(docs):
+    def bulk_write(docs, *, model_revision=None):
+        rec.setdefault("write_revisions", []).append(model_revision)
         for doc in docs:
             rec["voiceprints"][doc["speaker_uuid"]] = list(doc["embedding"])
             rec["doc_orgs"][doc["speaker_uuid"]] = doc.get("organization_id")

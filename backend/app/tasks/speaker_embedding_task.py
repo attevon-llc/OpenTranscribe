@@ -24,6 +24,7 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.file_provenance import record_stage
 from app.services.file_provenance import voiceprint_facts
+from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.utils import benchmark_timing
@@ -216,6 +217,8 @@ def _match_and_finalize_embeddings(
         # aggregated and normalized from phase 2 — the matching service's only
         # use for it on this path is that aggregation.
         matching_service = SpeakerMatchingService(db, embedding_service=None)
+        fingerprint = inputs.get("embedding_fingerprint")
+        matching_service.model_revision = fingerprint.model_revision if fingerprint else None
         logger.info(
             f"Starting speaker matching for {len(aggregated_embeddings)} speakers in file {file_id}"
         )
@@ -279,24 +282,26 @@ def _complete_and_meter_parent(
     )
 
 
-def _skip_for_policy(
+def _skip_stage(
     file_uuid: str,
     task_id: str,
     inputs: dict,
     pipeline_task_id: str | None,
     closes_pipeline: bool,
+    reason: str = "voiceprints_disabled_by_policy",
 ) -> dict:
-    """Finish the voiceprint stage without computing anything because policy forbids it.
+    """Finish the voiceprint stage without storing anything (policy forbids it, or the
+    vectors came from another model than ``speakers_v5`` holds).
 
     Does what the normal tail does that is not about voiceprints: completes this task row,
     completes and meters the parent run when this stage is its terminus, tells the user, and
-    releases the temp audio.
+    releases the temp audio. Reports ``skipped``, never ``success``.
     """
     from app.services.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
-    logger.info("Voiceprints are off by policy for file %s; skipping the voiceprint stage", file_id)
+    logger.info("Voiceprint stage for file %s skipped: %s", file_id, reason)
     with session_scope() as db:
         update_task_status(db, task_id, "completed", progress=1.0, completed=True)
         if closes_pipeline:
@@ -310,7 +315,7 @@ def _skip_for_policy(
     with contextlib.suppress(Exception):
         cleanup_temp_audio(file_uuid)
     _close_pipeline_task(pipeline_task_id if closes_pipeline else None)
-    return {"status": "skipped", "reason": "voiceprints_disabled_by_policy"}
+    return {"status": "skipped", "reason": reason}
 
 
 #: First retry delay after the voiceprint index could not answer; doubles per attempt.
@@ -375,13 +380,25 @@ def extract_speaker_embeddings_task(
             # Dispatched before the switch flipped (or by a path that does not consult the
             # plan). Nothing is extracted, matched or stored, but the run still completes:
             # this stage may be its terminus.
-            return _skip_for_policy(file_uuid, task_id, inputs, pipeline_task_id, closes_pipeline)
+            return _skip_stage(file_uuid, task_id, inputs, pipeline_task_id, closes_pipeline)
 
         _set_task_progress(task_id, 0.2)
 
         # Phase 2 — the engine extractor. NO DB session is held here.
         aggregated_embeddings = _extract_aggregated_embeddings(inputs)
         _set_task_progress(task_id, 0.6)
+        fingerprint = inputs.get("embedding_fingerprint")
+        if fingerprint is not None and speaker_space.refuses(
+            fingerprint.model_revision, what=f"the voiceprints of file {inputs['file_id']}"
+        ):
+            return _skip_stage(
+                file_uuid,
+                task_id,
+                inputs,
+                pipeline_task_id,
+                closes_pipeline,
+                reason="embedding_model_mismatch",
+            )
 
         # Phase 3 — write (DB only, short).
         speakers_processed = _match_and_finalize_embeddings(

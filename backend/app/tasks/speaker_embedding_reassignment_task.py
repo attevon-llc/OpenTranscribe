@@ -143,7 +143,9 @@ def _reembed_speakers(data: FileInput, label: str) -> dict[str, Any] | None:
         # Vectors of two model revisions never share speakers_v5 (plan section 1.3).
         logger.error("Re-embed for segment %s refused: model revision mismatch", label)
         return {"status": "skipped", "reason": "engine_model_changed"}
-    outcome = write_vectors(plan, [r for r in results if r.status == "ok"])
+    outcome = write_vectors(
+        plan, [r for r in results if r.status == "ok"], model_revision=fingerprint.model_revision
+    )
     if outcome.failed:
         raise OpenSearchUnavailableError("the voiceprint index did not take the re-embed")
     return None

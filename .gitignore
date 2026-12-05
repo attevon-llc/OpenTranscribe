@@ -229,8 +229,10 @@ test_videos/
 /models/
 *.bin
 *.safetensors
-# The synthetic Whisper oracle fixtures are CI references, not downloads (WN plan 3.1).
+# The Whisper oracle fixtures (synthetic model, GELU table) are CI references, not downloads
+# (WN plan 3.1).
 !engine/crates/ot-whisper/tests/fixtures/**/*.safetensors
+!engine/crates/ot-whisper/tests/fixtures/**/*.bin
 *.gguf
 
 # Media upload testing

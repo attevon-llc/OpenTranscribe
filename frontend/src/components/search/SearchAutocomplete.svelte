@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import axiosInstance from '$lib/axios';
   import { t } from '$stores/locale';
+  import { SEARCH_SUGGESTION_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import { getErrorCode } from '$lib/utils/apiError';
   import { createDebouncedHandler } from '$lib/utils/debounce';
@@ -258,10 +259,10 @@
             <path d={getSuggestionIcon(suggestion.type || 'content')}></path>
           </svg>
           <span class="suggestion-text">{suggestion.text || suggestion.title || suggestion}</span>
-          {#if suggestion.type === 'recent' || suggestion.type === 'hint'}
-            <span class="suggestion-type">{$t(`search.suggestion.${suggestion.type}`)}</span>
-          {:else if suggestion.type}
-            <span class="suggestion-type">{suggestion.type}</span>
+          {#if suggestion.type}
+            <span class="suggestion-type"
+              >{labelFor($t, SEARCH_SUGGESTION_TYPE_KEYS, suggestion.type)}</span
+            >
           {/if}
         </button>
       {/each}

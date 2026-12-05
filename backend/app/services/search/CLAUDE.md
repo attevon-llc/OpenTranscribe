@@ -81,7 +81,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
 - `fusion.py` — **what a fusion strategy IS**: `FusionConfig`, the derived pipeline id, the
   pipeline body, and drift detection. See "Fusion is selectable per request" below.
 - `hybrid_search_service.py` — `HybridSearchService.search`, the only query path; the planes and
-  request pieces it binds are sibling modules (its module docstring lists them). Query syntax (phrases, `-x`, `OR`, `speaker:` ...): `notes/query-syntax.md`.
+  request pieces it binds are sibling modules (its module docstring lists them). Query syntax (phrases, `-x`, `OR`, `speaker:` ...): `notes/query-syntax.md`. Synonyms and `content_<lang>` fields: `notes/synonyms-and-language-fields.md`.
 - `snippet_redaction.py` — read-time masking of the snippets on a search page. See
   "Snippets are masked, and the tags make that non-obvious" below.
 - `ml_model_service.py` — `OpenSearchMLModelService` (client, settings, status/listing) composed from three mixins over `ml_model_host.py`: `ml_model_registration.py` (register, local artifacts), `ml_model_deployment.py` (deploy, verify, ensure-deployed), `ml_ingest_pipelines.py` (ingest pipeline, active model). The client is owned only by `ml_model_service` (`__init__`/`_ensure_client`): mixins must never import `get_opensearch_client`, or tests patching it stop taking effect. `model_downloader.py`,

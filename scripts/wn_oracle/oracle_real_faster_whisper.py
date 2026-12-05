@@ -6,6 +6,8 @@
 #   "ctranslate2==4.8.4",
 #   "faster-whisper==1.2.1",
 #   "numpy==2.4.6",
+#   "nvidia-cublas-cu12==12.9.3.13",
+#   "nvidia-cudnn-cu12==9.29.0.40",
 #   "onnxruntime==1.32.0",
 # ]
 # ///
@@ -42,6 +44,7 @@ from pathlib import Path
 
 from wn_common import (
     dump_json,
+    ensure_cuda12_runtime,
     refuse_forbidden_gpu,
     require_gpu_selection,
     sha256_file,
@@ -266,6 +269,8 @@ def main() -> None:
     a = ap.parse_args()
     if a.cmd == 'dump' or a.device == 'cpu':
         refuse_forbidden_gpu()
+    else:
+        ensure_cuda12_runtime()
     a.func(a)
 
 

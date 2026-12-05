@@ -8,9 +8,11 @@ fixtures loader agree on it through the numbers this module computes.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import os
 import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +117,41 @@ def require_gpu_selection() -> None:
             'CUDA_DEVICE_ORDER=PCI_BUS_ID, e.g. CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1'
         )
     refuse_forbidden_gpu()
+
+
+CUDA12_REEXEC_ENV = 'OT_WN_CUDA12_REEXEC'
+
+
+def cuda12_reexec_env(
+    environ: Mapping[str, str], lib_dirs: Callable[[], list[str]]
+) -> dict[str, str] | None:
+    """The environment to re-execute with, or ``None`` when this process already runs under it."""
+    if environ.get(CUDA12_REEXEC_ENV):
+        return None
+    inherited = [d for d in environ.get('LD_LIBRARY_PATH', '').split(os.pathsep) if d]
+    env = dict(environ)
+    env['LD_LIBRARY_PATH'] = os.pathsep.join([*lib_dirs(), *inherited])
+    env[CUDA12_REEXEC_ENV] = '1'
+    return env
+
+
+def _cuda12_lib_dirs() -> list[str]:
+    return [
+        importlib.import_module(m).__path__[0] for m in ('nvidia.cublas.lib', 'nvidia.cudnn.lib')
+    ]
+
+
+def ensure_cuda12_runtime() -> None:
+    """Re-execute once with the pinned CUDA 12 cuBLAS and cuDNN 9 wheels on ``LD_LIBRARY_PATH``.
+
+    CTranslate2 4.8.4 dlopens ``libcublas.so.12`` and cuDNN 9; a CUDA 13 host has neither, and the
+    dynamic loader reads ``LD_LIBRARY_PATH`` only at process start. This is the faster-whisper
+    README's documented setup (GPU section: ``nvidia-cublas-cu12`` plus ``nvidia-cudnn-cu12==9.*``
+    with their ``lib`` directories on ``LD_LIBRARY_PATH``), done by the script instead of the caller.
+    """
+    env = cuda12_reexec_env(os.environ, _cuda12_lib_dirs)
+    if env is not None:
+        os.execve(sys.executable, [sys.executable, *sys.argv], env)
 
 
 # Valid mel frames of the eight synthetic inputs: the rest is zero padding, as faster-whisper pads

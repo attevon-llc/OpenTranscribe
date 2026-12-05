@@ -393,3 +393,30 @@ def test_the_whisper_family_without_a_prefix_still_means_the_baseline_rows(tmp_p
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
     assert done.returncode == 2 and "wn." not in done.stderr.split("no aggregate metric")[0]
+
+
+def test_the_ct2_gpu_oracle_reexecs_once_with_the_cuda12_libraries() -> None:
+    """CTranslate2 4.8.4 dlopens libcublas.so.12 and cuDNN 9, which a CUDA 13 host lacks.
+
+    The loader reads LD_LIBRARY_PATH only at process start, so the oracle re-executes itself once
+    with the pinned pip wheels' library directories first, and does not loop.
+    """
+    dirs = ["/w/cublas/lib", "/w/cudnn/lib"]
+    env = wn_common.cuda12_reexec_env({"LD_LIBRARY_PATH": "/already/there", "X": "y"}, lambda: dirs)
+    assert env is not None
+    assert env["LD_LIBRARY_PATH"].split(os.pathsep) == [*dirs, "/already/there"]
+    assert env[wn_common.CUDA12_REEXEC_ENV] == "1"
+    assert env["X"] == "y"
+
+    assert wn_common.cuda12_reexec_env({}, lambda: dirs)["LD_LIBRARY_PATH"] == os.pathsep.join(dirs)
+
+    def never() -> list[str]:
+        raise AssertionError("the re-executed process must not look the libraries up again")
+
+    assert wn_common.cuda12_reexec_env(env, never) is None
+
+
+def test_the_faster_whisper_oracle_pins_the_cuda12_libraries_and_uses_them() -> None:
+    _, pins = _script_pins("oracle_real_faster_whisper.py")
+    assert {"nvidia-cublas-cu12", "nvidia-cudnn-cu12"} <= set(pins)
+    assert "ensure_cuda12_runtime()" in (_DIR / "oracle_real_faster_whisper.py").read_text()

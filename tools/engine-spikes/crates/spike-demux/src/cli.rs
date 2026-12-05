@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::isolate::{Limits, SeccompMode, isolate};
+use crate::supervise::{CHILD_CPU_SECONDS, CHILD_WALL_TIMEOUT, Watchdog, guard};
 
 /// Bytes per second of s16le mono 16 kHz PCM.
 pub const PCM_BYTES_PER_S: f64 = 32_000.0;
@@ -126,6 +127,7 @@ pub fn run_ffmpeg(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    guard(&mut command, CHILD_CPU_SECONDS);
     if let Some((limits, mode)) = sandbox {
         isolate(&mut command, limits, mode)?;
     }
@@ -133,6 +135,7 @@ pub fn run_ffmpeg(
     let mut child = command
         .spawn()
         .with_context(|| format!("spawning {ffmpeg}"))?;
+    let mut watchdog = Watchdog::arm(child.id(), CHILD_WALL_TIMEOUT);
     let feeder = stdin_reader
         .zip(child.stdin.take())
         .map(|(mut reader, mut stdin)| {
@@ -150,8 +153,13 @@ pub fn run_ffmpeg(
         text
     });
     let stdout = child.stdout.take().context("no stdout pipe")?;
-    let (bytes, first) = drain_pcm(stdout, started)?;
+    let drained = drain_pcm(stdout, started);
+    let timed_out = watchdog.disarm();
     let status = child.wait()?;
+    let (bytes, first) = drained?;
+    if timed_out {
+        anyhow::bail!("{ffmpeg} exceeded its {CHILD_WALL_TIMEOUT:?} wall-clock budget");
+    }
     if let Some(feeder) = feeder {
         let _ = feeder.join();
     }

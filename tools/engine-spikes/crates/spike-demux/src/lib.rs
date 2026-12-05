@@ -9,3 +9,4 @@ pub mod range;
 pub mod relay;
 pub mod relay_io;
 pub mod source;
+pub mod supervise;

@@ -4,9 +4,12 @@
 //! shows as the signal in the exit status.
 
 use std::io::{Read, Write};
+
 use std::path::PathBuf;
 use std::process::ExitCode;
+use tokio::io::AsyncReadExt;
 
+use ot_engine_audio::child::{ChildCommand, spawn};
 use ot_engine_audio::sandbox::{
     SandboxError, SandboxPolicy, apply, landlock, limits, process_hardening,
 };
@@ -89,6 +92,8 @@ fn main() -> ExitCode {
             let _ = std::io::stdin().lock().read_to_end(&mut sink);
             ExitCode::SUCCESS
         }
+        "linger" => linger(args.get(3).and_then(|a| a.parse().ok())),
+        "spawn-and-exit" => spawn_and_exit(),
         "ppid" => {
             // `path` carries the expected parent pid; the check refuses a mismatch.
             if process_hardening(parent_pid(path)).is_ok() {
@@ -180,4 +185,46 @@ fn misuse(mode: &str) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Hardens itself and then ignores its channel: only the parent-death signal (or this bound,
+/// which keeps a failing test from leaving a child behind) ends it.
+fn linger(parent: Option<u32>) -> ExitCode {
+    if process_hardening(parent).is_err() {
+        return ExitCode::from(2);
+    }
+    // Ready: the parent waits for this byte, so the signal is armed before it ends.
+    let _ = std::io::stdout().write_all(b"r");
+    let _ = std::io::stdout().flush();
+    std::thread::sleep(std::time::Duration::from_secs(20));
+    ExitCode::SUCCESS
+}
+
+/// The parent side of the parent-death test: starts a `linger` child from this (the main)
+/// thread, waits until it is armed, reports its pid and ends at once.
+fn spawn_and_exit() -> ExitCode {
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return ExitCode::from(2);
+    };
+    let _entered = runtime.enter();
+    let command = ChildCommand {
+        program: std::env::current_exe().unwrap_or_default(),
+        args: vec!["linger".into()],
+    };
+    let Ok(mut spawned) = spawn(&command) else {
+        return ExitCode::from(1);
+    };
+    let mut ready = [0u8; 1];
+    if runtime
+        .block_on(spawned.channel.read_exact(&mut ready))
+        .is_err()
+    {
+        return ExitCode::from(1);
+    }
+    let pid = spawned.child.id().unwrap_or(0);
+    let _ = writeln!(std::io::stdout(), "{pid}");
+    ExitCode::SUCCESS
 }

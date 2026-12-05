@@ -19,5 +19,8 @@ Rules of thumb:
 - Close every task and lane with a cleanup pass and report it in one line: `git worktree list` shows only the
   main checkout, no merged branches remain, no verification copies are left, stale notes are gone, and generic
   tooling has been promoted to `scripts/`.
+- Every lane and every coordinator wave runs `scripts/orphan-check.sh` at start and end and reports what it
+  finds (orphaned or stuck processes, forgotten throwaway containers). It only reports; a human runs the `kill`
+  (SIGTERM) it prints. Incident 2026-12-05: two orphaned spike children spun at 96% CPU for 16.5 hours.
 - Large artifacts belong on `/mnt/nvm`, not the 480 GB root disk, and a Docker bind mount must point at a path that
   exists (a missing source creates empty root-owned folders in `/`).

@@ -355,38 +355,42 @@ def _compute_coverage(
     return covered / target_dur
 
 
-def _map_words_to_sentence(
-    sentence_text: str,
-    words: list[dict],
-    word_offset: int,
-) -> tuple[list[dict], int]:
-    """Map words to a sentence by matching word text to sentence text.
+def _assign_words_to_sentences(sentences: list[str], words: list[dict]) -> list[list[dict]]:
+    """Give every word to exactly one sentence, keeping the words in order.
 
-    Walks through words starting at word_offset, consuming words whose
-    stripped text appears in the sentence. Returns the matched words
-    and the new offset.
+    Walks the words once, holding the current sentence and a cursor in its text. A word whose
+    text is found at or after the cursor belongs to the current sentence. One that is not found
+    there but is found in the next sentence starts that sentence. Any other word (a spelling the
+    recogniser and the sentence text disagree on, or a word with no text) is not lost: it stays
+    with the sentence of the word before it, or the first sentence when it comes first, so
+    sentence times still follow the words around it.
+
+    Args:
+        sentences: Sentence texts, in order.
+        words: Word dicts with a ``word`` key, in order.
+
+    Returns:
+        One list of words per sentence; concatenated they equal ``words``.
     """
-    matched = []
-    sent_lower = sentence_text.lower()
+    groups: list[list[dict]] = [[] for _ in sentences]
+    if not sentences:
+        return groups
+    lowered = [sentence.lower() for sentence in sentences]
+    current = 0
     pos = 0
-    idx = word_offset
-
-    while idx < len(words):
-        word_text = words[idx].get("word", "").strip().lower()
-        if not word_text:
-            idx += 1
-            continue
-
-        found = sent_lower.find(word_text, pos)
-        if found == -1:
-            # Word doesn't belong to this sentence
-            break
-
-        matched.append(words[idx])
-        pos = found + len(word_text)
-        idx += 1
-
-    return matched, idx
+    for word in words:
+        needle = word.get("word", "").strip().lower()
+        if needle:
+            found = lowered[current].find(needle, pos)
+            if found != -1:
+                pos = found + len(needle)
+            elif current + 1 < len(sentences):
+                found = lowered[current + 1].find(needle)
+                if found != -1:
+                    current += 1
+                    pos = found + len(needle)
+        groups[current].append(word)
+    return groups
 
 
 # Sibling of sentence_splitter.split_into_sentences; separate because it also re-times segments.
@@ -474,14 +478,12 @@ def split_sentences_nltk(segments: list[dict]) -> list[dict]:
 
         if has_word_timestamps:
             # Use word timestamps for precise sentence boundaries
-            word_offset = 0
-            for span_start, span_end in sentence_spans:
-                sentence_text = text[span_start:span_end].strip()
-                if not sentence_text:
-                    continue
-
-                sent_words, word_offset = _map_words_to_sentence(sentence_text, words, word_offset)
-
+            sentences = [(span, text[span[0] : span[1]].strip()) for span in sentence_spans]
+            sentences = [(span, sentence) for span, sentence in sentences if sentence]
+            word_groups = _assign_words_to_sentences([sentence for _, sentence in sentences], words)
+            for ((span_start, span_end), sentence_text), sent_words in zip(
+                sentences, word_groups, strict=True
+            ):
                 if sent_words:
                     sent_start = sent_words[0]["start"]
                     sent_end = sent_words[-1].get("end", sent_words[-1]["start"])
@@ -497,9 +499,9 @@ def split_sentences_nltk(segments: list[dict]) -> list[dict]:
                     "end": float(sent_end),
                     "words": sent_words,
                 }
-                # Preserve other metadata (but NOT parent's words or speaker)
+                # Preserve other metadata, the parent's speaker included, but not its words
                 for key in seg:
-                    if key not in ("text", "start", "end", "words", "speaker"):
+                    if key not in ("text", "start", "end", "words"):
                         new_seg[key] = seg[key]
                 result.append(new_seg)
         else:
@@ -538,11 +540,15 @@ def _clamp_overlapping_timestamps(segments: list[dict]) -> int:
 
     After sentence splitting, adjacent segments can overlap by 50-220ms
     because word boundaries from Whisper aren't perfectly sequential.
-    This sets each segment's start to max(start, prev_end) so segments
-    tile without gaps or overlaps.
+    This moves a segment's start up to the furthest end seen so far so segments
+    tile without overlaps.
 
-    Also clamps the first word's start time in the segment if it falls
-    before the clamped segment start.
+    A segment that does not reach past that end (a kept child wholly inside an
+    earlier segment) is left alone: moving its start would put it after its own
+    end, and it is real speech, so it is neither dropped nor retimed.
+
+    Also moves the first word's start to the new segment start if it falls before
+    it, and its end too when that would leave the word ending before it starts.
 
     Args:
         segments: Sorted list of segment dicts (modified in place).
@@ -551,18 +557,17 @@ def _clamp_overlapping_timestamps(segments: list[dict]) -> int:
         Number of overlaps clamped.
     """
     clamped = 0
-    for i in range(1, len(segments)):
-        prev_end = segments[i - 1]["end"]
-        curr_start = segments[i]["start"]
-
-        if curr_start < prev_end:
-            segments[i]["start"] = prev_end
+    furthest_end = segments[0]["end"] if segments else 0.0
+    for seg in segments[1:]:
+        if seg["start"] < furthest_end < seg["end"]:
+            seg["start"] = furthest_end
             clamped += 1
 
-            # Also clamp the first word if it starts before the new segment start
-            words = segments[i].get("words")
-            if words and words[0].get("start", prev_end) < prev_end:
-                words[0]["start"] = prev_end
+            words = seg.get("words")
+            if words and words[0].get("start", furthest_end) < furthest_end:
+                words[0]["start"] = furthest_end
+                words[0]["end"] = max(words[0].get("end", furthest_end), furthest_end)
+        furthest_end = max(furthest_end, seg["end"])
 
     return clamped
 

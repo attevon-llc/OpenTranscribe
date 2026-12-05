@@ -162,6 +162,7 @@ def index_transcript_search_task(
             from app.services.privacy.gates import voiceprints_allowed
 
             voiceprint_names = voiceprints_allowed(file_id, db)
+            transcript_saved_at = media_file.completed_at
             # Before the snapshot below: a rename or tag change landing while this index
             # runs is overwritten by its bulk write, so it is checked for afterwards.
             inputs_before = read_index_inputs(db, file_id, voiceprint_names=voiceprint_names)
@@ -316,6 +317,9 @@ def index_transcript_search_task(
             f"{timing.get('chunk_count', 0)} chunks in {total_ms}ms"
         )
         benchmark_timing.mark(pipeline_task_id, "search_index_chunks_end")
+        from app.services.search import index_retry
+
+        index_retry.record_search_ready(transcript_saved_at)
         return {"status": "success", "file_id": file_id, **timing}
 
     except Exception as exc:

@@ -23,6 +23,7 @@ from app.api.endpoints.media_collections_access import _tenant_scope
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.service_accounts import refuse_service_account_target
 from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_REVOKED
 from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
 from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARED
@@ -165,6 +166,7 @@ def _user_share_target_id(
 ) -> int:
     """The user a user-targeted share goes to; refuses the sharer, an outsider, a duplicate."""
     target_user = get_by_uuid(db, User, str(share_in.target_uuid), "User not found")
+    refuse_service_account_target(target_user)  # issue #1393: never a share target
 
     # Cannot share with yourself
     if target_user.id == current_user.id:

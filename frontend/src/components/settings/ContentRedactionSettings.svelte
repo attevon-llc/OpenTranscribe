@@ -128,6 +128,7 @@
   {:else}
     <div class="settings-form">
       <p class="intro-desc">{$t('settings.contentRedaction.description')}</p>
+      <p class="intro-desc scope-note">{$t('settings.contentRedaction.scopeNote')}</p>
 
       <!-- General -->
       <div class="settings-section">
@@ -334,6 +335,10 @@
 <style>
   .content-redaction-settings {
     padding: var(--space-2) 0;
+  }
+
+  .scope-note {
+    font-weight: var(--font-weight-medium);
   }
 
   .intro-desc {

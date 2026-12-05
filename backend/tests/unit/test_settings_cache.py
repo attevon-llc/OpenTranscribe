@@ -16,7 +16,6 @@ cross-test leakage. A separate test proves the bypass itself is airtight.
 # bury the assertion, and widening a production signature to suit a test is worse.
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -127,8 +126,9 @@ def test_invalidate_busts_key(active_cache, monkeypatch):
 
 
 def test_ttl_expiry(monkeypatch):
-    """An expired entry triggers a fresh DB read."""
-    cache = TTLCache(maxsize=16, ttl=0.2)
+    """An entry is served until its TTL elapses, then re-read from the DB."""
+    clock = [1000.0]
+    cache = TTLCache(maxsize=16, ttl=60, timer=lambda: clock[0])
     monkeypatch.setattr(settings_cache, "_cache", cache)
     monkeypatch.setattr(settings_cache, "_bypass", lambda: False)
 
@@ -136,11 +136,15 @@ def test_ttl_expiry(monkeypatch):
     monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
     assert settings_cache.cached_get(None, "k", None) == "a"
     assert spy.calls == 1
+
+    # Just inside the TTL: still the cached value, no new DB read.
+    clock[0] += 59
+    spy.value = "b"
     assert settings_cache.cached_get(None, "k", None) == "a"
     assert spy.calls == 1
 
-    time.sleep(0.3)
-    spy.value = "b"
+    # Past the TTL: expired, so the DB is read again.
+    clock[0] += 2
     assert settings_cache.cached_get(None, "k", None) == "b"
     assert spy.calls == 2
 

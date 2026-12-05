@@ -34,6 +34,9 @@ from app.api.capability_dependency import require_capability
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.api.service_scopes import MediaSubmitContext
+from app.api.service_scopes import MediaSubmitUser
+from app.api.service_scopes import media_submit_grant_refusal
 from app.core.env import is_truthy
 from app.core.exceptions import DomainError
 from app.core.locked_settings import effective_whisper_model
@@ -163,13 +166,13 @@ router.include_router(summary_status_router, prefix="", tags=["summary"])
 router.include_router(post_processing_router, prefix="", tags=["files"])
 
 
-@router.post("", response_model=MediaFileSchema, dependencies=[Depends(refuse_under_support_grant)])
+@router.post("", response_model=MediaFileSchema, dependencies=[media_submit_grant_refusal])
 async def upload_media_file(
     request: Request,
+    ctx: MediaSubmitContext,
+    _active: MediaSubmitUser,  # preserve the is_active gate
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-    _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> JSONResponse:
     """Upload a media file for transcription"""
     current_user = ctx.user

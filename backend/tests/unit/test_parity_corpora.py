@@ -1,0 +1,89 @@
+"""Parity corpus manifests are generated from the NAS MANIFEST.tsv and never hand-edited."""
+
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+_ROOT = Path(__file__).resolve().parents[3]
+_CORPUS_DIR = _ROOT / "docs" / "benchmark-corpus"
+_MANIFEST_TSV = Path("/mnt/nas/datasets/speech/MANIFEST.tsv")
+
+_EXPECTED_COUNTS = {
+    "parity_ami_test16.json": 16,
+    "parity_icsi_s8.json": 8,
+    "parity_full.json": 171 + 75,
+    "parity_ladder.json": 5,
+}
+
+
+def _load(name: str) -> dict:
+    corpus: dict = json.loads((_CORPUS_DIR / name).read_text())
+    return corpus
+
+
+@pytest.mark.parametrize(("name", "count"), sorted(_EXPECTED_COUNTS.items()))
+def test_manifest_has_expected_size_and_upload_fields(name, count):
+    corpus = _load(name)
+    files = corpus["files"]
+    assert len(files) == count
+    for entry in files:
+        # benchmark_parallel.py --corpus-file reads exactly these keys.
+        assert {"uuid", "filename", "duration_s", "size_mb", "tier"} <= entry.keys()
+        assert len(entry["sha256"]) == 64
+        assert entry["recording_id"]
+    ids = [e["recording_id"] for e in files]
+    assert len(set(ids)) == len(ids)
+
+
+def test_icsi_subset_follows_the_recorded_rule():
+    icsi = _load("parity_icsi_s8.json")
+    full_icsi = sorted(
+        e["recording_id"] for e in _load("parity_full.json")["files"] if e["dataset"] == "icsi"
+    )
+    assert [e["recording_id"] for e in icsi["files"]] == full_icsi[0::9][:8]
+    assert "every 9th" in icsi["rule"]
+
+
+def test_ami_subset_is_the_test_split():
+    assert {e["split"] for e in _load("parity_ami_test16.json")["files"]} == {"test"}
+
+
+def test_licence_and_citation_are_recorded_on_meeting_corpora():
+    for name in ("parity_ami_test16.json", "parity_icsi_s8.json", "parity_full.json"):
+        corpus = _load(name)
+        assert corpus["licence"] == "CC BY 4.0"
+        assert "Carletta" in corpus["citation"] or "Janin" in corpus["citation"]
+
+
+@pytest.mark.skipif(not _MANIFEST_TSV.exists(), reason="/mnt/nas not mounted (CI)")
+@pytest.mark.parametrize(
+    "name", ["parity_ami_test16.json", "parity_icsi_s8.json", "parity_full.json"]
+)
+def test_corpora_manifests_match_manifest_tsv(name):
+    with _MANIFEST_TSV.open() as fh:
+        rows = {(r["dataset"], r["meeting_id"]): r for r in csv.DictReader(fh, delimiter="\t")}
+    entries = _load(name)["files"]
+    mismatches = [
+        e["recording_id"]
+        for e in entries
+        if e["sha256"] != rows[(e["dataset"], e["recording_id"])]["sha256"]
+        or e["filename"] != rows[(e["dataset"], e["recording_id"])]["audio_path"]
+        or abs(e["duration_s"] - float(rows[(e["dataset"], e["recording_id"])]["duration_s"]))
+        > 1e-3
+    ]
+    assert len(entries) == _EXPECTED_COUNTS[name]
+    assert mismatches == []
+
+
+def test_thresholds_file_is_well_formed():
+    thresholds = json.loads((_CORPUS_DIR / "parity_thresholds.json").read_text())
+    assert thresholds["schema"] == "ot-parity-thresholds/v1"
+    for key, rule in thresholds["metrics"].items():
+        assert rule["family"] in {"whisper", "parakeet", "diar", "light"}
+        assert key.startswith(rule["family"] + ".")
+        assert rule["direction"] in {"lower_is_better", "higher_is_better"}
+        assert ("max_delta_abs" in rule) or ("bound" in rule)

@@ -668,6 +668,10 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "admin_identity.py::admin_reset_user_mfa",
             "admin_scim_tokens.py::create_scim_token",
             "admin_scim_tokens.py::revoke_scim_token",
+            "admin_service_accounts.py::create_service_account",
+            "admin_service_accounts.py::create_service_token",
+            "admin_service_accounts.py::rotate_service_token",
+            "admin_service_accounts.py::revoke_service_token",
         )
     },
     **{

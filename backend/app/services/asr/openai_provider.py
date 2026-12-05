@@ -31,7 +31,6 @@ return segment-level log-probabilities; those segments use ``confidence=None``.
 from __future__ import annotations
 
 import logging
-import math
 import os
 import time
 from collections.abc import Callable
@@ -39,11 +38,10 @@ from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
+from ._openai_response import parse_openai_segments
 from .base import ASRProvider
-from .base import normalize_speaker_label
 from .types import ASRConfig
 from .types import ASRResult
-from .types import ASRSegment
 
 if TYPE_CHECKING:
     from openai.types.audio import Transcription
@@ -192,33 +190,7 @@ class OpenAIASRProvider(ASRProvider):
         if progress_callback:
             progress_callback(0.85, "Parsing OpenAI response…")
 
-        segments: list[ASRSegment] = []
-
-        if hasattr(resp, "segments") and resp.segments:
-            for sd in resp.segments:
-                start = getattr(sd, "start", 0.0)
-                end = getattr(sd, "end", 0.0)
-                text = getattr(sd, "text", str(sd))
-                # whisper-1 verbose_json exposes avg_logprob per segment.
-                # Convert log-probability → probability: p = exp(avg_logprob),
-                # then clamp to [0, 1] (avg_logprob is <= 0, so exp() is <= 1).
-                avg_logprob = getattr(sd, "avg_logprob", None)
-                if avg_logprob is not None:
-                    confidence: float | None = max(0.0, min(1.0, math.exp(avg_logprob)))
-                else:
-                    confidence = None
-                # Only diarized_json segments (gpt-4o-transcribe-diarize) carry a
-                # `speaker` field ("Speaker 1", "Speaker 2", ...); absent for every
-                # other model/response_format, so this is a no-op for them.
-                raw_speaker = getattr(sd, "speaker", None)
-                speaker = normalize_speaker_label(raw_speaker) if raw_speaker else None
-                segments.append(
-                    ASRSegment(
-                        text=text, start=start, end=end, speaker=speaker, confidence=confidence
-                    )
-                )
-        else:
-            segments = [ASRSegment(text=getattr(resp, "text", ""), start=0.0, end=0.0)]
+        segments = parse_openai_segments(resp)
 
         has_speakers = any(s.speaker for s in segments)
 

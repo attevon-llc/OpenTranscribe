@@ -26,6 +26,8 @@ from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import ROLE_USER
 from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
+from app.auth.service_accounts import SERVICE_ACCOUNT_EDITABLE_FIELDS
+from app.auth.service_accounts import refuse_service_account_target
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User
@@ -140,6 +142,10 @@ def update_user(
     # Uses helper that validates UUID format and returns 400 for invalid UUIDs
     user = get_user_by_uuid(db, user_uuid)
     update_data = user_update.model_dump(exclude_unset=True)
+    # Issue #1393: a service account's identity is fixed; only its label and active flag
+    # change here (changing auth_type would turn the integration into a person).
+    if set(update_data) - SERVICE_ACCOUNT_EDITABLE_FIELDS:
+        refuse_service_account_target(user)
     _enforce_update_user_privilege_boundaries(
         user, current_user, update_data, client_ip, user_agent
     )

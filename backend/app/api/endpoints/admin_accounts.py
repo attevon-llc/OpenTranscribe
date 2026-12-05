@@ -33,6 +33,7 @@ from app.auth.password_history import check_password_against_history
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
+from app.auth.service_accounts import refuse_service_account_target
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User
@@ -89,6 +90,7 @@ def admin_reset_user_password(
     user = get_user_by_uuid(db, user_uuid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    refuse_service_account_target(user)
 
     assert_password_auth_possible(user)
     enforce_password_policy(request_body.new_password, user, db)
@@ -463,6 +465,7 @@ def admin_change_user_role(
     user = get_user_by_uuid(db, user_uuid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    refuse_service_account_target(user)
 
     if str(user.uuid) == str(current_user.uuid):
         raise HTTPException(status_code=400, detail="Cannot change your own role")

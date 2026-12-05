@@ -54,11 +54,13 @@ class _FakeQuery:
     def __init__(self, first_result: Any = None):
         self._first_result = first_result
         self.filtered = False
+        self.filter_args: list[Any] = []
         self.limit_used: int | None = None
         self.offset_used: int | None = None
 
     def filter(self, *args, **kwargs) -> _FakeQuery:
         self.filtered = True
+        self.filter_args.extend(args)
         return self
 
     def first(self) -> Any:
@@ -363,18 +365,23 @@ class TestAuditLogScoping:
             "an unknown category must never fall through to an unfiltered query"
         )
 
-    def test_a_known_category_is_always_filtered(self):
+    @pytest.mark.parametrize("category", list(CATEGORY_SCHEMAS))
+    def test_every_category_has_keys_to_filter_on(self, category):
+        """The audit query for a category filters on exactly that category's schema fields.
+
+        An empty key list is what used to disable the filter. The expected keys come from
+        the per-category pydantic model, not from ``CONFIG_CATEGORIES``, so a category that
+        drifts to an empty or wrong key list in the service layer fails here.
+        """
         db = _FakeSession()
 
-        AuthConfigService.get_audit_log(db=db, category="mfa")
+        AuthConfigService.get_audit_log(db=db, category=category)
 
         assert db.query_obj.filtered is True
-
-    def test_every_category_has_keys_to_filter_on(self):
-        """An empty key list is what used to disable the filter."""
-        assert auth_config_keys.CONFIG_CATEGORIES, "no config categories to check"
-        for category, keys in auth_config_keys.CONFIG_CATEGORIES.items():
-            assert keys, f"category {category} has no keys"
+        (clause,) = db.query_obj.filter_args
+        expected = list(CATEGORY_SCHEMAS[category].model_fields)
+        assert expected, f"category {category} declares no fields"
+        assert list(clause.right.value) == expected
 
     def test_limit_ceiling_is_declared_on_the_route(self):
         def _constraints(name: str) -> dict[str, Any]:

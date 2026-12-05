@@ -379,6 +379,24 @@ To add a model later, download it on a connected machine (step 1), copy the new 
 
 Only the seven models listed under Available Models can be selected. A model that merely exists on Hugging Face fails registration in OpenSearch, so adding one needs code changes (the model catalog in the backend) and a verification run against a throwaway OpenSearch cluster, as described in the [Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
+### Computing Embeddings Outside OpenSearch
+
+`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. The default, `opensearch`, is
+everything above. `remote` sends text to an OpenAI-compatible `/v1/embeddings` server
+([text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference) is the
+reference; list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS`). The app then sends precomputed
+vectors and queries with `knn`, so indexing throughput scales with embedding servers instead of
+the OpenSearch node. A server on the same host or compose network is the normal case.
+
+Switching an existing index needs no re-embedding, and the app checks that: at startup it embeds
+a fixed probe set with the new provider and with the deployed OpenSearch model, and uses the new
+provider only if every pair reaches cosine 0.9999. Otherwise it stays on `opensearch` and logs an
+error. To pass, run text-embeddings-inference with `--dtype float32`; the app truncates each text
+to the same 128-token window OpenSearch embeds.
+
+Embedding sees unredacted transcript text. A remote URL outside loopback, private (RFC1918),
+link-local or a compose service name is refused unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true`.
+
 ### Scaling to Large Indexes
 
 For deployments with 10,000+ transcripts:

@@ -242,10 +242,7 @@ def test_multipart_round_trip_against_real_storage(minio_backend):
         assert object_exists_and_size(object_name) == sum(len(b) for b in bodies)
     finally:
         mp.abort_uploads_for_object(object_name)
-        try:
-            delete_file(object_name)
-        except Exception:  # cleanup only
-            pass
+        delete_file(object_name)
     assert object_exists_and_size(object_name) is None
 
 

@@ -455,11 +455,18 @@ def test_a_fixed_count_is_forwarded_as_num_speakers():
 
 @pytest.mark.parametrize(("provider", "model"), TEXT_ONLY_MODELS)
 def test_a_text_only_model_is_refused(provider, model):
+    from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
     from app.services.asr.openai_provider import OpenAIASRProvider
 
-    assert provider == "openai", "only OpenAI has text-only models; add the provider here"
+    assert provider in {"openai", "openai_compatible"}, "add the provider's constructor here"
+    # No base-url guard runs for the stand-in: the adapter only asks for diarization support.
+    built = (
+        OpenAIASRProvider("k", model)
+        if provider == "openai"
+        else object.__new__(OpenAICompatibleProvider)
+    )
     with pytest.raises(DiarizerConfigUnusableError):
-        ASRDiarizationAdapter(OpenAIASRProvider("k", model), model_name=model)
+        ASRDiarizationAdapter(built, model_name=model)
 
 
 def test_the_local_provider_is_refused():

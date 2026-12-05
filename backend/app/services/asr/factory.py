@@ -421,6 +421,12 @@ class ASRProviderFactory:
             # ASR_ALLOW_PRIVATE_ENDPOINTS SSRF guard, so passing it through here is safe
             # even though it is user-supplied — the same guard the LLM path applies.
             return GladiaProvider(api_key or "", model or "standard", base_url=base_url)
+        if provider == "openai_compatible":
+            from .openai_compatible_provider import OpenAICompatibleProvider
+
+            # base_url is user-supplied and required; the provider runs it through
+            # endpoint_guard (SSRF) before building any client. Key is optional.
+            return OpenAICompatibleProvider(api_key, model or "", base_url)
         if provider == "pyannote":
             from .pyannote_provider import PyAnnoteProvider
 

@@ -16,6 +16,7 @@ from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.query_building import _build_highlight_fields
 from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
+from app.services.search.semantic_clause import semantic_clause
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -139,23 +140,9 @@ def _build_collapsed_search_body(
                 "falling through to BM25-only for query='%s'",
                 query,
             )
-        if model_id:
-            neural_clause = {
-                "bool": {
-                    "must": [
-                        {
-                            "neural": {
-                                "embedding": {
-                                    "query_text": query,
-                                    "model_id": model_id,
-                                    "k": settings.SEARCH_RRF_WINDOW_SIZE,
-                                }
-                            }
-                        }
-                    ],
-                    "filter": filters,
-                }
-            }
+        semantic = semantic_clause(query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id)
+        if semantic is not None:
+            neural_clause = {"bool": {"must": [semantic], "filter": filters}}
 
             # A fully-starved keyword leg (zero BM25 matches — the normal
             # case for a genuinely semantic query, see `_build_text_query`)

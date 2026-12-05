@@ -268,9 +268,39 @@ class Handler(BaseHTTPRequestHandler):
 
         self._json({'error': 'not found'}, 404)
 
+    def _openai_transcription(self, raw: bytes) -> None:
+        """OpenAI-shaped `verbose_json` reply (segments + words) for the openai_compatible provider."""
+        parts = _parse_multipart(raw, self.headers.get('Content-Type', ''))
+        if parts.get('file') is None:
+            self._json({'error': {'message': 'file is required'}}, 400)
+            return
+        segments = [
+            {'id': i, 'text': u['text'], 'start': u['start'], 'end': u['end']}
+            for i, u in enumerate(CANNED_UTTERANCES)
+        ]
+        words = [
+            {'word': w['word'], 'start': w['start'], 'end': w['end']}
+            for u in CANNED_UTTERANCES
+            for w in u['words']
+        ]
+        self._json(
+            {
+                'task': 'transcribe',
+                'language': 'en',
+                'duration': segments[-1]['end'] if segments else 0.0,
+                'text': ' '.join(s['text'] for s in segments),
+                'segments': segments,
+                'words': words,
+            }
+        )
+
     def do_POST(self) -> None:
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b''
+
+        if self.path.split('?', 1)[0].rstrip('/') == '/v1/audio/transcriptions':
+            self._openai_transcription(raw)
+            return
 
         if self.path.rstrip('/') == '/v2/upload':
             content_type = self.headers.get('Content-Type', '')

@@ -1,0 +1,69 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Duration ladder (speed only, no references)",
+  "gate_tier": "ladder",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 11.72,
+  "files": [
+    {
+      "uuid": "898cc435-7e6c-5c44-be86-a15a0dc1584d",
+      "recording_id": "0.5h_1899s",
+      "dataset": "ladder",
+      "split": "-",
+      "filename": "0.5h_1899s.wav",
+      "duration_s": 1899.0,
+      "size_mb": 58,
+      "sha256": "f70d6c8cafc6700803258491a2982a50174eeb5cacdf4863db3114cfb77dc985",
+      "tier": 1
+    },
+    {
+      "uuid": "02e3e941-b119-5da2-92ec-8297dca1abae",
+      "recording_id": "1.0h_3758s",
+      "dataset": "ladder",
+      "split": "-",
+      "filename": "1.0h_3758s.wav",
+      "duration_s": 3758.0,
+      "size_mb": 115,
+      "sha256": "90a8b43e5c574dfee6402f5d0c54a4556491547b4523833f361abf2e809c6e45",
+      "tier": 1
+    },
+    {
+      "uuid": "5ee201aa-c5ab-5b68-bb69-e2cd2fe3c5b5",
+      "recording_id": "2.2h_7998s",
+      "dataset": "ladder",
+      "split": "-",
+      "filename": "2.2h_7998s.wav",
+      "duration_s": 7998.0,
+      "size_mb": 244,
+      "sha256": "50c17816237b4400b35afb2bec8f1126db4151c1059d45aa8c76811b71e5c9b1",
+      "tier": 1
+    },
+    {
+      "uuid": "c9ba9c1a-5af9-5799-b378-f7f3413036c6",
+      "recording_id": "3.2h_11495s",
+      "dataset": "ladder",
+      "split": "-",
+      "filename": "3.2h_11495s.wav",
+      "duration_s": 11495.0,
+      "size_mb": 351,
+      "sha256": "cc0622325b7ab8ed906b52cc3dd752a122aab484c05f2815d23c8732905ae79d",
+      "tier": 1
+    },
+    {
+      "uuid": "0110b382-c720-57af-801a-fad57334165e",
+      "recording_id": "4.7h_17044s",
+      "dataset": "ladder",
+      "split": "-",
+      "filename": "4.7h_17044s.wav",
+      "duration_s": 17044.0,
+      "size_mb": 521,
+      "sha256": "2b1d0606de617964e0104dbf1c07798324f752c519e9d382032d6d998ca27cd1",
+      "tier": 1
+    }
+  ]
+}

@@ -77,6 +77,28 @@ def record_failure(reason: str) -> None:
     search_indexing_failures_total.labels(reason=reason).inc()
 
 
+# A re-index of an old file is not "time until searchable"; drop anything older than this.
+_MAX_READY_LATENCY_SECONDS = 24 * 3600
+
+
+def record_search_ready(completed_at: datetime | None, now: datetime | None = None) -> None:
+    """Observe seconds from the transcript being saved to indexing succeeding (#1232).
+
+    Skipped when ``completed_at`` is unknown, in the future (clock skew), or older than a day
+    (a manual reindex, not a first index).
+    """
+    if completed_at is None:
+        return
+    if completed_at.tzinfo is None:
+        completed_at = completed_at.replace(tzinfo=UTC)
+    seconds = ((now or datetime.now(UTC)) - completed_at).total_seconds()
+    if not 0 <= seconds <= _MAX_READY_LATENCY_SECONDS:
+        return
+    from app.core.metrics import search_ready_latency_seconds
+
+    search_ready_latency_seconds.observe(seconds)
+
+
 def record_retry() -> None:
     """Count a scheduled indexing retry."""
     from app.core.metrics import search_indexing_retries_total

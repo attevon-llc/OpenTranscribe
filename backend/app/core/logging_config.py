@@ -16,6 +16,7 @@ idempotent — safe to call more than once.
 """
 
 import logging
+import re
 
 from app.core.config import settings
 from app.core.request_context import get_request_id
@@ -38,6 +39,25 @@ class RequestIdFilter(logging.Filter):
         return True
 
 
+class ServiceTokenRedactionFilter(logging.Filter):
+    """Mask the secret of any service token in a formatted log line (issue #1393).
+
+    Defense in depth only: no code may log a token. The public id is kept, so the line still
+    names which token was involved.
+    """
+
+    _TOKEN = re.compile(r"otst_([0-9a-f]{32})_[A-Za-z0-9_-]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "otst_" in message:
+            masked = self._TOKEN.sub(r"otst_\1_[redacted]", message)
+            if masked != message:
+                record.msg = masked
+                record.args = None
+        return True
+
+
 def _build_handler() -> logging.Handler:
     """Create the root stream handler with the format selected by settings."""
     handler = logging.StreamHandler()
@@ -55,6 +75,7 @@ def _build_handler() -> logging.Handler:
     # Both branches: the text format references %(request_id)s, and the default
     # LOG_FORMAT is text, so a JSON-only filter left most deployments uncorrelated.
     handler.addFilter(RequestIdFilter())
+    handler.addFilter(ServiceTokenRedactionFilter())
     return handler
 
 

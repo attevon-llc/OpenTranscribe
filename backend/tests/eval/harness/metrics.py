@@ -51,6 +51,7 @@ _OUTPUT_KEY: dict[str, str] = {
     "R@5": "recall_5",
     "R@10": "recall_10",
     "R@20": "recall_20",
+    "R@50": "recall_50",
     "MRR": "recip_rank",
 }
 

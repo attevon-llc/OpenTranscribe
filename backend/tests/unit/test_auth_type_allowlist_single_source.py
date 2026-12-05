@@ -82,7 +82,9 @@ def test_every_auth_type_constant_is_supported_and_admitted_by_the_database() ->
         if name.startswith("AUTH_TYPE_") and isinstance(value, str)
     }
     assert declared, "the AUTH_TYPE_* constants must be discoverable or this proves nothing"
-    assert declared <= set(VALID_AUTH_TYPES)
+    # ``service`` (issue #1393) is admitted by the database but deliberately not assignable:
+    # only the service-account service creates one, never a user create/update or invitation.
+    assert declared - set(VALID_AUTH_TYPES) == {auth_types.AUTH_TYPE_SERVICE}
     assert declared <= set(DB_ADMITTED_AUTH_TYPES)
 
 

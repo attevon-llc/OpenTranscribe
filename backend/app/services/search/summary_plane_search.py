@@ -9,6 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import summary_plane_clause
+from app.services.search.semantic_clause import semantic_clause
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -126,23 +127,13 @@ def search_summary_plane(
     }
 
     needs_pipeline = False
-    if model_id and clean_query:
-        neural_clause = {
-            "bool": {
-                "must": [
-                    {
-                        "neural": {
-                            "embedding": {
-                                "query_text": clean_query,
-                                "model_id": model_id,
-                                "k": settings.SEARCH_RRF_WINDOW_SIZE,
-                            }
-                        }
-                    }
-                ],
-                "filter": filters,
-            }
-        }
+    semantic = (
+        semantic_clause(clean_query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id)
+        if model_id and clean_query
+        else None
+    )
+    if semantic is not None:
+        neural_clause = {"bool": {"must": [semantic], "filter": filters}}
         body: dict[str, Any] = {
             "size": min(page * page_size + page_size * 5, settings.SEARCH_MAX_OVERFETCH),
             "query": {

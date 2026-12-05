@@ -13,6 +13,7 @@ Run against the running stack:
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import uuid as uuidlib
 from pathlib import Path
@@ -134,20 +135,14 @@ def test_detect_and_mask(seeded_file):
         masked6, _ = RedactionService.mask_segment(seg6.text, seg6.redactions, seg6.words, cfg)
         assert masked6 == expected["6"]
 
-        # PII (only if Presidio available in this env).
-        try:
-            import presidio_analyzer  # noqa: F401 - import-availability probe
-
+        # PII only where Presidio is installed; once it is, any failure must surface.
+        if importlib.util.find_spec("presidio_analyzer") is not None:
             from app.services.redaction.detectors import pii_presidio
 
-            if pii_presidio.preload():
-                seg2 = segs[2]
-                masked2, _ = RedactionService.mask_segment(
-                    seg2.text, seg2.redactions, seg2.words, cfg
-                )
-                assert "[PHONE]" in masked2 or "[SSN]" in masked2
-        except Exception:
-            pass
+            assert pii_presidio.preload(), "presidio is installed but its model failed to load"
+            seg2 = segs[2]
+            masked2, _ = RedactionService.mask_segment(seg2.text, seg2.redactions, seg2.words, cfg)
+            assert "[PHONE]" in masked2 or "[SSN]" in masked2
 
 
 def test_admin_force_locks_reveal(seeded_file):

@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Ten interchangeable speech-to-text backends behind one interface: `local` (GPU faster-whisper) plus
-deepgram, assemblyai, openai, google, azure, aws, speechmatics, gladia, pyannote.ai. The sibling
-`../diarization/` uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
+Eleven interchangeable speech-to-text backends behind one interface: `local` (GPU faster-whisper) plus
+deepgram, assemblyai, openai, google, azure, aws, speechmatics, gladia, openai_compatible (BYO endpoint), pyannote.ai. The sibling `../diarization/`
+uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
 
 ## Key files
 
@@ -149,16 +149,29 @@ changing `provider` **clears** it.
   speaker labels. **pyannote.ai**'s poll timeout is only **300 s** (vs 1800–7200 s elsewhere), so long
   files fail there first. **azure** and **google** `validate_connection()` make **no network call** — a
   bad credential still "validates".
-- **`UserASRSettings.base_url` reaches the real request for `gladia` only** (issue #594).
-  `create_from_config` takes a `base_url` parameter but only the Gladia branch forwards it to its
-  constructor; every other provider still silently drops a configured `base_url` exactly as before.
-  `GladiaProvider._resolve_base_url` applies an SSRF guard (`ASR_ALLOW_PRIVATE_ENDPOINTS`, a
-  deliberately separate flag from `LLM_ALLOW_PRIVATE_ENDPOINTS` — mirrors `app/utils/url_validation.py`,
-  same as the LLM path) and raises `ASRConfigurationError` — a **deliberate refusal**, propagated by
-  `create_for_user` rather than silently degraded to local — for a private/loopback/RFC1918/link-local/
-  metadata/docker-compose-hostname target unless explicitly allowed. The shipped default
-  (`https://api.gladia.io`) and any value equal to it are exempt from the guard, so an unconfigured
-  deployment pays no DNS lookup at construction. Only the `gladia` catalog entry says
-  `supports_custom_url: True` (`ASR_PROVIDER_CATALOG`); the other nine still say `False`, so the admin UI
-  surfaces the field for Gladia alone — a config for any other provider can still be set directly via the
-  API (as `register_mock_gladia_asr_config`'s test fixture does for Gladia), but it is silently dropped.
+- **`UserASRSettings.base_url` reaches the real request for `gladia` and `openai_compatible` only**
+  (issues #594, #883). `create_from_config` forwards it to those two constructors; every other provider
+  silently drops it. Both resolve it through `endpoint_guard.resolve_guarded_base_url`
+  (`ASR_ALLOW_PRIVATE_ENDPOINTS`, a deliberately separate flag from `LLM_ALLOW_PRIVATE_ENDPOINTS`; it is an
+  operator env var, never a per-user setting, so a user cannot grant themselves private-network egress). A
+  refusal is `ASRConfigurationError` (names the flag, never the URL), propagated by `create_for_user`
+  rather than degraded to local, for a private/loopback/link-local/docker-hostname target; metadata
+  addresses stay refused even with the flag on. Gladia passes its vendor URL as the exempt `default`;
+  `openai_compatible` passes `default=None` (every URL is checked). Only these two catalog entries say
+  `supports_custom_url: True`.
+- **`openai_compatible` (#883)** — `openai_compatible_provider.py`, any `POST /audio/transcriptions`
+  server. Model name is free text (the catalog's single `custom` model is a sentinel); the API key is
+  optional (placeholder sent); `base_url` is required by the schema (422) and may be the server root (a
+  `/v1` is appended when the path is empty) or the full `/v1` URL. It is not env-selectable (no
+  `ASR_PROVIDER` base-URL variable). It builds its own `httpx2` client with `follow_redirects=False`
+  (the openai SDK's default client follows redirects, which would let a guarded public host redirect
+  audio to an internal address) and `max_retries=0`. Asks for `verbose_json` plus word and segment
+  granularities, retries once with `json` when the server rejects that (the result's `metadata` records
+  the format and honest granularity). No client-side size cap; HTTP 413 gets a clear message.
+  `supports_diarization` is False: speakers only appear if the server returns `speaker` on segments.
+  The response parser is `_openai_response.py`, shared with `openai_provider.py`.
+  **Accepted residual risk (DNS rebinding):** the guard resolves the host at construction and the HTTP
+  client resolves again when it connects, so a hostile DNS server could answer differently the second
+  time. Accepted, at parity with `llm_service`; per-request IP pinning is not implemented for this
+  provider (Gladia pins where it matters). Revisit if this provider ever dials an unauthenticated
+  multi-tenant resolver.

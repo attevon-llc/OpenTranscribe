@@ -1,0 +1,120 @@
+# Optional text-embeddings-inference (TEI) sidecar for the `remote` search embedding provider.
+#
+#   ./opentr.sh start dev --with-embeddings          # CPU image (default, no GPU needed)
+#   ./opentr.sh start dev --with-embeddings=gpu      # CUDA image, adds docker-compose.embeddings-gpu.yml
+#
+# Points the backend and the search-indexing workers at this container
+# (SEARCH_EMBEDDING_PROVIDER=remote, SEARCH_EMBEDDING_REMOTE_URLS=http://text-embeddings:8080).
+# Nothing changes without the flag: the default provider stays `opensearch`.
+# Design: docs/design/v080_search_embeddings_plan.md section 2.7.
+#
+# Docs for the pinned version (v1.10.1), the pages this file was written from:
+#   CLI flags (--revision, --dtype, --max-*, --port, HUGGINGFACE_HUB_CACHE, --api-key):
+#     https://huggingface.co/docs/text-embeddings-inference/cli_arguments
+#   Images (cpu-*, 86-* = Ampere sm_86: RTX 3080 Ti, RTX A6000), /health, /info:
+#     https://huggingface.co/docs/text-embeddings-inference/quick_tour
+#     https://huggingface.co/docs/text-embeddings-inference/supported_models
+#
+# Image pin. The tag is kept for humans; the digest is what is pulled (a tag can move). To bump:
+#   curl -sI -H "Authorization: Bearer $(curl -s 'https://ghcr.io/token?service=ghcr.io&scope=repository:huggingface/text-embeddings-inference:pull' | jq -r .token)" \
+#     -H 'Accept: application/vnd.oci.image.index.v1+json' \
+#     https://ghcr.io/v2/huggingface/text-embeddings-inference/manifests/cpu-<ver> | rg -i docker-content-digest
+# and do the same for 86-<ver> in docker-compose.embeddings-gpu.yml. Trivy-scan before publishing.
+#
+# Model pin. --model-id AND --revision (a commit sha: TEI's hf-hub client resolves a sha straight
+# to snapshots/<sha> in the cache, which is what lets the container start offline). Default is the
+# model OpenSearch ML Commons serves today (all-MiniLM-L6-v2), so vectors can be parity-checked.
+# --dtype float32 matches ML Commons; fp16 may fall below the 0.9999 parity floor.
+#
+# Cache. ${MODEL_CACHE_DIR}/huggingface is the repo-wide HF_HOME-layout cache (hub/ inside it), so
+# the same files `scripts/download-models.sh` fetches serve TEI; HUGGINGFACE_HUB_CACHE points at
+# its hub/ directory. Air-gapped: set EMBEDDINGS_HF_OFFLINE=1 and EMBEDDINGS_CACHE_MODE=ro.
+#
+# Non-root: runs as CONTAINER_UID_GID (default 1000:999, the owner of the model cache, see
+# scripts/fix-model-permissions.sh). The image listens on 80 by default, which a non-root user
+# cannot bind, hence --port 8080.
+#
+# Model switch (second model beside the first): COMPOSE_PROFILES=embeddings-switch starts
+# `text-embeddings-next` with SEARCH_EMBEDDING_NEXT_MODEL_ID / _REVISION; add its URL to
+# SEARCH_EMBEDDING_REMOTE_URLS.
+x-tei-common: &tei-common
+  image: ${EMBEDDINGS_CPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f}
+  user: "${CONTAINER_UID_GID:-1000:999}"
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  environment:
+    HUGGINGFACE_HUB_CACHE: /hf/hub
+    HF_HUB_OFFLINE: "${EMBEDDINGS_HF_OFFLINE:-0}"
+    HF_TOKEN: "${HUGGINGFACE_TOKEN:-}"
+    RAYON_NUM_THREADS: "${EMBEDDINGS_CPUS:-4}"
+    PORT: "8080"
+  volumes:
+    - ${MODEL_CACHE_DIR:-./models}/huggingface:/hf:${EMBEDDINGS_CACHE_MODE:-rw}
+  healthcheck:
+    # The image ships curl. /health is 200 only once the model is loaded and warm.
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+  deploy:
+    resources:
+      limits:
+        cpus: "${EMBEDDINGS_CPUS:-4}"
+        memory: ${EMBEDDINGS_MEM_LIMIT:-4g}
+
+services:
+  # The provider reads these at construction; the compose hostname passes the egress guard.
+  backend: &search-embedding-env
+    environment:
+      SEARCH_EMBEDDING_PROVIDER: remote
+      SEARCH_EMBEDDING_REMOTE_URLS: ${SEARCH_EMBEDDING_REMOTE_URLS:-http://text-embeddings:8080}
+      SEARCH_EMBEDDING_REMOTE_API_KEY: ${SEARCH_EMBEDDING_REMOTE_API_KEY:-}
+  celery-embedding-worker: *search-embedding-env
+  celery-nlp-worker: *search-embedding-env
+  celery-cpu-worker: *search-embedding-env
+
+  text-embeddings:
+    <<: *tei-common
+    command:
+      - --model-id
+      - ${SEARCH_EMBEDDING_MODEL_ID:-sentence-transformers/all-MiniLM-L6-v2}
+      - --revision
+      - ${SEARCH_EMBEDDING_MODEL_REVISION:-1110a243fdf4706b3f48f1d95db1a4f5529b4d41}
+      - --dtype
+      - ${EMBEDDINGS_DTYPE:-float32}
+      - --max-client-batch-size
+      - "32"
+      - --max-batch-tokens
+      - "16384"
+      - --max-concurrent-requests
+      - "64"
+      - --port
+      - "8080"
+    ports:
+      # Loopback only. Published so the wave's host-side probes (parity, throughput) can reach it.
+      - "127.0.0.1:${EMBEDDINGS_PORT:-5191}:8080"
+
+  text-embeddings-next:
+    <<: *tei-common
+    profiles: ["embeddings-switch"]
+    command:
+      - --model-id
+      - ${SEARCH_EMBEDDING_NEXT_MODEL_ID:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      - --revision
+      - ${SEARCH_EMBEDDING_NEXT_MODEL_REVISION:-e8f8c211226b894fcb81acc59f3b34ba3efd5f42}
+      - --dtype
+      - ${EMBEDDINGS_DTYPE:-float32}
+      - --max-client-batch-size
+      - "32"
+      - --max-batch-tokens
+      - "16384"
+      - --max-concurrent-requests
+      - "64"
+      - --port
+      - "8080"
+    ports:
+      - "127.0.0.1:${EMBEDDINGS_NEXT_PORT:-5192}:8080"

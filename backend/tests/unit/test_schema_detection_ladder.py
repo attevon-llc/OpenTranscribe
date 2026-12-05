@@ -495,6 +495,7 @@ _MODERN_CHAIN: list[Step] = [
     ),
     step("v471_add_owner_since", markers={col("user_group", "owner_since")}),
     step("v472_add_audit_outbox_line_written", markers={col("audit_outbox", "line_written")}),
+    step("v473_add_service_tokens", markers={("constraint", "ck_service_token_lifetime")}),
     step(
         "v474_add_chat_message_source",
         markers={("constraint", "ck_chat_message_source_state")},
@@ -698,6 +699,7 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_media_file_requested_source_language", None, False),  # v470
         ("has_column", "user_group", "owner_since"),  # v471
         ("has_column", "audit_outbox", "line_written"),  # v472
+        ("has_constraint", "ck_service_token_lifetime", None, False),  # v473
         # v474, the last probe
         ("has_constraint", "ck_chat_message_source_state", None, False),
     ]

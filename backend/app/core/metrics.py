@@ -85,6 +85,12 @@ _DB_DURATION_BUCKETS = (
 _DB_QUERIES_PER_REQUEST_BUCKETS = (0, 1, 2, 5, 10, 25, 50, 100, 250)
 
 
+# Search-ready latency: seconds to minutes normally, hours when the indexer is backed up.
+_SEARCH_READY_BUCKETS = (0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 21600)
+
+# One embedding request: a CPU batch can take seconds.
+_EMBEDDING_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
+
 _COLLECTORS_REGISTERED = False
 
 # Declared here so module-level names exist for type checkers; populated by
@@ -110,6 +116,7 @@ celery_queue_oldest_message_age_seconds: Gauge
 transcription_runs_without_lease: Gauge
 transcription_files_infra_requeued: Gauge
 user_signups_total: Counter
+service_token_requests_total: Counter
 files_uploaded_total: Counter
 backup_runs_total: Counter
 backup_last_success_timestamp_seconds: Gauge
@@ -127,6 +134,12 @@ task_rows_superseded_active: Gauge
 audit_outbox_stuck_events: Gauge
 audit_spool_total: Counter
 diarization_runs_total: Counter
+search_ready_latency_seconds: Histogram
+search_embedding_request_seconds: Histogram
+search_embedding_errors_total: Counter
+search_semantic_fallback_total: Counter
+search_embedding_parity_ok: Gauge
+search_embedding_parity_min_cosine: Gauge
 
 
 def _register() -> None:
@@ -153,6 +166,7 @@ def _register() -> None:
     global transcription_runs_without_lease
     global transcription_files_infra_requeued
     global user_signups_total
+    global service_token_requests_total
     global files_uploaded_total
     global backup_runs_total
     global backup_last_success_timestamp_seconds
@@ -170,6 +184,12 @@ def _register() -> None:
     global audit_spool_total
     global search_indexing_files_awaiting_reindex
     global diarization_runs_total
+    global search_ready_latency_seconds
+    global search_embedding_request_seconds
+    global search_embedding_errors_total
+    global search_semantic_fallback_total
+    global search_embedding_parity_ok
+    global search_embedding_parity_min_cosine
 
     if _COLLECTORS_REGISTERED:
         return
@@ -319,6 +339,15 @@ def _register() -> None:
         "User account creations by authentication method (API process only).",
         ["method"],
     )
+    # Issue #1393. Closed label set (``SERVICE_TOKEN_OUTCOMES``), never a token label:
+    # one series per token would be unbounded cardinality.
+    service_token_requests_total = Counter(
+        "service_token_requests_total",
+        "Requests authenticated with a service token, by outcome (ok, invalid, expired, "
+        "revoked, owner_inactive, rate_limited, scope_refused, route_refused, "
+        "concurrency_limited).",
+        ["outcome"],
+    )
     files_uploaded_total = Counter(
         "files_uploaded_total",
         "Media files accepted for processing by source (API process only).",
@@ -450,7 +479,65 @@ def _register() -> None:
         ["backend", "reason"],
     )
 
+    # Embedding and search-readiness (issue #1232). Observed inside Celery workers (indexing)
+    # and the API (query embedding); served on the worker's WORKER_METRICS_PORT when enabled.
+    # `provider` is the bounded set local|opensearch|remote; `kind` is document|query.
+    search_ready_latency_seconds = Histogram(
+        "search_ready_latency_seconds",
+        "Seconds from a transcript being saved (media file completed_at) to its search "
+        "indexing task succeeding: the time until the file is searchable.",
+        buckets=_SEARCH_READY_BUCKETS,
+    )
+    search_embedding_request_seconds = Histogram(
+        "search_embedding_request_seconds",
+        "Seconds one embedding request took, by provider and kind (document|query).",
+        ["provider", "kind"],
+        buckets=_EMBEDDING_BUCKETS,
+    )
+    search_embedding_errors_total = Counter(
+        "search_embedding_errors_total",
+        "Embedding requests that failed, by provider and reason (timeout, overload, "
+        "unreachable, bad_response, ...).",
+        ["provider", "reason"],
+    )
+    search_semantic_fallback_total = Counter(
+        "search_semantic_fallback_total",
+        "Searches answered with BM25 only because the embedding provider failed, by reason.",
+        ["reason"],
+    )
+    search_embedding_parity_ok = Gauge(
+        "search_embedding_parity_ok",
+        "1 when the last embedding parity check passed, 0 when it refused.",
+        multiprocess_mode="mostrecent",
+    )
+    search_embedding_parity_min_cosine = Gauge(
+        "search_embedding_parity_min_cosine",
+        "Minimum cosine similarity seen in the last embedding parity check.",
+        multiprocess_mode="mostrecent",
+    )
+
     _COLLECTORS_REGISTERED = True
+
+
+def observe_embedding(provider: str, kind: str, seconds: float) -> None:
+    """Record one embedding request's duration. ``kind``: document | query."""
+    search_embedding_request_seconds.labels(provider=provider, kind=kind).observe(seconds)
+
+
+def count_embedding_error(provider: str, reason: str) -> None:
+    """Count a failed embedding request."""
+    search_embedding_errors_total.labels(provider=provider, reason=reason).inc()
+
+
+def count_semantic_fallback(reason: str) -> None:
+    """Count a search answered BM25-only because the embedding provider failed."""
+    search_semantic_fallback_total.labels(reason=reason).inc()
+
+
+def set_parity(ok: bool, min_cosine: float) -> None:
+    """Publish the last embedding parity check result."""
+    search_embedding_parity_ok.set(1 if ok else 0)
+    search_embedding_parity_min_cosine.set(min_cosine)
 
 
 _register()

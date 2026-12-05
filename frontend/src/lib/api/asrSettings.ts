@@ -15,6 +15,7 @@ export type ASRProvider =
   | 'aws'
   | 'speechmatics'
   | 'gladia'
+  | 'openai_compatible'
   | 'pyannote';
 
 /** Which speaker-count hints (min, max, exact) a provider actually passes to its vendor. */
@@ -599,6 +600,7 @@ export class ASRSettingsApi {
       aws: 'Amazon Transcribe',
       speechmatics: 'Speechmatics',
       gladia: 'Gladia',
+      openai_compatible: 'OpenAI-compatible',
       pyannote: 'pyannote.ai',
     };
     return displayNames[provider] || provider;

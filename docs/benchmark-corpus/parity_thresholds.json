@@ -1,0 +1,49 @@
+{
+  "schema": "ot-parity-thresholds/v1",
+  "note": "Single home of gate tolerances. Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline.",
+  "metrics": {
+    "whisper.wer": {
+      "metric": "wer", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.003,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#wer"
+    },
+    "whisper.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.010,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#word_start_median_abs_s"
+    },
+    "whisper.pct_start_within_200ms": {
+      "metric": "pct_start_within_200ms", "family": "whisper", "direction": "higher_is_better",
+      "max_delta_abs": 0.01,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#pct_start_within_200ms"
+    },
+    "parakeet.wer": {
+      "metric": "wer", "family": "parakeet", "direction": "lower_is_better",
+      "max_delta_abs": 0.0,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#wer"
+    },
+    "parakeet.wser": {
+      "metric": "wser", "family": "parakeet", "direction": "lower_is_better",
+      "max_delta_abs": 0.01,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#wser"
+    },
+    "parakeet.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "parakeet", "direction": "lower_is_better",
+      "bound": 0.080
+    },
+    "parakeet.pct_start_within_200ms": {
+      "metric": "pct_start_within_200ms", "family": "parakeet", "direction": "higher_is_better",
+      "bound": 0.90
+    },
+    "diar.der_collar_0.25": {
+      "metric": "der_collar_0.25", "family": "diar", "direction": "lower_is_better",
+      "max_delta_abs": 0.005,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#der_collar_0.25"
+    },
+    "diar.jer": {
+      "metric": "jer", "family": "diar", "direction": "lower_is_better",
+      "max_delta_abs": 0.005,
+      "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#jer"
+    }
+  }
+}

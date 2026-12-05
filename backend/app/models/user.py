@@ -19,6 +19,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.core.auth_types import auth_type_check_sql
+from app.core.auth_types import service_account_shape_check_sql
 from app.db.base import Base
 from app.utils.uuid7 import uuid7
 
@@ -257,6 +258,19 @@ class User(Base):
             "external_id",
             unique=True,
             postgresql_where=text("external_id IS NOT NULL"),
+        ),
+        # v473 (issue #1393). A service account can never hold a role above ``user``, a
+        # password or an IdP identity: the body is rendered from the single source.
+        CheckConstraint(
+            service_account_shape_check_sql(),
+            name="ck_user_service_account_shape",
+        ),
+        # v473. Keyset page of ``GET /admin/service-accounts`` (uuid DESC). Built after the
+        # upgrade by the runner (app.db.service_account_indexes), not by v473.
+        Index(
+            "ix_user_service_account_uuid",
+            text("uuid DESC"),
+            postgresql_where=text("auth_type = 'service'"),
         ),
     )
 

@@ -58,7 +58,7 @@ class BootstrapResult:
     """Outcome of one :func:`ensure_neural_search_bootstrap` call."""
 
     state: str  # "ok" | "disabled" | "degraded"
-    stage: str | None  # "ml_settings" | "register_deploy" | "pipeline" | None
+    stage: str | None  # "ml_settings" | "register_deploy" | "pipeline" | "parity" | None
     detail: str | None  # human-readable failure cause
     model_id: str | None
 
@@ -73,6 +73,27 @@ def _managed_embedding_mode() -> bool:
     return settings.OPENSEARCH_EMBEDDING_MODE == "managed"
 
 
+def _app_embedding_provider() -> bool:
+    """Whether vectors are computed app-side (#1232): then no ML Commons work runs here."""
+    from app.services.embeddings.types import PROVIDER_OPENSEARCH
+
+    return settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_OPENSEARCH
+
+
+def _bootstrap_app_provider() -> BootstrapResult:
+    """Health and parity check of an app provider, instead of any ML Commons mutation.
+
+    No cluster settings, no download, no register: the provider embeds. The parity check
+    reads the still-deployed ML Commons model only to compare (``embeddings/parity.py``).
+    """
+    from app.services.embeddings.parity import run_startup_check
+
+    verdict = run_startup_check()
+    if verdict.ok:
+        return BootstrapResult(state="ok", stage=None, detail=verdict.detail, model_id=None)
+    return BootstrapResult(state="degraded", stage="parity", detail=verdict.detail, model_id=None)
+
+
 def neural_search_ready() -> bool:
     """Cheap derived check: is there an active model AND a verified pipeline?
 
@@ -82,6 +103,16 @@ def neural_search_ready() -> bool:
     """
     if not settings.OPENSEARCH_NEURAL_SEARCH_ENABLED:
         return True  # disabled is not degraded
+
+    if _app_embedding_provider():
+        from app.services.embeddings import parity_state
+        from app.services.embeddings.factory import configured_provider
+
+        try:
+            return parity_state.accepted(configured_provider().spec)
+        except Exception:  # a provider that cannot be built is not ready
+            logger.warning("Embedding provider could not be built", exc_info=True)
+            return False
 
     from app.services.search.ml_model_service import get_ml_model_service
     from app.services.search.pipelines import is_neural_pipeline_available
@@ -231,6 +262,9 @@ def ensure_neural_search_bootstrap(*, force: bool = False) -> BootstrapResult:
         return BootstrapResult(state="ok", stage=None, detail=None, model_id=model_id)
 
     try:
+        if _app_embedding_provider():
+            return _bootstrap_app_provider()
+
         from app.services.search.ml_model_service import get_ml_model_service
 
         ml_service = get_ml_model_service()

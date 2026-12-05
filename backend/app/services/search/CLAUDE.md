@@ -115,8 +115,9 @@ The chunk plane in this package carries no voiceprint and is not gated.
   created before the field existed gets the `organization_id: integer` mapping on bootstrap
   (`opensearch_service/indices.py:ensure_transcript_tenant_mapping`, #1115) — additive
   `put_mapping`, no reindex; run the backfill after that deploy.
-- Embeddings are generated **server-side** by the ingest pipeline; `_generate_query_embedding`
-  returns `None` for the vector by design. There is no client-side encoder here.
+- Embeddings: `SEARCH_EMBEDDING_PROVIDER` (#1232, `../embeddings/CLAUDE.md`). Default `opensearch` = server-side
+  (pipeline + `neural`); `remote` = app-side (`indexing/vectors.py`, `knn`). The semantic leg is built
+  ONLY by `semantic_clause.semantic_clause`.
 
 ## How it connects
 

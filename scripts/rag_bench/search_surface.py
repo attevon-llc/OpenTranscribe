@@ -1,0 +1,172 @@
+"""``--surface search``: score and time the Search page, not the chat retrieval (#1076 S1).
+
+The chat benchmark drives ``retrieve_chunks``; the Search page drives
+``HybridSearchService.search``, which collapses chunks into files and fuses over a
+different window, so one number does not characterise the other. This scores the
+service the UI calls, at file level, per mode the UI offers (``hybrid`` and
+``keyword``; the endpoint rejects any other, and the service treats every non-keyword
+mode as hybrid, so a ``semantic`` row would be a duplicate of ``hybrid``).
+
+Outputs, next to the chat benchmark's:
+
+* ``metrics.json`` / ``metrics.md``: deterministic quality. Every row carries its
+  licence tier; ``metrics.md`` lists Tier A rows only, the publishable table.
+* ``latency.json`` (only with ``--latency N``): p50/p95 per mode for page 1, page 5 and
+  a browse (empty query). Wall-clock numbers cannot be byte-identical, so they live in
+  their own file, like ``runinfo.json``.
+* ``--gate-against <baseline dir>``: the ratchet in :mod:`rag_bench.search_gate`.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+from rag_bench.config import DEFAULT_BASELINE_ROOT, logger
+from rag_bench.scoring import latency_summary
+from rag_bench.search_gate import latency_violations, quality_violations
+
+SURFACE_MODES = ('keyword', 'hybrid')
+FILES_PER_QUERY = 50
+LATENCY_PAGE_SIZE = 20
+DEEP_PAGE = 5
+GATE_EXIT = 4
+
+
+def render_tier_a_table(rows: list[dict[str, Any]], names: list[str]) -> str:
+    """The publishable table: Tier A rows only, one block per mode."""
+    header = ['mode', 'corpus', 'class', 'n', 'unans.'] + names
+    lines = ['| ' + ' | '.join(header) + ' |', '|' + '|'.join(['---'] * len(header)) + '|']
+    for row in rows:
+        if row['license_tier'] != 'A':
+            continue
+        cells = [row['mode'], row['corpus'], row['query_class'], str(row['queries'])]
+        cells.append(str(row['unanswered']))
+        cells += [f'{row["metrics"].get(name, 0.0):.4f}' for name in names]
+        lines.append('| ' + ' | '.join(cells) + ' |')
+    return '\n'.join(lines) + '\n'
+
+
+def _timed(search, query: str, page: int, mode: str) -> float:
+    started = time.perf_counter()
+    search(query, page=page, page_size=LATENCY_PAGE_SIZE, search_mode=mode)
+    return (time.perf_counter() - started) * 1000.0
+
+
+def measure_latency(search, queries: list[str], samples: int, workers: int) -> dict[str, Any]:
+    """p50/p95 per mode for page 1, page 5 and a browse, ``samples`` calls each."""
+    modes: dict[str, Any] = {}
+    cycled = [queries[i % len(queries)] for i in range(samples)]
+    for mode in SURFACE_MODES:
+        shapes = {
+            'page1': [(q, 1) for q in cycled],
+            f'page{DEEP_PAGE}': [(q, DEEP_PAGE) for q in cycled],
+            'browse': [('', 1)] * samples,
+        }
+        modes[mode] = {}
+        for shape, calls in shapes.items():
+            with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+                durations = list(pool.map(lambda c, m=mode: _timed(search, c[0], c[1], m), calls))
+            modes[mode][shape] = latency_summary(durations, workers)
+    return {'concurrency': workers, 'samples_per_shape': samples, 'modes': modes}
+
+
+def run_search_surface(  # a CLI stage, read top to bottom
+    args, loaded, user_id: int, client, settings, index_state: dict[str, Any], target
+) -> int:
+    from tests.eval.harness import index_reader
+    from tests.eval.harness import metrics as metrics_mod
+    from tests.eval.harness import report as report_mod
+    from tests.eval.harness.file_qrels import FILE_MEASURES, file_run, gold_file_qrels
+
+    from app.services.search.hybrid_search_service import HybridSearchService
+
+    service = HybridSearchService()
+
+    def search(query: str, *, page: int, page_size: int, search_mode: str):
+        return service.search(
+            query,
+            user_id,
+            page=page,
+            page_size=page_size,
+            search_mode=search_mode,
+            fusion=None,
+        )
+
+    queries = []
+    qrels: dict[str, dict[str, int]] = {}
+    for _key, corpus, _turns, corpus_queries in loaded:
+        corpus_queries.sort(key=lambda query: query.query_id)
+        if args.limit_queries:
+            corpus_queries = corpus_queries[: args.limit_queries]
+        indexed = index_reader.fetch_chunks(
+            client, settings.OPENSEARCH_CHUNKS_INDEX, corpus.file_uuids
+        )
+        for query in corpus_queries:
+            if query.scored_on != 'retrieval':
+                continue
+            judged = gold_file_qrels((span.file_uuid for span in query.spans), indexed.keys())
+            if judged:
+                qrels[query.query_id] = judged
+                queries.append(query)
+    if not queries:
+        raise SystemExit('No scoreable queries — nothing to measure.')
+
+    def ranked_files(query, mode: str) -> tuple[str, list]:
+        response = search(query.text, page=1, page_size=FILES_PER_QUERY, search_mode=mode)
+        return query.query_id, file_run(hit.file_uuid for hit in response.results)
+
+    modes: dict[str, Any] = {}
+    flat_rows: list[dict[str, Any]] = []
+    for mode in SURFACE_MODES:
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            run = dict(pool.map(lambda q, m=mode: ranked_files(q, m), queries))
+        result = metrics_mod.evaluate(qrels, run, measures=FILE_MEASURES)
+        rows = report_mod.build_rows(queries, result)
+        modes[mode] = {
+            'rows': rows,
+            'per_query': report_mod.build_retrieval_per_query(queries, result),
+        }
+        flat_rows += [{**row, 'mode': mode} for row in rows]
+        logger.info('search/%s: %s', mode, {k: round(v, 4) for k, v in result.aggregate.items()})
+
+    results = {
+        'surface': 'search',
+        'control_name': args.control_name,
+        'unit': 'file',
+        'measures': dict(FILE_MEASURES),
+        'files_per_query': FILES_PER_QUERY,
+        'index': index_state,
+        'queries_scored': len(queries),
+        'modes': modes,
+    }
+    out_dir = Path(args.out) if args.out else DEFAULT_BASELINE_ROOT / args.control_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / 'metrics.json').write_text(report_mod.dumps(results), encoding='utf-8')
+    table = render_tier_a_table(flat_rows, list(FILE_MEASURES))
+    (out_dir / 'metrics.md').write_text(table, encoding='utf-8')
+    print(table)
+
+    latency: dict[str, Any] | None = None
+    if args.latency:
+        latency = measure_latency(search, [q.text for q in queries], args.latency, args.workers)
+        (out_dir / 'latency.json').write_text(
+            json.dumps({'target': target, **latency}, indent=2, sort_keys=True) + '\n',
+            encoding='utf-8',
+        )
+
+    if not args.gate_against:
+        return 0
+    base_dir = Path(args.gate_against)
+    problems = quality_violations(json.loads((base_dir / 'metrics.json').read_text()), results)
+    base_latency = base_dir / 'latency.json'
+    if latency is not None and base_latency.is_file():
+        problems += latency_violations(json.loads(base_latency.read_text()), latency)
+    elif latency is None:
+        logger.warning('Latency gate skipped: pass --latency N to measure it.')
+    for problem in problems:
+        logger.error('GATE: %s', problem)
+    return GATE_EXIT if problems else 0

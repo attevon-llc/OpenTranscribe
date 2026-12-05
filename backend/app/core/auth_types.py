@@ -15,6 +15,16 @@ AUTH_TYPE_PKI = "pki"
 # needed no second constraint change on a live "user" table.
 AUTH_TYPE_PROXY = "proxy"
 AUTH_TYPE_SAML = "saml"
+# A non-person integration account that authenticates only with admin-issued service tokens
+# (issue #1393). Admitted by the database, deliberately NOT in VALID_AUTH_TYPES: that list is
+# what an administrator may assign (user create/update, invitations), and a service account is
+# made only by ``services/service_token_service.create_service_account``.
+AUTH_TYPE_SERVICE = "service"
+
+# ``user.hashed_password`` for every account that has no local password (external auth and
+# service accounts). Not a bcrypt hash, so no verification can ever match it. Lives here so
+# the service-account shape CHECK can be rendered from it; ``app.auth.constants`` re-exports it.
+EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential  # nosec B105
 
 # All valid core auth types. Registry-based external providers (cloud edition)
 # define their own auth-type strings in the cloud layer and register via
@@ -36,7 +46,7 @@ VALID_AUTH_TYPES = [
 # ``ck_user_invitation_auth_type_valid`` on ``user_invitation``) admit. THE single home
 # of that set: the model-declared CHECK bodies are rendered from it
 # (``auth_type_check_sql``), and ``tests/unit/test_auth_type_allowlist_single_source.py``
-# pins the latest migration that sets the constraint (v383) to it, so the model, the
+# pins the latest migration that sets the constraint (v473) to it, so the model, the
 # migrations and this constant cannot drift apart silently (issue #866).
 #
 # It is deliberately a SEPARATE tuple from VALID_AUTH_TYPES, which it must contain: a
@@ -59,6 +69,7 @@ DB_ADMITTED_AUTH_TYPES: tuple[str, ...] = (
     AUTH_TYPE_PKI,
     AUTH_TYPE_PROXY,
     AUTH_TYPE_SAML,
+    AUTH_TYPE_SERVICE,
 )
 
 
@@ -66,6 +77,20 @@ def auth_type_check_sql() -> str:
     """The body of the ``auth_type`` CHECK constraints, rendered from the single source."""
     values = ", ".join(f"'{value}'" for value in DB_ADMITTED_AUTH_TYPES)
     return f"auth_type IN ({values})"
+
+
+def service_account_shape_check_sql() -> str:
+    """Body of ``ck_user_service_account_shape``: a service account can never be a person.
+
+    Role ``user`` only, no local password, no fallback, no IdP identity (issue #1393).
+    """
+    return (
+        f"auth_type <> '{AUTH_TYPE_SERVICE}' OR (role = 'user' "
+        f"AND hashed_password = '{EXTERNAL_AUTH_NO_PASSWORD}' "
+        "AND allow_local_fallback = false AND ldap_uid IS NULL AND oidc_subject IS NULL "
+        "AND saml_subject IS NULL AND pki_subject_dn IS NULL AND external_id IS NULL "
+        "AND external_org_id IS NULL)"
+    )
 
 
 # JWT ``type`` claim values. Every token this app mints carries one, and every

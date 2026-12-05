@@ -112,6 +112,10 @@
   $: selectedProvider = providers.find(p => p.provider === formData.provider) || null;
   $: availableModels = selectedProvider?.models || [];
 
+  // A server we do not know has no model catalogue: the one `custom` entry means "type the name".
+  $: isCompatible = formData.provider === 'openai_compatible';
+  $: freeTextModel = availableModels.length === 0 || availableModels.every((m) => m.id === 'custom');
+
   $: selectedModel = availableModels.find(m => m.id === formData.model_name) || null;
 
   // What the chosen model returns (the provider's values until a model is picked), and what
@@ -145,6 +149,7 @@
     formData.name.trim() &&
     formData.provider &&
     formData.model_name.trim() &&
+    (!isCompatible || formData.base_url.trim()) &&
     (formData.provider === 'local' || !selectedProvider?.requires_api_key || formData.api_key.trim() || editingConfig?.has_api_key) &&
     (!selectedProvider?.requires_access_key_id || formData.access_key_id.trim() || editingConfig?.has_access_key_id)
   );
@@ -347,7 +352,7 @@
 
           <!-- Model -->
           <FormField id="asr-model" label={$t('settings.asrProvider.fields.model')}>
-            {#if availableModels.length > 0}
+            {#if !freeTextModel}
               <select id="asr-model" bind:value={formData.model_name} on:change={onModelChange} class="form-select">
                 <option value="">{$t('settings.asrProvider.selectModel')}</option>
                 {#each availableModels as m (m.id)}
@@ -361,7 +366,7 @@
                 id="asr-model"
                 type="text"
                 bind:value={formData.model_name}
-                placeholder={$t('settings.asrProvider.modelNamePlaceholder')}
+                placeholder={$t(isCompatible ? 'settings.asrProvider.customModelPlaceholder' : 'settings.asrProvider.modelNamePlaceholder')}
                 class="form-input"
               />
             {/if}
@@ -408,8 +413,8 @@
           {/if}
 
           <!-- API Key / Secret Access Key -->
-          {#if selectedProvider.requires_api_key}
-            <FormField id="asr-apikey" label={selectedProvider.requires_access_key_id ? $t('settings.asrProvider.fields.secretAccessKey') : $t('settings.asrProvider.fields.apiKey')}>
+          {#if selectedProvider.requires_api_key || isCompatible}
+            <FormField id="asr-apikey" label={selectedProvider.requires_access_key_id ? $t('settings.asrProvider.fields.secretAccessKey') : $t(isCompatible ? 'settings.asrProvider.fields.apiKeyOptional' : 'settings.asrProvider.fields.apiKey')}>
               <div class="input-with-toggle">
                 <input dir="ltr"
                   id="asr-apikey"
@@ -440,15 +445,19 @@
 
           <!-- Base URL -->
           {#if selectedProvider.supports_base_url}
-            <FormField id="asr-baseurl" label={$t('settings.asrProvider.fields.baseUrl')}>
+            <FormField id="asr-baseurl" label={$t(isCompatible ? 'settings.asrProvider.fields.baseUrlRequired' : 'settings.asrProvider.fields.baseUrl')}>
               <input dir="ltr"
                 id="asr-baseurl"
                 type="url"
                 bind:value={formData.base_url}
                 placeholder="https://..."
                 class="form-input"
+                required={isCompatible}
               />
             </FormField>
+          {/if}
+          {#if isCompatible}
+            <p class="pricing-disclaimer">{$t('settings.asrProvider.compatibleEgressNote')}</p>
           {/if}
         {/if}
 

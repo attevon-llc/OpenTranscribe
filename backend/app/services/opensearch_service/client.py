@@ -21,7 +21,6 @@ import time
 from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 from typing import Any
 
 from cachetools import TTLCache
@@ -38,9 +37,6 @@ from opensearchpy.exceptions import TransportError
 from app.core.config import settings
 from app.core.exceptions import SearchIndexError
 from app.core.opensearch_auth import opensearch_connection_kwargs
-
-if TYPE_CHECKING:
-    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -90,10 +86,6 @@ else:
         # a bad OpenSearch config must not prevent the process from booting.
         logger.exception("Unexpected error initializing OpenSearch client")
         opensearch_client = None
-
-
-# Lazy singleton for SentenceTransformer model (~80MB) — loaded once.
-_sentence_transformer_model: SentenceTransformer | None = None
 
 
 #: How long a user's list of organization files is reused by the personal-scope kNN gate.
@@ -182,32 +174,6 @@ def _speaker_org_filter_clauses(
         elif org_files:
             clauses.append({"bool": {"must_not": {"terms": {"media_file_id": org_files}}}})
     return clauses
-
-
-# Bounds a stalled Hub round trip (~80MB model, normally served from local disk
-# cache) rather than the load itself — see app/utils/hf_hub_offline.py.
-_SENTENCE_TRANSFORMER_LOAD_TIMEOUT_S = 30.0
-
-
-def _get_sentence_transformer() -> SentenceTransformer:
-    """Lazy singleton for SentenceTransformer model."""
-    global _sentence_transformer_model
-    if _sentence_transformer_model is None:
-        from sentence_transformers import SentenceTransformer
-
-        from app.utils.hf_hub_offline import hf_offline_requested
-        from app.utils.hf_hub_offline import load_with_timeout
-
-        kwargs: dict[str, Any] = {}
-        if hf_offline_requested():
-            kwargs["local_files_only"] = True
-
-        _sentence_transformer_model = load_with_timeout(
-            lambda: SentenceTransformer("all-MiniLM-L6-v2", **kwargs),
-            timeout=_SENTENCE_TRANSFORMER_LOAD_TIMEOUT_S,
-            label="OpenSearch query-embedding SentenceTransformer",
-        )
-    return _sentence_transformer_model
 
 
 def get_opensearch_client() -> OpenSearch | None:

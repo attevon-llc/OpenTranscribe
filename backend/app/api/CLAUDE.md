@@ -97,6 +97,10 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 
 - **Auth-mail readiness for plain admins** (`GET /admin/email/readiness`, `get_current_admin_user`) returns ONLY `deliverable` and `verification_required` (`AuthMailReadinessResponse` is a field allowlist). Never add the config name/UUID/provider/env-SMTP flag to it: those stay on the super_admin `/email/designation`. `test_admin_auth_config_routes.py` pins both the 403 on the designation and the absence of secrets here.
 
+- **Service tokens (#1393): routes are closed to them by default.** To open one, use the
+  `api/service_scopes.py` aliases on EVERY auth path and add a row to
+  `tests/fixtures/service_token_routes.py`; detail in `backend/app/auth/notes/service-tokens.md`.
+
 ## Endpoints with no frontend caller — deliberate API surface
 
 Routes the SPA never calls are deliberate (maintenance tooling, compliance, monitoring, automation, model administration, debug); before deleting one as "dead", check the catalogue in `backend/app/api/endpoints/CLAUDE.md`.

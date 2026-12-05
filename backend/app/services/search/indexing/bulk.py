@@ -12,6 +12,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import call_idempotent_write
+from app.services.search.indexing import vectors
 
 logger = logging.getLogger(__name__)
 
@@ -137,11 +138,13 @@ class BulkIndexMixin:
             return 0
 
         index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        vectors.attach_vectors([document for _, document in documents], use_neural_pipeline)
+        pipeline = vectors.ingest_pipeline(use_neural_pipeline)
         bulk_body: list[Any] = []
         for doc_id, document in documents:
             action: dict[str, Any] = {"index": {"_index": index_name, "_id": doc_id}}
-            if use_neural_pipeline:
-                action["index"]["pipeline"] = settings.OPENSEARCH_NEURAL_PIPELINE
+            if pipeline:
+                action["index"]["pipeline"] = pipeline
             bulk_body.append(action)
             bulk_body.append(document)
 
@@ -169,7 +172,8 @@ class BulkIndexMixin:
 
         Args:
             chunks: List of chunk documents to index.
-            use_neural_pipeline: If True, use neural ingest pipeline for embedding.
+            use_neural_pipeline: If True, the chunks get vectors (ingest pipeline or the
+                active app embedding provider, ``indexing/vectors.py``).
 
         Returns:
             Number of successfully indexed chunks.
@@ -183,6 +187,8 @@ class BulkIndexMixin:
 
         for batch_start in range(0, len(chunks), batch_size):
             batch = chunks[batch_start : batch_start + batch_size]
+            vectors.attach_vectors(batch, use_neural_pipeline)
+            pipeline = vectors.ingest_pipeline(use_neural_pipeline)
             bulk_body: list[Any] = []
 
             for chunk in batch:
@@ -194,9 +200,8 @@ class BulkIndexMixin:
                     }
                 }
 
-                # Use neural ingest pipeline if enabled
-                if use_neural_pipeline:
-                    index_action["index"]["pipeline"] = settings.OPENSEARCH_NEURAL_PIPELINE
+                if pipeline:
+                    index_action["index"]["pipeline"] = pipeline
 
                 bulk_body.append(index_action)
                 bulk_body.append(chunk)
@@ -298,6 +303,8 @@ class BulkIndexMixin:
 
         retried_count = 0
         remaining = list(failed_docs)
+        # The documents already carry their vectors when an app provider embedded them.
+        pipeline = vectors.ingest_pipeline(use_neural)
 
         for attempt in range(1, max_retries + 1):
             if not remaining:
@@ -326,8 +333,8 @@ class BulkIndexMixin:
                         "_id": doc_id,
                     }
                 }
-                if use_neural:
-                    index_action["index"]["pipeline"] = settings.OPENSEARCH_NEURAL_PIPELINE
+                if pipeline:
+                    index_action["index"]["pipeline"] = pipeline
                 bulk_body.append(index_action)
                 bulk_body.append(chunk)
 

@@ -28,14 +28,12 @@ from fastapi import Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps_context import get_current_context
-from app.api.endpoints.auth import get_current_active_user
+from app.api.service_scopes import MediaReadContext
+from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
-from app.models.user import User
 from app.services.captions import build_caption_track
 from app.services.captions import to_webvtt
 from app.services.captions.source import load_caption_segments
-from app.services.request_context import RequestContext
 
 from .crud import get_media_file_by_uuid
 from .redaction_gate import _redaction_pending
@@ -48,6 +46,8 @@ logger = logging.getLogger(__name__)
 @router.get("/{file_uuid}/captions", response_class=Response)
 def get_caption_track(
     file_uuid: UUID,
+    current_user: MediaReadUser,
+    ctx: MediaReadContext,
     redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
     speaker_placeholder: str | None = Query(
         None,
@@ -58,8 +58,6 @@ def get_caption_track(
         ),
     ),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
 ) -> Response:
     """WebVTT captions for the player, cut into broadcast-style cues.
 

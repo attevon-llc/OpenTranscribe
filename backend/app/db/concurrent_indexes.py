@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import text
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
@@ -29,6 +30,11 @@ logger = logging.getLogger(__name__)
 
 #: Per-statement wait for other sessions' open transactions.
 BUILD_LOCK_TIMEOUT_SECONDS = 120
+
+
+def _quote(table: str) -> str:
+    """Quote a table name only where PostgreSQL requires it (``"user"`` is a reserved word)."""
+    return postgresql.dialect().identifier_preparer.quote(table)
 
 
 @dataclass(frozen=True)
@@ -52,7 +58,7 @@ class IndexSpec:
         using = f" USING {self.method}" if self.method else ""
         return (
             f"CREATE {unique}INDEX CONCURRENTLY {self.name} "
-            f"ON {self.table}{using} ({', '.join(self.columns)}){where}"
+            f"ON {_quote(self.table)}{using} ({', '.join(self.columns)}){where}"
         )
 
 

@@ -19,6 +19,7 @@ test anyone would run.
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -351,3 +352,84 @@ def test_prod_dispatch_is_inert_in_dev_and_skips_nginx_without_a_server_name(pro
     assert "ports=\nfiles=\nsvc=\ntag=" in dev
     plain = _run_dispatch(prod_lib, "prod", nginx=False, pki=False, build=False)
     assert "nginx" not in plain and "files=docker-compose.prod.yml" in plain
+
+
+# --- --with-embeddings (TEI sidecar, v0.8.0 plan section 2.7) ------------------------------------
+
+EMBEDDINGS_OVERLAY = OPENTR.parent / "docker-compose.embeddings.yml"
+EMBEDDINGS_GPU_OVERLAY = OPENTR.parent / "docker-compose.embeddings-gpu.yml"
+EMBEDDINGS_LIB = OPENTR.parent / "scripts" / "lib" / "embeddings-overlay.sh"
+
+
+@pytest.fixture(scope="module")
+def embeddings_lib() -> str:
+    return EMBEDDINGS_LIB.read_text(encoding="utf-8")
+
+
+def test_the_embeddings_overlay_is_isolated(source):
+    assert "WITH_EMBEDDINGS_FLAG" in _isolated_flags(source)
+    assert "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|" in source
+
+
+def test_every_embeddings_port_and_service_is_recorded_for_fresh(embeddings_lib):
+    text = EMBEDDINGS_OVERLAY.read_text(encoding="utf-8")
+    published = _compose_published_vars(text.replace("127.0.0.1:", "${X:-127.0.0.1}:"))
+    assert set(published) == {"EMBEDDINGS_PORT", "EMBEDDINGS_NEXT_PORT"}, (
+        "the overlay publishes a port the fresh table does not know about (or vice versa)"
+    )
+    recorded = dict(e.split("=") for e in _bash_array(embeddings_lib, "FRESH_EMBEDDINGS_PORT_VARS"))
+    assert recorded == published, "a --fresh stack would bind the main stack's TEI port"
+    services = set(re.findall(r"^  (text-embeddings[\w-]*):", text, re.MULTILINE))
+    assert services == set(_bash_array(embeddings_lib, "FRESH_EMBEDDINGS_SERVICES"))
+
+
+def test_the_profile_gated_embeddings_port_is_not_preflighted(source):
+    """text-embeddings-next sits behind a profile; checking its port refuses a run over a bind
+    nothing in that invocation makes."""
+    assert "EMBEDDINGS_NEXT_PORT" in _bash_array(source, "OT_PROFILE_GATED_PORT_VARS")
+
+
+def test_the_embeddings_gpu_id_is_deliberately_not_offset(embeddings_lib):
+    assert "EMBEDDINGS_GPU_DEVICE_ID" not in "\n".join(
+        _bash_array(embeddings_lib, "FRESH_EMBEDDINGS_PORT_VARS")
+    )
+
+
+def test_fresh_records_the_gpu_overlay_with_the_flag(source, embeddings_lib):
+    block = re.search(
+        r'if \[ -n "\$WITH_EMBEDDINGS_FLAG" \]; then\n(.*?)\n    fi', source, re.DOTALL
+    )
+    assert block and "EMBEDDINGS_GPU_OVERLAY" in block.group(1), (
+        "fresh-destroy would not address the GPU overlay's chain (the #347 shape)"
+    )
+    assert EMBEDDINGS_GPU_OVERLAY.name in embeddings_lib
+
+
+def _parse_embeddings(arg: str) -> subprocess.CompletedProcess[str]:
+    script = f"""
+set -u
+cd {OPENTR.parent}
+source scripts/lib/embeddings-overlay.sh
+WITH_EMBEDDINGS_FLAG=""; EMBEDDINGS_GPU_FLAG=""
+embeddings_parse_flag {arg} || exit 7
+echo "flag=$WITH_EMBEDDINGS_FLAG gpu=$EMBEDDINGS_GPU_FLAG"
+"""
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+
+
+@pytest.mark.parametrize(
+    ("arg", "expected"),
+    [
+        ("--with-embeddings", "flag=--with-embeddings gpu="),
+        ("--with-embeddings=gpu", "flag=--with-embeddings gpu=gpu"),
+    ],
+)
+def test_the_embeddings_flag_parses_cpu_and_gpu(arg, expected):
+    out = _parse_embeddings(arg)
+    assert out.returncode == 0 and out.stdout.strip() == expected
+
+
+def test_the_embeddings_flag_rejects_unknown_values(source):
+    out = _parse_embeddings("--with-embeddings=cuda")
+    assert out.returncode == 7 and "takes no value or =gpu" in out.stdout
+    assert "--with-embeddings|--with-embeddings=*)" in source

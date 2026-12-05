@@ -176,6 +176,7 @@ declare -A EXEMPT_WITH_FLAGS=(
     [backup]="binds a live host directory, declares no container_name or port; nothing this script drives needs it"
     [gpu-split]="a distinct GPU-worker-topology change like --gpu-scale, not a container overlay; no test selector this script drives needs it"
     [llm-test]="reserves a real GPU for minutes at a time, so it is handled by run-dev-tests.sh's own --with-pipeline-smoke / --with-summary-eval block directly (bring-up/health-wait/teardown), not by this table's generic auto-detected tiers — opt-in only, never auto-started under --full/--all-overlays"
+    [embeddings]="optional TEI sidecar for the remote search embedding provider; the default gate runs the opensearch provider, so it is exercised only by the search-embeddings wave (parity, throughput) that starts it explicitly, never auto-started under --full/--all-overlays"
     [monitoring]="Prometheus/Grafana; no test selector this script drives needs it"
     [pki]="needs the prod+nginx overlay (PKI/mTLS), not the dev stack this script targets — test_pki.py is out of scope here"
     [scratch-tmpfs]="declares no services, container_name or ports at all — it only re-drivers the existing pipeline_scratch named volume to tmpfs, so there is nothing for this script to start, health-check or tear down. Deliberately opt-in per host RAM (issue #661 E5); no test selector this script drives depends on the handoff being RAM-backed rather than disk-backed"

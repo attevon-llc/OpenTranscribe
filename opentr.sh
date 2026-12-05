@@ -20,6 +20,8 @@ source ./scripts/opentr-info.sh
 source ./scripts/lib/ldap-test-overlay.sh
 # shellcheck source=scripts/lib/fresh-prod.sh
 source ./scripts/lib/fresh-prod.sh
+# shellcheck source=scripts/lib/embeddings-overlay.sh
+source ./scripts/lib/embeddings-overlay.sh
 # shellcheck source=scripts/lib/lite-demo-overlay.sh
 source ./scripts/lib/lite-demo-overlay.sh
 # shellcheck source=scripts/lib/model-cache-dir.sh
@@ -28,6 +30,8 @@ source ./scripts/lib/model-cache-dir.sh
 source ./scripts/lib/restart-services.sh
 # shellcheck source=scripts/lib/gpu-device.sh
 source ./scripts/lib/gpu-device.sh
+# shellcheck source=scripts/lib/bench-stack.sh
+source ./scripts/lib/bench-stack.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -249,6 +253,7 @@ show_help() {
   echo "                         testing against actual model output, not canned tokens."
   echo "                         Default model: Gemma 4 E4B (AWQ), GPU 2. See"
   echo "                         docker-compose.llm-test.yml for the Ollama alternative."
+  embeddings_usage
   echo "  --with-diar-native   - Start the native diarization sidecar (diar-server), the"
   echo "                         PRIMARY engine when engine.diarizer_backend=native."
   echo "                         GPU: DIAR_NATIVE_GPU, else GPU_DEVICE_ID; the sidecar"
@@ -306,7 +311,7 @@ show_help() {
   echo "Benchmark Commands (isolated from NAS data):"
   echo "  bench all [--smoke|--quick|--full] [--phases a,b]"
   echo "                                           - Full end-to-end run (all phases, all metrics)"
-  echo "  bench phase <name> [--smoke|--quick|--full]"
+  echo "  bench phase <name> [--smoke|--quick|--full] [--gpu N]"
   echo "                                           - Run a single phase end-to-end"
   echo "  bench collate                            - Aggregate metrics into master + whitepaper tables"
   echo "  bench start [master|branch|current|<name>]- Wipe bench volumes, switch branch, start bench stack (default: current)"
@@ -321,7 +326,7 @@ show_help() {
   # find them was to read the case block (issue #399). `bench help` already listed them,
   # which is exactly how a top-level help goes stale unnoticed.
   echo "  bench all [--smoke|--quick|--full]       - Full end-to-end run (stands up otbench, all phases)"
-  echo "  bench phase <name> [--smoke|--quick]     - Run a single phase end-to-end"
+  echo "  bench phase <name> [--smoke|--quick] [--gpu N] - Run a single phase end-to-end"
   echo "  bench collate                            - Aggregate per-level metrics into the master tables"
   echo ""
   echo "HTTPS/SSL Setup (for microphone recording from other devices):"
@@ -342,6 +347,7 @@ show_help() {
   echo "  ./opentr.sh start dev --with-mock-llm        # Dev with a fake LLM for chat/AI testing"
   echo "  ./opentr.sh start dev --with-mock-asr        # Dev with a fake cloud ASR provider for testing"
   echo "  ./opentr.sh start dev --with-llm-test        # Dev with a real GPU-backed LLM (vLLM) for chat testing"
+  echo "  ./opentr.sh start dev --with-embeddings      # Dev with a CPU TEI embedding server (remote provider)"
   echo "  ./opentr.sh start dev --with-diar-native     # Dev with the native diarization sidecar"
   echo "  ./opentr.sh start dev --with-keycloak-test   # Dev with Keycloak test container"
   echo "  ./opentr.sh start dev --with-authentik-test  # Dev with Authentik test container"
@@ -875,6 +881,7 @@ OVERLAY_TABLE=(
   "WITH_SMB_TEST_FLAG|docker-compose.smb-test.yml|smb"
   "WITH_MONITORING_FLAG|docker-compose.monitoring.yml|monitoring"
   "WITH_LLM_TEST_FLAG|docker-compose.llm-test.yml|llm_test"
+  "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|embeddings"
 )
 
 # Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
@@ -896,6 +903,7 @@ overlay_banner() {
       echo "🤖 Adding mock cloud ASR provider (docker-compose.mock-asr.yml)"
       echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
       echo "   Scenarios: ok (default) error malformed upload-reject" ;;
+    embeddings) embeddings_banner ;;
     llm_test)
       echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
       echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
@@ -1394,6 +1402,7 @@ FRESH_AUTHENTIK_PORT_VARS=(
 # Deleting the entry from FRESH_KEYCLOAK_PORT_VARS would "fix" this by breaking isolation.
 OT_PROFILE_GATED_PORT_VARS=(
   "STEP_CA_PORT"   # step-ca, profiles: ["pki"] in docker-compose.keycloak.yml
+  "EMBEDDINGS_NEXT_PORT"  # text-embeddings-next, profiles: ["embeddings-switch"] in docker-compose.embeddings.yml
 )
 
 FRESH_LDAP_PORT_VARS=(
@@ -2147,6 +2156,7 @@ parse_stack_options() {
   WITH_DIAR_NATIVE_FLAG=""
   NO_DIAR_NATIVE_FLAG=""
   WITH_LLM_TEST_FLAG=""
+  WITH_EMBEDDINGS_FLAG=""; EMBEDDINGS_GPU_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -2307,6 +2317,10 @@ parse_stack_options() {
         WITH_LLM_TEST_FLAG="--with-llm-test"
         shift
         ;;
+      --with-embeddings|--with-embeddings=*)
+        embeddings_parse_flag "$1" || exit 2
+        shift
+        ;;
       --with-keycloak-test)
         WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
         shift
@@ -2433,6 +2447,12 @@ start_app() {
       _port_vars+=("${FRESH_LLM_TEST_PORT_VARS[@]}")
       _aux_services+=("${FRESH_LLM_TEST_SERVICES[@]}")
       _aux_files+=("$(overlay_file_for WITH_LLM_TEST_FLAG)")
+    fi
+    if [ -n "$WITH_EMBEDDINGS_FLAG" ]; then
+      _port_vars+=("${FRESH_EMBEDDINGS_PORT_VARS[@]}")
+      _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]}")
+      _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
+      [ -n "$EMBEDDINGS_GPU_FLAG" ] && _aux_files+=("$EMBEDDINGS_GPU_OVERLAY")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
@@ -2784,29 +2804,9 @@ start_app() {
   # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
   add_pki_overlay
 
-  # Add mock LLM provider if requested
-  if [ -n "$WITH_MOCK_LLM_FLAG" ]; then
-    if [ -f "docker-compose.mock-llm.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.mock-llm.yml"
-      echo "🤖 Adding mock LLM provider (docker-compose.mock-llm.yml)"
-      echo "   From containers: http://mock-llm:5199/v1   From host: http://localhost:${MOCK_LLM_PORT:-5199}/v1"
-      echo "   Models: mock-gpt (normal) mock-echo mock-empty mock-error mock-slow"
-    else
-      echo "⚠️  --with-mock-llm specified but docker-compose.mock-llm.yml not found"
-    fi
-  fi
+  add_flag_overlay WITH_MOCK_LLM_FLAG
 
-  # Add mock cloud ASR provider if requested
-  if [ -n "$WITH_MOCK_ASR_FLAG" ]; then
-    if [ -f "docker-compose.mock-asr.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.mock-asr.yml"
-      echo "🤖 Adding mock cloud ASR provider (docker-compose.mock-asr.yml)"
-      echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
-      echo "   Scenarios: ok (default) error malformed upload-reject"
-    else
-      echo "⚠️  --with-mock-asr specified but docker-compose.mock-asr.yml not found"
-    fi
-  fi
+  add_flag_overlay WITH_MOCK_ASR_FLAG
 
   # Add the opt-in tmpfs override for the pipeline_scratch handoff volume if requested
   # (issue #661 E5). No isolation dispatch needed: the overlay declares neither `ports:`
@@ -2827,18 +2827,9 @@ start_app() {
   # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
   add_diar_native_overlay start
 
-  # Add real GPU-backed LLM test provider if requested
-  if [ -n "$WITH_LLM_TEST_FLAG" ]; then
-    if [ -f "docker-compose.llm-test.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.llm-test.yml"
-      echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
-      echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
-      echo "   Model: ${LLM_TEST_SERVED_NAME:-gemma-4-e4b}   GPU: ${LLM_TEST_GPU_DEVICE_ID:-2}"
-      echo "   Ollama alternative (not auto-started): docker compose ... --profile ollama up -d llm-test-ollama"
-    else
-      echo "⚠️  --with-llm-test specified but docker-compose.llm-test.yml not found"
-    fi
-  fi
+  add_flag_overlay WITH_LLM_TEST_FLAG
+  add_flag_overlay WITH_EMBEDDINGS_FLAG
+  add_embeddings_gpu_overlay
 
   # Add LDAP test container (LDAPS + trusted CA) if requested
   add_flag_overlay WITH_LDAP_TEST_FLAG
@@ -3030,6 +3021,7 @@ start_app() {
     [ -n "$WITH_SMB_TEST_FLAG" ] && _pf_ports+=("${FRESH_SMB_PORT_VARS[@]}")
     [ -n "$WITH_MONITORING_FLAG" ] && _pf_ports+=("${FRESH_MONITORING_PORT_VARS[@]}")
     [ -n "$WITH_LLM_TEST_FLAG" ] && _pf_ports+=("${FRESH_LLM_TEST_PORT_VARS[@]}")
+    [ -n "$WITH_EMBEDDINGS_FLAG" ] && _pf_ports+=("${FRESH_EMBEDDINGS_PORT_VARS[@]}")
     # Keycloak (issue #630): this list previously covered every aux test overlay except
     # keycloak-test/authentik-test, so a bound 8180 failed deep inside `compose up --wait`
     # instead of failing fast here. Only Keycloak is added — Authentik is out of scope
@@ -3313,6 +3305,9 @@ reset_and_init() {
   add_diar_native_overlay start
 
   add_flag_overlay WITH_LLM_TEST_FLAG
+
+  add_flag_overlay WITH_EMBEDDINGS_FLAG
+  add_embeddings_gpu_overlay
 
   add_flag_overlay WITH_LDAP_TEST_FLAG
   add_ldap_test_trust_overlay
@@ -4173,10 +4168,7 @@ case "$1" in
     # Uses docker-compose.bench.yml which mounts fresh named volumes for
     # postgres, minio, and opensearch, completely separate from the NAS dataset.
     BENCH_SUBCOMMAND="${2:-help}"
-    # NOTE: docker-compose.override.yml is intentionally excluded — it mounts ./backend:/app
-    # which makes the running code track the current git branch instead of the built image.
-    # docker-compose.bench.yml provides its own build/image definitions without source mounts.
-    BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml"
+    bench_stack_env
     # Named volumes are <compose project>_<volume>; the project is the one compose resolves for
     # this checkout, not a literal (a differently named directory has different volumes).
     BENCH_VOLUME_PREFIX="$(ot_compose_project)"
@@ -4494,7 +4486,7 @@ case "$1" in
         if [[ "$BENCH_SUBCOMMAND" == "phase" ]]; then
           PHASE_NAME="${3:-}"
           if [[ -z "$PHASE_NAME" || "$PHASE_NAME" == --* ]]; then
-            echo "❌ Usage: ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N]"
+            echo "❌ Usage: ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N] [--gpu N]"
             exit 1
           fi
           ORCH_ARGS=(--phases "$PHASE_NAME" "${@:4}")
@@ -4612,7 +4604,7 @@ case "$1" in
       help|*)
         echo "🧪 Benchmark subcommands (isolated from NAS data):"
         echo "  bench all [--smoke|--quick|--full] [--phases a,b]  - Full end-to-end run (all phases, all metrics)"
-        echo "  bench phase <name> [--smoke|--quick|--full]        - Run a single phase end-to-end"
+        echo "  bench phase <name> [--smoke|--quick|--full] [--gpu N]     - Run a single phase end-to-end"
         echo "  bench collate                            - Aggregate metrics into master + whitepaper tables"
         echo "  bench start [master|branch|current|<name>]- Wipe bench volumes, switch branch, start bench stack (default: current)"
         echo "  bench stop                               - Stop bench stack (keep volumes)"

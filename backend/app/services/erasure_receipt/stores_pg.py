@@ -267,6 +267,10 @@ EXEMPT_TABLES: dict[str, str] = {
     "auth_config": _NOT_PERSONAL,
     "auth_config_audit": _COMPLIANCE,
     "scim_token": _NOT_PERSONAL,
+    "service_token": (
+        "removed by ON DELETE CASCADE with the service account; integration credential, "
+        "no personal content"
+    ),
     "email_notification_config": _NOT_PERSONAL,
     "organization_policy": "organization settings; the actor key is FK SET NULL",
     "erasure_receipt": _COMPLIANCE,

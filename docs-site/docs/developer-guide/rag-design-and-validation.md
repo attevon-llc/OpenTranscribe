@@ -364,7 +364,7 @@ nobody re-implements a solved problem and everyone can tell which parts are deli
 | What it does | Industry name | What actually runs it |
 |---|---|---|
 | keyword scoring | **BM25** | OpenSearch, native |
-| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim) running **inside OpenSearch** via ML Commons — not a Python embedding call |
+| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim), by default running **inside OpenSearch** via ML Commons; `SEARCH_EMBEDDING_PROVIDER=remote` computes the same vectors app-side (#1232) |
 | combining the two | **hybrid search + Reciprocal Rank Fusion** | OpenSearch `score-ranker-processor`, `rank_constant` 30 |
 | retrieve a small unit, answer from a bigger one | **parent-document / small-to-big retrieval** | the Stage 2 digest tier — a per-file extractive summary indexed alongside chunks |
 | summarise more documents than fit in a context | **map-reduce summarization** | Stage 4, two levels over digests |
@@ -396,8 +396,9 @@ import a framework to obtain a control-flow pattern**. The test we apply, in ord
 
 1. **Does the package do genuinely hard work?** Format parsing, tokenization, ranking metrics,
    embeddings, OCR — yes. Fan out N calls and combine the results — no.
-2. **Does it duplicate a layer we already run?** Our embeddings execute *inside OpenSearch* via ML
-   Commons, and fusion is OpenSearch-native. A framework that brings its own vector store and
+2. **Does it duplicate a layer we already run?** Our embeddings run behind one provider seam
+   (`services/embeddings`: inside OpenSearch via ML Commons by default, or app-side), and fusion
+   is OpenSearch-native. A framework that brings its own vector store and
    retriever adds a second implementation of a layer we already have.
 3. **What does it cost the published image?** We publish containers. Dependency weight and
    licence are release concerns, not preferences.

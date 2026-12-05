@@ -44,4 +44,24 @@ describe('RedactionControls', () => {
     expect(getByText('settings.contentRedaction.scanNothingFound')).toBeTruthy();
     expect(queryByText('settings.contentRedaction.notRedacted')).toBeNull();
   });
+
+  it('says the audio is not redacted while the redacted transcript is shown', () => {
+    const { getByText } = render(RedactionControls, {
+      props: { showRedactionToggle: true, showOriginal: false, redactionEnabled: true },
+    });
+
+    expect(getByText('player.redaction.audioNotRedacted')).toBeTruthy();
+  });
+
+  it('omits the audio notice when redaction is not applied to the shown transcript', () => {
+    const original = render(RedactionControls, {
+      props: { showRedactionToggle: true, showOriginal: true, redactionEnabled: true },
+    });
+    expect(original.queryByText('player.redaction.audioNotRedacted')).toBeNull();
+
+    const off = render(RedactionControls, {
+      props: { canViewOriginal: true, redactionEnabled: false },
+    });
+    expect(off.queryByText('player.redaction.audioNotRedacted')).toBeNull();
+  });
 });

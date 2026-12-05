@@ -18,6 +18,7 @@ Configuration is managed via settings:
 
 import hashlib
 import logging
+import math
 import time
 from collections.abc import Callable
 from urllib.parse import parse_qsl
@@ -28,7 +29,12 @@ from urllib.parse import urlunsplit
 import redis
 from fastapi import Request
 from fastapi import Response
+from limits import RateLimitItemPerMinute
 from limits.errors import ConfigurationError
+from limits.errors import StorageError
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
+from limits.strategies import RateLimiter
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from starlette.responses import JSONResponse
@@ -254,6 +260,45 @@ _client_ip_key = _get_key_func()
 
 # Global limiter instance
 limiter = _create_limiter()
+
+
+#: Per-process stand-in while the shared storage is unreachable, so a per-token limit stays
+#: enforced (per replica) instead of failing open. Same strategy as the app limiter.
+_keyed_fallback = FixedWindowRateLimiter(MemoryStorage())
+
+
+def hit_keyed_limit(namespace: str, key: str, per_minute: int) -> int | None:
+    """Count one hit of ``key`` against ``per_minute`` in ``namespace``; seconds to wait if over.
+
+    For limits keyed by something other than the client address (issue #1393: one service
+    token, or the refusal-audit throttle of one token). It drives the app limiter's own
+    strategy over the shared Redis storage (slowapi's public ``Limiter.limiter``, which is
+    already the in-memory fallback while slowapi has marked the storage dead), so there is no
+    second store. A storage error on this call degrades to per-process counting and is counted
+    like every other degraded security control.
+
+    Returns:
+        ``None`` when the hit is within the limit (or limiting is disabled), else the whole
+        seconds until the window resets (at least 1), for ``Retry-After``.
+    """
+    if not settings.RATE_LIMIT_ENABLED:
+        return None
+    item = RateLimitItemPerMinute(per_minute)
+    strategy: RateLimiter = limiter.limiter
+    try:
+        allowed = strategy.hit(item, namespace, key)
+    except (redis.exceptions.RedisError, StorageError):
+        logger.warning("Rate limit storage unreachable for %s; counting per process", namespace)
+        record_degradation("rate_limit", "local")
+        strategy = _keyed_fallback
+        allowed = strategy.hit(item, namespace, key)
+    if allowed:
+        return None
+    try:
+        reset_time = strategy.get_window_stats(item, namespace, key).reset_time
+    except (redis.exceptions.RedisError, StorageError):
+        return 60
+    return max(1, math.ceil(reset_time - time.time()))
 
 
 def get_auth_rate_limit() -> str:

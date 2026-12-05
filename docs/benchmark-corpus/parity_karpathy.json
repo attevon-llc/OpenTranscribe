@@ -1,0 +1,28 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Karpathy hand-labelled recording (acceptance only)",
+  "gate_tier": "A",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 1.11,
+  "files": [
+    {
+      "uuid": "bcaecb8c-1048-5a4f-8ada-3aaebdb73aaf",
+      "recording_id": "karpathy_full",
+      "dataset": "karpathy",
+      "split": "-",
+      "filename": "audio.wav",
+      "duration_s": 3991.243,
+      "size_mb": 122,
+      "sha256": "e3a6deb0992e8fb59b1e93d89e29d72520935820d53858b21bbe7bc527b71e16",
+      "reference_rttm": "reference.rttm",
+      "reference_words": "reference.words.json",
+      "tier": 1
+    }
+  ],
+  "note": "Acceptance fixture only: a gate reads it, nothing is tuned on it. Audio root is the Karpathy directory."
+}

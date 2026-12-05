@@ -1,0 +1,29 @@
+# Kernel tolerances of ot-whisper (WN plan section 3.2, "Kernel tolerances").
+#
+# `[classes.*]` are the provisional classes of the plan. Each kernel is listed under `[kernels.*]`
+# at the first kernel leg, with the class that fits and, only if the measured agreement of its host
+# reference with the oracle (times two) needs it, an override. An override that is looser than its
+# class must carry a `reason`; the loader refuses it otherwise. A kernel that is not listed has no
+# tolerance and its parity test fails: there is no default that passes.
+
+# Bit-equal: im2col, pack, embed, KV write, advance, argmax, beam apply, token gather.
+[classes.exact]
+max_ulp = 0
+
+# One FP16 rounding: GELU, add, positions. At most 1 ulp, on at most 0.01% of elements. GELU is
+# checked over all 65,536 FP16 inputs.
+[classes.one_rounding]
+max_ulp = 1
+max_differing_fraction = 0.0001
+
+# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax.
+[classes.accumulation_order]
+max_ulp = 2
+
+# Fused encoder attention against the FP32 reference.
+[classes.fused]
+max_rel_l2 = 0.002
+
+# Log-mel against the FP64 reference, in the normalised domain.
+[classes.front_end]
+max_abs = 0.001

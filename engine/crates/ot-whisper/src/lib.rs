@@ -3,7 +3,13 @@
 //! Plan: `docs/design/v080_opt_wn_native_whisper_plan.md`. This crate takes **token ids**, never
 //! text: the prompt builder, tokenizer and window planner belong to `ot-engine-asr` (WN-10).
 //!
-//! What lives here so far (lane LN-C3, plan section 5.8):
+//! What lives here so far:
+//!
+//! - [`parity`] (lane LN-A, plan section 5.1): the comparison helpers every kernel, stage and
+//!   pipeline test is judged with: FP16 ulp, relative L2, max-abs, token edit rate, the tolerance
+//!   classes of `tests/kernel_tolerances.toml`, and writers for the Python scorers' documents.
+//!
+//! From lane LN-C3 (plan section 5.8):
 //!
 //! - [`search`]: the host side of decoding. Validated decode options, hypothesis selection,
 //!   the quality rules (compression ratio, log probability, no-speech), temperature fallback,
@@ -18,6 +24,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod parity;
 pub mod reference;
 pub mod search;
 pub mod vocab;

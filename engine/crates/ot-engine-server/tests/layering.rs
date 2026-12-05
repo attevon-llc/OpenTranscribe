@@ -24,11 +24,13 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),
         ),
         ("ot-engine-server", None),
+        // WN-10: the native Whisper runtime stands alone so it can be measured and handed
+        // upstream without the engine.
+        ("ot-whisper", Some(&[][..])),
+        ("ot-whisper-bench", Some(&["ot-whisper"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
         ("ot-ptx-sm120", Some(&[][..])),
-        // WN-10: the native Whisper runtime depends on no engine crate.
-        ("ot-whisper", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }
@@ -168,6 +170,15 @@ fn only_the_server_may_depend_on_the_proto_crate() {
     assert!(found.contains(
         &"ot-engine-diar depends on ot-engine-proto; only ot-engine-server may".to_owned()
     ));
+}
+
+#[test]
+fn the_whisper_runtime_depending_on_an_engine_crate_is_reported() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-whisper");
+    edges.push(("ot-whisper", &["ot-engine-core"], &[]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(found, ["ot-whisper must not depend on ot-engine-core"]);
 }
 
 #[test]

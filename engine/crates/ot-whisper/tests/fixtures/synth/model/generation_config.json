@@ -1,0 +1,49 @@
+{
+  "alignment_heads": [
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      1
+    ]
+  ],
+  "begin_suppress_tokens": [
+    454,
+    535
+  ],
+  "bos_token_id": 535,
+  "decoder_start_token_id": 536,
+  "eos_token_id": 535,
+  "is_multilingual": true,
+  "lang_to_id": {
+    "<|de|>": 538,
+    "<|en|>": 537,
+    "<|es|>": 540,
+    "<|fr|>": 539
+  },
+  "max_initial_timestamp_index": 50,
+  "max_length": 448,
+  "no_timestamps_token_id": 546,
+  "pad_token_id": 535,
+  "prev_sot_token_id": 544,
+  "return_timestamps": false,
+  "suppress_tokens": [
+    101,
+    152,
+    218,
+    256,
+    357,
+    400,
+    421,
+    434,
+    443,
+    481
+  ],
+  "task_to_id": {
+    "transcribe": 542,
+    "translate": 541
+  },
+  "transformers_version": "5.10.4"
+}

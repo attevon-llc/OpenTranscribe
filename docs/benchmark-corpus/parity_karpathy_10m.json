@@ -1,0 +1,28 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Karpathy first ten minutes (acceptance only)",
+  "gate_tier": "A",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 0.17,
+  "files": [
+    {
+      "uuid": "9c48be89-d87f-55ad-841e-7f798cc68e18",
+      "recording_id": "karpathy_10m",
+      "dataset": "karpathy",
+      "split": "-",
+      "filename": "karpathy_10m.wav",
+      "duration_s": 600.0,
+      "size_mb": 18,
+      "sha256": "79de3f5693926ab1f19476549fbca071135516893310b8a15cec21fdff360e65",
+      "reference_rttm": "reference.rttm",
+      "reference_words": "reference.words.json",
+      "tier": 1
+    }
+  ],
+  "note": "Acceptance fixture only: a gate reads it, nothing is tuned on it. Audio root is the Karpathy directory."
+}

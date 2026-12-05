@@ -105,8 +105,9 @@ log_format = "json"
 [models.speakrs-community1]
 # "pinned" (loaded at start) or "lazy" (loaded on first use).
 residency = "pinned"
-# Directory of the model files.
-dir = "/models/engine/speakrs"
+# Directory of the model files: <models root>/speakrs/<revision>, where `ot-engine models pull`
+# puts the set pinned in engine/models/manifest.toml (a test keeps the two in step).
+dir = "/models/engine/speakrs/67f963b6a1d94fcd4678948237b3cc8bd69bf1d8"
 # "cuda", "cuda-fast" or "cpu".
 mode = "cuda"
 # Segmentation precision: "fp32" or "tf32".

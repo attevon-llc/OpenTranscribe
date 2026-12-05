@@ -1,0 +1,174 @@
+//! `ot-engine models pull | verify | lock | status` (plan D2, section 8.4).
+//!
+//! `pull` is the only subcommand that opens a network connection; it runs from the model-download
+//! step in a one-shot container. The others read files. Exit codes: 0 done, 1 the work failed (a
+//! download, a mismatch, a state that is not `verified`), 2 bad input (a manifest that does not
+//! parse, an unknown set).
+
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Args, Subcommand};
+use ot_engine_server::models::ModelsError;
+use ot_engine_server::models::manifest::Manifest;
+use ot_engine_server::models::provision::{self, State};
+use ot_engine_server::models::pull::{self, DEFAULT_ENDPOINT, PullOptions};
+
+/// The models root inside the engine containers.
+const DEFAULT_ROOT: &str = "/models/engine";
+
+/// The `models` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum ModelsCommand {
+    /// Download a set at its pinned revision into the models directory.
+    Pull(SetArgs),
+    /// Re-hash a set against the manifest and write the provisioning marker.
+    Verify(SetArgs),
+    /// Take size and sha256 of a pulled set from disk into the manifest text.
+    Lock(LockArgs),
+    /// Print the provisioning state of a set; exit 0 only when it is `verified`.
+    Status(SetArgs),
+}
+
+/// What every `models` subcommand needs.
+#[derive(Debug, Args)]
+pub struct SetArgs {
+    /// The set, as named in the manifest.
+    #[arg(long, default_value = "diar")]
+    set: String,
+    /// The models root (`<models volume>/engine`).
+    #[arg(long, default_value = DEFAULT_ROOT)]
+    models_dir: PathBuf,
+    /// Read this manifest instead of the one compiled into the binary.
+    #[arg(long)]
+    manifest: Option<PathBuf>,
+}
+
+/// Arguments of `models lock`.
+#[derive(Debug, Args)]
+pub struct LockArgs {
+    #[command(flatten)]
+    set: SetArgs,
+    /// Rewrite the manifest file given by `--manifest` in place instead of printing it.
+    #[arg(long, requires = "manifest")]
+    write: bool,
+}
+
+fn manifest_text(args: &SetArgs) -> Result<String, ModelsError> {
+    match &args.manifest {
+        Some(path) => std::fs::read_to_string(path)
+            .map_err(|e| ModelsError::io(format!("reading {}", path.display()), e)),
+        None => Ok(ot_engine_server::models::manifest::EMBEDDED.to_owned()),
+    }
+}
+
+fn fail(err: &ModelsError) -> ExitCode {
+    let _ = writeln!(std::io::stderr(), "{err}");
+    ExitCode::from(match err {
+        ModelsError::Manifest(_) | ModelsError::UnknownSet(_) => 2,
+        _ => 1,
+    })
+}
+
+/// Runs a `models` subcommand.
+pub fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
+    let result = match command {
+        ModelsCommand::Pull(a) => pull_set(a, out),
+        ModelsCommand::Verify(a) => verify_set(a, out),
+        ModelsCommand::Lock(a) => lock_set(a, out),
+        ModelsCommand::Status(a) => return status(a, out),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => fail(&e),
+    }
+}
+
+fn load(args: &SetArgs) -> Result<Manifest, ModelsError> {
+    Manifest::parse(&manifest_text(args)?)
+}
+
+fn pull_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let manifest = load(args)?;
+    let set = manifest.set(&args.set)?;
+    let options = PullOptions {
+        endpoint: std::env::var("HF_ENDPOINT").unwrap_or_else(|_| DEFAULT_ENDPOINT.to_owned()),
+        token: std::env::var("HF_TOKEN").ok().filter(|t| !t.is_empty()),
+    };
+    let _ = writeln!(
+        out,
+        "pulling set `{}`: {} at {} (licence {}{})",
+        args.set,
+        set.repository,
+        set.revision,
+        set.license,
+        if set.gated { ", gated" } else { ", ungated" }
+    );
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| ModelsError::io("starting the runtime", e))?;
+    let pulled = rt.block_on(pull::pull(&args.models_dir, &manifest, &args.set, &options))?;
+    let _ = writeln!(
+        out,
+        "downloaded {}, already present {}",
+        pulled.downloaded.len(),
+        pulled.skipped.len()
+    );
+    if pulled.unlocked {
+        let _ = writeln!(
+            out,
+            "the manifest does not lock this set yet: nothing was checked. Run `models lock` \
+             and commit the manifest before `verify` can pass."
+        );
+    }
+    Ok(())
+}
+
+fn verify_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let manifest = load(args)?;
+    let verified = provision::verify(&args.models_dir, &manifest, &args.set)?;
+    let _ = writeln!(
+        out,
+        "verified set `{}` at {}: {} files, marker {}",
+        args.set,
+        verified.revision,
+        verified.files.len(),
+        args.models_dir.join(provision::MARKER).display()
+    );
+    Ok(())
+}
+
+fn lock_set(args: &LockArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let text = manifest_text(&args.set)?;
+    let locked = provision::lock(&args.set.models_dir, &text, &args.set.set)?;
+    match (&args.set.manifest, args.write) {
+        (Some(path), true) => {
+            std::fs::write(path, locked)
+                .map_err(|e| ModelsError::io(format!("writing {}", path.display()), e))?;
+            let _ = writeln!(out, "locked set `{}` in {}", args.set.set, path.display());
+        }
+        _ => {
+            let _ = write!(out, "{locked}");
+        }
+    }
+    Ok(())
+}
+
+fn status(args: &SetArgs, out: &mut dyn Write) -> ExitCode {
+    let manifest = match load(args) {
+        Ok(m) => m,
+        Err(e) => return fail(&e),
+    };
+    let status = provision::evaluate(&args.models_dir, &manifest, &args.set);
+    let _ = writeln!(out, "{}", status.state.as_str());
+    if !status.reason.is_empty() {
+        let _ = writeln!(std::io::stderr(), "{}", status.reason);
+    }
+    if status.state == State::Verified {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}

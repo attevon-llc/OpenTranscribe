@@ -1,0 +1,85 @@
+//! Pinned model provisioning (plan D2): the manifest of repositories, revisions and hashes, the
+//! one download path, and the marker the serving process reads at start.
+//!
+//! - [`manifest`]: `engine/models/manifest.toml`, compiled in, parsed strictly.
+//! - [`pull`]: `ot-engine models pull`, the only code of the engine that touches the network. It
+//!   runs from the model-download step in a one-shot container, never in the serving container.
+//! - [`provision`]: `verify` (re-hash, write `engine-provision.json`) and [`provision::evaluate`],
+//!   the cheap read the serving process does at start.
+
+pub mod manifest;
+pub mod provision;
+pub mod pull;
+
+use std::path::PathBuf;
+
+/// What can go wrong provisioning a model set.
+#[derive(Debug, thiserror::Error)]
+pub enum ModelsError {
+    /// The manifest is malformed or inconsistent.
+    #[error("manifest: {0}")]
+    Manifest(String),
+    /// The named set is not in the manifest.
+    #[error("no model set named `{0}` in the manifest")]
+    UnknownSet(String),
+    /// The set has no hashes yet, so nothing can be verified against it.
+    #[error(
+        "the manifest does not lock set `{0}` yet (size 0, empty sha256); pull it, then run \
+         `ot-engine models lock --set {0}` and commit the result"
+    )]
+    NotLocked(String),
+    /// A file differs from the manifest.
+    #[error("{file}: {what}")]
+    Mismatch {
+        /// File name in the set.
+        file: String,
+        /// What differs.
+        what: String,
+    },
+    /// A file the set needs is not on disk.
+    #[error("{} is missing; run `ot-engine models pull --set {set}`", path.display())]
+    Missing {
+        /// The path.
+        path: PathBuf,
+        /// The set.
+        set: String,
+    },
+    /// A download failed.
+    #[error("download of {url}: {message}")]
+    Download {
+        /// The URL.
+        url: String,
+        /// Why.
+        message: String,
+    },
+    /// An I/O error.
+    #[error("{context}: {source}")]
+    Io {
+        /// What was being done.
+        context: String,
+        /// The error.
+        source: std::io::Error,
+    },
+}
+
+impl ModelsError {
+    /// An I/O error with what was being done.
+    #[must_use]
+    pub fn io(context: impl Into<String>, source: std::io::Error) -> Self {
+        Self::Io {
+            context: context.into(),
+            source,
+        }
+    }
+}
+
+/// Lower-case hex of `bytes`.
+#[must_use]
+pub fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+            out.push_str(&format!("{b:02x}"));
+            out
+        })
+}

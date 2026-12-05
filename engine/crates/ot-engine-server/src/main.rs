@@ -6,6 +6,7 @@
 mod client;
 mod config_cli;
 mod engine_cli;
+mod models_cli;
 
 use std::process::ExitCode;
 
@@ -29,6 +30,9 @@ enum Command {
     /// Check and print the engine configuration.
     #[command(subcommand)]
     Config(config_cli::ConfigCommand),
+    /// Provision the pinned model sets: pull, verify, lock, status.
+    #[command(subcommand)]
+    Models(models_cli::ModelsCommand),
     /// Measurement and smoke calls to a running engine, and GPU tools (feature `kernels`).
     #[command(subcommand)]
     Client(client::ClientCommand),
@@ -42,6 +46,7 @@ fn main() -> ExitCode {
         Some(Command::Config(cmd)) => {
             config_cli::run(&cmd, &mut std::io::stdout(), &mut std::io::stderr())
         }
+        Some(Command::Models(cmd)) => models_cli::run(&cmd, &mut std::io::stdout()),
         Some(Command::Client(cmd)) => client::run(&cmd),
         None => {
             println!("ot-engine {}", env!("CARGO_PKG_VERSION"));

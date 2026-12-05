@@ -1,0 +1,455 @@
+//! `ot-engine models`: the manifest against the pinned speakrs crate, `verify` and its four
+//! states, `lock`, and `pull` against a local server. No GPU, no stack, no real network.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "test helpers; a failed unwrap is a failed test"
+)]
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::Arc;
+
+use ot_engine_server::models::manifest::{EMBEDDED, Manifest};
+use ot_engine_server::models::provision::{self, MARKER, State};
+use sha2::{Digest, Sha256};
+
+fn engine(args: &[&str], env: &[(&str, &str)]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ot-engine"))
+        .args(args)
+        .env_clear()
+        .envs(env.iter().copied())
+        .output()
+        .unwrap()
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn sha(bytes: &[u8]) -> String {
+    ot_engine_server::models::hex(&Sha256::digest(bytes))
+}
+
+const REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A manifest for a two-file set; locked when `lock` is true.
+fn fixture_manifest(files: &BTreeMap<&str, &[u8]>, lock: bool) -> String {
+    let mut out = format!(
+        "schema = 1\n[sets.fixture]\nrepository = \"acme/models\"\nrevision = \"{REVISION}\"\n\
+         dir = \"fixture\"\nlicense = \"CC-BY-4.0\"\ngated = false\n"
+    );
+    for (name, body) in files {
+        let (size, hash) = if lock {
+            (body.len(), sha(body))
+        } else {
+            (0, String::new())
+        };
+        out.push_str(&format!(
+            "[[sets.fixture.files]]\nname = \"{name}\"\nsize = {size}\nsha256 = \"{hash}\"\n"
+        ));
+    }
+    out
+}
+
+fn files() -> BTreeMap<&'static str, &'static [u8]> {
+    BTreeMap::from([("a.bin", &b"alpha"[..]), ("b.bin", &b"bravo-bravo"[..])])
+}
+
+fn place(root: &Path, files: &BTreeMap<&str, &[u8]>) {
+    let dir = root.join("fixture").join(REVISION);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, body) in files {
+        std::fs::write(dir.join(name), body).unwrap();
+    }
+}
+
+// ---- the shipped manifest against the pinned crate -------------------------------------
+
+#[test]
+fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads() {
+    let m = Manifest::embedded().unwrap();
+    let diar = m.set("diar").unwrap();
+    assert_eq!(diar.repository, speakrs::models::MODEL_REPOSITORY);
+    assert_eq!(diar.revision, speakrs::models::MODEL_REVISION);
+    // The native modes (cpu, cuda, cuda-fast) share one catalog arm in speakrs 0.8.1
+    // (src/models.rs, `catalog_assets`), so the cpu list is the cuda list.
+    let mut want = speakrs::models::required_model_files(speakrs::ExecutionMode::Cpu);
+    let mut have: Vec<String> = diar.files.iter().map(|f| f.name.clone()).collect();
+    want.sort();
+    have.sort();
+    assert_eq!(have, want);
+}
+
+#[test]
+fn a_wrong_revision_in_the_manifest_is_caught_by_the_comparison() {
+    let text = EMBEDDED.replacen(speakrs::models::MODEL_REVISION, &"0".repeat(40), 1);
+    let m = Manifest::parse(&text).unwrap();
+    assert_ne!(
+        m.set("diar").unwrap().revision,
+        speakrs::models::MODEL_REVISION
+    );
+}
+
+#[test]
+fn the_default_models_directory_is_where_pull_puts_the_set() {
+    let m = Manifest::embedded().unwrap();
+    let diar = m.set("diar").unwrap();
+    let loaded = ot_engine_config::load(&ot_engine_config::LoadInputs {
+        operator_file: None,
+        env: &ot_engine_config::MapEnv::default(),
+        gpu: None,
+    })
+    .unwrap();
+    let want = diar.path_under(Path::new("/models/engine"));
+    assert_eq!(
+        PathBuf::from(&loaded.config.models.speakrs_community1.dir),
+        want
+    );
+}
+
+#[test]
+fn only_the_models_command_can_open_a_download() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut stack = vec![src.clone()];
+    let mut offenders = Vec::new();
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let rel = path
+                .strip_prefix(&src)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            let body = std::fs::read_to_string(&path).unwrap();
+            let uses = body.contains("models::pull") || body.contains("pull::pull");
+            if uses && rel != "models_cli.rs" && rel != "models/mod.rs" {
+                offenders.push(rel);
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "{offenders:?} reach the download path"
+    );
+}
+
+// ---- verify and the four states ----------------------------------------------------------
+
+#[test]
+fn verify_passes_on_a_fixture_set_and_the_marker_reads_verified() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let manifest = Manifest::parse(&fixture_manifest(&files(), true)).unwrap();
+
+    assert_eq!(
+        provision::evaluate(root.path(), &manifest, "fixture").state,
+        State::Unverified
+    );
+    provision::verify(root.path(), &manifest, "fixture").unwrap();
+    assert!(root.path().join(MARKER).is_file());
+    let status = provision::evaluate(root.path(), &manifest, "fixture");
+    assert_eq!(status.state, State::Verified, "{}", status.reason);
+}
+
+#[test]
+fn verify_fails_on_one_flipped_byte_and_names_the_file() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let manifest = Manifest::parse(&fixture_manifest(&files(), true)).unwrap();
+    let victim = root.path().join("fixture").join(REVISION).join("b.bin");
+    let mut bytes = std::fs::read(&victim).unwrap();
+    bytes[3] ^= 0x01;
+    std::fs::write(&victim, bytes).unwrap();
+
+    let err = provision::verify(root.path(), &manifest, "fixture")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("b.bin") && err.contains("sha256"), "{err}");
+    assert!(
+        !root.path().join(MARKER).exists(),
+        "no marker for a failed verify"
+    );
+}
+
+#[test]
+fn a_changed_manifest_reads_stale_and_a_removed_file_reads_failed() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let manifest = Manifest::parse(&fixture_manifest(&files(), true)).unwrap();
+    provision::verify(root.path(), &manifest, "fixture").unwrap();
+
+    let mut other = files();
+    other.insert("b.bin", b"a different body");
+    let changed = Manifest::parse(&fixture_manifest(&other, true)).unwrap();
+    let stale = provision::evaluate(root.path(), &changed, "fixture");
+    assert_eq!(stale.state, State::Stale);
+    assert!(stale.reason.contains("models pull"), "{}", stale.reason);
+
+    std::fs::remove_file(root.path().join("fixture").join(REVISION).join("a.bin")).unwrap();
+    let failed = provision::evaluate(root.path(), &manifest, "fixture");
+    assert_eq!(failed.state, State::Failed);
+    assert!(failed.reason.contains("a.bin"), "{}", failed.reason);
+}
+
+#[test]
+fn an_unlocked_set_fails_closed_and_names_the_lock_command() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let manifest = Manifest::parse(&fixture_manifest(&files(), false)).unwrap();
+    let err = provision::verify(root.path(), &manifest, "fixture")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("models lock --set fixture"), "{err}");
+    assert_eq!(
+        provision::evaluate(root.path(), &manifest, "fixture").state,
+        State::Unverified
+    );
+}
+
+#[test]
+fn the_shipped_manifest_fails_verify_until_the_coordinator_locks_it() {
+    let root = tempfile::tempdir().unwrap();
+    let out = engine(
+        &[
+            "models",
+            "verify",
+            "--models-dir",
+            root.path().to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out.stderr).contains("models lock --set diar"),
+        "{}",
+        text(&out.stderr)
+    );
+}
+
+// ---- lock ---------------------------------------------------------------------------------
+
+#[test]
+fn lock_writes_the_hashes_of_what_is_on_disk_and_keeps_the_comments() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let manifest_dir = tempfile::tempdir().unwrap();
+    let manifest = manifest_dir.path().join("manifest.toml");
+    let body = format!("# kept\n{}", fixture_manifest(&files(), false));
+    std::fs::write(&manifest, &body).unwrap();
+
+    let out = engine(
+        &[
+            "models",
+            "lock",
+            "--set",
+            "fixture",
+            "--models-dir",
+            root.path().to_str().unwrap(),
+            "--manifest",
+            manifest.to_str().unwrap(),
+            "--write",
+        ],
+        &[],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let locked = std::fs::read_to_string(&manifest).unwrap();
+    assert!(locked.starts_with("# kept\n"));
+    let parsed = Manifest::parse(&locked).unwrap();
+    assert!(parsed.set("fixture").unwrap().is_locked());
+    assert_eq!(
+        parsed.set("fixture").unwrap().files[0].sha256,
+        sha(b"alpha")
+    );
+    provision::verify(root.path(), &parsed, "fixture").unwrap();
+}
+
+// ---- pull ---------------------------------------------------------------------------------
+
+/// Serves `/acme/models/resolve/<revision>/<name>` from memory; counts the requests.
+async fn serve_fixture(
+    files: BTreeMap<&'static str, &'static [u8]>,
+) -> (std::net::SocketAddr, Arc<std::sync::atomic::AtomicUsize>) {
+    use axum::Router;
+    use axum::extract::{Path as AxPath, State};
+    use axum::http::StatusCode;
+    use axum::routing::get;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[derive(Clone)]
+    struct Shared(Arc<BTreeMap<&'static str, &'static [u8]>>, Arc<AtomicUsize>);
+    async fn handler(
+        State(s): State<Shared>,
+        AxPath((rev, name)): AxPath<(String, String)>,
+    ) -> Result<Vec<u8>, StatusCode> {
+        s.1.fetch_add(1, Ordering::SeqCst);
+        if rev != REVISION {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        s.0.get(name.as_str())
+            .map(|b| b.to_vec())
+            .ok_or(StatusCode::NOT_FOUND)
+    }
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route("/acme/models/resolve/{rev}/{name}", get(handler))
+        .with_state(Shared(Arc::new(files), Arc::clone(&hits)));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    (addr, hits)
+}
+
+async fn pull_cli(manifest: &Path, root: &Path, addr: std::net::SocketAddr) -> Output {
+    let (manifest, root, endpoint) = (
+        manifest.to_str().unwrap().to_owned(),
+        root.to_str().unwrap().to_owned(),
+        format!("http://{addr}"),
+    );
+    tokio::task::spawn_blocking(move || {
+        engine(
+            &[
+                "models",
+                "pull",
+                "--set",
+                "fixture",
+                "--models-dir",
+                &root,
+                "--manifest",
+                &manifest,
+            ],
+            &[("HF_ENDPOINT", &endpoint)],
+        )
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn pull_downloads_hashes_verifies_and_skips_what_is_already_there() {
+    let (addr, hits) = serve_fixture(files()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stdout).contains("downloaded 2"),
+        "{}",
+        text(&out.stdout)
+    );
+    assert!(text(&out.stdout).contains("CC-BY-4.0"));
+    let parsed = Manifest::parse(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+    provision::verify(root.path(), &parsed, "fixture").unwrap();
+    assert!(
+        !root
+            .path()
+            .join("fixture")
+            .join(REVISION)
+            .join("a.bin.partial")
+            .exists(),
+        "no partial file is left behind"
+    );
+
+    let before = hits.load(std::sync::atomic::Ordering::SeqCst);
+    let again = pull_cli(&manifest, root.path(), addr).await;
+    assert!(text(&again.stdout).contains("downloaded 0, already present 2"));
+    assert_eq!(
+        hits.load(std::sync::atomic::Ordering::SeqCst),
+        before,
+        "no request"
+    );
+}
+
+#[tokio::test]
+async fn pull_refuses_a_file_that_is_not_what_the_manifest_pins() {
+    let mut served = files();
+    served.insert("b.bin", b"tampered-on-the-server");
+    let (addr, _) = serve_fixture(served).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = text(&out.stderr);
+    assert!(
+        stderr.contains("b.bin") && stderr.contains("manifest pins"),
+        "{stderr}"
+    );
+    let dir = root.path().join("fixture").join(REVISION);
+    assert!(dir.join("a.bin").is_file());
+    assert!(!dir.join("b.bin").exists() && !dir.join("b.bin.partial").exists());
+}
+
+#[tokio::test]
+async fn pull_of_an_unlocked_set_downloads_and_says_it_checked_nothing() {
+    let (addr, _) = serve_fixture(files()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), false)).unwrap();
+
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stdout).contains("does not lock this set"),
+        "{}",
+        text(&out.stdout)
+    );
+}
+
+#[tokio::test]
+async fn a_server_error_is_a_failed_pull_not_an_empty_file() {
+    let (addr, _) = serve_fixture(BTreeMap::new()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).contains("404"), "{}", text(&out.stderr));
+}
+
+// ---- status -------------------------------------------------------------------------------
+
+#[test]
+fn status_exits_0_only_when_verified() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let args = |extra: &str| {
+        engine(
+            &[
+                "models",
+                extra,
+                "--set",
+                "fixture",
+                "--models-dir",
+                root.path().to_str().unwrap(),
+                "--manifest",
+                manifest.to_str().unwrap(),
+            ],
+            &[],
+        )
+    };
+    let before = args("status");
+    assert_eq!(before.status.code(), Some(1));
+    assert_eq!(text(&before.stdout).trim(), "unverified");
+    assert_eq!(args("verify").status.code(), Some(0));
+    let after = args("status");
+    assert_eq!(after.status.code(), Some(0));
+    assert_eq!(text(&after.stdout).trim(), "verified");
+}

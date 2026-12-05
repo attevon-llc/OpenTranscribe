@@ -1231,9 +1231,13 @@ class TestPartialErasureIsReportedAsPartial:
         so a surviving digest section — verbatim transcript text — is reported
         here too. Which plane the count means is pinned behaviourally in
         ``unit/test_file_erasure_plane_verification.py``.
+
+        The count reads the rewrite alias ``all_alias()`` (``transcript_chunks_all``), which
+        holds every concrete chunk index of every vector space, so a survivor in any tenant's
+        space is reported (per-space topology, f10f5f190).
         """
-        from app.core.config import settings
         from app.services.gdpr_erasure_service import erase_user
+        from app.services.search.chunk_index_topology import all_alias
 
         user = _mk_user(db_session, "chunks_left")
         _mk_file_with_speaker(db_session, user)
@@ -1243,7 +1247,7 @@ class TestPartialErasureIsReportedAsPartial:
                 "app.services.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
-            fake_opensearch(counts={settings.OPENSEARCH_CHUNKS_INDEX: 4}) as cluster,
+            fake_opensearch(counts={all_alias(): 4}) as cluster,
             captured_audit() as fake_audit,
         ):
             summary = erase_user(db_session, user.id)
@@ -1251,7 +1255,7 @@ class TestPartialErasureIsReportedAsPartial:
         assert _stages(summary) == ["transcript_chunks"]
         assert "4 document(s) survive" in summary["errors"][0]["error"]
         assert summary["complete"] is False
-        assert settings.OPENSEARCH_CHUNKS_INDEX in cluster.refreshed, (
+        assert all_alias() in cluster.refreshed, (
             "the survivor count is a search — without a refresh first it can read "
             "documents a half-failed delete left behind as already gone (#435)"
         )

@@ -84,6 +84,15 @@ def test_app_provider_builds_a_knn_clause_from_its_vector() -> None:
     assert clause == {"knn": {"embedding": {"vector": [0.1, 0.2, 0.3], "k": 50}}}
 
 
+def test_app_provider_nests_the_filters_inside_the_knn_clause() -> None:
+    acl = [{"term": {"accessible_user_ids": 7}}]
+    with _use(_Provider(fail=False)):
+        clause = semantic_clause.semantic_clause("pricing decision", 50, model_id=None, filters=acl)
+
+    assert clause is not None
+    assert clause["knn"]["embedding"]["filter"] == {"bool": {"filter": acl}}
+
+
 def test_query_vectors_are_cached_per_text() -> None:
     provider = _Provider(fail=False)
     with _use(provider):

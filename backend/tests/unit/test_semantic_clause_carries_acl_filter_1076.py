@@ -12,8 +12,7 @@ test pins the shape that causes it, so it runs without a cluster: every ``neural
 clause the search bodies build must carry the filter itself
 (``neural.<field>.filter``, Lucene efficient filtering), not only its ``bool`` parent.
 
-Strict xfail until S2 moves the filter into ``semantic_clause.py``; the fix flips it
-to a hard pass (XPASS(strict) fails the run, forcing the marker's removal).
+``semantic_clause.py`` takes the filters and nests them in the clause (#1076 S2).
 """
 
 from __future__ import annotations
@@ -26,12 +25,6 @@ from app.services.search.collapse_bodies import _build_collapsed_search_body
 from app.services.search.hybrid_search_service import HybridSearchService
 
 pytestmark = [pytest.mark.unit]
-
-_KNOWN_BUG = pytest.mark.xfail(
-    strict=True,
-    reason="#1076 S2: the ACL filter wraps the neural clause as a post-filter on the "
-    "top-k kNN window instead of sitting inside it",
-)
 
 USER_ID = 1076
 
@@ -68,7 +61,6 @@ def _body(svc: HybridSearchService, *, starved: bool, monkeypatch: pytest.Monkey
     return body, filters
 
 
-@_KNOWN_BUG
 @pytest.mark.parametrize("starved", [False, True], ids=["hybrid", "neural-only"])
 def test_the_access_filter_reaches_the_neural_clause_itself(service, monkeypatch, starved):
     body, filters = _body(service, starved=starved, monkeypatch=monkeypatch)

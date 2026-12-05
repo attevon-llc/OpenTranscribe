@@ -247,7 +247,10 @@ def _search_with_two_phase(
 
     model_id = service._get_neural_model_id()
     semantic = semantic_clause(
-        search_query or query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id
+        search_query or query,
+        settings.SEARCH_RRF_WINDOW_SIZE,
+        model_id=model_id,
+        filters=filters,
     )
     if semantic is None:
         # Fall back to single-phase BM25 (no model, or the embedding provider failed)

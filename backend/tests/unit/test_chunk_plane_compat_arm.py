@@ -33,9 +33,17 @@ import pytest
 APP = Path(__file__).resolve().parents[3] / "backend" / "app"
 
 #: How a module names the chunks index. Since the versioned indices (#1232 Lane A) readers go
-#: through ``read_alias()`` and the indexing mixins through ``_write_index_name()``; the
-#: setting itself is the write alias.
-_CHUNKS_INDEX_MARKERS = ("OPENSEARCH_CHUNKS_INDEX", "read_alias()", "_write_index_name()")
+#: through ``read_alias()``, and since the per-tenant spaces (#978) through a space handle's
+#: ``.read_alias``; rewrites go through ``all_alias()`` and the indexing mixins through
+#: ``_rewrite_index_name()`` / ``_bulk_index_name()``; the setting itself is the write alias.
+_CHUNKS_INDEX_MARKERS = (
+    "OPENSEARCH_CHUNKS_INDEX",
+    "read_alias()",
+    ".read_alias",
+    "all_alias()",
+    "_rewrite_index_name()",
+    "_bulk_index_name(",
+)
 
 #: Client methods that read or rewrite documents.
 _OPENSEARCH_CALLS = {"search", "msearch", "count", "delete_by_query", "update_by_query"}

@@ -52,6 +52,8 @@ def _run(
     exec_rc: int = 0,
     model_doc: dict | None = None,
     pre_exported: str | None = None,
+    synonyms_mount: str = "",
+    synonyms_exported: str | None = None,
 ) -> tuple[str, str]:
     """Run the block; returns (value of INTEGRATION_ENV joined, combined output)."""
     bin_dir = tmp_path / "bin"
@@ -66,6 +68,7 @@ def _run(
     )
     (tmp_path / "model.json").write_text(json.dumps(doc), encoding="utf-8")
     (tmp_path / "exec.out").write_text(exec_out, encoding="utf-8")
+    (tmp_path / "inspect.out").write_text(synonyms_mount, encoding="utf-8")
     _write_exec(
         bin_dir / "docker",
         "#!/bin/bash\n"
@@ -82,6 +85,9 @@ def _run(
         f'    *) cat "{tmp_path}/exec.out"; exit {exec_rc} ;;\n'
         "  esac\n"
         "fi\n"
+        'if [ "$1" = "inspect" ]; then\n'
+        f'  cat "{tmp_path}/inspect.out"; exit 0\n'
+        "fi\n"
         "exit 0\n",
     )
     _write_exec(bin_dir / "curl", f'#!/bin/bash\ncat "{tmp_path}/model.json"\n')
@@ -92,6 +98,7 @@ COMPOSE_PROJECT_NAME=otfresh-fake
 # a8c5ba714: the gate resolves the stack through st_target/st_container (scripts/lib/stack-target.sh)
 # and exports the OBSERVED ports, instead of scraping `docker ps` itself. Stand in for that library.
 st_container() {{ echo fake-backend; }}
+source "{GATE.parent / "lib" / "gate-synonyms-dir.sh"}"
 export REDIS_PORT=5177 OPENSEARCH_PORT=9200
 {_extract_block()}
 echo "ENV=${{INTEGRATION_ENV[*]:-}}"
@@ -100,6 +107,9 @@ echo "ENV=${{INTEGRATION_ENV[*]:-}}"
     env.pop("OPENSEARCH_TEST_MODEL_ID", None)
     if pre_exported is not None:
         env["OPENSEARCH_TEST_MODEL_ID"] = pre_exported
+    env.pop("SEARCH_SYNONYMS_HOST_DIR", None)
+    if synonyms_exported is not None:
+        env["SEARCH_SYNONYMS_HOST_DIR"] = synonyms_exported
     proc = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True, env=env)
     assert proc.returncode == 0, proc.stderr
     out = proc.stdout + proc.stderr
@@ -163,3 +173,30 @@ def test_an_operator_exported_value_is_left_untouched(tmp_path: Path) -> None:
 
     assert value == ""
     assert "not provisioned" not in out
+
+
+@pytest.mark.unit
+def test_a_fresh_stacks_synonyms_directory_is_read_off_its_opensearch_container(
+    tmp_path: Path,
+) -> None:
+    """A --fresh stack binds its own synonyms directory; the refresh test must write THAT one."""
+    fresh_dir = "/repo/.fresh/v080w2/opensearch-synonyms"
+    value, _ = _run(tmp_path, synonyms_mount=fresh_dir)
+
+    assert value == f"env OPENSEARCH_TEST_MODEL_ID={MODEL_ID} SEARCH_SYNONYMS_HOST_DIR={fresh_dir}"
+
+
+@pytest.mark.unit
+def test_an_unreadable_synonyms_mount_is_not_exported_and_warns(tmp_path: Path) -> None:
+    value, out = _run(tmp_path, exec_out="MODELID:\n")
+
+    assert value == ""
+    assert "synonyms directory" in out
+
+
+@pytest.mark.unit
+def test_an_operator_exported_synonyms_directory_is_left_untouched(tmp_path: Path) -> None:
+    value, out = _run(tmp_path, synonyms_mount="/other", synonyms_exported="/operator/dir")
+
+    assert value == f"env OPENSEARCH_TEST_MODEL_ID={MODEL_ID}"
+    assert "synonyms directory" not in out

@@ -1,7 +1,7 @@
 //! `ot-engine client`: measurement and smoke commands that run next to an engine.
 //!
-//! `capacity`, `diarize` and `embed` call a running engine over gRPC ([`diar`]); `topk-bench`
-//! drives the GPU directly and needs the `kernels` feature ([`topk`]). One subcommand tree.
+//! `capacity`, `diarize` and `embed` call a running engine over gRPC (`diar`); `topk-bench`
+//! drives the GPU directly and needs the `kernels` feature (`topk`). One subcommand tree.
 
 mod diar;
 #[cfg(feature = "kernels")]

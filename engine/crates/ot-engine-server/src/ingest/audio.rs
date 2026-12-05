@@ -7,10 +7,10 @@
 //! V6), and hands the mapped file on as host PCM.
 //!
 //! **The decoder child is not built yet.** Which design it takes waits on M0 rows S8 and S13, so
-//! the decoder here is [`PendingDecoder`]: a canonical 16 kHz mono WAV under the scratch root
+//! the decoder here is `PendingDecoder`: a canonical 16 kHz mono WAV under the scratch root
 //! takes L1-D's WAV handoff and needs no child, and anything else is refused with the same typed
 //! refusal as an engine without ingest (`FAILED_PRECONDITION`, [`super::unavailable`]). When the
-//! child lands, `PendingDecoder` and the mapping in [`refusal`] go, and the child is built with
+//! child lands, `PendingDecoder` and the mapping in `refusal` go, and the child is built with
 //! `ChildSettings { require_sandbox: true, .. }`.
 
 use std::ops::Deref;

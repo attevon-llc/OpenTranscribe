@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod decode_settings;
 pub mod diar;
 pub mod gpu_glue;
 pub mod grpc;

@@ -18,6 +18,7 @@
   import "$styles/settings-form-panels.css";
   import "$styles/settings-provider-panels.css";
   import "$styles/settings-shared.css";
+  import "$styles/settings-token-panels.css";
   import "$styles/utilities.css";
 
   // Import auth store

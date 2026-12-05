@@ -22,7 +22,7 @@
   {onClose}
 >
   {#if token}
-    <div class="warning-box" role="alert">{$t('settings.serviceTokens.createdWarning')}</div>
+    <div class="token-warning" role="alert">{$t('settings.serviceTokens.createdWarning')}</div>
     <div class="token-reveal" data-testid="service-token-secret">
       <code>{token}</code>
       <CopyButton text={token} />
@@ -41,14 +41,6 @@
 </BaseModal>
 
 <style>
-  .warning-box {
-    background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-3);
-    font-size: var(--font-size-sm);
-    margin-bottom: var(--space-4);
-  }
 
   .curl-label {
     font-size: var(--font-size-sm);
@@ -56,22 +48,8 @@
     margin: 0 0 var(--space-2);
   }
 
-  .token-reveal {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: var(--space-2-5);
-    margin-bottom: var(--space-4);
-  }
 
   .token-reveal code {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-    word-break: break-all;
     direction: ltr;
     text-align: start;
   }

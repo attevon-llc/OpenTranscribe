@@ -235,7 +235,6 @@ frontend/src/components/settings/EmbeddingMigrationSettings.locked.test.ts	3	pre
 frontend/src/components/settings/EmbeddingMigrationSettings.policy.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/EngineSettings.dirty.test.ts	6	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/EngineSettings.requireSidecar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/GroupMappingSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/InstancePrivacyCard.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/IssueRow.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/LLMBudgetAdminCard.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
@@ -264,7 +263,6 @@ frontend/src/components/settings/QuarantinePanel.dates.test.ts	1	pre-existing du
 frontend/src/components/settings/QuarantinePanel.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/RedactionPolicySettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/RetentionSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/SCIMTokenSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SearchSettings.bootstrap.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SearchSettings.reembed.test.ts	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SearchSettings.statusUnavailable.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

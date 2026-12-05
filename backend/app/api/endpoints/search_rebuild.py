@@ -62,6 +62,7 @@ def rebuild_status(
         "write_index": current.write_index,
         "retained_indices": list(current.retained_indices),
         "run": run.to_public() if run else None,
+        "recent_runs": [r.to_public() for r in runs.recent_runs(10)],
     }
 
 

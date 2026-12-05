@@ -124,24 +124,12 @@ def begin_rebuild(
     refusal = disk_refusal(client, live)
     if refusal:
         raise RebuildConflictError(refusal)
-
-    run_id = uuid.uuid4().hex
-    if not runs.claim_active(run_id):
+    if runs.active_run() is not None:
         raise RebuildConflictError("A search index rebuild is already in progress.")
+
     spec = spec_for(model_name, settings.SEARCH_EMBEDDING_PROVIDER)
     target = topology.next_index_name(topology.list_versioned_indices(client))
-    pipeline: str | None = None
-    try:
-        if spec.provider == PROVIDER_OPENSEARCH and ml_model_id:
-            pipeline = _put_build_pipeline(target, ml_model_id)
-        from app.services.search.index_admin import create_versioned_index
-
-        create_versioned_index(target, spec, ml_model_id=ml_model_id, building=True)
-        apply_alias_actions(client, topology.attach_building_actions(live, target))
-    except OpenSearchException:
-        runs.release_active(run_id)
-        _delete_pipeline(pipeline)
-        raise
+    run_id = str(uuid.uuid4())
     run = RebuildRun(
         run_id=run_id,
         state=RebuildState.BUILDING.value,
@@ -152,10 +140,27 @@ def begin_rebuild(
         spec=spec,
         ml_model_id=ml_model_id,
         previous_ml_model_id=previous_ml_model_id,
-        build_pipeline=pipeline,
+        build_pipeline=(
+            build_pipeline_id(target)
+            if spec.provider == PROVIDER_OPENSEARCH and ml_model_id
+            else None
+        ),
         triggered_by=triggered_by,
     )
-    runs.save_run(run)
+    # The durable INSERT is the claim (one active run, enforced by a unique index), taken
+    # before anything is created in the cluster.
+    if not runs.create_run(run):
+        raise RebuildConflictError("A search index rebuild is already in progress.")
+    try:
+        if run.build_pipeline and ml_model_id:
+            _put_build_pipeline(target, ml_model_id)
+        from app.services.search.index_admin import create_versioned_index
+
+        create_versioned_index(target, spec, ml_model_id=ml_model_id, building=True)
+        apply_alias_actions(client, topology.attach_building_actions(live, target))
+    except OpenSearchException:
+        fail(run, "The rebuild could not create its index.")
+        raise
     logger.info("Chunk rebuild %s: %s -> %s (%s)", run_id, live, target, model_name)
     return run
 

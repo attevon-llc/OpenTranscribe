@@ -21,6 +21,8 @@ import time
 from contextlib import AbstractContextManager
 from typing import Any
 
+from opensearchpy.exceptions import OpenSearchException
+
 from app.core.celery import celery_app
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
@@ -234,9 +236,9 @@ def finalize_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
             return {"status": "not_building"}
         try:
             chunk_rebuild.swap(run, copy_files_into)
-        except chunk_rebuild.RebuildVerificationError:
+        except (chunk_rebuild.RebuildVerificationError, OpenSearchException) as exc:
             chunk_rebuild.fail(run, "The rebuilt index failed verification.")
-            return {"status": "failed"}
+            return {"status": "failed", "reason": type(exc).__name__}
     return {"status": "swapped", "live": run.target_index}
 
 
@@ -265,6 +267,7 @@ def maintain_chunk_index_task() -> dict[str, Any]:
         if not acquired:
             return {"status": "skipped", "reason": "index_structure_lock_busy"}
         migrated = migrate_legacy_index()
+        runs.restore_lease()
         run = runs.active_run()
         if run is None:
             return {"status": "idle", "migrated": migrated}

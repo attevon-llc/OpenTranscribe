@@ -1,50 +1,54 @@
 """The run record and dirty set of a chunk-index rebuild (#1232 Lane A, plan section 3.2).
 
-One rebuild at a time. ``chunks_rebuild:active`` names the run while it is building, swapping,
-or inside its rollback retention window; the run itself is a Redis hash. Every bulk write of
-the chunk plane adds its file uuids to the run's dirty set while a run is active
-(``indexing/bulk.py``): ordinary writes land only in the live write index, so the rebuild
-re-copies those files before it swaps (catch-up), and a rollback re-copies the files written
-after the swap back into the retained index.
+One rebuild at a time. The RECORD is durable: ``search_index_run`` (v475, owner D7), whose
+partial unique index admits one active run (building, swapping, or inside its rollback window),
+so a Redis restart loses neither the history nor a resumable run. Redis holds only the live
+state: the lease ``chunks_rebuild:active`` (read by every bulk write, re-taken from Postgres
+hourly by ``restore_lease``), the per-run dirty and failed sets, and the batch counter.
 
-The run lives in Redis only. Owner decision D7 recommends a Postgres run table so a run
-survives a Redis flush; that needs an Alembic revision and is left to a follow-up. Losing the
-record loses only the bookkeeping: both indices and both aliases stay as they were, and
-``GET /search/rebuild`` reports the topology read from the cluster.
+Every bulk write of the chunk plane adds its file uuids to the run's dirty set while a run is
+active (``indexing/bulk.py``): ordinary writes land only in the live write index, so the rebuild
+re-copies those files before it swaps (catch-up), and a rollback re-copies the files written
+after the swap back into the retained index. Lost Redis sets are covered by the catch-up's
+index sweep and the verify step (``chunk_rebuild.py``).
 """
 
 from __future__ import annotations
 
-import json
+import datetime
 import logging
 import time
+import uuid as uuid_pkg
 from dataclasses import asdict
 from dataclasses import dataclass
 from dataclasses import field
 from enum import StrEnum
 from typing import Any
+from typing import Protocol
 
 from redis.exceptions import RedisError
 
 from app.core.config import settings
 from app.core.exceptions import SearchIndexError
 from app.core.redis import get_redis
+from app.db.session_utils import session_scope
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import EmbeddingSpec
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.chunk_index_topology import spec_from_meta
 from app.services.search.chunk_index_topology import spec_to_meta
 
+from . import rebuild_run_queries as queries
+
 logger = logging.getLogger(__name__)
 
 ACTIVE_KEY = "chunks_rebuild:active"
-_RUN_PREFIX = "chunks_rebuild:run:"
 _DIRTY_PREFIX = "chunks_rebuild:dirty:"
 _FAILED_PREFIX = "chunks_rebuild:failed:"
 _DONE_PREFIX = "chunks_rebuild:done:"
 
-#: A run record outlives its retention window by a week, so a finished run can be inspected.
-_RECORD_GRACE_SECONDS = 7 * 86400
+#: The lease outlives the retention window by a day; ``restore_lease`` re-takes it hourly.
+_LEASE_GRACE_SECONDS = 86400
 
 
 class RebuildState(StrEnum):
@@ -84,6 +88,7 @@ class RebuildRun:
         triggered_by: Admin user id.
         started_at: Epoch seconds.
         swapped_at: Epoch seconds, once swapped.
+        finished_at: Epoch seconds, once the run reached a terminal state.
         total_batches: Build batches dispatched (finished ones: :func:`done_batches`).
         error: A fixed sentence when the run failed.
     """
@@ -101,6 +106,7 @@ class RebuildRun:
     triggered_by: int | None
     started_at: float = field(default_factory=time.time)
     swapped_at: float | None = None
+    finished_at: float | None = None
     total_batches: int = 0
     error: str | None = None
 
@@ -139,41 +145,152 @@ def provenance_label(model_name: str, spec: EmbeddingSpec) -> str:
     return model_name if spec.provider == PROVIDER_OPENSEARCH else spec.model
 
 
-def _run_key(run_id: str) -> str:
-    return f"{_RUN_PREFIX}{run_id}"
-
-
 def _ttl() -> int:
-    return int(settings.SEARCH_INDEX_ROLLBACK_RETENTION_HOURS * 3600) + _RECORD_GRACE_SECONDS
+    return int(settings.SEARCH_INDEX_ROLLBACK_RETENTION_HOURS * 3600) + _LEASE_GRACE_SECONDS
+
+
+def _epoch(value: datetime.datetime | None) -> float | None:
+    return value.timestamp() if value is not None else None
+
+
+def _stamp(value: float | None) -> datetime.datetime | None:
+    return datetime.datetime.fromtimestamp(value, datetime.UTC) if value is not None else None
+
+
+class RunStore(Protocol):
+    """Where run records live: :class:`PostgresRunStore`, or a test's in-memory twin."""
+
+    def insert(self, run: RebuildRun) -> bool: ...
+    def get(self, run_id: str) -> RebuildRun | None: ...
+    def active(self) -> RebuildRun | None: ...
+    def recent(self, limit: int) -> list[RebuildRun]: ...
+    def update(self, run: RebuildRun) -> None: ...
+
+
+class PostgresRunStore:
+    """The durable record (``search_index_run``, v475): one short session per call.
+
+    The only path to ``rebuild_run_queries``; tests swap :data:`store` for an in-memory twin.
+    """
+
+    def insert(self, run: RebuildRun) -> bool:
+        """Insert; False when another run already holds the one-active slot."""
+        from sqlalchemy.exc import IntegrityError
+
+        try:
+            with session_scope() as db:
+                queries.insert_run(db, **_row_values(run))
+        except IntegrityError as exc:
+            if "uq_search_index_run_one_active" in str(exc):
+                return False
+            raise
+        return True
+
+    def get(self, run_id: str) -> RebuildRun | None:
+        with session_scope() as db:
+            row = queries.get_run(db, uuid_pkg.UUID(run_id))
+            return _from_row(row) if row is not None else None
+
+    def active(self) -> RebuildRun | None:
+        with session_scope() as db:
+            row = queries.active_run(db)
+            return _from_row(row) if row is not None else None
+
+    def recent(self, limit: int) -> list[RebuildRun]:
+        """The newest ``limit`` runs (history for the status endpoint)."""
+        with session_scope() as db:
+            rows = queries.list_runs(db, before=None, limit=limit)
+            return [r for r in (_from_row(row) for row in rows) if r is not None]
+
+    def update(self, run: RebuildRun) -> None:
+        with session_scope() as db:
+            queries.update_run(
+                db,
+                uuid_pkg.UUID(run.run_id),
+                state=run.state,
+                build_pipeline=run.build_pipeline,
+                total_batches=run.total_batches,
+                error=run.error,
+                swapped_at=_stamp(run.swapped_at),
+                finished_at=_stamp(run.finished_at),
+            )
+
+
+def _row_values(run: RebuildRun) -> dict[str, Any]:
+    return {
+        "uuid": uuid_pkg.UUID(run.run_id),
+        "kind": "rebuild",
+        "state": run.state,
+        "source_index": run.source_index,
+        "target_index": run.target_index,
+        "model_name": run.model_name,
+        "previous_model_name": run.previous_model_name,
+        "spec": spec_to_meta(run.spec),
+        "ml_model_id": run.ml_model_id,
+        "previous_ml_model_id": run.previous_ml_model_id,
+        "build_pipeline": run.build_pipeline,
+        "triggered_by": run.triggered_by,
+        "total_batches": run.total_batches,
+        "error": run.error,
+        "created_at": _stamp(run.started_at),
+    }
+
+
+def _from_row(row: Any) -> RebuildRun | None:
+    """Plain data out of an ORM row (it never leaves the session)."""
+    spec = spec_from_meta({"embedding": row.spec})
+    if spec is None:
+        logger.error("Rebuild run %s has an unreadable spec", row.uuid)
+        return None
+    return RebuildRun(
+        run_id=str(row.uuid),
+        state=row.state,
+        source_index=row.source_index,
+        target_index=row.target_index,
+        model_name=row.model_name,
+        previous_model_name=row.previous_model_name,
+        spec=spec,
+        ml_model_id=row.ml_model_id,
+        previous_ml_model_id=row.previous_ml_model_id,
+        build_pipeline=row.build_pipeline,
+        triggered_by=row.triggered_by,
+        started_at=_epoch(row.created_at) or time.time(),
+        swapped_at=_epoch(row.swapped_at),
+        finished_at=_epoch(row.finished_at),
+        total_batches=int(row.total_batches),
+        error=row.error,
+    )
+
+
+#: The record store. Module-level so tests can swap in an in-memory twin.
+store: RunStore = PostgresRunStore()
+
+
+def recent_runs(limit: int = 10) -> list[RebuildRun]:
+    """The newest runs, any state (bounded)."""
+    return store.recent(min(max(limit, 1), 50))
 
 
 def save_run(run: RebuildRun) -> None:
-    """Write the whole record."""
-    data = asdict(run)
-    data["spec"] = spec_to_meta(run.spec)
-    get_redis().set(_run_key(run.run_id), json.dumps(data), ex=_ttl())
+    """Persist the mutable fields of ``run``."""
+    store.update(run)
 
 
 def load_run(run_id: str) -> RebuildRun | None:
-    """Read a record, or ``None`` when it has expired or never existed."""
-    raw = get_redis().get(_run_key(run_id))
-    if not raw:
-        return None
-    data = json.loads(raw)
-    spec = spec_from_meta({"embedding": data.pop("spec")})
-    if spec is None:
-        logger.error("Rebuild run %s has an unreadable spec", run_id)
-        return None
-    return RebuildRun(spec=spec, **data)
+    """One run by id (its public uuid), or ``None``."""
+    return store.get(run_id)
 
 
-def claim_active(run_id: str) -> bool:
-    """Take the one-rebuild-at-a-time slot; False when another run holds it."""
-    return bool(get_redis().set(ACTIVE_KEY, run_id, nx=True, ex=_ttl()))
+def create_run(run: RebuildRun) -> bool:
+    """Record a new run and take the live lease. False when another run is active."""
+    if not store.insert(run):
+        return False
+    get_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
+    return True
 
 
 def active_run_id() -> str | None:
-    """The run holding the slot."""
+    """The live lease (Redis): the hot path of every bulk write reads it."""
     raw = get_redis().get(ACTIVE_KEY)
     if raw is None:
         return None
@@ -181,13 +298,25 @@ def active_run_id() -> str | None:
 
 
 def active_run() -> RebuildRun | None:
-    """The run holding the slot, if its record is readable."""
-    run_id = active_run_id()
-    return load_run(run_id) if run_id else None
+    """The active run, from the durable record (survives a Redis restart)."""
+    return store.active()
+
+
+def restore_lease() -> str | None:
+    """Re-take the live lease from the durable record after a Redis restart (hourly)."""
+    run = store.active()
+    if run is None:
+        if active_run_id() is not None:
+            get_redis().delete(ACTIVE_KEY)  # a lease left by a run that has since ended
+        return None
+    if active_run_id() != run.run_id:
+        get_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
+        logger.warning("Restored the rebuild lease of run %s from Postgres", run.run_id)
+    return run.run_id
 
 
 def release_active(run_id: str) -> None:
-    """Free the slot and drop the run's dirty and failed sets, if ``run_id`` still holds it."""
+    """Drop the live lease and the run's Redis sets, if ``run_id`` still holds the lease."""
     redis = get_redis()
     if active_run_id() == run_id:
         redis.delete(ACTIVE_KEY)
@@ -195,12 +324,14 @@ def release_active(run_id: str) -> None:
 
 
 def set_state(run: RebuildRun, state: RebuildState, *, error: str | None = None) -> None:
-    """Move ``run`` to ``state`` and persist it."""
+    """Move ``run`` to ``state`` and persist it; a terminal state stamps ``finished_at``."""
     run.state = state.value
     if error is not None:
         run.error = error
     if state == RebuildState.SWAPPED:
         run.swapped_at = time.time()
+    if state not in ACTIVE_STATES:
+        run.finished_at = time.time()
     save_run(run)
     logger.info("Chunk rebuild %s -> %s", run.run_id, state.value)
 

@@ -22,6 +22,7 @@ from app.services.search import chunk_rebuild_run as runs
 from app.services.search import chunk_rebuild_verify as verify
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from tests.unit._fake_liveness_redis import FakeRedis
+from tests.unit._rebuild_run_store import MemoryRunStore
 
 LIVE = "transcript_chunks_v6_0001"
 NEW = "transcript_chunks_v6_0002"
@@ -100,7 +101,8 @@ def world(monkeypatch: pytest.MonkeyPatch):
         build_pipeline=None,
         triggered_by=1,
     )
-    assert runs.claim_active("run-1")
+    monkeypatch.setattr(runs, "store", MemoryRunStore())
+    assert runs.create_run(run)
     return run, activated, monkeypatch
 
 

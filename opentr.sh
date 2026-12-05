@@ -1402,7 +1402,6 @@ FRESH_AUTHENTIK_PORT_VARS=(
 # Deleting the entry from FRESH_KEYCLOAK_PORT_VARS would "fix" this by breaking isolation.
 OT_PROFILE_GATED_PORT_VARS=(
   "STEP_CA_PORT"   # step-ca, profiles: ["pki"] in docker-compose.keycloak.yml
-  "EMBEDDINGS_NEXT_PORT"  # text-embeddings-next, profiles: ["embeddings-switch"] in docker-compose.embeddings.yml
 )
 
 FRESH_LDAP_PORT_VARS=(
@@ -2156,7 +2155,7 @@ parse_stack_options() {
   WITH_DIAR_NATIVE_FLAG=""
   NO_DIAR_NATIVE_FLAG=""
   WITH_LLM_TEST_FLAG=""
-  WITH_EMBEDDINGS_FLAG=""; EMBEDDINGS_GPU_FLAG=""
+  WITH_EMBEDDINGS_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -2452,7 +2451,7 @@ start_app() {
       _port_vars+=("${FRESH_EMBEDDINGS_PORT_VARS[@]}")
       _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]}")
       _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
-      [ -n "$EMBEDDINGS_GPU_FLAG" ] && _aux_files+=("$EMBEDDINGS_GPU_OVERLAY")
+      _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]}")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
@@ -2829,7 +2828,7 @@ start_app() {
 
   add_flag_overlay WITH_LLM_TEST_FLAG
   add_flag_overlay WITH_EMBEDDINGS_FLAG
-  add_embeddings_gpu_overlay
+  embeddings_configure
 
   # Add LDAP test container (LDAPS + trusted CA) if requested
   add_flag_overlay WITH_LDAP_TEST_FLAG
@@ -3021,7 +3020,8 @@ start_app() {
     [ -n "$WITH_SMB_TEST_FLAG" ] && _pf_ports+=("${FRESH_SMB_PORT_VARS[@]}")
     [ -n "$WITH_MONITORING_FLAG" ] && _pf_ports+=("${FRESH_MONITORING_PORT_VARS[@]}")
     [ -n "$WITH_LLM_TEST_FLAG" ] && _pf_ports+=("${FRESH_LLM_TEST_PORT_VARS[@]}")
-    [ -n "$WITH_EMBEDDINGS_FLAG" ] && _pf_ports+=("${FRESH_EMBEDDINGS_PORT_VARS[@]}")
+    # Slot-selected, so only the ports of the slots this run starts (embeddings_enabled_port_entries).
+    [ -n "$WITH_EMBEDDINGS_FLAG" ] && mapfile -t -O "${#_pf_ports[@]}" _pf_ports < <(embeddings_enabled_port_entries)
     # Keycloak (issue #630): this list previously covered every aux test overlay except
     # keycloak-test/authentik-test, so a bound 8180 failed deep inside `compose up --wait`
     # instead of failing fast here. Only Keycloak is added — Authentik is out of scope
@@ -3307,7 +3307,7 @@ reset_and_init() {
   add_flag_overlay WITH_LLM_TEST_FLAG
 
   add_flag_overlay WITH_EMBEDDINGS_FLAG
-  add_embeddings_gpu_overlay
+  embeddings_configure
 
   add_flag_overlay WITH_LDAP_TEST_FLAG
   add_ldap_test_trust_overlay

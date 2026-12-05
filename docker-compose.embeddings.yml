@@ -1,10 +1,12 @@
 # Optional text-embeddings-inference (TEI) sidecar for the `remote` search embedding provider.
 #
-#   ./opentr.sh start dev --with-embeddings          # CPU image (default, no GPU needed)
-#   ./opentr.sh start dev --with-embeddings=gpu      # CUDA image, adds docker-compose.embeddings-gpu.yml
+#   ./opentr.sh start dev --with-embeddings            # slot a on CPU (no GPU needed)
+#   ./opentr.sh start dev --with-embeddings=a,b        # slots a and b, both CPU
+#   ./opentr.sh start dev --with-embeddings=a,b:gpu    # slot b on the CUDA image (adds -gpu-b.yml)
+#   ./opentr.sh start dev --with-embeddings=gpu        # shorthand for a:gpu
 #
 # Points the backend and the search-indexing workers at this container
-# (SEARCH_EMBEDDING_PROVIDER=remote, SEARCH_EMBEDDING_REMOTE_URLS=http://text-embeddings:8080).
+# (SEARCH_EMBEDDING_PROVIDER=remote, SEARCH_EMBEDDING_REMOTE_URLS = one URL per enabled slot).
 # Nothing changes without the flag: the default provider stays `opensearch`.
 # Design: docs/design/v080_search_embeddings_plan.md section 2.7.
 #
@@ -34,9 +36,18 @@
 # scripts/fix-model-permissions.sh). The image listens on 80 by default, which a non-root user
 # cannot bind, hence --port 8080.
 #
-# Model switch (second model beside the first): COMPOSE_PROFILES=embeddings-switch starts
-# `text-embeddings-next` with SEARCH_EMBEDDING_NEXT_MODEL_ID / _REVISION; add its URL to
-# SEARCH_EMBEDDING_REMOTE_URLS.
+# Slots (plan docs/design/v080_search_phase2_plan.md section 10.2). TEI serves ONE model per
+# process, so each served model is its own container, `text-embeddings-<slot>`, slot in a|b|c
+# (SEARCH_EMBEDDING_MAX_SPACES bounds how many). Every slot sits behind its own profile
+# (embeddings-<slot>), which scripts/lib/embeddings-overlay.sh adds to COMPOSE_PROFILES for the
+# slots named on the flag, after the VRAM/RAM budget check passed. Per slot: EMBEDDINGS_<S>_MODEL_ID, _REVISION
+# (a 40-hex commit sha, enforced by the lib), _DTYPE, _PORT, _RAM_MB (budget input, default
+# estimates until M-SM0 measures) and the derived _MEM_LIMIT. Slot c has no default model: name it.
+# Why per-slot MEM_LIMIT/CPUS: N containers on one host must not each take the whole machine.
+# --tokenization-workers is bounded for the same reason (TEI defaults to one per core):
+#   https://huggingface.co/docs/text-embeddings-inference/cli_arguments
+# Several TEI instances sharing one GPU is the maintainers' intended pattern:
+#   https://github.com/huggingface/text-embeddings-inference/discussions/92
 x-tei-common: &tei-common
   image: ${EMBEDDINGS_CPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f}
   user: "${CONTAINER_UID_GID:-1000:999}"
@@ -49,7 +60,7 @@ x-tei-common: &tei-common
     HUGGINGFACE_HUB_CACHE: /hf/hub
     HF_HUB_OFFLINE: "${EMBEDDINGS_HF_OFFLINE:-0}"
     HF_TOKEN: "${HUGGINGFACE_TOKEN:-}"
-    RAYON_NUM_THREADS: "${EMBEDDINGS_CPUS:-4}"
+    RAYON_NUM_THREADS: "${EMBEDDINGS_CPUS:-2}"
     PORT: "8080"
   volumes:
     - ${MODEL_CACHE_DIR:-./models}/huggingface:/hf:${EMBEDDINGS_CACHE_MODE:-rw}
@@ -60,32 +71,30 @@ x-tei-common: &tei-common
     timeout: 5s
     retries: 12
     start_period: 60s
-  deploy:
-    resources:
-      limits:
-        cpus: "${EMBEDDINGS_CPUS:-4}"
-        memory: ${EMBEDDINGS_MEM_LIMIT:-4g}
 
 services:
   # The provider reads these at construction; the compose hostname passes the egress guard.
   backend: &search-embedding-env
     environment:
       SEARCH_EMBEDDING_PROVIDER: remote
-      SEARCH_EMBEDDING_REMOTE_URLS: ${SEARCH_EMBEDDING_REMOTE_URLS:-http://text-embeddings:8080}
+      SEARCH_EMBEDDING_REMOTE_URLS: ${SEARCH_EMBEDDING_REMOTE_URLS:-http://text-embeddings-a:8080}
       SEARCH_EMBEDDING_REMOTE_API_KEY: ${SEARCH_EMBEDDING_REMOTE_API_KEY:-}
   celery-embedding-worker: *search-embedding-env
   celery-nlp-worker: *search-embedding-env
   celery-cpu-worker: *search-embedding-env
 
-  text-embeddings:
+  text-embeddings-a:
     <<: *tei-common
+    profiles: ["embeddings-a"]
     command:
       - --model-id
-      - ${SEARCH_EMBEDDING_MODEL_ID:-sentence-transformers/all-MiniLM-L6-v2}
+      - ${EMBEDDINGS_A_MODEL_ID:-sentence-transformers/all-MiniLM-L6-v2}
       - --revision
-      - ${SEARCH_EMBEDDING_MODEL_REVISION:-1110a243fdf4706b3f48f1d95db1a4f5529b4d41}
+      - ${EMBEDDINGS_A_REVISION:-1110a243fdf4706b3f48f1d95db1a4f5529b4d41}
       - --dtype
-      - ${EMBEDDINGS_DTYPE:-float32}
+      - ${EMBEDDINGS_A_DTYPE:-float32}
+      - --tokenization-workers
+      - "${EMBEDDINGS_TOKENIZATION_WORKERS:-2}"
       - --max-client-batch-size
       - "32"
       - --max-batch-tokens
@@ -96,18 +105,25 @@ services:
       - "8080"
     ports:
       # Loopback only. Published so the wave's host-side probes (parity, throughput) can reach it.
-      - "127.0.0.1:${EMBEDDINGS_PORT:-5191}:8080"
+      - "127.0.0.1:${EMBEDDINGS_A_PORT:-5191}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${EMBEDDINGS_CPUS:-2}"
+          memory: ${EMBEDDINGS_A_MEM_LIMIT:-1536m}
 
-  text-embeddings-next:
+  text-embeddings-b:
     <<: *tei-common
-    profiles: ["embeddings-switch"]
+    profiles: ["embeddings-b"]
     command:
       - --model-id
-      - ${SEARCH_EMBEDDING_NEXT_MODEL_ID:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      - ${EMBEDDINGS_B_MODEL_ID:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
       - --revision
-      - ${SEARCH_EMBEDDING_NEXT_MODEL_REVISION:-e8f8c211226b894fcb81acc59f3b34ba3efd5f42}
+      - ${EMBEDDINGS_B_REVISION:-e8f8c211226b894fcb81acc59f3b34ba3efd5f42}
       - --dtype
-      - ${EMBEDDINGS_DTYPE:-float32}
+      - ${EMBEDDINGS_B_DTYPE:-float32}
+      - --tokenization-workers
+      - "${EMBEDDINGS_TOKENIZATION_WORKERS:-2}"
       - --max-client-batch-size
       - "32"
       - --max-batch-tokens
@@ -117,4 +133,39 @@ services:
       - --port
       - "8080"
     ports:
-      - "127.0.0.1:${EMBEDDINGS_NEXT_PORT:-5192}:8080"
+      # Loopback only. Published so the wave's host-side probes (parity, throughput) can reach it.
+      - "127.0.0.1:${EMBEDDINGS_B_PORT:-5192}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${EMBEDDINGS_CPUS:-2}"
+          memory: ${EMBEDDINGS_B_MEM_LIMIT:-1536m}
+
+  text-embeddings-c:
+    <<: *tei-common
+    profiles: ["embeddings-c"]
+    command:
+      - --model-id
+      - ${EMBEDDINGS_C_MODEL_ID:-}
+      - --revision
+      - ${EMBEDDINGS_C_REVISION:-}
+      - --dtype
+      - ${EMBEDDINGS_C_DTYPE:-float32}
+      - --tokenization-workers
+      - "${EMBEDDINGS_TOKENIZATION_WORKERS:-2}"
+      - --max-client-batch-size
+      - "32"
+      - --max-batch-tokens
+      - "16384"
+      - --max-concurrent-requests
+      - "64"
+      - --port
+      - "8080"
+    ports:
+      # Loopback only. Published so the wave's host-side probes (parity, throughput) can reach it.
+      - "127.0.0.1:${EMBEDDINGS_C_PORT:-5193}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${EMBEDDINGS_CPUS:-2}"
+          memory: ${EMBEDDINGS_C_MEM_LIMIT:-1536m}

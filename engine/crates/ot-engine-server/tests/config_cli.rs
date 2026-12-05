@@ -152,3 +152,17 @@ fn print_effective_honours_the_card_and_the_environment() {
 fn no_arguments_still_prints_the_version() {
     assert!(text(&engine(&[]).stdout).starts_with("ot-engine "));
 }
+
+#[test]
+fn the_sweep_file_passes_deny_pending_and_the_profile_alone_still_fails() {
+    let sweep = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/operator.sweep.toml");
+    let ok = engine(&["config", "check", "--deny-pending", sweep.to_str().unwrap()]);
+    assert_eq!(ok.status.code(), Some(0), "{}", text(&ok.stderr));
+    let refused = engine(&[
+        "config",
+        "check",
+        "--deny-pending",
+        profile("rtx3080ti-12g").to_str().unwrap(),
+    ]);
+    assert_eq!(refused.status.code(), Some(3));
+}

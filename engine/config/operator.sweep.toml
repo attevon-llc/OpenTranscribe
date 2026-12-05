@@ -1,0 +1,54 @@
+# SWEEP-ONLY, NOT MEASURED, replaced by M0.
+#
+# Every value in this file is a placeholder that lets `ot-engine serve` start on the RTX 3080 Ti
+# (12 GB, profile rtx3080ti-12g) while the M0 rows that own these values have not been written
+# yet. None of them was measured. Each is chosen to be safe on a card shared with the Python GPU
+# worker, never to be fast, and none may appear in a gate-G1 number, a profile or a release.
+#
+# It is an operator file (precedence: defaults < profile < THIS FILE < OT_ENGINE__* env). The
+# compose overlay mounts it only when the stack is started with `--with-engine-sweep`
+# (docker-compose.engine-sweep.yml); the engine overlay never mounts it, so a stack started with
+# `--with-engine` alone refuses to serve while any row is pending, which is the point.
+#
+#   ot-engine config check engine/config/operator.sweep.toml --deny-pending   exits 0
+#   ot-engine config check engine/config/profiles/rtx3080ti-12g.toml --deny-pending   exits 3
+#
+# When M0's go-no-go.md exists, each row below moves into engine/config/profiles/ and this file
+# is deleted.
+
+[gpu]
+# SWEEP-ONLY (L0-G item 3a): the card is 12288 MB; 1088 MB is left to the driver and the display.
+vram_budget_mb = 11200
+# SWEEP-ONLY (L0-G item 3a): slack for fragmentation, counted inside the budget.
+headroom_mb = 1000
+# SWEEP-ONLY (L0-G item 3a): what the Python GPU worker may hold on this card in Waves 1-2. A
+# high guess on purpose: too high refuses a lease at load, too low overcommits the card.
+reserved_external_mb = 6000
+
+[decode]
+# SWEEP-ONLY (S8): half of a typical host's cores; the S8 default when the row is deferred.
+concurrency = 4
+
+[models.speakrs-community1]
+# SWEEP-ONLY (S4): speakrs' own default; the S4 default when the row is deferred.
+embedding_math = "tf32"
+
+[models.speakrs-community1.vram]
+# SWEEP-ONLY (S1): above the ~40 MB the two networks take, so the lease is never the smaller side.
+weights_mb = 100
+# SWEEP-ONLY (S1): twice the 1000 MB the plan samples, for the cuDNN and cuBLAS workspaces.
+workspace_mb = 2000
+
+[models.speakrs-community1.diar]
+# SWEEP-ONLY (S1): one recording per unit; the S1 default when the row is deferred.
+max_files_per_unit = 1
+# SWEEP-ONLY (S14): the plan's sample delay; a delay changes latency, never correctness.
+max_queue_delay_us = 2000
+
+[models.speakrs-community1.embed]
+# SWEEP-ONLY (S4b): today's #571 rule; the S4b default when the row is deferred.
+window_rule = "tile_to_10s"
+# SWEEP-ONLY (S14): the plan's sample unit; the embedding knee on CUDA is 1 today (plan V5).
+max_windows_per_unit = 32
+# SWEEP-ONLY (S14).
+max_queue_delay_us = 2000

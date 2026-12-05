@@ -114,3 +114,14 @@ class = "search_beam"
 # libdevice's logf, the host's Rust's ln, so a near-tie may go the other way.
 [kernels.wsearch_sample]
 class = "search_beam"
+
+# A softmax over the text vocabulary, summed in another order than the reference's.
+[kernels.wsearch_token_prob]
+class = "accumulation_order"
+
+# Row sums in another order than the reference's; judged through walign_post.
+[kernels.walign_norm]
+class = "accumulation_order"
+
+[kernels.walign_post]
+class = "accumulation_order"

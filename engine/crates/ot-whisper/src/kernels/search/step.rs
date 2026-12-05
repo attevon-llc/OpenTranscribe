@@ -1,4 +1,5 @@
-//! [`SearchKernels`]: the `wsearch` launches of one decode step.
+//! [`SearchKernels`]: the `wsearch` launches of one decode step, and the token probabilities of
+//! the alignment replay.
 //!
 //! [`SearchKernels::step`] queues, in order, `wsearch_rules`, `wsearch_argmax`,
 //! `wsearch_sample`, `wsearch_logsoftmax_topk` and `wsearch_beam_apply`. Each kernel serves the
@@ -20,9 +21,10 @@ const ARGMAX: &str = "wsearch_argmax";
 const SAMPLE: &str = "wsearch_sample";
 const TOPK: &str = "wsearch_logsoftmax_topk";
 const BEAM_APPLY: &str = "wsearch_beam_apply";
+const TOKEN_PROB: &str = "wsearch_token_prob";
 
 /// The `wsearch` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[RULES, ARGMAX, SAMPLE, TOPK, BEAM_APPLY];
+pub const ENTRIES: &[&str] = &[RULES, ARGMAX, SAMPLE, TOPK, BEAM_APPLY, TOKEN_PROB];
 
 /// Threads per block of every search kernel; `wsearch_logsoftmax_topk`'s shared lists are sized
 /// for exactly this many (kernel `TOPK_THREADS`).
@@ -36,6 +38,7 @@ pub struct SearchKernels {
     sample: CudaFunction,
     topk: CudaFunction,
     beam_apply: CudaFunction,
+    token_prob: CudaFunction,
 }
 
 /// `count` blocks of [`THREADS`].
@@ -106,6 +109,7 @@ impl SearchKernels {
             sample: kernels.function(SAMPLE)?,
             topk: kernels.function(TOPK)?,
             beam_apply: kernels.function(BEAM_APPLY)?,
+            token_prob: kernels.function(TOKEN_PROB)?,
         })
     }
 
@@ -374,6 +378,63 @@ impl SearchKernels {
         // `positions <= 448` and the kernel clamps the width to 8, its shared snapshot's size;
         // one block per group.
         unsafe { launch.launch(blocks("beam groups", lane.geo.groups)?) }?;
+        Ok(())
+    }
+
+    /// `wsearch_token_prob`: for every `FORCED` row, the probability of its next forced token
+    /// into `tprob` `[R][T]` at its fed position, then the row moves on (or is marked done at
+    /// its sequence's last position). Raw `logits`, `[R][V]`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::step`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the replay's output is not state a decode lane holds, so it is not in bufs"
+    )]
+    pub fn token_prob(
+        &self,
+        stream: &CudaStream,
+        logits: &CudaView<'_, f32>,
+        bufs: &mut SearchBuffers<'_>,
+        lane: &SearchLane<'_>,
+        tprob: &mut CudaViewMut<'_, f32>,
+    ) -> Result<(), Error> {
+        let d = Dims::check(lane, bufs, Some(logits.len()))?;
+        let want = element_count("tprob", &[lane.geo.rows(), lane.geo.positions])?;
+        check_len("token_prob out", want, tprob.len())?;
+        let b = bufs;
+        let (tok, plen) = (b.tok.as_view(), b.plen.as_view());
+        let lens = [
+            n(logits),
+            n(&tok),
+            n_mut(&b.pos),
+            n(&plen),
+            n_mut(&b.flags),
+            n_mut(tprob),
+        ];
+        let f16 = u32::from(lane.rules.f16_scores);
+        let mut launch = stream.launch_builder(&self.token_prob);
+        launch.arg(logits).arg(&lens[0]).arg(&tok).arg(&lens[1]);
+        launch
+            .arg(&mut b.pos)
+            .arg(&lens[2])
+            .arg(&plen)
+            .arg(&lens[3]);
+        launch
+            .arg(&mut b.flags)
+            .arg(&lens[4])
+            .arg(tprob)
+            .arg(&lens[5]);
+        launch
+            .arg(&d.positions)
+            .arg(&d.vocab)
+            .arg(&lane.rules.eot)
+            .arg(&f16);
+        // SAFETY: `wsearch_token_prob(logits, tok, pos, plen, flags, tprob: slices; positions,
+        // vocab, eot, f16_scores: u32)`, lengths checked against the geometry; one block per
+        // row.
+        unsafe { launch.launch(blocks("token_prob rows", lane.geo.rows())?) }?;
         Ok(())
     }
 }

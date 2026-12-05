@@ -10,7 +10,7 @@
 //! Every value that differs between groups is read from the lane's device state (WN-3), so each
 //! kernel serves the groups of its own `ctl` mode and skips the rest, and one graph replays any
 //! mix of greedy, sampled and beam groups. The alignment replay's rows (flag `FORCED`) are
-//! skipped by all of them.
+//! skipped by all of them and served by [`token_prob::wsearch_token_prob`] alone.
 //!
 //! The semantics are LN-C3's host reference, `ot_whisper::reference::search` (CTranslate2 4.8.4),
 //! written to the lane state as LN-C2's lane does (`ot_whisper::lane`, WN plan section 5.0):
@@ -36,3 +36,4 @@ pub mod lane;
 pub mod pure;
 pub mod rows;
 pub mod rules;
+pub mod token_prob;

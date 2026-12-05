@@ -60,13 +60,14 @@ entry_points = [
   "wsearch_sample",
   "wsearch_logsoftmax_topk",
   "wsearch_beam_apply",
+  "wsearch_token_prob",
 ]
 
 [[area]]
 project = "whisper"
 name = "walign"
 state = "source-only"
-entry_points = []
+entry_points = ["walign_norm", "walign_post"]
 
 [[area]]
 project = "whisper"

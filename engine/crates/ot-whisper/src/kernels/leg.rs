@@ -5,8 +5,9 @@
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
 //! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`mel`] for
 //! `wmel`, [`search`] for `wsearch` (the recorded CTranslate2 runs replayed on the device,
-//! [`goldens`], [`lane_image`]).
+//! [`goldens`], [`lane_image`]) and [`align`] for `walign` and `wsearch_token_prob`.
 
+pub mod align;
 pub mod attn;
 pub mod enc;
 pub mod goldens;
@@ -101,6 +102,7 @@ pub fn run(
     rows.extend(attn::rows(runtime, tolerances)?);
     rows.extend(mel::rows(runtime, tolerances, &oracles.mel)?);
     rows.extend(search::rows(runtime, tolerances, &oracles.search_goldens)?);
+    rows.extend(align::rows(runtime, tolerances)?);
     Ok(rows)
 }
 

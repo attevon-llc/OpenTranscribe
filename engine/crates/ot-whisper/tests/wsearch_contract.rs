@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use ot_whisper::kernels::search::{MAX_CANDIDATES, MAX_POSITIONS, MAX_WIDTH, record, step};
+use ot_whisper::kernels::search::{MAX_CANDIDATES, MAX_POSITIONS, MAX_WIDTH, align, record, step};
 use ot_whisper::lane::state::{ctl, flag};
 
 fn kernel_source(file: &str) -> String {
@@ -135,6 +135,9 @@ fn sizes_and_block_widths_agree_with_the_kernels() {
         "TOPK_THREADS",
         step::THREADS as usize,
     );
+    let walign = kernel_source("walign.rs");
+    expect(&constants(&walign, "item"), "WORDS", align::ITEM_WORDS);
+    expect(&constants(&walign, ""), "MAX_POSITIONS", MAX_POSITIONS);
     assert_eq!(MAX_WIDTH, ot_whisper::search::MAX_BEAM_SIZE as usize);
     assert_eq!(2 * MAX_WIDTH, MAX_CANDIDATES);
 }

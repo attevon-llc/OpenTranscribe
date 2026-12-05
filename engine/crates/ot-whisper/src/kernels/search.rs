@@ -2,28 +2,33 @@
 //! choices, token probabilities and alignment post-processing (WN plan section 2.4, rows 19-25).
 //!
 //! - [`step`]: [`SearchKernels`], the search of one decode step over the lane's device state
-//!   (LN-C2 captures [`SearchKernels::step`] after the decoder step in each span's graph).
+//!   (LN-C2 captures [`SearchKernels::step`] after the decoder step in each span's graph) and the
+//!   token probabilities of the alignment replay (LN-C4).
+//! - [`align`]: [`AlignKernels`], the alignment matrix of each replayed window (LN-C4).
 //!
 //! Host references: [`crate::reference::search`] (LN-C3) for every `wsearch` kernel, whose
-//! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`).
+//! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`), and
+//! [`crate::reference::align`] for `walign` and `wsearch_token_prob`.
 //!
 //! The lane buffers are LN-C1's table (plan section 5.0) as LN-C2 extends it: [`record`] holds
 //! the `ctl` and `gstate` words the kernels read, `tests/wsearch_contract.rs` keeps it equal to
 //! the kernel source and to [`crate::lane::state`], and a lane checks its buffers against
 //! [`SearchGeometry`] once, so a captured step cannot index outside them.
 
+pub mod align;
 pub mod step;
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
 use cudakit::{Error, check_len, element_count};
 
+pub use align::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
 pub use step::SearchKernels;
 
 /// The `wsearch` entry points the host looks up.
 pub const SEARCH_ENTRIES: &[&str] = step::ENTRIES;
 
 /// The `walign` entry points the host looks up.
-pub const ALIGN_ENTRIES: &[&str] = &[];
+pub const ALIGN_ENTRIES: &[&str] = align::ENTRIES;
 
 /// Candidates kept per row for a beam step: `2W` for the widest beam (kernel `MAX_K`).
 pub const MAX_CANDIDATES: usize = 16;

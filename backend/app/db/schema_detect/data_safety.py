@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces and v477's tenant-move runs.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs and v478's pipeline stage records.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -41,6 +41,7 @@ class DataSafetyFacts:
     has_search_index_run: bool
     has_search_embedding_spaces: bool
     has_search_tenant_move_runs: bool
+    has_pipeline_stage_record: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -88,6 +89,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v477: a tenant move's per-tenant rollback window (issue #978). Keyed on the last
         # constraint the revision creates, the move's source-space CHECK.
         has_search_tenant_move_runs=cat.has_constraint("ck_search_index_run_move_source"),
+        # v478: one record per pipeline stage run (issue #1171). Keyed on the last constraint
+        # the revision creates.
+        has_pipeline_stage_record=cat.has_constraint("ck_pipeline_stage_record_values"),
     )
 
 
@@ -147,7 +151,12 @@ def matches_v477(f: SchemaFacts) -> bool:
     return matches_v476(f) and f.data_safety.has_search_tenant_move_runs
 
 
+def matches_v478(f: SchemaFacts) -> bool:
+    return matches_v477(f) and f.data_safety.has_pipeline_stage_record
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v478, "v478_add_pipeline_stage_record"),
     (matches_v477, "v477_add_search_tenant_move_runs"),
     (matches_v476, "v476_add_search_embedding_spaces"),
     (matches_v475, "v475_add_search_index_run"),

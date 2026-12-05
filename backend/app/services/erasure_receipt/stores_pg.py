@@ -84,6 +84,7 @@ PG_STORES: tuple[PgStore, ...] = (
     _file_children("pg.collection_member", "collection_member"),
     _file_children("pg.file_facts", "file_facts"),
     _file_children("pg.file_pipeline_timing", "file_pipeline_timing", "file_id"),
+    _file_children("pg.pipeline_stage_record", "pipeline_stage_record", "file_id"),
     _file_children("pg.topic_suggestion", "topic_suggestion"),
     # Written by the subject on somebody else's file as well as on their own.
     PgStore(

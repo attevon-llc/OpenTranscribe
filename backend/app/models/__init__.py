@@ -40,6 +40,7 @@ from .organization import OrganizationMembership
 from .organization_policy import OrganizationPolicy
 from .password_history import PasswordHistory
 from .password_reset import PasswordResetToken
+from .pipeline_stage_record import PipelineStageRecord
 from .pipeline_timing import FilePipelineTiming
 from .privacy_purge_pending import PrivacyPurgePending
 from .prompt import SummaryPrompt
@@ -136,6 +137,7 @@ __all__ = [
     "TagShare",
     "UploadBatch",
     "FilePipelineTiming",
+    "PipelineStageRecord",
     "FileFacts",
     "WatchSource",
     "WatchSourceFile",

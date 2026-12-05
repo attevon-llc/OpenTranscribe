@@ -42,6 +42,11 @@ authority. See `backend/app/db/CLAUDE.md`.
 - `prompt.py` — `SummaryPrompt` plus `UserSetting`, the per-user key/value settings store.
 - `pipeline_timing.py` — `FilePipelineTiming`; every `*_ms` column is epoch **milliseconds** so
   durations are plain subtraction.
+- `pipeline_stage_record.py` — `PipelineStageRecord` (`v478`, issue #1171): one narrow row per
+  stage run (Python stages and the engine's `stage_timings`), `file_id` `ON DELETE CASCADE`.
+  Written in one batch by `services/pipeline_stage_record_service` from the Redis buffer
+  `core/stage_records`; the waterfall is `pipeline_timing_queries.stage_waterfall_page`
+  (keyset on `(started_at, id)`). The realtime factor is computed in the query, never stored.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.
 - `chat.py` — `ChatProject`, `ChatConversation`, `ChatMessage`. `ChatConversation.project_id`

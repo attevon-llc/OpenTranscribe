@@ -171,9 +171,15 @@ def _flush_error_timing(task_id: str, file_id: int | None, user_id: int | None) 
     the error wall-clock stays queryable. Best-effort: instrumentation
     failures never propagate.
     """
+    from app.services.pipeline_stage_record_service import persist_stage_records
     from app.utils import benchmark_timing
 
-    if not benchmark_timing.benchmark_enabled() or file_id is None:
+    if file_id is None:
+        return
+    # The stage records of a failed run are the ones worth reading; they do not depend on
+    # the benchmark flag.
+    persist_stage_records(task_id, file_id)
+    if not benchmark_timing.benchmark_enabled():
         return
     try:
         from app.services.pipeline_timing_service import record_pipeline_timing

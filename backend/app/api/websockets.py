@@ -19,7 +19,9 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.endpoints.auth.lifecycle_gates import admitted_on_optional_auth
 from app.auth.roles import ELEVATED_ROLES
+from app.auth.service_token_format import looks_like_service_token
 from app.auth.token_service import token_service
+from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.core.capabilities import capability_enabled
 from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
 from app.core.db_overload import overload_cause
@@ -505,7 +507,12 @@ def _try_authenticate_token(token: str, db: Session, websocket: WebSocket) -> Us
     external branch is skipped and behavior is identical (local JWT only). On any
     failure (no match, invalid token, or an account any lifecycle gate refuses, as on
     optional-auth routes) the caller closes with 4003.
+
+    A service token (issue #1393) never opens the notification socket: it is refused
+    (4003) before the external seam, so it is never offered to a verifier either.
     """
+    if looks_like_service_token(token):
+        return None
     # Cloud-edition seam: offer the token to registered external verifiers first.
     try:
         from app.auth.provider_registry import has_verifiers
@@ -548,7 +555,9 @@ def _try_authenticate_token(token: str, db: Session, websocket: WebSocket) -> Us
             return None
 
         user = get_user_by_uuid(db, user_identifier)
-        if user is None or not user.is_active or not admitted_on_optional_auth(user, websocket, db):
+        if user is None or not user.is_active or user.auth_type == AUTH_TYPE_SERVICE:
+            return None
+        if not admitted_on_optional_auth(user, websocket, db):
             return None
         return user
     except (AuthenticationError, SQLAlchemyError) as e:

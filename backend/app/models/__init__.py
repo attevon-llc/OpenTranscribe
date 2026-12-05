@@ -45,6 +45,7 @@ from .prompt import SummaryPrompt
 from .prompt import UserSetting
 from .refresh_token import RefreshToken
 from .scim_token import SCIMToken
+from .service_token import ServiceToken
 from .sharing import CollectionShare
 from .sharing import TagShare
 from .speaker import Speaker
@@ -105,6 +106,7 @@ __all__ = [
     "CustomVocabulary",
     "TopicSuggestion",
     "SCIMToken",
+    "ServiceToken",
     "SystemSettings",
     "TakedownNotice",
     "TakedownNoticeFile",

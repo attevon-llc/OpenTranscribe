@@ -9,10 +9,10 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps_context import get_current_context
-from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.files.upload import create_media_file_record
 from app.api.error_handlers import ErrorHandler
+from app.api.service_scopes import MediaSubmitContext
+from app.api.service_scopes import media_submit_grant_refusal
 from app.core.exceptions import DomainError
 from app.core.locked_settings import effective_whisper_model
 from app.db.base import get_db
@@ -21,7 +21,6 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.processing_request import PrepareUploadRequest
 from app.services.privacy import file_consent
-from app.services.request_context import RequestContext
 from app.services.upload_prepare_queries import UploadBatchInUseError
 from app.services.upload_prepare_queries import add_file_to_collections
 from app.services.upload_prepare_queries import add_tags_to_file
@@ -159,14 +158,12 @@ def _discard_prepared_record(db: Session, db_file: MediaFile) -> None:
     db.commit()
 
 
-@router.post(
-    "/prepare", response_model=dict[str, Any], dependencies=[Depends(refuse_under_support_grant)]
-)
+@router.post("/prepare", response_model=dict[str, Any], dependencies=[media_submit_grant_refusal])
 async def prepare_upload(
     request: PrepareUploadRequest,
     http_request: Request,
+    ctx: MediaSubmitContext,
     db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
     """
     Prepare for a file upload by creating a MediaFile record and returning the file ID.

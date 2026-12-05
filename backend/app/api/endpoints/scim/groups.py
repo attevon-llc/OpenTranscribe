@@ -37,6 +37,7 @@ from app.api.endpoints.scim.filters import parse_pagination
 from app.api.endpoints.scim.patch_ops import parse_group_operation
 from app.api.endpoints.scim.users import _is_uuid
 from app.api.endpoints.scim.users import _scim_json
+from app.auth.service_accounts import is_service_account
 from app.db.base import get_db
 from app.models.group import UserGroup
 from app.models.scim_token import SCIMToken
@@ -95,6 +96,8 @@ def _resolve_member_ids(db: Session, scim_ids: set[str]) -> set[int]:
     """
     valid = {i for i in scim_ids if _is_uuid(i)}
     rows = get_users_by_uuids(db, valid) if valid else []
+    # Service accounts (issue #1393) are invisible to SCIM: as a member id they are unknown.
+    rows = [u for u in rows if not is_service_account(u)]
     found = {str(u.uuid) for u in rows}
     missing = scim_ids - found
     if missing:

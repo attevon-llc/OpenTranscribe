@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.error_handlers import ErrorHandler
+from app.api.service_scopes import MediaReadContext
+from app.api.service_scopes import MediaReadUser
 from app.auth.audit_events import AuditEventType
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
@@ -56,6 +58,8 @@ logger = logging.getLogger(__name__)
 def get_media_file(
     file_uuid: UUID,
     request: Request,
+    ctx: MediaReadContext,
+    _active: MediaReadUser,  # preserve the is_active gate
     segment_limit: int | None = Query(
         500,
         description="Maximum number of transcript segments to return. Use 0 for all segments.",
@@ -74,8 +78,6 @@ def get_media_file(
         ),
     ),
     db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-    _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> Any:
     """Get a specific media file with transcript details.
 

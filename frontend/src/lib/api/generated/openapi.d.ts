@@ -2053,6 +2053,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Service Accounts
+         * @description A keyset page of service accounts, newest first, with their token roll-up.
+         */
+        get: operations["list_service_accounts_api_admin_service_accounts_get"];
+        put?: never;
+        /**
+         * Create Service Account
+         * @description Create a non-person integration account (it cannot sign in; it holds tokens).
+         */
+        post: operations["create_service_account_api_admin_service_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/service-accounts/{account_uuid}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Service Tokens
+         * @description A keyset page of one account's tokens, newest first. Never carries a secret.
+         */
+        get: operations["list_service_tokens_api_admin_service_accounts__account_uuid__tokens_get"];
+        put?: never;
+        /**
+         * Create Service Token
+         * @description Issue a token. The plaintext is in this answer and nowhere else, ever.
+         */
+        post: operations["create_service_token_api_admin_service_accounts__account_uuid__tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Service Token
+         * @description Revoke a token; effective on its very next request. Idempotent (SCIM precedent).
+         */
+        delete: operations["revoke_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Service Token
+         * @description Replace a token; the old one stops at once (grace 0) or when the grace ends.
+         */
+        post: operations["rotate_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/cache-config": {
         parameters: {
             query?: never;
@@ -20966,6 +21054,181 @@ export interface components {
             last_outcome?: components["schemas"]["SelfErasureOutcome"] | null;
             request?: components["schemas"]["SelfErasureRequestReceipt"] | null;
         };
+        /**
+         * ServiceAccountCreate
+         * @description Create a non-person integration account.
+         */
+        ServiceAccountCreate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * ServiceAccountPage
+         * @description A keyset page of service accounts (``uuid DESC``); ``next_cursor`` null on the last.
+         */
+        ServiceAccountPage: {
+            /** Items */
+            items: components["schemas"]["ServiceAccountResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ServiceAccountResponse
+         * @description A service account as listed.
+         */
+        ServiceAccountResponse: {
+            /**
+             * Active Token Count
+             * @default 0
+             */
+            active_token_count: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ServiceTokenCreate
+         * @description Issue a token to a service account.
+         */
+        ServiceTokenCreate: {
+            /**
+             * Expires In Days
+             * @default 90
+             */
+            expires_in_days: number;
+            /**
+             * Max Concurrent Jobs
+             * @default 2
+             */
+            max_concurrent_jobs: number;
+            /** Name */
+            name: string;
+            /**
+             * Rate Limit Per Minute
+             * @default 120
+             */
+            rate_limit_per_minute: number;
+            /** Scopes */
+            scopes: ("media:submit" | "media:read" | "media:delete")[];
+        };
+        /**
+         * ServiceTokenCreatedResponse
+         * @description The create/rotate answer: the ONLY place the plaintext token ever appears.
+         */
+        ServiceTokenCreatedResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Display Status
+             * @enum {string}
+             */
+            display_status: "active" | "expiring_soon" | "expired" | "revoked" | "rotated";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Max Concurrent Jobs */
+            max_concurrent_jobs: number;
+            /** Name */
+            name: string;
+            /** Rate Limit Per Minute */
+            rate_limit_per_minute: number;
+            /** Replaced By Uuid */
+            replaced_by_uuid?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Scopes */
+            scopes: string[];
+            /** Token */
+            token: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ServiceTokenPage
+         * @description A keyset page of one account's tokens (``uuid DESC``).
+         */
+        ServiceTokenPage: {
+            /** Items */
+            items: components["schemas"]["ServiceTokenResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ServiceTokenResponse
+         * @description A token as listed. Never carries the secret or its digest.
+         */
+        ServiceTokenResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Display Status
+             * @enum {string}
+             */
+            display_status: "active" | "expiring_soon" | "expired" | "revoked" | "rotated";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Max Concurrent Jobs */
+            max_concurrent_jobs: number;
+            /** Name */
+            name: string;
+            /** Rate Limit Per Minute */
+            rate_limit_per_minute: number;
+            /** Replaced By Uuid */
+            replaced_by_uuid?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Scopes */
+            scopes: string[];
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ServiceTokenRotate
+         * @description Replace a token; the old one stops at once (grace 0) or after the grace period.
+         */
+        ServiceTokenRotate: {
+            /**
+             * Expires In Days
+             * @default 90
+             */
+            expires_in_days: number;
+            /**
+             * Grace Period Hours
+             * @default 24
+             */
+            grace_period_hours: number;
+        };
         /** SetActiveASRConfigRequest */
         SetActiveASRConfigRequest: {
             /** Config Uuid */
@@ -27540,6 +27803,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SelfErasureSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_service_accounts_api_admin_service_accounts_get: {
+        parameters: {
+            query?: {
+                /** @description The last uuid of the previous page */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_service_account_api_admin_service_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_service_tokens_api_admin_service_accounts__account_uuid__tokens_get: {
+        parameters: {
+            query?: {
+                /** @description The last uuid of the previous page */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                account_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceTokenPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_service_token_api_admin_service_accounts__account_uuid__tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceTokenCreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_uuid: string;
+                token_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_uuid: string;
+                token_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceTokenRotate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceTokenCreatedResponse"];
                 };
             };
             /** @description Validation Error */

@@ -374,6 +374,13 @@ super_admin at **Settings → Authentication → SCIM provisioning** (`/api/admi
 cannot create or touch a `super_admin`, and cannot write a role; group membership it creates is
 tagged `source='scim'`, which is shielded from directory-sync reconciliation and vice versa.
 
+### Service tokens for API clients
+
+SCIM tokens provision accounts. A program that needs to *use* the API (upload media, read
+transcripts, delete them) authenticates instead with a scoped, expiring, revocable **service
+token** that belongs to a non-person service account. See
+[Service tokens for API clients](./service-tokens.md).
+
 ### Filter support
 
 Only `<attribute> eq "<value>"` is implemented (`userName` or `externalId` for `/Users`,

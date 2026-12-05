@@ -23,6 +23,7 @@ from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.service_accounts import refuse_service_account_target
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.models.tag import Tag
@@ -115,9 +116,11 @@ def create_tag_share(
     target_user_id = None
     target_group_id = None
     if payload.target_user_uuid is not None:
-        target_user_id = get_by_uuid(
+        target_user = get_by_uuid(
             db, User, payload.target_user_uuid, error_message="User not found"
-        ).id
+        )
+        refuse_service_account_target(target_user)  # issue #1393: never a share target
+        target_user_id = target_user.id
     if payload.target_group_uuid is not None:
         from app.models.group import UserGroup
 

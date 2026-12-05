@@ -7,14 +7,12 @@ from fastapi import Request
 from fastapi import status
 from sqlalchemy.orm import Session
 
-from app.api.deps_context import get_current_context
-from app.api.endpoints.auth import get_current_user
+from app.api.service_scopes import MediaDeleteContext
+from app.api.service_scopes import MediaDeleteUser
 from app.core.exceptions import DomainError
 from app.db.base import get_db
-from app.models.user import User
 from app.services.file_route_queries import get_pending_upload
 from app.services.file_route_queries import is_unfinished_upload
-from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
 
@@ -25,9 +23,9 @@ router = APIRouter()
 def cancel_upload(
     file_uuid: str,
     request: Request,
+    current_user: MediaDeleteUser,
+    ctx: MediaDeleteContext,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    ctx: RequestContext = Depends(get_current_context),
 ) -> None:
     """
     Cancel an unfinished upload, or move any other file to the trash.

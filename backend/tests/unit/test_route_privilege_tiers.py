@@ -52,6 +52,8 @@ SUPER_ADMIN_PREFIXES = (
     # A SCIM token can create and disable accounts across the whole deployment. That
     # is an infrastructure credential, in the same class as the LDAP bind password.
     "/api/admin/scim-tokens",
+    # Issue #1393: service accounts and their tokens are integration credentials (SCIM tier).
+    "/api/admin/service-accounts",
     "/api/watch-sources/settings",
     "/api/watch-sources/email-configs",
 )

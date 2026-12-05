@@ -20,6 +20,7 @@ ot-whisper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokenizers.workspace = true
 
 [dev-dependencies]
 safetensors.workspace = true

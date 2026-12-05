@@ -85,6 +85,12 @@ tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 safetensors = { version = "=0.8.0", default-features = false, features = ["std"] }
 memmap2 = "=0.9.12"
 libm = "=0.2.16"
+# LN-C1: the detokenizer of `ot-whisper-bench transcribe`, reading the model's tokenizer.json with
+# the crate's own byte-level decoder. fancy-regex instead of the default onig keeps it pure Rust
+# (no Oniguruma C build); progressbar and esaxx_fast are for training only.
+# Docs: https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html (from_file,
+# decode); features from the crate's Cargo.toml and src/utils/mod.rs (onig or fancy-regex).
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
 
 # L1-C: engine core and server.
 prometheus-client = "=0.26.0"

@@ -5,17 +5,20 @@
 //! - [`weights`]: an exported model on the device
 //! - [`frontend`]: log-mel on the device (DFT and mel filters as FP32 GEMMs)
 //! - [`encoder`]: conv stem, transformer blocks, cross k/v per window
-//! - decoding and the window pipeline arrive with the decode kernels' host side
+//! - [`decoder`]: batched greedy decoding, one CUDA graph per batch size
+//! - [`pipeline`]: windows to words
 //!
 //! The linear layers run through [`Device::linear`]: mimizuku's GEMV kernels for up to 8 rows
 //! (it measured them faster than cuBLAS there; survey §7 "decode-step overhead"), cudakit's
 //! cuBLASLt `MatmulPlan` with a fused bias above (FP16 operands and output, FP32 accumulate,
 //! one rounding of `acc + bias` like `torch.addmm`).
 
+pub mod decoder;
 pub mod encoder;
 pub mod frontend;
 pub mod kernels;
 pub mod mem;
+pub mod pipeline;
 pub mod weights;
 
 use cudakit::{Epilogue, Math, Matmul, MatmulCache, Operands, Output, Scale};

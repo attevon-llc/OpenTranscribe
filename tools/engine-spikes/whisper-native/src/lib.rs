@@ -11,7 +11,7 @@
 //! - [`config`], [`manifest`], [`layout`], [`export`]: checkpoints to exported model dirs
 //! - [`tokenizer`]: prompts, suppressed tokens and the word split, as faster-whisper does
 //! - [`mel`]: the log-mel front end's constants and a CPU reference
-//! - `windows`: faster-whisper's VAD windows as dumped by `py/fw_windows.py`
+//! - [`windows`]: faster-whisper's VAD windows as dumped by `py/fw_windows.py`
 //! - [`timing`]: CTranslate2's alignment post-processing and DTW
 //! - [`words`]: faster-whisper's word assembly over the alignment
 //! - `gpu` (feature `cuda`): weights, kernels, encoder, decoder and the pipeline
@@ -29,4 +29,5 @@ pub use error::{Error, Result};
 pub mod gpu;
 pub mod mel;
 pub mod timing;
+pub mod windows;
 pub mod words;

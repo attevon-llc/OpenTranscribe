@@ -118,9 +118,9 @@ def _extra_shapes(
 ) -> dict[str, Callable[[int], Any]]:
     """The mode-less latency shapes, each timed through the service function its endpoint calls.
 
-    ``didyoumean`` joins these when the service function lands (SQ-S); a shape that does not
-    exist cannot be timed, and the SLO file lists only shapes that can be.
+    The SLO file lists only shapes that can be timed through a real service function.
     """
+    from app.services.search.did_you_mean import get_did_you_mean
     from app.services.search.suggestions import get_suggestions
 
     def facets(_index: int) -> Any:
@@ -131,6 +131,11 @@ def _extra_shapes(
             queries[index % len(queries)].text[:SUGGEST_PREFIX_CHARS],
             user_id,
             organization_id=organization_id,
+        )
+
+    def didyoumean(index: int) -> Any:
+        return get_did_you_mean(
+            queries[index % len(queries)].text, user_id, organization_id=organization_id
         )
 
     def infile(index: int) -> Any:
@@ -144,7 +149,7 @@ def _extra_shapes(
             organization_id=organization_id,
         )
 
-    return {'facets': facets, 'suggest': suggest, 'infile': infile}
+    return {'facets': facets, 'suggest': suggest, 'didyoumean': didyoumean, 'infile': infile}
 
 
 def parse_tenant(value: str) -> int | None:

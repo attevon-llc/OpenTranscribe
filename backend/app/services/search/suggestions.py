@@ -1,5 +1,11 @@
 """Autocomplete suggestions and the filter-options facets.
 
+Autocomplete uses the documented ``search_as_you_type`` query
+(``multi_match`` ``bool_prefix`` over ``<field>.sayt`` and its shingle subfields,
+https://docs.opensearch.org/latest/field-types/supported-field-types/search-as-you-type/), NOT the
+completion suggester: that filters only by ``contexts``, and a per-user ACL over shared files
+cannot be a context, so it would offer titles of files the caller cannot open.
+
 Both exclude trashed and quarantined files inside the query, through the ACL clause
 (``access_filter_clause``) and the ``availability`` field the takedown and trash actions stamp;
 ``is_admin`` is the quarantine review exemption (``file_availability.unavailable_list_exempt``).
@@ -19,6 +25,30 @@ from app.services.search.hidden_exclusion import exclude_files_clauses
 from app.services.search.search_infra import _chunks_index_verified
 
 logger = logging.getLogger(__name__)
+
+
+def assistance_scope_filter(
+    user_id: int,
+    organization_id: int | None,
+    *,
+    is_admin: bool,
+    exclude_file_uuids: list[str] | None,
+) -> list[dict[str, Any]]:
+    """The filter list every assistance reader (autocomplete, did-you-mean) ANDs into its query.
+
+    Both readers build their own query, so neither inherits ``_build_filters``. A taken-down
+    file's speaker names carry no file linkage a post-filter could check (issue #817), so the
+    scope is applied inside the query. The chunk-plane clause keeps digest sections out
+    (addendum G3).
+    """
+    from app.services.search.tenant_scope import org_filter_clauses
+
+    return [
+        access_filter_clause(user_id, organization_id, include_quarantined=is_admin),
+        *org_filter_clauses(organization_id),
+        chunk_plane_clause(),
+        *exclude_files_clauses(exclude_file_uuids),
+    ]
 
 
 def get_suggestions(
@@ -54,20 +84,9 @@ def get_suggestions(
 
     suggestions = []
 
-    from app.services.search.tenant_scope import org_filter_clauses
-
-    # Both legs share the scope, so a taken-down file's speaker names (which carry no file
-    # linkage a post-filter could check, issue #817) are excluded inside the aggregation.
-    scope_filter = [
-        access_filter_clause(user_id, organization_id, include_quarantined=is_admin),
-        *org_filter_clauses(organization_id),
-        # Addendum G3: this reader builds its own filter list and so does not
-        # inherit `_build_filters`' chunk-plane gate. Without the clause a
-        # digest section pollutes title autocomplete and contributes a bogus
-        # speaker bucket — derived text offered as if somebody had said it.
-        chunk_plane_clause(),
-        *exclude_files_clauses(exclude_file_uuids),
-    ]
+    scope_filter = assistance_scope_filter(
+        user_id, organization_id, is_admin=is_admin, exclude_file_uuids=exclude_file_uuids
+    )
 
     try:
         # Multi-search for title and speaker suggestions
@@ -78,7 +97,19 @@ def get_suggestions(
                 "size": 4,
                 "query": {
                     "bool": {
-                        "must": [{"match_phrase_prefix": {"title": prefix}}],
+                        "must": [
+                            {
+                                "multi_match": {
+                                    "query": prefix,
+                                    "type": "bool_prefix",
+                                    "fields": [
+                                        "title.sayt",
+                                        "title.sayt._2gram",
+                                        "title.sayt._3gram",
+                                    ],
+                                }
+                            }
+                        ],
                         "filter": scope_filter,
                     }
                 },
@@ -91,7 +122,19 @@ def get_suggestions(
                 "size": 0,
                 "query": {
                     "bool": {
-                        "must": [{"prefix": {"speaker": {"value": prefix.lower()}}}],
+                        "must": [
+                            {
+                                "multi_match": {
+                                    "query": prefix,
+                                    "type": "bool_prefix",
+                                    "fields": [
+                                        "speaker.sayt",
+                                        "speaker.sayt._2gram",
+                                        "speaker.sayt._3gram",
+                                    ],
+                                }
+                            }
+                        ],
                         "filter": scope_filter,
                     }
                 },

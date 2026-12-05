@@ -182,8 +182,11 @@ while still being wrong, because they could not be exercised on real hardware.
   alignment and the transcript editor, so a faster engine with worse timings is a regression.
 - Language coverage does not regress. The current stack claims 100+ languages; an engine that
   only does well in English is not an optimization.
-- The speaker-index migration can be **rolled back** on a live install, demonstrated rather than
-  asserted.
+- ~~The speaker-index migration can be **rolled back** on a live install, demonstrated rather than
+  asserted.~~ Struck by the owner's ruling: the voiceprint upgrade is one-way and offers no
+  rollback (decision D13; the guide tells admins to back up first).
+- The **voiceprint upgrade rehearsal (gate GE)** passes: a v0.7.x install upgrades in place, the
+  run completes, names survive, and only `speakers_v5` is left.
 - Eviction and concurrency defaults cite a **measurement**, not a chosen number.
 - Image size and cold-start time are measured before and after, and published.
 - **Live transcription holds up under a real meeting, not a file replay**, and live speaker

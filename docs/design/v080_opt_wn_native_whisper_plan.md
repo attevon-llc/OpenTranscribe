@@ -89,6 +89,9 @@
   - windows that stream from DevicePcm to the encoder in admission batches, with no whole-file
     feature tensor, and results put back in order by window index;
   - timestamp-token mode with segment splitting, for requests that set `without_timestamps=false`.
+- `no_repeat_ngram_size`, although v0.7.0 never sets it (F17): LN-C3's reference implements
+  it and `wsearch_rules` runs it as a lane-wide rule, so options accept it (LN-B4's decision,
+  2026-12-05; it was listed as excluded here before).
 - Word timestamps from the alignment heads, DTW, and the shared word-assembly module
   (`ot-engine-asr/src/whisper/words.rs`, L2-B).
 - FP16 by default, an FP32 oracle mode, CUDA graphs for the encoder and the decode lane, fused
@@ -100,7 +103,6 @@
 
 - Sequential seek-based long-form with `condition_on_previous_text`. v0.7.0 never ran it (F12);
   it cannot batch the windows of one file; and it is the mode with hallucination loops.
-- `no_repeat_ngram_size`. v0.7.0 never sets it (F17).
 - A native CPU Whisper (D19: CT2 int8 stays the CPU tier through v0.8.x).
 - CTC refinement of word times [WS §2].
 
@@ -797,9 +799,8 @@ not count: the harness, the device log-mel, the sm_75 tier and the hand-over.
   - No prompt builder: `get_prompt` is ported once, by L2-B (`ot-engine-asr/src/whisper/prompt.rs`).
     This crate takes prompt token ids. Its tests use the prompts the oracles dumped.
   - `search/options.rs`: v0.7.0's option surface, validated, mapped from [W2 §2.4]'s
-    `DecodeOptions` by LN-D. `prefix`,
-    `no_repeat_ngram_size > 0` and `condition_on_previous_text` are rejected with a clear error,
-    never dropped silently.
+    `DecodeOptions` by LN-D. `prefix` and `condition_on_previous_text` are rejected with a
+    clear error, never dropped silently (`no_repeat_ngram_size` is supported, section 2.1).
   - `search/finish.rs` (best finished hypothesis by `score / length^penalty`; `avg_logprob` as
     faster-whisper computes it at `:238-249`), `search/quality.rs` (compression ratio,
     no-speech rule; the caller supplies the token-to-text function), `search/fallback.rs` (which groups are re-admitted at which temperature,

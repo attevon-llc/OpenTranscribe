@@ -271,6 +271,8 @@ def main() -> int:
     import os
 
     os.environ.setdefault('CUDA_VISIBLE_DEVICES', str(args.cuda_device))
+    # The index is nvidia-smi's; CUDA's default order is FASTEST_FIRST, which differs on mixed hosts.
+    os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
 
     from app.transcription.engine import Engine, EngineConfig
 

@@ -414,6 +414,16 @@ def pytest_configure(config: pytest.Config) -> None:
     _install_connection_lock_hook()
     if not config.pluginmanager.has_plugin("ot-ddl-lock-test-scope"):
         config.pluginmanager.register(_DdlLockTestScope(), "ot-ddl-lock-test-scope")
+    # PCI_BUS_ID makes pytest's/torch's device ordinals agree with `nvidia-smi`,
+    # GPU_DEVICE_ID and Docker `device_ids`. Measured on this host: CUDA's
+    # default FASTEST_FIRST ordering does NOT match nvidia-smi (nvidia-smi
+    # 0=A6000/1=RTX3080Ti/2=A6000, torch default order 0=A6000/1=A6000/
+    # 2=RTX3080Ti) — so under the default ordering, CUDA_VISIBLE_DEVICES=1
+    # would select nvidia-smi GPU 2, a card reserved for unrelated work. Set
+    # on every path, the escape hatch's included (it is the one that hands
+    # the run a numeric index), and forced rather than defaulted so an ambient
+    # FASTEST_FIRST cannot survive it.
+    os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
     hatch = os.environ.get(_CUDA_GUARD_HATCH)
     if hatch is not None:
         if hatch != "all":
@@ -427,15 +437,6 @@ def pytest_configure(config: pytest.Config) -> None:
         return
 
     os.environ["CUDA_VISIBLE_DEVICES"] = _CUDA_GUARD_SENTINEL
-    # PCI_BUS_ID makes pytest's/torch's device ordinals agree with `nvidia-smi`,
-    # GPU_DEVICE_ID and Docker `device_ids`. Measured on this host: CUDA's
-    # default FASTEST_FIRST ordering does NOT match nvidia-smi (nvidia-smi
-    # 0=A6000/1=RTX3080Ti/2=A6000, torch default order 0=A6000/1=A6000/
-    # 2=RTX3080Ti) — so under the default ordering, CUDA_VISIBLE_DEVICES=1
-    # would select nvidia-smi GPU 2, a card reserved for unrelated work. This
-    # is a real behaviour change on multi-GPU hosts, applied here rather than
-    # left implicit.
-    os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
     config.stash[_CUDA_GUARD_APPLIED] = True
 
 

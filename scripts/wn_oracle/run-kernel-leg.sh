@@ -68,7 +68,9 @@ if (( skip_build == 0 )); then
         -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder "$builder" \
         cargo xtask kernels check --project whisper
 fi
-export CARGO_TARGET_DIR="$target" CUDA_VISIBLE_DEVICES="$gpu"
+# --gpu is an nvidia-smi index; CUDA only numbers devices that way under PCI_BUS_ID (its
+# default is FASTEST_FIRST, which on this host makes "1" the A6000 at 84:00).
+export CARGO_TARGET_DIR="$target" CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 leg_step "$step_timeout" "${bench[@]}" kernels --all --report "$out"
 IFS=, read -r -a model_list <<<"$models"
 for model in "${model_list[@]}"; do

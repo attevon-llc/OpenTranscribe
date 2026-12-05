@@ -88,11 +88,19 @@ def refuse_forbidden_gpu() -> None:
 
     Mirrors ``scripts/run_benchmark.py`` ``OT_FORBIDDEN_GPUS`` handling. An unset or empty variable
     is allowed only for CPU runs, which never touch a device; GPU scripts call
-    :func:`require_gpu_selection` instead.
+    :func:`require_gpu_selection` instead. The indices are nvidia-smi's, which CUDA follows only
+    under ``CUDA_DEVICE_ORDER=PCI_BUS_ID``; its default, ``FASTEST_FIRST``, makes ``1`` the A6000 at
+    84:00 on the development host, so an index without that order is refused.
     """
     visible = os.environ.get('CUDA_VISIBLE_DEVICES', '')
     forbidden = {int(x) for x in os.environ.get('OT_FORBIDDEN_GPUS', '0').split(',') if x.strip()}
-    for entry in (e.strip() for e in visible.split(',') if e.strip()):
+    entries = [e.strip() for e in visible.split(',') if e.strip()]
+    if entries and os.environ.get('CUDA_DEVICE_ORDER', '').strip() != 'PCI_BUS_ID':
+        sys.exit(
+            f'refused: CUDA_VISIBLE_DEVICES={visible!r} needs CUDA_DEVICE_ORDER=PCI_BUS_ID '
+            '(CUDA defaults to FASTEST_FIRST, which is not the nvidia-smi numbering)'
+        )
+    for entry in entries:
         if not entry.isdigit() or int(entry) in forbidden:
             sys.exit(
                 f'refused: CUDA_VISIBLE_DEVICES={visible!r} names a forbidden or unresolvable GPU'
@@ -102,7 +110,10 @@ def refuse_forbidden_gpu() -> None:
 def require_gpu_selection() -> None:
     """GPU oracles must be pinned to one allowed card by the caller; an unset variable is refused."""
     if not os.environ.get('CUDA_VISIBLE_DEVICES', '').strip():
-        sys.exit('refused: set CUDA_VISIBLE_DEVICES to an allowed GPU (never GPU 0), e.g. 1')
+        sys.exit(
+            'refused: set CUDA_VISIBLE_DEVICES to an allowed GPU (never GPU 0) with '
+            'CUDA_DEVICE_ORDER=PCI_BUS_ID, e.g. CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1'
+        )
     refuse_forbidden_gpu()
 
 

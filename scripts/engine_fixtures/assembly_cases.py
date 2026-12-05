@@ -373,6 +373,103 @@ def _speaker_label_order() -> dict:
     )
 
 
+#: Texts that exercise Punkt: abbreviations, initials, numbers, ellipses, quotes of every kind,
+#: brackets, dashes, newlines, other scripts, and Unicode whitespace.
+PUNKT_TEXTS = [
+    'Mr. Smith went home. He ran fast.',
+    'The U.S. Army was there. The end came.',
+    'It started at 3 p.m. on Mon. Then it ended.',
+    'Acme Inc. went bankrupt. Widgets Co. did too.',
+    'We bought apples, pears, etc. The rest followed.',
+    'On Jan. 5, 2020 it began. Then it stopped.',
+    'He moved to St. Louis last year. Okay then.',
+    'See No. 5 on the list. Yes it is there.',
+    'This vs. that was settled. Done now.',
+    'It was 3.5 percent. Then it was 4. Then nothing.',
+    'She paid $1,000.50 for it. Ok then.',
+    'Read page 5. Then chapter 6. Then rest.',
+    'He is 5. She is 6. They are twins.',
+    'Well... I think so. Maybe... not really.',
+    'Wait . . . what happened? Yes it did.',
+    'Hmm.... okay then. Sure thing.',
+    '"Stop." He left the room.',
+    "He said 'no.' Then he left.",
+    'She asked, "Why?" He sighed deeply.',
+    '“Stop.” He left the room.',
+    '‘No.’ she said firmly.',
+    '«Non.» Il a dit encore.',
+    '(See above.) The next one follows.',
+    '[Applause.] Thank you all very much.',
+    'He left (quickly.) Then he came back.',
+    'This is it.) And so it goes.',
+    'Wait.-- Then he spoke again.',
+    'It ended.— Next began.',
+    'What?! No way. Really!!! Yes indeed.',
+    'Hello?? World. ok then.',
+    'It is done!) Then we left.',
+    'First line.\nSecond line.\n\nThird one. Fourth one.',
+    'Tab\tseparated. After\ttab again.',
+    'Café ouvert. Naïve résumé? Très bien!',
+    'Привет. Как дела? Хорошо!',
+    '你好。你好吗？很好！',
+    'Γεια σου. Τι κάνεις; Πολύ καλά.',
+    'المبلغ ٣٫٥ دولار. ثم ١٢. نعم.',
+    'café is open. Next one starts.',
+    'Ⅷ. Then it was over. Done.',
+    'J. R. R. Tolkien wrote it. He did.',
+    'A. B. Smith arrived. Then left.',
+    'Mr. J. Smith Jr. went home. He slept.',
+    'this is it. and so on. then more.',
+    'Use e.g. this one and i.e. that one. Next sentence.',
+    'A U.S.-based firm. Done now.',
+    'He lives in the U.S. She lives abroad.',
+    'Dr., he said. Then he left.',
+    'It ended.; next began. Then done.',
+    'See www.example.com. Then go home.',
+    'Mail a.b@example.com. Thanks a lot.',
+    'One. Two. Three.',
+    'Em space. After that. Last.',
+    'Version 2.0 is out. Version 2.1 follows. Soon.',
+    'The 1st. The 2nd. The 3rd one.',
+    'Pi is 3.14159. It never ends.',
+    'He said "wait." She said "go." Then both did.',
+    'Is it 5 p.m. now? Yes it is.',
+    'Prof. Jones, Ph.D. teaches. Students listen.',
+    'Sen. Smith of Mass. voted. Others did too.',
+    'Stop. Stop. Stop. Stop.',
+    'a. b. c. d. e.',
+    'OK. Good. Fine. Great.',
+    'No terminal punctuation at all here',
+    'Ends with abbreviation Mr.',
+    '   Leading and trailing blanks. Second one.   ',
+    'He said: "Go." Then: "Stay." Finally he left.',
+    'She left!" He stayed. Then it rained.',
+    'Really?" he asked. "Yes." she said.',
+    '"Hi." "Hello." "Bye." "Goodbye."',
+    'Item (a). Item (b). Item (c).',
+    "Rock 'n' roll. Not so much.",
+    'Costs €5. That is cheap. Buy it.',
+    'Mrs. Brown and Ms. Green met. They talked.',
+    'Gen. Smith and Col. Jones met. They talked.',
+    'The company, Inc., was sold. It closed.',
+    'Chapter 1. Introduction. Chapter 2. Methods.',
+    'It cost 5 dollars. 5 dollars. That is it.',
+    '1. First item. 2. Second item. 3. Third item.',
+]
+
+
+def _punkt_corpus() -> dict:
+    raw = [
+        {'text': text, 'start': 10.0 * i, 'end': 10.0 * i + 7.0, 'words': []}
+        for i, text in enumerate(PUNKT_TEXTS)
+    ]
+    return case(
+        'segments without words over a corpus of tricky sentence boundaries',
+        raw,
+        [turn(0.0, 10.0 * len(raw), 'SPEAKER_00')],
+    )
+
+
 def synthetic_cases() -> dict[str, dict]:
     """Every hand-built case, by name."""
     return {
@@ -388,6 +485,7 @@ def synthetic_cases() -> dict[str, dict]:
         'clamp_overlaps': _clamp_overlaps(),
         'sentences_with_words': _sentences_with_words(),
         'sentences_interpolated': _sentences_interpolated(),
+        'sentences_corpus': _punkt_corpus(),
         'smoothing_islands': _smoothing_islands(),
         'resegment_merge': _resegment_merge(),
         'speaker_label_order': _speaker_label_order(),

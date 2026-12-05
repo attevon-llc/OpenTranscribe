@@ -1,0 +1,103 @@
+//! State shared by the gRPC services and the HTTP routes.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::registry::JobRegistry;
+use ot_engine_core::{Admission, Readiness};
+use ot_engine_proto::v1 as pb;
+use tonic::{Code, Status};
+
+use crate::grpc::status::status_with_reason;
+
+/// The job registry the `Jobs` service serves.
+pub type Jobs = JobRegistry<pb::JobRequest, pb::JobResult>;
+
+/// A feature name a component asked to advertise that contract v1 does not define.
+#[derive(Debug, thiserror::Error)]
+#[error("feature {0:?} is not defined by contract v1 (ot_engine_proto::FEATURES)")]
+pub struct UnknownFeature(pub String);
+
+/// The features this engine serves (versioning rule 2 of `engine.proto`).
+#[derive(Debug, Clone, Default)]
+pub struct Features(BTreeSet<&'static str>);
+
+impl Features {
+    /// A feature set; every name must be one contract v1 defines.
+    ///
+    /// # Errors
+    ///
+    /// [`UnknownFeature`] for a name outside `ot_engine_proto::FEATURES`.
+    pub fn new(names: impl IntoIterator<Item = &'static str>) -> Result<Self, UnknownFeature> {
+        let mut set = BTreeSet::new();
+        for name in names {
+            if !ot_engine_proto::FEATURES.contains(&name) {
+                return Err(UnknownFeature(name.to_owned()));
+            }
+            set.insert(name);
+        }
+        Ok(Self(set))
+    }
+
+    /// The names, sorted.
+    #[must_use]
+    pub fn names(&self) -> Vec<String> {
+        self.0.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    /// Refuses a request that needs a feature this engine does not serve.
+    ///
+    /// # Errors
+    ///
+    /// `FAILED_PRECONDITION` with reason `UNKNOWN_FEATURE`, naming the missing features.
+    pub fn require(&self, required: &[String]) -> Result<(), Status> {
+        let missing: Vec<&str> = required
+            .iter()
+            .map(String::as_str)
+            .filter(|f| !self.0.contains(f))
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        Err(status_with_reason(
+            Code::FailedPrecondition,
+            &format!("this engine does not serve: {}", missing.join(", ")),
+            pb::ErrorReason::UnknownFeature,
+            None,
+        ))
+    }
+}
+
+/// Identity reported by `/healthz` and `Admin.Capacity`.
+#[derive(Debug, Clone)]
+pub struct EngineInfo {
+    /// Stable id of this process (a UUID chosen at start).
+    pub engine_id: String,
+    /// The binary's version.
+    pub engine_version: &'static str,
+    /// The resolved GPU profile.
+    pub profile: String,
+    /// sha256 of the effective configuration.
+    pub config_sha256: String,
+}
+
+/// Everything a request handler reads.
+pub struct Shared {
+    /// Readiness.
+    pub readiness: Readiness,
+    /// Metrics.
+    pub metrics: Arc<EngineMetrics>,
+    /// Admission (for `free_audio_seconds`).
+    pub admission: Admission,
+    /// The job registry, when a job pipeline is registered.
+    pub jobs: Option<Jobs>,
+    /// Served features.
+    pub features: Features,
+    /// Identity.
+    pub info: EngineInfo,
+    /// `server.result_chunk_bytes`.
+    pub result_chunk_bytes: usize,
+    /// Models loaded and ready (filled by the lanes that load models).
+    pub loaded_models: Vec<String>,
+}

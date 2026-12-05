@@ -1,9 +1,10 @@
-//! The `ot-engine` binary. L1-C replaces this entry point with the service wiring and the rest
-//! of the CLI (`serve`, `healthcheck`); until then it reports its version and runs `config`.
+//! The `ot-engine` binary: a thin CLI over `ot_engine_server` (`serve`, `healthcheck`,
+//! `selftest`, `config`).
 
 #![forbid(unsafe_code)]
 
 mod config_cli;
+mod engine_cli;
 
 use std::process::ExitCode;
 
@@ -18,6 +19,12 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Serve gRPC and HTTP until SIGTERM, then drain.
+    Serve(engine_cli::ServeArgs),
+    /// Exit 0 when the engine's own `/healthz` (or `/readyz`) answers 200.
+    Healthcheck(engine_cli::HealthcheckArgs),
+    /// Run the checks that need the container or a GPU.
+    Selftest(engine_cli::SelftestArgs),
     /// Check and print the engine configuration.
     #[command(subcommand)]
     Config(config_cli::ConfigCommand),
@@ -25,6 +32,9 @@ enum Command {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
+        Some(Command::Serve(args)) => engine_cli::serve(&args),
+        Some(Command::Healthcheck(args)) => engine_cli::healthcheck(&args),
+        Some(Command::Selftest(args)) => engine_cli::selftest(&args),
         Some(Command::Config(cmd)) => {
             config_cli::run(&cmd, &mut std::io::stdout(), &mut std::io::stderr())
         }

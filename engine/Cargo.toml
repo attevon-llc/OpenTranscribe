@@ -63,6 +63,18 @@ tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 # L1-C: engine core and server.
 prometheus-client = "=0.26.0"
 uuid = "=1.29.3"
+axum = { version = "=0.8.9", default-features = false }
+futures-util = { version = "=0.3.34", default-features = false }
+http-body-util = "=0.1.5"
+hyper = { version = "=1.13.0", default-features = false }
+hyper-util = { version = "=0.1.21", default-features = false }
+serde_json = "=1.0.154"
+subtle = "=2.6.1"
+tonic-health = { version = "=0.14.9", default-features = false }
+tonic-types = "=0.14.9"
+tower = { version = "=0.5.3", default-features = false }
+tower-http = { version = "=0.7.1", default-features = false }
+tracing-subscriber = { version = "=0.3.23", default-features = false }
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

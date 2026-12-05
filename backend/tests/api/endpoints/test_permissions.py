@@ -20,6 +20,7 @@ import uuid as uuid_pkg
 import pytest
 
 from app.core.exceptions import AccessDeniedError
+from app.core.exceptions import ResourceNotFoundError
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
@@ -159,14 +160,16 @@ class TestGetFileByUuidWithPermission:
     ):
         from app.services.uuid_helpers import get_file_by_uuid_with_permission
 
-        with pytest.raises(AccessDeniedError) as exc:
+        # 404 "File not found", the answer for a missing uuid: no existence signal (#1213).
+        with pytest.raises(ResourceNotFoundError) as exc:
             get_file_by_uuid_with_permission(
                 db_session,
                 str(sample_media_file.uuid),
                 normal_user.id,
                 bypass=build_bypass(db_session, normal_user, None),
             )
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
+        assert exc.value.detail == "File not found"
 
     def test_shared_viewer_can_access_file(
         self, db_session, sample_media_file, normal_user, shared_collection
@@ -376,7 +379,7 @@ class TestAdminSpeakerAccess:
             f"/api/speakers?file_uuid={sample_media_file.uuid}",
             headers=user_token_headers,
         )
-        assert response.status_code == 403, response.text
+        assert response.status_code == 404, response.text
 
 
 class TestAdminCommentAccess:

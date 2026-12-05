@@ -100,8 +100,8 @@ def test_another_users_file_is_refused(client, db_session, normal_user, other_us
     """Mirrors ``test_get_summary_other_user_403``'s exact expected status."""
     media_file = _make_file(db_session, normal_user, {"bluf": "hi"})
     response = _export(client, other_user_auth_headers, media_file)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_an_unsupported_format_is_refused(client, db_session, normal_user, user_token_headers):

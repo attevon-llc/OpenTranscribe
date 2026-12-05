@@ -17,7 +17,7 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.core.exceptions import AccessDeniedError
+from app.core.exceptions import ResourceNotFoundError
 from app.core.tenancy import UNSCOPED
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
@@ -140,14 +140,15 @@ class TestSqlFileAccess:
     def test_org_a_cannot_reach_org_b_file_by_uuid(self, two_orgs):
         """org-A user (org_a scope) is denied org-B's file UUID (default-deny)."""
         w = two_orgs
-        with pytest.raises(AccessDeniedError) as exc:
+        with pytest.raises(ResourceNotFoundError) as exc:
             get_file_by_uuid_with_permission(
                 w.db,
                 str(w.file_b.uuid),
                 w.user_a.id,
                 organization_id=w.org_a.id,
             )
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
+        assert exc.value.detail == "File not found"
 
     def test_org_a_can_reach_own_org_file(self, two_orgs):
         """Same-org access still works under org context."""
@@ -160,11 +161,11 @@ class TestSqlFileAccess:
     def test_personal_scope_excludes_org_file(self, two_orgs):
         """A personal request (org_id=None) cannot reach the user's OWN org file."""
         w = two_orgs
-        with pytest.raises(AccessDeniedError) as exc:
+        with pytest.raises(ResourceNotFoundError) as exc:
             get_file_by_uuid_with_permission(
                 w.db, str(w.file_a.uuid), w.user_a.id, organization_id=None
             )
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
 
     def test_unscoped_legacy_path_unchanged(self, two_orgs):
         """UNSCOPED (community/legacy) lets the owner reach their org-stamped file
@@ -218,12 +219,12 @@ class TestCrossOrgSharing:
         )
         assert perm is None
 
-        # And the high-level helper 403s too.
-        with pytest.raises(AccessDeniedError) as exc:
+        # And the high-level helper answers 404 (the file is concealed, #1213).
+        with pytest.raises(ResourceNotFoundError) as exc:
             get_file_by_uuid_with_permission(
                 w.db, str(w.file_b.uuid), w.user_a.id, organization_id=w.org_a.id
             )
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
 
     def test_cross_org_shared_file_excluded_from_accessible_subquery(self, two_orgs):
         """The list/gallery subquery must not surface a cross-org shared file."""
@@ -339,9 +340,9 @@ class TestApiReadSurfacesPersonalScope:
         headers = _login(client, w.user_a)
         fid = str(w.file_a.uuid)  # org-A-stamped, owned by user_a
 
-        assert client.get(f"/api/files/{fid}/subtitles", headers=headers).status_code == 403
-        assert client.get(f"/api/files/{fid}/stream-url", headers=headers).status_code == 403
-        assert client.get(f"/api/files/{fid}/segments", headers=headers).status_code == 403
+        assert client.get(f"/api/files/{fid}/subtitles", headers=headers).status_code == 404
+        assert client.get(f"/api/files/{fid}/stream-url", headers=headers).status_code == 404
+        assert client.get(f"/api/files/{fid}/segments", headers=headers).status_code == 404
 
     def test_personal_file_read_surfaces_unaffected(self, client, two_orgs):
         """Community invariance: an org-less file is NOT blocked by the gate

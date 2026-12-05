@@ -88,8 +88,8 @@ def test_reprocess_other_user_forbidden(client, other_user_auth_headers, normal_
     response = client.post(
         f"/api/files/{media_file.uuid}/reprocess", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_reprocess_admin_any_file(client, admin_token_headers, normal_user, db_session):

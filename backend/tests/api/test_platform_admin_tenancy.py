@@ -91,13 +91,13 @@ def test_admin_cannot_read_other_users_personal_file_in_multi_mode(
 def test_admin_stream_url_is_tenant_gated(client, admin_token_headers, org_file):
     """``/stream-url`` went through a bare lookup that never reached the tenant gate."""
     response = client.get(f"/api/files/{org_file.uuid}/stream-url", headers=admin_token_headers)
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_admin_thumbnail_is_tenant_gated(client, admin_token_headers, org_file):
     """The thumbnail route resolves org scope itself and skipped both tenant branches."""
     response = client.get(f"/api/files/{org_file.uuid}/thumbnail", headers=admin_token_headers)
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_owner_still_reads_their_own_file_in_multi_mode(client, user_token_headers, personal_file):
@@ -137,7 +137,7 @@ def test_admin_cannot_update_other_tenant_file(client, admin_token_headers, db_s
     response = client.put(
         f"/api/files/{org_file.uuid}", headers=admin_token_headers, json={"title": "hijacked"}
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
     db_session.refresh(org_file)
     assert org_file.title != "hijacked"
 
@@ -153,7 +153,7 @@ def test_admin_reprocess_other_tenant_refused(client, admin_token_headers, org_f
             headers=admin_token_headers,
             json={"stages": ["summarization"]},
         )
-    assert response.status_code == 403
+    assert response.status_code == 404
     dispatch.assert_not_called()
     clear.assert_not_called()
 
@@ -271,7 +271,7 @@ def test_admin_task_retry_is_tenant_scoped(client, admin_token_headers, db_sessi
     org_file.status = FileStatus.ERROR
     db_session.commit()
     response = client.post(f"/api/tasks/retry/{org_file.uuid}", headers=admin_token_headers)
-    assert response.status_code == 403
+    assert response.status_code == 404
     db_session.refresh(org_file)
     assert org_file.status == FileStatus.ERROR
 

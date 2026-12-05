@@ -77,9 +77,13 @@ class TestStreamUrlEndpoint:
             f"/api/files/{sample_media_file.uuid}/stream-url",
             headers=other_user_auth_headers,
         )
-        # 403, not 404: the file exists and is simply not this caller's, which is what
-        # get_file_by_uuid_with_permission distinguishes (404 means "no such file").
-        assert response.status_code == status.HTTP_403_FORBIDDEN, response.text
+        # 404 with the body of a missing uuid: the route is no existence oracle (#1213).
+        missing = client.get(
+            f"/api/files/{uuid.uuid4()}/stream-url", headers=other_user_auth_headers
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
+        assert response.json() == missing.json()
+        assert missing.status_code == status.HTTP_404_NOT_FOUND
 
     def test_stream_url_admin_access_any_file(self, client, admin_auth_headers, sample_media_file):
         """Admin users should be able to access any file."""

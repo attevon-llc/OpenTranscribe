@@ -134,7 +134,7 @@ class TestCrossUserAccessIsRefused:
             params={"media_file_id": str(owned_file.uuid)},
             headers=other_user_auth_headers,
         )
-        assert response.status_code == 403, response.text
+        assert response.status_code == 404, response.text
 
     def test_a_stranger_cannot_list_via_the_nested_route(
         self, client, owned_file, other_user_auth_headers
@@ -145,7 +145,7 @@ class TestCrossUserAccessIsRefused:
         response = client.get(
             f"{COMMENTS_PATH}/files/{owned_file.uuid}/comments", headers=other_user_auth_headers
         )
-        assert response.status_code == 403, response.text
+        assert response.status_code == 404, response.text
 
     def test_a_stranger_cannot_comment_on_the_file(
         self, client, owned_file, other_user_auth_headers
@@ -155,7 +155,7 @@ class TestCrossUserAccessIsRefused:
             headers=other_user_auth_headers,
             json={"media_file_id": str(owned_file.uuid), "text": "uninvited", "timestamp": 1.0},
         )
-        assert response.status_code == 403, response.text
+        assert response.status_code == 404, response.text
 
     def test_a_stranger_cannot_comment_via_the_nested_route(
         self, client, owned_file, other_user_auth_headers
@@ -165,7 +165,7 @@ class TestCrossUserAccessIsRefused:
             headers=other_user_auth_headers,
             json={"text": "uninvited", "timestamp": 1.0},
         )
-        assert response.status_code == 403, response.text
+        assert response.status_code == 404, response.text
 
 
 class TestPermittedMutations:

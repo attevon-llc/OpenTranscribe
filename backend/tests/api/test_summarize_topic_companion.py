@@ -254,7 +254,7 @@ def test_another_users_file_dispatches_nothing(
     with _stack() as (delay, notify):
         response = _summarize(client, other_user_auth_headers, mf)
 
-    assert response.status_code == status.HTTP_403_FORBIDDEN, response.text
+    assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
     delay.assert_not_called()
     notify.assert_not_called()
 
@@ -277,6 +277,6 @@ def test_a_file_in_another_tenant_dispatches_nothing(
     with _stack() as (delay, notify):
         response = _summarize(client, user_token_headers, mf)
 
-    assert response.status_code == status.HTTP_403_FORBIDDEN, response.text
+    assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
     delay.assert_not_called()
     notify.assert_not_called()

@@ -208,7 +208,7 @@ class TestPlayerTrack:
 
     def test_another_users_file_is_not_served(self, client, other_user_auth_headers, long_file):
         response = _get(client, other_user_auth_headers, f"/api/files/{long_file.uuid}/captions")
-        assert response.status_code == status.HTTP_403_FORBIDDEN  # as GET /files/{uuid}
+        assert response.status_code == status.HTTP_404_NOT_FOUND  # as GET /files/{uuid}
         assert "Alice" not in response.text
 
 

@@ -332,8 +332,8 @@ def test_get_file_info_other_user_forbidden(
     """Non-owner info read is 403 with the same permission detail as detail."""
     media_file = _make_file(db_session, normal_user)
     response = client.get(f"/api/files/{media_file.uuid}/info", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_get_file_info_nonexistent_404(client, user_token_headers):
@@ -373,8 +373,8 @@ def test_update_file_other_user_forbidden(client, other_user_auth_headers, norma
         headers=other_user_auth_headers,
         json={"title": "hijack"},
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_update_file_nonexistent_404(client, user_token_headers):
@@ -510,5 +510,5 @@ def test_subresource_other_user_forbidden(
     """Read-only file subresources all reject a non-owner the same way (403)."""
     media_file = _make_file(db_session, normal_user)
     response = client.get(f"/api/files/{media_file.uuid}/{suffix}", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"

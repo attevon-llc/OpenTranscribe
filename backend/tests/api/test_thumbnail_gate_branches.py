@@ -27,7 +27,7 @@ from app.models.media import MediaFile
 from app.models.organization import Organization
 
 _AUTHORIZED = "Thumbnail not available for this file"
-_DENIED = "Access denied to this file"
+_DENIED = "File not found"  # the body of a missing uuid: no existence signal
 
 
 def _org(db_session) -> Organization:
@@ -72,7 +72,7 @@ def test_an_owner_is_refused_their_org_file_in_personal_scope(
 ):
     media_file = _file(db_session, normal_user, _org(db_session).id)
     response = _get(client, media_file, user_token_headers)
-    assert response.status_code == 403, response.text
+    assert response.status_code == 404, response.text
     assert response.json()["detail"] == _DENIED
 
 
@@ -83,7 +83,7 @@ def test_an_owner_is_refused_their_personal_file_in_org_scope(
     media_file = _file(db_session, normal_user, None)
     in_org(org)
     response = _get(client, media_file, user_token_headers)
-    assert response.status_code == 403, response.text
+    assert response.status_code == 404, response.text
     assert response.json()["detail"] == _DENIED
 
 
@@ -118,7 +118,7 @@ def test_a_share_does_not_authorize_from_another_tenant(
     _share(db_session, media_file, normal_user, other_user)
     in_org(_org(db_session))
     response = _get(client, media_file, other_user_auth_headers)
-    assert response.status_code == 403, response.text
+    assert response.status_code == 404, response.text
     assert response.json()["detail"] == _DENIED
 
 

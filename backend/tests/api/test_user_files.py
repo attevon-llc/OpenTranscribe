@@ -183,13 +183,16 @@ def test_file_detailed_status_task_rows_do_not_echo_the_raw_error(
     assert sentinel not in response.text
 
 
-def test_file_detailed_status_other_user_403(
+def test_file_detailed_status_other_user_is_concealed_as_404(
     client, other_user_auth_headers, normal_user, db_session
 ):
+    """Another user's file answers exactly like a uuid that does not exist (#1213)."""
     mf = _make_file(db_session, normal_user)
     response = client.get(f"/api/my-files/{mf.uuid}/status", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    missing = client.get(f"/api/my-files/{uuid.uuid4()}/status", headers=other_user_auth_headers)
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json() == missing.json() == {"detail": "File not found"}
+    assert "task_details" not in response.text
 
 
 def test_file_detailed_status_nonexistent_404(client, user_token_headers):
@@ -211,10 +214,23 @@ def test_retry_completed_file_400(client, user_token_headers, normal_user, db_se
     assert "Cannot retry file in" in response.json()["detail"]
 
 
-def test_retry_other_user_403(client, other_user_auth_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user, file_status="error")
+def test_retry_other_user_is_concealed_as_404_and_dispatches_nothing(
+    client, other_user_auth_headers, normal_user, db_session, monkeypatch
+):
+    """Another user cannot retry the file, and cannot tell it exists (#1213)."""
+    dispatched = []
+    monkeypatch.setattr(
+        "app.tasks.transcription.dispatch.dispatch_transcription_pipeline",
+        lambda *a, **k: dispatched.append((a, k)),
+    )
+    mf = _make_file(db_session, normal_user, file_status="error", retry_count=1)
     response = client.post(f"/api/my-files/{mf.uuid}/retry", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    missing = client.post(f"/api/my-files/{uuid.uuid4()}/retry", headers=other_user_auth_headers)
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json() == missing.json() == {"detail": "File not found"}
+    assert dispatched == []
+    db_session.refresh(mf)
+    assert (mf.status, mf.retry_count) == ("error", 1)
 
 
 def test_retry_nonexistent_404(client, user_token_headers):

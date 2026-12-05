@@ -102,7 +102,7 @@ def test_a_grant_does_not_cross_to_another_org(support_world):
     response = w.client.get(
         f"/api/files/{w.other_org_file.uuid}/stream-url", headers=w.with_grant(grant_uuid)
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert "support_grant" not in response.text
     assert not [u for u in _uses(w, grant_uuid) if u.resource_type == "media_file"]
 
@@ -113,7 +113,7 @@ def test_a_grant_for_one_tenant_does_not_reach_a_personal_workspace(support_worl
     response = w.client.get(
         f"/api/files/{w.personal_file.uuid}/stream-url", headers=w.with_grant(grant_uuid)
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_a_personal_grant_reaches_only_that_persons_workspace(support_world):
@@ -124,7 +124,7 @@ def test_a_personal_grant_reaches_only_that_persons_workspace(support_world):
     )
     headers = w.with_grant(grant["uuid"])
     assert w.client.get(f"/api/files/{w.personal_file.uuid}", headers=headers).status_code == 200
-    assert w.client.get(f"/api/files/{w.file.uuid}/stream-url", headers=headers).status_code == 403
+    assert w.client.get(f"/api/files/{w.file.uuid}/stream-url", headers=headers).status_code == 404
 
 
 def test_the_grant_uuid_of_another_admin_is_refused(support_world):
@@ -241,7 +241,7 @@ def test_a_write_grant_can_edit_inside_its_tenant_only(support_world):
     other = w.client.put(
         f"/api/files/{w.other_org_file.uuid}", headers=headers, json={"title": "x"}
     )
-    assert other.status_code == 403
+    assert other.status_code == 404
     assert "support_grant" not in other.text
 
 

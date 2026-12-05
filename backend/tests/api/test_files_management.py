@@ -100,8 +100,8 @@ def test_status_detail_other_user_forbidden(
     response = client.get(
         f"/api/files/{media_file.uuid}/status-detail", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_status_detail_nonexistent_404(client, user_token_headers):
@@ -177,8 +177,8 @@ def test_cancel_processing_other_user_forbidden(
 ):
     media_file = _make_file(db_session, normal_user, file_status="processing")
     response = client.post(f"/api/files/{media_file.uuid}/cancel", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ def test_retry_error_file_test_mode(client, user_token_headers, normal_user, db_
 def test_retry_other_user_forbidden(client, other_user_auth_headers, normal_user, db_session):
     media_file = _make_file(db_session, normal_user, file_status="error")
     response = client.post(f"/api/files/{media_file.uuid}/retry", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 def test_retry_honours_admin_ceiling_even_reading_the_stale_column(
@@ -443,7 +443,7 @@ def test_bulk_delete_force_by_admin_is_honoured(
     # Delete has its own permission rule and reports FORBIDDEN (issue #1103);
     # every other action goes through the generic funnel's HTTP_ERROR.
     [
-        ("retry", "HTTP_ERROR", "You do not have permission to access this file"),
+        ("retry", "HTTP_ERROR", "File not found"),
         ("delete", "FORBIDDEN", DELETE_FORBIDDEN_DETAIL),
     ],
 )

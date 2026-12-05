@@ -112,8 +112,8 @@ def test_waveform_unauthorized(client, normal_user, db_session):
 def test_waveform_other_user_forbidden(client, other_user_auth_headers, normal_user, db_session):
     media_file = _make_file(db_session, normal_user, waveform_data=_cached_blob())
     response = client.get(f"/api/files/{media_file.uuid}/waveform", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "File not found"
 
 
 def test_waveform_nonexistent_404(client, user_token_headers):
@@ -158,7 +158,7 @@ def test_waveform_peaks_other_user_forbidden(
     response = client.get(
         f"/api/files/{media_file.uuid}/waveform/peaks", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +195,7 @@ def test_waveform_generate_other_user_forbidden(
     response = client.post(
         f"/api/files/{media_file.uuid}/waveform/generate", headers=other_user_auth_headers
     )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 def test_waveform_generate_nonexistent_404(client, user_token_headers):

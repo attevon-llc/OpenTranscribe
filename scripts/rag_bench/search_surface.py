@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ FILES_PER_QUERY = 50
 LATENCY_PAGE_SIZE = 20
 DEEP_PAGE = 5
 VERY_DEEP_PAGE = 20
+SUGGEST_PREFIX_CHARS = 3
 GATE_EXIT = 4
 
 
@@ -59,8 +61,21 @@ def _timed(search, query: str, page: int, mode: str) -> float:
     return (time.perf_counter() - started) * 1000.0
 
 
-def measure_latency(search, queries: list[str], samples: int, workers: int) -> dict[str, Any]:
-    """p50/p95 per mode for page 1, page 5 and a browse, ``samples`` calls each."""
+def measure_latency(
+    search,
+    queries: list[str],
+    samples: int,
+    workers: int,
+    *,
+    syntax_queries: list[str] | None = None,
+    extra_shapes: dict[str, Callable[[int], Any]] | None = None,
+) -> dict[str, Any]:
+    """p50/p95 per mode for page 1, page 5, page 20 and a browse, ``samples`` calls each.
+
+    ``syntax_queries`` adds a per-mode ``syntax`` shape (operator queries). ``extra_shapes``
+    are mode-less shapes (facets, suggest, in-file, ...): each maps a sample index to one
+    timed call and lands under ``shapes`` in the result.
+    """
     modes: dict[str, Any] = {}
     cycled = [queries[i % len(queries)] for i in range(samples)]
     for mode in SURFACE_MODES:
@@ -70,12 +85,85 @@ def measure_latency(search, queries: list[str], samples: int, workers: int) -> d
             'deep': [(q, VERY_DEEP_PAGE) for q in cycled],
             'browse': [('', 1)] * samples,
         }
+        if syntax_queries:
+            shapes['syntax'] = [
+                (syntax_queries[i % len(syntax_queries)], 1) for i in range(samples)
+            ]
         modes[mode] = {}
         for shape, calls in shapes.items():
             with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
                 durations = list(pool.map(lambda c, m=mode: _timed(search, c[0], c[1], m), calls))
             modes[mode][shape] = latency_summary(durations, workers)
-    return {'concurrency': workers, 'samples_per_shape': samples, 'modes': modes}
+    result: dict[str, Any] = {'concurrency': workers, 'samples_per_shape': samples, 'modes': modes}
+    if extra_shapes:
+        result['shapes'] = {
+            name: latency_summary(_time_calls(call, samples, workers), workers)
+            for name, call in sorted(extra_shapes.items())
+        }
+    return result
+
+
+def _time_calls(call: Callable[[int], Any], samples: int, workers: int) -> list[float]:
+    def timed(index: int) -> float:
+        started = time.perf_counter()
+        call(index)
+        return (time.perf_counter() - started) * 1000.0
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        return list(pool.map(timed, range(samples)))
+
+
+def _extra_shapes(
+    service, user_id: int, organization_id: int | None, queries: list, qrels: dict
+) -> dict[str, Callable[[int], Any]]:
+    """The mode-less latency shapes, each timed through the service function its endpoint calls.
+
+    ``didyoumean`` joins these when the service function lands (SQ-S); a shape that does not
+    exist cannot be timed, and the SLO file lists only shapes that can be.
+    """
+    from app.services.search.suggestions import get_suggestions
+
+    def facets(_index: int) -> Any:
+        return service.get_available_filters(user_id=user_id, organization_id=organization_id)
+
+    def suggest(index: int) -> Any:
+        return get_suggestions(
+            queries[index % len(queries)].text[:SUGGEST_PREFIX_CHARS],
+            user_id,
+            organization_id=organization_id,
+        )
+
+    def infile(index: int) -> Any:
+        query = queries[index % len(queries)]
+        file_uuid = sorted(qrels[query.query_id])[0]
+        return service.search(
+            query.text,
+            user_id,
+            page_size=LATENCY_PAGE_SIZE,
+            file_uuid=file_uuid,
+            organization_id=organization_id,
+        )
+
+    return {'facets': facets, 'suggest': suggest, 'infile': infile}
+
+
+def parse_tenant(value: str) -> int | None:
+    """``org:<id>`` -> that organization id; ``personal`` -> None (the personal scope)."""
+    if value == 'personal':
+        return None
+    prefix, _, org_id = value.partition(':')
+    if prefix == 'org' and org_id.isdigit():
+        return int(org_id)
+    raise ValueError(f"--tenant must be 'personal' or 'org:<id>', got {value!r}")
+
+
+def tenant_record(value: str) -> dict[str, Any]:
+    """The tenant a run was driven as, for ``metrics.json``'s ``index`` block.
+
+    A number that does not name its tenant is not comparable. The embedding space key and
+    fingerprint join this record when per-tenant spaces exist (#978 phase 2).
+    """
+    return {'tenant': value, 'organization_id': parse_tenant(value)}
 
 
 def run_search_surface(  # a CLI stage, read top to bottom
@@ -89,6 +177,7 @@ def run_search_surface(  # a CLI stage, read top to bottom
     from app.services.search.hybrid_search_service import HybridSearchService
 
     service = HybridSearchService()
+    organization_id = parse_tenant(args.tenant)
 
     def search(query: str, *, page: int, page_size: int, search_mode: str):
         return service.search(
@@ -98,6 +187,7 @@ def run_search_surface(  # a CLI stage, read top to bottom
             page_size=page_size,
             search_mode=search_mode,
             fusion=None,
+            organization_id=organization_id,
         )
 
     queries = []
@@ -145,7 +235,7 @@ def run_search_surface(  # a CLI stage, read top to bottom
         'unit': 'file',
         'measures': dict(FILE_MEASURES),
         'files_per_query': FILES_PER_QUERY,
-        'index': index_state,
+        'index': {**index_state, **tenant_record(args.tenant)},
         'queries_scored': len(queries),
         'modes': modes,
     }
@@ -158,7 +248,14 @@ def run_search_surface(  # a CLI stage, read top to bottom
 
     latency: dict[str, Any] | None = None
     if args.latency:
-        latency = measure_latency(search, [q.text for q in queries], args.latency, args.workers)
+        latency = measure_latency(
+            search,
+            [q.text for q in queries],
+            args.latency,
+            args.workers,
+            syntax_queries=[q.text for q in queries if q.query_class == 'operator'],
+            extra_shapes=_extra_shapes(service, user_id, organization_id, queries, qrels),
+        )
         (out_dir / 'latency.json').write_text(
             json.dumps({'target': target, **latency}, indent=2, sort_keys=True) + '\n',
             encoding='utf-8',

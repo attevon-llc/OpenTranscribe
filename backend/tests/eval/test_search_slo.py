@@ -18,6 +18,7 @@ SLO_FILE = Path(__file__).resolve().parent / "slo" / "search.json"
 def rag_bench():
     sys.path.insert(0, str(SCRIPTS))
     try:
+        from rag_bench import parser
         from rag_bench import query_classes
         from rag_bench import scoring
         from rag_bench import search_gate
@@ -28,7 +29,12 @@ def rag_bench():
     from types import SimpleNamespace
 
     return SimpleNamespace(
-        qc=query_classes, scoring=scoring, gate=search_gate, surface=search_surface, slo=slo
+        qc=query_classes,
+        parser=parser,
+        scoring=scoring,
+        gate=search_gate,
+        surface=search_surface,
+        slo=slo,
     )
 
 
@@ -38,7 +44,7 @@ def _latency(p95: float) -> dict:
             "keyword": {"page1": {"p95": p95}},
             "hybrid": {"page1": {"p95": p95}, "page5": {"p95": p95}},
         },
-        "shapes": {n: {"p95": p95} for n in ("facets", "suggest", "didyoumean", "infile")},
+        "shapes": {n: {"p95": p95} for n in ("facets", "suggest", "infile")},
     }
 
 
@@ -47,7 +53,7 @@ class TestSlo:
         budgets = json.loads(SLO_FILE.read_text())
         assert rag_bench.slo.slo_violations(budgets, _latency(10.0)) == []
         problems = rag_bench.slo.slo_violations(budgets, _latency(10_000.0))
-        assert len(problems) == 7  # every budgeted shape
+        assert len(problems) == 6  # every budgeted shape
         assert all("exceeds" in p for p in problems)
 
     def test_exactly_at_budget_passes(self, rag_bench) -> None:
@@ -129,3 +135,50 @@ class TestOperatorClassScoring:
     def test_an_empty_gold_set_requires_an_empty_result(self, rag_bench) -> None:
         assert rag_bench.qc.operator_violations({"q": set()}, {"q": set()}) == []
         assert rag_bench.qc.operator_violations({"q": set()}, {"q": {"x"}})
+
+
+class TestExtraShapesAndTenant:
+    def test_extra_shapes_land_under_shapes_and_syntax_under_each_mode(self, rag_bench) -> None:
+        calls: list[str] = []
+
+        def search(query, *, page, page_size, search_mode):
+            calls.append(query)
+
+        extra = {"facets": lambda i: calls.append(f"facets{i}")}
+        out = rag_bench.surface.measure_latency(
+            search,
+            ["q"],
+            samples=3,
+            workers=1,
+            syntax_queries=["speaker:x"],
+            extra_shapes=extra,
+        )
+        assert out["shapes"]["facets"]["samples"] == 3
+        assert all(out["modes"][m]["syntax"]["samples"] == 3 for m in ("keyword", "hybrid"))
+        assert calls.count("speaker:x") == 6 and "facets2" in calls
+
+    def test_no_syntax_queries_means_no_syntax_shape(self, rag_bench) -> None:
+        out = rag_bench.surface.measure_latency(lambda *a, **k: None, ["q"], samples=2, workers=1)
+        assert "syntax" not in out["modes"]["hybrid"] and "shapes" not in out
+
+    def test_the_gate_catches_a_slow_extra_shape_against_a_baseline(self, rag_bench) -> None:
+        # latency_violations walks baseline modes only; the SLO file budgets the shapes.
+        budgets = {"shapes": {"facets": {"p95": 100}}}
+        slow = {"shapes": {"facets": {"p95": 500.0}}}
+        assert rag_bench.slo.slo_violations(budgets, slow)
+
+    def test_tenant_parsing(self, rag_bench) -> None:
+        surface = rag_bench.surface
+        assert surface.parse_tenant("personal") is None
+        assert surface.parse_tenant("org:42") == 42
+        for bad in ("org:", "org:x", "team:1", ""):
+            with pytest.raises(ValueError, match="--tenant"):
+                surface.parse_tenant(bad)
+        assert surface.tenant_record("org:7") == {"tenant": "org:7", "organization_id": 7}
+
+    def test_the_cli_rejects_a_bad_tenant_and_defaults_to_personal(self, rag_bench) -> None:
+        parser = rag_bench.parser.build_parser()
+        assert parser.parse_args([]).tenant == "personal"
+        assert parser.parse_args(["--tenant", "org:3"]).tenant == "org:3"
+        with pytest.raises(SystemExit):
+            parser.parse_args(["--tenant", "nonsense"])

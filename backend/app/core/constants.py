@@ -487,6 +487,10 @@ DEFAULT_DIAR_NATIVE_PROVISION_TIMEOUT_S = 1800
 DIAR_SIDECAR_TIMEOUT_FLOOR_S = 300
 DIAR_SIDECAR_MIN_RTF = 3.0
 
+# Read timeout for the OpenAI-compatible BYO ASR provider (#883): a self-hosted Whisper box can
+# take most of an hour on a long recording; 1800 s matches the other long-running ASR providers.
+ASR_OPENAI_COMPATIBLE_READ_TIMEOUT_S = 1800
+
 # =============================================================================
 # diar-native sidecar-unavailable retry policy (issue #656 Step 5)
 # =============================================================================

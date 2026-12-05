@@ -33,6 +33,7 @@ _CLOUD_PROVIDERS = {
     "aws",
     "speechmatics",
     "gladia",
+    "openai_compatible",
     "pyannote",
 }
 

@@ -22,6 +22,7 @@ ASR_PROVIDER_MODULES = [
     "assemblyai_provider",
     "openai_provider",
     "gladia_provider",
+    "openai_compatible_provider",
     "speechmatics_provider",
     "aws_provider",
     "google_provider",

@@ -343,10 +343,10 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_api_key": True,
         "requires_region": False,
         # True since issue #594 wired UserASRSettings.base_url into the real request
-        # path (GladiaProvider._resolve_base_url, guarded by
-        # ASR_ALLOW_PRIVATE_ENDPOINTS). Every other provider below still drops a
-        # configured base_url silently, so their entries stay False — flipping one
-        # without wiring the field would resurface #594 under a different vendor.
+        # path (via services/asr/endpoint_guard, ASR_ALLOW_PRIVATE_ENDPOINTS). Only gladia
+        # and openai_compatible honour a configured base_url; every other provider drops it
+        # silently, so their entries stay False — flipping one without wiring the field
+        # would resurface #594 under a different vendor.
         "supports_custom_url": True,
         "supports_diarization": True,
         "speaker_count_hints": [],
@@ -367,6 +367,36 @@ ASR_PROVIDER_CATALOG: dict = {
                 "is_default": True,
                 "supports_diarization": True,
                 "supports_vocabulary": True,
+            },
+        ],
+    },
+    "openai_compatible": {
+        "id": "openai_compatible",
+        "display_name": "OpenAI-compatible (bring your own endpoint)",
+        "requires_api_key": False,
+        "requires_region": False,
+        "supports_custom_url": True,
+        "supports_diarization": False,
+        "speaker_count_hints": [],
+        "timestamp_granularity": "word",
+        "supports_vocabulary": False,
+        "supports_translation": False,
+        "description": (
+            "Any server that implements POST /audio/transcriptions (speaches, LiteLLM, vLLM, "
+            "a LAN box). Audio is sent to the endpoint you configure."
+        ),
+        "status": "experimental",
+        "status_note": (
+            "Behaviour depends on the server you point it at. Private-network endpoints need "
+            "ASR_ALLOW_PRIVATE_ENDPOINTS=true on the server."
+        ),
+        "diarization_quality": "",
+        "models": [
+            {
+                "id": "custom",
+                "display_name": "Model name you provide",
+                "description": "Type the model name your server expects",
+                "is_default": True,
             },
         ],
     },

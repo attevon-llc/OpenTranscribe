@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.env import env_str
-from app.core.exceptions import ASRConfigurationError
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 from app.utils.module_probe import module_available
 from app.utils.url_validation import pinned_requests_session
 from app.utils.url_validation import resolve_pinned_target
 
 from .base import ASRProvider
+from .endpoint_guard import resolve_guarded_base_url
 from .errors import ASRRateLimitedError
 from .errors import retry_after_from_headers
 from .types import ASRConfig
@@ -78,26 +78,10 @@ class GladiaProvider(ASRProvider):
                 rather than deep inside ``transcribe()``, so a bad config fails fast
                 instead of surfacing as an opaque connection error inside a Celery task.
         """
-        candidate = (configured_base_url or env_str("GLADIA_API_BASE_URL") or "").strip()
-        if not candidate:
-            return DEFAULT_BASE_URL
-        candidate = candidate.rstrip("/")
-        if candidate == DEFAULT_BASE_URL:
-            return candidate
-
-        from app.core.config import settings as _settings
-        from app.utils.url_validation import is_safe_url
-
-        safe, reason = is_safe_url(candidate, allow_private=_settings.ASR_ALLOW_PRIVATE_ENDPOINTS)
-        if not safe:
-            logger.warning("Refusing Gladia base_url %r: %s", candidate, reason)
-            raise ASRConfigurationError(
-                "The configured Gladia base URL is not a permitted outbound target. It "
-                "must be a publicly reachable http(s) address. Set "
-                "ASR_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a "
-                "private network."
-            )
-        return candidate
+        candidate = configured_base_url or env_str("GLADIA_API_BASE_URL") or ""
+        return resolve_guarded_base_url(
+            candidate, provider_label="Gladia", default=DEFAULT_BASE_URL
+        )
 
     @property
     def provider_name(self) -> str:

@@ -34,7 +34,7 @@ subtle.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs"] }
 tokio-util = { workspace = true, features = ["rt"] }
-tonic = { workspace = true, features = ["server", "router", "codegen"] }
+tonic = { workspace = true, features = ["server", "router", "codegen", "channel"] }
 tonic-health.workspace = true
 tonic-types.workspace = true
 tower = { workspace = true, features = ["limit"] }

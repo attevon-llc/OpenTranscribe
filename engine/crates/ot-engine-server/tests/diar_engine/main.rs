@@ -2,6 +2,7 @@
 //! the `Embed` service and the diarization-only job, over real HTTP and gRPC on loopback.
 //! No model, no GPU.
 
+mod client;
 #[path = "../common/mod.rs"]
 mod common;
 mod compat;

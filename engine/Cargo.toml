@@ -117,7 +117,6 @@ libc = "=0.2.191"
 # feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.
 speakrs = { version = "=0.8.1", default-features = false }
 base64 = "=0.22.1"
-hound = "=3.5.1"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

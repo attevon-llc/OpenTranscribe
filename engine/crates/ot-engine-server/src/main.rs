@@ -1,9 +1,8 @@
 //! The `ot-engine` binary: a thin CLI over `ot_engine_server` (`serve`, `healthcheck`,
-//! `selftest`, `config`, and `client` with the `kernels` feature).
+//! `selftest`, `config`, `client`).
 
 #![forbid(unsafe_code)]
 
-#[cfg(feature = "kernels")]
 mod client;
 mod config_cli;
 mod engine_cli;
@@ -30,8 +29,7 @@ enum Command {
     /// Check and print the engine configuration.
     #[command(subcommand)]
     Config(config_cli::ConfigCommand),
-    /// Tools that drive the GPU directly, for measurement sessions (feature `kernels`).
-    #[cfg(feature = "kernels")]
+    /// Measurement and smoke calls to a running engine, and GPU tools (feature `kernels`).
     #[command(subcommand)]
     Client(client::ClientCommand),
 }
@@ -44,7 +42,6 @@ fn main() -> ExitCode {
         Some(Command::Config(cmd)) => {
             config_cli::run(&cmd, &mut std::io::stdout(), &mut std::io::stderr())
         }
-        #[cfg(feature = "kernels")]
         Some(Command::Client(cmd)) => client::run(&cmd),
         None => {
             println!("ot-engine {}", env!("CARGO_PKG_VERSION"));

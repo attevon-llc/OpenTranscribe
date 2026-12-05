@@ -9,9 +9,10 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import summary_plane_clause
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.semantic_clause import semantic_clause
+from app.services.search.space_routing import resolve
+from app.services.search.space_routing import retried_across_flip
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -26,6 +27,7 @@ logger = logging.getLogger(__name__)
 _SUMMARY_SEARCH_FIELDS = ["content^3", "content.exact^2", "title^2", "speakers^1"]
 
 
+@retried_across_flip
 @retried_across_swap
 def search_summary_plane(
     service: "HybridSearchService",
@@ -58,7 +60,7 @@ def search_summary_plane(
     chunk plane. Reuses :meth:`_build_filters` (ACL/tenant/metadata
     filters — the single source #831 closed), :meth:`_build_text_query`
     (BM25), and the same fusion-pipeline machinery
-    :func:`ensure_fusion_pipeline` / :meth:`_get_neural_model_id` the
+    :func:`ensure_fusion_pipeline` / :meth:`_model_id_for` the
     transcript leg uses. **Never merged into the transcript leg's ranked
     sequence** — an RRF score and this leg's RRF score ARE now on a common
     scale, but the deliberate decision to keep two separate result lists
@@ -116,8 +118,9 @@ def search_summary_plane(
     # Same gate as the transcript leg (``_generate_query_embedding``): a deployment with
     # neural search disabled must get a plain BM25 query, not a hybrid one built from
     # whichever model id the cluster happens to still hold.
-    use_neural = bool(clean_query) and service._check_neural_search_available()
-    model_id = service._get_neural_model_id() if use_neural else None
+    space = resolve(organization_id)
+    use_neural = bool(clean_query) and service._neural_available_for(space)
+    model_id = service._model_id_for(space) if use_neural else None
 
     collapse_config: dict[str, Any] = {
         "field": "file_uuid",
@@ -132,7 +135,11 @@ def search_summary_plane(
     needs_pipeline = False
     semantic = (
         semantic_clause(
-            clean_query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id, filters=filters
+            clean_query,
+            settings.SEARCH_RRF_WINDOW_SIZE,
+            space=space,
+            model_id=model_id,
+            filters=filters,
         )
         if model_id and clean_query
         else None
@@ -165,7 +172,7 @@ def search_summary_plane(
 
     try:
         response = client.search(
-            index=read_alias(),
+            index=space.read_alias,
             body=body,
             params={"search_pipeline": pipeline_id} if needs_pipeline else {},
         )

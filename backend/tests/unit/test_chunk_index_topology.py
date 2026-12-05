@@ -173,3 +173,43 @@ def test_spec_from_meta_ignores_the_identity_keys():
 
     meta = {"embedding": {**topo.spec_to_meta(SPEC), **identity_for(SPEC).meta_keys()}}
     assert topo.spec_from_meta(meta) == SPEC
+
+
+class _Cluster:
+    """An alias view of one original family and one named space."""
+
+    def __init__(self) -> None:
+        original = f"{W}_v6_0001"
+        named = topo.versioned_index_name(1, space_key="mpnet-768-w128-bbbbbbbb")
+        self.aliases = {
+            original: {R: {}, W: {"is_write_index": True}},
+            named: {
+                topo.read_alias("mpnet-768-w128-bbbbbbbb"): {},
+                topo.write_alias("mpnet-768-w128-bbbbbbbb"): {"is_write_index": True},
+            },
+        }
+        self.indices = self
+
+    def exists(self, index: str) -> bool:
+        return index in self.aliases
+
+    def exists_alias(self, name: str) -> bool:
+        return any(name in aliases for aliases in self.aliases.values())
+
+    def get_alias(self, name: str | None = None, index: str | None = None, **_: object):
+        wanted = (name or "").split(",")
+        return {
+            idx: {"aliases": {a: v for a, v in aliases.items() if _matches(a, wanted)}}
+            for idx, aliases in self.aliases.items()
+            if any(_matches(a, wanted) for a in aliases)
+        }
+
+
+def _matches(alias: str, patterns: list[str]) -> bool:
+    return any(alias == p or (p.endswith("*") and alias.startswith(p[:-1])) for p in patterns)
+
+
+def test_live_indices_names_every_familys_live_index():
+    cluster = _Cluster()
+
+    assert topo.live_indices(cluster) == tuple(sorted(cluster.aliases))

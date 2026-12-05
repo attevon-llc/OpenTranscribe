@@ -79,10 +79,8 @@ def regenerate_rename_digests(
     """
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.services.search.embedding_provenance import active_embedding_model
     from app.services.search.file_index_metadata import FileIndexMetadata
     from app.services.search.indexing_service import TranscriptIndexingService
-    from app.services.search.pipelines import is_neural_pipeline_available
     from app.utils.websocket_notify import send_ws_event_for_file
 
     uuids = sorted({str(u) for u in (file_uuids or []) if u})
@@ -90,8 +88,6 @@ def regenerate_rename_digests(
         return {"status": "skipped", "reason": "no_files", "regenerated": 0, "errors": 0}
 
     indexing_service = TranscriptIndexingService()
-    use_neural = is_neural_pipeline_available()
-    provenance = active_embedding_model() if use_neural else None
     now = datetime.datetime.now(datetime.UTC).isoformat()
 
     regenerated_uuids: list[str] = []
@@ -108,6 +104,7 @@ def regenerate_rename_digests(
                 user_id = int(media_file.user_id)
                 meta = FileIndexMetadata.from_media_file(db, media_file)
 
+            use_neural, provenance = indexing_service.embedding_mode(meta.organization_id)
             base_metadata = meta.plane_metadata(
                 user_id=user_id,
                 indexed_at=now,

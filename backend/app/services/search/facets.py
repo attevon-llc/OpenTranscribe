@@ -25,11 +25,11 @@ from typing import Any
 from app.core.constants import FILE_TYPE_MIME_PREFIXES
 from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import client as _client
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.filters import _build_filters
 from app.services.search.filters import facet_selection_clauses
 from app.services.search.query_building import _build_text_query
 from app.services.search.search_infra import _chunks_index_verified
+from app.services.search.space_routing import resolve
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +176,7 @@ def get_facets(
     client = _client.opensearch_client
     if not client:
         return empty
-    index_name = read_alias()
+    index_name = resolve(organization_id).read_alias
     if not _chunks_index_verified(client, index_name):
         return empty
 

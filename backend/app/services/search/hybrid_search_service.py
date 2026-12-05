@@ -56,7 +56,6 @@ from app.services.search import split_bm25
 from app.services.search import suggestions
 from app.services.search import summary_plane_search
 from app.services.search import two_phase_search
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.field_options import FieldOptions
 from app.services.search.field_options import resolve_field_options
@@ -65,6 +64,9 @@ from app.services.search.fusion import FusionConfig
 from app.services.search.search_infra import _ensure_infrastructure
 from app.services.search.search_types import SearchCountUnavailableError
 from app.services.search.search_types import SearchResponse
+from app.services.search.space_routing import SpaceHandle
+from app.services.search.space_routing import resolve
+from app.services.search.space_routing import retried_across_flip
 
 if TYPE_CHECKING:
     from opensearchpy import OpenSearch
@@ -141,15 +143,16 @@ class HybridSearchService:
         """
         return get_opensearch_client()
 
-    def _field_options(self, filters: list[dict[str, Any]]) -> FieldOptions:
-        """The optional BM25 fields (language, synonyms) for a search under ``filters``."""
-        return resolve_field_options(self._client(), filters)
+    def _field_options(self, filters: list[dict[str, Any]], space: SpaceHandle) -> FieldOptions:
+        """The optional BM25 fields (language, synonyms) for a search in ``space``."""
+        return resolve_field_options(self._client(), filters, space)
 
     @staticmethod
     def _infrastructure(fusion: FusionConfig | None = None) -> str:
         """This module's ``_ensure_infrastructure``, looked up per call (see :meth:`_client`)."""
         return _ensure_infrastructure(fusion)
 
+    @retried_across_flip
     @retried_across_swap
     def search(
         self,
@@ -214,6 +217,7 @@ class HybridSearchService:
         page_size = min(page_size, SEARCH_MAX_PAGE_SIZE)
 
         pipeline_id = _ensure_infrastructure(fusion)
+        space = resolve(organization_id)
 
         # `query` arrives already parsed by the endpoint (``query_syntax.parse_query``): operators
         # are filters by now and a syntax-bearing query is a ``SyntaxQuery``.
@@ -253,9 +257,11 @@ class HybridSearchService:
 
         # Determine search capabilities
         query_embedding, use_hybrid, use_neural = self._generate_query_embedding(
-            search_query, search_mode
+            search_query, search_mode, space
         )
-        provider_failed = self._semantic_provider_failed(query_embedding, use_neural, search_mode)
+        provider_failed = self._semantic_provider_failed(
+            query_embedding, use_neural, search_mode, space
+        )
         has_speaker_filter = bool(speakers)
 
         # Issue #760, §5: a semantic (kNN) hit cannot be attributed to a
@@ -281,6 +287,7 @@ class HybridSearchService:
             use_neural=use_neural,
             search_pipeline=pipeline_id,
             sources=sources,
+            space=space,
         )
 
         if provider_failed:
@@ -332,11 +339,6 @@ class HybridSearchService:
                 _neural_search_available = False
                 return False
 
-            # An app-side provider (#1232) needs no ML Commons model; whether it can embed
-            # is decided per query, and a failure degrades that query to BM25.
-            if semantic_clause.app_provider_active():
-                return True
-
             try:
                 from .ml_model_service import get_ml_model_service
 
@@ -355,17 +357,38 @@ class HybridSearchService:
                 _neural_search_check_time = time.time()
                 return False
 
+    def _neural_available_for(self, space: SpaceHandle) -> bool:
+        """Whether ``space`` can answer a semantic leg at all.
+
+        An app-side provider (#1232) needs no ML Commons model: whether it can embed is decided
+        per query, and a failure degrades that query to BM25. A space with no usable provider
+        (failed served-model check, no server) never can. Only a space embedded inside
+        OpenSearch depends on the ML Commons probe.
+        """
+        if not settings.OPENSEARCH_NEURAL_SEARCH_ENABLED or not space.semantic_available:
+            return False
+        if semantic_clause.app_provider_active(space):
+            return True
+        return self._check_neural_search_available()
+
+    def _model_id_for(self, space: SpaceHandle) -> str | None:
+        """The model id the semantic leg of ``space`` is built with.
+
+        An app-side provider has no ML Commons id: the vector is computed app-side and the
+        space's model is what identifies it (``semantic_clause`` ignores the value for app
+        providers). Only a space embedded inside OpenSearch asks ML Commons.
+        """
+        if semantic_clause.app_provider_active(space):
+            return space.spec.model
+        return self._get_neural_model_id()
+
     def _get_neural_model_id(self) -> str | None:
-        """Get the active neural model ID.
+        """Get the active ML Commons model ID (the server-side embedding model).
 
         Returns:
             Model ID string or None if not available.
         """
         try:
-            if semantic_clause.app_provider_active():
-                # No ML Commons id: the vector is computed app-side, and the spec's model is
-                # what identifies it (semantic_clause ignores this value for app providers).
-                return semantic_clause.get_embedding_provider().spec.model
             from .ml_model_service import get_ml_model_service
 
             ml_service = get_ml_model_service()
@@ -378,6 +401,7 @@ class HybridSearchService:
         self,
         query: str,
         search_mode: str,
+        space: SpaceHandle,
     ) -> tuple[list[float] | None, bool, bool]:
         """Check if hybrid/neural search should be used.
 
@@ -389,6 +413,7 @@ class HybridSearchService:
         Args:
             query: Search query text.
             search_mode: Search mode - "keyword" skips semantic search.
+            space: The caller's tenant space; its provider embeds the query.
 
         Returns:
             Tuple of (query vector or None, whether hybrid mode is active, whether to use
@@ -397,10 +422,14 @@ class HybridSearchService:
         if search_mode == "keyword":
             return None, False, False
 
-        if semantic_clause.semantic_search_enabled() and semantic_clause.app_provider_active():
+        if semantic_clause.semantic_search_enabled() and not space.semantic_available:
+            # Failed served-model check or no provider for this space: never another model.
+            return None, False, False
+
+        if semantic_clause.semantic_search_enabled() and semantic_clause.app_provider_active(space):
             if not query.strip():
                 return None, True, True  # a browse: no leg embeds an empty query
-            vector = semantic_clause.query_vector(query)
+            vector = semantic_clause.query_vector(query, space)
             if vector is None:
                 return None, False, False
             return vector, True, True
@@ -416,7 +445,7 @@ class HybridSearchService:
 
     @staticmethod
     def _semantic_provider_failed(
-        query_embedding: list[float] | None, use_neural: bool, search_mode: str
+        query_embedding: list[float] | None, use_neural: bool, search_mode: str, space: SpaceHandle
     ) -> bool:
         """Whether an app provider was asked for this query's vector and could not give one.
 
@@ -426,7 +455,9 @@ class HybridSearchService:
         """
         if search_mode == "keyword" or use_neural or query_embedding is not None:
             return False
-        return semantic_clause.semantic_search_enabled() and semantic_clause.app_provider_active()
+        return semantic_clause.semantic_search_enabled() and (
+            not space.semantic_available or semantic_clause.app_provider_active(space)
+        )
 
     def count_matches(
         self,
@@ -558,7 +589,7 @@ class HybridSearchService:
                 "total_files": {"cardinality": {"field": "file_uuid", "precision_threshold": 10000}}
             }
         try:
-            resp = client.search(index=read_alias(), body=body)
+            resp = client.search(index=resolve(organization_id).read_alias, body=body)
         except Exception as exc:
             logger.warning(f"count_matches failed: {exc}")
             raise SearchCountUnavailableError(

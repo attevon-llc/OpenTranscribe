@@ -6,11 +6,10 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.config import settings
 from app.core.constants import NOTIFICATION_TYPE_REINDEX_COMPLETE
 from app.core.constants import NOTIFICATION_TYPE_REINDEX_PROGRESS
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import all_alias
 from app.services.search.reindex_cancel import clear_cancel
 from app.tasks.reindex_index_ops import _force_merge_after_reindex
 from app.tasks.reindex_index_ops import _refresh_index_and_clear_cache
@@ -189,7 +188,7 @@ def _cleanup_orphaned_chunks(user_id: int, indexed_file_uuids: set[str]) -> int 
     if not os_client:
         return 0
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = all_alias()
     try:
         if not os_client.indices.exists(index=index_name):
             return 0
@@ -197,7 +196,7 @@ def _cleanup_orphaned_chunks(user_id: int, indexed_file_uuids: set[str]) -> int 
         # Get all file_uuids in the chunks index for this user
         # Read through the READ alias: the write alias can span a building index.
         agg_resp = os_client.search(
-            index=read_alias(),
+            index=all_alias(),
             body={
                 "size": 0,
                 # G4 on the detection side: a file is "present in the index" when

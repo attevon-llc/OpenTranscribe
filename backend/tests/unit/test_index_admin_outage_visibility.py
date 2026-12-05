@@ -99,3 +99,14 @@ def test_survey_logs_outage_with_traceback_and_stays_unavailable(caplog):
         result = svc.survey_speaker_id_coverage()
     assert result["verdict"] == "unavailable"
     assert _tracebacks(caplog)
+
+
+def test_additive_mapping_steps_reach_every_vector_spaces_live_index():
+    with patch.object(
+        svc.topology,
+        "live_indices",
+        return_value=("transcript_chunks__mpnet-768_0001", "transcript_chunks_v6_0001"),
+    ):
+        indices = svc.indices_to_maintain(MagicMock(), ("transcript_chunks_v6_0001",))
+
+    assert indices == ["transcript_chunks_v6_0001", "transcript_chunks__mpnet-768_0001"]

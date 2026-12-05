@@ -181,6 +181,7 @@ def _drop_duplicate_excerpts(chunks: list[MaskedChunk]) -> list[MaskedChunk]:
 
 def _record_languages(
     session_scope: SessionFactory,
+    organization_id: int | None,
     file_uuids: list[str] | None,
     masked: list[MaskedChunk],
     meta: dict[str, Any],
@@ -197,6 +198,7 @@ def _record_languages(
     with session_scope() as db:
         languages = describe_context_languages(
             db,
+            organization_id=organization_id,
             scope_file_uuids=file_uuids,
             grounded_file_uuids=[chunk.source.file_uuid for chunk in masked],
         )

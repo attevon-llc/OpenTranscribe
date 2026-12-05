@@ -33,9 +33,17 @@ import pytest
 APP = Path(__file__).resolve().parents[3] / "backend" / "app"
 
 #: How a module names the chunks index. Since the versioned indices (#1232 Lane A) readers go
-#: through ``read_alias()`` and the indexing mixins through ``_write_index_name()``; the
-#: setting itself is the write alias.
-_CHUNKS_INDEX_MARKERS = ("OPENSEARCH_CHUNKS_INDEX", "read_alias()", "_write_index_name()")
+#: through ``read_alias()``, and since the per-tenant spaces (#978) through a space handle's
+#: ``.read_alias``; rewrites go through ``all_alias()`` and the indexing mixins through
+#: ``_rewrite_index_name()`` / ``_bulk_index_name()``; the setting itself is the write alias.
+_CHUNKS_INDEX_MARKERS = (
+    "OPENSEARCH_CHUNKS_INDEX",
+    "read_alias()",
+    ".read_alias",
+    "all_alias()",
+    "_rewrite_index_name()",
+    "_bulk_index_name(",
+)
 
 #: Client methods that read or rewrite documents.
 _OPENSEARCH_CALLS = {"search", "msearch", "count", "delete_by_query", "update_by_query"}
@@ -49,6 +57,7 @@ _DECIDED = (
     "file_plane_query",
     "summary_plane_query",  # issue #963
     "summary_plane_clause",  # issue #963
+    "assistance_scope_filter",  # autocomplete and did-you-mean: its list carries the chunk arm
 )
 
 #: ``<module>::<function>`` -> why this reader must NOT carry the chunk-plane arm.
@@ -110,6 +119,10 @@ _ALLOWED: dict[str, str] = {
     "services/erasure_receipt/stores_external.py::_os_audit": (
         "Not a chunks reader: it counts the audit-logs-* indices, the file only mentions the "
         "chunks index to classify names. An audit document has no doc_type."
+    ),
+    "services/search/hybrid_highlight.py::hydrate_hybrid_highlights": (
+        "Same: it re-sends the text leg of the fused body it is handed, whose filters "
+        "_build_filters armed, narrowed to chunk ids that body returned (#1076 SQ-H)."
     ),
     "services/search/split_bm25.py::_hydrate_page_highlights": (
         "Same: the collapse body's own filters, narrowed to ids that body returned."

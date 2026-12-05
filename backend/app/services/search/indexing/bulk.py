@@ -16,6 +16,7 @@ from app.services.opensearch_service.client import call_idempotent_write
 from app.services.search.embedding_space import stamp_embedding_space
 from app.services.search.indexing import vectors
 from app.services.search.indexing.target import IndexTargetMixin
+from app.services.search.space_routing import resolve
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,15 @@ def _suspended_refresh_for_large_index(
             )
 
 
+def _tenant_of(documents: Iterable[dict[str, Any]]) -> int | None:
+    """The tenant every document of one file's write carries (``None`` = personal).
+
+    The ``organization_id`` stamp IS the tenant: it is the field the readers' tenant gate keys
+    on. One write is one file, so the first document speaks for all of them.
+    """
+    return next((d.get("organization_id") for d in documents), None)
+
+
 class BulkIndexMixin(IndexTargetMixin):
     """Bulk write paths: chunk batches, id-addressed documents, and per-item retry."""
 
@@ -142,6 +152,16 @@ class BulkIndexMixin(IndexTargetMixin):
 
         chunk_rebuild_run.mark_dirty({str(d["file_uuid"]) for d in documents if d.get("file_uuid")})
 
+    def _stamp_space(self, documents: list[dict[str, Any]], organization_id: int | None) -> None:
+        """Stamp ``embedding_space``: the family's value, or the default for a rebuild copy.
+
+        A rebuild's explicit target keeps whatever the copied document already carries.
+        """
+        if self.target_index is not None:
+            stamp_embedding_space(documents)
+            return
+        stamp_embedding_space(documents, resolve(organization_id).stamp)
+
     def _bulk_index_documents(
         self, documents: list[tuple[str, dict[str, Any]]], use_neural_pipeline: bool
     ) -> int:
@@ -154,13 +174,13 @@ class BulkIndexMixin(IndexTargetMixin):
         if not _client.opensearch_client or not documents:
             return 0
 
-        index_name = self._write_index_name()
-        self._before_bulk_write(document for _, document in documents)
-        stamp_embedding_space(document for _, document in documents)
-        vectors.attach_vectors(
-            [document for _, document in documents], use_neural_pipeline, self.target_index
-        )
-        pipeline = vectors.ingest_pipeline(use_neural_pipeline, self.target_index)
+        bodies = [document for _, document in documents]
+        organization_id = _tenant_of(bodies)
+        index_name = self._bulk_index_name(organization_id)
+        self._before_bulk_write(bodies)
+        self._stamp_space(bodies, organization_id)
+        vectors.attach_vectors(bodies, use_neural_pipeline, self.target_index, organization_id)
+        pipeline = vectors.ingest_pipeline(use_neural_pipeline, self.target_index, organization_id)
         bulk_body: list[Any] = []
         for doc_id, document in documents:
             action: dict[str, Any] = {"index": {"_index": index_name, "_id": doc_id}}
@@ -202,16 +222,19 @@ class BulkIndexMixin(IndexTargetMixin):
         if not _client.opensearch_client:
             raise RuntimeError("OpenSearch client not initialized")
 
-        index_name = self._write_index_name()
+        organization_id = _tenant_of(chunks)
+        index_name = self._bulk_index_name(organization_id)
         batch_size = settings.SEARCH_BULK_BATCH_SIZE
         total_indexed = 0
         self._before_bulk_write(chunks)
-        stamp_embedding_space(chunks)
+        self._stamp_space(chunks, organization_id)
 
         for batch_start in range(0, len(chunks), batch_size):
             batch = chunks[batch_start : batch_start + batch_size]
-            vectors.attach_vectors(batch, use_neural_pipeline, self.target_index)
-            pipeline = vectors.ingest_pipeline(use_neural_pipeline, self.target_index)
+            vectors.attach_vectors(batch, use_neural_pipeline, self.target_index, organization_id)
+            pipeline = vectors.ingest_pipeline(
+                use_neural_pipeline, self.target_index, organization_id
+            )
             bulk_body: list[Any] = []
 
             for chunk in batch:
@@ -327,7 +350,7 @@ class BulkIndexMixin(IndexTargetMixin):
         retried_count = 0
         remaining = list(failed_docs)
         # The documents already carry their vectors when an app provider embedded them.
-        pipeline = vectors.ingest_pipeline(use_neural, self.target_index)
+        pipeline = vectors.ingest_pipeline(use_neural, self.target_index, _tenant_of(failed_docs))
 
         for attempt in range(1, max_retries + 1):
             if not remaining:

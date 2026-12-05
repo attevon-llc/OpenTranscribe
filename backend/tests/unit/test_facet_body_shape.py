@@ -40,7 +40,6 @@ def _sent_body(**kwargs: Any) -> dict[str, Any]:
     with (
         patch.object(facets._client, "opensearch_client", client),
         patch.object(facets, "_chunks_index_verified", return_value=True),
-        patch.object(facets, "read_alias", return_value="idx"),
     ):
         facets.get_facets(**kwargs)
     assert client.search.call_args.kwargs["request_cache"] is True
@@ -133,7 +132,6 @@ def test_an_unreachable_cluster_is_an_error_not_an_empty_facet() -> None:
     with (
         patch.object(facets._client, "opensearch_client", client),
         patch.object(facets, "_chunks_index_verified", return_value=True),
-        patch.object(facets, "read_alias", return_value="idx"),
         pytest.raises(ServiceUnavailableError),
     ):
         facets.get_facets(query="x", user_id=1)

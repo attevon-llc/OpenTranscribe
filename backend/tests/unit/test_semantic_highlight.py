@@ -22,6 +22,7 @@ from app.services.search.highlighting import _apply_semantic_highlights
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchOccurrence
 from app.services.search.snippet_redaction import mask_snippets
+from tests.fixtures.space_handles import original_space
 
 QUERY = "money problems"
 SNIPPET = "We met on Tuesday. The budget was cut. Lunch followed."
@@ -51,9 +52,12 @@ class _Provider:
 @pytest.fixture
 def provider(monkeypatch: pytest.MonkeyPatch) -> _Provider:
     fake = _Provider()
-    monkeypatch.setattr(semantic_highlight, "get_embedding_provider", lambda: fake)
-    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q: [1.0, 0.0])
+    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q, _space: [1.0, 0.0])
     return fake
+
+
+def _space(provider: object):
+    return original_space(provider)
 
 
 def _occ(snippet: str, *, keyword: bool = False) -> SearchOccurrence:
@@ -83,7 +87,9 @@ def _hit(*occurrences: SearchOccurrence) -> SearchHit:
 
 def test_marks_the_most_similar_sentence_of_a_semantic_occurrence_only(provider: _Provider) -> None:
     semantic, keyword = _occ(SNIPPET), _occ(SNIPPET, keyword=True)
-    marked = semantic_highlight.mark_semantic_sentences([_hit(semantic, keyword)], QUERY)
+    marked = semantic_highlight.mark_semantic_sentences(
+        [_hit(semantic, keyword)], QUERY, _space(provider)
+    )
     assert semantic.snippet == MARKED
     assert keyword.snippet == SNIPPET
     assert marked == {id(semantic)}
@@ -92,7 +98,9 @@ def test_marks_the_most_similar_sentence_of_a_semantic_occurrence_only(provider:
 
 def test_a_one_sentence_snippet_is_left_alone(provider: _Provider) -> None:
     only = _occ("The budget was cut.")
-    assert semantic_highlight.mark_semantic_sentences([_hit(only)], QUERY) == set()
+    assert (
+        semantic_highlight.mark_semantic_sentences([_hit(only)], QUERY, _space(provider)) == set()
+    )
     assert only.snippet == "The budget was cut."
 
 
@@ -100,7 +108,7 @@ def test_entities_are_decoded_for_the_embedding_and_kept_in_the_snippet(
     provider: _Provider,
 ) -> None:
     occ = _occ("It&#x27;s Tuesday. The budget &amp; plan. Done.")
-    semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY)
+    semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, _space(provider))
     assert provider.batches[0][:2] == ["It's Tuesday.", "The budget & plan."]
     assert occ.snippet == (
         'It&#x27;s Tuesday. <mark class="semantic">The budget &amp; plan.</mark> Done.'
@@ -118,7 +126,9 @@ def test_a_slow_provider_costs_the_marks_not_the_page(
     occ = _occ(SNIPPET)
     started = time.perf_counter()
     try:
-        marked = semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, budget_ms=20)
+        marked = semantic_highlight.mark_semantic_sentences(
+            [_hit(occ)], QUERY, _space(provider), budget_ms=20
+        )
     finally:
         provider.release.set()
     assert time.perf_counter() - started < 1.5
@@ -134,16 +144,16 @@ def test_a_provider_error_skips_the_marks_and_does_not_raise(
         semantic_highlight.telemetry, "count_semantic_highlight_skipped", skipped.append
     )
     occ = _occ(SNIPPET)
-    assert semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY) == set()
+    assert semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, _space(provider)) == set()
     assert (occ.snippet, skipped) == (SNIPPET, ["unreachable"])
 
 
 def test_no_query_vector_means_no_marks_and_no_embedding(
     provider: _Provider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q: None)
+    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q, _space: None)
     occ = _occ(SNIPPET)
-    assert semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY) == set()
+    assert semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, _space(provider)) == set()
     assert provider.batches == []
 
 
@@ -152,7 +162,7 @@ def test_a_page_embeds_at_most_the_sentence_cap(
 ) -> None:
     monkeypatch.setattr(semantic_highlight, "MAX_SENTENCES", 5)
     first, second = _occ(SNIPPET), _occ(SNIPPET)
-    semantic_highlight.mark_semantic_sentences([_hit(first, second)], QUERY)
+    semantic_highlight.mark_semantic_sentences([_hit(first, second)], QUERY, _space(provider))
     assert len(provider.batches[0]) == 3  # whole occurrences only: the second would make 6 > 5
     assert first.snippet == MARKED
     assert second.snippet == SNIPPET  # its sentences did not fit under the cap
@@ -160,14 +170,14 @@ def test_a_page_embeds_at_most_the_sentence_cap(
 
 def test_apply_marks_sentences_and_skips_word_marks_on_them(provider: _Provider) -> None:
     occ = _occ("We met on Tuesday. The budget was cut. Lunch followed.")
-    _apply_semantic_highlights([_hit(occ)], "budget")
+    _apply_semantic_highlights([_hit(occ)], "budget", _space(provider))
     assert occ.snippet == MARKED
     assert occ.snippet.count("<mark") == 1
 
 
 def test_a_marked_sentence_is_masked_by_the_viewers_policy(provider: _Provider) -> None:
     occ = _occ("We met on Tuesday. The damn budget was cut. Lunch followed.")
-    semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY)
+    semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, _space(provider))
     assert '<mark class="semantic">' in occ.snippet
     cfg = dataclasses.replace(
         EffectiveRedactionConfig(enabled=True, enabled_categories={"profanity"})
@@ -187,8 +197,38 @@ def test_embedding_runs_off_the_request_thread_within_the_budget(
             threads.append(threading.current_thread().name)
             return super().embed_documents(texts)
 
-    monkeypatch.setattr(semantic_highlight, "get_embedding_provider", lambda: _Spy())
-    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q: [1.0, 0.0])
-    semantic_highlight.mark_semantic_sentences([_hit(_occ(SNIPPET))], QUERY)
+    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q, _space: [1.0, 0.0])
+    semantic_highlight.mark_semantic_sentences([_hit(_occ(SNIPPET))], QUERY, _space(_Spy()))
     assert threads
     assert threads[0] != threading.current_thread().name
+
+
+def test_sentences_are_embedded_by_the_tenants_space_not_a_global_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mine, other = _Provider(), _Provider()
+    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q, _space: [1.0, 0.0])
+    occ = _occ(SNIPPET)
+
+    marked = semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, _space(mine))
+
+    assert marked == {id(occ)} and occ.snippet == MARKED
+    assert (len(mine.batches), other.batches) == (1, [])
+
+
+@pytest.mark.parametrize("space_kind", ["no_provider", "failed_check"])
+def test_a_space_that_cannot_embed_gets_no_marks_and_embeds_nothing(
+    monkeypatch: pytest.MonkeyPatch, space_kind: str
+) -> None:
+    provider = _Provider()
+    monkeypatch.setattr(semantic_highlight, "query_vector", lambda _q, _space: [1.0, 0.0])
+    space = (
+        original_space(None)
+        if space_kind == "no_provider"
+        else original_space(provider, mismatch="not_served")
+    )
+    occ = _occ(SNIPPET)
+
+    marked = semantic_highlight.mark_semantic_sentences([_hit(occ)], QUERY, space)
+
+    assert (marked, occ.snippet, provider.batches) == (set(), SNIPPET, [])

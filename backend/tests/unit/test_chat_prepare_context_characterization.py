@@ -172,7 +172,7 @@ def _harness(monkeypatch, *, route: Route, retrieval: RetrievalResult) -> _Calls
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _lang_session)
     monkeypatch.setattr(
-        "app.services.chat.language.supported_rag_languages", lambda _db: frozenset({"en"})
+        "app.services.chat.language.supported_rag_languages", lambda _db, _org: frozenset({"en"})
     )
     monkeypatch.setattr("app.services.chat.router.route", _route)
     monkeypatch.setattr("app.services.chat.limits.is_cancelled", _probe)

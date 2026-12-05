@@ -11,6 +11,8 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 from app.core.exceptions import ServiceUnavailableError
 from app.services.search.collapsed_search import _search_with_collapse
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 
 
 def _collapse(service: MagicMock, *, use_neural: bool):
@@ -29,6 +31,7 @@ def _collapse(service: MagicMock, *, use_neural: bool):
         has_speaker_filter=False,
         use_neural=use_neural,
         search_pipeline="p",
+        space=original_space(ServerSideProvider()),
     )
 
 

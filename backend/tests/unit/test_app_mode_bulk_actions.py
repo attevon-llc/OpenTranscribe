@@ -125,7 +125,7 @@ def test_index_stamp_is_the_provider_model() -> None:
         patch.object(vectors, "get_embedding_provider", return_value=_AppProvider()),
         patch.object(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True),
     ):
-        resolved = vectors.app_index_embedding()
+        resolved = vectors.app_index_embedding(None, None)
 
     assert resolved == (True, _SPEC.model)
 
@@ -134,7 +134,7 @@ def test_opensearch_provider_leaves_the_stamp_to_the_pipeline_check() -> None:
     with patch.object(
         vectors, "get_embedding_provider", return_value=OpenSearchEmbeddingProvider(_SPEC)
     ):
-        assert vectors.app_index_embedding() is None
+        assert vectors.app_index_embedding(None, None) is None
 
 
 def test_provider_outage_fails_the_write_instead_of_indexing_without_vectors(

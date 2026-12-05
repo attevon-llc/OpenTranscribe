@@ -27,6 +27,7 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.services.search.chunk_index_topology import all_alias
 from app.utils.task_lock import task_lock_manager
 from app.utils.websocket_notify import send_ws_event
 
@@ -422,7 +423,7 @@ def run_orphan_cleanup(
             str,
             _file_uuids_present,
         ),
-        (settings.OPENSEARCH_CHUNKS_INDEX, "file_uuid", valid_file_uuids, str, _file_uuids_present),
+        (all_alias(), "file_uuid", valid_file_uuids, str, _file_uuids_present),
         (settings.OPENSEARCH_SUMMARY_INDEX, "file_id", valid_file_ids, int, _file_ids_present),
     ]
 

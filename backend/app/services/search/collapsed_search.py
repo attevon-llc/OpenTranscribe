@@ -9,12 +9,12 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.collapse_bodies import _build_collapsed_bm25_body
 from app.services.search.hybrid_highlight import hybrid_text_leg
 from app.services.search.result_processing import _process_collapsed_results
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
+from app.services.search.space_routing import SpaceHandle
 from app.services.search.split_bm25 import _execute_split_bm25_collapse
 
 if TYPE_CHECKING:
@@ -45,6 +45,8 @@ def _backfill_starved_groups(
     sort_order: str,
     query: str,
     sources: frozenset[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> tuple[list["SearchHit"], "_BackfillHighlights | None"]:
     """Backfill file groups starved out of the hybrid RRF rank window.
 
@@ -72,7 +74,7 @@ def _backfill_starved_groups(
             sort_order=sort_order,
             sources=sources,
         )
-        bm25_response, highlight = _execute_split_bm25_collapse(client, bm25_body)
+        bm25_response, highlight = _execute_split_bm25_collapse(client, bm25_body, space)
     except OpenSearchException as e:
         logger.warning(f"BM25 group backfill failed for query='{query}': {e}", exc_info=True)
         return grouped, None
@@ -114,6 +116,7 @@ def _hydrate_fused_page(
     search_body: dict[str, Any],
     query: str,
     is_fused_rrf: bool,
+    space: SpaceHandle,
 ) -> None:
     """Re-highlight the fused hybrid page's keyword chunks (#1076 SQ-H, arm H2).
 
@@ -128,7 +131,7 @@ def _hydrate_fused_page(
         h for h in page_hits if backfill is None or h.file_uuid not in backfill.file_uuids
     ]
     service._hydrate_hybrid_highlights(
-        client, fused_hits, text_leg, search_body["highlight"], query
+        client, fused_hits, text_leg, search_body["highlight"], query, space
     )
 
 
@@ -148,6 +151,8 @@ def _search_with_collapse(
     use_neural: bool,
     search_pipeline: str,
     sources: frozenset[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> SearchResponse:
     """Execute search using native collapse + inner_hits.
 
@@ -171,6 +176,7 @@ def _search_with_collapse(
         start_time: Timestamp for elapsed time calculation.
         has_speaker_filter: Whether a speaker filter is active.
         use_neural: Whether to use neural query.
+        space: The tenant's space; every request of this search reads its alias.
         search_pipeline: The fusion pipeline id resolved for this request
             (#363), attached only when the body actually has two legs to
             fuse.
@@ -195,6 +201,7 @@ def _search_with_collapse(
             has_speaker_filter=has_speaker_filter,
             search_pipeline=search_pipeline,
             sources=sources,
+            space=space,
         )
 
     client = service._client()
@@ -213,6 +220,7 @@ def _search_with_collapse(
         sort_by,
         sort_order,
         sources=sources,
+        space=space,
     )
     build_ms = round((time.time() - t_build) * 1000)
 
@@ -235,10 +243,12 @@ def _search_with_collapse(
         if needs_search_pipeline:
             search_params["search_pipeline"] = search_pipeline
         if split_bm25:
-            response, page_highlight = service._execute_split_bm25_collapse(client, search_body)
+            response, page_highlight = service._execute_split_bm25_collapse(
+                client, search_body, space
+            )
         else:
             response = client.search(
-                index=read_alias(),
+                index=space.read_alias,
                 body=search_body,
                 params=search_params,
             )
@@ -248,7 +258,7 @@ def _search_with_collapse(
             logger.warning(f"Hybrid search failed (attempt 1), retrying: {e}", exc_info=True)
             try:
                 response = client.search(
-                    index=read_alias(),
+                    index=space.read_alias,
                     body=search_body,
                     params=search_params,
                 )
@@ -273,7 +283,7 @@ def _search_with_collapse(
                         sources=sources,
                     )
                     response = client.search(
-                        index=read_alias(),
+                        index=space.read_alias,
                         body=fallback_body,
                     )
                 except OpenSearchException as e3:
@@ -333,6 +343,7 @@ def _search_with_collapse(
             sort_order=sort_order,
             query=query,
             sources=sources,
+            space=space,
         )
 
     service._apply_semantic_demotion(grouped)
@@ -360,7 +371,14 @@ def _search_with_collapse(
     t_highlight = time.time()
     if split_bm25:
         service._hydrate_page_highlights(
-            client, result.results, response, search_body, page_highlight, query, sources
+            client,
+            result.results,
+            response,
+            search_body,
+            page_highlight,
+            query,
+            sources,
+            space=space,
         )
     if backfill is not None:
         service._hydrate_page_highlights(
@@ -371,12 +389,15 @@ def _search_with_collapse(
             backfill.highlight,
             query,
             sources,
+            space=space,
         )
 
-    _hydrate_fused_page(service, client, result.results, backfill, search_body, query, is_fused_rrf)
+    _hydrate_fused_page(
+        service, client, result.results, backfill, search_body, query, is_fused_rrf, space
+    )
 
     # Deferred semantic highlighting for current page
-    service._apply_semantic_highlights(result.results, query)
+    service._apply_semantic_highlights(result.results, query, space)
     highlight_ms = round((time.time() - t_highlight) * 1000)
 
     total_ms = round((time.time() - start_time) * 1000)

@@ -18,6 +18,7 @@ from app.services.search.query_view import highlight_terms
 from app.services.search.query_view import highlight_words
 from app.services.search.search_types import SearchHit
 from app.services.search.semantic_highlight import mark_semantic_sentences
+from app.services.search.space_routing import SpaceHandle
 
 
 def _sanitize_html(text: str) -> str:
@@ -424,12 +425,13 @@ def _generate_synthetic_snippet(
     return None
 
 
-def _apply_semantic_highlights(results: list[SearchHit], query: str) -> None:
+def _apply_semantic_highlights(results: list[SearchHit], query: str, space: SpaceHandle) -> None:
     """Apply semantic highlights to semantic-only occurrences in-place.
 
     Args:
         results: List of SearchHit objects to mutate.
         query: Original query string.
+        space: The caller's tenant space; whole sentences are embedded with ITS model.
     """
     if not query:
         return
@@ -438,7 +440,7 @@ def _apply_semantic_highlights(results: list[SearchHit], query: str) -> None:
     # library returns a mixed-language page.
     contexts: dict[str, QueryHighlightContext] = {}
     sem_words: set[str] = set()
-    sentence_marked = mark_semantic_sentences(results, query)
+    sentence_marked = mark_semantic_sentences(results, query, space)
     for hit in results:
         ctx = contexts.get(hit.language)
         if ctx is None:

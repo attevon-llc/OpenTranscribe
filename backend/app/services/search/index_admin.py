@@ -54,7 +54,9 @@ def ensure_chunks_index_exists() -> bool:
         if current.exists:
             # Planes made before #978 are not in the all alias yet (idempotent add).
             apply_alias_actions(client, topology.all_alias_actions(current.rewrite_indices))
-            for index in current.rewrite_indices:
+            # Every vector space's live index is brought up to date, not only the original
+            # family's: an additive mapping step (SQ-M) must reach a named space too.
+            for index in indices_to_maintain(client, current.rewrite_indices):
                 # MAJOR version: log-only; a real upgrade is a rebuild (chunk_rebuild.py).
                 _check_index_version(index)
                 # MINOR (additive) steps: idempotent and non-destructive.
@@ -146,6 +148,11 @@ def finish_building_index(index: str) -> None:
         },
     )
     client.indices.refresh(index=index)
+
+
+def indices_to_maintain(client: Any, original_indices: tuple[str, ...]) -> list[str]:
+    """The original family's indices plus every named space's live index, each once."""
+    return list(dict.fromkeys([*original_indices, *topology.live_indices(client)]))
 
 
 def _check_index_version(index_name: str) -> None:

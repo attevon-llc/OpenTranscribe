@@ -58,7 +58,6 @@ def cluster(monkeypatch):
     )
     monkeypatch.setattr(did_you_mean._client, "opensearch_client", c)
     monkeypatch.setattr(did_you_mean, "_chunks_index_verified", lambda *_: True)
-    monkeypatch.setattr(did_you_mean, "read_alias", lambda: "chunks")
     # The ACL clause's organization-collection arm is a Postgres read; none here.
     monkeypatch.setattr(
         access_filter,

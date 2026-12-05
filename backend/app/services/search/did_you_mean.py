@@ -21,8 +21,8 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.constants import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
 from app.core.constants import SEARCH_DIDYOUMEAN_TIMEOUT_MS
 from app.services.opensearch_service import client as _client
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.search_infra import _chunks_index_verified
+from app.services.search.space_routing import resolve
 from app.services.search.suggestions import assistance_scope_filter
 
 logger = logging.getLogger(__name__)
@@ -92,7 +92,7 @@ def get_did_you_mean(
     if not query or not _client.opensearch_client:
         return None
 
-    index_name = read_alias()
+    index_name = resolve(organization_id).read_alias
     if not _chunks_index_verified(_client.opensearch_client, index_name):
         return None
 

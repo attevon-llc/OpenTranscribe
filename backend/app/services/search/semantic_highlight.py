@@ -5,7 +5,7 @@ displayed page this picks the sentence of its snippet whose embedding is closest
 and wraps it in ``<mark class="semantic">``:
 
 * sentences come from the shared ``sentence_splitter`` and are embedded through the provider of
-  the active space (``embed_documents``), one batch per page, at most ``MAX_SENTENCES`` sentences;
+  the caller's tenant space (``SpaceHandle.provider.embed_documents``), one batch per page, at most ``MAX_SENTENCES`` sentences;
 * similarity is cosine computed here, in app memory. No score is read from OpenSearch, so the
   ``cosinesimil`` conversion trap (``(1 + cosine) / 2``) does not apply, and no similarity number
   is ever shown;
@@ -36,12 +36,12 @@ import numpy as np
 from app.core.constants import SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS
 from app.core.constants import SEARCH_SEMANTIC_HIGHLIGHT_MAX_SENTENCES
 from app.services.embeddings import telemetry
-from app.services.embeddings.factory import get_embedding_provider
 from app.services.embeddings.types import EmbeddingProviderError
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchOccurrence
 from app.services.search.semantic_clause import query_vector
 from app.services.search.sentence_splitter import split_into_sentences
+from app.services.search.space_routing import SpaceHandle
 
 logger = logging.getLogger(__name__)
 
@@ -88,12 +88,18 @@ def _candidates(hits: list[SearchHit]) -> list[_Candidate]:
     return found
 
 
-def _embed(query: str, texts: list[str]) -> tuple[list[float], list[list[float]]] | None:
-    """Query vector (cached) and sentence vectors, or ``None`` when there is no query vector."""
-    vector = query_vector(query)
-    if vector is None:
+def _embed(
+    query: str, texts: list[str], space: SpaceHandle
+) -> tuple[list[float], list[list[float]]] | None:
+    """Query vector (cached) and sentence vectors of ``space``'s model, else ``None``.
+
+    ``None`` when the space has no usable provider (failed served-model check, no provider) or
+    the query vector could not be made: sentences are never embedded with another space's model.
+    """
+    vector = query_vector(query, space)
+    if vector is None or space.provider is None:
         return None
-    return vector, get_embedding_provider().embed_documents(texts)
+    return vector, space.provider.embed_documents(texts)
 
 
 def _best_indexes(
@@ -114,18 +120,24 @@ def _best_indexes(
 
 
 def mark_semantic_sentences(
-    hits: list[SearchHit], query: str, *, budget_ms: float = SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS
+    hits: list[SearchHit],
+    query: str,
+    space: SpaceHandle,
+    *,
+    budget_ms: float = SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS,
 ) -> set[int]:
     """Mark the best sentence of each semantic occurrence on the page, in place.
 
     Returns:
         ``id()`` of the occurrences that got a mark; the caller skips word marks on those.
     """
+    if not space.semantic_available:
+        return set()
     candidates = _candidates(hits)
     if not candidates:
         return set()
     texts = [text for cand in candidates for text in cand.texts]
-    future = _executor.submit(_embed, query, texts)
+    future = _executor.submit(_embed, query, texts, space)
     try:
         embedded = future.result(timeout=budget_ms / 1000)
     except FutureTimeoutError:

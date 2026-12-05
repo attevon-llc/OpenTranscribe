@@ -457,7 +457,7 @@ def indexing_seams(monkeypatch):
                 len(chunks),
             )[1],
         ),
-        ("_prune_stale_chunks", lambda self, file_uuid, keep_count: 0),
+        ("_prune_stale_chunks", lambda self, file_uuid, keep_count, organization_id: 0),
         (
             "_index_digest_plane",
             lambda self, **kwargs: (

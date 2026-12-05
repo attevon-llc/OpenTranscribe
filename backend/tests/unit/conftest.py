@@ -37,6 +37,19 @@ def _unit_tests_ignore_the_operators_stack_pointer(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _unit_tests_route_to_the_original_chunk_family(monkeypatch):
+    """No tenant rows and no cluster: every tenant resolves to the original family (#978).
+
+    That is the routing every pre-spaces unit test assumed. A test of the routing itself
+    (``test_space_routing.py``) or of a named space installs its own rows over this.
+    """
+    from app.services.search import space_routing
+
+    monkeypatch.setattr(space_routing, "resolve_tenant_space", lambda organization_id: None)
+    monkeypatch.setattr(space_routing, "original_family_identity", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def _unit_search_bodies_use_no_optional_fields(monkeypatch):
     """Search-body unit tests get the pre-SQ-L field list.
 
@@ -48,7 +61,9 @@ def _unit_search_bodies_use_no_optional_fields(monkeypatch):
     from app.services.search.field_options import FieldOptions
     from app.services.search.hybrid_search_service import HybridSearchService
 
-    monkeypatch.setattr(HybridSearchService, "_field_options", lambda self, filters: FieldOptions())
+    monkeypatch.setattr(
+        HybridSearchService, "_field_options", lambda self, filters, space: FieldOptions()
+    )
 
 
 @pytest.fixture

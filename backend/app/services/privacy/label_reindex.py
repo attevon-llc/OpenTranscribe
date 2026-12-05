@@ -56,7 +56,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import all_alias
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
@@ -506,7 +506,7 @@ def indexed_speaker_labels(file_uuids: list[str]) -> dict[str, set[str]]:
         return {}
     try:
         response = opensearch_client.search(
-            index=read_alias(),
+            index=all_alias(),
             body={
                 "size": 0,
                 "query": {

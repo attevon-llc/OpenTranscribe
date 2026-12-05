@@ -28,8 +28,8 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.db.session_utils import session_scope
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
-from app.services.search import chunk_index_topology as topology
 from app.services.search.language_fields import SEARCH_LANGUAGE_FIELDS
+from app.services.search.space_routing import SpaceHandle
 from app.services.search.synonym_analysis import synonyms_supported
 from app.services.search.synonyms import load_state
 
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 _CACHE_TTL_SECONDS = 300
 _CACHE_MAX_ENTRIES = 256
 _lock = threading.Lock()
-_cache: TTLCache[tuple[str, str], tuple[str, ...]] = TTLCache(
+_cache: TTLCache[tuple[str, str, str], tuple[str, ...]] = TTLCache(
     maxsize=_CACHE_MAX_ENTRIES, ttl=_CACHE_TTL_SECONDS
 )
 
@@ -75,16 +75,18 @@ def _corpus_version() -> str:
     return corpus_version()
 
 
-def _languages_in_corpus(client: Any, filters: list[dict[str, Any]]) -> tuple[str, ...]:
+def _languages_in_corpus(
+    client: Any, filters: list[dict[str, Any]], space: SpaceHandle
+) -> tuple[str, ...]:
     digest = hashlib.sha256(json.dumps(filters, sort_keys=True, default=str).encode()).hexdigest()
-    key = (digest, _corpus_version())
+    key = (digest, _corpus_version(), space.read_alias)
     with _lock:
         cached = _cache.get(key)
     if cached is not None:
         return cached
     try:
         response = client.search(
-            index=topology.read_alias(),
+            index=space.read_alias,
             body={
                 "size": 0,
                 "query": {"bool": {"filter": [*filters, chunk_plane_clause()]}},
@@ -110,11 +112,14 @@ def _languages_in_corpus(client: Any, filters: list[dict[str, Any]]) -> tuple[st
     return found
 
 
-def resolve_field_options(client: Any, filters: list[dict[str, Any]]) -> FieldOptions:
+def resolve_field_options(
+    client: Any, filters: list[dict[str, Any]], space: SpaceHandle
+) -> FieldOptions:
     """The optional fields for a search under ``filters``.
 
     A ``language`` filter makes the answer that language alone (when it has a field), with no
-    aggregation: documents of any other language are filtered out anyway.
+    aggregation: documents of any other language are filtered out anyway. Otherwise the corpus
+    languages are read from ``space``'s alias, the family the search itself reads.
     """
     synonyms = synonyms_active()
     if client is None:
@@ -123,5 +128,5 @@ def resolve_field_options(client: Any, filters: list[dict[str, Any]]) -> FieldOp
     if wanted:
         languages = tuple(sorted(set(wanted) & set(SEARCH_LANGUAGE_FIELDS)))
     else:
-        languages = _languages_in_corpus(client, filters)
+        languages = _languages_in_corpus(client, filters, space)
     return FieldOptions(languages=languages, synonyms=synonyms)

@@ -16,6 +16,7 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import UtilityPriority
 from app.services.post_processing_status import tracks_post_processing
+from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
 
 logger = logging.getLogger(__name__)
@@ -51,10 +52,8 @@ def _rewrite_file_documents(
     Returns:
         ``(documents updated, whether a rebuild was queued for skipped ones)``.
     """
-    from app.core.config import settings
-
     response = client.update_by_query(
-        index=settings.OPENSEARCH_CHUNKS_INDEX,
+        index=all_alias(),
         body={
             "query": {"term": {"file_id": file_id}},
             "script": {"source": assignments, "lang": "painless", "params": params},
@@ -232,7 +231,6 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
         Exception: The tag lookup's own error, once the retry budget is spent
             (or immediately when called outside a worker).
     """
-    from app.core.config import settings
     from app.db.session_utils import session_scope
     from app.models.tag import FileTag
     from app.models.tag import Tag
@@ -263,7 +261,7 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
         logger.exception(f"Tag lookup failed for {len(file_ids)} files; retrying")
         raise self.retry(exc=exc) from exc
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = all_alias()
     updated = 0
     errors = 0
     rebuild_queued: list[int] = []
@@ -335,9 +333,7 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
     """
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.services.search.embedding_provenance import active_embedding_model
     from app.services.search.indexing_service import TranscriptIndexingService
-    from app.services.search.pipelines import is_neural_pipeline_available
 
     with session_scope() as db:
         media_file = db.query(MediaFile).filter(MediaFile.id == file_id).one_or_none()
@@ -348,10 +344,8 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
         user_id = media_file.user_id
         meta = FileIndexMetadata.from_media_file(db, media_file)
 
-    use_neural = is_neural_pipeline_available()
-    provenance = active_embedding_model() if use_neural else None
-
     indexing_service = TranscriptIndexingService()
+    use_neural, provenance = indexing_service.embedding_mode(meta.organization_id)
     leaves = indexing_service._index_summary_plane(
         file_id=file_id,
         file_uuid=str(file_uuid),

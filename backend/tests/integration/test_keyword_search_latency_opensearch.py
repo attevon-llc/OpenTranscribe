@@ -39,6 +39,7 @@ from typing import Any
 
 import pytest
 
+from app.services.search.space_routing import resolve
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -168,6 +169,7 @@ def _keyword_search(query: str, page: int = 1):
         has_speaker_filter=False,
         use_neural=False,
         search_pipeline="unused",
+        space=resolve(None),
     )
 
 
@@ -183,7 +185,7 @@ def _single_request_search(client, index: str, query: str, page: int = 1):
         query, grouped, "relevance", "desc", "keyword", page, PAGE_SIZE, {}, time.time()
     )
     result.total_files = len(grouped)
-    svc._apply_semantic_highlights(result.results, query)
+    svc._apply_semantic_highlights(result.results, query, resolve(None))
     return result
 
 

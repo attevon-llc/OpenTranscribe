@@ -104,7 +104,11 @@ class DigestPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
             # Same orphan hazard as #400's chunk tail: the ids embed the section
             # number, so a digest that re-sections shorter leaves the extras
             # behind, still matching every query the file matches.
-            self._prune_stale_digests(file_uuid, keep_count=len(documents))
+            self._prune_stale_digests(
+                file_uuid,
+                keep_count=len(documents),
+                organization_id=base_metadata.get("organization_id"),
+            )
 
             # Report what LANDED, not what was built (issue #495). This used to
             # discard `_bulk_index_documents`'s return value entirely and return
@@ -132,7 +136,9 @@ class DigestPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
             logger.exception(f"Could not index digest plane for file {file_uuid}: {exc}")
             return 0
 
-    def _prune_stale_digests(self, file_uuid: str, *, keep_count: int) -> int:
+    def _prune_stale_digests(
+        self, file_uuid: str, *, keep_count: int, organization_id: int | None
+    ) -> int:
         """Delete digest sections left behind by a longer previous sectioning.
 
         The same realtime gate as :meth:`_prune_stale_chunks`, for the same reason
@@ -145,10 +151,10 @@ class DigestPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
         if not _client.opensearch_client:
             return 0
 
-        index_name = self._write_index_name()
+        index_name = self._rewrite_index_name()
         try:
             stale_ids = self._orphaned_document_ids(
-                index_name=self._probe_index_name(),
+                index_name=self._probe_index_name(organization_id),
                 document_id=lambda n: digest_mapping.digest_document_id(file_uuid, n),
                 first_orphan=keep_count,
                 plane_query=digest_plane_query(file_uuid),

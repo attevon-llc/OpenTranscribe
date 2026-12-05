@@ -32,6 +32,7 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 from app.tasks import search_file_field_tasks
+from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit
 
@@ -160,6 +161,7 @@ class TestCacheKeyIsAclBlindByDesign:
                 settings_rev="rev-1",
                 search_mode="hybrid",
                 corpus_rev="5048",
+                space=original_space(),
             )
 
         key_while_shared = _build_key()

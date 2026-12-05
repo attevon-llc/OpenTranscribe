@@ -30,6 +30,7 @@ from app.services.search.chunk_retrieval import ChunkHit
 from app.services.search.chunk_retrieval import diversity_sample
 from app.services.search.chunk_retrieval import retrieve_chunks
 from app.services.search.chunk_retrieval import scope_aware_pool_size
+from app.services.search.space_routing import resolve
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +156,7 @@ def retrieve_context(
     started = time.monotonic()
 
     scope_digest = retrieval_cache.scope_hash(file_uuids, speakers)
+    space = resolve(organization_id)
     key = retrieval_cache.cache_key(
         user_id=user_id,
         organization_id=organization_id,
@@ -162,6 +164,7 @@ def retrieve_context(
         scope_digest=scope_digest,
         settings_rev=settings.revision,
         search_mode=search_mode,
+        space=space,
     )
 
     # The digest leg is deliberately OUTSIDE the chunk cache. The cache key is
@@ -251,6 +254,7 @@ def retrieve_context(
             scope_digest=scope_digest,
             settings_rev=settings.revision,
             threshold=settings.semantic_cache_threshold,
+            space=space,
         )
         if semantic is not None:
             hits, query_embedding = semantic
@@ -487,6 +491,7 @@ def retrieve_context(
             scope_digest=scope_digest,
             settings_rev=settings.revision,
             ttl_seconds=settings.cache_ttl_seconds,
+            space=space,
             embedding=query_embedding,
         )
 

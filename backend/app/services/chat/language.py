@@ -81,15 +81,19 @@ SUPPORTED_RAG_LANGUAGES: frozenset[str] = frozenset({"en"})
 ALL_LANGUAGES: None = None
 
 
-def supported_rag_languages(db: Session | None = None) -> frozenset[str] | None:
-    """Languages this deployment's retrieval stack can serve.
+def supported_rag_languages(
+    db: Session | None, organization_id: int | None
+) -> frozenset[str] | None:
+    """Languages the retrieval stack of one tenant can serve.
 
-    Derived from the **active embedding model**, because that is the stage the
-    operator can actually change and the one whose failure is silent.
+    Derived from the **embedding model of the tenant's vector space**, because that is the
+    stage the operator can actually change and the one whose failure is silent. Tenants
+    can use different models (#978), so the answer is per tenant.
 
     Args:
-        db: Session for reading the model selection. ``None`` skips the lookup and
+        db: Session marker for reading the model selection. ``None`` skips the lookup and
             returns the English fallback.
+        organization_id: The tenant (``None`` = personal scope).
 
     Returns:
         :data:`ALL_LANGUAGES` (``None``) when the active model is multilingual —
@@ -103,11 +107,13 @@ def supported_rag_languages(db: Session | None = None) -> frozenset[str] | None:
         return SUPPORTED_RAG_LANGUAGES
     try:
         from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
-        from app.services.search.settings_service import get_search_embedding_model
+        from app.services.embeddings.factory import hf_repo_id
+        from app.services.search.space_routing import resolve
 
-        info = OPENSEARCH_EMBEDDING_MODELS.get(get_search_embedding_model())
-        if info is not None and info["language_type"] == "multilingual":
-            return ALL_LANGUAGES
+        model = resolve(organization_id).spec.model
+        for name, info in OPENSEARCH_EMBEDDING_MODELS.items():
+            if hf_repo_id(name) == model and info["language_type"] == "multilingual":
+                return ALL_LANGUAGES
     except Exception:  # a diagnostic must never fail a chat turn
         logger.exception("Could not resolve the active embedding model; assuming English-only")
     return SUPPORTED_RAG_LANGUAGES
@@ -212,6 +218,7 @@ def _parse_uuids(values: Iterable[str]) -> list[uuid_pkg.UUID]:
 def describe_context_languages(
     db: Session,
     *,
+    organization_id: int | None,
     scope_file_uuids: list[str] | None,
     grounded_file_uuids: Iterable[str] = (),
 ) -> ContextLanguages:
@@ -238,6 +245,7 @@ def describe_context_languages(
 
     Args:
         db: Database session.
+        organization_id: The active tenant; its embedding model decides what is supported.
         scope_file_uuids: The resolved scope, or ``None`` for "all accessible".
         grounded_file_uuids: File uuids the retrieved excerpts came from.
 
@@ -264,7 +272,7 @@ def describe_context_languages(
         logger.exception("Chat language scope lookup failed; skipping the language notice")
         return ContextLanguages()
 
-    return _classify((row[0] for row in rows), supported_rag_languages(db))
+    return _classify((row[0] for row in rows), supported_rag_languages(db, organization_id))
 
 
 def resolve_text_field_preset_for_locale(locale: str | None) -> str:

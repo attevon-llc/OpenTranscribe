@@ -6,15 +6,15 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.result_processing import _process_inner_hits
 from app.services.search.search_types import SearchHit
+from app.services.search.space_routing import SpaceHandle
 
 logger = logging.getLogger(__name__)
 
 
 def _execute_split_bm25_collapse(
-    client: Any, body: dict[str, Any]
+    client: Any, body: dict[str, Any], space: SpaceHandle
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run a BM25 collapse body as two requests instead of one (issue #1064).
 
@@ -50,6 +50,7 @@ def _execute_split_bm25_collapse(
     Args:
         client: OpenSearch client.
         body: A body from ``_build_collapsed_bm25_body``. Not mutated.
+        space: The tenant's space; both requests read its alias.
 
     Returns:
         (collapsed response with inner hits grafted on, the inner hits'
@@ -59,7 +60,7 @@ def _execute_split_bm25_collapse(
     inner = body["collapse"].pop("inner_hits")
     body["collapse"].pop("max_concurrent_group_searches", None)
     body.pop("highlight", None)
-    response: dict[str, Any] = client.search(index=read_alias(), body=body)
+    response: dict[str, Any] = client.search(index=space.read_alias, body=body)
 
     outer_hits = response.get("hits", {}).get("hits", [])
     uuids = [u for h in outer_hits if (u := h.get("_source", {}).get("file_uuid"))]
@@ -90,7 +91,7 @@ def _execute_split_bm25_collapse(
                 }
             },
         }
-        seg_resp = client.search(index=read_alias(), body=segments_body)
+        seg_resp = client.search(index=space.read_alias, body=segments_body)
         for bucket in seg_resp.get("aggregations", {}).get("files", {}).get("buckets", []):
             buckets[bucket["key"]] = bucket
 
@@ -115,6 +116,8 @@ def _hydrate_page_highlights(
     highlight: dict[str, Any],
     query: str,
     sources: frozenset[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> None:
     """Highlight the displayed page's segments in ONE request (issue #1064).
 
@@ -147,7 +150,7 @@ def _hydrate_page_highlights(
     query_bool = search_body["query"]["bool"]
     try:
         resp = client.search(
-            index=read_alias(),
+            index=space.read_alias,
             body={
                 "size": len(ids),
                 "_source": False,

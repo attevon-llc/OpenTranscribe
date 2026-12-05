@@ -98,7 +98,7 @@ def _drive_real_chunk_masking(monkeypatch, *, llm) -> list[str]:
     """Real `_prepare_context` + real `mask_chunks`; retrieval and quarantine stubbed."""
     monkeypatch.setattr("app.db.session_utils.session_scope", _fresh_segment_session)
     monkeypatch.setattr(
-        "app.services.chat.language.supported_rag_languages", lambda _db: frozenset({"en"})
+        "app.services.chat.language.supported_rag_languages", lambda _db, _org: frozenset({"en"})
     )
     monkeypatch.setattr(
         context_prep,

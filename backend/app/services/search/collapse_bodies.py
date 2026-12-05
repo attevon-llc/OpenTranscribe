@@ -13,11 +13,11 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.query_building import _build_highlight_fields
 from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
 from app.services.search.semantic_clause import semantic_clause
+from app.services.search.space_routing import SpaceHandle
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -92,6 +92,8 @@ def _build_collapsed_search_body(
     sort_by: str = "relevance",
     sort_order: str = "desc",
     sources: frozenset[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> tuple[dict[str, Any], bool]:
     """Build a search body with native collapse + inner_hits.
 
@@ -115,7 +117,7 @@ def _build_collapsed_search_body(
         the starvation check below for why this is not simply ``use_neural``).
     """
     search_fields = service._get_search_fields(
-        has_speaker_filter, sources=sources, options=service._field_options(filters)
+        has_speaker_filter, sources=sources, options=service._field_options(filters, space)
     )
     text_query_clause = service._build_text_query(query, search_fields)
     highlight_fields = service._build_highlight_fields(has_speaker_filter, sources=sources)
@@ -136,7 +138,7 @@ def _build_collapsed_search_body(
     }
 
     if use_neural and query and query.strip():
-        model_id = service._get_neural_model_id()
+        model_id = service._model_id_for(space)
         if not model_id:
             logger.warning(
                 "Neural model_id lookup returned None during query construction; "
@@ -144,7 +146,7 @@ def _build_collapsed_search_body(
                 query,
             )
         semantic = semantic_clause(
-            query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id, filters=filters
+            query, settings.SEARCH_RRF_WINDOW_SIZE, space=space, model_id=model_id, filters=filters
         )
         if semantic is not None:
             neural_clause = {"bool": {"must": [semantic], "filter": filters}}
@@ -165,7 +167,7 @@ def _build_collapsed_search_body(
             # collapse query (no `hybrid` wrapper at all) is also correct.
             # The pre-check below is a `count` (no scoring, no fetch), not
             # a second scored `search`, so it stays cheap.
-            if service._bm25_leg_is_starved(text_query_clause, filters):
+            if service._bm25_leg_is_starved(text_query_clause, filters, space):
                 body = {
                     "size": 0,  # Placeholder — set by _apply_sort_clause
                     "query": neural_clause,
@@ -234,7 +236,10 @@ def _build_collapsed_search_body(
 
 
 def _bm25_leg_is_starved(
-    service: "HybridSearchService", text_query_clause: dict[str, Any], filters: list[dict[str, Any]]
+    service: "HybridSearchService",
+    text_query_clause: dict[str, Any],
+    filters: list[dict[str, Any]],
+    space: SpaceHandle,
 ) -> bool:
     """Whether the BM25/keyword leg matches zero chunk documents.
 
@@ -246,6 +251,7 @@ def _bm25_leg_is_starved(
 
     Args:
         text_query_clause: The clause `_build_text_query` produced.
+        space: The tenant's space; the count reads its alias.
         filters: OpenSearch filter clauses (tenant scope, quarantine, etc).
             Callers on this path already include `chunk_plane_clause()`
             (`_build_filters`), but this count explicitly ANDs it in again
@@ -267,7 +273,7 @@ def _bm25_leg_is_starved(
         return False
     try:
         resp = client.count(
-            index=read_alias(),
+            index=space.read_alias,
             body={
                 "query": {
                     "bool": {

@@ -46,7 +46,9 @@ def seams(monkeypatch):
         monkeypatch.setattr(indexing_service, name, value)
 
     service = indexing_service.TranscriptIndexingService
-    monkeypatch.setattr(service, "_prune_stale_chunks", lambda self, file_uuid, keep_count: 0)
+    monkeypatch.setattr(
+        service, "_prune_stale_chunks", lambda self, file_uuid, keep_count, organization_id: 0
+    )
     monkeypatch.setattr(service, "_index_digest_plane", lambda self, **kwargs: 0)
     return monkeypatch
 
@@ -148,7 +150,9 @@ def _digest_plane(monkeypatch, *, sections: int, written: int) -> int:
         lambda self, docs, use_neural: written,
     )
     monkeypatch.setattr(
-        TranscriptIndexingService, "_prune_stale_digests", lambda self, file_uuid, keep_count: 0
+        TranscriptIndexingService,
+        "_prune_stale_digests",
+        lambda self, file_uuid, keep_count, organization_id: 0,
     )
 
     # `_index_digest_plane` imports these INSIDE the function, so patch them at their

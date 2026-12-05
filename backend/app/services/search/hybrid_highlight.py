@@ -28,10 +28,10 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.highlighting import _extract_highlighted_field
 from app.services.search.highlighting import _sanitize_html
 from app.services.search.search_types import SearchHit
+from app.services.search.space_routing import SpaceHandle
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +51,11 @@ def hydrate_hybrid_highlights(
     text_leg: dict[str, Any],
     highlight: dict[str, Any],
     query: str,
+    space: SpaceHandle,
 ) -> None:
     """Replace the keyword snippets of ``page_hits`` with the highlighter's own, in place.
+
+    The chunks are read through ``space``'s alias: the page came from there.
 
     Best-effort: an OpenSearch failure logs a warning and keeps the existing snippets.
     """
@@ -66,7 +69,7 @@ def hydrate_hybrid_highlights(
         return
     try:
         resp = client.search(
-            index=read_alias(),
+            index=space.read_alias,
             body={
                 "size": len(wanted),
                 "_source": False,

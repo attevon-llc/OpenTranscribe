@@ -52,7 +52,7 @@ class ChunkPlaneMixin(OrphanProbeMixin):
                 return 0
             raise OpenSearchUnavailableError("OpenSearch client unavailable")
 
-        index_name = self._write_index_name()
+        index_name = self._rewrite_index_name()
         try:
             if not _client.opensearch_client.indices.exists(index=index_name):
                 return 0
@@ -127,7 +127,7 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         if not _client.opensearch_client:
             raise RuntimeError("OpenSearch client unavailable")
 
-        index_name = self._write_index_name()
+        index_name = self._rewrite_index_name()
         try:
             if not _client.opensearch_client.indices.exists(index=index_name):
                 return 0
@@ -139,7 +139,9 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         except NotFoundError:
             return 0
 
-    def _prune_stale_chunks(self, file_uuid: str, *, keep_count: int) -> int:
+    def _prune_stale_chunks(
+        self, file_uuid: str, *, keep_count: int, organization_id: int | None
+    ) -> int:
         """Delete chunks left behind by a longer previous chunking of this file.
 
         Called after every bulk load. Chunks ``0..keep_count-1`` were just
@@ -211,10 +213,10 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         if not _client.opensearch_client:
             return 0
 
-        index_name = self._write_index_name()
+        index_name = self._rewrite_index_name()
         try:
             stale_ids = self._orphaned_document_ids(
-                index_name=self._probe_index_name(),
+                index_name=self._probe_index_name(organization_id),
                 document_id=lambda n: f"{file_uuid}_{n}",
                 first_orphan=keep_count,
                 plane_query=chunk_plane_query(file_uuid),

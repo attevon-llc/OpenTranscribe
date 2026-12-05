@@ -130,18 +130,28 @@ def ensure_synonym_file(directory: Path | None = None) -> None:
 
 
 def refresh_search_analyzers(client: Any, index: str | None = None) -> None:
-    """Reload the rule file into ``index``'s synonym analyzer (default: the live chunk index).
+    """Reload the rule file into ``index``'s synonym analyzer (default: every space's live index).
+
+    The rule file is instance-wide, so every vector space's live chunk index reloads it.
 
     Raises:
-        SynonymsUnavailableError: no live index, the reload failed, or the live index has no
+        SynonymsUnavailableError: no live index, the reload failed, or a live index has no
             synonym analyzer yet (it predates the mapping bundle and needs the copy rebuild).
     """
     if client is None:
         raise SynonymsUnavailableError(KEY_REFRESH_FAILED, "OpenSearch client unavailable")
     try:
-        target = index or topology.describe(client).live_index
-        if target is None:
-            raise SynonymsUnavailableError(KEY_REFRESH_FAILED, "no single live chunk index")
+        targets = (index,) if index else topology.live_indices(client)
+    except OpenSearchException as exc:
+        raise SynonymsUnavailableError(KEY_REFRESH_FAILED, str(exc)) from exc
+    if not targets:
+        raise SynonymsUnavailableError(KEY_REFRESH_FAILED, "no single live chunk index")
+    for target in targets:
+        _refresh_one(client, target)
+
+
+def _refresh_one(client: Any, target: str) -> None:
+    try:
         response = client.transport.perform_request(
             "POST", f"/_plugins/_refresh_search_analyzers/{target}"
         )

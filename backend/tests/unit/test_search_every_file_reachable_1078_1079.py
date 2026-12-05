@@ -19,6 +19,8 @@ import pytest
 
 from app.services.search import hybrid_search_service as hss
 from app.services.search.search_types import SearchResponse
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 
 pytestmark = [pytest.mark.unit]
 
@@ -146,6 +148,7 @@ def _search(page: int, sort_by: str = "relevance", neural: bool = False) -> Sear
         has_speaker_filter=False,
         use_neural=neural,
         search_pipeline="p",
+        space=original_space(ServerSideProvider()),
     )
 
 

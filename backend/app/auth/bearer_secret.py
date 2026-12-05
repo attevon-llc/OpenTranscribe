@@ -13,8 +13,14 @@ to what this produces, so moving SCIM onto it needed no migration.
 from __future__ import annotations
 
 import hashlib
+import hmac
 
 
 def sha256_hex(raw: str) -> str:
     """Return the lowercase hex SHA-256 digest of ``raw``'s UTF-8 bytes."""
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def constant_time_equals(a: str, b: str) -> bool:
+    """Compare two digests without a timing side channel (``hmac.compare_digest``)."""
+    return hmac.compare_digest(a, b)

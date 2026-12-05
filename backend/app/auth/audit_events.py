@@ -57,6 +57,12 @@ class AuditEventType(StrEnum):
     #: (RFC 9700 section 4.14.2 reuse detection).
     AUTH_TOKEN_REUSE = "auth.token.reuse"  # noqa: S105 - audit event name, not a credential  # nosec B105
 
+    # A service token (issue #1393) whose row exists was refused: bad secret, expired, revoked,
+    # owner inactive, a scope it lacks or a route closed to tokens. ``user_id`` is the service
+    # account; ``details`` holds the token uuid, the reason, the method and the route template,
+    # never the token. Throttled per token; unknown or malformed tokens are not audited.
+    SERVICE_TOKEN_REFUSED = "auth.service_token.refused"  # noqa: S105 - audit event name, not a credential  # nosec B105
+
     # Session events
     AUTH_SESSION_CREATED = "auth.session.created"
     AUTH_SESSION_EXPIRED = "auth.session.expired"

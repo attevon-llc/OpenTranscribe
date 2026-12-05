@@ -131,6 +131,17 @@ ORPHAN_PATTERNS_REVIEW = [
 
 ORPHAN_PATTERNS = [*ORPHAN_PATTERNS_UNAMBIGUOUS, *ORPHAN_PATTERNS_REVIEW]
 
+# Service accounts (auth_type 'service') carry a synthetic `service-<hex>@service-account.invalid`
+# address, so no email pattern can tell a test's from a real one; they are matched on the
+# display name the test gave them instead, and only when auth_type is 'service'. Unambiguous:
+# e2e/test_service_tokens_admin.py's `e2e-svc-<hex8>` fixture deletes its account, this is
+# the backstop for a killed run.
+SERVICE_ACCOUNT_NAME_PATTERNS = [
+    'e2e-svc-%',
+]
+_SERVICE_NAME_MATCH = ' OR '.join(f"full_name LIKE '{p}'" for p in SERVICE_ACCOUNT_NAME_PATTERNS)
+_SERVICE_ACCOUNT_WHERE = f"(auth_type = 'service' AND ({_SERVICE_NAME_MATCH}))"
+
 # Real dev-stack accounts that must never be touched, even if a pattern drifts.
 KEEP_EMAILS = {
     'admin@example.com',
@@ -318,9 +329,14 @@ def main() -> int:
 
     url = f'postgresql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}'
     engine = create_engine(url)
-    where = ' OR '.join(rf"email LIKE '{p}' ESCAPE '\'" for p in ORPHAN_PATTERNS)
+    where = ' OR '.join(
+        [*(rf"email LIKE '{p}' ESCAPE '\'" for p in ORPHAN_PATTERNS), _SERVICE_ACCOUNT_WHERE]
+    )
     where_unambiguous = ' OR '.join(
-        rf"email LIKE '{p}' ESCAPE '\'" for p in ORPHAN_PATTERNS_UNAMBIGUOUS
+        [
+            *(rf"email LIKE '{p}' ESCAPE '\'" for p in ORPHAN_PATTERNS_UNAMBIGUOUS),
+            _SERVICE_ACCOUNT_WHERE,
+        ]
     )
 
     # --execute-unambiguous restricts DELETION to the unambiguous tier; --execute deletes

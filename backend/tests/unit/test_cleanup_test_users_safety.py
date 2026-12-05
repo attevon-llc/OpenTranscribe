@@ -206,6 +206,15 @@ def test_execute_unambiguous_selects_exactly_tier_a() -> None:
     )
 
 
+@pytest.mark.unit
+def test_service_account_names_match_only_service_accounts() -> None:
+    """A name pattern alone would sweep a PERSON named ``e2e-svc-...``; the clause must also
+    require ``auth_type = 'service'``, and must AND it with every name pattern."""
+    where = cleanup._SERVICE_ACCOUNT_WHERE
+    assert cleanup.SERVICE_ACCOUNT_NAME_PATTERNS == ["e2e-svc-%"]
+    assert where == "(auth_type = 'service' AND (full_name LIKE 'e2e-svc-%'))"
+
+
 # ---------------------------------------------------------------------------------------------
 # 2. The DELETE is reachable only behind the --execute gate
 # ---------------------------------------------------------------------------------------------

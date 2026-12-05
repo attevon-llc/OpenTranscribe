@@ -29,6 +29,14 @@ export type SpeakerPromptBehavior = 'always_prompt' | 'use_defaults' | 'use_cust
 export type DiarizationSource = 'provider' | 'local' | 'pyannote' | 'asr_config' | 'off';
 
 /**
+ * Which model family the engine uses (#366)
+ * - auto: the engine picks by speed and language (Parakeet where it fits, else Whisper)
+ * - parakeet: NVIDIA Parakeet; fastest, 25 European languages
+ * - whisper: Whisper; slower, about 99 languages
+ */
+export type AsrFamily = 'auto' | 'parakeet' | 'whisper';
+
+/**
  * Language option with code and display name
  */
 export interface LanguageOption {
@@ -56,6 +64,8 @@ export interface TranscriptionSystemDefaults {
   repetition_penalty: number;
   diarization_source_default: DiarizationSource;
   valid_diarization_sources: DiarizationSource[];
+  asr_family_default: AsrFamily;
+  valid_asr_families: AsrFamily[];
 }
 
 /**
@@ -79,6 +89,10 @@ export interface TranscriptionSettings {
   diarization_source: DiarizationSource;
   /** The saved ASR config named as the speaker detector; set only for `asr_config`. */
   diarization_asr_config_uuid?: string | null;
+  /** The user's engine preference, else the deployment default. */
+  asr_family: AsrFamily;
+  /** False on the Python path, where `asr_family` has no effect. */
+  engine_backend_active: boolean;
 }
 
 /**
@@ -101,6 +115,7 @@ export interface TranscriptionSettingsUpdate {
   repetition_penalty?: number;
   diarization_source?: DiarizationSource;
   diarization_asr_config_uuid?: string | null;
+  asr_family?: AsrFamily;
 }
 
 /**
@@ -131,6 +146,8 @@ export const DEFAULT_TRANSCRIPTION_SETTINGS: TranscriptionSettings = {
   hallucination_silence_threshold: null,
   repetition_penalty: 1.0,
   diarization_source: 'provider',
+  asr_family: 'auto',
+  engine_backend_active: false,
 };
 
 /**
@@ -152,7 +169,7 @@ export async function updateTranscriptionSettings(
 }
 
 /** The field groups the backend can reset independently (`?group=`). */
-export type TranscriptionSettingsGroup = 'language' | 'accuracy' | 'speakers';
+export type TranscriptionSettingsGroup = 'language' | 'accuracy' | 'speakers' | 'engine';
 
 /**
  * Reset transcription settings to system defaults. With a group, only that

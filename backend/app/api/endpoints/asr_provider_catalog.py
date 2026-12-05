@@ -19,6 +19,7 @@ from app.services import asr_provider_policy
 from app.services.asr_config_queries import find_shared_asr_config_in_tenant
 from app.services.asr_config_queries import list_own_asr_configs
 from app.services.request_context import RequestContext
+from app.transcription.diar_sidecar_status import engine_backend_active
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -174,6 +175,7 @@ def get_asr_status(
         "active_model": active_model,
         "active_config_uuid": active_config_uuid_str,
         "is_cloud_provider": is_cloud_provider,
+        "engine_backend_active": engine_backend_active(),
         # Validated through the typed schema so a catalog entry missing a capability
         # field fails here rather than reaching the SPA as an absent key.
         "active_model_capabilities": ASRModelCapabilities.model_validate(

@@ -7,6 +7,7 @@
  */
 import type {
   LanguageSupport,
+  ModelFamily,
   LocalModelDownloadState,
   LocalModelEntry,
 } from '$lib/api/localModels';
@@ -25,6 +26,7 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'model_download_in_progress',
   'unknown_local_model',
   'local_model_not_downloaded',
+  'local_model_not_pinnable',
   'local_model_already_downloaded',
   'no_model_download',
   'model_download_unavailable',
@@ -90,6 +92,12 @@ export const LANGUAGE_KEYS: Record<LanguageSupport, string> = {
   english_optimized: 'settings.localModels.language.english_optimized',
 };
 
+/** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
+export const FAMILY_KEYS: Record<ModelFamily, string> = {
+  whisper: 'settings.localModels.family.whisper',
+  parakeet: 'settings.localModels.family.parakeet',
+};
+
 export interface RowView {
   status: RowStatus;
   /** 0-100 while downloading with a known size, else null (indeterminate bar). */
@@ -127,7 +135,8 @@ export function rowView(
     showDownload: !entry.downloaded && !inFlight,
     downloadDisabled: anyActive || !cacheWritable,
     showCancel: inFlight,
-    showActivate: !entry.is_active,
+    // Only a Whisper model can be the Python worker's pinned model; Parakeet is the engine's.
+    showActivate: !entry.is_active && entry.family === 'whisper',
     activateDisabled: !entry.downloaded || inFlight,
     errorKey: mine && download!.status === 'failed' ? errorKeyFor(download!.error_code) : null,
   };

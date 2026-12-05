@@ -50,3 +50,16 @@ def test_local_default_reports_word_timing_and_speakers(client, user_token_heade
     assert caps["provider"] == "local"
     assert caps["supports_diarization"] is True
     assert caps["timestamp_granularity"] == "word"
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_the_status_says_whether_the_engine_backend_serves_transcription(
+    active, client, user_token_headers, monkeypatch
+):
+    """The per-file model picker lists every downloaded model only where the engine runs."""
+    monkeypatch.setattr(
+        "app.api.endpoints.asr_provider_catalog.engine_backend_active", lambda: active
+    )
+    response = client.get(_URL, headers=user_token_headers)
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["engine_backend_active"] is active

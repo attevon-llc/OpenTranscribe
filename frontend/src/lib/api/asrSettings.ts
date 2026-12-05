@@ -25,6 +25,8 @@ export type TimestampGranularity = 'word' | 'segment' | 'none';
 
 type ASRConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
 
+export type LocalModelFamily = 'whisper' | 'parakeet';
+
 export interface LocalWhisperModel {
   id: string;
   display_name: string;
@@ -58,6 +60,8 @@ interface ASRModelInfo {
   timestamp_granularity?: TimestampGranularity;
   /** Local Whisper models: the VRAM estimate behind the English `description`. */
   vram_hint_gb?: number;
+  /** Local models: which family serves it. */
+  family?: LocalModelFamily;
   /** Local Whisper models: the model a fresh deployment uses. */
   is_default?: boolean;
 }
@@ -199,6 +203,8 @@ export interface ASRStatusResponse {
   active_model?: string;
   active_config_uuid?: string;
   is_cloud_provider?: boolean;
+  /** The engine backend serves local transcription (any downloaded model can be chosen per file). */
+  engine_backend_active?: boolean;
   active_model_capabilities?: ASRModelCapabilities;
 }
 
@@ -241,6 +247,7 @@ interface RawASRModel {
   speaker_count_hints?: SpeakerCountHint[];
   timestamp_granularity?: TimestampGranularity;
   vram_hint_gb?: number;
+  family?: LocalModelFamily;
   is_default?: boolean;
 }
 
@@ -298,6 +305,7 @@ function normalizeModel(m: RawASRModel): ASRProviderInfo['models'][number] {
     speaker_count_hints: m.speaker_count_hints,
     timestamp_granularity: m.timestamp_granularity,
     vram_hint_gb: m.vram_hint_gb,
+    family: m.family,
     is_default: m.is_default,
   };
 }

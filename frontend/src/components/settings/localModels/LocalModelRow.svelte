@@ -8,6 +8,7 @@
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import { t } from '$stores/locale';
   import {
+    FAMILY_KEYS,
     formatModelBytes,
     LANGUAGE_KEYS,
     rowView,
@@ -63,7 +64,10 @@
     <div class="facts">
       <span>{$t('settings.localModels.size', { size: formatModelBytes(entry.approx_bytes, locale) })}</span>
       <span>{$t('settings.localModels.vram', { gb: entry.vram_hint_gb })}</span>
+      <span>{$t(FAMILY_KEYS[entry.family])}</span>
       <span>{$t(LANGUAGE_KEYS[entry.language_support])}</span>
+      <span>{$t('settings.localModels.languageCount', { languages: entry.language_count })}</span>
+      <span>{$t('settings.localModels.timestampGrid', { ms: entry.timestamp_grid_ms })}</span>
       <span>
         {entry.supports_translation
           ? $t('settings.localModels.translates')

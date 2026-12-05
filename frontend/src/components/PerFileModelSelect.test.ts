@@ -91,4 +91,52 @@ describe('PerFileModelSelect', () => {
     ]);
     expect(container.querySelector('[data-testid="per-file-model-flags"]')).toBeNull();
   });
+
+  it('lists the downloaded local models in family groups where the engine is active', async () => {
+    asrApi.getProviders.mockResolvedValue({
+      providers: [
+        provider('local', {
+          models: [
+            { id: 'small', name: 's', display_name: 'Small', downloaded: true, family: 'whisper' },
+            {
+              id: 'parakeet-tdt-0.6b-v3',
+              name: 'p',
+              display_name: 'Parakeet TDT 0.6B v3',
+              downloaded: true,
+              family: 'parakeet',
+            },
+            {
+              id: 'large-v3',
+              name: 'l',
+              display_name: 'Large V3',
+              downloaded: false,
+              family: 'whisper',
+            },
+          ],
+        }),
+      ],
+    });
+    asrApi.getStatus.mockResolvedValue({
+      deployment_mode: 'full',
+      is_cloud_provider: false,
+      engine_backend_active: true,
+    });
+    const { container } = render(PerFileModelSelect, { props: { adminModel: 'large-v3-turbo' } });
+    await waitFor(() => expect(container.querySelectorAll('optgroup')).toHaveLength(2));
+    const groups = Array.from(container.querySelectorAll('optgroup')).map((g) => [
+      g.getAttribute('label'),
+      Array.from(g.querySelectorAll('option')).map((o) => o.textContent),
+    ]);
+    expect(groups).toEqual([
+      ['settings.localModels.family.whisper', ['Small']],
+      ['settings.localModels.family.parakeet', ['Parakeet TDT 0.6B v3']],
+    ]);
+  });
+
+  it('adds no groups on the Python path', async () => {
+    asrApi.getStatus.mockResolvedValue({ deployment_mode: 'full', is_cloud_provider: false });
+    const { container } = render(PerFileModelSelect, { props: { adminModel: 'large-v3-turbo' } });
+    await waitFor(() => expect(options(container)).toHaveLength(2));
+    expect(container.querySelectorAll('optgroup')).toHaveLength(0);
+  });
 });

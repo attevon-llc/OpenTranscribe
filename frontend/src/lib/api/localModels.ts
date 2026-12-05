@@ -11,6 +11,8 @@ type DownloadStatus = 'queued' | 'downloading' | 'verifying' | 'completed' | 'fa
 
 export type LanguageSupport = 'multilingual' | 'english_only' | 'english_optimized';
 
+export type ModelFamily = 'whisper' | 'parakeet';
+
 export interface LocalModelDownloadState {
   model_id: string;
   status: DownloadStatus;
@@ -30,6 +32,10 @@ export interface LocalModelEntry {
   language_support: LanguageSupport;
   supports_translation: boolean;
   is_default: boolean;
+  family: ModelFamily;
+  language_count: number;
+  timestamp_grid_ms: number;
+  licence_id: string;
   downloaded: boolean;
   partial: boolean;
   present_bytes: number;

@@ -102,6 +102,12 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "reads audit events (ids, actions, timestamps); no filenames, titles or transcript text",
     ),
     (
+        r"^\w+ /api/admin/service-accounts",
+        "account-admin",
+        "creates non-person integration accounts and their credentials; a human account's "
+        "UUID is a 404; every create, rotate and revoke is audited",
+    ),
+    (
         r"^\w+ /api/(admin/users|admin/locked-accounts|admin/user-approvals|"
         r"admin/reports/account-status|admin/scim-tokens|admin/group-mappings|"
         r"admin/gdpr/erase-user|users|auth/invitations)",

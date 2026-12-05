@@ -110,6 +110,11 @@ _ADMINISTRATIVE_EVENTS = {
     "GROUP_MEMBER_ADD",
     "GROUP_MEMBER_REMOVE",
     "GROUP_MEMBER_ROLE_CHANGE",
+    # Issue #1393: the super_admin acts on a service account.
+    "SERVICE_ACCOUNT_CREATE",
+    "SERVICE_TOKEN_CREATE",
+    "SERVICE_TOKEN_ROTATE",
+    "SERVICE_TOKEN_REVOKE",
 }
 
 

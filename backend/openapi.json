@@ -18521,6 +18521,407 @@
         "title": "SelfErasureStatus",
         "type": "object"
       },
+      "ServiceAccountCreate": {
+        "description": "Create a non-person integration account.",
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ServiceAccountCreate",
+        "type": "object"
+      },
+      "ServiceAccountPage": {
+        "description": "A keyset page of service accounts (``uuid DESC``); ``next_cursor`` null on the last.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceAccountResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ServiceAccountPage",
+        "type": "object"
+      },
+      "ServiceAccountResponse": {
+        "description": "A service account as listed.",
+        "properties": {
+          "active_token_count": {
+            "default": 0,
+            "title": "Active Token Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "is_active"
+        ],
+        "title": "ServiceAccountResponse",
+        "type": "object"
+      },
+      "ServiceTokenCreate": {
+        "description": "Issue a token to a service account.",
+        "properties": {
+          "expires_in_days": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Expires In Days",
+            "type": "integer"
+          },
+          "max_concurrent_jobs": {
+            "default": 2,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Concurrent Jobs",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_limit_per_minute": {
+            "default": 120,
+            "maximum": 6000.0,
+            "minimum": 1.0,
+            "title": "Rate Limit Per Minute",
+            "type": "integer"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "media:submit",
+                "media:read",
+                "media:delete"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "title": "ServiceTokenCreate",
+        "type": "object"
+      },
+      "ServiceTokenCreatedResponse": {
+        "description": "The create/rotate answer: the ONLY place the plaintext token ever appears.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_status": {
+            "enum": [
+              "active",
+              "expiring_soon",
+              "expired",
+              "revoked",
+              "rotated"
+            ],
+            "title": "Display Status",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "max_concurrent_jobs": {
+            "title": "Max Concurrent Jobs",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_limit_per_minute": {
+            "title": "Rate Limit Per Minute",
+            "type": "integer"
+          },
+          "replaced_by_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By Uuid"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "scopes",
+          "created_at",
+          "expires_at",
+          "rate_limit_per_minute",
+          "max_concurrent_jobs",
+          "display_status",
+          "token"
+        ],
+        "title": "ServiceTokenCreatedResponse",
+        "type": "object"
+      },
+      "ServiceTokenPage": {
+        "description": "A keyset page of one account's tokens (``uuid DESC``).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceTokenResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ServiceTokenPage",
+        "type": "object"
+      },
+      "ServiceTokenResponse": {
+        "description": "A token as listed. Never carries the secret or its digest.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_status": {
+            "enum": [
+              "active",
+              "expiring_soon",
+              "expired",
+              "revoked",
+              "rotated"
+            ],
+            "title": "Display Status",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "max_concurrent_jobs": {
+            "title": "Max Concurrent Jobs",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_limit_per_minute": {
+            "title": "Rate Limit Per Minute",
+            "type": "integer"
+          },
+          "replaced_by_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By Uuid"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "scopes",
+          "created_at",
+          "expires_at",
+          "rate_limit_per_minute",
+          "max_concurrent_jobs",
+          "display_status"
+        ],
+        "title": "ServiceTokenResponse",
+        "type": "object"
+      },
+      "ServiceTokenRotate": {
+        "description": "Replace a token; the old one stops at once (grace 0) or after the grace period.",
+        "properties": {
+          "expires_in_days": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Expires In Days",
+            "type": "integer"
+          },
+          "grace_period_hours": {
+            "default": 24,
+            "maximum": 168.0,
+            "minimum": 0.0,
+            "title": "Grace Period Hours",
+            "type": "integer"
+          }
+        },
+        "title": "ServiceTokenRotate",
+        "type": "object"
+      },
       "SetActiveASRConfigRequest": {
         "properties": {
           "config_uuid": {
@@ -31444,6 +31845,378 @@
         "summary": "Put Self Erasure Settings",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/admin/service-accounts": {
+      "get": {
+        "description": "A keyset page of service accounts, newest first, with their token roll-up.",
+        "operationId": "list_service_accounts_api_admin_service_accounts_get",
+        "parameters": [
+          {
+            "description": "The last uuid of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last uuid of the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceAccountPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Service Accounts",
+        "tags": [
+          "service-accounts"
+        ]
+      },
+      "post": {
+        "description": "Create a non-person integration account (it cannot sign in; it holds tokens).",
+        "operationId": "create_service_account_api_admin_service_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceAccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Service Account",
+        "tags": [
+          "service-accounts"
+        ]
+      }
+    },
+    "/api/admin/service-accounts/{account_uuid}/tokens": {
+      "get": {
+        "description": "A keyset page of one account's tokens, newest first. Never carries a secret.",
+        "operationId": "list_service_tokens_api_admin_service_accounts__account_uuid__tokens_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_uuid",
+            "required": true,
+            "schema": {
+              "title": "Account Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last uuid of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last uuid of the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTokenPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Service Tokens",
+        "tags": [
+          "service-accounts"
+        ]
+      },
+      "post": {
+        "description": "Issue a token. The plaintext is in this answer and nowhere else, ever.",
+        "operationId": "create_service_token_api_admin_service_accounts__account_uuid__tokens_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_uuid",
+            "required": true,
+            "schema": {
+              "title": "Account Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTokenCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Service Token",
+        "tags": [
+          "service-accounts"
+        ]
+      }
+    },
+    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}": {
+      "delete": {
+        "description": "Revoke a token; effective on its very next request. Idempotent (SCIM precedent).",
+        "operationId": "revoke_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_uuid",
+            "required": true,
+            "schema": {
+              "title": "Account Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_uuid",
+            "required": true,
+            "schema": {
+              "title": "Token Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Service Token",
+        "tags": [
+          "service-accounts"
+        ]
+      }
+    },
+    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}/rotate": {
+      "post": {
+        "description": "Replace a token; the old one stops at once (grace 0) or when the grace ends.",
+        "operationId": "rotate_service_token_api_admin_service_accounts__account_uuid__tokens__token_uuid__rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_uuid",
+            "required": true,
+            "schema": {
+              "title": "Account Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_uuid",
+            "required": true,
+            "schema": {
+              "title": "Token Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceTokenRotate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTokenCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rotate Service Token",
+        "tags": [
+          "service-accounts"
         ]
       }
     },

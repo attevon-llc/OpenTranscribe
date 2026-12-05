@@ -10,6 +10,8 @@ Adding a scope is one constant here, one CHECK-widening migration and one row in
 
 from __future__ import annotations
 
+from typing import Literal
+
 SCOPE_MEDIA_SUBMIT = "media:submit"
 SCOPE_MEDIA_READ = "media:read"
 SCOPE_MEDIA_DELETE = "media:delete"
@@ -26,3 +28,7 @@ def service_token_scopes_check_sql() -> str:
     """Body of ``ck_service_token_scopes``: at least one scope, every one known."""
     values = ",".join(f"'{scope}'" for scope in SERVICE_TOKEN_SCOPES)
     return f"cardinality(scopes) >= 1 AND scopes <@ ARRAY[{values}]::text[]"
+
+
+#: What an administrator sees for a token (``service_token_service.display_status``).
+ServiceTokenStatus = Literal["active", "expiring_soon", "expired", "revoked", "rotated"]

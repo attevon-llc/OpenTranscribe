@@ -130,8 +130,6 @@ WHITELIST = (
     _.pick_cap,
     _.declared_component_license,
     _.UserRow,
-    # [extension-seam] The engine client's erasure call (plan docs/design/v080_opt_wave2_plan.md section 8, L2-F): purge_media_file calls it in a later commit. Delete the entry when that caller lands.
-    _.erase_file_state,
     # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
     # [extension-seam] Wave E's voiceprint upgrade (plan docs/design/v080_opt_waveE_plan.md sections 1.2, 1.5, 4.3): the schema lane (LE-A) lands the vocabularies and the repository before their callers. PauseReason is written by the migration worker's pause path (LE-B), VoiceState by profile_embedding_service.update_profile_embedding (LE-B), Cursor.from_json reads the stored run cursor in the worker's claim step (LE-B), and update_speaker_index_meta writes the engine's math and engine_version into speakers_v5's _meta in the run's prepare step (LE-B). Delete each entry as its caller lands.

@@ -382,8 +382,36 @@ def _purge_external_copies(plan: dict[str, Any]) -> list[dict[str, Any]]:
         )
 
     residual.extend(_cleanup_opensearch_for_file(plan, file_uuid) or [])
+    residual.extend(_forget_engine_state(file_uuid))
     _clear_reindex_coordination_keys(file_uuid)
     return residual
+
+
+def _forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
+    """Ask the engine to drop what it holds for the file: cached results, journal, spool.
+
+    One call to the deployment's engine (``Jobs.Forget``); nothing when no engine is mounted.
+    A failure is a residual error, which the erasure receipt reports as PARTIAL, and never
+    carries the engine's own text.
+    """
+    from app.engine_client.client import engine_registered
+    from app.engine_client.client import get_client
+    from app.engine_client.errors import EngineError
+
+    if not engine_registered():
+        return []
+    try:
+        get_client().erase_file_state(file_uuid)
+    except EngineError as exc:
+        logger.error("purge %s: the engine did not forget the file: %s", file_uuid, exc)
+        return [
+            {
+                "stage": "engine_job_cache",
+                "file_uuid": file_uuid,
+                "error": f"the engine could not erase its job state ({exc.status or 'unknown'})",
+            }
+        ]
+    return []
 
 
 def _clear_reindex_coordination_keys(file_uuid: str) -> None:

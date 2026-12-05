@@ -9,7 +9,12 @@ A phase that declines to be counted prints `NOT MEASURED` and `run-integration-t
 suites under `FIPS_MODE=true` (**one** pass — see above; there is no FIPS-off phase and no
 `RUN_*`-gated phase any more) → `-m integration` → `-m gpu` → model-vs-schema drift. Needs the
 live stack
-(`./opentr.sh start dev`) plus `backend/venv`. GitHub Actions `backend-tests` is a safety net
+(`./opentr.sh start dev`). **Every pytest phase runs INSIDE the stack's backend image** (the
+`gate` target of `Dockerfile.test`, via `scripts/gate-container-python.sh`: `--network host`,
+same-path mounts, worker model caches, GPU only on GPU phases, never GPU 0), so the gate
+exercises the Python, packages and ffmpeg that ship. `--host-venv` runs them on `backend/venv`
+instead, a quick loop that is not evidence. Wiring, mounts, what stays on the host:
+`scripts/notes/dev-test-gate.md`; guard: `unit/test_gate_container_runtime.py`. GitHub Actions `backend-tests` is a safety net
 only — fresh Postgres, CPU-only `backend/requirements-ci.txt` (**never `requirements-dev` in
 CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/e2e/run-e2e.sh`
 (3 xdist workers `--dist loadfile`, then `-m visual` serially) and `run-e2e-smoke.sh`.
@@ -304,13 +309,14 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   proves the clock shift is what makes the others delete. Needs `MINIO_PORT` exported for an
   isolated stack (`SKIP_S3` otherwise skips it). The route contract (confirm gate, authz,
   audit) is `api/endpoints/test_admin_storage_integrity_routes.py`, with the task replaced.
-- **The three diarization `gpu` suites do NOT run in the gate's `-m gpu` phase — they need a
-  container, and the gate runs the venv.** `test_diarizer_lifecycle.py`,
+- **The three diarization `gpu` suites do NOT run in the gate's `-m gpu` phase — they need the
+  benchmark container's fixture mounts, which the gate (venv or gate container) lacks.**
+  `test_diarizer_lifecycle.py`,
   `test_diarization_perf_gates.py` and `test_diarization_regression.py` each open with an
   `ensure_container` fixture that skips unless `/.dockerenv` exists or
   `OPENTRANSCRIBE_IN_CONTAINER=1`, and they read fixtures from `/app/benchmark/test_audio` and
   `/app/docs/...`. `run-integration-tests.sh`'s GPU phase therefore reports them as skips, not
-  passes. Their entry point is:
+  passes (in the gate container `/.dockerenv` exists; they skip on the absent fixtures instead). Their entry point is:
 
   ```bash
   ./scripts/run-diarization-gpu-tests.sh            # all three, on real GPU hardware

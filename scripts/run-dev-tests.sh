@@ -151,6 +151,7 @@ GATE_E2E_SMOKE=false
 # same-config variation), so flipping the default would trade a report produced every run for
 # a saving that cannot reliably be observed. The flag is for tight iteration on one phase.
 NO_COVERAGE=false
+HOST_VENV=false  # --host-venv: backend pytest on backend/venv, not the stack's image
 
 usage() {
     cat <<'EOF'
@@ -190,6 +191,8 @@ Overlay flags:
   --no-coverage       drop --coverage from the backend gate. Measured cost of coverage:
                       5.6 s of a 168 s unit phase (168.1 -> 173.7), inside this suite's
                       run-to-run noise — for tight iteration, not a default worth changing
+  --host-venv         run the backend pytest phases on backend/venv (quick loop) instead
+                      of inside the stack's backend image (the default)
   --no-overlays       escape hatch: assume the stack is already configured as desired,
                       skip all overlay auto-detection/starting/DB reconciliation
   --list-overlays     print the resolved overlay set and exit, start nothing
@@ -253,6 +256,7 @@ while [[ $# -gt 0 ]]; do
         --export-capability) EXPORT_CAPABILITY=true ;;
         --e2e-smoke) GATE_E2E_SMOKE=true ;;
         --no-coverage)   NO_COVERAGE=true ;;
+        --host-venv)     HOST_VENV=true ;;
         --no-overlays)   NO_OVERLAYS=true ;;
         --list-overlays) LIST_OVERLAYS=true ;;
         --print-overlay-flags) LIST_OVERLAYS=true; PRINT_OVERLAY_FLAGS=true ;;
@@ -862,6 +866,7 @@ if [[ "$RUN_BACKEND" == "true" ]]; then
     fi
     $SEARCH_QUALITY && backend_flags=(--search-quality "${backend_flags[@]}")
     $EXPORT_CAPABILITY && backend_flags=(--export-capability "${backend_flags[@]}")
+    $HOST_VENV && backend_flags=(--host-venv "${backend_flags[@]}")
     # Additive, and guarded against duplicating --fast's own --e2e-smoke.
     if $GATE_E2E_SMOKE && [[ "$E2E_SMOKE" != "true" ]]; then
         backend_flags=(--e2e-smoke "${backend_flags[@]}")

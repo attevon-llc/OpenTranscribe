@@ -81,3 +81,75 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   (`sha=`/`epoch=`) when it publishes.
 
 - **Test-runner artifacts are per checkout and per run** — `run-backend-tests.sh` writes to `$OT_TEST_OUT_DIR` (default `/tmp/ot-backend-tests`) `/<12-hex hash of the checkout path>/` with `last.{log,xml,meta}` plus `runs/<timestamp>-<pid>.{log,xml}`; `--summary`/`--failures`/`--log` read only THIS checkout's last run (parallel worktrees used to overwrite one shared `last.log`). Newest `OT_TEST_KEEP_RUNS` (10) runs kept per checkout; the end-of-run "Full output:" path is the per-run log.
+
+## Where the backend pytest phases run: the stack's image (default) or the host venv
+
+Since 2026-12-05 every pytest phase of `run-integration-tests.sh` (Unit/API, the FIPS re-run,
+integration, gpu-marked, schema drift, search quality, collection determinism) runs **inside
+the backend image of the stack under test**, so the gate exercises the Python 3.13, the pinned
+packages, the `backend/docker/ffmpeg.sh` ffmpeg and the model caches that ship. The host venv
+(3.12, Ubuntu ffmpeg, no GLiNER weights) produced reds no deployment could have: a media
+classification test on host ffmpeg, GLiNER weights missing.
+
+```bash
+./scripts/run-dev-tests.sh --full                       # container (default)
+./scripts/run-integration-tests.sh --fresh v080t1       # container, image of otfresh-v080t1
+./scripts/run-dev-tests.sh --backend-only --host-venv   # quick loop on backend/venv; NOT evidence
+GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (default 1; 0 refused)
+```
+
+- **Image.** `scripts/lib/gate-container.sh` (`gc_setup`) reads the image the stack's backend
+  container was created from (`opentranscribe-backend:latest`, `:otfresh-<name>`), refuses it
+  when its `/app/requirements.txt`, `requirements-nodeps.txt` or `docker/ffmpeg.sh` differ from
+  the checkout's (rebuild: `./opentr.sh rebuild-backend`) or when it does not run as your uid,
+  and builds `backend/Dockerfile.test --target gate` on it as
+  `opentranscribe-backend-test:gate-<base>`. Built **once per gate run**, and skipped when the
+  tag's `org.opentranscribe.gate.inputs` label already equals the sha256 of the base image id,
+  `Dockerfile.test`, `requirements-test.txt` and `requirements-dev.txt`. The `gate` target adds
+  the host tooling roughly a hundred test modules drive (git, docker CLI with compose/buildx
+  from `docker:29.9.3-cli`, jq, shellcheck, envsubst, ps, node, ripgrep, ...) plus `pytest-cov`,
+  `import-linter` and `identify` at their `requirements-dev.txt` pins. Python, app packages and
+  ffmpeg are the base image's, untouched. The default target is still the plain diarization
+  test image.
+- **Running.** Each phase calls `scripts/gate-container-python.sh` in place of `venv/bin/python`.
+  It `docker run`s the gate image with:
+  - `--network host`: conftest pins `POSTGRES_HOST=localhost` and probes the stack's
+    *published* ports (`MINIO_PORT`, `OPENSEARCH_PORT`, ... as `st_target` exported them), and
+    the throwaway-container suites reach their sibling containers' published ports on
+    localhost. Joining the compose network instead would break both and change the DSNs from
+    host mode. Docker docs, "Host network driver": the container shares the host's network
+    stack.
+  - `--pid host`: testrun-registry liveness and the `ps`/nvidia-smi readers see host pids.
+  - Same-path bind mounts of the checkout, `/tmp` and (from a worktree) the git common dir,
+    plus `backend/` at `/app`, as the dev stack does. A path a test hands to `docker run -v`
+    therefore names the same file on the host daemon. Junit XML, `.coverage` and
+    `$GATE_ARTIFACT_DIR` land on the host where the gate already reads them; an artifact dir
+    outside `/tmp` and the checkout is added as one more same-path mount.
+  - The model cache subdirs (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
+    mounted at `/home/appuser/.cache/*` as the workers mount them, and `opensearch-ml` at
+    `/ml-models`. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
+    missing source is an error rather than a root-owned empty stub.
+  - The docker socket plus `--group-add <its gid>`.
+  - The host environment forwarded **by name** (`-e NAME`), so a password is never in argv. The
+    exceptions are interpreter and session variables (`PATH`, `HOME`, `VIRTUAL_ENV`,
+    `PYTHONPATH`, `CUDA_VISIBLE_DEVICES`, `HF_HOME`, `XDG_*`, `LC_*`, `DOCKER_HOST`, ...).
+  - The phase's `nice` carried over as `--cpu-shares`.
+
+  `--dry-run` prints the exact argv and exits 4, so it can never read as a pass.
+- **GPUs.** Only the two phases that can select `gpu` tests (the live integration lane and
+  GPU-marked) get `env OT_GC_GPU=<GATE_GPU_DEVICE>`, which becomes `--gpus "device=N"` (Docker
+  docs, "Resource constraints: GPUs"). Every other phase gets no `--gpus` and
+  `NVIDIA_VISIBLE_DEVICES=void` (NVIDIA Container Toolkit: runc behaviour even under an
+  nvidia default runtime). Any list naming GPU 0 is refused. Inside the container the card is
+  ordinal 0.
+- **What stays on the host.** The phase-0 / exit test-data sweeps and the `--cleanup` report
+  (scripts, not pytest), dependency parity (it compares the venv with the image, which is the
+  point), the session-lifetime audit, the mutation ratchet, and the frontend (vitest, eslint,
+  svelte-check, vite). **Playwright e2e stays on the host**, by decision: the image has no
+  browser, no node toolchain for the frontend, and `requirements-test.txt` keeps
+  `pytest-playwright`/`playwright` out of every container on purpose. Headed runs need the
+  host's X display (`DISPLAY=:11`). e2e drives the deployed stack over HTTP and the browser
+  against its frontend, so the Python it runs in is not what it measures.
+- **Unchanged ceilings.** No skip ceiling moved for this. A test that needed a host tool the
+  gate image still lacks now skips or fails visibly, and the phase reports NOT MEASURED or red.
+  Add the tool to the `gate` target; never raise a ceiling for it.

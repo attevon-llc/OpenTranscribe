@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by run-integration-tests.sh: T4 tail phases and D4 argv recording.
-# Uses that script's run_phase, VENV_PY, SCRIPT_DIR and PROJECT_ROOT.
+# Uses that script's run_phase, PYTEST_PY, SCRIPT_DIR and PROJECT_ROOT.
 
 #: T4: the stack-independent tail phases. They read no live service (parity compares installed
 #: packages, the rest are static or collect-only), so with a complete stack they run beside the
@@ -18,10 +18,10 @@ t4_stack_independent_phases() {
             set -uo pipefail
             a=$(mktemp) && b=$(mktemp)
             trap "rm -f $a $b" EXIT
-            "'"$VENV_PY"'" -m pytest --collect-only -q -o addopts= -p no:cacheprovider -p no:testmon -p no:stepwise \
+            "'"$PYTEST_PY"'" -m pytest --collect-only -q -o addopts= -p no:cacheprovider -p no:testmon -p no:stepwise \
                 2>/dev/null | grep "::" | sort > "$a" &
             pid_a=$!
-            "'"$VENV_PY"'" -m pytest --collect-only -q -o addopts= -p no:cacheprovider -p no:testmon -p no:stepwise \
+            "'"$PYTEST_PY"'" -m pytest --collect-only -q -o addopts= -p no:cacheprovider -p no:testmon -p no:stepwise \
                 2>/dev/null | grep "::" | sort > "$b" &
             pid_b=$!
             # Wait on both regardless of order, and do not let a crashed collector look like an

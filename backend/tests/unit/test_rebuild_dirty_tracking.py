@@ -31,7 +31,7 @@ SPEC = EmbeddingSpec(
 @pytest.fixture
 def redis(monkeypatch: pytest.MonkeyPatch) -> FakeRedis:
     fake = FakeRedis()
-    monkeypatch.setattr(runs, "get_redis", lambda: fake)
+    monkeypatch.setattr(runs, "get_request_redis", lambda: fake)
     monkeypatch.setattr(runs, "store", MemoryRunStore())
     return fake
 

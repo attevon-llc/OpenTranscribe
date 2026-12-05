@@ -119,6 +119,22 @@ def labels_for_ids(db: Session, collection_ids: list[int]) -> list[Row[tuple[int
     )
 
 
+def ids_named_among(db: Session, collection_ids: set[int], name: str) -> list[int]:
+    """Ids among ``collection_ids`` whose name is ``name`` (case-insensitive), at most two.
+
+    Two is enough for the caller to tell "exactly one" from "ambiguous"; primary-key bounded.
+    """
+    if not collection_ids:
+        return []
+    return [
+        row[0]
+        for row in db.query(Collection.id)
+        .filter(Collection.id.in_(collection_ids), func.lower(Collection.name) == name.lower())
+        .limit(2)
+        .all()
+    ]
+
+
 # --- listing -----------------------------------------------------------------------------
 
 

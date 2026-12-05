@@ -30,7 +30,7 @@ from redis.exceptions import RedisError
 
 from app.core.config import settings
 from app.core.exceptions import SearchIndexError
-from app.core.redis import get_redis
+from app.core.redis import get_request_redis
 from app.db.session_utils import session_scope
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import EmbeddingSpec
@@ -294,13 +294,13 @@ def create_run(run: RebuildRun) -> bool:
     """Record a new run and take the live lease. False when another run is active."""
     if not store.insert(run):
         return False
-    get_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
+    get_request_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
     return True
 
 
 def active_run_id() -> str | None:
     """The live lease (Redis): the hot path of every bulk write reads it."""
-    raw = get_redis().get(ACTIVE_KEY)
+    raw = get_request_redis().get(ACTIVE_KEY)
     if raw is None:
         return None
     return raw.decode() if isinstance(raw, bytes) else str(raw)
@@ -316,17 +316,17 @@ def restore_lease() -> str | None:
     run = store.active()
     if run is None:
         if active_run_id() is not None:
-            get_redis().delete(ACTIVE_KEY)  # a lease left by a run that has since ended
+            get_request_redis().delete(ACTIVE_KEY)  # a lease left by a run that has since ended
         return None
     if active_run_id() != run.run_id:
-        get_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
+        get_request_redis().set(ACTIVE_KEY, run.run_id, ex=_ttl())
         logger.warning("Restored the rebuild lease of run %s from Postgres", run.run_id)
     return run.run_id
 
 
 def release_active(run_id: str) -> None:
     """Drop the live lease and the run's Redis sets, if ``run_id`` still holds the lease."""
-    redis = get_redis()
+    redis = get_request_redis()
     if active_run_id() == run_id:
         redis.delete(ACTIVE_KEY)
     redis.delete(f"{_DIRTY_PREFIX}{run_id}", f"{_FAILED_PREFIX}{run_id}", f"{_DONE_PREFIX}{run_id}")
@@ -347,7 +347,7 @@ def set_state(run: RebuildRun, state: RebuildState, *, error: str | None = None)
 
 def count_batch_done(run_id: str) -> int:
     """Count one finished build batch atomically (batches finish concurrently)."""
-    redis = get_redis()
+    redis = get_request_redis()
     key = f"{_DONE_PREFIX}{run_id}"
     value = int(redis.incr(key))
     redis.expire(key, _ttl())
@@ -356,7 +356,7 @@ def count_batch_done(run_id: str) -> int:
 
 def done_batches(run_id: str) -> int:
     """How many build batches have finished."""
-    return int(get_redis().get(f"{_DONE_PREFIX}{run_id}") or 0)
+    return int(get_request_redis().get(f"{_DONE_PREFIX}{run_id}") or 0)
 
 
 # --------------------------------------------------------------------------------------
@@ -390,7 +390,7 @@ def mark_files_dirty(run_id: str, file_uuids: set[str]) -> None:
     """Add files to ``run_id``'s dirty set directly (the catch-up's index sweep)."""
     if not file_uuids:
         return
-    redis = get_redis()
+    redis = get_request_redis()
     key = f"{_DIRTY_PREFIX}{run_id}"
     redis.sadd(key, *sorted(file_uuids))
     redis.expire(key, _ttl())
@@ -398,7 +398,7 @@ def mark_files_dirty(run_id: str, file_uuids: set[str]) -> None:
 
 def pop_dirty(run_id: str, count: int = 100) -> list[str]:
     """Take up to ``count`` dirty files (they are re-copied by the caller)."""
-    popped = get_redis().spop(f"{_DIRTY_PREFIX}{run_id}", count)
+    popped = get_request_redis().spop(f"{_DIRTY_PREFIX}{run_id}", count)
     values: list[bytes | str] = (
         list(popped) if isinstance(popped, list | set) else [] if popped is None else [popped]
     )
@@ -407,14 +407,14 @@ def pop_dirty(run_id: str, count: int = 100) -> list[str]:
 
 def dirty_count(run_id: str) -> int:
     """How many files wait for catch-up."""
-    return int(get_redis().scard(f"{_DIRTY_PREFIX}{run_id}") or 0)
+    return int(get_request_redis().scard(f"{_DIRTY_PREFIX}{run_id}") or 0)
 
 
 def record_failed(run_id: str, file_uuids: list[str]) -> None:
     """Files a build batch could not copy; the catch-up retries them."""
     if not file_uuids:
         return
-    redis = get_redis()
+    redis = get_request_redis()
     key = f"{_FAILED_PREFIX}{run_id}"
     redis.sadd(key, *file_uuids)
     redis.expire(key, _ttl())
@@ -422,7 +422,7 @@ def record_failed(run_id: str, file_uuids: list[str]) -> None:
 
 def requeue_failed(run_id: str) -> int:
     """Move failed files into the dirty set so the catch-up copies them again."""
-    redis = get_redis()
+    redis = get_request_redis()
     failed = redis.smembers(f"{_FAILED_PREFIX}{run_id}") or set()
     if not failed:
         return 0

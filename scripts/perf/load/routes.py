@@ -134,6 +134,7 @@ ROUTES: dict[str, tuple[str, str]] = {
     'admin.first_run': ('GET', '/api/admin/first-run-wizard/status'),
     'admin.group_mappings': ('GET', '/api/admin/group-mappings'),
     'admin.scim_tokens': ('GET', '/api/admin/scim-tokens'),
+    'admin.service_accounts': ('GET', '/api/admin/service-accounts'),
     'tasks.system_health': ('GET', '/api/tasks/system/health'),
     'files.stuck': ('GET', '/api/files/management/stuck'),
     'search.index_health': ('GET', '/api/search/index-health'),
@@ -299,6 +300,7 @@ GROUP_PERSONAS: dict[str, tuple[str, ...]] = {
         'Administrator',
         'Researcher',
     ),
+    'service-accounts': ('Administrator',),
     'speaker-clusters': (
         'Viewer',
         'HeavyOwner',

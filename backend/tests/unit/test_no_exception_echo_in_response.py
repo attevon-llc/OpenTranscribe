@@ -729,7 +729,18 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "services/search/model_switch.py::dispatch_reindex_for_every_owner (#891 "
         "exemplar) no longer interpolates the raw broker exception into that message",
     ),
-    "api/endpoints/search_models.py::_switch_model": (
+    "api/endpoints/search.py::_apply_syntax": (
+        1,
+        "our own QuerySyntaxError: .key is one of query_syntax.py's fixed KEY_* i18n codes "
+        "and .operator a fixed operator name from that module, never caught library text",
+    ),
+    "api/endpoints/search_rebuild.py::_start_copy": (
+        2,
+        "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError (authored by "
+        "model_switch.validate_switch) and the RebuildConflictError literal raised in this "
+        "function; the broker failure is the separate fixed-literal 503 branch",
+    ),
+    "api/endpoints/search_models.py::switch_model": (
         3,
         "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError / "
         "ReindexDispatchError messages, all authored by model_switch.py itself",
@@ -766,13 +777,6 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "both raises (EmailTransientError for a retryable fault, EmailDeliveryError for a "
         "final one) interpolate only `reason`, which scrub_addresses(str(e)) has already "
         "masked of every email address, per this module's documented contract",
-    ),
-    "services/search/model_switch.py::apply_embedding_model_switch": (
-        1,
-        "narrow re-wrap of our OWN ReindexDispatchError — 'The embedding model was "
-        "switched, but the re-embed could not be queued: {e}' where e is itself the "
-        "already-sanitized ReindexDispatchError from dispatch_reindex_for_every_owner "
-        "(#891 exemplar, fixed in this same change)",
     ),
 }
 
@@ -818,7 +822,7 @@ _RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
 #: (expected_count, written reason) per ``"<path>::<function>"`` key, SERVICE
 #: return-path (#914 STEP 8 / scanner 3). Two families:
 #:
-#: §2b — dial results. All nine ASR ``validate_connection`` implementations plus
+#: §2b — dial results. All ten ASR ``validate_connection`` implementations plus
 #: the two ``test_s3_connection`` helpers report the outcome of a connection
 #: attempt the caller (an admin testing THEIR OWN configured provider, via
 #: asr_connection_tests.py / backup_settings.py / media_mirror_settings.py) explicitly
@@ -898,6 +902,13 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
     "services/asr/google_provider.py::validate_connection": (
         1,
         "dial result, same self._sanitize_error path as assemblyai_provider.py",
+    ),
+    "services/asr/openai_compatible_provider.py::validate_connection": (
+        2,
+        "dial result: _failure_text answers with fixed sentences for timeout, connection, "
+        "redirect, 413 and 401/403, and only otherwise falls back to the same "
+        "self._sanitize_error path as assemblyai_provider.py -- the caller's own connection "
+        "test (test_validate_connection_reports_a_bad_key pins the key out of the message)",
     ),
     "services/asr/openai_provider.py::validate_connection": (
         1,
@@ -979,7 +990,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "LdapDirectoryUnavailableError, scrubbed at the auth/ldap_probe.py raiser "
         "(#914 STEP 5) to type(exc).__name__ only -- same 'narrow re-wrap of our "
         "OWN already-sanitized exception' shape as the raise-allowlist's "
-        "model_switch.py::apply_embedding_model_switch entry above",
+        "email_service.py::_send_via_env_smtp entry",
     ),
     "services/tag_bulk.py::_refusal": (
         1,
@@ -1363,16 +1374,14 @@ def test_the_scan_root_includes_the_service_layer() -> None:
     # unrelated services/ finding replaced both of these.
     #
     # NOTE: the #891 exemplar itself, dispatch_reindex_for_every_owner, is
-    # fixed so thoroughly it no longer appears in raise_by_key AT ALL — its
-    # raised message references only `len(tasks)`/`len(ordered)`, neither of
-    # which is ever assigned from the caught exception, so there is nothing
-    # left to taint. apply_embedding_model_switch is the sibling that still
-    # legitimately re-wraps that (now-sanitized) ReindexDispatchError's `e`.
-    assert "services/search/model_switch.py::apply_embedding_model_switch" in service_keys_found, (
-        "the model_switch.py re-wrap of ReindexDispatchError is no longer a live "
-        "raise-path finding — either it regressed to interpolating something new, "
-        "or the scan root was narrowed back to app/api/ (update this test "
-        "deliberately only in the latter case)"
+    # fixed so thoroughly it no longer appears in raise_by_key AT ALL, and since
+    # #1232 Lane A apply_embedding_model_switch raises a fixed literal instead of
+    # re-wrapping it. The email-delivery raise is the live service-layer finding
+    # that remains (allowlisted: it interpolates only an already-scrubbed reason).
+    assert "services/email_service.py::_send_via_env_smtp" in service_keys_found, (
+        "the email_service.py raise is no longer a live raise-path finding — "
+        "either it regressed to interpolating something new, or the scan root was "
+        "narrowed back to app/api/ (update this test deliberately only in the latter case)"
     )
     assert "services/email_service.py::_send_via_env_smtp" in service_keys_allowlisted, (
         "the raise-path allowlist lost its services/-prefixed entry for the "

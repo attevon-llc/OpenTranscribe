@@ -79,7 +79,7 @@ OPS = (
     Op(
         "POST",
         "/api/search/models",
-        "app.api.endpoints.search_models._switch_model",
+        "app.api.endpoints.search_models.switch_model",
         kwargs={"json": {"model_id": MODEL}},
     ),
     Op(
@@ -100,7 +100,7 @@ OPS = (
     Op(
         "PUT",
         "/api/search/models/neural/active",
-        "app.api.endpoints.search_models._switch_model",
+        "app.api.endpoints.search_models.switch_model",
         kwargs={"params": {"model_name": MODEL}},
     ),
     Op(

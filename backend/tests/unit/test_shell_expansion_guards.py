@@ -97,8 +97,10 @@ _REF_RE = re.compile(r"\$\{[#!]?([A-Za-z_]\w*)([^}]*)\}|\$([A-Za-z_]\w*)")
 
 #: The parameter expansions that supply a value, an alternative, or a deliberate error when the
 #: variable is unset: ``:-`` ``-`` ``:=`` ``=`` ``:?`` ``?`` ``:+`` ``+``. Any of these is a
-#: guard. ``${#VAR}`` and ``${VAR%…}`` are NOT — both still abort under ``set -u``.
-_GUARD_OP_RE = re.compile(r"^:?[-=?+]")
+#: guard, after an optional array subscript (``${ARR[@]:?…}``, the same rule
+#: test_shell_env_var_guards.py applies). ``${#VAR}``, ``${VAR%…}`` and a bare ``${ARR[@]}``
+#: are NOT — all still abort under ``set -u``.
+_GUARD_OP_RE = re.compile(r"^(?:\[[^\]]*\])?:?[-=?+]")
 
 _ASSIGN_RES = (
     # NAME=… / NAME+=… , optionally via export/readonly/declare/typeset/local
@@ -338,6 +340,7 @@ _MUST_FIRE = (
     ("test -n, the real bug", 'if [ -n "$GPU_DEVICE_ID" ]; then :; fi\n', "GPU_DEVICE_ID"),
     ("length is not a guard", 'echo "${#NGINX_SERVER_NAME}"\n', "NGINX_SERVER_NAME"),
     ("suffix strip is not a guard", 'echo "${MINIO_NAS_PATH%/}"\n', "MINIO_NAS_PATH"),
+    ("a bare array expansion is not a guard", 'echo "${OVERLAYS[@]}"\n', "OVERLAYS"),
     ("inside a double-quoted string", 'echo "user is $USER today"\n', "USER"),
     ("single quotes nested in double", "echo \"got '$BENCH_TARGET'\"\n", "BENCH_TARGET"),
 )
@@ -347,6 +350,7 @@ _MUST_STAY_CLEAN = (
     ("dash without colon", 'echo "${PROMETHEUS_PORT-5186}"\n'),
     ("assign-default", ': "${COMPOSE_PROFILES:=}"\n'),
     ("error operator is a deliberate abort", 'echo "${REQUIRED:?must be set}"\n'),
+    ("error operator after an array subscript", 'f+=("${OVERLAYS[@]:?set by a lib}")\n'),
     ("alternate value", 'echo "${MAYBE:+--flag}"\n'),
     ("plus without colon", 'echo "${MAYBE+--flag}"\n'),
     ("escaped — printed as instructions, not expanded", 'echo "run: usermod -aG docker \\$USER"\n'),

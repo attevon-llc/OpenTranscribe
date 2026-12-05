@@ -28,7 +28,16 @@ image_parity = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(image_parity)
 BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell"]
 # Third-party images that ship their own curl and are probed with it.
-CURL_IMAGES = {"minio", "opensearch"}
+#: The text-embeddings-* services run Hugging Face's TEI image (cpu-1.10.1 and 86-1.10.1, as
+#: pinned in docker-compose.embeddings*.yml), not a backend image; both ship /usr/bin/curl
+#: (checked with `command -v curl` inside each pinned digest, 2026-12-05).
+CURL_IMAGES = {
+    "minio",
+    "opensearch",
+    "text-embeddings-a",
+    "text-embeddings-b",
+    "text-embeddings-c",
+}
 # The one shape a backend-image COMPOSE healthcheck may take: the probe when the image has it,
 # curl only when it does not (an images-only rollback to an image that predates the probe). An
 # if/else, so a probe that fails is the answer and never falls through to curl; same URL and

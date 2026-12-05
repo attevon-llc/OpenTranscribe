@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.collection import Collection
+from app.services.collection_queries import ids_named_among
 from app.services.collection_visibility import NO_VISIBLE_COLLECTION
 from app.services.collection_visibility import resolve_collection_filter
 from app.services.collection_visibility import visible_collection_ids
@@ -28,13 +27,7 @@ def _collection_id_by_name(db: Session, *, user_id: int, organization_id: Any, n
     visible = visible_collection_ids(db, user_id, organization_id)
     if not visible:
         return NO_VISIBLE_COLLECTION
-    ids = [
-        row[0]
-        for row in db.query(Collection.id)
-        .filter(Collection.id.in_(visible), func.lower(Collection.name) == name.lower())
-        .limit(2)
-        .all()
-    ]
+    ids = ids_named_among(db, visible, name)
     if len(ids) != 1:
         return NO_VISIBLE_COLLECTION
     return (

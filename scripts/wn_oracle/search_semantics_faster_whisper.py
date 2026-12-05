@@ -16,7 +16,8 @@ replays. Sections:
 - ``defaults``: the signature defaults of ``WhisperModel.transcribe`` and
   ``BatchedInferencePipeline.transcribe``;
 - ``compression``: ``get_compression_ratio`` and ``str.strip`` on 200 texts;
-- ``fallback``: ``generate_with_fallback`` over 250 scripted sequences of attempt results.
+- ``fallback``: ``generate_with_fallback`` over 250 scripted sequences of attempt results;
+- ``segments``: ``_split_segments_by_timestamps`` on 300 token sequences.
 
 CPU only, no network, about a second. Seeded, so the output is byte-identical run to run.
 
@@ -32,6 +33,7 @@ import argparse
 import inspect
 import json
 import logging
+import math
 import random
 import struct
 from pathlib import Path
@@ -243,6 +245,70 @@ def fallback(rng: random.Random) -> list[dict[str, Any]]:
     return cases
 
 
+TIMESTAMP_BEGIN = 50365
+
+
+def timestamp_tokens(rng: random.Random) -> list[int]:
+    """A timestamp-mode hypothesis (text ids below 50257), sometimes malformed on purpose."""
+    shape = rng.random()
+    if shape < 0.1:
+        return [rng.randrange(0, 50257) for _ in range(rng.randint(0, 6))]
+    if shape < 0.15:
+        return [TIMESTAMP_BEGIN] * rng.randint(1, 3)
+    tokens, position = [], rng.randint(0, 40)
+    for _ in range(rng.randint(1, 6)):
+        tokens.append(TIMESTAMP_BEGIN + position)
+        tokens += [rng.randrange(0, 50257) for _ in range(rng.randint(1, 5))]
+        position = min(1500, position + rng.randint(0, 300))
+        tokens.append(TIMESTAMP_BEGIN + position)
+    ending = rng.random()
+    if ending < 0.4:
+        tokens.pop()  # single timestamp ending replaced by text
+        tokens.append(rng.randrange(0, 50257))
+    elif ending < 0.6:
+        tokens += [rng.randrange(0, 50257), TIMESTAMP_BEGIN + min(1500, position + 5)]
+    return tokens
+
+
+def segments(rng: random.Random) -> list[dict[str, Any]]:
+    from faster_whisper.transcribe import WhisperModel
+
+    model = object.__new__(WhisperModel)
+    model.time_precision = 0.02
+    model.input_stride = 2
+    tokenizer = SimpleNamespace(timestamp_begin=TIMESTAMP_BEGIN)
+    cases = []
+    for _ in range(300):
+        tokens = timestamp_tokens(rng)
+        offset = round(rng.uniform(0, 3600), 3)
+        duration = round(rng.uniform(0.3, 30.0), 3)
+        size = int(math.ceil(duration) * 100) if rng.random() < 0.5 else rng.randint(1, 3000)
+        seek = rng.choice([0, rng.randint(0, 360000)])
+        split, new_seek, single = model._split_segments_by_timestamps(
+            tokenizer=tokenizer,
+            tokens=tokens,
+            time_offset=offset,
+            segment_size=size,
+            segment_duration=duration,
+            seek=seek,
+        )
+        cases.append(
+            {
+                'tokens': tokens,
+                'time_offset': offset,
+                'segment_size': size,
+                'segment_duration': duration,
+                'seek': seek,
+                'segments': [
+                    {'start': s['start'], 'end': s['end'], 'tokens': s['tokens']} for s in split
+                ],
+                'new_seek': new_seek,
+                'single_timestamp_ending': single,
+            }
+        )
+    return cases
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -258,6 +324,7 @@ def main() -> int:
         'defaults': defaults(),
         'compression': compression(rng),
         'fallback': fallback(rng),
+        'segments': segments(rng),
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # NaN and infinities are written as JSON strings so a strict parser can read them.

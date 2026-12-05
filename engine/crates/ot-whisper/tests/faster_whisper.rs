@@ -5,8 +5,8 @@
 //! scripted inputs (no model). Numbers must agree to the bit: they are the same `f64` operations.
 
 use ot_whisper::search::{
-    Attempt, DecodeOptions, FallbackOptions, FallbackPlan, Next, Quality, avg_logprob,
-    compression_ratio, py_strip,
+    Attempt, DecodeOptions, FallbackOptions, FallbackPlan, Next, Quality, WindowSpan, avg_logprob,
+    compression_ratio, py_strip, split_by_timestamps,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,6 +18,26 @@ struct Fixture {
     defaults: Defaults,
     compression: Vec<CompressionCase>,
     fallback: Vec<FallbackCase>,
+    segments: Vec<SegmentsCase>,
+}
+
+#[derive(Deserialize, Debug)]
+struct SegmentsCase {
+    tokens: Vec<u32>,
+    time_offset: f64,
+    segment_size: i64,
+    segment_duration: f64,
+    seek: i64,
+    segments: Vec<FwSegment>,
+    new_seek: i64,
+    single_timestamp_ending: bool,
+}
+
+#[derive(Deserialize, Debug)]
+struct FwSegment {
+    start: f64,
+    end: f64,
+    tokens: Vec<u32>,
 }
 
 #[derive(Deserialize)]
@@ -233,5 +253,30 @@ fn temperature_fallback_matches_generate_with_fallback() -> TestResult {
         );
     }
     assert!(retried >= 50, "only {retried} cases fell back");
+    Ok(())
+}
+
+#[test]
+fn segment_splitting_matches_split_segments_by_timestamps() -> TestResult {
+    const TIMESTAMP_BEGIN: u32 = 50365;
+    let cases = fixture()?.segments;
+    assert_eq!(cases.len(), 300);
+    for case in &cases {
+        let span = WindowSpan {
+            time_offset: case.time_offset,
+            segment_size: case.segment_size,
+            segment_duration: case.segment_duration,
+            seek: case.seek,
+        };
+        let split = split_by_timestamps(&case.tokens, TIMESTAMP_BEGIN, span);
+        assert_eq!(split.seek, case.new_seek, "{case:?}");
+        assert_eq!(split.single_timestamp_ending, case.single_timestamp_ending);
+        assert_eq!(split.segments.len(), case.segments.len(), "{case:?}");
+        for (ours, theirs) in split.segments.iter().zip(&case.segments) {
+            assert!(same(ours.start, theirs.start), "{case:?}");
+            assert!(same(ours.end, theirs.end), "{case:?}");
+            assert_eq!(ours.tokens, theirs.tokens);
+        }
+    }
     Ok(())
 }

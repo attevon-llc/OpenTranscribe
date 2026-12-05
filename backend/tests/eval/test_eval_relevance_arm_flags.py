@@ -11,6 +11,7 @@ Three ways an arm sweep yields a clean table of wrong conclusions, one group of 
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,7 @@ def _rag_bench() -> SimpleNamespace:
     scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
     sys.path.insert(0, str(scripts_dir))
     try:
+        from rag_bench import compare
         from rag_bench import fusion
         from rag_bench import parser
         from rag_bench import relevance_arms
@@ -35,7 +37,7 @@ def _rag_bench() -> SimpleNamespace:
     finally:
         sys.path.remove(str(scripts_dir))
     return SimpleNamespace(
-        fusion=fusion, parser=parser, arms=relevance_arms, surface=search_surface
+        compare=compare, fusion=fusion, parser=parser, arms=relevance_arms, surface=search_surface
     )
 
 
@@ -150,3 +152,66 @@ def test_the_arm_record_names_the_fusion_pipeline_in_force() -> None:
     assert default == {**_DEFAULTS, "fusion": FusionConfig.default().slug()}
     arm = _RB.surface.arm_record(_DEFAULTS, FusionConfig(strategy="rrf", rank_constant=60))
     assert arm["fusion"] == "rrf-60"
+
+
+class TestCompareOnlyOnTheSearchSurface:
+    """``--compare-only`` pairs two search runs per mode, so an arm gets its CI (#1076 SQ-R)."""
+
+    @staticmethod
+    def _write(
+        tmp_path: Path, name: str, scores: dict[str, list[float]], surface: str = "search"
+    ) -> Path:
+        def rows(values: list[float]) -> list[dict]:
+            return [
+                {
+                    "query_id": f"q{i}",
+                    "corpus": "qmsum",
+                    "query_class": "lookup",
+                    "scores": {"nDCG@10": value},
+                }
+                for i, value in enumerate(values)
+            ]
+
+        payload: dict = {"surface": surface}
+        if surface == "search":
+            payload["modes"] = {mode: {"per_query": rows(v)} for mode, v in scores.items()}
+        else:
+            payload["retrieval_per_query"] = rows(scores["chat"])
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "metrics.json").write_text(json.dumps(payload))
+        return directory
+
+    def _compare(self, a: Path, b: Path) -> int:
+        args = _RB.parser.build_parser().parse_args(["--compare-only", str(a), str(b)])
+        code: int = _RB.compare.run_compare_only(args)
+        return code
+
+    def test_each_mode_is_paired_with_its_own_counterpart(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        control = self._write(
+            tmp_path, "control", {"hybrid": [0.1, 0.2, 0.3, 0.4], "keyword": [0.5, 0.5, 0.5, 0.5]}
+        )
+        arm = self._write(
+            tmp_path, "arm", {"hybrid": [0.2, 0.3, 0.4, 0.5], "keyword": [0.5, 0.5, 0.5, 0.5]}
+        )
+        assert self._compare(control, arm) == 0
+        out = capsys.readouterr().out
+        assert "[search/hybrid]" in out and "[search/keyword]" in out
+        hybrid_block = out.split("[search/hybrid]")[1].split("[search/keyword]")[0]
+        assert "+0.1000" in hybrid_block
+        assert "+0.1000" not in out.split("[search/keyword]")[1]
+
+    def test_a_search_run_does_not_compare_with_a_chat_run(self, tmp_path: Path) -> None:
+        search = self._write(tmp_path, "s", {"hybrid": [0.1, 0.2]})
+        chat = self._write(tmp_path, "c", {"chat": [0.1, 0.2]}, surface="chat")
+        assert self._compare(search, chat) == 3
+
+    def test_a_chat_pair_still_prints_one_unlabelled_table(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        a = self._write(tmp_path, "a", {"chat": [0.1, 0.2, 0.3]}, surface="chat")
+        b = self._write(tmp_path, "b", {"chat": [0.2, 0.3, 0.4]}, surface="chat")
+        assert self._compare(a, b) == 0
+        assert "queries\n" in capsys.readouterr().out

@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 flate2.workspace = true
 half.workspace = true
+libm.workspace = true
 # Not used directly: selects the bundled zlib, so the compression ratio does not depend on the
 # zlib a host or image happens to ship.
 libz-sys.workspace = true

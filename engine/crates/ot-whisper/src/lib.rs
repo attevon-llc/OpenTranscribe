@@ -25,6 +25,9 @@
 //!   provisioning).
 //! - [`weights`]: the loader; it verifies every tensor against the manifest and uploads a model
 //!   once per process.
+//! - [`reference::model`]: the FP32 host reference of the whole model, built from the
+//!   operation references in [`reference::ops`] and checked against `transformers` at every
+//!   stage (`tests/host_model.rs`).
 //!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the

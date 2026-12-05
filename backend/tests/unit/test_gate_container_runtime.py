@@ -403,3 +403,31 @@ def test_gate_dev_tools_are_exactly_pinned_in_requirements_dev() -> None:
     text = (_BACKEND / "requirements-dev.txt").read_text(encoding="utf-8")
     for name in ("pytest-cov", "import-linter", "identify"):
         assert len(re.findall(rf"^{re.escape(name)}==\S+", text, re.M)) == 1, name
+
+
+def test_the_base_image_probe_container_claims_no_compose_project(tmp_path: Path) -> None:
+    """`gc_check_base` runs the STACK's image, which compose labelled; the probe container must
+    blank those labels and carry a fixed name, or it counts as the stack's backend while it runs."""
+    listing = tmp_path / "labels.txt"
+    listing.write_text(_COMPOSE_LABELS, encoding="utf-8")
+    path = _stub_docker(
+        tmp_path,
+        f'case "$*" in *range*) cat {listing} ;; run*) id -u ;; *) echo sha256:base ;; esac',
+    )
+    proc = _lib(f"gc_check_base {shlex.quote(str(_REPO))} base:tag", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+    run = next(
+        c for c in (tmp_path / "docker.calls").read_text().splitlines() if c.startswith("run ")
+    )
+    for key in ("project", "service", "version"):
+        assert f"--label com.docker.compose.{key}= " in run, run
+    assert re.search(r"--name otgate-basecheck-\d+ ", run), run
+    assert "org.opencontainers.image.title" not in run
+
+
+def test_the_base_image_is_not_run_when_its_labels_cannot_be_read(tmp_path: Path) -> None:
+    path = _stub_docker(tmp_path, 'case "$*" in *range*) exit 1 ;; *) echo 1000 ;; esac')
+    proc = _lib(f"gc_check_base {shlex.quote(str(_REPO))} base:tag", tmp_path, path)
+    assert proc.returncode == 1
+    calls = (tmp_path / "docker.calls").read_text().splitlines()
+    assert not any(c.startswith("run ") for c in calls)

@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.docker_ops import no_compose_identity
 from tests.unit.test_chown_script_targets import EXPECTED_OWNER
 
 pytestmark = [
@@ -87,7 +89,22 @@ def test_the_built_image_still_agrees_with_the_scripts_default_owner() -> None:
         pytest.skip("no local opentranscribe-backend image found (never built here)")
     assert image is not None  # narrows for mypy; pytest.skip() above never returns
 
-    result = _run(["docker", "run", "--rm", "--entrypoint", "id", image, "appuser"])
+    result = _run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "--name",
+            f"ot-chown-idprobe-{uuid.uuid4().hex[:12]}",
+            "--label",
+            TEST_ARTIFACT_LABEL,
+            *no_compose_identity(image),
+            "--entrypoint",
+            "id",
+            image,
+            "appuser",
+        ]
+    )
     assert result.returncode == 0, (
         f"`docker run --entrypoint id {image} appuser` failed: {result.stderr}"
     )

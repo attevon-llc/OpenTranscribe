@@ -115,6 +115,8 @@ done
 source "$LIB_DIR/guardrails.sh"
 # shellcheck source=lib/versions.sh
 source "$LIB_DIR/versions.sh"
+# shellcheck source=../lib/compose-labels.sh
+source "$REPO_ROOT/scripts/lib/compose-labels.sh"
 
 groups_from_script() {
     python3 "$ORACLE" groups "$DOWNLOADER_PY"
@@ -137,6 +139,7 @@ assert_own_root() {
 # addressed by its local image ID, so cleanup never pulls an unpinned helper image.
 purge_cache_dirs() {
     local root="$1" image_id
+    local blank=()
     [[ -n "$root" && -d "$root" ]] || return 0
     assert_own_root "$root"
     rm -rf "$root/cache" "$root/hardlink" 2>/dev/null && return 0
@@ -145,7 +148,10 @@ purge_cache_dirs() {
         gr_warn "could not remove $root/cache as this user and no local image to remove it with"
         return 1
     fi
-    docker run --rm --no-healthcheck --entrypoint rm -v "$root:/r" "$image_id" -rf /r/cache /r/hardlink
+    # A locally built image names the stack's compose project; this helper must not.
+    cl_blank_label_args blank "$image_id" || blank=()
+    docker run --rm --no-healthcheck --name "ot-reltest-coldcache-purge-$$" \
+        ${blank[@]+"${blank[@]}"} --entrypoint rm -v "$root:/r" "$image_id" -rf /r/cache /r/hardlink
 }
 
 if (( DO_CLEANUP )); then
@@ -259,10 +265,16 @@ export HUGGINGFACE_TOKEN WHISPER_MODEL OPENSEARCH_MODELS
 run_in_image() {
     local name="$1" limit="$2" rc=0; shift 2
     local cname="ot-reltest-coldcache-$$-$name"
+    local blank=()
+    # A locally built image carries the stack's compose project and service; the container must
+    # not (a pulled image has none, and an image that is not local cannot be inspected: no labels
+    # to blank).
+    cl_blank_label_args blank "$DOWNLOADER_IMAGE" || blank=()
     # --no-healthcheck: the image's HEALTHCHECK probes the API, which a one-shot downloader
     # never serves, so every container would read "unhealthy" in `docker ps`.
     timeout --kill-after=30 "$limit" \
         docker run --rm --no-healthcheck --name "$cname" --label "$TEST_LABEL" \
+        ${blank[@]+"${blank[@]}"} \
         -e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES= \
         -e HUGGINGFACE_TOKEN -e WHISPER_MODEL -e OPENSEARCH_MODELS \
         -e USE_GPU=false -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \

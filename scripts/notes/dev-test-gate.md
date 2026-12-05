@@ -147,8 +147,15 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   `com.docker.compose.*` label of the base with an empty value. Every reader treats an empty
   project as "not a compose container". `gc_assert_not_a_stack_member` refuses an image that
   still carries one. Containers are named `otgate-<project>-<phase>-<pid>`, which no anchored
-  `^<project>-` lookup matches. `scripts/lib/gate-container.sh` is part of the build-inputs
-  hash, so a recipe change rebuilds the image.
+  `^<project>-` lookup matches. `scripts/lib/gate-container.sh` and `scripts/lib/compose-labels.sh`
+  are part of the build-inputs hash, so a recipe change rebuilds the image.
+  **The same holds for every other throwaway container that runs a locally built stack image
+  with a plain `docker run`** (the base-image probe in `gc_check_base`, the backup round-trip and
+  chown tests, the cold-cache rehearsal, the image-parity probe): each passes
+  `cl_blank_label_args` (shell, `scripts/lib/compose-labels.sh`) or `blank_label_args` (Python,
+  `scripts/lib/compose_labels.py`, via `tests/docker_ops.no_compose_identity`) so it carries no
+  compose project or service, and a fixed name the artifact sweep can match. A new
+  `docker run <stack image>` in a test or script needs the same two things.
 - **GPUs.** Only the two phases that can select `gpu` tests (the live integration lane and
   GPU-marked) get `env OT_GC_GPU=<GATE_GPU_DEVICE>`, which becomes `--gpus "device=N"` (Docker
   docs, "Resource constraints: GPUs"). Every other phase gets no `--gpus` and

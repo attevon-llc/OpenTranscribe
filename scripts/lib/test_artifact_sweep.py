@@ -360,6 +360,14 @@ TEST_CONTAINER_SPECS: list[ArtifactSpec] = [
     ),
     _spec('throwaway-opensearch', rf'ot-vp658-os-{_H12}', TIER_B, 'voiceprint backup roundtrip'),
     _spec(
+        'backend-image-probe',
+        rf'ot-(restore600-(gpgprobe|pgdump)|chown-idprobe)-{_H12}',
+        TIER_B,
+        'a one-shot run of the locally built backend image (no compose labels, '
+        'backend/tests/docker_ops.no_compose_identity): scheduled backup roundtrip, '
+        'test_chown_scripts_real_tree.py',
+    ),
+    _spec(
         'throwaway-redis',
         rf'ot-test-redis-(mps|backup-tasks)-{_H10}',
         TIER_B,

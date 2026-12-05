@@ -22,6 +22,8 @@
 # run-diarization-gpu-tests.sh owns. Detail: scripts/notes/dev-test-gate.md.
 
 _GC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/compose-labels.sh
+source "$_GC_LIB_DIR/compose-labels.sh"   # cl_compose_labels, cl_blank_label_args
 GC_TEST_REPO="opentranscribe-backend-test"
 GC_INPUT_LABEL="org.opentranscribe.gate.inputs"
 # Files that decide the shipped ENVIRONMENT (not the code, which is bind-mounted). An image
@@ -46,12 +48,14 @@ gc_valid_gpu() {
 }
 
 # gc_inputs_hash ROOT BASE_ID -> sha256 over everything the gate image is built from, this file
-# included: it holds the build recipe (gc_build's flags), so changing it rebuilds the image.
+# and compose-labels.sh included: they hold the build recipe (gc_build's flags), so changing
+# either rebuilds the image.
 gc_inputs_hash() {
     local root=$1 base_id=$2 out
     out="$({ printf '%s\n' "$base_id"
              cat "$root/backend/Dockerfile.test" "$root/backend/requirements-test.txt" \
-                 "$root/backend/requirements-dev.txt" "$_GC_LIB_DIR/gate-container.sh"; } | sha256sum)" || return 1
+                 "$root/backend/requirements-dev.txt" "$_GC_LIB_DIR/gate-container.sh" \
+                 "$_GC_LIB_DIR/compose-labels.sh"; } | sha256sum)" || return 1
     printf '%s\n' "${out%% *}"
 }
 
@@ -59,7 +63,14 @@ gc_inputs_hash() {
 # checkout, so files the tests write stay the owner's) and ships the checkout's GC_ENV_FILES.
 gc_check_base() {
     local root=$1 base=$2 out line img_sum file host_sum rc=0 uid
-    out="$(docker run --rm --network none --entrypoint sh "$base" -c \
+    local blank=()
+    # The stack's own image carries its compose project; this probe container must not claim it.
+    cl_blank_label_args blank "$base" || {
+        echo "gate-container: cannot read the labels of $base" >&2
+        return 1
+    }
+    out="$(docker run --rm --name "otgate-basecheck-$$" --network none "${blank[@]}" \
+        --entrypoint sh "$base" -c \
         'id -u; cd /app && sha256sum "$@" 2>/dev/null; true' sh "${GC_ENV_FILES[@]}")" || {
         echo "gate-container: cannot run $base to inspect it" >&2
         return 1
@@ -87,17 +98,6 @@ gc_check_base() {
     return "$rc"
 }
 
-# gc_compose_labels IMAGE -> the com.docker.compose.* label keys IMAGE carries with a value.
-gc_compose_labels() {
-    local out key val
-    out="$(docker image inspect --format \
-        '{{range $k, $v := .Config.Labels}}{{printf "%s\t%s\n" $k $v}}{{end}}' "$1")" || return 1
-    while IFS=$'\t' read -r key val; do
-        [[ "$key" == com.docker.compose.* && -n "$val" ]] && printf '%s\n' "$key"
-    done <<<"$out"
-    return 0
-}
-
 # gc_build ROOT BASE_REF TAG -> build the gate image unless TAG already carries this run's
 # inputs hash. One build per gate run; never per phase.
 #
@@ -108,8 +108,10 @@ gc_compose_labels() {
 # the first container run failed every phase with WRONG_PROJECT(21) naming it. Docker cannot
 # delete an inherited label, so each one is overridden with an empty value (an empty project is
 # "not a compose container" to every reader), and gc_assert_not_a_stack_member re-checks.
+# The helper (cl_blank_label_args) is shared with every other throwaway container that runs a
+# locally built stack image: scripts/lib/compose-labels.sh.
 gc_build() {
-    local root=$1 base=$2 tag=$3 base_id hash have key
+    local root=$1 base=$2 tag=$3 base_id hash have
     local blank=()
     base_id="$(docker image inspect --format '{{.Id}}' "$base")" || return 1
     hash="$(gc_inputs_hash "$root" "$base_id")" || return 1
@@ -118,9 +120,7 @@ gc_build() {
         echo "gate image: $tag is current (inputs ${hash:0:12}), not rebuilt"
         return 0
     fi
-    while IFS= read -r key; do
-        [[ -n "$key" ]] && blank+=(--label "$key=")
-    done < <(gc_compose_labels "$base")
+    cl_blank_label_args blank "$base" || return 1
     echo "gate image: building $tag from $base (inputs ${hash:0:12})"
     docker build -f "$root/backend/Dockerfile.test" --target gate \
         --build-arg "BASE_IMAGE=$base" "${blank[@]}" --label "$GC_INPUT_LABEL=$hash" \
@@ -130,7 +130,7 @@ gc_build() {
 # gc_assert_not_a_stack_member TAG -> 1 when the gate image still claims a compose project.
 gc_assert_not_a_stack_member() {
     local left
-    left="$(gc_compose_labels "$1")" || return 1
+    left="$(cl_compose_labels "$1")" || return 1
     if [[ -n "$left" ]]; then
         echo "gate-container: $1 still carries compose labels (${left//$'\n'/ }); its containers" \
             "would be counted as members of the stack under test. Refusing to run it." >&2

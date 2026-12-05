@@ -31,12 +31,21 @@ class _Client:
         }
         self._error = error
         self.transport = SimpleNamespace(perform_request=self._perform)
+        self.cleared: list[str] = []
+        self.clear_error: Exception | None = None
+        self.indices = SimpleNamespace(clear_cache=self._clear_cache)
 
     def _perform(self, method, path):
         self.calls.append((method, path))
         if self._error:
             raise self._error
         return self._body
+
+    def _clear_cache(self, *, index, request):
+        assert request is True
+        if self.clear_error:
+            raise self.clear_error
+        self.cleared.append(index)
 
 
 @contextlib.contextmanager
@@ -197,3 +206,25 @@ def test_a_space_whose_live_index_has_no_synonym_analyzer_needs_its_rebuild(
         )
 
     assert err.value.code == synonyms.KEY_NEEDS_REBUILD
+
+
+def test_a_reload_clears_the_request_cache_of_every_index_it_reloaded(tmp_path, saved):
+    """A cached count keeps the old rules until the reader changes; an analyzer reload does
+    not change it (``integration/test_synonyms_refresh_opensearch.py`` measured the stale 0)."""
+    client = _Client()
+
+    synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+
+    assert client.cleared == ["transcript_chunks_v6_0001"]
+
+
+def test_a_failed_cache_clear_is_a_reload_failure_that_undoes_the_file(tmp_path, saved):
+    client = _Client()
+    client.clear_error = OpenSearchException("cache clear refused")
+
+    with pytest.raises(synonyms.SynonymsUnavailableError) as err:
+        synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+
+    assert err.value.code == synonyms.KEY_REFRESH_FAILED
+    assert _file(tmp_path).read_text().splitlines() == [PLACEHOLDER_RULE]
+    assert constants.SEARCH_SYNONYMS_SETTING_KEY not in saved

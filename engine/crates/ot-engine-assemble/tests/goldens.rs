@@ -11,8 +11,8 @@ mod common;
 
 use common::{Case, assert_stage, case_names, load, punkt};
 use ot_engine_assemble::{
-    SmoothingConfig, assign_speakers, clamp_overlapping_timestamps, deduplicate_segments,
-    finalize_segments, split_sentences,
+    AssembleConfig, SmoothingConfig, assemble, assign_speakers, clamp_overlapping_timestamps,
+    clean_segments, deduplicate_segments, finalize_segments, split_sentences,
 };
 
 fn dedup_and_clamp(segments: Vec<ot_engine_assemble::Segment>) -> Vec<ot_engine_assemble::Segment> {
@@ -140,10 +140,11 @@ fn sentence_split_points_equal_nltk() {
     );
 }
 
-/// Sentence splitting against Python's `split` stage.
+/// Sentence splitting alone, then the whole `clean_segments`, against Python's `split` and
+/// `clean` stages.
 #[test]
 #[ignore = "needs the NLTK punkt_tab English model: OT_PUNKT_PARAMS_DIR, NLTK_DATA or ~/nltk_data"]
-fn split_sentences_equals_python() {
+fn split_and_clean_equal_python() {
     let tokenizer = punkt();
     for name in case_names() {
         let case = load(&name);
@@ -153,5 +154,35 @@ fn split_sentences_equals_python() {
             &split_sentences(case.raw.clone(), &tokenizer),
             false,
         );
+        assert_stage(
+            &case,
+            "clean",
+            &clean_segments(case.raw.clone(), Some(&tokenizer)),
+            false,
+        );
+    }
+}
+
+/// The whole chain, raw recognition and turns in, finished transcript out, with boundary
+/// smoothing off and on.
+#[test]
+#[ignore = "needs the NLTK punkt_tab English model: OT_PUNKT_PARAMS_DIR, NLTK_DATA or ~/nltk_data"]
+fn assemble_equals_python_end_to_end() {
+    let tokenizer = punkt();
+    for name in case_names() {
+        let case = load(&name);
+        for (stage, smoothing) in [
+            ("finalized_off", None),
+            ("finalized_on", Some(case.smoothing_on.clone())),
+        ] {
+            let config = AssembleConfig {
+                dedup: true,
+                granularity: case.granularity,
+                smoothing,
+            };
+            let got = assemble(&case.raw, &case.turns, &config, Some(&tokenizer))
+                .expect("the goldens hold finite times");
+            assert_stage(&case, stage, &got.segments, true);
+        }
     }
 }

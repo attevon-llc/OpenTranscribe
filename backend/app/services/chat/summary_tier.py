@@ -333,6 +333,7 @@ def _compose_overview(
             citation_start=citation_start,
         )
         _finalize_overview_citations(overview, summaries)
+        overview.source_file_uuids = tuple(s.file_uuid for s in summaries)
         overview.diagnostics.update(
             _overview_diagnostics(summaries, map_coverage, overview, map_leg)
         )

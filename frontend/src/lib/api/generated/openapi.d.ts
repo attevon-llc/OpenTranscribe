@@ -14546,6 +14546,8 @@ export interface components {
             reasoning_content?: string | null;
             /** Role */
             role: string;
+            /** Source State */
+            source_state?: ("source_deleted" | "withdrawn") | null;
             /**
              * Status
              * @default complete

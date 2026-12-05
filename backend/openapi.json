@@ -3064,6 +3064,21 @@
             "title": "Role",
             "type": "string"
           },
+          "source_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_deleted",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source State"
+          },
           "status": {
             "default": "complete",
             "title": "Status",

@@ -23,7 +23,9 @@ marker is never re-numbered here either — renumbering would require rewriting
 already-masked prose (masked at persist time by ``chat/output_redactor``), not
 transcript text, and rewriting stored history to scrub a dangling citation marker is a
 different, larger feature than "don't replay a taken-down file's transcript text" —
-out of scope here.
+out of scope here. The prose of an answer that DREW ON a taken-down recording is hidden at read
+time, never rewritten, by the deleted-source policy (``services/chat/derived_message_policy``,
+issue #1213).
 """
 
 from __future__ import annotations

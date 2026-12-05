@@ -36,7 +36,12 @@ from app.api.endpoints.chat.export_redaction import resolve_export_policy
 from app.auth.audit_events import AuditEventType
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
+from app.models.chat import SOURCE_STATE_DELETED
+from app.models.chat import SOURCE_STATE_WITHDRAWN
+from app.models.chat import ChatMessage
 from app.services.chat.conversation_queries import visible_messages
+from app.services.chat.derived_message_policy import read_view
+from app.services.chat.message_source_queries import quarantined_source_message_ids
 from app.services.content_audit import AuditedResource
 from app.services.content_audit import record_content_event
 from app.services.request_context import RequestContext
@@ -66,6 +71,8 @@ class _ExportMessage:
     provider: str | None
     model: str | None
     created_at: datetime | None
+    #: ``source_deleted`` / ``withdrawn`` / None, as ``derived_message_policy.read_view`` gives it.
+    source_state: str | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +83,32 @@ class _ExportConversation:
     title: str | None
     created_at: datetime | None
     scope: dict
+
+
+#: Export is a server-rendered English document (like its "Sources" heading); the UI renders
+#: its own localized text from ``source_state`` instead.
+_WITHDRAWN_NOTE = "This answer was removed because a recording it used was erased."
+_SOURCE_DELETED_NOTE = "Based on a recording that has since been deleted."
+
+
+def _export_message(row: ChatMessage, *, hidden_by_takedown: bool) -> _ExportMessage:
+    content, reasoning, state = read_view(
+        row.content,
+        row.reasoning_content,
+        row.source_state,
+        hidden_by_takedown=hidden_by_takedown,
+    )
+    return _ExportMessage(
+        uuid=str(row.uuid),
+        role=row.role,
+        content=content,
+        reasoning_content=reasoning,
+        citations=list(row.citations or []),
+        provider=row.provider,
+        model=row.model,
+        created_at=row.created_at,
+        source_state=state,
+    )
 
 
 def _safe_filename(title: str | None, extension: str) -> str:
@@ -155,7 +188,12 @@ def _render_markdown(conversation: _ExportConversation, messages: list[_ExportMe
             lines.extend(["---", "", f"## {message.content}", ""])
             continue
 
+        if message.source_state == SOURCE_STATE_WITHDRAWN:
+            lines.extend([f"*{_WITHDRAWN_NOTE}*", ""])
+            continue
         lines.extend([message.content or "", ""])
+        if message.source_state == SOURCE_STATE_DELETED:
+            lines.extend([f"*{_SOURCE_DELETED_NOTE}*", ""])
 
         citations = message.citations
         if citations:
@@ -185,6 +223,7 @@ def _render_json(conversation: _ExportConversation, messages: list[_ExportMessag
                 "content": m.content,
                 "reasoning_content": m.reasoning_content,
                 "citations": m.citations,
+                "source_state": m.source_state,
                 "provider": m.provider,
                 "model": m.model,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
@@ -225,19 +264,15 @@ def export_conversation(
         created_at=conversation_row.created_at,
         scope=conversation_row.scope,
     )
-    raw_messages = [
-        _ExportMessage(
-            uuid=str(row.uuid),
-            role=row.role,
-            content=row.content,
-            reasoning_content=row.reasoning_content,
-            citations=list(row.citations or []),
-            provider=row.provider,
-            model=row.model,
-            created_at=row.created_at,
-        )
-        for row in rows
-    ]
+    from app.services.file_availability import unavailable_list_exempt
+
+    # The deleted-source policy (issue #1213), applied as list_messages applies it.
+    hidden = (
+        set()
+        if unavailable_list_exempt(ctx.bypass)
+        else quarantined_source_message_ids(db, [row.id for row in rows])
+    )
+    raw_messages = [_export_message(row, hidden_by_takedown=row.id in hidden) for row in rows]
     cfg = resolve_export_policy(db, ctx.user.id, organization_id=ctx.org_id)
 
     # A citation is persisted at answer time and never re-checked against the
@@ -247,7 +282,6 @@ def export_conversation(
     # Must run BEFORE `db.close()` below: it needs the session to check
     # `MediaFile.is_quarantined`.
     from app.api.endpoints.chat.citation_takedown import drop_quarantined_citations_bulk
-    from app.services.file_availability import unavailable_list_exempt
 
     filtered_citation_lists = drop_quarantined_citations_bulk(
         db,

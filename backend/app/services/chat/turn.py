@@ -58,6 +58,9 @@ class ChatTurn:
         self.error: str | None = None
         self.error_code: str | None = None
         self.offered_citations: list[dict] = []
+        # Recordings that reached the prompt with no citation id of their own (a non-citable
+        # overview). Recorded as this answer's uncited sources (issue #1213).
+        self.overview_file_uuids: tuple[str, ...] = ()
         self.metadata: dict[str, Any] = {}
         # Filled in by _finalize_turn so the trailing frames can read them.
         self.total_tokens = 0

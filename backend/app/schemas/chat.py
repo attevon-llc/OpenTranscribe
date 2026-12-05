@@ -254,6 +254,10 @@ class ChatMessageOut(BaseModel):
     model: str | None = None
     status: str = "complete"
     error: str | None = None
+    # Issue #1213: ``source_deleted`` = a recording this answer drew on was deleted (text
+    # kept); ``withdrawn`` = it was erased, or is under takedown (``content`` is empty). The UI
+    # renders the localized note or tombstone; the backend never stores that text.
+    source_state: Literal["source_deleted", "withdrawn"] | None = None
     created_at: datetime | None = None
 
 

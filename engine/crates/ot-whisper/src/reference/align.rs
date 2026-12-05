@@ -1,3 +1,177 @@
-//! Host reference of alignment-head post-processing (`walign_post`).
+//! Host reference of the alignment kernels: `walign_norm` with `walign_post` ([`post`]) and
+//! `wsearch_token_prob` ([`token_prob`]).
 //!
-//! Lane LN-B4 fills it; the file exists so the kernel lanes never share a reference file.
+//! It is CTranslate2 4.8.4's `align` after the teacher-forced pass (`src/models/whisper.cc:
+//! 386-560`), in the kernels' operation order, so the FP32 form equals CTranslate2 on CPU and
+//! the FP16 form rounds where the kernels (and CTranslate2's FP16 tensors) store:
+//!
+//! 1. each alignment head's attention of each token, cropped to the window's encoder frames and
+//!    renormalised over them: `q = round(p · (1 / Σ p))` (upstream softmaxes the cropped
+//!    scores; the decoder captures probabilities over every frame, the same distribution);
+//! 2. z-normalised over the tokens per head and frame, `LayerNorm(-2, 0)`: mean and
+//!    `max(E[q²] - mean², 0)` with epsilon 0 (`src/cpu/kernels.cc:499-530`);
+//! 3. a width-7 median filter over frames with reflect padding, passed through when the window
+//!    has at most 3 frames (`src/ops/median_filter_cpu.cc`);
+//! 4. the mean over the heads, `round(Σ / heads)` (`src/ops/mean_cpu.cc`);
+//! 5. rows `first ..= tokens - 2` kept: `<|notimestamps|>` and every text token, the rows DTW
+//!    reads (`compute_alignments`).
+//!
+//! Token probabilities are a softmax over the ids below `<|endoftext|>`, gathered at the next
+//! token, 0 for an id at or past it (`:494-502`). LN-C4 runs DTW on [`post`]'s matrix.
+
+use super::search::Arithmetic;
+
+/// The filter width Whisper aligns with (`median_filter_width=7`).
+pub const MEDIAN_WIDTH: usize = 7;
+
+/// One replayed window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AlignItem {
+    /// Tokens of the replayed sequence: start sequence, `<|notimestamps|>`, text, end token.
+    pub tokens: usize,
+    /// The start sequence's length: the index of `<|notimestamps|>`, the first row kept.
+    pub first: usize,
+    /// Encoder frames of the window (`num_frames / 2`).
+    pub frames: usize,
+}
+
+impl AlignItem {
+    /// Rows of the output matrix: `<|notimestamps|>` and the text tokens.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        self.tokens.saturating_sub(self.first + 1)
+    }
+}
+
+/// Why [`post`] cannot run.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AlignError {
+    /// The attention does not hold `tokens × heads × stride` values, or the item does not fit.
+    #[error("alignment input: {0}")]
+    Shape(&'static str),
+}
+
+/// The post-processed alignment matrix `[rows][frames]` of one item from its captured attention
+/// `probs`, `[tokens][heads][stride]` (`stride >= frames`, the capture's frames per row).
+///
+/// # Errors
+///
+/// [`AlignError::Shape`] for a buffer or item that does not fit.
+pub fn post(
+    probs: &[f32],
+    heads: usize,
+    stride: usize,
+    item: AlignItem,
+    arithmetic: Arithmetic,
+) -> Result<Vec<f32>, AlignError> {
+    let AlignItem {
+        tokens: n,
+        frames: nf,
+        ..
+    } = item;
+    if heads == 0 || probs.len() != n * heads * stride {
+        return Err(AlignError::Shape(
+            "the attention is not tokens × heads × stride",
+        ));
+    }
+    if nf > stride || item.first >= n {
+        return Err(AlignError::Shape(
+            "frames past the stride or no row to keep",
+        ));
+    }
+    if nf == 0 {
+        return Ok(Vec::new());
+    }
+    let z = normalise(probs, heads, stride, item, arithmetic);
+    let at = |i: usize, h: usize, f: usize| (i * heads + h) * stride + f;
+    let mut out = Vec::with_capacity(item.rows() * nf);
+    for i in item.first..item.first + item.rows() {
+        for f in 0..nf {
+            let mut acc = 0.0f32;
+            for h in 0..heads {
+                acc += if nf > MEDIAN_WIDTH / 2 {
+                    let mut window: Vec<f32> = (0..MEDIAN_WIDTH)
+                        .map(|d| z[at(i, h, reflect(f + d, nf))])
+                        .collect();
+                    window.sort_by(f32::total_cmp);
+                    window[MEDIAN_WIDTH / 2]
+                } else {
+                    z[at(i, h, f)]
+                };
+            }
+            #[expect(clippy::cast_precision_loss, reason = "a head count is far below 2^24")]
+            out.push(arithmetic.round(acc / heads as f32));
+        }
+    }
+    Ok(out)
+}
+
+/// Steps 1 and 2: renormalised over the cropped frames, z-normalised over the tokens.
+fn normalise(
+    probs: &[f32],
+    heads: usize,
+    stride: usize,
+    item: AlignItem,
+    arithmetic: Arithmetic,
+) -> Vec<f32> {
+    let AlignItem {
+        tokens: n,
+        frames: nf,
+        ..
+    } = item;
+    let at = |i: usize, h: usize, f: usize| (i * heads + h) * stride + f;
+    let inverse: Vec<f32> = (0..n * heads)
+        .map(|ih| 1.0 / probs[ih * stride..ih * stride + nf].iter().sum::<f32>())
+        .collect();
+    let q = |i: usize, h: usize, f: usize| {
+        arithmetic.round(probs[at(i, h, f)] * inverse[i * heads + h])
+    };
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a token count is far below 2^24"
+    )]
+    let count = n as f32;
+    let mut z = vec![0.0f32; probs.len()];
+    for h in 0..heads {
+        for f in 0..nf {
+            let (mut s, mut ss) = (0.0f32, 0.0f32);
+            for i in 0..n {
+                let v = q(i, h, f);
+                s += v;
+                ss += v * v;
+            }
+            let mean = s / count;
+            let rstd = 1.0 / (ss / count - mean * mean).max(0.0).sqrt();
+            for i in 0..n {
+                z[at(i, h, f)] = arithmetic.round((q(i, h, f) - mean) * rstd);
+            }
+        }
+    }
+    z
+}
+
+/// Tap `j - 3` of an axis of `depth > 3` frames for `j` in `f .. f + 7`, reflected at both ends
+/// without repeating the edge (`src/ops/median_filter_cpu.cc`).
+fn reflect(j: usize, depth: usize) -> usize {
+    let read = j.abs_diff(MEDIAN_WIDTH / 2);
+    if read >= depth {
+        2 * depth - read - 2
+    } else {
+        read
+    }
+}
+
+/// The probability of `next` under a softmax of `logits` over the ids below `eot`; 0 for an id
+/// at or past `eot`.
+#[must_use]
+pub fn token_prob(logits: &[f32], next: u32, eot: u32, arithmetic: Arithmetic) -> f32 {
+    let text: Vec<f32> = logits
+        .iter()
+        .take(eot as usize)
+        .map(|x| arithmetic.round(*x))
+        .collect();
+    let max = text.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let sum: f32 = text.iter().map(|x| (x - max).exp()).sum();
+    text.get(next as usize)
+        .map_or(0.0, |x| arithmetic.round((x - max).exp() * (1.0 / sum)))
+}

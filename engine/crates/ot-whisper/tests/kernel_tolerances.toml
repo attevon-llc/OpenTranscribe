@@ -28,6 +28,22 @@ max_rel_l2 = 0.002
 [classes.front_end]
 max_abs = 0.001
 
+# Search semantics against the recorded CTranslate2 4.8.4 runs (plan section 3.2): `differing` counts
+# windows whose token sequences differ; `max_abs` is over the scores of the windows that agree.
+# Greedy must agree on every window.
+[classes.search_greedy]
+max_differing_fraction = 0.0
+max_abs = 1e-4
+
+# Beam search: at least 99% of windows identical, scores within 1e-4, every difference a tie.
+[classes.search_beam]
+max_differing_fraction = 0.01
+max_abs = 1e-4
+
+# A probability in FP32 against its oracle.
+[classes.probability]
+max_abs = 1e-4
+
 # Kernels, with the class that fits (plan section 3.2). The first kernel leg records the measured
 # agreement; a limit tighter than the class may follow from it, a looser one needs a reason.
 
@@ -117,4 +133,35 @@ class = "accumulation_order"
 class = "accumulation_order"
 
 [kernels.wdec_gemv_8]
+class = "accumulation_order"
+
+# The search kernels (LN-B4), judged by replaying ct2_search.json on the device
+# (kernels::leg::search). The rules are judged through every replayed window and directly on the
+# no-speech probability; the top-k through the beam windows.
+[kernels.wsearch_rules]
+class = "probability"
+
+[kernels.wsearch_argmax]
+class = "search_greedy"
+
+[kernels.wsearch_logsoftmax_topk]
+class = "search_beam"
+
+[kernels.wsearch_beam_apply]
+class = "search_beam"
+
+# Against the host reference's draws with the same Philox keys; the device's Gumbel noise is
+# libdevice's logf, the host's Rust's ln, so a near-tie may go the other way.
+[kernels.wsearch_sample]
+class = "search_beam"
+
+# A softmax over the text vocabulary, summed in another order than the reference's.
+[kernels.wsearch_token_prob]
+class = "accumulation_order"
+
+# Row sums in another order than the reference's; judged through walign_post.
+[kernels.walign_norm]
+class = "accumulation_order"
+
+[kernels.walign_post]
 class = "accumulation_order"

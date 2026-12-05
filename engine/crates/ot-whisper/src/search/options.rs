@@ -8,6 +8,10 @@
 //! Options this runtime does not implement are **rejected** by [`DecodeOptions::validate`], never
 //! dropped: a hard `prefix` and `condition_on_previous_text` (plan section 2.1; sequential
 //! seek-based long-form is not in v0.8.0).
+//!
+//! `no_repeat_ngram_size` is **accepted**: the reference implements it and the device rules
+//! kernel (`wsearch_rules`, LN-B4) runs it, as a lane-wide rule, so it is supported end to end
+//! (LN-B4's decision of 2026-12-05, which supersedes plan section 2.1's exclusion).
 
 use super::DecodeError;
 
@@ -58,7 +62,9 @@ pub struct DecodeOptions {
     pub length_penalty: f64,
     /// Penalty on the logits of tokens already generated (> 1 penalises).
     pub repetition_penalty: f64,
-    /// Forbid repeating an n-gram of this size; 0 disables.
+    /// Forbid repeating an n-gram of this size; 0 disables. Supported on the device
+    /// (`wsearch_rules`); a lane serves one value, so windows with different sizes take
+    /// different lanes.
     pub no_repeat_ngram_size: u32,
     /// Limit on new tokens; `None` lets the decoder use its context.
     pub max_new_tokens: Option<u32>,
@@ -223,6 +229,17 @@ mod tests {
             options.validate(),
             Err(DecodeError::Unsupported(m)) if m.starts_with("condition_on_previous_text")
         ));
+    }
+
+    #[test]
+    fn no_repeat_ngram_size_is_accepted_because_the_device_runs_it() {
+        for size in [1, 2, 3, 447] {
+            let options = DecodeOptions {
+                no_repeat_ngram_size: size,
+                ..batched()
+            };
+            assert_eq!(options.validate(), Ok(()), "size {size}");
+        }
     }
 
     #[test]

@@ -47,6 +47,10 @@ pub mod leg;
     reason = "kernel launches are driver FFI; each carries a SAFETY note"
 )]
 pub mod mel;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod search;
 
 /// The build policy: the tiers the `kernels-*` features embed, the tiers with shipped kernels,

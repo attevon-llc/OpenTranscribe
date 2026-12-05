@@ -89,6 +89,9 @@
   - windows that stream from DevicePcm to the encoder in admission batches, with no whole-file
     feature tensor, and results put back in order by window index;
   - timestamp-token mode with segment splitting, for requests that set `without_timestamps=false`.
+- `no_repeat_ngram_size`, although v0.7.0 never sets it (F17): LN-C3's reference implements
+  it and `wsearch_rules` runs it as a lane-wide rule, so options accept it (LN-B4's decision,
+  2026-12-05; it was listed as excluded here before).
 - Word timestamps from the alignment heads, DTW, and the shared word-assembly module
   (`ot-engine-asr/src/whisper/words.rs`, L2-B).
 - FP16 by default, an FP32 oracle mode, CUDA graphs for the encoder and the decode lane, fused
@@ -100,7 +103,6 @@
 
 - Sequential seek-based long-form with `condition_on_previous_text`. v0.7.0 never ran it (F12);
   it cannot batch the windows of one file; and it is the mode with hallucination loops.
-- `no_repeat_ngram_size`. v0.7.0 never sets it (F17).
 - A native CPU Whisper (D19: CT2 int8 stays the CPU tier through v0.8.x).
 - CTC refinement of word times [WS §2].
 
@@ -188,7 +190,7 @@ builds for. GEMMs are cuBLASLt `MatmulPlan`s and are not kernels.
 | 22 | `wsearch_beam_apply` | wsearch · sm75 | per group: merge `W × 2W` candidates with cumulative scores, record finished hypotheses (snapshot of the history row, score, length), apply patience, write tokens, scores, lengths and the new history rows | new; CT2 `decoding.cc:425-720` | B4 |
 | 23 | `wsearch_sample` | wsearch · sm75 | Gumbel-max sampling with a counter-based generator keyed on (seed, window, row, step) | new | B4 |
 | 24 | `wsearch_token_prob` | wsearch · sm75 | softmax over ids below eot, gathered at the forced next token (word probability) | new; CT2 `whisper.cc:494-502` | B4 |
-| 25 | `walign_post` | walign · sm75 | z-normalise over tokens, median filter width 7 with reflect padding, mean over heads, cropped to `num_frames`; FP16 out | new on the device; M `align.rs:8-62` and CT2 `whisper.cc:386-401` as references | B4 |
+| 25 | `walign_norm`, `walign_post` | walign · sm75 | renormalise each head over the cropped `num_frames` and z-normalise over tokens (`walign_norm`, one block per head and item); median filter width 7 with reflect padding and mean over heads, rows packed per item (`walign_post`, one block per row and item); FP16 out. Two kernels because the first needs every token of a head and the second every head of a token | new on the device; M `align.rs:8-62` and CT2 `whisper.cc:386-401` as references | B4 |
 | 26 | `wmel_frames` | wmel · sm75 | DevicePcm pages + window list → Hann-windowed frames `[B·3000, 400]` FP32, reflect-padded as the reference STFT | new; S `fbank_frame_window` | B3 |
 | 27 | `wmel_power_mel_log` | wmel · sm75 | power of the DFT GEMM output, sparse mel rows, `log10(max(·, 1e-10))` | new; S `fbank_power`, `fbank_mel_sparse` | B3 |
 | 28 | `wmel_range` | wmel · sm75 | per-window max over the valid frames, clamp to max − 8, `(x + 4) / 4`, zero-fill or silence-fill the padding per mode, FP16 `[B, n_mels, 3000]` | new; FW `feature_extractor.py:226-228` | B3 |
@@ -797,9 +799,8 @@ not count: the harness, the device log-mel, the sm_75 tier and the hand-over.
   - No prompt builder: `get_prompt` is ported once, by L2-B (`ot-engine-asr/src/whisper/prompt.rs`).
     This crate takes prompt token ids. Its tests use the prompts the oracles dumped.
   - `search/options.rs`: v0.7.0's option surface, validated, mapped from [W2 §2.4]'s
-    `DecodeOptions` by LN-D. `prefix`,
-    `no_repeat_ngram_size > 0` and `condition_on_previous_text` are rejected with a clear error,
-    never dropped silently.
+    `DecodeOptions` by LN-D. `prefix` and `condition_on_previous_text` are rejected with a
+    clear error, never dropped silently (`no_repeat_ngram_size` is supported, section 2.1).
   - `search/finish.rs` (best finished hypothesis by `score / length^penalty`; `avg_logprob` as
     faster-whisper computes it at `:238-249`), `search/quality.rs` (compression ratio,
     no-speech rule; the caller supplies the token-to-text function), `search/fallback.rs` (which groups are re-admitted at which temperature,

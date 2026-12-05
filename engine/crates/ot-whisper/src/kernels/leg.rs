@@ -4,12 +4,18 @@
 //! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
 //! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`dec`]
-//! for `wdec`, [`mel`] for `wmel`.
+//! for `wdec`, [`mel`] for `wmel`, [`search`] for `wsearch` (the recorded CTranslate2 runs
+//! replayed on the device, [`goldens`], [`lane_image`]) and [`align`] for `walign` and
+//! `wsearch_token_prob`.
 
+pub mod align;
 pub mod attn;
 pub mod dec;
 pub mod enc;
+pub mod goldens;
+pub mod lane_image;
 pub mod mel;
+pub mod search;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -67,6 +73,8 @@ pub struct LegOracles {
     /// The log-mel fixture directory: its s16 clips are the `wmel` cases' input
     /// (`scripts/wn_oracle/oracle_mel.py`).
     pub mel: PathBuf,
+    /// Recorded CTranslate2 4.8.4 search runs (`scripts/wn_oracle/search_semantics_ct2.py`).
+    pub search_goldens: PathBuf,
 }
 
 impl LegOracles {
@@ -76,6 +84,7 @@ impl LegOracles {
         Self {
             gelu_table: fixtures.join("gelu/gelu_f16.bin"),
             mel: fixtures.join("mel"),
+            search_goldens: fixtures.join("ct2_search.json"),
         }
     }
 }
@@ -95,6 +104,8 @@ pub fn run(
     rows.extend(attn::rows(runtime, tolerances)?);
     rows.extend(dec::rows(runtime, tolerances)?);
     rows.extend(mel::rows(runtime, tolerances, &oracles.mel)?);
+    rows.extend(search::rows(runtime, tolerances, &oracles.search_goldens)?);
+    rows.extend(align::rows(runtime, tolerances)?);
     Ok(rows)
 }
 

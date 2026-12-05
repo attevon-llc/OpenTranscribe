@@ -7,11 +7,21 @@
 #     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
-#   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings
-#   test    cargo test --workspace --locked
-#   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied
+#   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same for the
+#           two crates the `kernels` feature touches, with that feature on
+#   test    cargo test --workspace --locked, then those two crates with `kernels` on
+#   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same two
+#           crates with `kernels` on
 #   deny    cargo deny check (licences, bans, sources, advisories)
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
+#
+# The `kernels` feature is off by default (`cargo xtask kernels check` fails if a default build
+# turns it on while an area is source-only), so the default runs never compile TopK, the embedded
+# artifacts or `ot-engine client topk-bench`. The second leg of clippy, test and doc does, for
+# just `ot-engine-gpu` and `ot-engine-server`: the only crates with feature-gated code, so every
+# other crate is reused from the default leg (same target dir, same flags) and nothing builds
+# twice. The GPU-only tests (`topk_gpu`, `real_device`) stay env-gated or `#[ignore]`d and pass
+# or skip without a card.
 #
 # Runs from engine/. CARGO_TARGET_DIR defaults to <repo>/.claude/tmp/cargo-target/hooks (never
 # into the tree); a lane exports its own. Incremental builds are off (engine/.cargo/config.toml) so the
@@ -32,13 +42,26 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/hooks}"
 cd "$REPO_ROOT/engine"
 
+# Packages that own `kernels` code, and the one flag that turns it on for both.
+KERNEL_PKGS=(-p ot-engine-gpu -p ot-engine-server)
+KERNEL_FEATURES=(--features ot-engine-server/kernels)
+
 run_fmt() { cargo fmt --all -- --check; }
 
-run_clippy() { cargo clippy --workspace --all-targets --locked -- -D warnings; }
+run_clippy() {
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+  cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
+}
 
-run_test() { cargo test --workspace --locked; }
+run_test() {
+  cargo test --workspace --locked
+  cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
+}
 
-run_doc() { RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked; }
+run_doc() {
+  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+  RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
+}
 
 run_deny() {
   command -v cargo-deny >/dev/null || {

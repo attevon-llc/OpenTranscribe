@@ -106,6 +106,37 @@ fn a_malformed_env_value_names_the_variable() {
     assert!(text.contains("gpu.pcm_arena_mb"), "{text}");
 }
 
+// figment 0.10.19 `value/escape.rs` slices a quoted value at a CHAR index used as a BYTE index, so
+// a non-ASCII character before a backslash panics (or silently drops text). The loader must turn
+// that operator input into an error naming the variable. Found by `props.rs`.
+#[test]
+fn a_quoted_env_value_with_non_ascii_before_an_escape_is_an_error_not_a_panic() {
+    let env = MapEnv::new([("OT_ENGINE__GPU__PROFILE", "\"\u{a1}\\a\"")]);
+    let text = issues(&load_with(None, &env).unwrap_err());
+    assert!(text.contains("OT_ENGINE__GPU__PROFILE"), "{text}");
+    assert!(text.contains("non-ASCII"), "{text}");
+}
+
+#[test]
+fn the_proptest_counterexample_is_an_error_not_a_panic() {
+    let env = MapEnv::new([("OT_ENGINE___", "\"\u{a1}\\a\"")]);
+    assert!(load_with(None, &env).is_err());
+}
+
+#[test]
+fn an_ascii_escape_in_a_quoted_env_value_still_parses() {
+    let env = MapEnv::new([("OT_ENGINE__DECODE__ALLOWED_HOSTS", "[\"a\\tb\"]")]);
+    let c = load_with(None, &env).unwrap().config;
+    assert_eq!(c.decode.allowed_hosts, ["a\tb"]);
+}
+
+#[test]
+fn non_ascii_without_a_backslash_is_accepted_as_before() {
+    let env = MapEnv::new([("OT_ENGINE__DECODE__ALLOWED_HOSTS", "[\"h\u{e9}.example\"]")]);
+    let c = load_with(None, &env).unwrap().config;
+    assert_eq!(c.decode.allowed_hosts, ["h\u{e9}.example"]);
+}
+
 #[test]
 fn a_misspelt_env_key_is_rejected_not_ignored() {
     let env = MapEnv::new([("OT_ENGINE__GPU__PCM_ARENAA_MB", "5")]);

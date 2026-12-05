@@ -8,8 +8,10 @@ name: Engine
 # (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
 # arm is called through scripts/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
 # CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
-# arm is missing here. Later lanes add their steps beside these (xtask upstream check
-# --offline, the proto drift check).
+# arm is missing here. The clippy, test and doc arms each run a second leg with the `kernels`
+# feature on (default builds never compile TopK or `ot-engine client topk-bench`), scoped to the
+# two crates that own gated code; test_engine_gates_wired.py fails if a leg is dropped. Later
+# lanes add their steps beside these (xtask upstream check --offline, the proto drift check).
 #
 # Patched upstream crates: CI cannot see the local clones under /mnt/nvm/repos/<crate> that the
 # image and local builds patch in (engine/README.md, owner decision 2026-12-05), so every gate
@@ -77,13 +79,13 @@ jobs:
       - name: fmt
         run: scripts/engine-cargo-hook.sh fmt
 
-      - name: clippy
+      - name: clippy (workspace, then the kernels feature)
         run: scripts/engine-cargo-hook.sh clippy
 
-      - name: test (includes the layering test)
+      - name: test (workspace incl. the layering test, then the kernels feature)
         run: scripts/engine-cargo-hook.sh test
 
-      - name: doc
+      - name: doc (workspace, then the kernels feature)
         run: scripts/engine-cargo-hook.sh doc
 
       - name: deny

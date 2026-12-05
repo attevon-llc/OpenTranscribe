@@ -628,6 +628,47 @@ def oom_detected(gpu_workers: list[str]) -> bool:
     return False
 
 
+# The provider media_file.diarization_provider records when the native sidecar served diarization
+# (diarizer_native.py sets "native"; the PyAnnote fallback records "pyannote").
+NATIVE_PROVIDER = 'native'
+# Levels whose files were not all served by the sidecar; main() exits non-zero if any.
+FALLBACK_LEVELS: list[str] = []
+
+
+def provenance_verdict(rows: list[list[str]]) -> str:
+    """'yes' only if there is at least one row and every row names the native sidecar.
+
+    A NULL/empty provider and "no rows" both fail closed: a level whose engine cannot be
+    proven is never mixed into the baseline.
+    """
+    if rows and all(r and r[0] == NATIVE_PROVIDER for r in rows):
+        return 'yes'
+    return 'fallback'
+
+
+def fetch_provenance() -> list[list[str]]:
+    """The diarization provider of every completed file in this level's (fresh) database."""
+    os.environ['BENCHMARK_DB_CONTAINER'] = f'{PROJECT}-postgres'
+    sys.path.insert(0, str(REPO / 'scripts'))
+    try:
+        from bench_parallel import backend_api
+    finally:
+        sys.path.remove(str(REPO / 'scripts'))
+    return backend_api.db_query(
+        "SELECT COALESCE(diarization_provider, '') FROM media_file "
+        "WHERE status = 'completed' AND NOT diarization_disabled"
+    )
+
+
+def exit_on_fallback() -> None:
+    if FALLBACK_LEVELS:
+        log(
+            f'FATAL: {len(FALLBACK_LEVELS)} level(s) fell back to PyAnnote and are recorded '
+            f'stable=fallback: {", ".join(FALLBACK_LEVELS)}'
+        )
+        sys.exit(1)
+
+
 def run_level(
     phase: Phase, conc: int, corpus_path: Path, n_files: int, dual_a6000: int, dual_ti: int
 ) -> dict | None:
@@ -700,6 +741,11 @@ def run_level(
         if rc != 0:
             log(f'ABORT: benchmark_parallel exited {rc} for {label} — not recording.')
             return None
+        if provenance_verdict(fetch_provenance()) != 'yes':
+            log(f'FALLBACK: {label} was not served entirely by the native sidecar.')
+            FALLBACK_LEVELS.append(label)
+            if stable != 'oom':
+                stable = 'fallback'
 
         metrics = json.loads((outdir / 'metrics.json').read_text())
         batches = metrics.get('batches', [])
@@ -865,6 +911,7 @@ def main() -> None:
         log('Results so far:\n' + RESULTS_TSV.read_text())
     log(f'Raw per-level data: {OUTROOT}/')
     log('Collate with: backend/venv/bin/python scripts/collate_benchmark.py')
+    exit_on_fallback()
 
 
 if __name__ == '__main__':

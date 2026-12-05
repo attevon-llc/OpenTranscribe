@@ -151,3 +151,28 @@ def test_models_dir_skips_an_empty_standard_dir_for_the_legacy_one(rb, tmp_path)
 
 def test_models_dir_falls_back_to_the_standard_path_when_nothing_exists(rb, tmp_path):
     assert rb.resolve_diar_native_models_dir({}, tmp_path) == "./models/diar-native"
+
+
+def test_provenance_all_native_is_stable(rb):
+    assert rb.provenance_verdict([["native"], ["native"]]) == "yes"
+
+
+def test_provenance_any_pyannote_row_is_a_fallback(rb):
+    assert rb.provenance_verdict([["native"], ["pyannote"]]) == "fallback"
+
+
+def test_provenance_null_provider_is_a_fallback(rb):
+    assert rb.provenance_verdict([["native"], [""]]) == "fallback"
+
+
+def test_provenance_no_rows_fails_closed(rb):
+    assert rb.provenance_verdict([]) == "fallback"
+
+
+def test_a_fallback_level_makes_main_exit_nonzero(rb, monkeypatch):
+    monkeypatch.setattr(rb, "FALLBACK_LEVELS", ["ti_solo_conc1"])
+    with pytest.raises(SystemExit) as exc:
+        rb.exit_on_fallback()
+    assert exc.value.code == 1
+    monkeypatch.setattr(rb, "FALLBACK_LEVELS", [])
+    rb.exit_on_fallback()

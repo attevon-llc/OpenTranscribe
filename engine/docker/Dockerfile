@@ -91,6 +91,11 @@ RUN groupadd -r appuser \
 
 COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 
+# The decoded-PCM spool (scratch.spool_dir). The compose named volume mounted here takes this
+# owner when it is first created; without it the volume is root-owned and the non-root engine
+# cannot write it (docker-compose.engine.yml).
+RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
+
 # Which local branch and commit each patched crate was built from ("" = all from crates.io).
 ARG ENGINE_PATCHED_CRATES=""
 LABEL org.opentranscribe.engine.patched-crates="${ENGINE_PATCHED_CRATES}"

@@ -1,0 +1,18 @@
+# SWEEP-ONLY — loaded by `./opentr.sh start dev --with-engine --with-engine-sweep`, never by
+# `--with-engine` alone and never by anything automatic.
+#
+# `ot-engine serve` refuses to start while a configuration value is pending an M0 measurement
+# row (S1, S4, S4b, S8, S14, L0-G 3a). engine/config/operator.sweep.toml fills those rows with
+# values that are NOT MEASURED and only chosen to be safe on the 12 GB RTX 3080 Ti, so the wave
+# sweep can run before M0 exists. This overlay mounts that file and points `serve` at it as the
+# operator file (precedence: defaults < profile < operator file < OT_ENGINE__* environment).
+# Numbers taken with it are sweep numbers, not G1 numbers.
+#
+# Delete this file, the flag and the operator file together when M0's go-no-go.md lands and the
+# profiles carry the measured values.
+
+services:
+  ot-engine:
+    command: ["serve", "--operator-file", "/etc/ot-engine/operator.sweep.toml"]
+    volumes:
+      - ./engine/config/operator.sweep.toml:/etc/ot-engine/operator.sweep.toml:ro

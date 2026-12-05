@@ -1,0 +1,141 @@
+# The v0.8.0 Rust engine (`ot-engine`) — ADDITIVE overlay, opt-in for now.
+#
+#   ./opentr.sh start dev --with-engine                 # CPU-safe on its own; adds the GPU file on a GPU host
+#   ./opentr.sh start dev --with-engine --gpu-device 1  # the engine and every other AI worker on GPU 1
+#   ./opentr.sh start dev --with-engine --with-engine-sweep   # wave sweep only: SWEEP-ONLY config values
+#
+# What it does: starts `ot-engine` and points the Python side at it through the SAME variable
+# the diar-native sidecar uses, `DIAR_NATIVE_URL`, because the engine serves the sidecar's own
+# routes (`/diarize`, `/embed_window`, `/healthz`, `/readyz`) on :8710. The Python code keeps
+# its APIs, routing and Celery jobs (owner ruling D8); only the diarization and embedding hop changes.
+# It replaces the diar-native overlay for a run, so opentr.sh refuses both flags together: they
+# set the same variable and the later file would win silently.
+#
+# CPU-safe: this file carries no device reservation and no `ports:`. The GPU reservation lives
+# in docker-compose.engine-gpu.yml, loaded next to docker-compose.gpu.yml (same rule as #660 for
+# the sidecar: compose has no `if`, so a GPU stanza here would break every CPU host).
+# No port is published: the workers reach the engine over the compose network, and the host
+# reaches it through `./opentr.sh engine <args>` (which runs `ot-engine` inside the container).
+#
+# The internal secret: a compose secret mounted at /run/secrets/ot_engine_internal_secret on the
+# engine and on every service that calls it. It is a file, never an environment variable.
+# scripts/lib/engine-overlay.sh creates it (32 random bytes, hex, mode 0600) on first use and
+# never prints it. The engine's `auth.compat_routes_require_secret` is true (its default), so the
+# compatible routes refuse a call without it.
+#
+# Why `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and `ALLOWED_HOSTS=["minio:9000"]` are set
+# here and nowhere else: the engine fetches presigned URLs, and its SSRF fence refuses loopback
+# and private addresses unless the operator opts in. This stack's MinIO is `minio:9000` on the
+# compose network, a private address, so the in-network case needs the opt-in; the allow-list
+# names exactly that one host:port, so a forged URL still cannot reach any other private
+# address, and link-local (the cloud metadata address) stays refused whatever this says. A
+# deployment whose object store is outside the compose network sets neither.
+#
+# Models: `${MODEL_CACHE_DIR:-./models}/engine` is mounted at /models/engine. `ot-engine models
+# pull` puts the pinned sets there from a one-shot container (`./opentr.sh engine models pull
+# --set diar`); the serving container never downloads. It is read-write because the engine
+# writes the speakrs tune file and the CUDA kernel cache under it (docker-compose.engine-gpu.yml)
+# and `models verify` writes its marker there.
+
+services:
+  ot-engine:
+    image: ${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}
+    # `./opentr.sh build --with-engine` builds this; `start` builds it when it is missing.
+    # scripts/engine-image-build.sh adds the patched-crate contexts for a build of local clones.
+    build:
+      context: .
+      dockerfile: engine/docker/Dockerfile
+    # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and
+    # the models directory are writable by both. CONTAINER_UID_GID follows the rest of the stack.
+    user: "${CONTAINER_UID_GID:-1000:999}"
+    restart: unless-stopped
+    # The fault latch exits 75 and this policy starts a fresh process.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Shorter than nothing and longer than shutdown.drain_s (25 s): in-flight jobs finish or end
+    # with UNAVAILABLE before Docker sends SIGKILL, which must never reach a CUDA process.
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    environment:
+      # CPU unless docker-compose.engine-gpu.yml is loaded and sets `auto`.
+      - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
+      - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
+      - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
+    volumes:
+      # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
+      # the engine has no reason to write or unlink a worker's in-flight file.
+      - pipeline_scratch:/scratch/opentranscribe:ro
+      - engine_spool:/var/lib/ot-engine/spool
+      - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
+    secrets:
+      - ot_engine_internal_secret
+    healthcheck:
+      # The process is serving. Readiness (models verified and loaded) is /readyz:
+      # `./opentr.sh engine healthcheck --ready`.
+      test: ["CMD", "ot-engine", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Every service that calls the engine takes the same URL and the same secret as it took for
+  # the sidecar (docker-compose.diar-native.yml): the diarize-capable workers, the CPU worker
+  # that extracts speaker embeddings, and the backend that reports the engine's status.
+  backend:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-worker:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-cpu-worker:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-worker-gpu-scaled:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-worker-gpu-diarize:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-worker-gpu-transcribe:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+secrets:
+  ot_engine_internal_secret:
+    file: ${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}
+
+volumes:
+  # Decoded PCM spools here (scratch.spool_dir). A named volume so it is disk-backed, bounded
+  # by scratch.spool_max_bytes, and re-pinned into a --fresh project for free.
+  engine_spool:

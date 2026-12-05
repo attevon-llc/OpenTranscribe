@@ -6,7 +6,7 @@
   import { goto, beforeNavigate } from '$app/navigation';
   import axiosInstance, { isRequestCancelled } from '$lib/axios';
   import { t } from '$stores/locale';
-  import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
+  import { getErrorMessage, getErrorStatus, searchSyntaxErrorKey } from '$lib/utils/apiError';
   import { searchStore, type SearchResponse, type SearchOccurrence, type SearchSource, SEARCH_SOURCES } from '$stores/search';
   import SearchResultsBody from '$components/search/SearchResultsBody.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
@@ -16,6 +16,7 @@
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
   import SearchAutocomplete from '$components/search/SearchAutocomplete.svelte';
+  import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
   import SortDropdown, { type SortOption } from '$components/ui/SortDropdown.svelte';
   import type { PlayerHandle } from '$lib/player/types';
   import {
@@ -288,6 +289,8 @@
         // Localized throttle copy, not the English string
         // rate_limit_exceeded_handler puts in the response detail (issue #904).
         searchStore.setError($t('common.rateLimited'));
+      } else if (searchSyntaxErrorKey(e)) {
+        searchStore.setError($t(searchSyntaxErrorKey(e) as string));
       } else {
         console.error('Search failed:', e);
         searchStore.setError(getErrorMessage(e, $t('search.searchFailed')));
@@ -585,6 +588,7 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </button>
+          <SearchSyntaxHelp />
         </div>
 
         {#if $searchStore.query}

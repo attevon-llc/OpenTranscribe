@@ -6724,5 +6724,21 @@
   "settings.auditLog.events.serviceTokenCreate": "إنشاء رمز خدمة",
   "settings.auditLog.events.serviceTokenRotate": "تدوير رمز خدمة",
   "settings.auditLog.events.serviceTokenRevoke": "إلغاء رمز خدمة",
-  "settings.auditLog.events.serviceTokenRefused": "رفض رمز خدمة"
+  "settings.auditLog.events.serviceTokenRefused": "رفض رمز خدمة",
+  "searchSyntax.label": "مساعدة صياغة البحث",
+  "searchSyntax.title": "صياغة البحث",
+  "searchSyntax.phrase": "عبارة حرفية",
+  "searchSyntax.exclude": "استبعاد كلمة أو عبارة",
+  "searchSyntax.or": "إحدى الكلمتين (OR بأحرف كبيرة)",
+  "searchSyntax.speaker": "قالها متحدث معيّن",
+  "searchSyntax.tag": "لها وسم",
+  "searchSyntax.collection": "ضمن مجموعة",
+  "searchSyntax.date": "سُجّل في تاريخ، بعد (>) أو قبل (<) أو بين (..)",
+  "searchSyntax.type": "صوت أو فيديو",
+  "searchSyntax.lang": "رمز اللغة",
+  "search.syntax.invalid_date": "تاريخ في البحث غير صالح. استخدم 2026-11 أو 2026-11-03 أو >2026-01-01 أو 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: يقبل audio أو video فقط.",
+  "search.syntax.invalid_language": "lang: يتطلب رمز لغة مثل en أو de.",
+  "search.syntax.too_many_values": "قيم كثيرة جدًا لعامل بحث واحد.",
+  "search.syntax.single_value": "يمكن استخدام هذا العامل مرة واحدة فقط."
 }

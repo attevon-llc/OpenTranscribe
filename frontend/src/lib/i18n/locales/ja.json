@@ -6274,5 +6274,21 @@
   "settings.auditLog.events.serviceTokenCreate": "サービストークン作成",
   "settings.auditLog.events.serviceTokenRotate": "サービストークンのローテーション",
   "settings.auditLog.events.serviceTokenRevoke": "サービストークンの取り消し",
-  "settings.auditLog.events.serviceTokenRefused": "サービストークン拒否"
+  "settings.auditLog.events.serviceTokenRefused": "サービストークン拒否",
+  "searchSyntax.label": "検索構文のヘルプ",
+  "searchSyntax.title": "検索構文",
+  "searchSyntax.phrase": "完全一致のフレーズ",
+  "searchSyntax.exclude": "単語やフレーズを除外",
+  "searchSyntax.or": "どちらかの語(大文字の OR)",
+  "searchSyntax.speaker": "特定の話者の発言",
+  "searchSyntax.tag": "タグが付いている",
+  "searchSyntax.collection": "コレクション内",
+  "searchSyntax.date": "録音日、以降(>)、以前(<)、または期間(..)",
+  "searchSyntax.type": "音声または動画",
+  "searchSyntax.lang": "言語コード",
+  "search.syntax.invalid_date": "検索内の日付が無効です。2026-11、2026-11-03、>2026-01-01、2026-01..2026-03 の形式で指定してください。",
+  "search.syntax.invalid_type": "type: には audio または video を指定できます。",
+  "search.syntax.invalid_language": "lang: には en や de などの言語コードが必要です。",
+  "search.syntax.too_many_values": "1つの検索演算子に指定できる値が多すぎます。",
+  "search.syntax.single_value": "この演算子は1回だけ使用できます。"
 }

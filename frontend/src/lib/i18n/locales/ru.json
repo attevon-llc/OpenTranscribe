@@ -6544,5 +6544,21 @@
   "settings.auditLog.events.serviceTokenCreate": "Сервисный токен создан",
   "settings.auditLog.events.serviceTokenRotate": "Сервисный токен заменён",
   "settings.auditLog.events.serviceTokenRevoke": "Сервисный токен отозван",
-  "settings.auditLog.events.serviceTokenRefused": "Сервисный токен отклонён"
+  "settings.auditLog.events.serviceTokenRefused": "Сервисный токен отклонён",
+  "searchSyntax.label": "Справка по синтаксису поиска",
+  "searchSyntax.title": "Синтаксис поиска",
+  "searchSyntax.phrase": "Точная фраза",
+  "searchSyntax.exclude": "Исключить слово или фразу",
+  "searchSyntax.or": "Любое из слов (OR заглавными)",
+  "searchSyntax.speaker": "Сказано говорящим",
+  "searchSyntax.tag": "Есть тег",
+  "searchSyntax.collection": "В коллекции",
+  "searchSyntax.date": "Записано в дату, после (>), до (<) или между (..)",
+  "searchSyntax.type": "Аудио или видео",
+  "searchSyntax.lang": "Код языка",
+  "search.syntax.invalid_date": "Дата в поиске недействительна. Используйте 2026-11, 2026-11-03, >2026-01-01 или 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: принимает audio или video.",
+  "search.syntax.invalid_language": "lang: требует код языка, например en или de.",
+  "search.syntax.too_many_values": "Слишком много значений для одного оператора поиска.",
+  "search.syntax.single_value": "Этот оператор можно использовать только один раз."
 }

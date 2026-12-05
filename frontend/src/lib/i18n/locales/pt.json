@@ -6454,5 +6454,21 @@
   "settings.auditLog.events.serviceTokenCreate": "Token de serviço criado",
   "settings.auditLog.events.serviceTokenRotate": "Token de serviço rotacionado",
   "settings.auditLog.events.serviceTokenRevoke": "Token de serviço revogado",
-  "settings.auditLog.events.serviceTokenRefused": "Token de serviço recusado"
+  "settings.auditLog.events.serviceTokenRefused": "Token de serviço recusado",
+  "searchSyntax.label": "Ajuda da sintaxe de pesquisa",
+  "searchSyntax.title": "Sintaxe de pesquisa",
+  "searchSyntax.phrase": "Frase exata",
+  "searchSyntax.exclude": "Excluir uma palavra ou frase",
+  "searchSyntax.or": "Qualquer uma das palavras (OR em maiúsculas)",
+  "searchSyntax.speaker": "Dito por um locutor",
+  "searchSyntax.tag": "Tem uma etiqueta",
+  "searchSyntax.collection": "Numa coleção",
+  "searchSyntax.date": "Gravado numa data, depois (>), antes (<) ou entre (..)",
+  "searchSyntax.type": "Áudio ou vídeo",
+  "searchSyntax.lang": "Código de idioma",
+  "search.syntax.invalid_date": "Uma data na pesquisa não é válida. Use 2026-11, 2026-11-03, >2026-01-01 ou 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: aceita audio ou video.",
+  "search.syntax.invalid_language": "lang: precisa de um código de idioma como en ou de.",
+  "search.syntax.too_many_values": "Valores demais para um operador de pesquisa.",
+  "search.syntax.single_value": "Este operador só pode ser usado uma vez."
 }

@@ -304,3 +304,25 @@ describe('withAsync', () => {
     expect(calls).toBe(2);
   });
 });
+
+describe('searchSyntaxErrorKey', () => {
+  const refusal = (status: number, code: unknown) => ({
+    response: { status, data: { detail: { code, operator: 'date' } } },
+  });
+
+  it('maps a 400 with a known operator code to its i18n key', async () => {
+    const { searchSyntaxErrorKey } = await import('./apiError');
+    expect(searchSyntaxErrorKey(refusal(400, 'search.syntax.invalid_date'))).toBe(
+      'search.syntax.invalid_date'
+    );
+  });
+
+  it('ignores other statuses, unknown codes and plain-string details', async () => {
+    const { searchSyntaxErrorKey } = await import('./apiError');
+    expect(searchSyntaxErrorKey(refusal(500, 'search.syntax.invalid_date'))).toBeUndefined();
+    expect(searchSyntaxErrorKey(refusal(400, 'search.syntax.nope'))).toBeUndefined();
+    expect(
+      searchSyntaxErrorKey({ response: { status: 400, data: { detail: 'bad' } } })
+    ).toBeUndefined();
+  });
+});

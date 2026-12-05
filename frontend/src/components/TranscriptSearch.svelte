@@ -10,6 +10,7 @@
   import { isRequestCancelled } from '$lib/axios';
   import { createDebouncedHandler } from '$lib/utils/debounce';
   import SearchBar from '$components/ui/SearchBar.svelte';
+  import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
 
   export let transcriptSegments: TranscriptSegment[] = [];
   export let speakerList: Speaker[] = [];
@@ -353,6 +354,7 @@
       on:previous={navigateToPrevious}
       on:keydown={handleBarKeydown}
     />
+    <SearchSyntaxHelp />
     <button
       class="jump-button"
       on:click={seekToCurrentMatch}

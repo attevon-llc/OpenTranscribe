@@ -44,7 +44,7 @@ def _latency(p95: float) -> dict:
             "keyword": {"page1": {"p95": p95}},
             "hybrid": {"page1": {"p95": p95}, "page5": {"p95": p95}},
         },
-        "shapes": {n: {"p95": p95} for n in ("facets", "suggest", "infile")},
+        "shapes": {n: {"p95": p95} for n in ("facets", "suggest", "didyoumean", "infile")},
     }
 
 
@@ -53,7 +53,7 @@ class TestSlo:
         budgets = json.loads(SLO_FILE.read_text())
         assert rag_bench.slo.slo_violations(budgets, _latency(10.0)) == []
         problems = rag_bench.slo.slo_violations(budgets, _latency(10_000.0))
-        assert len(problems) == 6  # every budgeted shape
+        assert len(problems) == 7  # every budgeted shape (didyoumean joined with f79060934)
         assert all("exceeds" in p for p in problems)
 
     def test_exactly_at_budget_passes(self, rag_bench) -> None:

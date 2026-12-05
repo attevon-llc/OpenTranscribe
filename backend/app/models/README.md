@@ -38,6 +38,7 @@ Every model must be exported from `__init__.py`, the canonical import surface (a
 - `topic.py` - `TopicSuggestion`: LLM-suggested tags and collections
 - `file_facts.py` - `FileFacts`: deterministic ingest artifacts (facts, digest, keyphrases), a 1:1 sidecar of `media_file`
 - `pipeline_timing.py` - `FilePipelineTiming`: end-to-end pipeline timing (epoch milliseconds)
+- `voiceprint_upgrade.py` - `VoiceprintUpgradeRun`, `VoiceprintUpgradeItem`, `SpeakerIdentityReview`: the v0.8.0 voiceprint upgrade's run state, per-speaker progress and review queue (v479); `SpeakerProfile.voice_state` (`ok` | `needs_sample`) lives in `speaker.py`
 - `custom_vocabulary.py` - `CustomVocabulary`: per-user vocabulary terms for transcription
 
 ### Authentication & Security

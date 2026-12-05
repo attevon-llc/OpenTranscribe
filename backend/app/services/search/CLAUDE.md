@@ -40,8 +40,8 @@ against a cosinesimil index today (`../similarity_service.py`, whose parameter i
 ## Purpose
 
 The transcript-chunk search plane: chunk → index → query. The **speaker/voiceprint** plane is
-separate and lives in the `../opensearch_service/` package (alias `speakers` → `speakers_v3`
-512d / `speakers_v4` 256d; see `core/embedding_models.py:get_speaker_index*`).
+separate and lives in the `../opensearch_service/` package (alias `speakers` → `speakers_v5` 256d, with a
+`_meta` model fingerprint; legacy `speakers_v3`/`_v4` only until the voiceprint upgrade deletes them; see `core/embedding_models.py`).
 
 **Every write to that speaker plane passes the privacy write backstop (#1280).** `speaker_write.add_speaker_embedding_v4` /
 `bulk_add_speaker_embeddings_v4` / `add_speaker_embedding`, `profiles.store_profile_embedding_v4` / `store_profile_embedding` and

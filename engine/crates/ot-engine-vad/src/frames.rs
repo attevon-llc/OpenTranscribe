@@ -32,6 +32,17 @@ impl VadFrames {
         }
     }
 
+    /// Appends the probabilities of whole frames and the samples they consumed.
+    pub(crate) fn extend(&mut self, probs: &[f32], audio_samples: u64) {
+        self.probs.extend_from_slice(probs);
+        self.audio_samples += audio_samples;
+    }
+
+    /// Marks the recording as fully scanned.
+    pub(crate) fn mark_complete(&mut self) {
+        self.complete = true;
+    }
+
     /// One probability per frame, in [0, 1].
     #[must_use]
     pub fn probs(&self) -> &[f32] {

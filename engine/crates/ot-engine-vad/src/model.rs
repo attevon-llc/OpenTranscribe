@@ -1,0 +1,20 @@
+//! [`VadModel`]: a speech classifier over 512-sample frames with recurrent state.
+
+use crate::error::VadError;
+
+/// A frame classifier with state carried from one call to the next (Silero's LSTM state and
+/// its 64-sample context). One instance scans one recording at a time; CPU-bound and blocking,
+/// so callers run it on a blocking pool, never on a tokio worker.
+pub trait VadModel: Send {
+    /// Classifies `pcm`, a whole number of consecutive 512-sample frames following the frames of
+    /// the previous call, and returns one speech probability per frame.
+    ///
+    /// # Errors
+    ///
+    /// [`VadError::PartialFrame`] when `pcm.len()` is not a multiple of 512;
+    /// [`VadError::Runtime`] when the model call fails.
+    fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError>;
+
+    /// Forgets the state, ready for another recording.
+    fn reset(&mut self);
+}

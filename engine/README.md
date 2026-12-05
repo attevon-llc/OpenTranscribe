@@ -30,6 +30,17 @@ card, so declared and forbidden are matched by the one matcher in `ot-engine-gpu
 overlay exports `OT_ENGINE__GPU__DECLARED` and `OT_ENGINE__GPU__FORBIDDEN` as PCI bus ids read from
 nvidia-smi for `ENGINE_GPU_DEVICE_ID` and `OT_FORBIDDEN_GPUS`, so `--gpu-device N` moves both.
 
+## The VAD and ONNX Runtime
+
+`ot-engine-vad` runs Silero v6 on the CPU through ONNX Runtime (feature `vad-ort`, on with `cpu`,
+`cuda-rtx30` and `cuda`). The `ort` crate is built with `load-dynamic`: the build neither
+downloads nor links ONNX Runtime, and the engine opens `libonnxruntime.so` (1.17 or newer) at run
+time from `SileroOptions::ort_library`, else `ORT_DYLIB_PATH`, else the loader path. An image that
+serves ASR must therefore ship the library and set `ORT_DYLIB_PATH`. The model is faster-whisper
+1.2.1's `silero_vad_v6.onnx`, checked against its sha256 at load; it lives in the model volume and
+is never committed. The decision and why no Silero crate is used: the crate docs of
+`ot-engine-vad`.
+
 ## Patched upstream crates
 
 Where a patch to `scriptrs`, `speakrs` or `cudakit` is ready but not merged upstream, the engine

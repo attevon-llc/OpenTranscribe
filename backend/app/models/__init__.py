@@ -78,6 +78,9 @@ from .user_diarization_settings import UserDiarizationSettings
 from .user_llm_settings import UserLLMSettings
 from .user_media_source import UserMediaSource
 from .user_mfa import UserMFA
+from .voiceprint_upgrade import SpeakerIdentityReview
+from .voiceprint_upgrade import VoiceprintUpgradeItem
+from .voiceprint_upgrade import VoiceprintUpgradeRun
 from .watch_source import WatchSource
 from .watch_source import WatchSourceFile
 
@@ -138,6 +141,9 @@ __all__ = [
     "UploadBatch",
     "FilePipelineTiming",
     "PipelineStageRecord",
+    "VoiceprintUpgradeRun",
+    "VoiceprintUpgradeItem",
+    "SpeakerIdentityReview",
     "FileFacts",
     "WatchSource",
     "WatchSourceFile",

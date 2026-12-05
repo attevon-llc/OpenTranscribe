@@ -1,13 +1,13 @@
 """``opensearch_service.speaker_write`` — real writes against a live OpenSearch.
 
 Every test here hits a genuinely throwaway pair of speaker indices
-(``test_speakers_write_<uuid>_v3`` / ``_v4``, aliased exactly the way
+(``test_speakers_write_<uuid>_v3`` / ``_v5``, aliased exactly the way
 ``ensure_indices_exist`` wires the real ``speakers`` alias) on the dev
 cluster, created and torn down per test via ``settings.OPENSEARCH_SPEAKER_INDEX``
 monkeypatching — the same technique
 ``tests/integration/test_speaker_rename_service_chunks.py`` uses for the
 chunks index. Nothing here touches the real ``speakers``/``speakers_v3``/
-``speakers_v4`` indices.
+``speakers_v5`` indices.
 
 Per the repo-wide cosinesimil gotcha (``app/services/search/CLAUDE.md``):
 this module never reads a kNN ``_score`` — every operation here is a plain
@@ -58,17 +58,17 @@ def _embedding(dimension: int, offset: float = 0.0) -> list[float]:
 
 @pytest.fixture
 def speaker_indices(monkeypatch):
-    """A throwaway v3/v4 speaker index pair with a real 'speakers'-shaped alias.
+    """A throwaway legacy v3 and current v5 speaker index pair with a real 'speakers'-shaped alias.
 
     Mirrors what ``ensure_indices_exist`` builds in production: two versioned
-    concrete indices plus an alias pointing at v4 (the "fresh install"
+    concrete indices plus an alias pointing at v5 (the "fresh install"
     default), all under a unique name so nothing here can collide with, or
     leak into, a real deployment's indices.
     """
     from app.core.config import settings
     from app.core.embedding_models import get_speaker_index
     from app.core.embedding_models import get_speaker_index_v3
-    from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import get_speaker_index_v5
     from app.services.opensearch_service import client as _client
     from app.services.opensearch_service.indices import _ensure_versioned_speaker_index
 
@@ -79,16 +79,16 @@ def speaker_indices(monkeypatch):
     monkeypatch.setattr(settings, "OPENSEARCH_SPEAKER_INDEX", base_name)
 
     v3 = get_speaker_index_v3()
-    v4 = get_speaker_index_v4()
+    v5 = get_speaker_index_v5()
     alias = get_speaker_index()
 
     try:
         _ensure_versioned_speaker_index(v3, PYANNOTE_EMBEDDING_DIMENSION_V3)
-        _ensure_versioned_speaker_index(v4, PYANNOTE_EMBEDDING_DIMENSION_V4)
-        client.indices.put_alias(index=v4, name=alias)
-        yield SimpleNamespace(client=client, v3=v3, v4=v4, alias=alias)
+        _ensure_versioned_speaker_index(v5, PYANNOTE_EMBEDDING_DIMENSION_V4)
+        client.indices.put_alias(index=v5, name=alias)
+        yield SimpleNamespace(client=client, v3=v3, v5=v5, alias=alias)
     finally:
-        for idx in (v3, v4):
+        for idx in (v3, v5):
             delete_test_index(client, idx)
 
 
@@ -114,7 +114,7 @@ def test_add_speaker_embedding_v4_writes_a_readable_document(speaker_indices):
     assert response is not None
     assert response["result"] == "created"
 
-    doc = speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)["_source"]
+    doc = speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)["_source"]
     assert doc["speaker_id"] == 101
     assert doc["user_id"] == 42
     assert doc["name"] == "SPEAKER_00"
@@ -138,7 +138,7 @@ def test_add_speaker_embedding_v4_writes_organization_id_when_present(speaker_in
         organization_id=77,
     )
 
-    doc = speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)["_source"]
+    doc = speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)["_source"]
     assert doc["organization_id"] == 77
 
 
@@ -155,7 +155,7 @@ def test_add_speaker_embedding_v4_rejects_wrong_dimension(speaker_indices):
 
     assert response is None
     with pytest.raises(NotFoundError):
-        speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)
+        speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)
 
 
 def test_add_speaker_embedding_v4_rejects_none_embedding(speaker_indices):
@@ -172,7 +172,7 @@ def test_add_speaker_embedding_v4_rejects_none_embedding(speaker_indices):
 
     assert response is None
     with pytest.raises(NotFoundError):
-        speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)
+        speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)
 
 
 # --------------------------------------------------------------------------- #
@@ -214,20 +214,20 @@ def test_bulk_add_speaker_embeddings_v4_indexes_good_entries_and_skips_bad_ones(
 
     assert response is not None
     assert response.get("errors") is False
-    speaker_indices.client.indices.refresh(index=speaker_indices.v4)
+    speaker_indices.client.indices.refresh(index=speaker_indices.v5)
 
-    count = speaker_indices.client.count(index=speaker_indices.v4)["count"]
+    count = speaker_indices.client.count(index=speaker_indices.v5)["count"]
     assert count == 2
 
-    doc_a = speaker_indices.client.get(index=speaker_indices.v4, id=good_a)["_source"]
+    doc_a = speaker_indices.client.get(index=speaker_indices.v5, id=good_a)["_source"]
     assert doc_a["name"] == "SPEAKER_A"
     assert "organization_id" not in doc_a
 
-    doc_b = speaker_indices.client.get(index=speaker_indices.v4, id=good_b)["_source"]
+    doc_b = speaker_indices.client.get(index=speaker_indices.v5, id=good_b)["_source"]
     assert doc_b["organization_id"] == 55
 
     with pytest.raises(NotFoundError):
-        speaker_indices.client.get(index=speaker_indices.v4, id=bad_dim)
+        speaker_indices.client.get(index=speaker_indices.v5, id=bad_dim)
 
 
 def test_bulk_add_speaker_embeddings_v4_empty_input_returns_none(speaker_indices):
@@ -250,8 +250,8 @@ def test_bulk_add_speaker_embeddings_v4_all_bad_entries_returns_none_and_writes_
     )
 
     assert response is None
-    speaker_indices.client.indices.refresh(index=speaker_indices.v4)
-    assert speaker_indices.client.count(index=speaker_indices.v4)["count"] == 0
+    speaker_indices.client.indices.refresh(index=speaker_indices.v5)
+    assert speaker_indices.client.count(index=speaker_indices.v5)["count"] == 0
 
 
 # --------------------------------------------------------------------------- #
@@ -260,7 +260,7 @@ def test_bulk_add_speaker_embeddings_v4_all_bad_entries_returns_none_and_writes_
 
 
 def test_add_speaker_embedding_default_target_lands_in_the_alias(speaker_indices):
-    """No ``target_index`` -> the alias, which in this fixture resolves to v4."""
+    """No ``target_index`` -> the alias, which in this fixture resolves to v5."""
     speaker_uuid = str(uuid_pkg.uuid4())
 
     response = speaker_write.add_speaker_embedding(
@@ -274,8 +274,8 @@ def test_add_speaker_embedding_default_target_lands_in_the_alias(speaker_indices
     assert response is not None
     doc = speaker_indices.client.get(index=speaker_indices.alias, id=speaker_uuid)["_source"]
     assert doc["name"] == "SPEAKER_ALIAS"
-    # It really landed in the concrete v4 index, not merely readable via alias.
-    v4_doc = speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)["_source"]
+    # It really landed in the concrete v5 index, not merely readable via alias.
+    v4_doc = speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)["_source"]
     assert v4_doc["name"] == "SPEAKER_ALIAS"
 
 
@@ -294,7 +294,7 @@ def test_add_speaker_embedding_explicit_v3_target(speaker_indices):
     doc = speaker_indices.client.get(index=speaker_indices.v3, id=speaker_uuid)["_source"]
     assert doc["name"] == "SPEAKER_V3"
     with pytest.raises(NotFoundError):
-        speaker_indices.client.get(index=speaker_indices.v4, id=speaker_uuid)
+        speaker_indices.client.get(index=speaker_indices.v5, id=speaker_uuid)
 
 
 def test_add_speaker_embedding_rejects_unexpected_dimension(speaker_indices):

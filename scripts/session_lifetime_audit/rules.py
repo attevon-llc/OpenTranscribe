@@ -77,7 +77,8 @@ RULES: tuple[Rule, ...] = (
                 'add_speaker_embedding',
                 'get_speaker_document',
                 'update_speaker_segment_count',
-                'ensure_v4_index_exists',
+                'ensure_speaker_index_v5',
+                'ensure_alias_on_v5',
                 'delete_by_query',
                 'msearch',
                 # The read side, through the search service rather than a raw client

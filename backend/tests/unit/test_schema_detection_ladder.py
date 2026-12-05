@@ -513,6 +513,13 @@ _MODERN_CHAIN: list[Step] = [
         "v478_add_pipeline_stage_record",
         markers={("constraint", "ck_pipeline_stage_record_values")},
     ),
+    step(
+        "v479_add_voiceprint_upgrade",
+        markers={
+            ("constraint", "ck_speaker_identity_review_resolution"),
+            ("constraint", "ck_speaker_profile_voice_state"),
+        },
+    ),
 ]
 
 
@@ -613,8 +620,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 78
-    assert len(pinned) == 122
+    assert len(_MODERN_CHAIN) == 79
+    assert len(pinned) == 123
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -717,8 +724,10 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_search_index_run_state", None, False),  # v475
         ("has_constraint", "fk_search_index_run_target_space", None, False),  # v476
         ("has_constraint", "ck_search_index_run_move_source", None, False),  # v477
-        # v478, the last probe
-        ("has_constraint", "ck_pipeline_stage_record_values", None, False),
+        ("has_constraint", "ck_pipeline_stage_record_values", None, False),  # v478
+        ("has_constraint", "ck_speaker_identity_review_resolution", None, False),  # v479
+        # v479's second marker, the last probe
+        ("has_constraint", "ck_speaker_profile_voice_state", None, False),
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

@@ -1,4 +1,4 @@
-"""GDPR Art. 17 voiceprint erasure must still cover all four indices (issue #657).
+"""GDPR Art. 17 voiceprint erasure must cover every speaker index (issue #657; ``speakers_v5`` added in v0.8.0).
 
 The task explicitly calls out ``gdpr_voiceprint_erasure.py``'s erasure
 (delete-by-query over ``{alias, v3, v4, v3_backup}``, the set
@@ -24,11 +24,13 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5
 from app.services import gdpr_voiceprint_erasure
 from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
 
 FOUR_INDICES = {
     get_speaker_index(),
+    get_speaker_index_v5(),
     get_speaker_index_v3(),
     get_speaker_index_v4(),
     get_speaker_index_v3_backup(),
@@ -71,11 +73,11 @@ def client(monkeypatch) -> _RecordingClient:
 
 @pytest.mark.unit
 class TestVoiceprintErasureCoversAllFourIndices:
-    def test_the_speaker_index_set_names_alias_v3_v4_and_v3_backup(self):
-        assert len(FOUR_INDICES) == 4
+    def test_the_speaker_index_set_names_alias_v5_v3_v4_and_v3_backup(self):
+        assert len(FOUR_INDICES) == 5
         assert set(speaker_embedding_indices()) == FOUR_INDICES
 
-    def test_erasure_deletes_from_alias_v3_v4_and_v3_backup(self, client):
+    def test_erasure_deletes_from_alias_v5_v3_v4_and_v3_backup(self, client):
         errors: list[dict[str, Any]] = []
 
         gdpr_voiceprint_erasure.delete_speaker_docs_by_query(

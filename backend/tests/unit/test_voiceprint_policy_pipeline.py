@@ -89,7 +89,7 @@ def seams(privacy_world, monkeypatch):
         staged.append(payload)
         return {"errors": False}
 
-    monkeypatch.setattr("app.services.opensearch_service.ensure_v4_index_exists", lambda: True)
+    monkeypatch.setattr("app.services.opensearch_service.ensure_speaker_index_v5", lambda: object())
     monkeypatch.setattr(
         "app.services.opensearch_service.bulk_add_speaker_embeddings_v4",
         _stage,

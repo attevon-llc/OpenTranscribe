@@ -19,7 +19,7 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
   every probe, then the first matching arm of the newest-first ladder, or `v010_baseline`).
 - `schema_detect/` — one module per era, each with its probes (`probe(cat, tables)` → a frozen
   facts dataclass) and its slice of arms (`ARMS`, newest first): `legacy.py` v010-v366, `cloud_seams.py` v367-v376, `auth_identity.py` v377-v388,
-  `ingest_tenancy.py` v389-v433, `governance.py` v434-v462, `data_safety.py` v463-v478 (its arms
+  `ingest_tenancy.py` v389-v433, `governance.py` v434-v462, `data_safety.py` v463-v479 (its arms
   build on `governance.matches_v462`). `ladder.py` runs every probe oldest era first and
   concatenates the slices newest era first (`LADDER`), pinned by `test_schema_detection_ladder.py`.
   Probes never write SQL: they ask `catalog.py`'s `Catalog` (`has_column`, `has_index`, ...;
@@ -383,7 +383,7 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 | `_enforce_database_role_or_exit`, `_log_tenancy_mode_at_startup`, `_log_password_blocklist_status` | per process | checks/logs this process's own role and config |
 | `_provision_native_diarizer` | per process, with `DIAR_NATIVE_AUTO_PROVISION=false` for replicas sharing a models dir | marker-idempotent; the files live on a per-host volume an election cannot see |
 | `_register_chat_usage_hook`, PII / reranker warm-ups | per process | in-memory registries and models |
-| `ensure_indices_exist`, `ensure_v4_index_exists` | per process | idempotent no-ops once present |
+| `ensure_indices_exist` (creates `speakers_v5` through `ensure_speaker_index_v5`, then `ensure_alias_on_v5`) | per process | idempotent no-ops once present; a replica that loses the create race (`resource_already_exists_exception`) reads the winner's `_meta` back, and the alias move is one atomic `_aliases` request, so every replica ends on the same index. A fresh install creates only `speakers_v5`; an upgraded one keeps its legacy index for the voiceprint upgrade to read |
 | `check_and_repair_indices` + chunk index repair | elected (`opensearch_repair_indices`) | expensive, shared cluster state |
 | speaker profile sync | elected dispatch to Celery | |
 | derived-cache retention PUT | per process | one idempotent PUT re-reading the admin setting |

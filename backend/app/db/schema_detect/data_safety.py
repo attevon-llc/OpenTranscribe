@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs and v478's pipeline stage records.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records and v479's voiceprint upgrade.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -42,6 +42,8 @@ class DataSafetyFacts:
     has_search_embedding_spaces: bool
     has_search_tenant_move_runs: bool
     has_pipeline_stage_record: bool
+    has_voiceprint_upgrade_tables: bool
+    has_speaker_profile_voice_state: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -92,6 +94,11 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v478: one record per pipeline stage run (issue #1171). Keyed on the last constraint
         # the revision creates.
         has_pipeline_stage_record=cat.has_constraint("ck_pipeline_stage_record_values"),
+        # v479: the voiceprint upgrade's run, item and review tables (Wave E) and a profile's
+        # voice state. Keyed on the last constraint of the table block and on the column's CHECK,
+        # the last object the revision creates.
+        has_voiceprint_upgrade_tables=cat.has_constraint("ck_speaker_identity_review_resolution"),
+        has_speaker_profile_voice_state=cat.has_constraint("ck_speaker_profile_voice_state"),
     )
 
 
@@ -155,7 +162,16 @@ def matches_v478(f: SchemaFacts) -> bool:
     return matches_v477(f) and f.data_safety.has_pipeline_stage_record
 
 
+def matches_v479(f: SchemaFacts) -> bool:
+    return (
+        matches_v478(f)
+        and f.data_safety.has_voiceprint_upgrade_tables
+        and f.data_safety.has_speaker_profile_voice_state
+    )
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),
     (matches_v477, "v477_add_search_tenant_move_runs"),
     (matches_v476, "v476_add_search_embedding_spaces"),

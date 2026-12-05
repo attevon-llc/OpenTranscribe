@@ -51,8 +51,9 @@ from app.services.opensearch_service.clusters import store_cluster_embedding
 from app.services.opensearch_service.clusters import update_cluster_embedding
 from app.services.opensearch_service.indices import _ensure_versioned_speaker_index
 from app.services.opensearch_service.indices import create_speaker_index_v4
+from app.services.opensearch_service.indices import ensure_alias_on_v5
 from app.services.opensearch_service.indices import ensure_indices_exist
-from app.services.opensearch_service.indices import ensure_v4_index_exists
+from app.services.opensearch_service.indices import ensure_speaker_index_v5
 from app.services.opensearch_service.matching import _extract_speaker_match
 from app.services.opensearch_service.matching import find_matching_speaker
 from app.services.opensearch_service.matching import msearch_speaker_similarities
@@ -137,7 +138,8 @@ __all__ = [
     "create_speaker_index_v4",
     "delete_cluster_embedding",
     "ensure_indices_exist",
-    "ensure_v4_index_exists",
+    "ensure_alias_on_v5",
+    "ensure_speaker_index_v5",
     "find_matching_clusters",
     "find_matching_profiles",
     "find_matching_speaker",

@@ -164,3 +164,15 @@ def test_legacy_cache_reclaims_are_elected_but_retention_is_not(election, monkey
 
     assert "legacy_cache_reclaim" in election.asked
     assert ran == (["retention", "derived", "audio"] if win else ["retention"])
+
+
+def test_the_speaker_index_bootstrap_is_per_process_and_creates_no_legacy_index():
+    """``ensure_indices_exist`` stays per process (idempotent, race-safe by construction) and the
+    lifespan no longer calls the v4 creator, which would recreate ``speakers_v4`` on every boot."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text()
+
+    assert "ensure_indices_exist()" in source
+    assert "ensure_v4_index_exists" not in source
+    assert 'run_once_per_boot("ensure_indices' not in source

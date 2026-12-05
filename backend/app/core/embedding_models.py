@@ -1,5 +1,6 @@
 """OpenSearch embedding model tiers, speaker-index names and embedding dimensions."""
 
+from dataclasses import dataclass
 from typing import TypedDict
 
 from app.core.config import settings
@@ -24,8 +25,9 @@ def get_speaker_index() -> str:
     """Get the speaker index alias name.
 
     This is an OpenSearch alias that points to whichever versioned index
-    is currently active (speakers_v3 or speakers_v4). All reads should
-    go through this alias. Writes should target the versioned index directly.
+    is currently active (``speakers_v5``; on an upgraded install the legacy ``speakers_v3`` or
+    ``speakers_v4`` stays only until the voiceprint upgrade deletes it). All reads go through
+    this alias.
     """
     return settings.OPENSEARCH_SPEAKER_INDEX
 
@@ -43,6 +45,39 @@ def get_speaker_index_v4() -> str:
 def get_speaker_index_v3_backup() -> str:
     """Get the legacy v3 backup index name (from pre-alias migrations)."""
     return f"{get_speaker_index()}_v3_backup"
+
+
+#: The one speaker-embedding dimension from v0.8.0: pyannote community-1 (WeSpeaker ResNet34).
+SPEAKER_EMBEDDING_DIMENSION = 256
+
+
+def get_speaker_index_v5() -> str:
+    """Get the concrete v5 speaker index name (256-d community-1): the only index the ``speakers``
+    alias points at from v0.8.0, and where every speaker, profile and cluster document is written."""
+    return f"{get_speaker_index()}_v5"
+
+
+@dataclass(frozen=True)
+class SpeakerEmbeddingModelPin:
+    """Which model produced the vectors of ``speakers_v5``; stored in the index ``_meta``.
+
+    ``model_revision`` and ``model_sha256`` are the pinned revision and file hash of the engine's
+    provisioning manifest (plan D2, written by L1-F's ``ot-engine models lock``). They stay
+    ``None`` until that manifest is locked and this constant is set from it; the voiceprint
+    upgrade's prepare step then refuses to mix vectors from a model it cannot name.
+    """
+
+    embedding_model: str
+    model_revision: str | None
+    model_sha256: str | None
+
+
+#: Read, never copied: every consumer (the index ``_meta``, the write guard) takes it from here.
+SPEAKER_EMBEDDING_MODEL = SpeakerEmbeddingModelPin(
+    embedding_model="pyannote/wespeaker-voxceleb-resnet34-LM",
+    model_revision=None,
+    model_sha256=None,
+)
 
 
 # OpenSearch Native Neural Search Model Registry

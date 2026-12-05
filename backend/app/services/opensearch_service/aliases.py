@@ -12,6 +12,7 @@ from typing import Any
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
@@ -379,6 +380,14 @@ def get_active_speaker_index() -> str:
 
     result = main_index
     try:
+        # Once the alias is on v5 it is the only index that serves reads. The v4 comparison below
+        # belongs to the retired v3 to v4 staging migration, and on an upgraded install v4 still
+        # exists (the voiceprint upgrade reads it) and holds MORE documents than v5 until the
+        # upgrade has filled it: choosing it here would match against the legacy space.
+        if _get_alias_target(main_index) == get_speaker_index_v5():
+            _active_index_cache = (result, now)
+            return result
+
         # Count through alias (resolves to active versioned index)
         main_count = _count_docs(main_index) or 0
 

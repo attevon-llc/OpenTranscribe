@@ -1,0 +1,121 @@
+//! `ot-engine config check <file>` and `ot-engine config print --effective`.
+
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Args, Subcommand};
+use ot_engine_config::{
+    ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, canonical, check_file, load,
+};
+
+/// Exit code for a configuration that does not load or validate.
+const EXIT_INVALID: u8 = 2;
+/// Exit code for a valid configuration that still has pending values, under `--deny-pending`.
+const EXIT_PENDING: u8 = 3;
+
+/// The `config` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum ConfigCommand {
+    /// Validate a file as a layer over the built-in defaults (a profile file or an operator
+    /// file). Exit 0 if valid, 2 if not; values waiting for a measurement row are reported.
+    Check(CheckArgs),
+    /// Print the effective configuration (defaults, profile, operator file, environment).
+    Print(PrintArgs),
+}
+
+/// Arguments of `config check`.
+#[derive(Debug, Args)]
+pub struct CheckArgs {
+    /// The TOML file to check.
+    file: PathBuf,
+    /// Exit 3 when any value is still pending a measurement row.
+    #[arg(long)]
+    deny_pending: bool,
+}
+
+/// Arguments of `config print`.
+#[derive(Debug, Args)]
+pub struct PrintArgs {
+    /// Print the merged, validated configuration.
+    #[arg(long, required = true)]
+    effective: bool,
+    /// Operator file to layer over the profile.
+    #[arg(long)]
+    operator_file: Option<PathBuf>,
+    /// Card name for profile auto-selection; without it the `cpu` profile is chosen.
+    #[arg(long, requires = "gpu_total_mb")]
+    gpu_name: Option<String>,
+    /// Card total memory, MB.
+    #[arg(long, requires = "gpu_name")]
+    gpu_total_mb: Option<u64>,
+}
+
+/// Run a `config` subcommand, writing to the given streams.
+pub fn run(command: &ConfigCommand, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+    match command {
+        ConfigCommand::Check(args) => check(args, out, err),
+        ConfigCommand::Print(args) => print(args, out, err),
+    }
+}
+
+fn check(args: &CheckArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+    match check_file(&args.file) {
+        Ok(loaded) => {
+            let _ = report(&loaded, out);
+            if args.deny_pending && !loaded.pending.is_empty() {
+                let _ = writeln!(err, "{} value(s) still pending", loaded.pending.len());
+                return ExitCode::from(EXIT_PENDING);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => invalid(&e, err),
+    }
+}
+
+fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
+    writeln!(
+        out,
+        "ok: profile {} sha256 {}",
+        loaded.profile, loaded.sha256
+    )?;
+    match (loaded.budget.committed_mb, loaded.budget.budget_mb) {
+        (Some(used), Some(budget)) => {
+            writeln!(out, "vram budget: {used} of {budget} MB committed")?
+        }
+        _ => writeln!(out, "vram budget: not evaluated, a term is pending")?,
+    }
+    for p in &loaded.pending {
+        writeln!(
+            out,
+            "pending M0 row {}: {} [{}]",
+            p.row, p.key_path, p.layer
+        )?;
+    }
+    Ok(())
+}
+
+fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+    let gpu = args
+        .gpu_name
+        .clone()
+        .zip(args.gpu_total_mb)
+        .map(|(name, total_mb)| GpuFacts { name, total_mb });
+    let inputs = LoadInputs {
+        operator_file: args.operator_file.as_deref(),
+        env: &ProcessEnv,
+        gpu,
+    };
+    match load(&inputs) {
+        Ok(loaded) => {
+            let _ = write!(out, "{}", canonical(&loaded.config));
+            ExitCode::SUCCESS
+        }
+        Err(e) => invalid(&e, err),
+    }
+}
+
+fn invalid(error: &ConfigError, err: &mut dyn Write) -> ExitCode {
+    let _ = writeln!(err, "invalid configuration:\n{error}");
+    ExitCode::from(EXIT_INVALID)
+}

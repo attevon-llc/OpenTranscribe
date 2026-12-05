@@ -20,7 +20,6 @@ ot-engine-audio.workspace = true
 ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
 clap.workspace = true
-thiserror.workspace = true
 
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them.
 [features]

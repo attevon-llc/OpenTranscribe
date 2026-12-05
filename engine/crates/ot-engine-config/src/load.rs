@@ -155,7 +155,7 @@ pub(crate) fn build(
     let mut config: EngineConfig = figment
         .extract()
         .map_err(|e| ConfigError::Invalid(issues_from(&figment, &e)))?;
-    let resolved = profile.unwrap_or("(none)").to_owned();
+    let resolved = profile.unwrap_or("(unnamed)").to_owned();
     config.gpu.profile.clone_from(&resolved);
     let origin = |key: &str| layer_of(&figment, key);
     let budget = validate(&config, gpu, &origin).map_err(ConfigError::Invalid)?;

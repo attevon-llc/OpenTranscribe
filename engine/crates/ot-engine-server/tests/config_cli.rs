@@ -1,0 +1,154 @@
+//! `ot-engine config ...` end to end, through the built binary. No GPU, no stack.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "test helpers; a failed unwrap is a failed test"
+)]
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn engine(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ot-engine"))
+        .args(args)
+        .env_clear()
+        .output()
+        .unwrap()
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn profile(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles")
+        .join(format!("{name}.toml"))
+}
+
+fn write(dir: &tempfile::TempDir, name: &str, body: &str) -> PathBuf {
+    let path = dir.path().join(name);
+    std::fs::write(&path, body).unwrap();
+    path
+}
+
+#[test]
+fn check_accepts_a_shipped_profile_and_lists_what_is_pending() {
+    let out = engine(&[
+        "config",
+        "check",
+        profile("rtx3080ti-12g").to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(stdout.starts_with("ok: profile (unnamed)"), "{stdout}");
+    assert!(
+        stdout.contains("pending M0 row S1: models.speakrs-community1.vram.weights_mb"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("pending M0 row L0-G item 3a: gpu.vram_budget_mb"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn check_rejects_an_unknown_key_with_exit_2_and_the_key_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = write(&dir, "bad.toml", "[gpu]\nheadroom_mbb = 5\n");
+    let out = engine(&["config", "check", file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("gpu.headroom_mbb"), "{stderr}");
+    assert!(stderr.contains("bad.toml"), "{stderr}");
+}
+
+#[test]
+fn check_rejects_an_over_budget_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = "[gpu]\nvram_budget_mb = 10\nheadroom_mb = 20\nreserved_external_mb = 0\n\
+                [models.speakrs-community1.vram]\nweights_mb = 0\nworkspace_mb = 0\n";
+    let out = engine(&[
+        "config",
+        "check",
+        write(&dir, "big.toml", body).to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("over budget"));
+}
+
+#[test]
+fn deny_pending_turns_a_pending_value_into_exit_3() {
+    let file = profile("rtx3080ti-12g");
+    let out = engine(&["config", "check", "--deny-pending", file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(3));
+    let cpu = engine(&[
+        "config",
+        "check",
+        "--deny-pending",
+        profile("cpu").to_str().unwrap(),
+    ]);
+    assert_eq!(
+        cpu.status.code(),
+        Some(3),
+        "defaults still carry pending rows the cpu profile does not clear"
+    );
+}
+
+#[test]
+fn a_missing_file_is_exit_2() {
+    assert_eq!(
+        engine(&["config", "check", "/nonexistent.toml"])
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn print_effective_round_trips_through_check() {
+    let printed = engine(&["config", "print", "--effective"]);
+    assert_eq!(printed.status.code(), Some(0), "{}", text(&printed.stderr));
+    let dir = tempfile::tempdir().unwrap();
+    let file = write(&dir, "effective.toml", &text(&printed.stdout));
+    let checked = engine(&["config", "check", file.to_str().unwrap()]);
+    assert_eq!(checked.status.code(), Some(0), "{}", text(&checked.stderr));
+    // The printed config is the effective one, so checking it reproduces the same identity.
+    let again = engine(&["config", "print", "--effective"]);
+    assert_eq!(printed.stdout, again.stdout);
+    let sha = text(&checked.stdout)
+        .split("sha256 ")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap()
+        .to_owned();
+    assert_eq!(sha.len(), 64);
+}
+
+#[test]
+fn print_effective_honours_the_card_and_the_environment() {
+    let out = Command::new(env!("CARGO_BIN_EXE_ot-engine"))
+        .args([
+            "config",
+            "print",
+            "--effective",
+            "--gpu-name",
+            "NVIDIA GeForce RTX 3080 Ti",
+            "--gpu-total-mb",
+            "12288",
+        ])
+        .env_clear()
+        .env("OT_ENGINE__SHUTDOWN__DRAIN_S", "12")
+        .output()
+        .unwrap();
+    let stdout = text(&out.stdout);
+    assert!(stdout.contains("profile = \"rtx3080ti-12g\""), "{stdout}");
+    assert!(stdout.contains("drain_s = 12"), "{stdout}");
+}
+
+#[test]
+fn no_arguments_still_prints_the_version() {
+    assert!(text(&engine(&[]).stdout).starts_with("ot-engine "));
+}

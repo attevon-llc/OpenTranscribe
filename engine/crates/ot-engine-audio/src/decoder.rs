@@ -1,7 +1,7 @@
 //! The decoder interface the engine codes against.
 //!
 //! A decoder turns a [`MediaSource`] into 16 kHz mono s16 blocks. The one implementation is the
-//! sandboxed child ([`crate::child::ChildDecoder`]); stages and tests see only this trait.
+//! sandboxed child ([`crate::session::ChildDecoder`]); stages and tests see only this trait.
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -25,6 +25,7 @@ from app.core.env import env_float
 from app.core.env import env_int
 from app.core.env import env_str
 from app.core.env import is_truthy
+from app.engine_client.http_auth import engine_auth_headers
 from app.services.asr.errors import retry_after_from_headers
 
 if TYPE_CHECKING:
@@ -33,6 +34,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _DEFAULT_URL = env_str("DIAR_NATIVE_URL", "http://diar-native:8701")
+
+# The model family the sidecar exports its ONNX/PLDA graphs from (issue #706) — recorded
+# alongside "native" as the resolved diarization_model whenever the sidecar actually served
+# the request. Not a live query of the sidecar (no endpoint reports it); this mirrors the
+# same community-1 export documented in app/transcription/CLAUDE.md's provisioning section.
+NATIVE_MODEL_NAME = "pyannote/speaker-diarization-community-1"
+
+#: What the v0.8.0 engine puts in `/healthz` as `engine`, and the provider it is recorded as.
+ENGINE_ID = "ot-engine"
+ENGINE_PROVIDER = "ot-engine/speakrs"
 
 
 # Probe TTL cache (issue #661 probe-cost fix). A bare live GET costs the full connect timeout
@@ -96,6 +107,20 @@ def _cached_probe(kind: str, url: str, probe: Callable[[str], bool]) -> bool:
     return result
 
 
+def _open(url: str, timeout: float) -> http.client.HTTPResponse:
+    """``urlopen`` of a GET that carries the engine's internal secret when one is configured.
+
+    The sidecar ignores the header, and the engine's ``/healthz`` and ``/readyz`` are open, so the
+    header only matters on a deployment that protects them; sending it uniformly keeps one
+    client for both targets.
+    """
+    request = urllib.request.Request(  # noqa: S310 - internal service
+        url, headers=engine_auth_headers()
+    )
+    response: http.client.HTTPResponse = urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - internal service  # nosec B310
+    return response
+
+
 def default_base_url() -> str:
     """The configured sidecar URL (``DIAR_NATIVE_URL``)."""
     return _DEFAULT_URL
@@ -123,9 +148,7 @@ def sidecar_healthy(base_url: str | None = None) -> bool:
 def _sidecar_healthy_uncached(url: str) -> bool:
     """The live ``/healthz`` probe. Always call :func:`sidecar_healthy` instead."""
     try:
-        with urllib.request.urlopen(  # noqa: S310 - internal service  # nosec B310
-            f"{url}/healthz", timeout=_PROBE_TIMEOUT_S
-        ) as resp:
+        with _open(f"{url}/healthz", _PROBE_TIMEOUT_S) as resp:
             return bool(resp.status == 200)
     except _PROBE_ERRORS:  # unreachable for any reason means "not healthy"
         logger.debug("diar-native sidecar /healthz probe failed", exc_info=True)
@@ -155,9 +178,7 @@ def sidecar_status(base_url: str | None = None) -> dict:
         if hit is not None and time.monotonic() - hit[0] < _READY_CACHE_TTL_S:
             return hit[1]
     try:
-        with urllib.request.urlopen(  # noqa: S310 - internal service  # nosec B310
-            f"{url}/healthz", timeout=5
-        ) as resp:
+        with _open(f"{url}/healthz", 5) as resp:
             body = json.loads(resp.read())
             # A 0.2.0 sidecar answers /healthz with the bare string "ok", so the body is
             # not guaranteed to be an object. A non-dict means "no reason available".
@@ -225,6 +246,43 @@ def _sidecar_supports_cpu_uncached(url: str) -> bool:
     return "cpu" in devices
 
 
+def native_provenance(base_url: str | None = None) -> tuple[str, str | None]:
+    """``(provider, model)`` to record for a file the native target served.
+
+    The engine says what it is in ``/healthz`` (``engine = "ot-engine"``): its provider is
+    ``ot-engine/speakrs`` and its model is the speakrs model revision it loaded
+    (``models_pipeline_revision``). Anything else, including an old sidecar whose body is not an
+    object, is the sidecar: ``native`` and the community-1 export. Uses the TTL-cached body, so it
+    adds no request per file.
+    """
+    body = sidecar_status(base_url)
+    if body.get("engine") == ENGINE_ID:
+        return ENGINE_PROVIDER, body.get("models_pipeline_revision") or None
+    return "native", NATIVE_MODEL_NAME
+
+
+def engine_status(base_url: str | None = None) -> dict[str, Any] | None:
+    """Identity and ``Admin.Capacity`` of the engine behind the URL, or ``None`` for the sidecar.
+
+    ``profile``, ``config_sha256``, ``engine_version`` and ``contract_version`` come from
+    ``/healthz``; ``capacity`` is :func:`app.engine_client.admin_status.engine_capacity`, which runs
+    ``check_capacity`` and reports a contract mismatch as a reason, not an exception.
+    """
+    url = (base_url or _DEFAULT_URL).rstrip("/")
+    body = sidecar_status(url)
+    if body.get("engine") != ENGINE_ID:
+        return None
+    from app.engine_client.admin_status import engine_capacity
+
+    return {
+        "engine_version": body.get("engine_version"),
+        "profile": body.get("profile"),
+        "config_sha256": body.get("config_sha256"),
+        "contract_version": body.get("contract_version"),
+        "capacity": engine_capacity(url),
+    }
+
+
 def sidecar_ready(base_url: str | None = None) -> bool:
     """True when the sidecar can actually SERVE — models present and verified.
 
@@ -253,9 +311,7 @@ def _sidecar_ready_uncached(url: str) -> bool:
     only so the TTL cache above has something to wrap without duplicating the probe logic.
     """
     try:
-        with urllib.request.urlopen(  # noqa: S310 - internal service  # nosec B310
-            f"{url}/readyz", timeout=5
-        ) as resp:
+        with _open(f"{url}/readyz", 5) as resp:
             return bool(resp.status == 200)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -394,6 +450,8 @@ def sidecar_diagnostics(base_url: str | None = None) -> dict[str, Any]:
         "models_state": status.get("models_state"),
         "models_reason": status.get("models_reason"),
         "max_inflight": env_int("DIAR_NATIVE_MAX_INFLIGHT", 2),
+        # None for the sidecar; for the engine, its profile, config hash and contract version.
+        "engine": engine_status(url) if live else None,
     }
 
 

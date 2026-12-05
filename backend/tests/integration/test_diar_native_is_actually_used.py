@@ -34,6 +34,7 @@ Run:
 
 from __future__ import annotations
 
+import re
 import subprocess
 
 import pytest
@@ -43,6 +44,10 @@ from tests.compose_project import compose_service_container
 pytestmark = pytest.mark.integration
 
 COMPOSE_SERVICE = "celery-worker"
+#: What `last_provider` records for each engine that may serve a native-configured stack: the
+#: sidecar ("native") or the v0.8.0 engine. PyAnnote is neither, and still fails.
+ENGINE_PROVIDER = "ot-engine/speakrs"
+NATIVE_PROVIDERS = ("native", ENGINE_PROVIDER)
 
 # Drives the REAL NativeSpeakerDiarizer through the REAL config, inside the worker, because
 # the sidecar publishes no host port (in-network `http://diar-native:8701` only). Hitting the
@@ -130,10 +135,10 @@ def test_the_application_path_actually_reaches_the_sidecar():
         f"probe produced no PROVIDER line — it did not run to completion.\n"
         f"stdout={proc.stdout!r}\nstderr={proc.stderr[-2000:]!r}"
     )
-    assert provider == "native", (
-        f"diarization was served by {provider!r}, not the diar-native sidecar. The engine is "
-        f"configured native but the app fell back, which is silent by design and is why this "
-        f"assertion exists (issue #669)."
+    assert provider in NATIVE_PROVIDERS, (
+        f"diarization was served by {provider!r}, not the diar-native sidecar or the ot-engine. "
+        f"The engine is configured native but the app fell back, which is silent by design and "
+        f"is why this assertion exists (issue #669). PyAnnote still fails this test."
     )
 
 
@@ -188,6 +193,19 @@ def test_the_provenance_pair_agrees_provider_and_model_together():
         None,
     )
     assert model, f"probe produced no MODEL line.\nstdout={proc.stdout!r}"
+    provider = next(
+        (
+            ln.split("=", 1)[1].strip()
+            for ln in proc.stdout.splitlines()
+            if ln.startswith("PROVIDER=")
+        ),
+        None,
+    )
+    if provider == ENGINE_PROVIDER:
+        # The engine reports the speakrs model revision it loaded (a 40-hex commit), not the
+        # sidecar's community-1 name.
+        assert re.fullmatch(r"[0-9a-f]{40}", model), f"engine model is not a revision: {model!r}"
+        return
     assert model == native_model, (
         f"provenance reports model {model!r} but the native path assigns {native_model!r}. "
         f"Provider and model are written together, so a disagreement means one half went "

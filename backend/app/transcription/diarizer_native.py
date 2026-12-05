@@ -57,8 +57,10 @@ from app.core.env import env_float
 from app.core.env import env_str
 from app.core.scratch_paths import DIAR_NATIVE_SHARED_DIR_DEFAULT
 from app.core.scratch_paths import resolve_engine_shared_volume_path
+from app.engine_client.http_auth import engine_auth_headers
 from app.services.pipeline_stage_record_service import record_engine_timings
 from app.transcription import diar_sidecar_status
+from app.transcription.diar_sidecar_status import NATIVE_MODEL_NAME
 from app.transcription.diar_sidecar_status import DiarSidecarUnavailableError
 from app.transcription.diarize_result import DiarizeResult
 from app.utils import scratch_volume
@@ -72,11 +74,8 @@ logger = logging.getLogger(__name__)
 #: response (HTTPException), a malformed JSON body (ValueError), or the classified refusal.
 _SIDECAR_JOB_ERRORS = (OSError, http.client.HTTPException, ValueError, DiarSidecarUnavailableError)
 
-# The model family the sidecar exports its ONNX/PLDA graphs from (issue #706) — recorded
-# alongside "native" as the resolved diarization_model whenever the sidecar actually served
-# the request. Not a live query of the sidecar (no endpoint reports it); this mirrors the
-# same community-1 export documented in app/transcription/CLAUDE.md's provisioning section.
-NATIVE_MODEL_NAME = "pyannote/speaker-diarization-community-1"
+# NATIVE_MODEL_NAME (the sidecar's model family, issue #706) lives with the provenance helper in
+# diar_sidecar_status and is re-exported here: callers and tests import it from this module.
 
 # Directory shared (bind/volume) between this worker and the sidecar container — the sidecar's
 # own-copy fallback namespace inside pipeline_scratch (issue #661 E2). Still a documented,
@@ -184,7 +183,7 @@ def post_json(url: str, payload: dict, timeout: float) -> dict:
     req = urllib.request.Request(  # noqa: S310 — fixed internal http:// sidecar URL
         url,
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **engine_auth_headers()},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - internal service  # nosec B310
@@ -663,8 +662,7 @@ class NativeSpeakerDiarizer:
             len(diarize_df),
             out.get("num_speakers", len(native_embeddings)),
         )
-        self.last_provider = "native"
-        self.last_model = NATIVE_MODEL_NAME
+        self.last_provider, self.last_model = diar_sidecar_status.native_provenance(self.base_url)
         self.last_fallback_reason = None
         return diarize_df, overlap_info, native_embeddings
 

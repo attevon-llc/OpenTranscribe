@@ -31,13 +31,13 @@ def _erase_speaker_voiceprints(
 
     Scopes by ``user_id`` and/or ``organization_id`` (both given = the
     intersection, i.e. one member's docs within one org) and runs a
-    ``delete_by_query`` across the v3 + v4 + alias speaker indices **and the
-    legacy ``speakers_v3_backup``**. The backup index is not optional
-    housekeeping: ``opensearch_service/indices._restore_v3_from_backup``
-    reindexes it into ``speakers_v3`` whenever v3 is found empty, so on a small
-    deployment erasing its last subject, the next ``ensure_indices_exist()``
-    put their biometric embeddings straight back. Legacy installs only — the
-    index does not exist on a fresh one, and ``indices.exists`` skips it.
+    ``delete_by_query`` across the v5 + v3 + v4 + alias speaker indices **and the
+    legacy ``speakers_v3_backup``**. The legacy indexes are not optional housekeeping: until
+    v0.8.0 the bootstrap reindexed the backup into ``speakers_v3`` whenever v3 was found empty
+    (``_restore_v3_from_backup``, since deleted), which resurrected erased voiceprints, and the
+    voiceprint upgrade reads whatever legacy index an install still has, so an erased voiceprint
+    left in one would be re-created in ``speakers_v5``. Legacy installs only: the legacy indexes
+    do not exist on a fresh one, and ``indices.exists`` skips them.
     Best-effort: a down/absent OpenSearch never blocks the relational +
     storage erasure (those are the legally-binding deletions; this catches
     orphaned biometric docs).

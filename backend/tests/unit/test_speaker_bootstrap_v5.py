@@ -14,6 +14,7 @@ import pytest
 from app.core.config import settings
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v3
+from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.services.opensearch_service import indices
 from tests.fixtures.fake_opensearch_cluster import FakeCluster
@@ -76,6 +77,17 @@ def test_a_v3_install_records_v3_as_the_source(cluster):
 
     assert cluster.meta(V5)["migrated_from"] == "speakers_v3"
     assert cluster.bindings("speakers") == [V5]
+
+
+def test_bootstrap_never_writes_to_an_empty_v3_from_its_backup(cluster):
+    """The restore re-imported erased voiceprints; nothing may copy the backup into v3 any more."""
+    cluster.add_index(get_speaker_index_v3(), aliases=(get_speaker_index(),), docs=0)
+    cluster.add_index(get_speaker_index_v3_backup(), docs=12)
+
+    indices.ensure_indices_exist()
+
+    assert cluster.reindexes == []
+    assert cluster.count("speakers_v3")["count"] == 0
 
 
 def test_a_racing_create_reads_the_winners_meta_and_still_moves_the_alias(cluster):

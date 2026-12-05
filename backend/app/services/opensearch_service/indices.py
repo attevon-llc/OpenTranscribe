@@ -17,13 +17,11 @@ from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
 from app.core.embedding_models import SENTENCE_TRANSFORMER_DIMENSION
 from app.core.embedding_models import SPEAKER_EMBEDDING_DIMENSION
 from app.core.embedding_models import get_speaker_index
-from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.alias_swap import AliasAction
 from app.services.opensearch_service.alias_swap import apply_alias_actions
-from app.services.opensearch_service.aliases import _count_docs
 from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
 from app.services.opensearch_service.aliases import migrate_to_alias_based_indices
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
@@ -98,63 +96,6 @@ def _ensure_versioned_speaker_index(index_name: str, dimension: int) -> None:
         logger.info(f"Created versioned speaker index: {index_name} (dim={dimension})")
     except CLUSTER_UNAVAILABLE_ERRORS as e:
         logger.error(f"Error creating speaker index {index_name}: {e}")
-
-
-def _restore_v3_from_backup(v3_index: str) -> None:
-    """Reindex the legacy ``speakers_v3_backup`` into ``speakers_v3`` when empty.
-
-    No-op unless both indices exist, ``v3_index`` is **confirmed** empty, and the
-    backup has documents. A count that could not be obtained reads as None, not
-    0, so an unreachable cluster never triggers a restore.
-
-    Args:
-        v3_index: The concrete v3 speaker index to restore into.
-    """
-    from app.core.embedding_models import get_speaker_index_v3_backup
-
-    if not _client.opensearch_client:
-        return
-
-    v3_backup = get_speaker_index_v3_backup()
-    if not (_safe_index_exists(v3_backup) and _safe_index_exists(v3_index)):
-        return
-    if _count_docs(v3_index) != 0:
-        return
-    backup_count = _count_docs(v3_backup) or 0
-    if backup_count == 0:
-        return
-
-    try:
-        # Filter: only reindex docs with valid embeddings that match the v3
-        # dimension (512). Docs with null embeddings or wrong dimensions would
-        # fail knn_vector parsing.
-        result = _client.opensearch_client.reindex(
-            body={
-                "source": {
-                    "index": v3_backup,
-                    "query": {
-                        "bool": {
-                            "must": [{"exists": {"field": "embedding"}}],
-                            "must_not": [{"term": {"embedding": []}}],
-                        }
-                    },
-                },
-                "dest": {"index": v3_index},
-            },
-            wait_for_completion=True,
-        )
-    except CLUSTER_UNAVAILABLE_ERRORS as e:
-        logger.warning(f"Failed to restore v3 backup: {e}")
-        return
-
-    restored = result.get("created", 0) + result.get("updated", 0)
-    failures = result.get("failures", [])
-    logger.info(
-        f"Restored {restored} docs from '{v3_backup}' → '{v3_index}' "
-        f"({len(failures)} failures, backup had {backup_count} docs)"
-    )
-    for f in failures[:3]:
-        logger.warning(f"Reindex failure: {f.get('cause', {}).get('reason', f)}")
 
 
 def transcript_index_body() -> dict[str, Any]:
@@ -336,8 +277,6 @@ def ensure_indices_exist() -> None:
         # moves to it. Nothing here writes to a legacy index.
         ensure_speaker_index_v5()
         ensure_alias_on_v5()
-
-        _restore_v3_from_backup(get_speaker_index_v3())
 
         # After every index above exists: a fresh index already has the field (no-op here).
         _ensure_availability_mappings(_client.opensearch_client)

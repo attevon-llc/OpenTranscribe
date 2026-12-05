@@ -170,11 +170,10 @@ def captured_audit():
 def _speaker_indices() -> set[str]:
     """The speaker indices the voiceprint sweep visits (v5 + v3 + v4 + alias + v3 backup).
 
-    ``speakers_v3_backup`` joined the set in issue #442 and is not housekeeping:
-    ``opensearch_service/indices._restore_v3_from_backup`` reindexes it into
-    ``speakers_v3`` whenever v3 is found empty, so a small deployment erasing its last
-    subject had their biometric embeddings put back by the next
-    ``ensure_indices_exist()``.
+    ``speakers_v3_backup`` joined the set in issue #442 and is not housekeeping: the bootstrap
+    used to reindex it into ``speakers_v3`` whenever v3 was found empty (that restore is gone),
+    and the voiceprint upgrade still reads whatever legacy index an install has, so a voiceprint
+    left in any of them must be erased. ``speakers_v5`` is the index every new voiceprint goes to.
     """
     from app.core.embedding_models import get_speaker_index
     from app.core.embedding_models import get_speaker_index_v3

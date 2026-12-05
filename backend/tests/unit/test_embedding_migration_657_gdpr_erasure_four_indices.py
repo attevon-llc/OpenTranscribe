@@ -1,4 +1,4 @@
-"""GDPR Art. 17 voiceprint erasure must still cover all four indices (issue #657).
+"""GDPR Art. 17 voiceprint erasure must cover every speaker index (issue #657; ``speakers_v5`` added in v0.8.0).
 
 The task explicitly calls out ``gdpr_voiceprint_erasure.py``'s erasure
 (delete-by-query over ``{alias, v3, v4, v3_backup}``, the set

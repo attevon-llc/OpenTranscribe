@@ -264,6 +264,9 @@ def write_reports(
                 'filename': fr.filename,
                 'status': fr.status,
                 'batch_size': batch.batch_size,
+                # Per-file speed, for scripts/bench_parallel/fairness.py.
+                'duration_s': fr.duration_s,
+                'wall_elapsed_s': round(fr.wall_elapsed, 3),
             }
             for batch in all_batches
             for fr in batch.file_results

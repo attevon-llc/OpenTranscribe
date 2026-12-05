@@ -170,3 +170,35 @@ def test_committed_thresholds_are_loadable_by_the_gate(tmp_path):
     done = _run(tmp_path, _scores(**values), {**doc, "metrics": diar}, "diar")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "der_collar_0.25" in done.stdout
+
+
+@pytest.fixture(scope="module")
+def gate_inputs():
+    from tests.integration import diar_gate_inputs
+
+    return diar_gate_inputs
+
+
+def test_diar_gate_reference_points_at_the_rttm_and_the_scored_region(gate_inputs):
+    doc = gate_inputs.reference_doc("karpathy_10m", "karpathy", "/ref/reference.rttm", 600.0)
+    assert doc == {
+        "schema": "ot-parity-ref/v1",
+        "recording_id": "karpathy_10m",
+        "corpus": "karpathy",
+        "words": [],
+        "turns_rttm": "/ref/reference.rttm",
+        "scored_region": [0.0, 600.0],
+    }
+
+
+def test_diar_gate_rebases_only_the_diar_baselines(gate_inputs):
+    thresholds = json.loads(_THRESHOLDS_FILE.read_text())
+    rebased = gate_inputs.rebase_thresholds(thresholds, "/x/smoke.json")
+    diar = {k: r for k, r in rebased["metrics"].items() if r["family"] == "diar"}
+    others = {k: r for k, r in rebased["metrics"].items() if r["family"] != "diar"}
+    assert {r["baseline"] for r in diar.values()} == {
+        "/x/smoke.json#der_collar_0.25",
+        "/x/smoke.json#jer",
+    }
+    assert others == {k: thresholds["metrics"][k] for k in others}
+    assert others

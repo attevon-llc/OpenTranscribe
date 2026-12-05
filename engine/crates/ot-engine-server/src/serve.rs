@@ -194,20 +194,38 @@ pub async fn bind(
     })
 }
 
-/// Mirrors readiness into `grpc.health.v1` (the overall `""` service and each named one).
-async fn mirror_health(reporter: HealthReporter, readiness: Readiness, stop: CancellationToken) {
+/// How often the degraded check is re-read; readiness itself is mirrored on every change.
+const DEGRADED_POLL: Duration = Duration::from_secs(1);
+
+/// Mirrors readiness into `grpc.health.v1` (the overall `""` service and each named one). A
+/// ready engine that is degraded (`http::degraded`) reports `NOT_SERVING`, as `/readyz` does.
+async fn mirror_health(
+    reporter: HealthReporter,
+    readiness: Readiness,
+    metrics: Arc<EngineMetrics>,
+    stop: CancellationToken,
+) {
     let mut rx = readiness.subscribe();
+    let mut poll = tokio::time::interval(DEGRADED_POLL);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last = None;
     loop {
-        let status = if *rx.borrow_and_update() == ReadyState::Ready {
+        let serving =
+            *rx.borrow_and_update() == ReadyState::Ready && http::degraded(&metrics).is_none();
+        let status = if serving {
             ServingStatus::Serving
         } else {
             ServingStatus::NotServing
         };
-        for name in ["", "ot_engine.v1.Jobs", "ot_engine.v1.Admin"] {
-            reporter.set_service_status(name, status).await;
+        if last != Some(status) {
+            for name in ["", "ot_engine.v1.Jobs", "ot_engine.v1.Admin"] {
+                reporter.set_service_status(name, status).await;
+            }
+            last = Some(status);
         }
         tokio::select! {
             () = stop.cancelled() => return,
+            _ = poll.tick() => {}
             r = rx.changed() => if r.is_err() { return },
         }
     }
@@ -255,6 +273,7 @@ impl Bound {
         tasks.spawn(mirror_health(
             reporter,
             shared.readiness.clone(),
+            Arc::clone(&shared.metrics),
             stop.clone(),
         ));
         tasks.spawn(log_errors(

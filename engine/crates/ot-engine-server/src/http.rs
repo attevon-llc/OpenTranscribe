@@ -28,6 +28,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use ot_engine_core::ReadyState;
+use ot_engine_core::metrics::EngineMetrics;
 use tokio::net::TcpListener;
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
@@ -55,7 +56,8 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
     let state = s.readiness.state();
     let (major, minor) = ot_engine_proto::CONTRACT_VERSION;
     let mut body = serde_json::json!({
-        "status": "ok",
+        "status": if degraded(&s.metrics).is_some() { "degraded" } else { "ok" },
+        "decode_unreaped_children": s.metrics.decode_unreaped_children.get(),
         "state": state_name(&state),
         "engine_id": s.info.engine_id,
         "engine_version": s.info.engine_version,
@@ -76,7 +78,10 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
 async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
     let state = s.readiness.state();
     if state == ReadyState::Ready {
-        return (StatusCode::OK, state_name(&state).to_owned());
+        return match degraded(&s.metrics) {
+            Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
+            None => (StatusCode::OK, state_name(&state).to_owned()),
+        };
     }
     let reason = match (&state, &s.not_ready) {
         (ReadyState::Faulted(r), _) | (_, Some(r)) => format!(": {r}"),
@@ -86,6 +91,15 @@ async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
         StatusCode::SERVICE_UNAVAILABLE,
         format!("{}{reason}", state_name(&state)),
     )
+}
+
+/// Why a serving engine should not be sent work, if it should not: decoder children that
+/// ignored SIGTERM still hold their slots (`ot_engine_decode_unreaped_children`, L1-D), so
+/// capacity shrinks until the process is restarted.
+#[must_use]
+pub fn degraded(metrics: &EngineMetrics) -> Option<String> {
+    let n = metrics.decode_unreaped_children.get();
+    (n > 0).then(|| format!("degraded: {n} decoder child(ren) outlived their session"))
 }
 
 async fn metrics(State(s): State<Arc<Shared>>) -> Response {

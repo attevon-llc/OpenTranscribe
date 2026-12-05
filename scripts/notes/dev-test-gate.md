@@ -112,10 +112,23 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   tag's `org.opentranscribe.gate.inputs` label already equals the sha256 of the base image id,
   `Dockerfile.test`, `requirements-test.txt` and `requirements-dev.txt`. The `gate` target adds
   the host tooling roughly a hundred test modules drive (git, docker CLI with compose/buildx
-  from `docker:29.9.3-cli`, jq, shellcheck, envsubst, ps, node, ripgrep, ...) plus `pytest-cov`,
-  `import-linter` and `identify` at their `requirements-dev.txt` pins. Python, app packages and
-  ffmpeg are the base image's, untouched. The default target is still the plain diarization
-  test image.
+  from `docker:29.9.3-cli`, Node 26 with npm/npx from `node:26-trixie-slim` (the major
+  `frontend/.nvmrc` pins, for the guard tests that run the frontend's own eslint/stylelint/knip;
+  they need the checkout's `frontend/node_modules`), jq, shellcheck, envsubst, ps, ripgrep, ...)
+  plus `pytest-cov`, `import-linter`, `identify`, `ruff`, `mypy`, `mypy-extensions`, `vulture`,
+  `grpcio-tools` and `python-slugify` at their `requirements-dev.txt` pins. Two host conventions
+  the repo's shell scripts assume are reproduced, since their tests run them with
+  `PATH=<stubs>:/usr/bin:/bin` and often `HOME=<tmp>`: `python3` at `/usr/bin/python3` (a link
+  to the image's interpreter), and a `.pth` in the interpreter's site-packages naming appuser's
+  user site, so a child with another `HOME` still imports PyYAML and the app's packages, as a
+  venv does. `LANE_CHECK_PYTHON` / `RERUN_PYTHON` point `lane-check.sh` and `rerun-failed.sh` at
+  the image's interpreter instead of the host venv's. Python, app packages and ffmpeg are the
+  base image's, untouched. The default target is still the plain diarization test image.
+- **What the shipped ffmpeg cannot do.** `backend/docker/ffmpeg.sh` links only the external
+  libraries the app uses, so there is no libvorbis, libopus or libvpx: the product decodes
+  Vorbis, Opus and VP9 natively and never encodes them. Test media must use FFmpeg's native
+  encoders or a committed fixture (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the
+  shipped ffmpeg for a test.
 - **Running.** Each phase calls `scripts/gate-container-python.sh` in place of `venv/bin/python`.
   It `docker run`s the gate image with:
   - `--network host`: conftest pins `POSTGRES_HOST=localhost` and probes the stack's
@@ -129,7 +142,9 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
     plus `backend/` at `/app`, as the dev stack does. A path a test hands to `docker run -v`
     therefore names the same file on the host daemon. Junit XML, `.coverage` and
     `$GATE_ARTIFACT_DIR` land on the host where the gate already reads them; an artifact dir
-    outside `/tmp` and the checkout is added as one more same-path mount.
+    outside `/tmp` and the checkout is added as one more same-path mount. In a worktree the
+    targets of the `.env` and `backend/venv` symlinks are mounted read-only at their own paths,
+    so neither dangles (tests read paths under the venv; nothing runs it).
   - The model cache subdirs (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
     mounted at `/home/appuser/.cache/*` as the workers mount them, and `opensearch-ml` at
     `/ml-models`. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
@@ -171,7 +186,7 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   (scripts, not pytest), dependency parity (it compares the venv with the image, which is the
   point), the session-lifetime audit, the mutation ratchet, and the frontend (vitest, eslint,
   svelte-check, vite). **Playwright e2e stays on the host**, by decision: the image has no
-  browser, no node toolchain for the frontend, and `requirements-test.txt` keeps
+  browser, builds no frontend, and `requirements-test.txt` keeps
   `pytest-playwright`/`playwright` out of every container on purpose. Headed runs need the
   host's X display (`DISPLAY=:11`). e2e drives the deployed stack over HTTP and the browser
   against its frontend, so the Python it runs in is not what it measures.

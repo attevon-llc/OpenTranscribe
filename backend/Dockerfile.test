@@ -102,6 +102,10 @@ ENV CUDA_DEVICE_ORDER=PCI_BUS_ID
 # The docker CLI and its compose/buildx plugins come from Docker's official CLI image
 # (static Go binaries); the tests reach the HOST daemon through the mounted socket.
 FROM docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d AS docker-cli
+# Node with npm/npx, the major frontend/.nvmrc pins (the frontend images build on node:26), so the
+# guard tests that drive the frontend's own eslint/stylelint/knip run the toolchain the host runs.
+# Debian trixie's nodejs is 20 and ships no npm. Trixie-based, like the backend image (glibc).
+FROM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node
 
 FROM test-base AS gate
 USER root
@@ -109,24 +113,54 @@ USER root
 # test that commits into a throwaway repo does not depend on the host's ~/.gitconfig.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bc ca-certificates curl file gettext-base git iproute2 jq lsof make nodejs procps \
+        bc ca-certificates curl file gettext-base git iproute2 jq libatomic1 lsof make procps \
         ripgrep rsync shellcheck unzip zip \
     && rm -rf /var/lib/apt/lists/* \
     && git config --system user.name "OpenTranscribe gate" \
     && git config --system user.email "gate@opentranscribe.invalid"
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/ /usr/local/libexec/docker/cli-plugins/
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm/ /usr/local/lib/node_modules/npm/
+# The repo's host scripts (scripts/release/*, scripts/lib/*, the image-signing helpers) run
+# `python3`, and their tests hand them a minimal PATH of `<stubs>:/usr/bin:/bin`, where every
+# host has its python3. This image's interpreter lives in /usr/local/bin, so those scripts
+# failed with "python3: command not found" here and nowhere else. Same interpreter, host path.
+#
+# Many of the same tests also point HOME at a temp dir (to keep ~/.gitconfig and friends out),
+# which moves site.getusersitepackages() off appuser's tree and leaves a child interpreter
+# without PyYAML or the app's packages. In the venv a package never depends on HOME; this .pth
+# in the interpreter's own site-packages gives the image the same property. It changes no
+# version and no precedence: the same directory, already first on sys.path whenever HOME is
+# appuser's, and never visible to the published image, which this stage does not feed.
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version && npm --version \
+    && ln -s /usr/local/bin/python3 /usr/bin/python3 \
+    && HOME=/home/appuser python3 -c 'import site; print(site.getusersitepackages())' \
+        > "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/ot-gate-appuser-site.pth" \
+    && env -i HOME=/nonexistent /usr/bin/python3 -c 'import yaml, fastapi'
 USER appuser
 
-# pytest-cov (the gate's --coverage), import-linter (lint-imports) and identify (imported by a
-# hook test) are developer tools the `test` target deliberately leaves out. Their pins stay in
+# Developer tools the `test` target deliberately leaves out, each driven by a backend test:
+# pytest-cov (the gate's --coverage), import-linter (lint-imports), identify (imported by a hook
+# test), ruff / mypy / mypy-extensions / vulture (the ratchet guards' tests run the pinned tool
+# for real and refuse any other version), grpcio-tools (gen-engine-proto's drift test) and
+# python-slugify (imported by the e2e trace-capture unit test). Their pins stay in
 # requirements-dev.txt, the one home they already have; the count check fails the build if a
 # name is ever renamed or unpinned there instead of installing something unpinned.
 COPY --chown=appuser:appuser requirements-dev.txt /tmp/requirements-dev.txt
-RUN grep -E '^(pytest-cov|import-linter|identify)==' /tmp/requirements-dev.txt > /tmp/gate-pins.txt \
-    && test "$(wc -l < /tmp/gate-pins.txt)" -eq 3 \
+RUN grep -E '^(pytest-cov|import-linter|identify|ruff|mypy|mypy-extensions|vulture|grpcio-tools|python-slugify)==' \
+        /tmp/requirements-dev.txt > /tmp/gate-pins.txt \
+    && test "$(wc -l < /tmp/gate-pins.txt)" -eq 9 \
     && python -m pip install --user --no-cache-dir --no-warn-script-location -r /tmp/gate-pins.txt \
     && rm /tmp/requirements-dev.txt /tmp/gate-pins.txt
+
+# scripts/lane-check.sh and scripts/rerun-failed.sh default to backend/venv/bin/python, a host
+# venv whose interpreter (/usr/bin/python3.12) does not exist in here; their tests run them for
+# real. Both scripts document an override for exactly this, and in the gate the image's own
+# interpreter (with the pins above) is the venv's counterpart.
+ENV LANE_CHECK_PYTHON=/usr/local/bin/python RERUN_PYTHON=/usr/local/bin/python
 
 LABEL org.opencontainers.image.title="OpenTranscribe Backend (gate)" \
       org.opencontainers.image.description="Production backend image plus pytest and test tooling — local gate runs only, never published"

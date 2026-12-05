@@ -51,6 +51,11 @@ flate2 = { version = "=1.1.11", default-features = false, features = ["zlib"] }
 half = { version = "=2.7.1", default-features = false }
 libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 thiserror = "=2.0.21"
+# The kernel toolchain (L1-G): https://docs.rs/cudakit-build/0.3.0
+cudakit-build = "=0.3.0"
+# Format-preserving edits of engine/kernels/manifest.toml; its toml_parser/toml_datetime are
+# the ones toml 1.2.3 uses. https://docs.rs/toml_edit/0.25.21
+toml_edit = "=0.25.21"
 toml = "=1.2.3"
 tonic = { version = "=0.14.9", default-features = false }
 tonic-prost = "=0.14.9"

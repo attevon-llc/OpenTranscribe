@@ -1,0 +1,95 @@
+# syntax=docker/dockerfile:1
+# The pinned kernel builder: the one place PTX and cubins for engine/kernels/ are produced.
+#
+# It carries exactly the toolchain the xtask kernel projects pin (engine/xtask/src/kernels/
+# projects.rs): cuda-oxide at CUDA_OXIDE_REV with the nightly it pins, LLVM 21 for cuda-oxide's
+# `llc` step, and the CUDA 13.0.88 ptxas. cudakit-build refuses any other ptxas, and every pin is
+# recorded in each area manifest, so a different toolchain shows up as stale artifacts. The steps
+# follow cudakit's scripts/setup-gpu-box.sh (the reference GPU box of speakrs and scriptrs), as a
+# container: https://github.com/avencera/cudakit/blob/master/scripts/setup-gpu-box.sh
+#
+# Building kernels needs no GPU: cuda-oxide and ptxas only compile. Build the image from the
+# repository root, then run the xtask on a bind mount of the checkout as your own user:
+#
+#   docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:918bbde engine/docker
+#   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
+#     -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
+#     ot-kernel-builder:918bbde cargo xtask kernels build
+#
+# docs-site/docs/developer-guide/engine-kernels.md is the full procedure. To move a pin, change
+# it here AND in projects.rs (and the kernel crates' cuda-device rev) in one commit, rebuild every
+# area, and commit the artifacts with it.
+#
+# The base is pinned by digest (tag and digest change together). It is the CUDA 13.0 Update 1
+# devel image, whose nvcc/ptxas is V13.0.88; the RUN below fails the build if it is not.
+FROM nvidia/cuda:13.0.1-devel-ubuntu24.04@sha256:7d2f6a8c2071d911524f95061a0db363e24d27aa51ec831fcccf9e76eb72bc92
+
+ARG CUDA_OXIDE_REV=918bbde123671153b29a89542f1781f1c7494c14
+ARG CUDA_OXIDE_NIGHTLY=nightly-2026-08-28
+# The stable toolchain runs the xtask; it must equal engine/rust-toolchain.toml.
+ARG RUST_STABLE=1.97.1
+ARG LLVM_MAJOR=21
+# apt.llvm.org's exact package version; the PTX bytes depend on `llc`, so it is pinned too.
+ARG LLVM_VERSION=1:21.1.8~++20251221032922+2078da43e25a-1~exp1~20251221153059.70
+ARG PTXAS_PIN="Cuda compilation tools, release 13.0, V13.0.88"
+
+ENV RUSTUP_HOME=/opt/rust/rustup \
+    CARGO_HOME=/opt/rust/cargo \
+    CUDA13_HOME=/usr/local/cuda \
+    CUDA_TOOLKIT_PATH=/usr/local/cuda \
+    CUDA_OXIDE_LLC=/usr/bin/llc-21 \
+    LIBCLANG_PATH=/usr/lib/llvm-21/lib \
+    CARGO_INCREMENTAL=0 \
+    PATH=/opt/rust/cargo/bin:/usr/local/cuda/bin:/usr/lib/llvm-21/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates curl gnupg git build-essential pkg-config libssl-dev \
+    && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+       | gpg --dearmor -o /usr/share/keyrings/apt.llvm.org.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_MAJOR} main" \
+       > /etc/apt/sources.list.d/llvm-${LLVM_MAJOR}.list \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       "llvm-${LLVM_MAJOR}=${LLVM_VERSION}" "clang-${LLVM_MAJOR}=${LLVM_VERSION}" \
+       "libclang1-${LLVM_MAJOR}=${LLVM_VERSION}" "libclang-common-${LLVM_MAJOR}-dev=${LLVM_VERSION}" \
+    && rm -rf /var/lib/apt/lists/* \
+    && "${CUDA13_HOME}/bin/ptxas" --version | grep -qxF "${PTXAS_PIN}"
+
+RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+       | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none \
+    && rustup toolchain install "${RUST_STABLE}" --profile minimal --component rustfmt,clippy \
+    && rustup toolchain install "${CUDA_OXIDE_NIGHTLY}" --profile minimal \
+       --component rust-src,rustc-dev,llvm-tools,rustfmt,clippy \
+    && cargo "+${CUDA_OXIDE_NIGHTLY}" install --locked \
+       --git https://github.com/NVlabs/cuda-oxide.git --rev "${CUDA_OXIDE_REV}" cargo-oxide
+
+# cargo-oxide fetches and builds its codegen backend into CARGO_HOME on first use. Build a probe
+# kernel now so the image carries the backend and a missing prerequisite fails here.
+RUN mkdir -p /tmp/probe/src \
+    && printf '[package]\nname = "probe"\nversion = "0.0.0"\nedition = "2024"\n\n[workspace]\n\n[dependencies]\ncuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "%s" }\n' \
+       "${CUDA_OXIDE_REV}" > /tmp/probe/Cargo.toml \
+    && printf 'use cuda_device::{DisjointSlice, kernel, thread};\n\n#[kernel]\npub fn probe(mut out: DisjointSlice<f32>) {\n    let idx = thread::index_1d();\n    if let Some(slot) = out.get_mut(idx) {\n        *slot = 1.0;\n    }\n}\n' \
+       > /tmp/probe/src/lib.rs
+WORKDIR /tmp/probe
+RUN CUDA_OXIDE_PTX_DIR=/tmp/probe/ptx CARGO_TARGET_DIR=/tmp/probe/target \
+       cargo "+${CUDA_OXIDE_NIGHTLY}" oxide build --arch sm_75 \
+    && compgen -G "/tmp/probe/ptx/*.ptx" > /dev/null
+WORKDIR /
+RUN rm -rf /tmp/probe \
+    && mkdir -p /opt/kernel-builder \
+    && { echo "cuda_oxide_rev=${CUDA_OXIDE_REV}"; \
+         echo "cuda_oxide_nightly=${CUDA_OXIDE_NIGHTLY}"; \
+         echo "rust_stable=$(rustc "+${RUST_STABLE}" --version)"; \
+         echo "rust_nightly=$(rustc "+${CUDA_OXIDE_NIGHTLY}" --version)"; \
+         echo "llvm=${LLVM_VERSION}"; \
+         echo "ptxas=$("${CUDA13_HOME}/bin/ptxas" --version | tail -n 2 | head -n 1)"; } \
+       > /opt/kernel-builder/PINS \
+    && chmod -R a+rwX /opt/rust
+
+# Runs as the caller's uid (`--user`); the toolchain directories are writable by any user so the
+# registry and git caches work. The image runs builds only and is never deployed.
+USER 1000:1000
+WORKDIR /src

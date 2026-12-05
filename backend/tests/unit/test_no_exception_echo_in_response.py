@@ -729,11 +729,6 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "services/search/model_switch.py::dispatch_reindex_for_every_owner (#891 "
         "exemplar) no longer interpolates the raw broker exception into that message",
     ),
-    "api/endpoints/search.py::_apply_syntax": (
-        1,
-        "our own QuerySyntaxError: .key is one of query_syntax.py's fixed KEY_* i18n codes "
-        "and .operator a fixed operator name from that module, never caught library text",
-    ),
     "api/endpoints/search_rebuild.py::_start_copy": (
         2,
         "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError (authored by "

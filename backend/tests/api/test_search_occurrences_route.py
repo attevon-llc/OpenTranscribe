@@ -117,6 +117,21 @@ def test_a_file_the_caller_cannot_see_is_refused_before_any_search(
     assert listed.calls == []
 
 
+def test_an_invalid_operator_value_is_a_400_with_its_fixed_code(
+    client, user_token_headers, normal_user, db_session, listed
+):
+    mine = _make_file(db_session, normal_user)
+
+    response = client.get(
+        ROUTE, headers=user_token_headers, params={"q": "date:soon", "file_uuid": str(mine.uuid)}
+    )
+
+    # The detail is built where the parser raises (a DomainError), never from caught text.
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == {"code": "search.syntax.invalid_date", "operator": "date"}
+    assert listed.calls == []
+
+
 def test_a_tampered_cursor_is_a_400(client, user_token_headers, normal_user, db_session, listed):
     mine = _make_file(db_session, normal_user)
     listed.error = InvalidCursorError("cursor signature")

@@ -13,7 +13,7 @@ use super::greedy::{Choice, Row};
 use super::rules::LogitRules;
 use super::sample::SampleKey;
 use crate::search::DecodeError;
-use crate::search::finish::{Hypothesis, best_first, final_score, step_limit};
+use crate::search::finish::{Hypothesis, finalize, step_limit};
 
 /// Next-token logits for a token sequence (prompt followed by generated tokens).
 pub trait LogitSource {
@@ -111,25 +111,57 @@ pub fn prompt_layout(prompt: &[u32], rules: &LogitRules) -> Result<PromptLayout,
     })
 }
 
-/// Decodes one window.
+/// A window's search, validated and resolved from its prompt: what both the host reference
+/// ([`decode_window`]) and the decode lane run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowPlan {
+    /// The rules, with timestamp mode set from the prompt.
+    pub rules: LogitRules,
+    /// Where the prompt's parts are.
+    pub layout: PromptLayout,
+    /// Decoding steps allowed, end token included.
+    pub step_limit: usize,
+    /// How the window's rows choose tokens.
+    pub mode: Mode,
+    /// Length penalty as CTranslate2 receives it.
+    pub length_penalty: f32,
+}
+
+/// How a window's rows choose their tokens.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mode {
+    /// Beam search over more than one beam.
+    Beam(BeamParams),
+    /// Independent rows: one greedy row, or `best_of` sampled rows. Every row is returned.
+    Rows(Vec<Choice>),
+}
+
+impl Mode {
+    /// Rows the window occupies.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        match self {
+            Self::Beam(params) => params.width,
+            Self::Rows(choices) => choices.len(),
+        }
+    }
+}
+
+/// Validates `search` for `prompt` and resolves everything a window's search needs.
 ///
 /// # Errors
 ///
 /// The prompt errors of [`prompt_layout`] and [`step_limit`], and [`DecodeError::Invalid`] for
-/// a beam wider than half the vocabulary.
-pub fn decode_window(
-    source: &mut impl LogitSource,
-    prompt: &[u32],
-    search: &WindowSearch,
-) -> Result<WindowResult, DecodeError> {
+/// a beam wider than half the vocabulary, a `num_hypotheses` outside
+/// `1..=round(beam_size * patience)`, or no sampled row.
+pub fn plan_window(prompt: &[u32], search: &WindowSearch) -> Result<WindowPlan, DecodeError> {
     let mut rules = search.rules.clone();
     let layout = prompt_layout(prompt, &rules)?;
     rules.timestamps = layout
         .timestamps
         .then_some(search.max_initial_timestamp_index);
     let limit = step_limit(prompt.len(), search.max_new_tokens)?;
-    let no_speech_prob = rules.no_speech_prob(&source.logits(&prompt[..=layout.sot_index]));
-    let hypotheses = match search.strategy {
+    let mode = match search.strategy {
         Strategy::Beam { width, patience } if width > 1 => {
             if 2 * width > rules.special.vocab_size() {
                 return Err(DecodeError::Invalid(
@@ -142,7 +174,7 @@ pub fn decode_window(
                     "num_hypotheses must be in 1..=round(beam_size * patience)",
                 ));
             }
-            let params = BeamParams {
+            Mode::Beam(BeamParams {
                 width,
                 max_candidates,
                 length_penalty: search.length_penalty,
@@ -150,32 +182,64 @@ pub fn decode_window(
                 step_limit: limit,
                 eot: rules.special.eot,
                 arithmetic: rules.arithmetic,
-            };
-            beam_window(source, prompt, &rules, params)
+            })
         }
-        Strategy::Beam { .. } => finalize_rows(
-            rows_window(source, prompt, &rules, &[Choice::Best], limit),
-            search.length_penalty,
-        ),
+        Strategy::Beam { .. } => Mode::Rows(vec![Choice::Best]),
         Strategy::Sample {
             temperature,
             best_of,
             seed,
             window,
         } => {
-            let choices: Vec<Choice> = (0..best_of)
-                .map(|row| Choice::Sample {
-                    temperature,
-                    key: SampleKey {
-                        seed,
-                        window,
-                        row: u32::try_from(row).unwrap_or(u32::MAX),
-                    },
-                })
-                .collect();
-            finalize_rows(
-                rows_window(source, prompt, &rules, &choices, limit),
-                search.length_penalty,
+            if best_of == 0 {
+                return Err(DecodeError::Invalid("best_of must be at least 1"));
+            }
+            Mode::Rows(
+                (0..best_of)
+                    .map(|row| Choice::Sample {
+                        temperature,
+                        key: SampleKey {
+                            seed,
+                            window,
+                            row: u32::try_from(row).unwrap_or(u32::MAX),
+                        },
+                    })
+                    .collect(),
+            )
+        }
+    };
+    Ok(WindowPlan {
+        rules,
+        layout,
+        step_limit: limit,
+        mode,
+        length_penalty: search.length_penalty,
+    })
+}
+
+/// Decodes one window.
+///
+/// # Errors
+///
+/// The errors of [`plan_window`].
+pub fn decode_window(
+    source: &mut impl LogitSource,
+    prompt: &[u32],
+    search: &WindowSearch,
+) -> Result<WindowResult, DecodeError> {
+    let plan = plan_window(prompt, search)?;
+    let no_speech_prob = plan
+        .rules
+        .no_speech_prob(&source.logits(&prompt[..=plan.layout.sot_index]));
+    let hypotheses = match &plan.mode {
+        Mode::Beam(params) => beam_window(source, prompt, &plan.rules, *params),
+        Mode::Rows(choices) => {
+            let rows = rows_window(source, prompt, &plan.rules, choices, plan.step_limit);
+            let count = rows.len();
+            finalize(
+                rows.into_iter().map(|row| (row.tokens, row.score)),
+                plan.length_penalty,
+                count,
             )
         }
     };
@@ -237,17 +301,4 @@ fn rows_window(
             row
         })
         .collect()
-}
-
-/// Final scores, best first; every row is kept (CTranslate2 returns `num_hypotheses` rows).
-fn finalize_rows(rows: Vec<Row>, length_penalty: f32) -> Vec<Hypothesis> {
-    let count = rows.len();
-    let finished = rows
-        .into_iter()
-        .map(|row| Hypothesis {
-            score: final_score(row.score, row.tokens.len(), length_penalty),
-            tokens: row.tokens,
-        })
-        .collect();
-    best_first(finished, count)
 }

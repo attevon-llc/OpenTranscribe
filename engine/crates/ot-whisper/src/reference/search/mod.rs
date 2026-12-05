@@ -10,7 +10,12 @@
 //! - [`beam`]: one window's beam search.
 //! - [`greedy`]: greedy and sampled rows.
 //! - [`sample`]: the counter-based sampler.
-//! - [`decode`]: a whole window from any [`LogitSource`].
+//! - [`decode`]: a whole window from any [`LogitSource`], and [`plan_window`], the validated
+//!   plan of a window's search that the decode lane runs too.
+//!
+//! [`beam_step`] and [`RowRule::decide`] decide a step without touching storage, so the host
+//! reference (token vectors) and the decode lane (a history table, `crate::lane`) apply the
+//! same decisions.
 
 pub mod beam;
 pub mod decode;
@@ -18,11 +23,14 @@ pub mod greedy;
 pub mod rules;
 pub mod sample;
 
-pub use beam::{Beam, BeamGroup, BeamParams};
-pub use decode::{
-    LogitSource, PromptLayout, Strategy, WindowResult, WindowSearch, decode_window, prompt_layout,
+pub use beam::{
+    Beam, BeamCounters, BeamGroup, BeamParams, BeamStep, Candidate, Finished, beam_step,
 };
-pub use greedy::{Choice, Row};
+pub use decode::{
+    LogitSource, Mode, PromptLayout, Strategy, WindowPlan, WindowResult, WindowSearch,
+    decode_window, plan_window, prompt_layout,
+};
+pub use greedy::{Choice, Row, RowRule, RowStep};
 pub use rules::LogitRules;
 pub use sample::{SampleKey, gumbel_choice, philox4x32_10};
 

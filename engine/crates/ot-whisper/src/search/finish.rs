@@ -73,6 +73,23 @@ pub fn best_first(mut hypotheses: Vec<Hypothesis>, count: usize) -> Vec<Hypothes
     hypotheses
 }
 
+/// Final scores of raw `(tokens, cumulative score)` hypotheses, best first, `count` kept: what
+/// CTranslate2 returns for a window once its search has finished.
+pub fn finalize(
+    raw: impl IntoIterator<Item = (Vec<u32>, f32)>,
+    length_penalty: f32,
+    count: usize,
+) -> Vec<Hypothesis> {
+    let scored = raw
+        .into_iter()
+        .map(|(tokens, score)| Hypothesis {
+            score: final_score(score, tokens.len(), length_penalty),
+            tokens,
+        })
+        .collect();
+    best_first(scored, count)
+}
+
 /// faster-whisper's average log probability of a hypothesis, in `f64` as Python computes it.
 ///
 /// `score * len ^ length_penalty / (len + 1)`: the `+ 1` counts the end token. An empty

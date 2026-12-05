@@ -17,7 +17,7 @@
 //! - Cumulative scores are added in the arithmetic's type: FP16 on the GPU baseline.
 
 use super::Arithmetic;
-use crate::search::finish::{Hypothesis, best_first, final_score};
+use crate::search::finish::{Hypothesis, finalize};
 
 /// Fixed parameters of one window's beam search.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -63,22 +63,135 @@ pub struct Beam {
     pub score: f32,
 }
 
+/// One candidate of a step: extend alive beam `beam` with `token`, reaching cumulative `score`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Candidate {
+    /// Index of the alive beam it extends.
+    pub beam: usize,
+    /// The token it appends.
+    pub token: u32,
+    /// Cumulative log probability after the token, in the arithmetic's type.
+    pub score: f32,
+}
+
+/// A hypothesis that finished in a step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Finished {
+    /// Which of the first `W` candidates it was (`0` is the top one).
+    pub slot: usize,
+    /// The alive beam whose tokens it continues.
+    pub beam: usize,
+    /// The token kept after the beam's tokens: `None` for an end token, `Some` for a candidate
+    /// that ends only because the step limit is reached.
+    pub token: Option<u32>,
+    /// Cumulative log probability, end token included.
+    pub score: f32,
+}
+
+/// What a window's search has counted so far: the state a device keeps per group.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BeamCounters {
+    /// Steps taken (the number of tokens every alive beam holds).
+    pub step: usize,
+    /// Hypotheses finished so far.
+    pub finished: usize,
+    /// Whether a top candidate (slot 0) has finished.
+    pub top_beam_finished: bool,
+}
+
+/// What one step decides, before it is written to any storage. The host reference
+/// ([`BeamGroup`]) applies it to token vectors, the decode lane to its history table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeamStep {
+    /// Hypotheses that finished in this step, in the order they are registered.
+    pub finished: Vec<Finished>,
+    /// The next alive beams in order: `W` of them, or none once the window is done.
+    pub next: Vec<Candidate>,
+    /// Whether the window has finished.
+    pub done: bool,
+}
+
+/// One step of one window's beam search. `scores[b]` is alive beam `b`'s cumulative score and
+/// `log_probs[b]` its processed log-softmax; `counters` is advanced.
+#[must_use]
+pub fn beam_step(
+    params: &BeamParams,
+    counters: &mut BeamCounters,
+    scores: &[f32],
+    log_probs: &[Vec<f32>],
+) -> BeamStep {
+    let p = params;
+    let candidates = top_candidates(p, scores, log_probs);
+    let is_last_step = counters.step + 1 == p.step_limit;
+    let mut next = Vec::with_capacity(p.width);
+    let mut finished = Vec::new();
+    let mut secondary = p.width;
+    for (k, candidate) in candidates.iter().take(p.width).enumerate() {
+        let mut chosen = *candidate;
+        let is_eot = candidate.token == p.eot;
+        if is_eot || is_last_step {
+            if k == 0 {
+                counters.top_beam_finished = true;
+            }
+            finished.push(Finished {
+                slot: k,
+                beam: candidate.beam,
+                token: (!is_eot).then_some(candidate.token),
+                score: candidate.score,
+            });
+            if let Some(j) = (secondary..candidates.len()).find(|j| candidates[*j].token != p.eot) {
+                chosen = candidates[j];
+                secondary = j + 1;
+            }
+        }
+        next.push(chosen);
+    }
+    counters.finished += finished.len();
+    let done = is_last_step
+        || if p.length_penalty == 0.0 {
+            counters.top_beam_finished && counters.finished >= p.num_hypotheses
+        } else {
+            counters.finished >= p.max_candidates
+        };
+    if done {
+        next.clear();
+    } else {
+        counters.step += 1;
+    }
+    BeamStep {
+        finished,
+        next,
+        done,
+    }
+}
+
+/// The best `2W` candidates over every alive beam (only one beam exists at step 0).
+fn top_candidates(p: &BeamParams, scores: &[f32], log_probs: &[Vec<f32>]) -> Vec<Candidate> {
+    let wanted = 2 * p.width;
+    let mut top: Vec<Candidate> = Vec::with_capacity(wanted + 1);
+    for (beam, (alive, row)) in scores.iter().zip(log_probs).enumerate() {
+        for (token, lp) in (0u32..).zip(row) {
+            let score = p.arithmetic.round(alive + lp);
+            // Scanning in flat-index order and inserting after equal scores keeps ties on
+            // the lower flat index.
+            let at = top.partition_point(|c| c.score >= score);
+            if at < wanted {
+                top.insert(at, Candidate { beam, token, score });
+                top.truncate(wanted);
+            }
+        }
+    }
+    top
+}
+
 /// The search state of one window.
 #[derive(Debug, Clone)]
 pub struct BeamGroup {
     params: BeamParams,
     alive: Vec<Beam>,
     finished: Vec<Hypothesis>,
-    top_beam_finished: bool,
-    step: usize,
+    counters: BeamCounters,
     result: Option<Vec<Hypothesis>>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Candidate {
-    beam: usize,
-    token: u32,
-    score: f32,
 }
 
 impl BeamGroup {
@@ -92,8 +205,7 @@ impl BeamGroup {
                 score: 0.0,
             }],
             finished: Vec::new(),
-            top_beam_finished: false,
-            step: 0,
+            counters: BeamCounters::default(),
             result: None,
         }
     }
@@ -118,53 +230,23 @@ impl BeamGroup {
             return true;
         }
         let p = self.params;
-        let candidates = self.top_candidates(log_probs);
-        let is_last_step = self.step + 1 == p.step_limit;
-        let mut next = Vec::with_capacity(p.width);
-        let mut secondary = p.width;
-        for (k, candidate) in candidates.iter().take(p.width).enumerate() {
-            let mut chosen = *candidate;
-            let is_eot = candidate.token == p.eot;
-            if is_eot || is_last_step {
-                if k == 0 {
-                    self.top_beam_finished = true;
-                }
-                let mut tokens = self.alive[candidate.beam].tokens.clone();
-                if !is_eot {
-                    tokens.push(candidate.token);
-                }
-                self.finished.push(Hypothesis {
-                    tokens,
-                    score: candidate.score,
-                });
-                if let Some(j) =
-                    (secondary..candidates.len()).find(|j| candidates[*j].token != p.eot)
-                {
-                    chosen = candidates[j];
-                    secondary = j + 1;
-                }
-            }
-            next.push(chosen);
+        let scores: Vec<f32> = self.alive.iter().map(|b| b.score).collect();
+        let step = beam_step(&p, &mut self.counters, &scores, log_probs);
+        for f in &step.finished {
+            let mut tokens = self.alive[f.beam].tokens.clone();
+            tokens.extend(f.token);
+            self.finished.push(Hypothesis {
+                tokens,
+                score: f.score,
+            });
         }
-        let done = is_last_step
-            || if p.length_penalty == 0.0 {
-                self.top_beam_finished && self.finished.len() >= p.num_hypotheses
-            } else {
-                self.finished.len() >= p.max_candidates
-            };
-        if done {
-            let finalized = self
-                .finished
-                .drain(..)
-                .map(|h| Hypothesis {
-                    score: final_score(h.score, h.tokens.len(), p.length_penalty),
-                    tokens: h.tokens,
-                })
-                .collect();
-            self.result = Some(best_first(finalized, p.num_hypotheses));
+        if step.done {
+            let raw = self.finished.drain(..).map(|h| (h.tokens, h.score));
+            self.result = Some(finalize(raw, p.length_penalty, p.num_hypotheses));
             return true;
         }
-        self.alive = next
+        self.alive = step
+            .next
             .iter()
             .map(|c| {
                 let mut tokens = self.alive[c.beam].tokens.clone();
@@ -175,28 +257,7 @@ impl BeamGroup {
                 }
             })
             .collect();
-        self.step += 1;
         false
-    }
-
-    /// The best `2W` candidates over every alive beam (only one beam exists at step 0).
-    fn top_candidates(&self, log_probs: &[Vec<f32>]) -> Vec<Candidate> {
-        let p = self.params;
-        let wanted = 2 * p.width;
-        let mut top: Vec<Candidate> = Vec::with_capacity(wanted + 1);
-        for (beam, (alive, row)) in self.alive.iter().zip(log_probs).enumerate() {
-            for (token, lp) in (0u32..).zip(row) {
-                let score = p.arithmetic.round(alive.score + lp);
-                // Scanning in flat-index order and inserting after equal scores keeps ties on
-                // the lower flat index.
-                let at = top.partition_point(|c| c.score >= score);
-                if at < wanted {
-                    top.insert(at, Candidate { beam, token, score });
-                    top.truncate(wanted);
-                }
-            }
-        }
-        top
     }
 }
 

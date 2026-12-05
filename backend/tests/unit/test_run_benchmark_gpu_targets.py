@@ -176,3 +176,74 @@ def test_a_fallback_level_makes_main_exit_nonzero(rb, monkeypatch):
     assert exc.value.code == 1
     monkeypatch.setattr(rb, "FALLBACK_LEVELS", [])
     rb.exit_on_fallback()
+
+
+# ---- BENCH_DIAR_ENGINE=engine: the engine as the bench's diarization engine ----------------
+
+
+@pytest.fixture
+def engine_bench(rb, monkeypatch):
+    monkeypatch.setattr(rb, "DIAR_ENGINE", "engine")
+    monkeypatch.setattr(rb, "engine_secret_file", lambda: Path("/nonexistent/secret"))
+    return rb
+
+
+def test_the_selection_defaults_to_the_sidecar_and_refuses_a_typo(rb):
+    assert rb.diar_engine_from_env({}) == "sidecar"
+    assert rb.diar_engine_from_env({"BENCH_DIAR_ENGINE": "engine"}) == "engine"
+    with pytest.raises(SystemExit):
+        rb.diar_engine_from_env({"BENCH_DIAR_ENGINE": "enigne"})
+
+
+def test_phase_devices_include_the_engine_card_only_when_the_engine_is_selected(
+    rb, engine_bench, monkeypatch
+):
+    phase = _phase(rb, "ti_solo")
+    env = rb.phase_env(phase, 1, 0, 0)
+    assert env["ENGINE_GPU_DEVICE_ID"] == env["GPU_DEVICE_ID"] == "1"
+    assert "ENGINE_GPU_DEVICE_ID" in rb._DEVICE_ENV_KEYS
+    monkeypatch.setattr(rb, "DIAR_ENGINE", "sidecar")
+    assert "ENGINE_GPU_DEVICE_ID" not in rb.phase_env(phase, 1, 0, 0)
+
+
+def test_no_default_phase_puts_the_engine_on_a_forbidden_gpu(rb, engine_bench):
+    for phase in (p for p in rb.PHASES if p.default_run):
+        env = rb.phase_env(phase, 1, 1, 1)
+        assert int(env["ENGINE_GPU_DEVICE_ID"]) not in {0}, phase.name
+        assert not rb.phase_devices(phase) & {0}, phase.name
+    with pytest.raises(SystemExit) as exc:
+        rb.check_forbidden([rb.with_gpu_override(_phase(rb, "ti_solo"), 0)])
+    assert exc.value.code == 2
+
+
+def test_the_engine_selection_swaps_the_overlays_and_keeps_the_gpu_file_last(rb, engine_bench):
+    for mode in ("solo", "gpu-scale", "gpu-split"):
+        files, _ = rb.files_and_profile(mode)
+        assert "docker-compose.engine.yml" in files and "docker-compose.engine-gpu.yml" in files
+        assert not [f for f in files if "diar-native" in f], mode
+        assert (
+            files.index("docker-compose.engine-gpu.yml")
+            == files.index("docker-compose.engine.yml") + 1
+        )
+        assert files.index("docker-compose.engine.yml") > max(
+            i for i, f in enumerate(files) if "bench" in f
+        )
+
+
+def test_the_default_selection_leaves_the_sidecar_file_lists_alone(rb):
+    files, _ = rb.files_and_profile("solo")
+    assert files == rb.BASE_FILES
+
+
+def test_provenance_expects_the_provider_of_the_selection_and_fails_a_pyannote_level(
+    rb, engine_bench, monkeypatch
+):
+    assert rb.provenance_verdict([["ot-engine/speakrs"], ["ot-engine/speakrs"]]) == "yes"
+    assert rb.provenance_verdict([["native"], ["native"]]) == "fallback", (
+        "the sidecar is not the engine"
+    )
+    assert rb.provenance_verdict([["ot-engine/speakrs"], ["pyannote"]]) == "fallback"
+    assert rb.provenance_verdict([]) == "fallback"
+    monkeypatch.setattr(rb, "DIAR_ENGINE", "sidecar")
+    assert rb.provenance_verdict([["ot-engine/speakrs"]]) == "fallback"
+    assert rb.provenance_verdict([["native"]]) == "yes"

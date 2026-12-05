@@ -1,0 +1,256 @@
+"""The gRPC client of ot-engine: one channel per process, bounded calls, typed failures.
+
+Sources read for the pinned ``grpcio`` 1.85: the Python basics guide (server streaming),
+https://grpc.github.io/grpc/python/grpc.html (channel options, per-call ``timeout``,
+``Call.cancel``, ``RpcError.code``), https://grpc.io/docs/guides/status-codes/ and
+https://grpc.io/docs/guides/keepalive/.
+
+* **One channel per process, created lazily.** A forked Celery child must never inherit its
+  parent's channel, so the singleton is keyed by pid.
+* **Every call has a deadline.** Unary calls take a short one; the job stream takes the job's
+  own bound, so a dead engine can never hold a task forever.
+* **The contract is checked before the first dispatch and after every reconnect.**
+  ``capacity()`` caches ``Admin.Capacity`` for a short time, drops the cache when the channel
+  leaves ``READY`` and runs ``contract.check_capacity`` on every refresh.
+* **The internal secret travels as call metadata**, read from its file by ``http_auth``.
+  TLS (mTLS under the PKI overlay) is a deployment layer on this same channel; the internal
+  compose network carries it in the clear today, like the sidecar did.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+import time
+from collections.abc import Callable
+from collections.abc import Iterator
+from typing import Final
+
+import grpc
+
+from app.core.env import env_str
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client._gen import engine_pb2_grpc
+from app.engine_client.admin_status import grpc_target
+from app.engine_client.contract import ContractMismatchError
+from app.engine_client.contract import check_capacity
+from app.engine_client.errors import EngineCancelledError
+from app.engine_client.errors import EngineError
+from app.engine_client.errors import EnginePreconditionError
+from app.engine_client.errors import error_from_job_error
+from app.engine_client.errors import error_from_rpc
+from app.engine_client.http_auth import AUTH_FILE_ENV
+from app.engine_client.http_auth import EngineSecretError
+from app.engine_client.http_auth import engine_auth_headers
+from app.engine_client.mapping import ResultAssembler
+
+logger = logging.getLogger(__name__)
+
+#: ``server.max_message_bytes`` of the engine; both sides set it explicitly (contract rule 5).
+MAX_MESSAGE_BYTES: Final = 16 * 1024 * 1024
+#: How long one ``Admin.Capacity`` answer is trusted.
+CAPACITY_TTL_S: Final = 30.0
+#: Deadline of a unary call (capacity, cancel). Forget walks the spool, so it gets longer.
+UNARY_TIMEOUT_S: Final = 5.0
+FORGET_TIMEOUT_S: Final = 20.0
+
+_CHANNEL_OPTIONS: Final = (
+    ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+    ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
+    # A silent peer is found in 40 s, not at the call deadline (hours for a long file).
+    ("grpc.keepalive_time_ms", 30_000),
+    ("grpc.keepalive_timeout_ms", 10_000),
+)
+
+
+def engine_registered() -> bool:
+    """Whether this deployment runs an engine (``--with-engine`` mounts the secret file)."""
+    return bool(env_str(AUTH_FILE_ENV).strip())
+
+
+def engine_target() -> str:
+    """``host:port`` of the engine's gRPC listener (same host as the sidecar URL)."""
+    return grpc_target(env_str("DIAR_NATIVE_URL", "http://ot-engine:8710"))
+
+
+class SubmitStream:
+    """The events of one ``Jobs.Submit``, with chunked results reassembled.
+
+    Iterating yields ``JobEvent`` messages. A chunked result is folded into one ``result``
+    event. A failure ends the iteration with a typed ``EngineError``; the ``cancelled`` event is
+    yielded for the caller to act on. ``cancel()`` drops the *stream* only: the engine keeps
+    the job and a later ``submit`` with the same ``job_id`` reattaches to it.
+    """
+
+    def __init__(self, call: grpc.Call, assembler: ResultAssembler) -> None:
+        """Wrap a started call."""
+        self._call = call
+        self._assembler = assembler
+        self._detached = threading.Event()
+
+    def cancel(self) -> None:
+        """Detach from the job (client side only)."""
+        self._detached.set()
+        self._call.cancel()
+
+    def __iter__(self) -> Iterator[pb.JobEvent]:
+        """Yield events until the stream ends."""
+        try:
+            for event in self._call:
+                folded = self._fold(event)
+                if folded is not None:
+                    yield folded
+        except grpc.RpcError as exc:
+            if self._detached.is_set():
+                raise EngineCancelledError("stream detached by this client") from exc
+            raise error_from_rpc(exc) from exc
+
+    def _fold(self, event: pb.JobEvent) -> pb.JobEvent | None:
+        kind = event.WhichOneof("kind")
+        if kind == "error":
+            raise error_from_job_error(event.error)
+        if kind != "result_chunk":
+            return event
+        result = self._assembler.feed(event.result_chunk)
+        return None if result is None else pb.JobEvent(result=result)
+
+
+class EngineClient:
+    """Calls to one engine over one channel."""
+
+    def __init__(
+        self,
+        target: str,
+        *,
+        headers: Callable[[], dict[str, str]] = engine_auth_headers,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Open the channel lazily on first use."""
+        self._target = target
+        self._headers = headers
+        self._clock = clock
+        self._channel: grpc.Channel | None = None
+        self._lock = threading.Lock()
+        self._features: frozenset[str] | None = None
+        self._features_at = 0.0
+
+    def _stubs(self) -> tuple[engine_pb2_grpc.JobsStub, engine_pb2_grpc.AdminStub]:
+        with self._lock:
+            if self._channel is None:
+                self._channel = grpc.insecure_channel(self._target, options=_CHANNEL_OPTIONS)
+                self._channel.subscribe(self._on_connectivity)
+            channel = self._channel
+        return engine_pb2_grpc.JobsStub(channel), engine_pb2_grpc.AdminStub(channel)
+
+    def _on_connectivity(self, state: grpc.ChannelConnectivity) -> None:
+        # A channel that fell out of READY may now face a restarted engine of another build.
+        if state in (grpc.ChannelConnectivity.TRANSIENT_FAILURE, grpc.ChannelConnectivity.IDLE):
+            self.invalidate()
+
+    def invalidate(self) -> None:
+        """Forget the cached capacity so the next dispatch reads and checks it again."""
+        self._features = None
+
+    def _metadata(self) -> list[tuple[str, str]]:
+        try:
+            return [(k.lower(), v) for k, v in self._headers().items()]
+        except EngineSecretError as exc:
+            raise EnginePreconditionError(str(exc), status="UNAUTHENTICATED") from None
+
+    def capacity(self) -> frozenset[str]:
+        """The engine's features, from a cache of at most ``CAPACITY_TTL_S``.
+
+        Raises:
+            EnginePreconditionError: The engine speaks another contract major, or the secret
+                cannot be read.
+            EngineError: The call failed (typed by its status).
+        """
+        now = self._clock()
+        if self._features is not None and now - self._features_at < CAPACITY_TTL_S:
+            return self._features
+        _, admin = self._stubs()
+        try:
+            reply = admin.Capacity(
+                pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+        try:
+            features = check_capacity(reply)
+        except ContractMismatchError as exc:
+            raise EnginePreconditionError(str(exc), status="FAILED_PRECONDITION") from exc
+        self._features, self._features_at = features, now
+        return features
+
+    def submit(self, request: pb.JobRequest, *, timeout_s: float) -> SubmitStream:
+        """Start (or reattach to) a job and return its event stream.
+
+        Args:
+            request: The job, built by ``request_builder.build_job_request`` against the
+                features ``capacity()`` returned (it carries its own ``required_features``).
+            timeout_s: Deadline of the whole stream.
+
+        Raises:
+            EngineError: Capacity could not be read or its contract major is not ours.
+        """
+        self.capacity()
+        jobs, _ = self._stubs()
+        call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata())
+        return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4))
+
+    def cancel(self, job_id: str) -> bool:
+        """Ask the engine to cancel a job; ``False`` when it did not know it (not an error)."""
+        jobs, _ = self._stubs()
+        try:
+            reply = jobs.Cancel(
+                pb.CancelRequest(job_id=job_id), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            raise error_from_rpc(exc) from exc
+        return bool(reply.found)
+
+    def erase_file_state(self, file_ref: str) -> pb.ForgetReply:
+        """Erase everything the engine holds for one file (erasure)."""
+        jobs, _ = self._stubs()
+        try:
+            reply: pb.ForgetReply = jobs.Forget(
+                pb.ForgetRequest(file_ref=file_ref),
+                timeout=FORGET_TIMEOUT_S,
+                metadata=self._metadata(),
+            )
+        except grpc.RpcError as exc:
+            raise error_from_rpc(exc) from exc
+        return reply
+
+    def close(self) -> None:
+        """Close the channel."""
+        with self._lock:
+            channel, self._channel = self._channel, None
+        if channel is not None:
+            channel.close()
+
+
+_singleton: tuple[int, str, EngineClient] | None = None
+_singleton_lock = threading.Lock()
+
+
+def get_client() -> EngineClient:
+    """The process's client: created on first use, recreated in a forked child."""
+    global _singleton
+    target = engine_target()
+    with _singleton_lock:
+        if _singleton is None or _singleton[0] != os.getpid() or _singleton[1] != target:
+            _singleton = (os.getpid(), target, EngineClient(target))
+        return _singleton[2]
+
+
+__all__ = [
+    "EngineClient",
+    "EngineError",
+    "SubmitStream",
+    "engine_registered",
+    "engine_target",
+    "get_client",
+]

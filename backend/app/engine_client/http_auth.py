@@ -54,3 +54,13 @@ def engine_auth_headers() -> dict[str, str]:
     if not path:
         return {}
     return {"Authorization": f"Bearer {_read(path)}"}
+
+
+def engine_secret() -> str | None:
+    """The internal secret itself, for keying the fairness HMAC; ``None`` when none is configured.
+
+    Raises:
+        EngineSecretError: As :func:`engine_auth_headers`.
+    """
+    path = env_str(AUTH_FILE_ENV).strip()
+    return _read(path) if path else None

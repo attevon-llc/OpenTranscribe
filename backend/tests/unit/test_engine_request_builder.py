@@ -1,0 +1,169 @@
+"""``build_job_request``: every snapshot option lands in its field, nothing identifying leaves."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from app.engine_client import contract
+from app.engine_client import request_builder as rb
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.errors import EngineFeatureMissingError
+
+pytestmark = pytest.mark.unit
+
+OWNER = "0f8fad5b-d9cb-469f-a165-70867728950e"
+FEATURES = frozenset(
+    {"jobs.asr", "jobs.assembly", "jobs.diarize", "result.waveform", "jobs.gender"}
+)
+
+SNAPSHOT = {
+    "source_language": "de",
+    "translate_to_english": False,
+    "beam_size": 7,
+    "vocabulary": ["Kubernetes", "OpenTranscribe"],
+    "vad_threshold": 0.42,
+    "vad_min_silence_ms": 1500,
+    "vad_min_speech_ms": 200,
+    "vad_speech_pad_ms": 300,
+    "hallucination_silence_threshold": 2.0,
+    "repetition_penalty": 1.1,
+    "enable_diarization": True,
+    "enable_native_embeddings": True,
+    "request_gender": True,
+    "enable_overlap_detection": True,
+    "overlap_min_duration": 0.3,
+    "min_speakers": 2,
+    "max_speakers": 6,
+    "num_speakers": None,
+    "boundary_acoustic_recheck_enabled": True,
+    "boundary_acoustic_cosine_margin": 0.07,
+    "boundary_acoustic_max_word_dur": 0.9,
+}
+
+
+def _inputs(**over):
+    base: dict[str, Any] = dict(
+        job_id="3f2b8a14-6c1e-4d7a-9b0e-1a2b3c4d5e6f",
+        file_ref="c9b1d3e2-1111-2222-3333-444455556666",
+        owner_uuid=OWNER,
+        bucket="media",
+        key="user_7/file_9.mp3",
+        snapshot=SNAPSHOT,
+        family="whisper",
+        model="whisper-large-v3-turbo",
+        audio_stream_index=1,
+        declared_duration_s=3600.0,
+        return_waveform=True,
+    )
+    base.update(over)
+    return rb.EngineJobInputs(**base)
+
+
+def _build(inputs=None, features=FEATURES):
+    return rb.build_job_request(inputs or _inputs(), secret="s3cret", engine_features=features)
+
+
+def test_every_snapshot_option_lands_in_its_field():
+    req = _build()
+    assert req.source.s3.bucket == "media" and req.source.s3.key == "user_7/file_9.mp3"
+    assert req.audio_stream_index == 1 and req.declared_duration_s == 3600.0
+    assert req.return_waveform is True
+    asr = req.asr
+    assert asr.family == pb.ASR_FAMILY_WHISPER and asr.model == "whisper-large-v3-turbo"
+    assert asr.language == "de" and asr.task == pb.ASR_TASK_TRANSCRIBE and asr.beam == 7
+    assert list(asr.hotwords) == ["Kubernetes", "OpenTranscribe"]
+    assert asr.word_timestamps is True
+    assert asr.hallucination_silence_threshold == 2.0 and asr.repetition_penalty == 1.1
+    vad = asr.vad
+    assert (vad.enabled, vad.onset) == (True, pytest.approx(0.42))
+    assert (vad.min_silence_ms, vad.min_speech_ms, vad.speech_pad_ms) == (1500, 200, 300)
+    diar = req.diarization
+    assert diar.enabled and diar.return_centroids and diar.request_gender and diar.detect_overlap
+    assert diar.overlap_min_duration_s == pytest.approx(0.3)
+    assert (diar.min_speakers, diar.max_speakers) == (2, 6) and not diar.HasField("num_speakers")
+    assert req.assembly.mode == pb.ASSEMBLY_MODE_RAW
+    boundary = req.assembly.boundary
+    assert boundary.acoustic_recheck_enabled is True
+    assert boundary.acoustic_cosine_margin == pytest.approx(0.07)
+    assert boundary.acoustic_max_word_dur_s == pytest.approx(0.9)
+
+
+def test_auto_language_is_empty_and_translation_is_the_translate_task():
+    req = _build(
+        _inputs(snapshot={**SNAPSHOT, "source_language": "auto", "translate_to_english": True})
+    )
+    assert req.asr.language == "" and req.asr.task == pb.ASR_TASK_TRANSLATE
+
+
+def test_a_named_model_fails_instead_of_rerouting():
+    assert _build(_inputs(allow_reroute=False)).asr.on_unsupported == pb.ON_UNSUPPORTED_FAIL
+    assert _build().asr.on_unsupported == pb.ON_UNSUPPORTED_REROUTE
+
+
+def test_the_serialised_request_names_neither_the_owner_nor_a_database_id():
+    wire = _build().SerializeToString()
+    assert OWNER.encode() not in wire
+    assert b"user_id" not in wire
+    key = rb.fairness_key("s3cret", OWNER)
+    assert len(key) == rb.FAIRNESS_KEY_BYTES == 16
+    assert key in wire
+    assert key == rb.fairness_key("s3cret", OWNER) != rb.fairness_key("other", OWNER)
+    assert key != rb.fairness_key("s3cret", "someone-else")
+
+
+def test_required_features_are_what_the_populated_fields_need():
+    req = _build()
+    assert list(req.required_features) == contract.required_features(req)
+    assert set(req.required_features) == FEATURES
+
+
+def test_a_feature_the_engine_did_not_advertise_is_never_sent():
+    with pytest.raises(EngineFeatureMissingError) as err:
+        _build(features=frozenset({"jobs.asr", "jobs.assembly", "jobs.diarize"}))
+    assert "result.waveform" in str(err.value) and "jobs.gender" in str(err.value)
+
+
+def test_a_diarization_only_job_asks_for_no_recognition_feature():
+    req = _build(
+        _inputs(
+            family="external",
+            model="",
+            return_waveform=False,
+            snapshot={**SNAPSHOT, "request_gender": False},
+        ),
+        features=frozenset({"jobs.diarize", "jobs.assembly"}),
+    )
+    assert req.asr.family == pb.ASR_FAMILY_EXTERNAL
+    assert not req.HasField("external_transcript")
+    assert list(req.required_features) == ["jobs.assembly", "jobs.diarize"]
+
+
+def test_an_external_transcript_is_carried_with_its_words():
+    segments = [
+        {
+            "text": "hello world",
+            "start": 0.0,
+            "end": 1.0,
+            "words": [
+                {"word": "hello", "start": 0.0, "end": 0.4, "score": 0.9},
+                {"word": "world", "start": 0.5, "end": 1.0, "probability": 0.8},
+            ],
+        }
+    ]
+    req = _build(
+        _inputs(
+            family="external",
+            model="",
+            external_segments=segments,
+            external_language="en",
+            snapshot={**SNAPSHOT, "request_gender": False},
+            return_waveform=False,
+        ),
+        features=frozenset({"jobs.diarize", "jobs.assembly", "jobs.external_transcript"}),
+    )
+    words = req.external_transcript.segments[0].words
+    assert [w.word for w in words] == ["hello", "world"]
+    assert [round(w.probability, 1) for w in words] == [0.9, 0.8]
+    assert "jobs.external_transcript" in req.required_features

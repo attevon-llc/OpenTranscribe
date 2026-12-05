@@ -1,0 +1,192 @@
+"""``JobRequest`` from what the Python side knows about a job.
+
+The frozen ``config_snapshot`` (``EngineConfig.to_snapshot``) already carries every per-job
+setting the Python pipeline honours; this module is the one place those settings become the
+contract's fields. Two rules from the contract header apply: no database id and no owner
+identity crosses the boundary (the owner appears only as the HMAC ``fairness_key``), and a
+request never carries a field whose feature the engine did not advertise.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+from collections.abc import Mapping
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+from typing import Final
+
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.contract import FeatureNotAdvertisedError
+from app.engine_client.contract import stamp_required_features
+from app.engine_client.errors import EngineFeatureMissingError
+
+#: ``FairnessKey`` is 16 bytes of the HMAC.
+FAIRNESS_KEY_BYTES: Final = 16
+
+_FAMILIES: Final = {
+    "auto": pb.ASR_FAMILY_AUTO,
+    "parakeet": pb.ASR_FAMILY_PARAKEET,
+    "whisper": pb.ASR_FAMILY_WHISPER,
+    "external": pb.ASR_FAMILY_EXTERNAL,
+}
+
+
+@dataclass(frozen=True)
+class EngineJobInputs:
+    """Everything ``build_job_request`` needs; plain values, no database objects."""
+
+    job_id: str
+    file_ref: str
+    owner_uuid: str
+    bucket: str
+    key: str
+    snapshot: Mapping[str, Any]
+    family: str
+    #: Engine model id inside the family; empty = the family's default.
+    model: str = ""
+    #: ``False`` when the user named the model: the engine then fails instead of rerouting.
+    allow_reroute: bool = True
+    audio_stream_index: int | None = None
+    declared_duration_s: float | None = None
+    priority: pb.Priority = pb.PRIORITY_BULK
+    return_waveform: bool = False
+    #: Words from a cloud or BYO provider (``external`` with a transcript); ``None`` = none.
+    external_segments: Sequence[Mapping[str, Any]] | None = None
+    external_language: str = ""
+
+
+def fairness_key(secret: str, owner_uuid: str) -> bytes:
+    """HMAC-SHA256 of the owner's uuid under the deployment secret, truncated to 16 bytes."""
+    digest = hmac.new(secret.encode(), owner_uuid.encode(), hashlib.sha256).digest()
+    return digest[:FAIRNESS_KEY_BYTES]
+
+
+def build_job_request(
+    inputs: EngineJobInputs, *, secret: str, engine_features: frozenset[str]
+) -> pb.JobRequest:
+    """Build the request and write its ``required_features``.
+
+    Args:
+        inputs: The job.
+        secret: The deployment's internal secret, which keys the fairness HMAC.
+        engine_features: What ``Admin.Capacity`` advertised.
+
+    Raises:
+        EngineFeatureMissingError: A populated field needs a feature the engine does not serve.
+    """
+    snap = inputs.snapshot
+    request = pb.JobRequest(
+        job_id=inputs.job_id,
+        file_ref=inputs.file_ref,
+        source=pb.Source(s3=pb.S3Object(bucket=inputs.bucket, key=inputs.key)),
+        priority=inputs.priority,
+        fairness_key=fairness_key(secret, inputs.owner_uuid),
+        return_waveform=inputs.return_waveform,
+        assembly=_assembly(snap),
+    )
+    if inputs.audio_stream_index is not None:
+        request.audio_stream_index = inputs.audio_stream_index
+    if inputs.declared_duration_s:
+        request.declared_duration_s = inputs.declared_duration_s
+    if inputs.family == "external":
+        # No recognition: with no transcript this is a diarization-only job (`jobs.diarize`).
+        request.asr.family = pb.ASR_FAMILY_EXTERNAL
+        if inputs.external_segments:
+            request.external_transcript.CopyFrom(
+                _external(inputs.external_segments, inputs.external_language)
+            )
+    else:
+        request.asr.CopyFrom(_asr(inputs, snap))
+    request.diarization.CopyFrom(_diarization(snap))
+    try:
+        stamp_required_features(request, engine_features)
+    except FeatureNotAdvertisedError as exc:
+        raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+    return request
+
+
+def _asr(inputs: EngineJobInputs, snap: Mapping[str, Any]) -> pb.AsrOptions:
+    language = snap.get("source_language") or ""
+    asr = pb.AsrOptions(
+        family=_FAMILIES[inputs.family],
+        model=inputs.model,
+        on_unsupported=pb.ON_UNSUPPORTED_REROUTE
+        if inputs.allow_reroute
+        else pb.ON_UNSUPPORTED_FAIL,
+        language="" if language == "auto" else language,
+        task=pb.ASR_TASK_TRANSLATE if snap.get("translate_to_english") else pb.ASR_TASK_TRANSCRIBE,
+        beam=int(snap.get("beam_size") or 0),
+        hotwords=list(snap.get("vocabulary") or ()),
+        vad=_vad(snap),
+        word_timestamps=True,
+    )
+    if snap.get("hallucination_silence_threshold") is not None:
+        asr.hallucination_silence_threshold = float(snap["hallucination_silence_threshold"])
+    if snap.get("repetition_penalty") is not None:
+        asr.repetition_penalty = float(snap["repetition_penalty"])
+    return asr
+
+
+def _vad(snap: Mapping[str, Any]) -> pb.Vad:
+    vad = pb.Vad(enabled=True)
+    if snap.get("vad_threshold") is not None:
+        vad.onset = float(snap["vad_threshold"])
+    for field, key in (
+        ("min_silence_ms", "vad_min_silence_ms"),
+        ("min_speech_ms", "vad_min_speech_ms"),
+        ("speech_pad_ms", "vad_speech_pad_ms"),
+    ):
+        if snap.get(key) is not None:
+            setattr(vad, field, int(snap[key]))
+    return vad
+
+
+def _diarization(snap: Mapping[str, Any]) -> pb.DiarizationOptions:
+    diar = pb.DiarizationOptions(
+        enabled=bool(snap.get("enable_diarization", True)),
+        return_centroids=bool(snap.get("enable_native_embeddings", False)),
+        request_gender=bool(snap.get("request_gender", False)),
+        detect_overlap=bool(snap.get("enable_overlap_detection", False)),
+    )
+    for field in ("min_speakers", "max_speakers", "num_speakers"):
+        if snap.get(field) is not None:
+            setattr(diar, field, int(snap[field]))
+    if snap.get("overlap_min_duration") is not None:
+        diar.overlap_min_duration_s = float(snap["overlap_min_duration"])
+    return diar
+
+
+def _assembly(snap: Mapping[str, Any]) -> pb.AssemblyOptions:
+    return pb.AssemblyOptions(
+        mode=pb.ASSEMBLY_MODE_RAW,
+        boundary=pb.BoundaryOptions(
+            acoustic_recheck_enabled=bool(snap.get("boundary_acoustic_recheck_enabled", False)),
+            acoustic_cosine_margin=float(snap.get("boundary_acoustic_cosine_margin") or 0.0),
+            acoustic_max_word_dur_s=float(snap.get("boundary_acoustic_max_word_dur") or 0.0),
+        ),
+    )
+
+
+def _external(segments: Sequence[Mapping[str, Any]], language: str) -> pb.ExternalTranscript:
+    return pb.ExternalTranscript(
+        language=language,
+        segments=[
+            pb.Segment(
+                text=str(seg.get("text", "")),
+                start_s=float(seg["start"]),
+                end_s=float(seg["end"]),
+                words=[
+                    pb.Word(
+                        word=str(w["word"]),
+                        start_s=float(w["start"]),
+                        end_s=float(w["end"]),
+                        probability=float(w.get("probability", w.get("score", 1.0))),
+                    )
+                    for w in seg.get("words") or ()
+                ],
+            )
+            for seg in segments
+        ],
+    )

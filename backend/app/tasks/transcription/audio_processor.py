@@ -7,6 +7,9 @@ import ffmpeg
 
 from app.core.env import env_int
 from app.core.env import env_str
+from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.error_categorization_service import EXTRACT_AUDIO_FAILED_MESSAGE
+from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 from app.utils.audio_stream import audio_map_spec
 from app.utils.audio_stream import effective_audio_index
 from app.utils.cpu_budget import effective_cpu_count
@@ -172,9 +175,7 @@ def extract_audio_from_video(
             or "does not contain audio" in stderr_output
             or "does not contain any stream" in stderr_output
         ):
-            raise ValueError(
-                "This video file does not contain any audio tracks. Please upload a video with audio or an audio file directly."
-            ) from e
+            raise ValueError(NO_AUDIO_TRACKS_MESSAGE) from e
         elif "Invalid data found when processing input" in stderr_output:
             raise ValueError(
                 "This file appears to be corrupted or is not a valid video file. Please check the file and try uploading again."
@@ -189,14 +190,10 @@ def extract_audio_from_video(
             ) from e
         else:
             # Generic fallback for other video processing errors
-            raise ValueError(
-                "Unable to extract audio from this video file. The file may be corrupted, password-protected, or in an unsupported format."
-            ) from e
+            raise ValueError(EXTRACT_AUDIO_FAILED_MESSAGE) from e
     except Exception as e:
         logger.exception("Unexpected error during video audio extraction for %s", video_path)
-        raise ValueError(
-            "Unable to extract audio from this video file. The file may be corrupted, password-protected, or in an unsupported format."
-        ) from e
+        raise ValueError(EXTRACT_AUDIO_FAILED_MESSAGE) from e
 
 
 def convert_audio_format(
@@ -257,9 +254,7 @@ def convert_audio_format(
             "Invalid data found when processing input" in stderr_output
             or "does not contain any stream" in stderr_output
         ):
-            raise ValueError(
-                "This file appears to be corrupted or is not a valid audio/video file. Please check the file and try uploading again."
-            ) from e
+            raise ValueError(CORRUPTED_MEDIA_MESSAGE) from e
         elif "Unknown format" in stderr_output or "not supported" in stderr_output:
             raise ValueError(
                 "This file format is not supported. Please convert to a common format like MP3, WAV, or MP4 and try again."

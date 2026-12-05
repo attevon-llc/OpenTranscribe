@@ -136,6 +136,22 @@ NO_SPEECH_DETECTED_MESSAGE = (
     "It may contain only silence, music or background noise."
 )
 
+#: The input-shaped sentences ffmpeg failures raise (``tasks/transcription/audio_processor``) and
+#: the engine's media errors map onto (``engine_client/errors``): one text per cause, whichever
+#: decoder met it, so the file shows the same words and classifies the same way.
+NO_AUDIO_TRACKS_MESSAGE = (
+    "This video file does not contain any audio tracks. Please upload a video with audio or "
+    "an audio file directly."
+)
+CORRUPTED_MEDIA_MESSAGE = (
+    "This file appears to be corrupted or is not a valid audio/video file. Please check the "
+    "file and try uploading again."
+)
+EXTRACT_AUDIO_FAILED_MESSAGE = (
+    "Unable to extract audio from this video file. The file may be corrupted, "
+    "password-protected, or in an unsupported format."
+)
+
 #: Raised when the user chose pyannote.ai speaker detection with no usable API key saved
 #: (issue #1204). It replaces a silent fallback that produced a transcript with no speakers.
 #: Must not contain any substring the retry classifier treats as transient.

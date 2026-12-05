@@ -51,6 +51,14 @@ tonic-prost-build = { version = "=0.14.9", default-features = false }
 figment = { version = "=0.10.19", default-features = false, features = ["toml", "env"] }
 clap = { version = "=4.6.10", features = ["derive"] }
 tempfile = "=3.27.0"
+# The CUDA driver through cudakit's cudarc (loaded at run time; builds without a toolkit), the
+# same pin speakrs 0.8.1 and scriptrs 0.5.1 use.
+cudakit = { version = "=0.3.0", default-features = false }
+# NVML, loaded at run time (libnvidia-ml.so.1); builds without a driver.
+nvml-wrapper = "=0.13.0"
+tokio = { version = "=1.54.1", default-features = false }
+tokio-util = { version = "=0.7.20", default-features = false }
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

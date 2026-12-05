@@ -8,6 +8,21 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 
+[dependencies]
+cudakit.workspace = true
+nvml-wrapper.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Turns on `test-support` for this crate's own tests, so the fakes are compiled for them and
+# for nothing else (Cargo unifies a package's dev-dependency features into its test builds).
+ot-engine-gpu = { path = ".", features = ["test-support"] }
+proptest.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+
 [lints]
 workspace = true
 
@@ -15,3 +30,5 @@ workspace = true
 # crate makes each one enable its real dependency.
 [features]
 kernels = []
+# The fakes in `fake`: for tests of this crate and of crates that code against its traits.
+test-support = []

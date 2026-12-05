@@ -84,6 +84,33 @@ engine_check_gpu() {
   done
 }
 
+# Names the engine's card and the cards it must never open by PCI bus id, which is what the engine
+# can prove inside its container (a host index cannot be: NVML there numbers only the cards the
+# container was given). The engine reads the identity of the card it opened from the driver and
+# refuses a different one. Exports OT_ENGINE__GPU__DECLARED and OT_ENGINE__GPU__FORBIDDEN (a JSON
+# list, every OT_FORBIDDEN_GPUS card); a card nvidia-smi does not list leaves its variable unset,
+# and the engine's own config (the operator file, else forbidden = ["0"]) then decides, failing
+# closed in a container.
+# Usage: engine_export_card_identity <host gpu index>
+engine_export_card_identity() {
+  local card="$1" listing index bus idx declared="" forbidden="" missing="" want
+  listing="$(nvidia-smi --query-gpu=index,pci.bus_id --format=csv,noheader 2>/dev/null)" || return 0
+  _engine_pci_of() {
+    while IFS=, read -r index bus; do
+      if [ "${index// /}" = "$1" ]; then echo "${bus// /}"; return 0; fi
+    done <<< "$listing"
+    return 1
+  }
+  declared="$(_engine_pci_of "$card")" || declared=""
+  for want in $(echo "${OT_FORBIDDEN_GPUS:-0}" | tr ',' ' '); do
+    idx="$(_engine_pci_of "$want")" || { missing=1; continue; }
+    forbidden="${forbidden:+$forbidden,}\"$idx\""
+  done
+  unset -f _engine_pci_of
+  [ -z "$declared" ] || export OT_ENGINE__GPU__DECLARED="$declared"
+  [ -n "$missing" ] || [ -z "$forbidden" ] || export OT_ENGINE__GPU__FORBIDDEN="[$forbidden]"
+}
+
 # Everything the engine overlay needs at start: the card, the secret, the models directory, and
 # the optional GPU and sweep files. Called after add_flag_overlay WITH_ENGINE_FLAG.
 engine_configure() {
@@ -95,6 +122,7 @@ engine_configure() {
   [ -z "${ENGINE_RESERVED_EXTERNAL_MB:-}" ] || export OT_ENGINE__GPU__RESERVED_EXTERNAL_MB="$ENGINE_RESERVED_EXTERNAL_MB"
   if [ "${DOCKER_RUNTIME:-}" = "nvidia" ] && [ -f docker-compose.engine-gpu.yml ]; then
     engine_check_gpu "$ENGINE_GPU_DEVICE_ID"
+    engine_export_card_identity "$ENGINE_GPU_DEVICE_ID"
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-gpu.yml"
     echo "   engine on GPU $ENGINE_GPU_DEVICE_ID (docker-compose.engine-gpu.yml)"
   else

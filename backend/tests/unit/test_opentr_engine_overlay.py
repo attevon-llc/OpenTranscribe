@@ -424,6 +424,64 @@ def test_the_secret_is_created_once_private_and_never_printed(tmp_path: Path) ->
     assert os.access(secret.parent, os.W_OK)
 
 
+# ---- the card the engine must run on and the cards it must never open ----------------------
+
+_SMI_CARDS = """#!/bin/bash
+case "$*" in
+  *pci.bus_id*) printf '0, 00000000:03:00.0\\n1, 00000000:04:00.0\\n2, 00000000:84:00.0\\n' ;;
+  *) echo 8.6 ;;
+esac
+"""
+
+
+def _card_identity(tmp_path: Path, card: str, forbidden: str, smi: str = _SMI_CARDS) -> str:
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    tool = bindir / "nvidia-smi"
+    tool.write_text(smi)
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    script = (
+        f'source "{ROOT}/scripts/lib/engine-overlay.sh"; '
+        f'OT_FORBIDDEN_GPUS="{forbidden}" engine_export_card_identity "{card}"; '
+        'echo "declared=${OT_ENGINE__GPU__DECLARED-unset}"; '
+        'echo "forbidden=${OT_ENGINE__GPU__FORBIDDEN-unset}"'
+    )
+    return subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": f"{bindir}:/usr/bin:/bin"},
+    ).stdout
+
+
+def test_the_engine_is_told_its_card_and_the_forbidden_cards_by_pci_bus_id(tmp_path: Path) -> None:
+    out = _card_identity(tmp_path, "1", "0")
+    assert "declared=00000000:04:00.0" in out
+    assert 'forbidden=["00000000:03:00.0"]' in out
+
+
+def test_every_forbidden_gpu_is_named_not_only_the_first(tmp_path: Path) -> None:
+    out = _card_identity(tmp_path, "1", "0,2")
+    assert 'forbidden=["00000000:03:00.0","00000000:84:00.0"]' in out
+
+
+def test_a_card_nvidia_smi_does_not_list_is_left_to_the_engine_to_refuse(tmp_path: Path) -> None:
+    out = _card_identity(tmp_path, "7", "0,9")
+    assert "declared=unset" in out and "forbidden=unset" in out
+
+
+def test_a_failing_nvidia_smi_exports_nothing(tmp_path: Path) -> None:
+    out = _card_identity(tmp_path, "1", "0", smi="#!/bin/bash\nexit 1\n")
+    assert "declared=unset" in out and "forbidden=unset" in out
+
+
+def test_the_gpu_overlay_passes_the_card_identity_through_unset_when_absent() -> None:
+    env = _env(_load(ENGINE_GPU)["services"]["ot-engine"])
+    for name in ("OT_ENGINE__GPU__DECLARED", "OT_ENGINE__GPU__FORBIDDEN"):
+        assert name in env and env[name] == "", f"{name}: a bare entry, absent unless exported"
+
+
 # ---- rebuild-backend keeps the engine overlay ---------------------------------------------
 
 

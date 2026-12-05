@@ -26,6 +26,12 @@ services:
       # Bare entry on purpose (see docker-compose.diar-native.yml SPEAKRS_ARENA_SHRINK): unset
       # means the key is absent, so the profile's value stands; `:-` would define it empty.
       - OT_ENGINE__GPU__RESERVED_EXTERNAL_MB
+      # The card the engine must run on and the cards it must never open, as PCI bus ids that
+      # opentr.sh reads from nvidia-smi for ENGINE_GPU_DEVICE_ID and OT_FORBIDDEN_GPUS. The engine
+      # proves the card it opened by identity and refuses a different one (config `[gpu] declared`
+      # and `forbidden`); unset, the operator file or the config default decides.
+      - OT_ENGINE__GPU__DECLARED
+      - OT_ENGINE__GPU__FORBIDDEN
       - SPEAKRS_CUDA_TUNE_FILE=/models/engine/tune/speakrs.json
       - CUDA_CACHE_PATH=/models/engine/cuda-cache
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility

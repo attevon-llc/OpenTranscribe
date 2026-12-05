@@ -29,7 +29,7 @@ with `--with-diar-native` exits 2, and `--with-engine` stops the sidecar from au
 | Detail | Behaviour |
 |---|---|
 | Port | None published. The engine listens on `:8710` (HTTP) and `:8711` (gRPC) inside the compose network. |
-| GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1). `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused. |
+| GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1). `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused by `./opentr.sh`, and the engine itself refuses to open it: opentr.sh passes the card and the forbidden cards as PCI bus ids (`gpu.declared`, `gpu.forbidden`), which the engine checks against the identity the driver reports. |
 | Shared card | While the Python worker still runs Whisper on the same card, set `ENGINE_RESERVED_EXTERNAL_MB` so the engine's VRAM budget accounts for it. |
 | `--fresh` | The service, the spool volume, the secret file, the models directory and the image tag are all per deployment, under `.fresh/<name>/engine/`. |
 | `rebuild-backend` | Keeps the engine overlay of a deployment that has the engine, so rebuilt workers keep their URL. |

@@ -19,6 +19,7 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import AuthMailNotice from './ui/AuthMailNotice.svelte';
   import {
+    AUTH_TYPE_SERVICE,
     canAssignElevatedRoles,
     isSuperAdmin as viewerIsSuperAdmin,
     permittedRowActions
@@ -594,7 +595,7 @@
               <!-- Admission state (v381). `approved` is the overwhelming majority
                    and the backend's default, so only the two held states are
                    badged — chipping every row "Approved" would be noise. -->
-              {#if currentUser.auth_type === 'service'}
+              {#if currentUser.auth_type === AUTH_TYPE_SERVICE}
                 <Badge variant="info" class="status-badge">{$t('userManagement.serviceAccountBadge')}</Badge>
               {/if}
               {#if currentUser.approval_status === 'pending'}

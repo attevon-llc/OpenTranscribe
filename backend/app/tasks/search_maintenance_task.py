@@ -89,8 +89,8 @@ def _report_embedding_provenance(stats: dict[str, int | bool | str]) -> None:
     It deliberately does not act. Reindexing is the cure, but the cure is a full
     re-embed of every user's corpus, and dispatching that from a beat tick on the
     strength of one aggregation is how a health check becomes an outage. The
-    remedy is ``PUT /search/models/neural/active`` or ``POST /search/models``,
-    which an operator chooses to run.
+    remedy is a tenant move (``PUT /search/personal-model``) or a rebuild
+    (``POST /search/rebuild``), which an operator chooses to run.
 
     Args:
         stats: The maintenance stats dict, annotated in place.

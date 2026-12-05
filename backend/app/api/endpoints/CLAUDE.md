@@ -25,7 +25,7 @@ both before believing it:
   is a redundant second rendering of the same data. Same shape for `/files/{uuid}/retry` vs the
   `POST /my-files/{uuid}/retry` the SPA actually calls (`user_files.py`).
 
-**Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`, `PUT /search/models/neural/active`,
+**Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`,
 `DELETE /admin/users/{uuid}`, `DELETE /files/{uuid}/force`, and DELETE-only
 `/speakers/combined-migration/progress` + `/speaker-attributes/migration/progress`. Generating
 a client that assumes GET from the route table will collect 405s.
@@ -101,6 +101,8 @@ one-click UI button.
 | `GET\|PATCH /org-admin/policy` · `POST /org-admin/policy/purge` | `require_org_admin` + server-enforced `org.defaults` (404 when off, no superuser bypass, 403 under a support grant; the key is off in community, so 404 there). Scope is ALWAYS `ctx.org_id`, there is no org parameter. Voiceprint and gender switches plus the stored redaction floor (`redaction_floor` is null, and PATCHing it 404, while `redaction.policy` is off); audited `org.policy.change` with field NAMES only. `endpoints/org_admin_policy.py`, logic in `services/privacy/policy_admin.py` |
 | `GET\|PUT /org-admin/search-model` · `POST /org-admin/search-model/rollback\|cancel` | `require_org_admin` + server-enforced `search.model_choice` (404 when off, no superuser bypass, 403 under a support grant). Scope is ALWAYS `ctx.org_id`; the run is the tenant's own open move, never a client-supplied id. 409 body is `MoveRefusal` (`reason` + one fixed sentence). `endpoints/org_admin_search_model.py`, logic in `services/search/space_admin.py` |
 | `GET /search/space-runs?cursor=` · `PUT /search/personal-model` · `POST /search/space-runs/{uuid}/rollback\|cancel` | `get_current_admin_user` + `require_deployment_scope`, refused under a grant. Cursor is the last run's uuid. `endpoints/search_spaces.py` |
+| `GET /search/spaces` · `PUT /search/allowed-models` | `get_current_admin_user` + `require_deployment_scope`, refused under a grant. Served slots (registry), every recent space with health, tenants, documents and size (null when OpenSearch cannot be read), and the organization allow-list; the PUT 409s `unknown_model` for a name outside the catalog. `endpoints/search_spaces.py`, logic in `services/search/space_overview.py` |
+| `GET /org-admin/search-model/language-mix` | `require_org_admin` + `search.model_choice`. The tenant's language mix beside the COMMITTED MIRACL scores (`core/search_model_baselines.py`, a test compares them with `tests/eval/baselines`); never measured live |
 | `GET /privacy/effective` · `GET\|PUT /privacy/me` · `POST /privacy/me/purge` · `GET /privacy/purge/{task_id}` | Any signed-in user. `effective?file_uuid=` is access-checked and answers 404 for a file the caller cannot see (403 and 404 both read as 404). `PUT /me` is 409 `policy_locked` while a higher layer is off. A purge status is readable only by who started it. `/me*` and the status refuse a support grant. `endpoints/privacy.py` (`user_router`) |
 | `GET\|PUT /admin/privacy-policy` · `POST /admin/privacy-policy/purge` | `get_current_active_superuser`; `/admin` refuses a grant by prefix. The instance switches (`privacy.*` in `SystemSettings`, audited `admin.settings.change`). Purge `scope="all"` is 403 `purge_scope_not_allowed` unless `tenancy_mode(db)` is `SINGLE` (the #1122 test) |
 | `GET\|POST /users/me/erasure-request` · `DELETE /users/me/erasure-request/{ledger_uuid}` | Any signed-in user, refuses a support grant. The **subject's own** erasure (issue #1354), which is why it has a UI while operator erasure deliberately has none. Off by default (POST/DELETE answer 404 while off). POST needs `confirm: "ERASE"` plus the password or a TOTP code (409 `reauth_unavailable` for an SSO-only account without MFA), is rate limited, and answers 409 `last_super_admin` / `request_exists`; DELETE of another user's uuid is a 404, after the schedule 409 `already_executing`. Returns the request receipt (ledger uuid, times, sha256 digest). `endpoints/self_erasure.py`, logic in `services/self_erasure_service.py` |
@@ -157,9 +159,8 @@ Shaped for a script or agent rather than a screen.
 
 **Deployment-wide mutating routes take `ctx.bypass.require_deployment_scope("<Operation>")`** (403 for a
 plain admin in a multi-tenant deployment, any admin in a single-tenant one, `super_admin` always;
-never conferred by a support grant): `POST /search/{reindex,reindex/stop,repair-indices,models,
-reembed-degraded}`, `POST /search/models/neural/{model}/{register,deploy,undeploy}`, `PUT
-/search/models/neural/active`, `POST /admin/{data-integrity,data-integrity/storage,
+never conferred by a support grant): `POST /search/{reindex,reindex/stop,repair-indices,
+reembed-degraded}`, `POST /search/models/neural/{model}/{register,deploy,undeploy}`, `POST /admin/{data-integrity,data-integrity/storage,
 embedding-consistency/repair,embedding-consistency/stop,profile-embeddings/repair,
 imohash-recompute/start,settings/cache-config/clear,settings/retention-config/run}`. The matrix
 category is `deployment-scope`; `tests/api/test_deployment_ops_gating.py` is the per-route proof
@@ -170,14 +171,11 @@ OpenSearch neural-search lifecycle, admin-gated and idempotent (`already_registe
 Read state via `GET /search/models/neural/status` (which also carries the `embedding_provenance`
 survey — the one query answering whether the index is a single comparable vector space) or
 `GET /search/models/neural`.
-**`/search/models/neural/active` is `PUT`-only and triggers a full reindex** — there is no GET.
-It and `POST /search/models` are now **the same implementation**
-(`services/search/model_switch.py`): they were two halves of one job, neither of which switched
-anything (#437). "Full reindex" means **one coordinator per owner of a COMPLETED file** — a
-per-caller dispatch left every other user's chunks in the previous model's vector space. Both
-answer **409** for a model that is not registered *and* deployed, because recording a selection
-whose pipeline cannot emit the new dimension makes the coordinator delete the chunks index and
-then fail every write. Detail: `backend/app/services/search/CLAUDE.md`.
+**A model change is a tenant move** (`PUT /search/personal-model`, `PUT /org-admin/search-model`,
+`services/search/space_admin.py`). `PUT /search/models/neural/active` and `POST /search/models` (and
+`GET /search/models`) were deleted in #978 SM-E: they were one implementation of "switch every user's
+index to another model", which the move supersedes (`model_switch.apply_embedding_model_switch`
+stays, it is what `POST /search/rebuild` runs). Detail: `backend/app/services/search/CLAUDE.md`.
 User administration: `GET /users` and `DELETE /admin/users/{uuid}` (creation is
 `POST /admin/users`; role/lock/reset live on their own sub-paths).
 

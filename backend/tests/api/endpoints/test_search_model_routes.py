@@ -123,7 +123,6 @@ def test_facets_degrade_gracefully_without_an_opensearch_client(client, user_tok
         ("post", f"{_BASE}/models/neural/{_KNOWN_MODEL}/register"),
         ("post", f"{_BASE}/models/neural/{_KNOWN_MODEL}/deploy"),
         ("post", f"{_BASE}/models/neural/{_KNOWN_MODEL}/undeploy"),
-        ("put", f"{_BASE}/models/neural/active"),
         ("post", f"{_BASE}/repair-indices"),
     ],
 )
@@ -166,39 +165,6 @@ def test_the_status_endpoint_reports_a_degraded_bootstrap(client, user_token_hea
 # ---------------------------------------------------------------------------
 # 409 contract: registered-but-not-deployed / not-registered-at-all
 # ---------------------------------------------------------------------------
-
-
-def test_setting_active_model_undeployed_is_409(client, admin_token_headers):
-    """``PUT .../active`` shares ``apply_embedding_model_switch`` with the legacy
-    ``POST /models`` endpoint (#437): a model that is registered but not
-    deployed is a 409 raised BEFORE anything is persisted, never a silent
-    downgrade to the previous model."""
-    with (
-        patch(
-            "app.services.search.ml_model_service.OpenSearchMLModelService.find_model_by_name",
-            return_value="some-model-id",
-        ),
-        patch(
-            "app.services.search.ml_model_service.OpenSearchMLModelService.get_model_status",
-            return_value={"deployed": False},
-        ),
-    ):
-        response = client.put(
-            f"{_BASE}/models/neural/active",
-            headers=admin_token_headers,
-            params={"model_name": _KNOWN_MODEL},
-        )
-
-    assert response.status_code == status.HTTP_409_CONFLICT
-
-
-def test_setting_active_model_unknown_is_400(client, admin_token_headers):
-    response = client.put(
-        f"{_BASE}/models/neural/active",
-        headers=admin_token_headers,
-        params={"model_name": "not-a-real-model"},
-    )
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 def test_deploying_an_unregistered_model_is_404(client, admin_token_headers):

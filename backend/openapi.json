@@ -383,6 +383,25 @@
         "title": "AiSummaryPreference",
         "type": "object"
       },
+      "AllowListUpdate": {
+        "additionalProperties": false,
+        "description": "The catalog models organization admins may pick from.",
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "AllowListUpdate",
+        "type": "object"
+      },
       "Analytics": {
         "description": "Analytics with UUID as public identifier",
         "properties": {
@@ -9044,6 +9063,94 @@
         "title": "LLMSettingsStatus",
         "type": "object"
       },
+      "LanguageCount": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO code of the file's language; null unknown.",
+            "title": "Language"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "LanguageCount",
+        "type": "object"
+      },
+      "LanguageMix": {
+        "description": "The language mix of a tenant's files, and the committed numbers that frame the choice.",
+        "properties": {
+          "current_model_multilingual": {
+            "title": "Current Model Multilingual",
+            "type": "boolean"
+          },
+          "english_baseline": {
+            "$ref": "#/components/schemas/ModelBaseline"
+          },
+          "known_files": {
+            "description": "Files whose language is known.",
+            "title": "Known Files",
+            "type": "integer"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageCount"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "multilingual_baseline": {
+            "$ref": "#/components/schemas/ModelBaseline"
+          },
+          "non_english_files": {
+            "title": "Non English Files",
+            "type": "integer"
+          },
+          "non_english_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the known files; null when none has a known language.",
+            "title": "Non English Percent"
+          },
+          "suggest_multilingual": {
+            "title": "Suggest Multilingual",
+            "type": "boolean"
+          },
+          "total_files": {
+            "title": "Total Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_files",
+          "known_files",
+          "non_english_files",
+          "languages",
+          "suggest_multilingual",
+          "current_model_multilingual",
+          "english_baseline",
+          "multilingual_baseline"
+        ],
+        "title": "LanguageMix",
+        "type": "object"
+      },
       "LegalAcknowledgmentAdminRecord": {
         "description": "An acceptance as listed to administrators.",
         "properties": {
@@ -13059,6 +13166,35 @@
           "ok"
         ],
         "title": "MirrorS3TestResponse",
+        "type": "object"
+      },
+      "ModelBaseline": {
+        "description": "One committed measurement (never a live one).",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model_name",
+          "benchmark",
+          "metric",
+          "value"
+        ],
+        "title": "ModelBaseline",
         "type": "object"
       },
       "MoveAccepted": {
@@ -18498,6 +18634,77 @@
         "title": "SearchFacets",
         "type": "object"
       },
+      "SearchSpacesOverview": {
+        "description": "What the platform admin sees: served models, spaces, and the organization allow-list.",
+        "properties": {
+          "allowed_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored allow-list; null while no platform admin has set one.",
+            "title": "Allowed Models"
+          },
+          "catalog_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Catalog Models",
+            "type": "array"
+          },
+          "max_spaces": {
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "personal_space_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The space the personal scope reads and writes today.",
+            "title": "Personal Space Uuid"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/ServedSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceStat"
+            },
+            "title": "Spaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "max_spaces",
+          "slots",
+          "spaces",
+          "catalog_models"
+        ],
+        "title": "SearchSpacesOverview",
+        "type": "object"
+      },
       "SearchSynonymsLimits": {
         "properties": {
           "max_rule_chars": {
@@ -18904,6 +19111,107 @@
           "can_reauthenticate"
         ],
         "title": "SelfErasureStatus",
+        "type": "object"
+      },
+      "ServedSlot": {
+        "description": "One model an embedding server serves now (a registry slot), and who uses it.",
+        "properties": {
+          "catalog_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The catalog key of this model; null when it is not in the catalog.",
+            "title": "Catalog Name"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "integer"
+          },
+          "dtype_class": {
+            "description": "fp32 or fp16.",
+            "title": "Dtype Class",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "ram_mb_cpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured catalog RAM; null until measured.",
+            "title": "Ram Mb Cpu"
+          },
+          "replicas": {
+            "description": "Servers that serve exactly this model (round-robin).",
+            "title": "Replicas",
+            "type": "integer"
+          },
+          "space_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Space Keys",
+            "type": "array"
+          },
+          "tenants": {
+            "description": "Tenants whose space is produced by this slot.",
+            "title": "Tenants",
+            "type": "integer"
+          },
+          "vram_mb_fp16": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Mb Fp16"
+          },
+          "vram_mb_fp32": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Mb Fp32"
+          },
+          "window_tokens": {
+            "title": "Window Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "fingerprint",
+          "dimension",
+          "window_tokens",
+          "dtype_class",
+          "replicas",
+          "tenants",
+          "space_keys"
+        ],
+        "title": "ServedSlot",
         "type": "object"
       },
       "ServiceAccountCreate": {
@@ -19350,21 +19658,6 @@
           "configuration_id"
         ],
         "title": "SetActiveConfigRequest",
-        "type": "object"
-      },
-      "SetEmbeddingModelSchema": {
-        "description": "Request to change embedding model.",
-        "properties": {
-          "model_id": {
-            "description": "Model ID from the registry",
-            "title": "Model Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_id"
-        ],
-        "title": "SetEmbeddingModelSchema",
         "type": "object"
       },
       "Share": {
@@ -19877,6 +20170,53 @@
           "runs"
         ],
         "title": "SpaceRunPage",
+        "type": "object"
+      },
+      "SpaceStat": {
+        "description": "One vector space with its health and what the cluster holds for it.",
+        "properties": {
+          "doc_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the cluster could not be read.",
+            "title": "Doc Count"
+          },
+          "health": {
+            "description": "ok, not_served (no server serves its model) or no_identity (index written before identities were recorded).",
+            "title": "Health",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "space": {
+            "$ref": "#/components/schemas/SpaceRef"
+          },
+          "tenants": {
+            "title": "Tenants",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "space",
+          "health",
+          "tenants"
+        ],
+        "title": "SpaceStat",
         "type": "object"
       },
       "Speaker": {
@@ -48217,6 +48557,33 @@
         ]
       }
     },
+    "/api/org-admin/search-model/language-mix": {
+      "get": {
+        "description": "The language mix of the organization's files beside the committed model scores.",
+        "operationId": "get_language_mix_api_org_admin_search_model_language_mix_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageMix"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Language Mix",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
     "/api/org-admin/search-model/rollback": {
       "post": {
         "description": "Return the organization to its previous model (inside the retention window only).",
@@ -49830,6 +50197,67 @@
         ]
       }
     },
+    "/api/search/allowed-models": {
+      "put": {
+        "description": "Choose the catalog models organization admins may pick from (409 on an unknown name).",
+        "operationId": "set_allowed_models_api_search_allowed_models_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowListUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Set Allowed Models Api Search Allowed Models Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Allowed Models",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/search/count": {
       "get": {
         "description": "Lightweight transcript match-count for the in-page find bar.\n\nReturns ``{\"total\": N, \"query\": {\"include\": [...], \"exclude\": [...]}}``: the number of\ntranscript chunks matching ``q`` (optionally within a single file), and what the parsed\nquery looks for, so the find bar matches loaded text by the same rules the results page\nsearched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full\nhybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),\nso it stays fast under concurrent use: the find bar polls it as the user types to\nlearn whether matches exist beyond the segments currently loaded in the browser.\n\nA ``file_uuid`` scope is resolved through the permission chokepoint BEFORE\nOpenSearch is ever touched (issue #817): without this, the endpoint answered\na real chunk count for a file the caller could not otherwise see at all — a\nquarantined file, or one outside the caller's tenant — making the count a\ncontent oracle for exactly the recordings a takedown or the tenant gate\nexists to hide. The whole-corpus (no ``file_uuid``) case has no single\nresource to check permission against, so ``count_matches`` excludes\nquarantined files from the count itself instead.\n\nRaises:\n    HTTPException: 404/403 from the permission chokepoint when ``file_uuid``\n        names a file the caller cannot see; 503 when the count query failed.",
@@ -50331,82 +50759,6 @@
         ]
       }
     },
-    "/api/search/models": {
-      "get": {
-        "description": "Get available embedding models for search indexing.\n\nReturns the list of sentence transformer models that can be used\nfor semantic search embedding.\n\n``languages`` and ``language_type`` are part of the payload because the settings UI\nis where a model is actually chosen, and without them a multilingual model was\nidentifiable only by reading its display name. The ops endpoint has returned both\nall along; the two views disagreed for no reason.",
-        "operationId": "get_embedding_models_api_search_models_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Embedding Models Api Search Models Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Embedding Models",
-        "tags": [
-          "search"
-        ]
-      },
-      "post": {
-        "description": "Set the embedding model: rebuild every user's transcripts into a new index, then swap.\n\nThe settings-UI entry point. It delegates to\n``services/search/model_switch`` — it used to write the settings row and\nnothing else, which changed the recorded model and the index dimension while\nleaving the ingest pipeline embedding with the previous model (issue #437).",
-        "operationId": "set_embedding_model_api_search_models_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetEmbeddingModelSchema"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Embedding Model Api Search Models Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Embedding Model",
-        "tags": [
-          "search"
-        ]
-      }
-    },
     "/api/search/models/neural": {
       "get": {
         "description": "Get available OpenSearch neural search models with deployment status.\n\nReturns both the model registry and current deployment state.\n\nReturns:\n    Dict with models list, neural_enabled flag, and active model info.",
@@ -50431,58 +50783,6 @@
           }
         ],
         "summary": "Get Neural Models",
-        "tags": [
-          "search"
-        ]
-      }
-    },
-    "/api/search/models/neural/active": {
-      "put": {
-        "description": "Set the active neural model for search and reindex every user's transcripts.\n\nThe model must be registered and deployed first. This will:\n\n1. Rebuild every user's transcripts into a new versioned index with the new\n   model (``chunk_rebuild.py``, #1232 Lane A)\n2. At the swap: persist the model **and its dimension**, repoint the live\n   ingest pipeline, and move the aliases in one atomic call\n\nStep 1 used to be missing (issue #437), so the reindex coordinator then read\nthe *previous* dimension and recreated the index a second time at the wrong\nsize; step 4 used to cover only the caller, leaving every other user's chunks\nin the old model's vector space. Both live in\n``services/search/model_switch.apply_embedding_model_switch``, which\n``POST /search/models`` shares — the two endpoints were each doing a different\nhalf of the same job.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with status, reindex task ids, and the post-switch provenance survey.",
-        "operationId": "set_active_neural_model_api_search_models_neural_active_put",
-        "parameters": [
-          {
-            "description": "Model name to set as active",
-            "in": "query",
-            "name": "model_name",
-            "required": true,
-            "schema": {
-              "description": "Model name to set as active",
-              "title": "Model Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Active Neural Model Api Search Models Neural Active Put",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Active Neural Model",
         "tags": [
           "search"
         ]
@@ -51285,6 +51585,33 @@
           }
         ],
         "summary": "Rollback Space Run",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/spaces": {
+      "get": {
+        "description": "Served models, every recent space with its health and size, and the allow-list.",
+        "operationId": "get_search_spaces_api_search_spaces_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSpacesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Search Spaces",
         "tags": [
           "search"
         ]

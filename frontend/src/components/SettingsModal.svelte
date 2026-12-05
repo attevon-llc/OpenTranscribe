@@ -43,6 +43,7 @@
     capOn,
     orgAdminCapOn as orgAdminCapOnFor,
     orgPrivacyOn,
+    orgSearchModelOn,
   } from '$lib/settings/sidebarSections';
   import {
     buildSettingsFuzzyIndex,
@@ -1190,6 +1191,16 @@
       <div class="content-section">
         <h3 class="section-title">{$t('privacy.org.title')}</h3>
         <LazySection load={sectionLoaders.orgPrivacy} let:Component>
+          <Component />
+        </LazySection>
+      </div>
+    {/if}
+
+    <!-- Cloud edition — the organization's embedding model (org admins only, #978) -->
+    {#if activeSection === 'org-search-model' && orgSearchModelOn(capState, $userStore?.org_role)}
+      <div class="content-section">
+        <h3 class="section-title">{$t('orgSearchModel.title')}</h3>
+        <LazySection load={sectionLoaders.orgSearchModel} let:Component>
           <Component />
         </LazySection>
       </div>

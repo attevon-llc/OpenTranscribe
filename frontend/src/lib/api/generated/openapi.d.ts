@@ -8596,6 +8596,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-admin/search-model/language-mix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Language Mix
+         * @description The language mix of the organization's files beside the committed model scores.
+         */
+        get: operations["get_language_mix_api_org_admin_search_model_language_mix_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/org-admin/search-model/rollback": {
         parameters: {
             query?: never;
@@ -9050,6 +9070,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/allowed-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Allowed Models
+         * @description Choose the catalog models organization admins may pick from (409 on an unknown name).
+         */
+        put: operations["set_allowed_models_api_search_allowed_models_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/count": {
         parameters: {
             query?: never;
@@ -9208,43 +9248,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Embedding Models
-         * @description Get available embedding models for search indexing.
-         *
-         *     Returns the list of sentence transformer models that can be used
-         *     for semantic search embedding.
-         *
-         *     ``languages`` and ``language_type`` are part of the payload because the settings UI
-         *     is where a model is actually chosen, and without them a multilingual model was
-         *     identifiable only by reading its display name. The ops endpoint has returned both
-         *     all along; the two views disagreed for no reason.
-         */
-        get: operations["get_embedding_models_api_search_models_get"];
-        put?: never;
-        /**
-         * Set Embedding Model
-         * @description Set the embedding model: rebuild every user's transcripts into a new index, then swap.
-         *
-         *     The settings-UI entry point. It delegates to
-         *     ``services/search/model_switch`` — it used to write the settings row and
-         *     nothing else, which changed the recorded model and the index dimension while
-         *     leaving the ingest pipeline embedding with the previous model (issue #437).
-         */
-        post: operations["set_embedding_model_api_search_models_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/search/models/neural": {
         parameters: {
             query?: never;
@@ -9263,47 +9266,6 @@ export interface paths {
          */
         get: operations["get_neural_models_api_search_models_neural_get"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/search/models/neural/active": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Active Neural Model
-         * @description Set the active neural model for search and reindex every user's transcripts.
-         *
-         *     The model must be registered and deployed first. This will:
-         *
-         *     1. Rebuild every user's transcripts into a new versioned index with the new
-         *        model (``chunk_rebuild.py``, #1232 Lane A)
-         *     2. At the swap: persist the model **and its dimension**, repoint the live
-         *        ingest pipeline, and move the aliases in one atomic call
-         *
-         *     Step 1 used to be missing (issue #437), so the reindex coordinator then read
-         *     the *previous* dimension and recreated the index a second time at the wrong
-         *     size; step 4 used to cover only the caller, leaving every other user's chunks
-         *     in the old model's vector space. Both live in
-         *     ``services/search/model_switch.apply_embedding_model_switch``, which
-         *     ``POST /search/models`` shares — the two endpoints were each doing a different
-         *     half of the same job.
-         *
-         *     Args:
-         *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
-         *
-         *     Returns:
-         *         Dict with status, reindex task ids, and the post-switch provenance survey.
-         */
-        put: operations["set_active_neural_model_api_search_models_neural_active_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9776,6 +9738,26 @@ export interface paths {
          * @description Return a tenant to its previous space (inside the retention window only).
          */
         post: operations["rollback_space_run_api_search_space_runs__run_uuid__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Search Spaces
+         * @description Served models, every recent space with its health and size, and the allow-list.
+         */
+        get: operations["get_search_spaces_api_search_spaces_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13810,6 +13792,14 @@ export interface components {
             system_enabled: boolean;
         };
         /**
+         * AllowListUpdate
+         * @description The catalog models organization admins may pick from.
+         */
+        AllowListUpdate: {
+            /** Models */
+            models: string[];
+        };
+        /**
          * Analytics
          * @description Analytics with UUID as public identifier
          */
@@ -17593,6 +17583,44 @@ export interface components {
              */
             using_system_default: boolean;
         };
+        /** LanguageCount */
+        LanguageCount: {
+            /** Files */
+            files: number;
+            /**
+             * Language
+             * @description ISO code of the file's language; null unknown.
+             */
+            language?: string | null;
+        };
+        /**
+         * LanguageMix
+         * @description The language mix of a tenant's files, and the committed numbers that frame the choice.
+         */
+        LanguageMix: {
+            /** Current Model Multilingual */
+            current_model_multilingual: boolean;
+            english_baseline: components["schemas"]["ModelBaseline"];
+            /**
+             * Known Files
+             * @description Files whose language is known.
+             */
+            known_files: number;
+            /** Languages */
+            languages: components["schemas"]["LanguageCount"][];
+            multilingual_baseline: components["schemas"]["ModelBaseline"];
+            /** Non English Files */
+            non_english_files: number;
+            /**
+             * Non English Percent
+             * @description Of the known files; null when none has a known language.
+             */
+            non_english_percent?: number | null;
+            /** Suggest Multilingual */
+            suggest_multilingual: boolean;
+            /** Total Files */
+            total_files: number;
+        };
         /**
          * LegalAcknowledgmentAdminRecord
          * @description An acceptance as listed to administrators.
@@ -18963,6 +18991,20 @@ export interface components {
             error?: string | null;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * ModelBaseline
+         * @description One committed measurement (never a live one).
+         */
+        ModelBaseline: {
+            /** Benchmark */
+            benchmark: string;
+            /** Metric */
+            metric: string;
+            /** Model Name */
+            model_name: string;
+            /** Value */
+            value: number;
         };
         /** MoveAccepted */
         MoveAccepted: {
@@ -21371,6 +21413,32 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["FacetBucket"][];
         };
+        /**
+         * SearchSpacesOverview
+         * @description What the platform admin sees: served models, spaces, and the organization allow-list.
+         */
+        SearchSpacesOverview: {
+            /**
+             * Allowed Models
+             * @description The stored allow-list; null while no platform admin has set one.
+             */
+            allowed_models?: string[] | null;
+            /** Catalog Models */
+            catalog_models: string[];
+            /** Max Spaces */
+            max_spaces: number;
+            /**
+             * Personal Space Uuid
+             * @description The space the personal scope reads and writes today.
+             */
+            personal_space_uuid?: string | null;
+            /** Provider */
+            provider: string;
+            /** Slots */
+            slots: components["schemas"]["ServedSlot"][];
+            /** Spaces */
+            spaces: components["schemas"]["SpaceStat"][];
+        };
         /** SearchSynonymsLimits */
         SearchSynonymsLimits: {
             /** Max Rule Chars */
@@ -21538,6 +21606,51 @@ export interface components {
             grace_days: number;
             last_outcome?: components["schemas"]["SelfErasureOutcome"] | null;
             request?: components["schemas"]["SelfErasureRequestReceipt"] | null;
+        };
+        /**
+         * ServedSlot
+         * @description One model an embedding server serves now (a registry slot), and who uses it.
+         */
+        ServedSlot: {
+            /**
+             * Catalog Name
+             * @description The catalog key of this model; null when it is not in the catalog.
+             */
+            catalog_name?: string | null;
+            /** Dimension */
+            dimension: number;
+            /**
+             * Dtype Class
+             * @description fp32 or fp16.
+             */
+            dtype_class: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Model */
+            model: string;
+            /**
+             * Ram Mb Cpu
+             * @description Measured catalog RAM; null until measured.
+             */
+            ram_mb_cpu?: number | null;
+            /**
+             * Replicas
+             * @description Servers that serve exactly this model (round-robin).
+             */
+            replicas: number;
+            /** Space Keys */
+            space_keys: string[];
+            /**
+             * Tenants
+             * @description Tenants whose space is produced by this slot.
+             */
+            tenants: number;
+            /** Vram Mb Fp16 */
+            vram_mb_fp16?: number | null;
+            /** Vram Mb Fp32 */
+            vram_mb_fp32?: number | null;
+            /** Window Tokens */
+            window_tokens: number;
         };
         /**
          * ServiceAccountCreate
@@ -21731,17 +21844,6 @@ export interface components {
              * Format: uuid
              */
             configuration_id: string;
-        };
-        /**
-         * SetEmbeddingModelSchema
-         * @description Request to change embedding model.
-         */
-        SetEmbeddingModelSchema: {
-            /**
-             * Model Id
-             * @description Model ID from the registry
-             */
-            model_id: string;
         };
         /**
          * Share
@@ -21980,6 +22082,27 @@ export interface components {
             next_cursor?: string | null;
             /** Runs */
             runs: components["schemas"]["SpaceRun"][];
+        };
+        /**
+         * SpaceStat
+         * @description One vector space with its health and what the cluster holds for it.
+         */
+        SpaceStat: {
+            /**
+             * Doc Count
+             * @description Null when the cluster could not be read.
+             */
+            doc_count?: number | null;
+            /**
+             * Health
+             * @description ok, not_served (no server serves its model) or no_identity (index written before identities were recorded).
+             */
+            health: string;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            space: components["schemas"]["SpaceRef"];
+            /** Tenants */
+            tenants: number;
         };
         /**
          * Speaker
@@ -37649,6 +37772,26 @@ export interface operations {
             };
         };
     };
+    get_language_mix_api_org_admin_search_model_language_mix_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageMix"];
+                };
+            };
+        };
+    };
     rollback_search_model_move_api_org_admin_search_model_rollback_post: {
         parameters: {
             query?: never;
@@ -38413,6 +38556,48 @@ export interface operations {
             };
         };
     };
+    set_allowed_models_api_search_allowed_models_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowListUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_match_count_api_search_count_get: {
         parameters: {
             query: {
@@ -38595,63 +38780,6 @@ export interface operations {
             };
         };
     };
-    get_embedding_models_api_search_models_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    set_embedding_model_api_search_models_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetEmbeddingModelSchema"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_neural_models_api_search_models_neural_get: {
         parameters: {
             query?: never;
@@ -38670,40 +38798,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-        };
-    };
-    set_active_neural_model_api_search_models_neural_active_put: {
-        parameters: {
-            query: {
-                /** @description Model name to set as active */
-                model_name: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -39247,6 +39341,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_spaces_api_search_spaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSpacesOverview"];
                 };
             };
         };

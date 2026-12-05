@@ -326,6 +326,16 @@ hides and omits the VAD/accuracy fields; `transcription.diarization_source` make
   header, a gallery card and a collection card is `ui/HoldBadge.svelte` over the server's `hold`
   field (who holds it, never why), and a refusal is translated by `getErrorMessage` from
   `held_by` (`HOLD_REFUSAL_KEYS` in `lib/i18n/keyMaps.ts`). See `components/legal-hold/CLAUDE.md`.
+- **Embedding models (#978 phase 2)** have one path, a tenant move. `SearchSettings` mounts
+  `searchSpaces/SearchSpacesSection` (platform admin; one read of `GET /search/spaces`, handed to
+  `ServedModelsPanel`, `SpacesPanel`, `PersonalModelPanel`, `AllowListPanel` and the cursor-paged
+  `SpaceRunsPanel`); the old "switch model" picker and its download-and-deploy button are gone, so a
+  deployment on the `opensearch` provider has no model switch (the section says the provider must be
+  `remote`). `OrgSearchModelPanel` (org admin; lazy section `org-search-model`, shown via
+  `orgSearchModelOn` in `sidebarSections`, same rule as the privacy panel with `search.model_choice`)
+  shows the language mix beside the COMMITTED MIRACL scores (`core/search_model_baselines.py`, never
+  live), the allow-listed choices, the move's size, the open run and Cancel / Roll back. Refusals are
+  typed (`detail.reason`) and said through `$lib/settings/searchSpaces.moveErrorMessage`, one literal key per reason.
 - **Privacy controls (issue #1280)** are four small surfaces over ONE restrict-only policy (platform,
   deployment, organization and user ANDed; any layer off turns the feature off; the server names the
   highest one as `locked_by`). All four use `components/privacy/PrivacySwitchCard` (a CONTROLLED switch:

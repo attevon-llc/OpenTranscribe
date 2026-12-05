@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.organization import Organization
 from app.models.search_embedding_space import SearchTenantSpace
+from app.services.search import space_overview_queries as overview_q
 from app.services.search import space_queries as q
 from tests.query_plan import plan_of
 
@@ -70,6 +71,8 @@ def test_every_read_and_update_uses_an_index(world):
         "language_mix_org": lambda: q.language_mix(db, org.id),
         "language_mix_personal": lambda: q.language_mix(db, None),
         "allowed_models": lambda: q.allowed_models(db),
+        "recent_spaces": lambda: overview_q.recent_spaces(db, 50),
+        "tenant_counts": lambda: overview_q.tenant_counts(db),
     }
     tables = ("search_tenant_space", "search_embedding_space", "media_file", "system_settings")
     for name, call in calls.items():
@@ -149,3 +152,14 @@ def test_the_allow_list_round_trips_and_is_unset_until_a_platform_admin_sets_it(
     assert q.allowed_models(db_session) == ["a", "b"]
     q.set_allowed_models(db_session, ["c"])
     assert q.allowed_models(db_session) == ["c"]
+
+
+def test_the_overview_reads_count_tenants_per_space_and_page_newest_first(world):
+    db, a, b, org = world
+    counts = overview_q.tenant_counts(db)
+    assert counts[_tenant(db, org.id).space_id] >= 2, "the personal row and the organization"
+    assert b.id not in counts
+
+    recent = overview_q.recent_spaces(db, 2)
+    assert [s.id for s in recent] == sorted((s.id for s in recent), reverse=True)
+    assert len(recent) == 2 and recent[0].id >= b.id

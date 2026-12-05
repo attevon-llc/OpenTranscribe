@@ -45,6 +45,19 @@ export const orgPrivacyOn = (state: CapabilitiesState, orgRole: string | undefin
     orgRole,
   });
 
+/**
+ * The organization's search-model card (#978) is shown on the same terms as the privacy panel:
+ * managed edition, `search.model_choice` granted to organization administrators, and the person
+ * is one. The server enforces the same (404 with the key off, even for a superuser).
+ */
+export const orgSearchModelOn = (state: CapabilitiesState, orgRole: string | undefined): boolean =>
+  orgPrivacyVisible({
+    isCloudEdition,
+    capabilityEnabled: isCapabilityEnabled(state, 'search.model_choice'),
+    audience: state.audience['search.model_choice'],
+    orgRole,
+  });
+
 export interface SidebarContext {
   t: Translate;
   capState: CapabilitiesState;
@@ -258,7 +271,9 @@ function billingTeamVisible(ctx: SidebarContext): boolean {
       'org.takedown',
       'org.audit_logs',
       'org.legal_hold',
-    ].some((key) => orgAdminCapOn(capState, key)) || orgPrivacyOn(capState, ctx.orgRole)
+    ].some((key) => orgAdminCapOn(capState, key)) ||
+    orgPrivacyOn(capState, ctx.orgRole) ||
+    orgSearchModelOn(capState, ctx.orgRole)
   );
 }
 
@@ -308,6 +323,15 @@ function billingTeamGroup(ctx: SidebarContext): RawSection {
         : []),
       ...(orgPrivacyOn(capState, ctx.orgRole)
         ? [{ id: 'org-privacy' as SettingsSection, label: t('privacy.org.navLabel'), icon: 'lock' }]
+        : []),
+      ...(orgSearchModelOn(capState, ctx.orgRole)
+        ? [
+            {
+              id: 'org-search-model' as SettingsSection,
+              label: t('orgSearchModel.navLabel'),
+              icon: 'database',
+            },
+          ]
         : []),
     ],
   };

@@ -1,0 +1,72 @@
+/* Shared by the embedding-space panels. Global on purpose (one import, several components), so
+   every selector carries the ss- prefix. Colours and spacing are design tokens only. */
+.ss-panel {
+  margin-bottom: var(--space-5);
+}
+
+.ss-panel-title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-1);
+  color: var(--text-color);
+}
+
+.ss-panel-help {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  max-width: 72ch;
+}
+
+.ss-table-scroll {
+  overflow-x: auto;
+}
+
+.ss-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.ss-table th,
+.ss-table td {
+  padding: var(--space-2) var(--space-2-5);
+  text-align: start;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+}
+
+.ss-table thead th {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+  background: var(--surface-color);
+}
+
+.ss-table tbody th {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-color);
+}
+
+.ss-table code {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.ss-meta {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.ss-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ss-error {
+  margin: 0 0 var(--space-2);
+  color: var(--error-text);
+  font-size: var(--font-size-sm);
+}

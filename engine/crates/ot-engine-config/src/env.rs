@@ -88,6 +88,11 @@ pub fn dict_from_env(env: &dyn EnvSource) -> Result<Dict, Vec<Issue>> {
                 "model tables cannot be set from the environment (model ids contain `-` and `.`); \
                  set them in the operator file <models volume>/engine/engine.toml",
             ));
+        } else if trips_figment_escape_bug(&text) {
+            issues.push(issue(
+                "a quoted value with a backslash escape cannot also hold non-ASCII text from the \
+                 environment (figment 0.10.19 mis-slices it); set it in the operator file instead",
+            ));
         } else {
             let value: Value = text.parse().unwrap_or_else(|never| match never {});
             insert(&mut root, &path, value);
@@ -98,6 +103,18 @@ pub fn dict_from_env(env: &dyn EnvSource) -> Result<Dict, Vec<Issue>> {
     } else {
         Err(issues)
     }
+}
+
+/// Whether figment 0.10.19's value parser would mis-slice `text`.
+///
+/// `figment::value::escape` indexes a quoted string by character count where it needs a byte
+/// offset, so a non-ASCII character ahead of a backslash panics, or silently drops text when the
+/// offset happens to land on a boundary. The parser reaches that code only through a quoted
+/// string, so a value with no `"`, no `\` or only ASCII is safe. The check is deliberately
+/// wider than the exact trigger (it ignores order and nesting) to stay independent of the
+/// parser's internals; a value it rejects is still expressible in the operator file.
+fn trips_figment_escape_bug(text: &str) -> bool {
+    text.contains('"') && text.contains('\\') && !text.is_ascii()
 }
 
 fn insert(dict: &mut Dict, path: &[String], value: Value) {

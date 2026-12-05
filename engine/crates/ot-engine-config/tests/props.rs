@@ -53,4 +53,11 @@ proptest! {
         let env = MapEnv::new([(key.as_str(), value.as_str())]);
         let _ = load(&LoadInputs { operator_file: None, env: &env, gpu: None });
     }
+
+    // Concentrates on the characters figment's value parser treats specially.
+    #[test]
+    fn quoted_escaped_non_ascii_env_never_panics_the_loader(value in "[\"\\\\a-z\u{a1}\u{e9}\u{1f600}\\[\\],]{0,16}") {
+        let env = MapEnv::new([("OT_ENGINE__DECODE__ALLOWED_HOSTS", value.as_str())]);
+        let _ = load(&LoadInputs { operator_file: None, env: &env, gpu: None });
+    }
 }

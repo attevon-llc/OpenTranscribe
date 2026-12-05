@@ -16,9 +16,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use ot_engine_gpu::{
-    CardRef, CudaDevice, DeviceBackend, DeviceSelection, Direction, Download, Governor,
-    GpuIdentity, GpuMetricsSink, GpuSample, ModelId, NvmlLib, NvmlSampler, NvmlSource, PinnedPool,
-    Residency, SelectedDevice, StaticLedger, TransferSink, Upload, VramBudget,
+    CardRef, CudaDevice, DeviceBackend, DeviceSelection, Direction, Download, EvictingGovernor,
+    Governor, GpuIdentity, GpuMetricsSink, GpuSample, ModelId, NvmlLib, NvmlSampler, NvmlSource,
+    PinnedPool, Residency, SelectedDevice, TransferSink, Upload, VramBudget,
 };
 
 const PENDING: &str = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)";
@@ -128,7 +128,7 @@ fn identity_ledger_and_sampler_on_the_card() {
         reserved_external_mb: 0,
         pcm_arena_mb: 0,
     };
-    let ledger: Arc<dyn Governor> = Arc::new(StaticLedger::new(budget, dev.clone()).unwrap());
+    let ledger: Arc<dyn Governor> = Arc::new(EvictingGovernor::new(budget, dev.clone()).unwrap());
     let _lease = ledger
         .lease_weights(&ModelId::new("probe"), 1 << 20, Residency::Pinned)
         .unwrap();

@@ -22,6 +22,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             "ot-engine-gpu",
             Some(
                 &[
+                    // L2-C: the registry and batchers read their `[models.<id>]`, `[registry]`
+                    // and batching keys from the (pure) config crate.
+                    "ot-engine-config",
                     "ot-engine-core",
                     "ot-ptx-sm75",
                     "ot-ptx-sm80",

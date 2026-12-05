@@ -111,6 +111,14 @@ nvml_sample_ms = 1000
 # "json" or "text".
 log_format = "json"
 
+[registry]
+# Seconds a lazy model stays on the card after its last use before it may be evicted; a model
+# waiting for room may evict it sooner once it has waited twice its own measured load time.
+min_residency_s = 120
+# Model ids that must load in this order (S7: Parakeet last, if its caches cannot be bounded);
+# empty for no constraint.
+load_order = []
+
 [models.speakrs-community1]
 # "pinned" (loaded at start) or "lazy" (loaded on first use).
 residency = "pinned"
@@ -153,3 +161,52 @@ max_windows_per_request = 512
 max_queue_delay_us = { pending = "S14" }
 # Queue capacity.
 queue_size = 256
+
+[models.whisper-large-v3-turbo]
+# "lazy" until the engine serves ASR and S7 shows both families fit pinned beside the Python
+# worker's reservation; "pinned" loads it at start.
+residency = "lazy"
+# "ct2" (CTranslate2 bridge) or "native" (track WN).
+backend = "ct2"
+
+[models.whisper-large-v3-turbo.vram]
+# Weights held in VRAM, MB.
+weights_mb = { pending = "S7" }
+# CTranslate2's pool at the largest batch class, MB (its allocator is bounded from outside).
+workspace_mb = { pending = "S3" }
+
+[models.whisper-large-v3-turbo.batching]
+# Batch sizes sent as soon as they can be formed (Triton's preferred_batch_size), ascending.
+preferred_batch_sizes = { pending = "S14" }
+# Largest batch (the knee of S14's batch sweep).
+max_batch = { pending = "S14" }
+# How long the oldest item may wait for a preferred batch, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# Largest batch while a live session is open; nothing opens one until L4-A.
+live_open_max_batch = 1
+
+[models.parakeet-tdt-0_6b-v3]
+# "pinned" or "lazy"; lazy for the same reason as Whisper.
+residency = "lazy"
+# "scriptrs".
+backend = "scriptrs"
+
+[models.parakeet-tdt-0_6b-v3.vram]
+# Weights held in VRAM, MB.
+weights_mb = { pending = "S7" }
+# The scriptrs caches under U1's CacheBudget, MB.
+workspace_mb = { pending = "S7" }
+
+[models.parakeet-tdt-0_6b-v3.batching]
+# Batch sizes sent as soon as they can be formed (Triton's preferred_batch_size), ascending.
+preferred_batch_sizes = { pending = "S14" }
+# Largest batch (the knee of S14's batch sweep).
+max_batch = { pending = "S14" }
+# How long the oldest item may wait for a preferred batch, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# Largest batch while a live session is open; nothing opens one until L4-A.
+live_open_max_batch = 1

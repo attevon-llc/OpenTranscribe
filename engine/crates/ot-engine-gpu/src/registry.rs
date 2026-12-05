@@ -1,0 +1,583 @@
+//! The model registry: which models are on the card, and the load / evict policy of wave-2
+//! plan section 3.2 (rules 3 to 6).
+//!
+//! - **One weight copy per model.** A model is [`ModelState::Absent`], `Loading`, `Ready` or
+//!   `Evicting`; concurrency comes from batching, never from a second copy.
+//! - **Everything that allocates holds a lease** from the [`EvictingGovernor`]: the weights
+//!   while the model is resident, a workspace while a unit runs (cached on the model between
+//!   units, so the next unit reuses it).
+//! - **Sticky weights, elastic workspaces.** To make room the registry gives back idle cached
+//!   workspaces first (least recently used), then the weights of a `Lazy` model with no queued
+//!   or running work that has been idle for `registry.min_residency_s`. Never a model with work
+//!   in flight, never a `Pinned` model.
+//! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
+//!   residency is evicted only once the waiting request has waited more than twice the
+//!   measured load time of the model it needs. Past `admission.load_wait_s` the answer is
+//!   `RESOURCE_EXHAUSTED` with a retry hint.
+//! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
+//!   idle memory is evicted and the unit is retried once; a second OOM fails that unit alone.
+//! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed
+//!   later, which is how "Parakeet loads last" (S7's workaround for scriptrs' caches sizing
+//!   themselves from free memory) is enforced.
+//!
+//! Work is counted with [`WorkGuard`]s: a batcher holds one per queued item, and a
+//! [`ModelHandle`] holds one while a unit runs. The registry's calls block (a load runs the
+//! adapter's loader on the calling thread), so they belong on a model runner thread or the
+//! blocking pool, never on a tokio worker.
+//!
+//! Triton's model control has the same split of "what is loaded" from "what is scheduled"
+//! (`docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
+//! policy here is the engine's own (wave-2 plan section 3.2).
+
+mod policy;
+
+use std::any::Any;
+use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use ot_engine_config::{EngineConfig, Residency as CfgResidency};
+use ot_engine_core::{EngineError, RejectReason};
+
+use crate::clock::Clock;
+use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency};
+
+/// Where a model is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelState {
+    /// Not on the card.
+    Absent,
+    /// Its loader is running.
+    Loading,
+    /// On the card and serving.
+    Ready,
+    /// Being unloaded.
+    Evicting,
+}
+
+/// A model on the card, as its adapter loaded it. The adapter downcasts it in its executor.
+pub trait LoadedModel: Send + Sync + 'static {
+    /// The adapter's own type, for downcasting.
+    fn as_any(&self) -> &dyn Any;
+}
+
+/// Why a load failed.
+#[derive(Debug, Clone, thiserror::Error)]
+#[non_exhaustive]
+pub enum LoadError {
+    /// The allocator ran out of device memory.
+    #[error("out of device memory while loading")]
+    OutOfMemory,
+    /// Anything else: missing files, a bad revision, a driver error.
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// What a model adapter (Parakeet, the CTranslate2 bridge, later `ot-whisper`) implements so
+/// the registry can place it.
+pub trait ModelLoader: Send + Sync {
+    /// Device bytes the weights take: the profile's `models.<id>.vram.weights_mb`.
+    fn weights_bytes(&self) -> u64;
+    /// Device bytes a unit of `class` items needs beyond the weights.
+    fn workspace_bytes(&self, class: u32) -> u64;
+    /// Load the weights into memory covered by `weights`. Blocking.
+    ///
+    /// # Errors
+    ///
+    /// The load failed; nothing stays allocated.
+    fn load(&self, weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError>;
+    /// Free everything the model holds. Called only when no work is in flight.
+    fn unload(&self, model: Arc<dyn LoadedModel>);
+}
+
+/// A model to register.
+#[derive(Clone)]
+pub struct ModelSpec {
+    /// Its config key.
+    pub id: ModelId,
+    /// Pinned (loaded at start, never evicted) or lazy.
+    pub residency: Residency,
+    /// The adapter.
+    pub loader: Arc<dyn ModelLoader>,
+}
+
+impl fmt::Debug for ModelSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModelSpec")
+            .field("id", &self.id)
+            .field("residency", &self.residency)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The registry's settings, from `[registry]` and `admission.load_wait_s`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrySettings {
+    /// `registry.min_residency_s`: a lazy model stays at least this long after its last use.
+    pub min_residency: Duration,
+    /// `admission.load_wait_s`: how long a request may wait for its model.
+    pub load_wait: Duration,
+    /// `registry.load_order`: models that must load in this order.
+    pub load_order: Vec<ModelId>,
+}
+
+impl RegistrySettings {
+    /// The settings of a loaded configuration.
+    pub fn from_config(cfg: &EngineConfig) -> Self {
+        Self {
+            min_residency: Duration::from_secs(cfg.registry.min_residency_s),
+            load_wait: Duration::from_secs(cfg.admission.load_wait_s),
+            load_order: cfg
+                .registry
+                .load_order
+                .iter()
+                .map(|id| ModelId::new(id))
+                .collect(),
+        }
+    }
+}
+
+/// The governor's residency for a configured one.
+pub fn residency(r: CfgResidency) -> Residency {
+    match r {
+        CfgResidency::Pinned => Residency::Pinned,
+        CfgResidency::Lazy => Residency::Lazy,
+    }
+}
+
+/// Why the registry could not serve a request.
+#[derive(Debug, Clone, thiserror::Error)]
+#[non_exhaustive]
+pub enum RegistryError {
+    /// No model with this id is registered.
+    #[error("model {0} is not registered")]
+    Unknown(ModelId),
+    /// A model with this id is already registered.
+    #[error("model {0} is registered twice")]
+    Duplicate(ModelId),
+    /// The model cannot load yet; ask again after the hint.
+    #[error("model {model} is waiting for device memory; retry after {retry_after:?}")]
+    Wait {
+        /// The model asked for.
+        model: ModelId,
+        /// When asking again may succeed.
+        retry_after: Duration,
+    },
+    /// The request waited `admission.load_wait_s` for its model.
+    #[error("model {model} could not be loaded within admission.load_wait_s")]
+    ResourceExhausted {
+        /// The model asked for.
+        model: ModelId,
+        /// When a retry may succeed.
+        retry_after: Duration,
+    },
+    /// `registry.load_order` forbids loading this model while a later one is pinned on the card.
+    #[error("registry.load_order puts {model} before {loaded_after}, which is pinned and loaded")]
+    LoadOrder {
+        /// The model asked for.
+        model: ModelId,
+        /// The pinned model listed after it.
+        loaded_after: ModelId,
+    },
+    /// The adapter's loader failed.
+    #[error("loading {model}: {error}")]
+    Load {
+        /// The model.
+        model: ModelId,
+        /// What failed.
+        error: LoadError,
+    },
+    /// No workspace for a unit of `class` items, even after eviction: the batcher forms
+    /// smaller batches from now on (the cap is already lowered).
+    #[error("no workspace for a {class}-item unit of {model}; batch class cap is now {class_cap}")]
+    Shrink {
+        /// The model.
+        model: ModelId,
+        /// The unit size that did not fit.
+        class: u32,
+        /// The cap after the shrink.
+        class_cap: u32,
+    },
+    /// The unit ran out of device memory twice; only this unit fails, and it may be retried.
+    #[error("a {class}-item unit of {model} ran out of device memory twice")]
+    UnitOutOfMemory {
+        /// The model.
+        model: ModelId,
+        /// The unit size.
+        class: u32,
+    },
+}
+
+impl From<RegistryError> for EngineError {
+    fn from(e: RegistryError) -> Self {
+        match e {
+            RegistryError::Wait { retry_after, .. }
+            | RegistryError::ResourceExhausted { retry_after, .. } => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after,
+            },
+            RegistryError::Shrink { .. } => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: policy::MIN_RETRY,
+            },
+            RegistryError::LoadOrder { .. } => Self::FailedPrecondition(e.to_string()),
+            RegistryError::Load { .. } | RegistryError::UnitOutOfMemory { .. } => {
+                Self::Unavailable(e.to_string())
+            }
+            RegistryError::Unknown(_) | RegistryError::Duplicate(_) => {
+                Self::Internal(e.to_string())
+            }
+        }
+    }
+}
+
+/// How a unit failed, as its executor reports it to [`ModelRegistry::run_unit`].
+#[derive(Debug)]
+pub enum UnitError<E> {
+    /// An allocation inside the unit failed (rule 5 applies).
+    OutOfMemory,
+    /// Anything else; returned to the caller unchanged.
+    Failed(E),
+}
+
+/// Why [`ModelRegistry::run_unit`] returned no result.
+#[derive(Debug, thiserror::Error)]
+pub enum RunError<E: fmt::Display> {
+    /// Memory or registry state.
+    #[error(transparent)]
+    Registry(#[from] RegistryError),
+    /// The executor's own error.
+    #[error("{0}")]
+    Failed(E),
+}
+
+struct Entry {
+    loader: Arc<dyn ModelLoader>,
+    residency: Residency,
+    order: Option<usize>,
+    state: ModelState,
+    weights: Option<Lease>,
+    model: Option<Arc<dyn LoadedModel>>,
+    workspace: Option<Lease>,
+    work: usize,
+    last_used: Instant,
+    load_time: Option<Duration>,
+}
+
+type Entries = BTreeMap<ModelId, Entry>;
+
+struct Shared {
+    gov: Arc<EvictingGovernor>,
+    clock: Arc<dyn Clock>,
+    settings: RegistrySettings,
+    entries: Mutex<Entries>,
+}
+
+impl Shared {
+    /// A panic elsewhere cannot leave an entry half-updated in a way that breaks the bounds
+    /// (every field is set together under the lock), so a poisoned lock is used.
+    fn lock(&self) -> MutexGuard<'_, Entries> {
+        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Counts one queued or running item of a model; the registry never evicts a model while one
+/// is alive. Dropping it marks the model used now.
+#[must_use = "dropping the guard ends the work at once"]
+pub struct WorkGuard {
+    shared: Arc<Shared>,
+    id: ModelId,
+}
+
+impl fmt::Debug for WorkGuard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorkGuard").field("id", &self.id).finish()
+    }
+}
+
+impl Drop for WorkGuard {
+    fn drop(&mut self) {
+        let now = self.shared.clock.now();
+        if let Some(e) = self.shared.lock().get_mut(&self.id) {
+            e.work = e.work.saturating_sub(1);
+            e.last_used = now;
+        }
+    }
+}
+
+/// A ready model with one unit of work counted against it.
+pub struct ModelHandle {
+    model: Arc<dyn LoadedModel>,
+    work: WorkGuard,
+}
+
+impl fmt::Debug for ModelHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModelHandle")
+            .field("id", &self.work.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ModelHandle {
+    /// The model's id.
+    pub fn id(&self) -> &ModelId {
+        &self.work.id
+    }
+
+    /// The loaded model.
+    pub fn model(&self) -> &dyn LoadedModel {
+        &*self.model
+    }
+}
+
+/// The model registry (module docs). Cheap to clone; clones share the state.
+#[derive(Clone)]
+pub struct ModelRegistry(Arc<Shared>);
+
+impl fmt::Debug for ModelRegistry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModelRegistry")
+            .field("settings", &self.0.settings)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ModelRegistry {
+    /// An empty registry leasing from `gov`.
+    pub fn new(
+        gov: Arc<EvictingGovernor>,
+        clock: Arc<dyn Clock>,
+        settings: RegistrySettings,
+    ) -> Self {
+        Self(Arc::new(Shared {
+            gov,
+            clock,
+            settings,
+            entries: Mutex::default(),
+        }))
+    }
+
+    /// Register a model; it starts [`ModelState::Absent`].
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Duplicate`] when the id is already registered.
+    pub fn register(&self, spec: ModelSpec) -> Result<(), RegistryError> {
+        let order = self
+            .0
+            .settings
+            .load_order
+            .iter()
+            .position(|m| *m == spec.id);
+        let now = self.0.clock.now();
+        let mut entries = self.0.lock();
+        if entries.contains_key(&spec.id) {
+            return Err(RegistryError::Duplicate(spec.id));
+        }
+        entries.insert(
+            spec.id,
+            Entry {
+                loader: spec.loader,
+                residency: spec.residency,
+                order,
+                state: ModelState::Absent,
+                weights: None,
+                model: None,
+                workspace: None,
+                work: 0,
+                last_used: now,
+                load_time: None,
+            },
+        );
+        Ok(())
+    }
+
+    /// Where a model is, if it is registered.
+    pub fn state(&self, id: &ModelId) -> Option<ModelState> {
+        self.0.lock().get(id).map(|e| e.state)
+    }
+
+    /// Count one queued item of `id`, so the model is not evicted while the item waits.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Unknown`] for an unregistered id.
+    pub fn work(&self, id: &ModelId) -> Result<WorkGuard, RegistryError> {
+        let mut entries = self.0.lock();
+        let e = entries
+            .get_mut(id)
+            .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
+        e.work += 1;
+        Ok(self.guard(id))
+    }
+
+    /// Load every pinned model, in `registry.load_order` first and then by id. Blocking.
+    ///
+    /// # Errors
+    ///
+    /// The first model that could not load.
+    pub fn load_pinned(&self) -> Result<(), RegistryError> {
+        let mut pinned: Vec<(usize, ModelId)> = self
+            .0
+            .lock()
+            .iter()
+            .filter(|(_, e)| e.residency == Residency::Pinned)
+            .map(|(id, e)| (e.order.unwrap_or(usize::MAX), id.clone()))
+            .collect();
+        pinned.sort();
+        for (_, id) in pinned {
+            let now = self.0.clock.now();
+            drop(self.acquire(&id, now)?);
+        }
+        Ok(())
+    }
+
+    /// The model, loading it first if it is absent (blocking). `waiting_since` is when the
+    /// request started waiting for it: it bounds the wait (`admission.load_wait_s`) and lifts
+    /// the minimum residency of an idle model once it exceeds twice the measured load time.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Wait`] while room cannot be made yet, then
+    /// [`RegistryError::ResourceExhausted`]; [`RegistryError::LoadOrder`];
+    /// [`RegistryError::Load`] when the adapter fails.
+    pub fn acquire(
+        &self,
+        id: &ModelId,
+        waiting_since: Instant,
+    ) -> Result<ModelHandle, RegistryError> {
+        let shared = &self.0;
+        let now = shared.clock.now();
+        let mut entries = shared.lock();
+        let e = entries
+            .get_mut(id)
+            .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
+        match (e.state, e.model.clone()) {
+            (ModelState::Ready, Some(model)) => {
+                e.work += 1;
+                return Ok(self.handle(id, model));
+            }
+            (ModelState::Absent, _) => {}
+            _ => return Err(policy::wait(shared, &entries, id, waiting_since, now)),
+        }
+        policy::check_order(shared, &mut entries, id, waiting_since, now)?;
+        let Some(lease) = policy::weights_with_room(shared, &mut entries, id, waiting_since, now)
+        else {
+            return Err(policy::wait(shared, &entries, id, waiting_since, now));
+        };
+        let loader = match entries.get_mut(id) {
+            Some(e) => {
+                e.state = ModelState::Loading;
+                e.work += 1;
+                Arc::clone(&e.loader)
+            }
+            None => return Err(RegistryError::Unknown(id.clone())),
+        };
+        drop(entries);
+        let started = shared.clock.now();
+        let loaded = loader.load(&lease);
+        let done = shared.clock.now();
+        let mut entries = shared.lock();
+        let e = entries
+            .get_mut(id)
+            .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
+        match loaded {
+            Ok(model) => {
+                e.state = ModelState::Ready;
+                e.weights = Some(lease);
+                e.model = Some(Arc::clone(&model));
+                e.load_time = Some(done.saturating_duration_since(started));
+                e.last_used = done;
+                drop(entries);
+                shared.gov.events().model_loaded(id, true);
+                Ok(self.handle(id, model))
+            }
+            Err(error) => {
+                e.state = ModelState::Absent;
+                e.work = e.work.saturating_sub(1);
+                Err(RegistryError::Load {
+                    model: id.clone(),
+                    error,
+                })
+            }
+        }
+    }
+
+    /// Run one unit of `class` items on a ready model with a workspace leased for it, applying
+    /// rule 5: on the first OOM the batch-class cap shrinks, idle memory is evicted and the unit
+    /// runs once more; a second OOM fails this unit only. Blocking.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Shrink`] when no workspace fits; [`RegistryError::UnitOutOfMemory`]
+    /// after the second OOM; the executor's own error.
+    pub fn run_unit<R, E: fmt::Display>(
+        &self,
+        handle: &ModelHandle,
+        class: u32,
+        mut unit: impl FnMut(&dyn LoadedModel, &Lease) -> Result<R, UnitError<E>>,
+    ) -> Result<R, RunError<E>> {
+        let id = handle.id();
+        let mut retried = false;
+        loop {
+            let workspace = policy::take_workspace(&self.0, id, class)?;
+            match unit(handle.model(), &workspace) {
+                Ok(r) => {
+                    self.cache_workspace(id, workspace);
+                    return Ok(r);
+                }
+                Err(UnitError::Failed(e)) => {
+                    self.cache_workspace(id, workspace);
+                    return Err(RunError::Failed(e));
+                }
+                Err(UnitError::OutOfMemory) => {
+                    drop(workspace);
+                    let class_cap = self.0.gov.class_cap(id).shrink_below(class);
+                    tracing::warn!(model = %id, class, class_cap, retried, "a unit ran out of device memory");
+                    if retried {
+                        return Err(RegistryError::UnitOutOfMemory {
+                            model: id.clone(),
+                            class,
+                        }
+                        .into());
+                    }
+                    retried = true;
+                    policy::evict(&self.0, &mut self.0.lock(), u64::MAX, Some(id), false);
+                }
+            }
+        }
+    }
+
+    fn cache_workspace(&self, id: &ModelId, workspace: Lease) {
+        if let Some(e) = self.0.lock().get_mut(id) {
+            e.workspace = Some(workspace);
+        }
+    }
+
+    fn guard(&self, id: &ModelId) -> WorkGuard {
+        WorkGuard {
+            shared: Arc::clone(&self.0),
+            id: id.clone(),
+        }
+    }
+
+    fn handle(&self, id: &ModelId, model: Arc<dyn LoadedModel>) -> ModelHandle {
+        ModelHandle {
+            model,
+            work: self.guard(id),
+        }
+    }
+}
+
+/// Whether evicting can make room for `bytes` at all, from the governor's books; when it
+/// cannot, nothing is evicted for nothing.
+fn can_evict_for(gov: &EvictingGovernor, bytes: u64) -> bool {
+    gov.pressure(bytes) != Pressure::Shrink
+}
+
+fn lease_weights(gov: &EvictingGovernor, id: &ModelId, e: &Entry) -> Option<Lease> {
+    gov.lease_weights(id, e.loader.weights_bytes(), e.residency)
+        .ok()
+}

@@ -1,5 +1,6 @@
-//! The GPU host layer of the engine: the VRAM ledger, NVML identity and sampling, and pinned
-//! staging (L1-G2 part a, docs/design/v080_opt_wave1_plan.md section 10).
+//! The GPU host layer of the engine: the VRAM governor, NVML identity and sampling, and pinned
+//! staging (L1-G2 part a, docs/design/v080_opt_wave1_plan.md section 10); the model registry,
+//! per-model dynamic batchers and model runner threads (L2-C, wave-2 plan section 5).
 //!
 //! Every call into NVML or the CUDA driver sits behind a trait ([`VramProbe`],
 //! [`NvmlSource`], [`DeviceBackend`]), so the logic is unit-tested on fakes and no test
@@ -12,7 +13,10 @@
 
 #![deny(unsafe_code)]
 
+pub mod batcher;
+pub mod caps;
 pub mod card;
+pub mod clock;
 #[expect(
     unsafe_code,
     reason = "pinned allocation and asynchronous copies are driver FFI"
@@ -22,6 +26,8 @@ pub mod device;
 mod error;
 pub mod governor;
 pub mod nvml;
+pub mod registry;
+pub mod runner;
 #[cfg(feature = "kernels-sm75")]
 pub mod runtime;
 pub mod select;
@@ -36,15 +42,22 @@ mod embedded;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 
+pub use caps::ClassCap;
 pub use card::{CardRef, CudaCard, CudaIdentity, NvmlCard, PciAddress, VerifiedCard};
+pub use clock::{Clock, SystemClock};
 pub use cuda::{CudaDevice, CudaPinned, DriverIdentity};
 pub use device::{CopySpan, CopyToken, DeviceBackend, Direction};
 pub use error::GpuError;
 pub use governor::{
-    Governor, Lease, LeaseInfo, LeaseKind, ModelId, Residency, StaticLedger, VramBudget, VramError,
-    VramProbe, VramSnapshot,
+    EvictingGovernor, ExternalLease, Governor, Lease, LeaseInfo, LeaseKind, MemoryProbe,
+    ModelEvents, ModelId, NoEvents, Overrun, Pressure, Residency, VramBudget, VramError, VramProbe,
+    VramSnapshot,
 };
 pub use nvml::{GpuIdentity, GpuMetricsSink, GpuSample, NvmlLib, NvmlSampler, NvmlSource};
+pub use registry::{
+    LoadError, LoadedModel, ModelHandle, ModelLoader, ModelRegistry, ModelSpec, ModelState,
+    RegistryError, RegistrySettings, RunError, UnitError, WorkGuard,
+};
 pub use select::{DeviceSelection, SelectedDevice, VisibleDevices};
 pub use staging::{Download, Mode, PinnedBlock, PinnedPool, TransferSink, Upload};
 

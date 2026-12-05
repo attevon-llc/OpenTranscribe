@@ -1,17 +1,29 @@
-//! The VRAM ledger: one accounting of what the engine holds on the card.
+//! The VRAM governor: one accounting of what the engine holds on the card.
 //!
 //! [`Governor`] is the interface of docs/design/v080_opt_wave1_plan.md section 2.3.
-//! [`StaticLedger`] is the Wave 1 implementation: leases are summed against a budget from the
-//! profile and checked against what the device reports free. It never evicts; L2-C replaces it
-//! with the evicting governor behind the same trait. Resources and leases follow Triton's rate
-//! limiter model (`docs/user_guide/rate_limiter.md`): a request names what it needs, is granted
-//! a lease or refused, and gives the lease back when done.
+//! [`EvictingGovernor`] is its Wave 2 implementation (wave-2 plan section 5.3): leases are summed
+//! against the profile's budget, which shrinks by whatever other processes hold beyond
+//! `gpu.reserved_external_mb` (NVML, fed by [`crate::NvmlSampler`]), and each lease is also
+//! checked against what the device reports free. A lease beyond the budget is refused, never
+//! over-committed; [`Pressure`] tells the caller whether eviction can make room or the batch
+//! class has to shrink. The governor never frees anything itself: eviction is
+//! [`crate::ModelRegistry`]'s, because only the registry knows which models have work in flight.
+//!
+//! Resources and leases follow Triton's rate limiter model (`docs/user_guide/rate_limiter.md`):
+//! a request names what it needs, is granted a lease or refused, and gives the lease back when
+//! done.
+
+mod external;
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+pub use external::{ExternalLease, MemoryProbe, Overrun};
+
 use crate::GpuError;
+use crate::caps::ClassCap;
 
 const MIB: u64 = 1024 * 1024;
 
@@ -42,7 +54,7 @@ impl fmt::Display for ModelId {
 pub enum Residency {
     /// Loaded at start and never evicted.
     Pinned,
-    /// Loaded on first use; evictable once L2-C lands.
+    /// Loaded on first use; evictable when idle (wave-2 plan section 3.2 rule 3).
     Lazy,
 }
 
@@ -98,7 +110,8 @@ impl VramBudget {
     }
 }
 
-/// Reads what the device itself reports, so the ledger notices memory it does not account for.
+/// Reads what the device itself reports, so the governor notices memory it does not account
+/// for.
 pub trait VramProbe: Send + Sync {
     /// Free and total device memory in bytes.
     ///
@@ -125,7 +138,7 @@ pub enum VramError {
         requested: u64,
         /// Bytes already leased.
         leased: u64,
-        /// The usable budget.
+        /// The usable budget, after what other processes hold.
         usable: u64,
     },
     /// The device has less free memory than the request, whatever the budget says.
@@ -174,7 +187,7 @@ pub struct LeaseInfo {
 /// What the governor accounts for, and what the device says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VramSnapshot {
-    /// Bytes leases may sum to.
+    /// Bytes leases may sum to, after what other processes hold beyond their reservation.
     pub usable_bytes: u64,
     /// Bytes leased for weights.
     pub leased_weights_bytes: u64,
@@ -227,6 +240,40 @@ pub trait Governor: Send + Sync {
 
     /// Budget, leases by kind, and what the device reports.
     fn snapshot(&self) -> VramSnapshot;
+
+    /// What other processes hold on the card now (NVML used minus this process's own use),
+    /// from each NVML sample. The part beyond `gpu.reserved_external_mb` comes off the budget.
+    fn observe_external(&self, bytes: u64);
+}
+
+/// What a refused (or about to be refused) request needs, from the governor's books alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressure {
+    /// The request fits.
+    None,
+    /// It fits once idle workspaces or lazy weights are given back: the registry evicts.
+    Evict,
+    /// Even evicting every workspace and every lazy model would not make room: the batcher
+    /// asks for a smaller batch class.
+    Shrink,
+}
+
+/// Model lifecycle events the engine's metrics record (`ot_engine_vram_overrun_total{model}`,
+/// `ot_engine_model_loaded{model}`). The server binds it to the core's metrics registry.
+pub trait ModelEvents: Send + Sync {
+    /// A model's allocator used more than 10% over what it declared.
+    fn vram_overrun(&self, model: &ModelId);
+    /// A model became ready (`true`) or was unloaded (`false`).
+    fn model_loaded(&self, model: &ModelId, loaded: bool);
+}
+
+/// Records nothing: the governor and registry of tests and of a server without metrics.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoEvents;
+
+impl ModelEvents for NoEvents {
+    fn vram_overrun(&self, _model: &ModelId) {}
+    fn model_loaded(&self, _model: &ModelId, _loaded: bool) {}
 }
 
 /// A grant of device memory; released when dropped.
@@ -251,45 +298,67 @@ impl Drop for Lease {
     }
 }
 
+#[derive(Debug)]
+struct Entry {
+    info: LeaseInfo,
+    /// Held for an allocator the engine does not own ([`ExternalLease`]); the registry cannot
+    /// give it back, so it never counts as evictable.
+    external: bool,
+}
+
 #[derive(Debug, Default)]
 struct Ledger {
     next_id: u64,
-    leases: BTreeMap<u64, LeaseInfo>,
+    leases: BTreeMap<u64, Entry>,
 }
 
 impl Ledger {
-    fn total(&self, kind: Option<LeaseKind>) -> u64 {
+    fn total(&self, keep: impl Fn(&Entry) -> bool) -> u64 {
         self.leases
             .values()
-            .filter(|l| kind.is_none_or(|k| l.kind == k))
-            .map(|l| l.bytes)
+            .filter(|e| keep(e))
+            .map(|e| e.info.bytes)
             .fold(0, u64::saturating_add)
     }
 }
 
 /// A lock that survives a panic elsewhere: the ledger's state is a map whose every update is
 /// a single insert or remove, so it is never left half-written.
-fn lock(ledger: &Mutex<Ledger>) -> MutexGuard<'_, Ledger> {
-    ledger.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The Wave 1 governor: sums leases against the profile's budget, never evicts.
-pub struct StaticLedger {
+fn info(model: &ModelId, kind: LeaseKind, residency: Option<Residency>, bytes: u64) -> LeaseInfo {
+    LeaseInfo {
+        model: model.clone(),
+        kind,
+        residency,
+        bytes,
+    }
+}
+
+/// The Wave 2 governor (module docs). Cheap to share behind an `Arc`.
+pub struct EvictingGovernor {
     usable: u64,
+    reserved_external: u64,
+    external: AtomicU64,
     probe: Arc<dyn VramProbe>,
     ledger: Arc<Mutex<Ledger>>,
+    caps: Mutex<BTreeMap<ModelId, ClassCap>>,
+    events: Arc<dyn ModelEvents>,
 }
 
-impl fmt::Debug for StaticLedger {
+impl fmt::Debug for EvictingGovernor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("StaticLedger")
+        f.debug_struct("EvictingGovernor")
             .field("usable", &self.usable)
+            .field("external", &self.external.load(Ordering::Relaxed))
             .finish_non_exhaustive()
     }
 }
 
-impl StaticLedger {
-    /// A ledger over `budget`, checking each lease against what `probe` reports free.
+impl EvictingGovernor {
+    /// A governor over `budget`, checking each lease against what `probe` reports free.
     ///
     /// # Errors
     ///
@@ -297,51 +366,125 @@ impl StaticLedger {
     pub fn new(budget: VramBudget, probe: Arc<dyn VramProbe>) -> Result<Self, VramError> {
         Ok(Self {
             usable: budget.usable_bytes()?,
+            reserved_external: budget.reserved_external_mb.saturating_mul(MIB),
+            external: AtomicU64::new(0),
             probe,
             ledger: Arc::default(),
+            caps: Mutex::default(),
+            events: Arc::new(NoEvents),
         })
     }
 
-    fn lease(
+    /// The same governor, reporting overruns and loads to `events`.
+    #[must_use]
+    pub fn with_events(mut self, events: Arc<dyn ModelEvents>) -> Self {
+        self.events = events;
+        self
+    }
+
+    /// Where model events go; the registry reports loads here too.
+    pub fn events(&self) -> &Arc<dyn ModelEvents> {
+        &self.events
+    }
+
+    /// The budget now: the profile's usable bytes minus what other processes hold beyond
+    /// `gpu.reserved_external_mb` (that reservation is already deducted, so only the excess
+    /// counts; deducting both would count the Python worker twice).
+    pub fn effective_budget(&self) -> u64 {
+        let excess = self
+            .external
+            .load(Ordering::Relaxed)
+            .saturating_sub(self.reserved_external);
+        self.usable.saturating_sub(excess)
+    }
+
+    /// Bytes a new lease may still take under the budget.
+    pub fn available_bytes(&self) -> u64 {
+        let leased = lock(&self.ledger).total(|_| true);
+        self.effective_budget().saturating_sub(leased)
+    }
+
+    /// Whether `bytes` more fit, fit after eviction, or need a smaller batch class.
+    pub fn pressure(&self, bytes: u64) -> Pressure {
+        let ledger = lock(&self.ledger);
+        let leased = ledger.total(|_| true);
+        let shortfall = leased
+            .saturating_add(bytes)
+            .saturating_sub(self.effective_budget());
+        if shortfall == 0 {
+            return Pressure::None;
+        }
+        let evictable = ledger.total(|e| {
+            !e.external
+                && (e.info.kind == LeaseKind::Workspace
+                    || e.info.residency == Some(Residency::Lazy))
+        });
+        if shortfall <= evictable {
+            Pressure::Evict
+        } else {
+            Pressure::Shrink
+        }
+    }
+
+    /// The batch-class cap of `model`, shared by its batcher, the registry (OOM) and the
+    /// external lease (overrun). Unbounded until something shrinks it.
+    pub fn class_cap(&self, model: &ModelId) -> ClassCap {
+        lock(&self.caps).entry(model.clone()).or_default().clone()
+    }
+
+    /// Lease `declared_bytes` for an allocator the engine does not own (CTranslate2, the
+    /// scriptrs caches, speakrs), and watch it with `probe` (wave-2 plan section 5.3).
+    ///
+    /// # Errors
+    ///
+    /// The budget or the device cannot hold `declared_bytes` more.
+    pub fn register_external(
         &self,
         model: &ModelId,
-        kind: LeaseKind,
-        residency: Option<Residency>,
-        bytes: u64,
-    ) -> Result<Lease, VramError> {
+        declared_bytes: u64,
+        probe: Arc<dyn MemoryProbe>,
+    ) -> Result<ExternalLease, VramError> {
+        let lease = self.lease(
+            info(model, LeaseKind::Workspace, None, declared_bytes),
+            true,
+        )?;
+        Ok(ExternalLease::new(
+            model.clone(),
+            lease,
+            probe,
+            self.class_cap(model),
+            Arc::clone(&self.events),
+        ))
+    }
+
+    fn lease(&self, info: LeaseInfo, external: bool) -> Result<Lease, VramError> {
         // The lock is held across the probe so two leases cannot both pass the free check
         // for the same bytes.
         let mut ledger = lock(&self.ledger);
-        let leased = ledger.total(None);
-        if leased.saturating_add(bytes) > self.usable {
+        let leased = ledger.total(|_| true);
+        let usable = self.effective_budget();
+        if leased.saturating_add(info.bytes) > usable {
             return Err(VramError::OverBudget {
-                model: model.clone(),
-                kind,
-                requested: bytes,
+                model: info.model,
+                kind: info.kind,
+                requested: info.bytes,
                 leased,
-                usable: self.usable,
+                usable,
             });
         }
         let (free, _total) = self.probe.mem_info()?;
-        if bytes > free {
+        if info.bytes > free {
             return Err(VramError::DeviceFull {
-                model: model.clone(),
-                kind,
-                requested: bytes,
+                model: info.model,
+                kind: info.kind,
+                requested: info.bytes,
                 free,
             });
         }
         let id = ledger.next_id;
         ledger.next_id = ledger.next_id.wrapping_add(1);
-        ledger.leases.insert(
-            id,
-            LeaseInfo {
-                model: model.clone(),
-                kind,
-                residency,
-                bytes,
-            },
-        );
+        let bytes = info.bytes;
+        ledger.leases.insert(id, Entry { info, external });
         Ok(Lease {
             ledger: Arc::clone(&self.ledger),
             id,
@@ -350,29 +493,36 @@ impl StaticLedger {
     }
 }
 
-impl Governor for StaticLedger {
+impl Governor for EvictingGovernor {
     fn lease_weights(
         &self,
         model: &ModelId,
         bytes: u64,
         residency: Residency,
     ) -> Result<Lease, VramError> {
-        self.lease(model, LeaseKind::Weights, Some(residency), bytes)
+        self.lease(
+            info(model, LeaseKind::Weights, Some(residency), bytes),
+            false,
+        )
     }
 
     fn lease_workspace(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError> {
-        self.lease(model, LeaseKind::Workspace, None, bytes)
+        self.lease(info(model, LeaseKind::Workspace, None, bytes), false)
     }
 
     fn snapshot(&self) -> VramSnapshot {
         let device = self.probe.mem_info().ok();
         let ledger = lock(&self.ledger);
         VramSnapshot {
-            usable_bytes: self.usable,
-            leased_weights_bytes: ledger.total(Some(LeaseKind::Weights)),
-            leased_workspace_bytes: ledger.total(Some(LeaseKind::Workspace)),
-            leases: ledger.leases.values().cloned().collect(),
+            usable_bytes: self.effective_budget(),
+            leased_weights_bytes: ledger.total(|e| e.info.kind == LeaseKind::Weights),
+            leased_workspace_bytes: ledger.total(|e| e.info.kind == LeaseKind::Workspace),
+            leases: ledger.leases.values().map(|e| e.info.clone()).collect(),
             device,
         }
+    }
+
+    fn observe_external(&self, bytes: u64) {
+        self.external.store(bytes, Ordering::Relaxed);
     }
 }

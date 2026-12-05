@@ -416,6 +416,9 @@ pub struct EngineMetrics {
     pub vram_bytes: Family<VramLabels, Gauge>,
     /// `ot_engine_vram_lease_error_bytes{model}`.
     pub vram_lease_error_bytes: Family<ModelLabels, Gauge>,
+    /// `ot_engine_vram_overrun_total{model}`: an external allocator held more than 10% over
+    /// its declared lease (wave-2 plan section 5.3).
+    pub vram_overrun: Family<ModelLabels, Counter>,
     /// `ot_engine_gpu_utilization` (0.0–1.0).
     pub gpu_utilization: FloatGauge,
     /// `ot_engine_gpu_memory_used_bytes`.
@@ -467,6 +470,7 @@ impl EngineMetrics {
             model_loaded: Family::default(),
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
+            vram_overrun: Family::default(),
             gpu_utilization: FloatGauge::default(),
             gpu_memory_used_bytes: Gauge::default(),
         }
@@ -642,6 +646,11 @@ impl EngineMetrics {
             self.vram_lease_error_bytes.clone(),
         );
         r.register(
+            "vram_overrun",
+            "External allocators that held more than 10% over their declared VRAM, per model",
+            self.vram_overrun.clone(),
+        );
+        r.register(
             "gpu_utilization",
             "GPU utilisation from NVML, 0 to 1",
             self.gpu_utilization.clone(),
@@ -696,6 +705,7 @@ impl EngineMetrics {
     fn prefill_models(&self) {
         for &model in ModelLabel::ALL {
             drop(self.model_loaded.get_or_create(&ModelLabels { model }));
+            drop(self.vram_overrun.get_or_create(&ModelLabels { model }));
             for &outcome in ModelOutcome::ALL {
                 drop(
                     self.model_request

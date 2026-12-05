@@ -28,8 +28,20 @@ pub struct EngineConfig {
     pub shutdown: ShutdownConfig,
     /// Metrics and logs.
     pub observability: ObservabilityConfig,
+    /// The model registry's load and evict policy.
+    pub registry: RegistryConfig,
     /// Per-model placement and batching.
     pub models: ModelsConfig,
+}
+
+/// The model registry (wave-2 plan section 3.2, rules 3 and 6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryConfig {
+    /// Seconds a lazy model stays on the card after its last use before it may be evicted.
+    pub min_residency_s: u64,
+    /// Model ids that must load in this order (S7's workaround: Parakeet last); empty for none.
+    pub load_order: Vec<String>,
 }
 
 /// The card and its VRAM budget.
@@ -209,6 +221,79 @@ pub struct ModelsConfig {
     /// The speakrs diarization and embedding models.
     #[serde(rename = "speakrs-community1")]
     pub speakrs_community1: SpeakrsConfig,
+    /// Whisper large-v3-turbo (the default Whisper model).
+    #[serde(rename = "whisper-large-v3-turbo")]
+    pub whisper_large_v3_turbo: AsrModelConfig,
+    /// Parakeet TDT 0.6B v3 (the default Parakeet model).
+    #[serde(rename = "parakeet-tdt-0_6b-v3")]
+    pub parakeet_tdt_0_6b_v3: AsrModelConfig,
+}
+
+impl ModelsConfig {
+    /// Every model table, with its id: the registry's view of the config.
+    #[must_use]
+    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 3] {
+        [
+            (
+                "speakrs-community1",
+                self.speakrs_community1.residency,
+                &self.speakrs_community1.vram,
+            ),
+            (
+                "whisper-large-v3-turbo",
+                self.whisper_large_v3_turbo.residency,
+                &self.whisper_large_v3_turbo.vram,
+            ),
+            (
+                "parakeet-tdt-0_6b-v3",
+                self.parakeet_tdt_0_6b_v3.residency,
+                &self.parakeet_tdt_0_6b_v3.vram,
+            ),
+        ]
+    }
+}
+
+/// The runtime that serves an ASR model (`models.<id>.backend`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AsrRuntime {
+    /// CTranslate2 through the bridge (Whisper, Wave 2).
+    Ct2,
+    /// The native Whisper runtime (track WN).
+    Native,
+    /// scriptrs (Parakeet).
+    Scriptrs,
+}
+
+/// An ASR model table: placement and the VRAM the governor leases for it. The adapter lanes add
+/// their runtime-specific sub-tables.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AsrModelConfig {
+    /// Pinned or lazy.
+    pub residency: Residency,
+    /// The runtime that serves it.
+    pub backend: AsrRuntime,
+    /// VRAM this model holds.
+    pub vram: VramLease,
+    /// The model's dynamic batcher.
+    pub batching: BatchingConfig,
+}
+
+/// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatchingConfig {
+    /// Batch sizes sent as soon as they can be formed, ascending; empty for none.
+    pub preferred_batch_sizes: Resolvable<Vec<u32>>,
+    /// Largest batch.
+    pub max_batch: Resolvable<u32>,
+    /// How long the oldest item may wait for a preferred batch, microseconds.
+    pub max_queue_delay_us: Resolvable<u32>,
+    /// Items each class may queue before a submission is refused.
+    pub max_queue_size: u32,
+    /// Largest batch while a live session is open (the gate L4-A sets).
+    pub live_open_max_batch: u32,
 }
 
 /// Placement of a model.

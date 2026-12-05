@@ -3,7 +3,7 @@
 use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
-use crate::schema::{EngineConfig, Residency};
+use crate::schema::{BatchingConfig, EngineConfig, Residency};
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -140,6 +140,64 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
         60_000,
     );
     model_ranges(k, c);
+    registry(k, c);
+    for (id, m) in [
+        ("whisper-large-v3-turbo", &c.models.whisper_large_v3_turbo),
+        ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
+    ] {
+        batching(k, &format!("models.{id}.batching"), &m.batching);
+    }
+}
+
+/// Triton's limits on a dynamic batcher: preferred sizes ascending and within `max_batch`.
+fn batching(k: &mut Checker<'_>, p: &str, b: &BatchingConfig) {
+    k.resolved_range(&format!("{p}.max_batch"), &b.max_batch, 1, 512);
+    k.resolved_range(
+        &format!("{p}.max_queue_delay_us"),
+        &b.max_queue_delay_us,
+        0,
+        1_000_000,
+    );
+    k.at_least_one(&format!("{p}.max_queue_size"), b.max_queue_size.into());
+    let max = b.max_batch.value().copied().unwrap_or(512);
+    k.range(
+        &format!("{p}.live_open_max_batch"),
+        b.live_open_max_batch.into(),
+        1,
+        max.into(),
+    );
+    if let Some(sizes) = b.preferred_batch_sizes.value() {
+        let key = format!("{p}.preferred_batch_sizes");
+        if sizes.windows(2).any(|w| w[0] >= w[1]) {
+            k.fail(&key, format!("{sizes:?}"), "must be strictly ascending");
+        }
+        if sizes.iter().any(|&s| s == 0 || s > max) {
+            k.fail(
+                &key,
+                format!("{sizes:?}"),
+                format!("each must be between 1 and max_batch ({max})"),
+            );
+        }
+    }
+}
+
+/// `registry.min_residency_s` is bounded; `registry.load_order` names each model once, and only
+/// models the config has.
+fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
+    let r = &c.registry;
+    k.range("registry.min_residency_s", r.min_residency_s, 0, 86_400);
+    let known = c.models.placements().map(|(id, _, _)| id);
+    for (i, id) in r.load_order.iter().enumerate() {
+        if !known.contains(&id.as_str()) {
+            k.fail(
+                "registry.load_order",
+                id,
+                format!("is not a model id; known: {}", known.join(", ")),
+            );
+        } else if r.load_order[..i].contains(id) {
+            k.fail("registry.load_order", id, "is listed twice");
+        }
+    }
 }
 
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
@@ -206,24 +264,23 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
-    let m = &c.models.speakrs_community1;
-    let pinned = m.residency == Residency::Pinned;
+    let pinned = c
+        .models
+        .placements()
+        .into_iter()
+        .filter(|(_, residency, _)| *residency == Residency::Pinned)
+        .flat_map(|(_, _, vram)| {
+            [
+                vram.weights_mb.value().copied(),
+                vram.workspace_mb.value().copied(),
+            ]
+        });
     let terms = [
         g.headroom_mb.value().copied(),
         g.reserved_external_mb.value().copied(),
         Some(g.pcm_arena_mb),
-        if pinned {
-            m.vram.weights_mb.value().copied()
-        } else {
-            Some(0)
-        },
-        if pinned {
-            m.vram.workspace_mb.value().copied()
-        } else {
-            Some(0)
-        },
     ];
-    let committed_mb = terms.into_iter().sum::<Option<u64>>();
+    let committed_mb = terms.into_iter().chain(pinned).sum::<Option<u64>>();
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
         && committed > budget
     {

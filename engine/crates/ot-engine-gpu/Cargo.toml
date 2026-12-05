@@ -1,6 +1,6 @@
 [package]
 name = "ot-engine-gpu"
-description = "NVML, VRAM ledger, pinned staging pool, CUDA runtime glue, top-k and DevicePcm."
+description = "NVML, the VRAM governor, model registry, dynamic batchers and runners, pinned staging, CUDA runtime glue, top-k and DevicePcm."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,8 @@ repository.workspace = true
 [dependencies]
 cudakit.workspace = true
 nvml-wrapper.workspace = true
+ot-engine-config.workspace = true
+ot-engine-core.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true

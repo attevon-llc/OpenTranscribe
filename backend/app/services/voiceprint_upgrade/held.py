@@ -2,7 +2,8 @@
 
 Until the owner rules on open question O-2 (plan §16), a voiceprint of a held file is treated
 as content to preserve, the way erasure keeps it (``gdpr_voiceprint_erasure`` ``keep_ids``) and
-re-diarizing refuses it (``hold_guard.DESTROY_DERIVED_REFUSAL``). A held speaker or profile whose
+re-diarizing refuses it (``hold_guard.DESTROY_DERIVED_REFUSAL``). A held speaker, profile or
+cluster centroid (erasure keeps ``cluster_<uuid>`` for a hold too) whose
 document is still in the legacy index but has no copy in ``speakers_v5`` (low quality, too little
 speech, missing media, a failed or declined item, a profile whose members did not migrate) is a
 voice the finish step would destroy. Verify and finish both ask :func:`unmigrated_held_voices`;
@@ -12,8 +13,11 @@ Releasing the hold (or the owner's O-2 ruling) is what lets the run finish.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+
+from sqlalchemy.orm import Session
 
 from app.core.embedding_models import get_speaker_index_v5
 from app.services.voiceprint_upgrade import _db
@@ -32,18 +36,22 @@ class HeldGap:
 
     speakers: int = 0
     profiles: int = 0
+    clusters: int = 0
     speaker_uuids: list[str] = field(default_factory=list)
     profile_uuids: list[str] = field(default_factory=list)
+    cluster_uuids: list[str] = field(default_factory=list)
 
     def __bool__(self) -> bool:
-        return bool(self.speakers or self.profiles)
+        return bool(self.speakers or self.profiles or self.clusters)
 
     def to_json(self) -> dict[str, object]:
         return {
             "held_speakers_unmigrated": self.speakers,
             "held_profiles_unmigrated": self.profiles,
+            "held_clusters_unmigrated": self.clusters,
             "speaker_uuids": self.speaker_uuids,
             "profile_uuids": self.profile_uuids,
+            "cluster_uuids": self.cluster_uuids,
         }
 
 
@@ -55,30 +63,30 @@ def _only_in_legacy(source: str, doc_ids: list[str]) -> list[str]:
     return sorted(legacy - migrated)
 
 
-def unmigrated_held_voices(run: RunRow) -> HeldGap:
-    """Every held voice of the run with a legacy document and no v5 copy (paged, no session
-    open during the OpenSearch reads)."""
-    gap = HeldGap()
-    after = 0
+def _legacy_only(
+    run: RunRow, read_page: Callable[[Session, int, int], list[tuple[int, str]]], prefix: str
+) -> tuple[int, list[str]]:
+    """Count (and sample) the documents ``prefix + uuid`` of one keyset walk that exist only in
+    the legacy index. A short read session per page; none is open during the OpenSearch reads."""
+    count, after = 0, 0
+    sample: list[str] = []
     while True:
         with _db.session_scope() as db:
-            page = holds.held_items_page(db, run.id, after, PAGE)
+            page = read_page(db, after, PAGE)
         if not page:
-            break
-        lost = _only_in_legacy(run.source_index, [u for _, u in page])
-        gap.speakers += len(lost)
-        gap.speaker_uuids.extend(lost[: SAMPLE - len(gap.speaker_uuids)])
+            return count, sample
+        lost = _only_in_legacy(run.source_index, [f"{prefix}{u}" for _, u in page])
+        count += len(lost)
+        sample.extend(d.removeprefix(prefix) for d in lost[: SAMPLE - len(sample)])
         after = page[-1][0]
-    after = 0
-    while True:
-        with _db.session_scope() as db:
-            profiles = holds.held_profiles_page(db, after, PAGE)
-        if not profiles:
-            break
-        lost = _only_in_legacy(run.source_index, [f"profile_{u}" for _, u in profiles])
-        gap.profiles += len(lost)
-        gap.profile_uuids.extend(
-            d.removeprefix("profile_") for d in lost[: SAMPLE - len(gap.profile_uuids)]
-        )
-        after = profiles[-1][0]
-    return gap
+
+
+def unmigrated_held_voices(run: RunRow) -> HeldGap:
+    """Every held voice of the run (speaker, profile centroid, cluster centroid) with a legacy
+    document and no v5 copy."""
+    speakers, speaker_uuids = _legacy_only(
+        run, lambda db, after, limit: holds.held_items_page(db, run.id, after, limit), ""
+    )
+    profiles, profile_uuids = _legacy_only(run, holds.held_profiles_page, "profile_")
+    clusters, cluster_uuids = _legacy_only(run, holds.held_clusters_page, "cluster_")
+    return HeldGap(speakers, profiles, clusters, speaker_uuids, profile_uuids, cluster_uuids)

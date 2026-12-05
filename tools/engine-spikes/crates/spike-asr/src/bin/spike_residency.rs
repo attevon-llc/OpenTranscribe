@@ -17,7 +17,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::Parser;
 use serde_json::json;
-use spike_asr::inputs::{InputArgs, write_json};
+use spike_asr::inputs::InputArgs;
 use spike_asr::parakeet::{ModelArg, SCRIPTRS_VERSION};
 use spike_asr::parakeet_modes::load_all;
 use spike_asr::residency::{Kind, Paths, evict_cycles, load_in_order, mixed_run};
@@ -103,5 +103,5 @@ fn main() -> Result<()> {
     result.metrics = json!({"loads": loads, "mixed_iterations": mixed, "evict_cycles": cycles,
         "answer": {"peak_bytes": peak, "card_bytes": total, "headroom_bytes": total.saturating_sub(peak),
             "fits": peak > 0 && peak < total}});
-    write_json(&cli.result, &serde_json::to_value(&result)?)
+    Ok(result.write(&cli.result)?)
 }

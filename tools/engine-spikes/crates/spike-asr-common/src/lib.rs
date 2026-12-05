@@ -3,6 +3,7 @@
 //! the bins in `spike-asr` and `spike-demux` are thin shells that run the models on the GPU in M0.
 
 pub mod audio;
+pub mod budget;
 pub mod contention;
 pub mod endpoint;
 pub mod gpu_guard;
@@ -14,5 +15,6 @@ pub mod redecode;
 pub mod result;
 pub mod run;
 pub mod stats;
+pub mod sysinfo;
 pub mod vram;
 pub mod words;

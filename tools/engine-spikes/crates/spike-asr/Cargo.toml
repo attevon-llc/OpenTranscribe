@@ -53,9 +53,7 @@ anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# Pinned exactly: "the public API is still moving" (scriptrs README). Offline models only
-# (`online` off): weights are provisioned by pinned revision and sha256 (owner ruling D2).
-scriptrs = { version = "=0.5.1", default-features = false, features = ["cuda", "vad", "low-precision"], optional = true }
+scriptrs = { workspace = true, optional = true }
 
 # ct2rs 0.11.5 (MIT) over CTranslate2 4.9.x. ct2rs::Whisper keeps its sys::Whisper private, so the
 # direct `align` call goes through ct2rs-sys, pinned to the same version.

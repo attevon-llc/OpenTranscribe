@@ -19,7 +19,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use scriptrs::{LongFormTranscriptionPipeline, SchedulerConfig};
 use serde_json::{Value, json};
-use spike_asr::inputs::{InputArgs, write_json};
+use spike_asr::inputs::InputArgs;
 use spike_asr::live::{ParakeetDecoder, Replayed, replay, summarise};
 use spike_asr::parakeet::{self, ModelArg, PrecisionArg, SCRIPTRS_VERSION};
 use spike_asr::parakeet_modes::load_all;
@@ -216,5 +216,5 @@ fn main() -> Result<()> {
     }
     result.metrics = json!({"runs": runs});
     run.finish(&mut result);
-    write_json(&cli.result, &serde_json::to_value(&result)?)
+    Ok(result.write(&cli.result)?)
 }

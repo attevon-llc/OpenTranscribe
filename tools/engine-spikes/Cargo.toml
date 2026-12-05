@@ -6,6 +6,7 @@ resolver = "2"
 members = [
   "crates/spike-asr-common",
   "crates/spike-asr",
+  "crates/spike-transfer",
 ]
 
 [workspace.package]
@@ -21,6 +22,9 @@ clap = { version = "=4.6.10", features = ["derive"] }
 hound = "=3.5.1"
 nvml-wrapper = "=0.13.0"
 realfft = "=3.5.1"
+# Pinned exactly: "the public API is still moving" (scriptrs README). Offline models only
+# (`online` off): weights are provisioned by pinned revision and sha256 (owner ruling D2).
+scriptrs = { version = "=0.5.1", default-features = false, features = ["cuda", "vad", "low-precision"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 sha2 = "=0.10.9"

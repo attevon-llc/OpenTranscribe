@@ -21,8 +21,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use serde_json::json;
-use spike_asr::inputs::{InputArgs, write_json};
-use spike_asr::sysinfo::{mapped_libraries_now, peak_rss_kib};
+use spike_asr::inputs::InputArgs;
 use spike_asr::whisper_ct2::{
     CT2RS_VERSION, ComputeArg, Ct2Whisper, DecodeOptions, DeviceArg, Timings, generate_segments_leg,
 };
@@ -31,8 +30,9 @@ use spike_asr_common::audio::load_wav;
 use spike_asr_common::hyp::Hyp;
 use spike_asr_common::lid::{LidRecord, zero_wrong_route_threshold};
 use spike_asr_common::mel::log_mel;
-use spike_asr_common::result::SpikeResult;
+use spike_asr_common::result::{SpikeResult, write_json_value};
 use spike_asr_common::run::GpuRun;
+use spike_asr_common::sysinfo::{mapped_libraries_now, peak_rss_kib};
 
 #[derive(Parser)]
 #[command(about = "S3/S9: Whisper via ct2rs (word timing, light models, LID)")]
@@ -143,7 +143,7 @@ fn finish(
     result.metrics["peak_rss_kib"] = json!(peak_rss_kib());
     result.metrics["mapped_libraries"] = json!(mapped_libraries_now());
     result.metrics["extra"] = extra;
-    write_json(&model.result, &serde_json::to_value(&*result)?)
+    Ok(result.write(&model.result)?)
 }
 
 fn main() -> Result<()> {
@@ -273,7 +273,7 @@ fn main() -> Result<()> {
                 }
             }
             records.sort_by(|a, b| a.clip.cmp(&b.clip));
-            write_json(&records_out, &serde_json::to_value(&records)?)?;
+            write_json_value(&records_out, &serde_json::to_value(&records)?)?;
             let mut result = SpikeResult::new("S9", "spike-whisper-ct2", json!({"probes": probes}));
             result.metrics = json!({"clips": records.len(), "zero_wrong_route": zero_wrong_route_threshold(&records)});
             finish(gpu, &mut result, &model, json!({}))

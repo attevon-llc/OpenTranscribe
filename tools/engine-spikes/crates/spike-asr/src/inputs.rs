@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use clap::Args;
 use spike_asr_common::audio::load_manifest;
 
@@ -70,19 +70,6 @@ fn stem_id(path: &Path) -> String {
         .and_then(|n| n.split('.').next())
         .unwrap_or("recording")
         .to_owned()
-}
-
-/// Writes a JSON value, creating parent directories.
-///
-/// # Errors
-/// I/O failure.
-pub fn write_json(path: &Path, value: &serde_json::Value) -> Result<()> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("creating {}", parent.display()))?;
-    }
-    std::fs::write(path, serde_json::to_string_pretty(value)? + "\n")
-        .with_context(|| format!("writing {}", path.display()))
 }
 
 #[cfg(test)]

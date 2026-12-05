@@ -67,12 +67,23 @@ impl SpikeResult {
     /// # Errors
     /// I/O or serialisation failure.
     pub fn write(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent)?;
-        }
-        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
-        std::fs::write(path, json + "\n")
+        write_json_value(
+            path,
+            &serde_json::to_value(self).map_err(std::io::Error::other)?,
+        )
     }
+}
+
+/// Writes any JSON value as pretty JSON, creating parent directories.
+///
+/// # Errors
+/// I/O or serialisation failure.
+pub fn write_json_value(path: &Path, value: &Value) -> std::io::Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    let json = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
+    std::fs::write(path, json + "\n")
 }
 
 #[cfg(test)]

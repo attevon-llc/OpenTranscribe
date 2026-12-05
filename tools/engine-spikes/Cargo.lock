@@ -2008,6 +2008,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-transfer"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "cudakit",
+ "scriptrs",
+ "serde",
+ "serde_json",
+ "spike-asr",
+ "spike-asr-common",
+]
+
+[[package]]
 name = "spm_precompiled"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

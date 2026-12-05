@@ -20,7 +20,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use scriptrs::{LongFormConfig, LongFormMode, LongFormTranscriptionPipeline};
 use serde_json::json;
-use spike_asr::inputs::{InputArgs, write_json};
+use spike_asr::inputs::InputArgs;
 use spike_asr::parakeet::{self, ModelArg, PrecisionArg, SCRIPTRS_VERSION};
 use spike_asr::parakeet_modes::{self as modes, Sink, SpeechEdges};
 use spike_asr_common::result::SpikeResult;
@@ -195,5 +195,5 @@ fn main() -> Result<()> {
         }
     };
     run.finish(&mut result);
-    write_json(&cli.result, &serde_json::to_value(&result)?)
+    Ok(result.write(&cli.result)?)
 }

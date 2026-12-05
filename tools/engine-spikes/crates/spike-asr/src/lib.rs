@@ -11,7 +11,6 @@ pub mod parakeet_modes;
 pub mod residency;
 #[cfg(feature = "cuda")]
 pub mod stream;
-pub mod sysinfo;
 #[cfg(feature = "ct2")]
 pub mod whisper_ct2;
 #[cfg(feature = "ct2")]

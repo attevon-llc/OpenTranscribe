@@ -30,6 +30,7 @@ python-json-logger = "pythonjsonlogger"
 fonttools = "fontTools"
 pyexiftool = "exiftool"
 "pyannote.audio" = "pyannote"
+grpcio = "grpc"  # the generated engine stubs (app/engine_client/_gen/engine_pb2_grpc.py) import grpc
 
 [tool.deptry.per_rule_ignores]
 # DEP002 (declared, never imported). requirements.txt doubles as a lock: it deliberately

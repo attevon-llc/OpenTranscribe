@@ -1869,6 +1869,11 @@ version = "0.8.0"
 [[package]]
 name = "ot-engine-asr"
 version = "0.8.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "ot-engine-assemble"

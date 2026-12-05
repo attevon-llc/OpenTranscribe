@@ -6,3 +6,12 @@
 //! Whisper on CTranslate2 (`ct2`, `ct2-cuda`, L2-B).
 
 #![forbid(unsafe_code)]
+
+pub mod descriptors;
+pub mod types;
+
+pub use descriptors::{
+    DescriptorError, Descriptors, LanguageSet, Licence, ModelDescriptor, Runtime, Tier,
+    WordNormaliser,
+};
+pub use types::{Family, Task};

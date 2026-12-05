@@ -86,14 +86,16 @@ class TestBenchParallelUploads:
             def json(self) -> dict[str, str]:
                 return {"uuid": "11111111-1111-1111-1111-111111111111"}
 
-        def fake_post(url, headers=None, files=None, timeout=None):
+        def fake_post(url, headers=None, params=None, files=None, timeout=None):
             seen["filename"] = files["file"][0]
+            seen["params"] = params
             return _Resp()
 
         monkeypatch.setattr(bench.requests, "post", fake_post)
         monkeypatch.setattr(bench, "UPLOADED_UUIDS", [])
         assert bench.upload_file("tok", str(audio)) == "11111111-1111-1111-1111-111111111111"
         assert _bench_spec().shape.match(seen["filename"]), seen["filename"]
+        assert seen["params"] is None, "no model requested: the user's default must apply"
         assert bench.UPLOADED_UUIDS == ["11111111-1111-1111-1111-111111111111"]
 
     def test_cleanup_falls_back_to_force_and_counts_what_it_could_not_delete(

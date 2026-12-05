@@ -313,7 +313,6 @@ def test_the_batch_matching_script_skips_a_speaker_whose_scope_is_off(
             return []
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
-    monkeypatch.setattr(script, "SpeakerEmbeddingService", lambda: None)
     monkeypatch.setattr(script, "SpeakerMatchingService", Matcher)
     monkeypatch.setattr(script, "get_speaker_embedding", lambda speaker_id: [1.0, 0.0, 0.0, 0.0])
 

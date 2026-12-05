@@ -1,33 +1,43 @@
 """
 Speaker embedding updates when a transcript segment is manually reassigned.
 
-When a segment moves to a different speaker, the target's voiceprint takes the
-segment's voice in by weighted average, the source's voiceprint gives it back by the
-exact inverse, and every profile / cluster centroid averaging either one is rebuilt.
-The voiceprint extraction run after transcription lives in ``speaker_embedding_task``.
+When a segment moves to a different speaker, the target and the source are each re-embedded
+from the segments they hold now (one ``ot-engine`` ``Embed`` call through
+``voiceprint_upgrade.embed_file``: exact, where the old weighted add and inverse were an
+approximation), and every profile / cluster centroid averaging either one is rebuilt. The
+voiceprint extraction run after transcription lives in ``speaker_embedding_task``.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client.embed import Priority
+from app.engine_client.errors import EngineError
+from app.engine_client.errors import Outcome
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
-
-if TYPE_CHECKING:
-    import numpy as np
+from app.services.voiceprint_upgrade import fingerprint as fp_check
+from app.services.voiceprint_upgrade.embed_file import FileInput
+from app.services.voiceprint_upgrade.embed_file import plan_file
+from app.services.voiceprint_upgrade.embed_file import run_embed
+from app.services.voiceprint_upgrade.embed_file import write_vectors
+from app.services.voiceprint_upgrade.repository import worker_reads as reads
 
 logger = logging.getLogger(__name__)
 
 _INDEX_RETRY_COUNTDOWN_S = 30
+#: gRPC deadline of the re-embed (a person just moved the segment).
+_REEMBED_DEADLINE_S = 120.0
+#: Engine failures worth another attempt (busy, draining, a deadline).
+_ENGINE_RETRY_OUTCOMES = frozenset({Outcome.RETRY_LATER, Outcome.REQUEUE_INFRA, Outcome.RETRY_ONCE})
 
 
 @celery_app.task(
@@ -41,12 +51,11 @@ def update_speaker_embedding_on_reassignment(
     source_speaker_uuid: str | None,
     user_id: int,
 ) -> dict[str, Any]:
-    """
-    Update speaker embeddings after a segment is manually reassigned to a different speaker.
+    """Re-embed the target and the source speaker from their current segments.
 
-    Extracts the voice embedding from the reassigned segment's audio and incorporates
-    it into the target speaker's embedding via weighted average. This enables iterative
-    speaker profile refinement for difficult-to-match segments.
+    The segment has already moved in the database, so each speaker's voiceprint is computed
+    again from the segments it holds now (the §1.4 window rule, one engine ``Embed`` call for
+    both), and every profile / cluster centroid averaging either one is rebuilt.
 
     Args:
         segment_uuid: UUID of the reassigned transcript segment
@@ -55,94 +64,21 @@ def update_speaker_embedding_on_reassignment(
         source_speaker_uuid: UUID of the speaker that lost the segment (or None if orphan-deleted)
         user_id: ID of the user who owns the data
     """
-    import numpy as np
-
-    from app.services.opensearch_service import add_speaker_embedding
-    from app.services.opensearch_service import get_speaker_document
-
     try:
         # Phase 1 — read (DB only, short). Returns plain data; the ORM objects
         # must not outlive this call or their lazy loads would reopen a
-        # transaction inside the download/inference phase below.
+        # transaction inside the engine call below.
         plan = _load_reassignment_plan(segment_uuid, target_speaker_uuid, source_speaker_uuid)
         if "skip" in plan:
             skipped: dict[str, Any] = plan["skip"]
             return skipped
 
-        # Phase 2 — MinIO download, ffmpeg conversion, embedding inference.
-        # NO DB session is held here.
-        logger.info(
-            f"Extracting embedding for segment {segment_uuid} "
-            f"(speaker {target_speaker_uuid}, {plan['duration']:.1f}s)"
-        )
-        embedding_result = _extract_segment_embedding(plan)
-        if embedding_result is None:
-            logger.warning(f"Failed to extract embedding for segment {segment_uuid}")
-            return {"status": "error", "reason": "embedding_extraction_failed"}
-        new_embedding = np.array(embedding_result)
+        # Phase 2 — the engine call and the OpenSearch write. NO DB session is held here.
+        refused = _reembed_speakers(plan["embed_input"], segment_uuid)
+        if refused is not None:
+            return refused
 
-        # Phase 3 — OpenSearch only; needs no DB session at all.
-        target = plan["target_speaker"]
-        existing_doc = get_speaker_document(target_speaker_uuid, strict=True)
-
-        if existing_doc is None:
-            # New speaker with no existing embedding — store directly
-            logger.info(
-                f"Storing initial embedding for speaker {target_speaker_uuid} "
-                f"from segment {segment_uuid}"
-            )
-            embedding_to_store = new_embedding
-            segment_count = 1
-        else:
-            # Weighted average: (old * count + new) / (count + 1), then L2 normalize
-            old_embedding = np.array(existing_doc["embedding"])
-            old_count = existing_doc["segment_count"]
-            segment_count = old_count + 1
-
-            weighted = (old_embedding * old_count + new_embedding) / segment_count
-            norm = np.linalg.norm(weighted)
-            if norm > 0:
-                weighted = weighted / norm
-            embedding_to_store = weighted
-
-            logger.info(
-                f"Updating speaker {target_speaker_uuid} embedding: "
-                f"segment_count {old_count} -> {segment_count}"
-            )
-
-        add_speaker_embedding(
-            speaker_id=target["id"],
-            speaker_uuid=target_speaker_uuid,
-            user_id=user_id,
-            name=target["name"],
-            embedding=embedding_to_store.tolist(),
-            profile_id=target["profile_id"],
-            profile_uuid=target["profile_uuid"],
-            media_file_id=target["media_file_id"],
-            segment_count=segment_count,
-            display_name=target["display_name"],
-            # The write replaces the whole document: without the file's tenant an org
-            # speaker's voiceprint would come back unstamped, i.e. personal.
-            organization_id=plan["organization_id"],
-        )
-
-        # The segment is no longer the source's (issue #1233): its voice leaves the source's
-        # voiceprint by the exact inverse of the weighted add above, so the source's
-        # clusters and profile stop averaging audio the user moved to someone else.
-        if source_speaker_uuid and plan["source_speaker_exists"]:
-            source_doc = get_speaker_document(source_speaker_uuid, strict=True)
-            if source_doc and source_doc["segment_count"] > 1:
-                _remove_segment_from_voiceprint(
-                    source_speaker_uuid,
-                    plan["source_speaker"],
-                    source_doc,
-                    new_embedding,
-                    user_id,
-                    organization_id=plan["organization_id"],
-                )
-                logger.info(f"Removed the moved segment from speaker {source_speaker_uuid}")
-
-        # Phase 4 — every aggregate averaging the shifted voiceprint, in its own session.
+        # Phase 3 — every aggregate averaging the shifted voiceprints, in its own session.
         residual = _rebuild_affected_aggregates(plan)
         if residual:
             return {
@@ -157,16 +93,22 @@ def update_speaker_embedding_on_reassignment(
         )
         return {"status": "success", "target_speaker_uuid": target_speaker_uuid}
 
-    except OpenSearchUnavailableError as e:
-        # Nothing was written for the failed lookup; reading the outage as "no document"
-        # would store this one segment as the speaker's whole voiceprint.
-        if self.request.retries < self.max_retries:
-            countdown = _INDEX_RETRY_COUNTDOWN_S * 2**self.request.retries
+    except (OpenSearchUnavailableError, EngineError) as e:
+        # Nothing reached the index for this attempt; the re-embed is idempotent (documents
+        # are keyed by speaker uuid), so the next attempt simply computes it again.
+        retryable = not isinstance(e, EngineError) or e.outcome in _ENGINE_RETRY_OUTCOMES
+        if retryable and self.request.retries < self.max_retries:
+            countdown = getattr(e, "retry_after_s", None) or (
+                _INDEX_RETRY_COUNTDOWN_S * 2**self.request.retries
+            )
             logger.warning(
-                "Voiceprint index unavailable for segment %s; retry in %ss", segment_uuid, countdown
+                "Voiceprint re-embed for segment %s not done (%s); retry in %ss",
+                segment_uuid,
+                getattr(e, "status", type(e).__name__),
+                countdown,
             )
             raise self.retry(exc=e, countdown=countdown) from e
-        logger.exception("Voiceprint index still unavailable for segment %s", segment_uuid)
+        logger.error("Voiceprint re-embed for segment %s failed", segment_uuid)
         raise
     except Exception:
         # Task boundary: record the traceback and re-raise so Celery marks the task failed.
@@ -174,48 +116,37 @@ def update_speaker_embedding_on_reassignment(
         raise
 
 
-def _remove_segment_from_voiceprint(
-    speaker_uuid: str,
-    source: dict,
-    document: dict,
-    segment_embedding: np.ndarray,
-    user_id: int,
-    *,
-    organization_id: int | None,
-) -> None:
-    """Take one segment's embedding back out of a voiceprint: ``(old * n - e) / (n - 1)``.
+def _reembed_speakers(data: FileInput, label: str) -> dict[str, Any] | None:
+    """Embed the plan's speakers from their current segments and write the vectors.
 
-    The inverse of the weighted add the target receives, under the same model (the stored
-    vector is the mean of ``segment_count`` segment embeddings). A result too close to
-    zero means the voiceprint was little more than that segment; it is left unchanged and
-    only the count moves, rather than storing noise as a voice.
+    Returns the task's result when nothing could be written for a reason that is not a
+    failure, else ``None``. A speaker left with no usable window keeps its stored vector
+    (there is no audio to compute a new one from).
+
+    Raises:
+        EngineError: The engine refused or failed the call.
+        OpenSearchUnavailableError: The index did not take the write.
     """
-    import numpy as np
-
-    from app.services.opensearch_service import add_speaker_embedding
-    from app.services.opensearch_service import update_speaker_segment_count
-
-    count = int(document["segment_count"])
-    remaining = (np.array(document["embedding"]) * count - np.array(segment_embedding)) / (
-        count - 1
+    plan = plan_file(data)
+    for speaker in plan.no_windows:
+        logger.info("Speaker %s has no usable speech left; its voiceprint is kept", speaker.uuid)
+    if not plan.items:
+        return {"status": "skipped", "reason": "no_usable_speech"}
+    expected = fp_check.expected_revision(label)
+    results, fingerprint = run_embed(
+        plan,
+        priority=Priority.INTERACTIVE,
+        job_id=f"reassign:{label}",
+        deadline_s=_REEMBED_DEADLINE_S,
     )
-    norm = float(np.linalg.norm(remaining))
-    if norm < 1e-6:
-        update_speaker_segment_count(speaker_uuid, count - 1)
-        return
-    add_speaker_embedding(
-        speaker_id=source["id"],
-        speaker_uuid=speaker_uuid,
-        user_id=user_id,
-        name=source["name"],
-        embedding=(remaining / norm).tolist(),
-        profile_id=source["profile_id"],
-        profile_uuid=source["profile_uuid"],
-        media_file_id=source["media_file_id"],
-        segment_count=count - 1,
-        display_name=source["display_name"],
-        organization_id=organization_id,
-    )
+    if expected is None or fingerprint is None or fingerprint.model_revision != expected:
+        # Vectors of two model revisions never share speakers_v5 (plan section 1.3).
+        logger.error("Re-embed for segment %s refused: model revision mismatch", label)
+        return {"status": "skipped", "reason": "engine_model_changed"}
+    outcome = write_vectors(plan, [r for r in results if r.status == "ok"])
+    if outcome.failed:
+        raise OpenSearchUnavailableError("the voiceprint index did not take the re-embed")
+    return None
 
 
 def _load_reassignment_plan(
@@ -279,102 +210,32 @@ def _load_reassignment_plan(
             affected_profile_ids.add(int(target_speaker.profile_id))
         affected_speaker_ids = {int(target_speaker.id)}
 
-        source_speaker_exists = False
-        source: dict | None = None
+        speaker_ids = [int(target_speaker.id)]
         if source_speaker_uuid:
             source_speaker = get_by_uuid(db, Speaker, source_speaker_uuid)
             if source_speaker:
-                source_speaker_exists = True
+                speaker_ids.append(int(source_speaker.id))
                 affected_speaker_ids.add(int(source_speaker.id))
                 if source_speaker.profile_id:
                     affected_profile_ids.add(int(source_speaker.profile_id))
-                source = {
-                    "id": int(source_speaker.id),
-                    "name": str(source_speaker.name),
-                    "profile_id": (
-                        int(source_speaker.profile_id) if source_speaker.profile_id else None
-                    ),
-                    "profile_uuid": (
-                        str(source_speaker.profile.uuid) if source_speaker.profile else None
-                    ),
-                    "media_file_id": int(source_speaker.media_file_id),
-                    "display_name": (
-                        str(source_speaker.display_name) if source_speaker.display_name else None
-                    ),
-                }
 
+        file = reads.file_snapshot(db, int(media_file.id))
+        if file is None:
+            return {"skip": {"status": "error", "reason": "media_file_not_found"}}
+        speakers = reads.speaker_rows(db, speaker_ids)
         return {
             "duration": duration,
-            "segment_start": float(segment.start_time),
-            "segment_end": float(segment.end_time),
-            "storage_path": str(media_file.storage_path),
-            "content_type": str(media_file.content_type),
-            "filename": str(media_file.filename),
-            "audio_stream_index": media_file.audio_stream_index,
-            "target_speaker": {
-                "id": int(target_speaker.id),
-                "name": str(target_speaker.name),
-                "profile_id": (
-                    int(target_speaker.profile_id) if target_speaker.profile_id else None
-                ),
-                "profile_uuid": (
-                    str(target_speaker.profile.uuid) if target_speaker.profile else None
-                ),
-                "media_file_id": int(target_speaker.media_file_id),
-                "display_name": (
-                    str(target_speaker.display_name) if target_speaker.display_name else None
-                ),
-            },
-            "source_speaker_exists": source_speaker_exists,
-            "source_speaker": source,
+            "embed_input": FileInput(
+                file,
+                tuple(speakers[i] for i in speaker_ids if i in speakers),
+                tuple(reads.speaker_segments(db, file.id, speaker_ids)),
+            ),
             "affected_profile_ids": affected_profile_ids,
             # The target's voiceprint shifts below, and every centroid that averages it
             # shifts with it (issue #1233); read here, while the rows are at hand.
             "affected_cluster_uuids": clusters_holding_speakers(db, affected_speaker_ids),
             "owner_id": int(target_speaker.user_id),
-            # Both speakers are of the segment's file, so of its tenant.
-            "organization_id": (
-                int(media_file.organization_id) if media_file.organization_id is not None else None
-            ),
         }
-
-
-def _extract_segment_embedding(plan: dict) -> np.ndarray | None:
-    """Download the media, convert it, and extract one segment embedding.
-
-    Runs with **no** DB session open — this is the multi-minute phase (a full
-    MinIO download of the original media plus an ffmpeg transcode) that used to
-    sit inside the task's transaction.
-    """
-    import os
-    import tempfile
-
-    from app.services.minio_service import download_file
-    from app.services.speaker_embedding_service import get_cached_embedding_service
-    from app.tasks.transcription.audio_processor import get_audio_file_extension
-    from app.tasks.transcription.audio_processor import prepare_audio_for_transcription
-
-    file_data, _, _ = download_file(plan["storage_path"])
-    file_ext = get_audio_file_extension(plan["content_type"], plan["filename"])
-
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_file_path = os.path.join(temp_dir, f"input{file_ext}")
-        with open(temp_file_path, "wb") as f:
-            f.write(file_data.read())
-
-        audio_file_path = prepare_audio_for_transcription(
-            temp_file_path,
-            plan["content_type"],
-            temp_dir,
-            audio_stream_index=plan.get("audio_stream_index"),
-        )
-
-        # Use cached embedding service for warm model reuse
-        embedding_service = get_cached_embedding_service()
-        return embedding_service.extract_embedding_from_file(
-            audio_file_path,
-            {"start": plan["segment_start"], "end": plan["segment_end"]},
-        )
 
 
 def _rebuild_affected_aggregates(plan: dict) -> list[dict]:

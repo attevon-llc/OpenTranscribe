@@ -132,8 +132,6 @@ RULES: tuple[Rule, ...] = (
                 'get_cached_embedding_service',
                 'get_cached_attribute_service',
                 '_run_inference',
-                'extract_embeddings_for_segments',
-                'extract_embedding_from_file',
                 'transcribe_audio',
                 'diarize_audio',
             }

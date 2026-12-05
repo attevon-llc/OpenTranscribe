@@ -5,9 +5,9 @@ Plain functions over plain data, none of which takes a ``Session``: the caller r
 and :func:`write_vectors` (``app/tasks/CLAUDE.md``, the session-lifetime rule). LE-D's extractor
 and the review queue's re-embed reuse the same three steps.
 
-* The windows are the §1.4 rule, applied with the existing helpers of
-  ``services/audio_segment_utils`` exactly as ``speaker_embedding_service`` applies them; the
-  engine fits each window to its model.
+* The windows are the §1.4 rule (:func:`select_windows`, the one place it is applied, which
+  the engine voiceprint extractor reuses), built from the existing helpers of
+  ``services/audio_segment_utils``; the engine fits each window to its model.
 * Writes go through ``bulk_add_speaker_embeddings_v4`` (the version-neutral bulk writer, which
   targets ``speakers_v5``), so every document passes ``assert_voiceprint_write_allowed`` with its
   ``media_file_id`` and the file-consent check (privacy invariant P5), and gets the availability
@@ -62,24 +62,30 @@ class EmbedPlan:
     no_windows: tuple[SpeakerRow, ...]
 
 
-def select_windows(
-    segments: Iterable[tuple[int, float, float]],
-) -> dict[int, list[tuple[float, float]]]:
-    """``{speaker_id: [(start, end), ...]}`` by the §1.4 rule (group, merge, top 5 >= min)."""
-    rows: list[dict[str, Any]] = [
-        {"speaker": str(sid), "start": start, "end": end} for sid, start, end in segments
-    ]
-    mapping = {str(sid): int(sid) for sid, _, _ in segments}
-    grouped = group_segments_by_speaker(rows, mapping)
-    out: dict[int, list[tuple[float, float]]] = {}
-    for speaker_id, speaker_segments in grouped.items():
+def select_windows[Label: (int, str)](
+    segments: Iterable[tuple[Label, float, float]],
+) -> dict[Label, list[tuple[float, float]]]:
+    """``{speaker: [(start, end), ...]}`` by the §1.4 rule (group, merge, top 5 >= min).
+
+    ``speaker`` is whatever key the caller uses (a speaker id here, a turn label in the
+    engine extractor); this is the one place the window rule is applied.
+    """
+    labels: dict[str, Label] = {}
+    rows: list[dict[str, Any]] = []
+    for label, start, end in segments:
+        labels.setdefault(str(label), label)
+        rows.append({"speaker": str(label), "start": start, "end": end})
+    order = list(labels)
+    grouped = group_segments_by_speaker(rows, {key: i for i, key in enumerate(order)})
+    out: dict[Label, list[tuple[float, float]]] = {}
+    for index, speaker_segments in grouped.items():
         selected = select_top_segments(
             merge_adjacent_segments(speaker_segments),
             min_duration=SPEAKER_SHORT_SEGMENT_MIN_DURATION,
             max_segments=MAX_WINDOWS_PER_SPEAKER,
         )
         if selected:
-            out[speaker_id] = [(float(s["start"]), float(s["end"])) for s in selected]
+            out[labels[order[index]]] = [(float(s["start"]), float(s["end"])) for s in selected]
     return out
 
 

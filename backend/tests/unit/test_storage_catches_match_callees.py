@@ -8,7 +8,6 @@ exception and asserts the documented fallback instead of an escape.
 
 from __future__ import annotations
 
-import io
 from typing import Any
 
 import urllib3.exceptions
@@ -34,38 +33,6 @@ def test_thumbnail_migration_survives_a_refused_delete_of_the_old_jpeg(monkeypat
     )
 
     assert (outcome, new_path) == ("migrated", "thumbs/a.webp")
-
-
-def test_speaker_embedding_staging_falls_back_when_the_temp_wav_fetch_dies_in_urllib3(
-    monkeypatch, tmp_path
-):
-    from app.services import minio_service
-    from app.services import temp_audio_probe
-    from app.tasks import speaker_embedding_task as task
-
-    monkeypatch.setattr(temp_audio_probe, "temp_audio_available", lambda *a, **k: True)
-
-    def _dead(*args: Any, **kwargs: Any) -> None:
-        raise urllib3.exceptions.ProtocolError("Connection aborted")
-
-    monkeypatch.setattr(minio_service, "download_temp_audio", _dead)
-    monkeypatch.setattr(
-        minio_service, "download_file", lambda _name: (io.BytesIO(b"RIFF"), 4, "audio/wav")
-    )
-    from app.tasks.transcription import audio_processor
-
-    monkeypatch.setattr(
-        audio_processor, "prepare_audio_for_transcription", lambda path, *a, **k: path
-    )
-
-    staged = task._stage_audio_for_embeddings(
-        "file-uuid",
-        {"storage_path": "p", "content_type": "audio/wav", "filename": "a.wav"},
-        str(tmp_path),
-    )
-
-    assert staged.endswith(".wav")
-    assert (tmp_path / "input.wav").read_bytes() == b"RIFF"
 
 
 def test_waveform_download_helpers_return_none_on_storage_failures(monkeypatch):

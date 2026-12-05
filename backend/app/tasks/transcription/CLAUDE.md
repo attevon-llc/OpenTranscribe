@@ -53,9 +53,9 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   (inline with this server's vectors, else `extract_speaker_embeddings_task` on `cpu`). A
   vendor failure is non-fatal: transcript kept, `CLOUD_DIARIZATION_FAILED_MESSAGE` recorded.
 - `services/voiceprint_extractor.py` (used by `speaker_embedding_task.py`) — the voiceprint
-  stage's ONE interface: `extract(audio_path, turns) -> Voiceprints` (per-speaker 256-d
-  WeSpeaker vectors). `get_voiceprint_extractor()` is the seam the Rust implementation
-  (#1231) replaces.
+  stage's ONE interface: `extract(AudioSource(bucket, key, stream), turns) -> Voiceprints`
+  (per-speaker 256-d community-1 vectors from `ot-engine` `Embed` at `INTERACTIVE`, with the
+  engine's fingerprint; the engine reads the object, so no scratch WAV is staged).
 - `transcription/requested_options.py` — the per-file request (Whisper model, speaker range,
   "skip diarization", a forced source language #1263) stored on `media_file.requested_*` by every fresh dispatch and replayed by
   `dispatch_transcription_pipeline(..., reuse_requested_options=True)` — which retry, recovery and

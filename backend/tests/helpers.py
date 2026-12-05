@@ -310,12 +310,8 @@ def persist_speaker_status(db, speaker_id: int) -> bool:
 
 
 def segment_embedding(service, audio_path: str, segment: dict):
-    """Embedding of one ``{"start", "end"}`` segment, the way production extracts them.
-
-    ``extract_embeddings_for_segments`` decodes the file once (``_load_audio``) and slices each
-    segment from that waveform with ``extract_embedding_from_waveform``; this does the same for
-    a single segment.
-    """
+    """Embedding of one ``{"start", "end"}`` segment from the in-process model: decode the file
+    once (``_load_audio``) and slice the segment with ``extract_embedding_from_waveform``."""
     waveform, sample_rate = service._load_audio(audio_path)
     return service.extract_embedding_from_waveform(waveform, sample_rate, segment)
 

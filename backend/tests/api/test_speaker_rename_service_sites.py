@@ -542,7 +542,6 @@ class TestBatchSpeakerMatchingScript:
         monkeypatch.setattr(
             batch_speaker_matching, "get_speaker_embedding", lambda _speaker_id: [0.1] * 256
         )
-        monkeypatch.setattr(batch_speaker_matching, "SpeakerEmbeddingService", lambda: None)
 
         # A `return_value=` canned match would return the SAME "Dana" match
         # for `other_speaker` too (and for any other pre-existing speaker in

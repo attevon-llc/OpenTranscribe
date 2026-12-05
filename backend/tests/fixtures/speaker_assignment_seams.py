@@ -29,8 +29,10 @@ def speaker_assignment_seams(
     """Extend ``speaker_os_seams`` with the reads the assignment paths make.
 
     Adds ``rec["segment_counts"]`` (voiceprint document segment counts),
-    ``rec["doc_orgs"]`` (the tenant each voiceprint write stamped) and
-    ``rec["deleted_centroids"]`` (re-cluster's wholesale centroid deletes).
+    ``rec["doc_orgs"]`` (the tenant each voiceprint write stamped),
+    ``rec["deleted_centroids"]`` (re-cluster's wholesale centroid deletes) and the engine
+    re-embed stand-ins: ``rec["engine_vectors"]`` (what ``Embed`` answers per speaker uuid;
+    a speaker absent there gets no vector) and ``rec["embed_requests"]`` (each request sent).
     """
     from app.models.speaker import Speaker
 
@@ -134,4 +136,53 @@ def speaker_assignment_seams(
     monkeypatch.setattr(
         "app.services.opensearch_service.update_speaker_segment_count", lambda u, c: True
     )
+    _install_engine_reembed(rec, monkeypatch)
     return rec
+
+
+#: The model revision the fake engine reports and ``speakers_v5`` ``_meta`` records.
+ENGINE_REVISION = "avencera/speakrs-models@test"
+
+
+def _install_engine_reembed(rec: dict[str, Any], monkeypatch) -> None:
+    """``Embed`` answered from ``rec["engine_vectors"]``; the v5 bulk write recorded."""
+    from app.engine_client import embed as embed_mod
+    from app.engine_client._gen import engine_pb2 as pb
+    from app.services.voiceprint_upgrade import embed_file
+    from app.services.voiceprint_upgrade import fingerprint
+
+    rec["engine_vectors"] = {}
+    rec["embed_requests"] = []
+
+    class _Engine:
+        def embed(self, request, *, timeout_s):
+            rec["embed_requests"].append(request)
+            vectors = [
+                pb.EmbedVector(
+                    item_id=item.item_id,
+                    vector=rec["engine_vectors"][item.item_id],
+                    quality=0.9,
+                    windows_used=len(item.windows),
+                )
+                for item in request.items
+                if item.item_id in rec["engine_vectors"]
+            ]
+            return pb.EmbedReply(
+                vectors=vectors,
+                provenance=pb.Provenance(
+                    diarization_provider="ot-engine/speakrs",
+                    diarization_model=ENGINE_REVISION,
+                    engine_version="0.8.0",
+                    embedding_math="fp32",
+                ),
+            )
+
+    def bulk_write(docs):
+        for doc in docs:
+            rec["voiceprints"][doc["speaker_uuid"]] = list(doc["embedding"])
+            rec["doc_orgs"][doc["speaker_uuid"]] = doc.get("organization_id")
+        return {"items": [{"index": {"_id": d["speaker_uuid"], "status": 200}} for d in docs]}
+
+    monkeypatch.setattr(embed_mod, "get_client", lambda: _Engine())
+    monkeypatch.setattr(fingerprint, "_v5_meta", lambda: {"model_revision": ENGINE_REVISION})
+    monkeypatch.setattr(embed_file, "_default_writer", bulk_write)

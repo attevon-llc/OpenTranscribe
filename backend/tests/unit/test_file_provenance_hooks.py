@@ -97,7 +97,6 @@ def voiceprint_seams(monkeypatch, scope_of):
         lambda *a, **k: [],
     )
     monkeypatch.setattr("app.utils.hardware_detection.detect_hardware", MagicMock())
-    monkeypatch.setattr(embeddings, "_wait_for_migration_lock_to_clear", lambda: None)
 
 
 @pytest.fixture
@@ -322,34 +321,43 @@ def test_rediarize_inline_voiceprints_are_recorded(db_session, media, voiceprint
 
 
 def test_the_cpu_embedding_stage_records_the_extractor_that_ran(
-    db_session, media, voiceprint_seams
+    db_session, media, voiceprint_seams, monkeypatch
 ):
+    from app.engine_client import embed as embed_mod
+    from app.engine_client._gen import engine_pb2 as pb
     from app.tasks import speaker_embedding_task as mod
 
+    revision = "avencera/speakrs-models@test"
     labels = _speakers(db_session, media)
-    service = MagicMock()
-    service.backend = "native"
-    service.model_name = WESPEAKER
-    service.get_embedding_dimension.return_value = 256
-    service.extract_embeddings_for_segments.return_value = {0: [np.ones(256)], 1: [np.ones(256)]}
-    service.aggregate_embeddings.side_effect = lambda vectors: vectors[0]
-    segments = [
-        {"speaker_id": speaker_id, "start": 0.0, "end": 1.0} for speaker_id in labels.values()
-    ]
-    inputs = {"file_id": media.id, "user_id": media.user_id, "processed_segments": segments}
 
-    with (
-        patch.object(mod, "_stage_audio_for_embeddings", return_value="a.wav"),
-        patch.object(mod, "_set_task_progress"),
-        patch(
-            "app.services.speaker_embedding_service.SpeakerEmbeddingService", return_value=service
-        ),
-    ):
-        aggregated = mod._extract_aggregated_embeddings(str(media.uuid), "t", inputs)
+    class _Engine:
+        def embed(self, request, *, timeout_s):
+            unit = [1.0] + [0.0] * 255
+            return pb.EmbedReply(
+                vectors=[
+                    pb.EmbedVector(item_id=i.item_id, vector=unit, windows_used=1)
+                    for i in request.items
+                ],
+                provenance=pb.Provenance(diarization_model=revision, engine_version="0.8.0"),
+            )
+
+    monkeypatch.setattr(embed_mod, "get_client", lambda: _Engine())
+    segments = [
+        {"speaker_id": speaker_id, "start": 0.0, "end": 2.0} for speaker_id in labels.values()
+    ]
+    inputs = {
+        "file_id": media.id,
+        "user_id": media.user_id,
+        "storage_path": media.storage_path,
+        "processed_segments": segments,
+    }
+
+    with patch.object(mod, "_set_task_progress"):
+        aggregated = mod._extract_aggregated_embeddings(inputs)
         mod._match_and_finalize_embeddings(inputs, "t", aggregated, None, False)
 
     voiceprints = _steps(db_session, media.id)["voiceprints"]
-    assert (voiceprints["provider"], voiceprints["model"]) == ("native", WESPEAKER)
+    assert (voiceprints["provider"], voiceprints["model"]) == ("ot-engine", revision)
     assert (voiceprints["dims"], voiceprints["where"]) == (256, "server")
     assert voiceprints["execution"] == "embedding_stage"
 

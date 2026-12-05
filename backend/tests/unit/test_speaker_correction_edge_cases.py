@@ -323,9 +323,9 @@ def test_a_moved_segment_leaves_the_old_speakers_voice_and_both_keep_their_tenan
 ):
     """Moving a segment off Bob's speaker: its audio is no longer in Bob's voiceprint.
 
-    The target gains the segment's embedding by a weighted add; the source loses it by
-    the inverse, so Bob's profile stops averaging audio the user said is someone else's.
-    Both documents are rewritten whole, so both must keep the org file's tenant.
+    Both speakers are re-embedded from the segments they hold now (one engine call), so
+    Bob's profile stops averaging audio the user said is someone else's. Both documents are
+    rewritten whole, so both must keep the org file's tenant.
     """
     import contextlib
     import uuid as uuid_pkg
@@ -345,37 +345,50 @@ def test_a_moved_segment_leaves_the_old_speakers_voice_and_both_keep_their_tenan
     source.profile_id, source.display_name, source.verified = bob.id, BOB, True
     target = make_speaker(db_session, normal_user, media, name="SPEAKER_01")
     speaker_os_seams["voiceprints"][str(source.uuid)] = VA
-    speaker_os_seams["segment_counts"][str(source.uuid)] = 2
     speaker_os_seams["voiceprints"][str(target.uuid)] = VB
-    seg = TranscriptSegment(
+    moved = TranscriptSegment(
         uuid=uuid_pkg.uuid4(),
         media_file_id=media.id,
         speaker_id=target.id,  # already moved by the endpoint
-        start_time=0.0,
-        end_time=2.0,
+        start_time=10.0,
+        end_time=14.0,
         text="hello",
     )
-    db_session.add(seg)
+    kept = TranscriptSegment(
+        uuid=uuid_pkg.uuid4(),
+        media_file_id=media.id,
+        speaker_id=source.id,
+        start_time=0.0,
+        end_time=4.0,
+        text="bob still speaks here",
+    )
+    db_session.add_all([moved, kept])
     db_session.commit()
+    # What the engine computes from each speaker's CURRENT segments.
+    source_now, target_now = _unit([1.0, 0.0, 0.0, 0.3]), VX
+    speaker_os_seams["engine_vectors"].update(
+        {str(source.uuid): source_now, str(target.uuid): target_now}
+    )
 
     @contextlib.contextmanager
     def scope():
         yield db_session
 
     monkeypatch.setattr(seb, "session_scope", scope)
-    monkeypatch.setattr(seb, "_extract_segment_embedding", lambda plan: np.array(VX))
 
     result = seb.update_speaker_embedding_on_reassignment.apply(
-        args=[str(seg.uuid), "unused", str(target.uuid), str(source.uuid), normal_user.id]
+        args=[str(moved.uuid), "unused", str(target.uuid), str(source.uuid), normal_user.id]
     ).get()
 
     assert result["status"] == "success", result
-    without = _unit((2 * np.array(VA) - np.array(VX)).tolist())
-    assert cosine(speaker_os_seams["voiceprints"][str(source.uuid)], without) >= MATCH, (
-        "the moved segment's voice is still inside the speaker it was moved off"
+    (request,) = speaker_os_seams["embed_requests"]
+    windows = {i.item_id: [(w.start_s, w.end_s) for w in i.windows] for i in request.items}
+    assert windows == {str(source.uuid): [(0.0, 4.0)], str(target.uuid): [(10.0, 14.0)]}, (
+        "each speaker must be embedded from the segments it holds after the move"
     )
-    assert speaker_os_seams["segment_counts"][str(source.uuid)] == 1
-    assert cosine(speaker_os_seams["profiles"][str(bob.uuid)], without) >= MATCH, (
+    assert cosine(speaker_os_seams["voiceprints"][str(source.uuid)], source_now) >= MATCH
+    assert cosine(speaker_os_seams["voiceprints"][str(target.uuid)], target_now) >= MATCH
+    assert cosine(speaker_os_seams["profiles"][str(bob.uuid)], source_now) >= MATCH, (
         "Bob's profile still averages the audio the user moved to someone else"
     )
     assert speaker_os_seams["doc_orgs"] == {str(source.uuid): org.id, str(target.uuid): org.id}, (

@@ -27,7 +27,6 @@ from app.services.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy.purge_file_guard import unprotected_file_pred
 from app.services.privacy.redact_view import PrivacyView
-from app.services.speaker_embedding_service import SpeakerEmbeddingService
 from app.services.speaker_identity_rules import blocked_profile_names
 from app.services.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_rename_tracker import SpeakerRenameTracker
@@ -76,9 +75,9 @@ def batch_process_speaker_matches() -> None:
     tracker = SpeakerRenameTracker()
 
     try:
-        # Initialize services
-        embedding_service = SpeakerEmbeddingService()
-        matching_service = SpeakerMatchingService(db, embedding_service)
+        # Matching reads each speaker's stored voiceprint from OpenSearch; nothing is
+        # extracted here, so no embedding model or engine call is needed.
+        matching_service = SpeakerMatchingService(db, None)
 
         speakers, skipped_protected = speakers_to_match(db)
 

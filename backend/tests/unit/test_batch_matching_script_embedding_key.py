@@ -40,7 +40,6 @@ def test_the_batch_script_looks_a_voiceprint_up_by_speaker_uuid(
         return None
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
-    monkeypatch.setattr(script, "SpeakerEmbeddingService", lambda: None)
     monkeypatch.setattr(script, "SpeakerMatchingService", lambda db, svc: None)
     monkeypatch.setattr(script, "get_speaker_embedding", fake_embedding)
 

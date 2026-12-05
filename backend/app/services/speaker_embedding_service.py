@@ -25,7 +25,6 @@ if TYPE_CHECKING:
 
 from app.core import privacy_env  # noqa: F401  -- telemetry opt-outs before pyannote loads
 from app.core.config import settings
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.services.embedding_mode_service import MODE_V4
 from app.services.embedding_mode_service import EmbeddingMode
 from app.services.embedding_mode_service import EmbeddingModeService
@@ -342,35 +341,6 @@ class SpeakerEmbeddingService:
         audio = audio[np.newaxis, :] if audio.ndim == 1 else audio.T
         return torch.from_numpy(audio), sr
 
-    def extract_embedding_from_file(
-        self, audio_path: str, segment: dict[str, float] | None = None
-    ) -> np.ndarray | None:
-        """
-        Extract speaker embedding from an audio file or segment.
-
-        Args:
-            audio_path: Path to the audio file
-            segment: Optional segment dict with 'start' and 'end' times
-
-        Returns:
-            Numpy array of the embedding or None if failed
-        """
-
-        try:
-            waveform, sample_rate = self._load_audio(audio_path)
-
-            if segment:
-                # Extract the specific segment
-                start_sample = int(segment["start"] * sample_rate)
-                end_sample = int(segment["end"] * sample_rate)
-                waveform = waveform[:, start_sample:end_sample]
-
-            return self._embed(waveform, sample_rate)
-
-        except (RuntimeError, ValueError, OSError) as e:
-            logger.exception(f"Error extracting embedding from {audio_path}: {e}")
-            return None
-
     def extract_embedding_from_waveform(
         self,
         waveform: torch.Tensor,
@@ -402,73 +372,6 @@ class SpeakerEmbeddingService:
         except (RuntimeError, ValueError, OSError) as e:
             logger.exception(f"Error extracting embedding from waveform segment: {e}")
             return None
-
-    def extract_embeddings_for_segments(
-        self,
-        audio_path: str,
-        segments: list[dict[str, Any]],
-        speaker_mapping: dict[str, int],
-    ) -> dict[int, list[np.ndarray]]:
-        """Extract embeddings for all speaker segments in a transcription.
-
-        Adjacent segments for each speaker (gap <= 0.5s) are merged into
-        continuous speaking sections before selecting the top 5 longest.
-        This gives the embedding model longer, more representative audio.
-
-        Args:
-            audio_path: Path to the audio file
-            segments: List of transcript segments with speaker information
-            speaker_mapping: Mapping of speaker labels to database IDs
-
-        Returns:
-            Dictionary mapping speaker IDs to lists of embeddings
-
-        Note:
-            The audio file is decoded exactly ONCE up front (previously
-            ``extract_embedding_from_file`` decoded the entire file again for
-            every selected segment — up to 30 full-file decodes per job for
-            5 segments x 6 speakers). Each segment is then sliced from that
-            single in-memory waveform via ``extract_embedding_from_waveform``,
-            which applies the identical start/end sample slicing and ``_embed``
-            call ``extract_embedding_from_file`` used, so the resulting
-            embeddings are byte-for-byte the same — only the number of
-            decodes changes (issue #661 E3.2).
-        """
-        from app.services.audio_segment_utils import group_segments_by_speaker
-        from app.services.audio_segment_utils import merge_adjacent_segments
-        from app.services.audio_segment_utils import select_top_segments
-
-        speaker_embeddings: dict[int, list[np.ndarray]] = {}
-        grouped = group_segments_by_speaker(segments, speaker_mapping)
-        if not grouped:
-            return speaker_embeddings
-
-        try:
-            waveform, sample_rate = self._load_audio(audio_path)
-        except (RuntimeError, ValueError, OSError) as e:
-            logger.exception(f"Error loading audio {audio_path} for segment embeddings: {e}")
-            return speaker_embeddings
-
-        for speaker_id, speaker_segs in grouped.items():
-            merged = merge_adjacent_segments(speaker_segs)
-            selected = select_top_segments(
-                merged, min_duration=SPEAKER_SHORT_SEGMENT_MIN_DURATION, max_segments=5
-            )
-
-            embeddings = []
-            for segment in selected:
-                embedding = self.extract_embedding_from_waveform(
-                    waveform, sample_rate, {"start": segment["start"], "end": segment["end"]}
-                )
-
-                if embedding is not None:
-                    embeddings.append(embedding)
-
-            if embeddings:
-                speaker_embeddings[speaker_id] = embeddings
-                logger.info(f"Extracted {len(embeddings)} embeddings for speaker {speaker_id}")
-
-        return speaker_embeddings
 
     def aggregate_embeddings(self, embeddings: list[np.ndarray]) -> np.ndarray:
         """

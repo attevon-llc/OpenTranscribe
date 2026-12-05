@@ -15,10 +15,15 @@ import uuid as uuid_mod
 import numpy as np
 import pytest
 
+from app.engine_client import embed as embed_mod
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.errors import engine_error_for
 from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.voiceprint_upgrade import embed_file
+from app.services.voiceprint_upgrade import fingerprint
 from app.tasks import speaker_embedding_reassignment_task as rsb
 from app.tasks import speaker_embedding_task as seb
 from app.tasks.transcription import embeddings as temb
@@ -26,44 +31,34 @@ from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
 
-
 # --------------------------------------------------------------------------- #
 # 1. extract_speaker_embeddings (GPU queue) — the same table as the known leak
 # --------------------------------------------------------------------------- #
-class _FakeHardware:
-    def __init__(self, tracker):
+_REV = "avencera/speakrs-models@test"
+
+
+class _FakeEngine:
+    """``EngineClient.embed`` stand-in: one unit vector per item, observed by the tracker."""
+
+    def __init__(self, tracker, vector=(0.6, 0.8, 0.0)):
         self._tracker = tracker
+        self.vector = list(vector)
+        self.error = None
+        self.requests = []
 
-    def optimize_memory_usage(self):
-        self._tracker.observe("gpu_sync")
-
-
-class _FakeEmbeddingService:
-    mode = "test"
-    model_name = "fake-embed"
-
-    def __init__(self, tracker):
-        self._tracker = tracker
-
-    def extract_embeddings_for_segments(self, audio_path, segments, speaker_mapping):
-        # The real implementation runs up to 5 ffmpeg slices per speaker and an
-        # inference pass on each.
-        self._tracker.observe("extract_embeddings")
-        assert segments, "fixture produced no segments — the test would prove nothing"
-        assert speaker_mapping, "fixture produced no speaker mapping"
-        return {sid: [np.array([3.0, 4.0, 0.0])] for sid in speaker_mapping.values()}
-
-    def aggregate_embeddings(self, embeddings):
-        stacked = np.vstack(embeddings)
-        vec = np.mean(stacked, axis=0)
-        norm = np.linalg.norm(vec)
-        return vec / norm if norm else vec
-
-    def get_embedding_dimension(self):
-        return 3
-
-    def cleanup(self):
-        self._tracker.observe("model_cleanup")
+    def embed(self, request, *, timeout_s):
+        self._tracker.observe("engine_embed")
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        assert request.items, "fixture produced no speakers — the test would prove nothing"
+        return pb.EmbedReply(
+            vectors=[
+                pb.EmbedVector(item_id=i.item_id, vector=self.vector, quality=0.9, windows_used=1)
+                for i in request.items
+            ],
+            provenance=pb.Provenance(diarization_model=_REV, engine_version="0.8.0"),
+        )
 
 
 @pytest.fixture
@@ -77,26 +72,12 @@ def embedding_task_env(db_session, monkeypatch):
     # counts: it must close before the slow phase starts like every other scope.
     monkeypatch.setattr("app.services.privacy.gates.session_scope", tracker.scope)
 
-    # --- audio staging (MinIO) ---
-    def _temp_exists(file_uuid):
-        tracker.observe("temp_audio_exists")
-        return True
-
-    monkeypatch.setattr("app.services.temp_audio_probe.temp_audio_exists", _temp_exists)
-    monkeypatch.setattr(
-        "app.services.minio_service.download_temp_audio",
-        lambda file_uuid, path: tracker.observe("download_temp_audio"),
-    )
     monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda file_uuid: None)
 
-    # --- GPU + model ---
-    monkeypatch.setattr(
-        "app.utils.hardware_detection.detect_hardware", lambda: _FakeHardware(tracker)
-    )
-    monkeypatch.setattr(
-        "app.services.speaker_embedding_service.SpeakerEmbeddingService",
-        lambda *a, **kw: _FakeEmbeddingService(tracker),
-    )
+    # --- the engine (it reads the object itself: nothing is downloaded or transcoded) ---
+    engine = _FakeEngine(tracker)
+    monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
+    recorded["engine"] = engine
 
     # --- profile matching (legitimately needs a session) ---
     class _FakeMatching:
@@ -111,24 +92,6 @@ def embedding_task_env(db_session, monkeypatch):
             tracker.observe("speaker_matching")
             recorded["native_embeddings"] = native_embeddings
             return [{"speaker_id": sid} for sid in native_embeddings]
-
-        def process_speaker_segments(
-            self,
-            audio_path,
-            media_file_id,
-            user_id,
-            segments,
-            speaker_mapping,
-            accessible_profile_ids=None,
-        ):
-            # Not called by the current code. Kept so that reverting the fix
-            # (which called this instead) fails on the scope-depth assertion —
-            # the behaviour under test — rather than on an AttributeError.
-            raw = self.embedding_service.extract_embeddings_for_segments(
-                audio_path, segments, speaker_mapping
-            )
-            tracker.observe("speaker_matching")
-            return [{"speaker_id": sid} for sid in raw]
 
     monkeypatch.setattr(
         "app.services.speaker_matching_service.SpeakerMatchingService", _FakeMatching
@@ -145,7 +108,7 @@ def embedding_task_env(db_session, monkeypatch):
 def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     db_session, normal_user, embedding_task_env
 ):
-    """The regression: download, ffmpeg and inference must run with zero scopes open."""
+    """The regression: the engine call must run with zero scopes open."""
     tracker = embedding_task_env
     media_file, speakers = make_transcribed_file(db_session, normal_user)
     speaker_mapping = {s.name: s.id for s in speakers}
@@ -156,13 +119,9 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     assert result["status"] == "success", result
 
     observed = tracker.seen
-    for label in (
-        "temp_audio_exists",
-        "download_temp_audio",
-        "extract_embeddings",
-        "model_cleanup",
-    ):
-        assert observed[label] == 0, leak(tracker, label)
+    assert observed["engine_embed"] == 0, leak(tracker, "engine_embed")
+    (request,) = tracker.recorded["engine"].requests
+    assert request.source.s3.key == media_file.storage_path, "the engine reads the object key"
 
     # Profile matching is pure DB/OpenSearch work — it is *supposed* to be
     # inside a scope. Asserting that pins the split rather than letting a task
@@ -171,8 +130,7 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     assert tracker.opened >= 2, f"expected a read scope and a write scope, got {tracker.opened}"
     assert tracker.max_depth == 1, "session scopes must not nest"
 
-    # The embeddings that reach matching are the aggregated, L2-normalized
-    # vectors the pre-split code matched on.
+    # The vectors that reach matching are the engine's, keyed by speaker id.
     native = tracker.recorded["native_embeddings"]
     assert set(native) == set(speaker_mapping.values())
     assert np.allclose(next(iter(native.values())), np.array([0.6, 0.8, 0.0]))
@@ -186,20 +144,16 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
 def test_extract_speaker_embeddings_releases_scope_when_inference_fails(
     db_session, normal_user, embedding_task_env, monkeypatch
 ):
-    """A failure in the slow phase must not leave a scope open either."""
+    """A failed engine call must not leave a scope open either."""
     tracker = embedding_task_env
     media_file, speakers = make_transcribed_file(db_session, normal_user)
 
-    def boom(self, audio_path, segments, speaker_mapping):
-        tracker.observe("extract_embeddings")
-        raise RuntimeError("ffmpeg segment fetch failed")
-
-    monkeypatch.setattr(_FakeEmbeddingService, "extract_embeddings_for_segments", boom)
+    tracker.recorded["engine"].error = engine_error_for("INVALID_ARGUMENT")
 
     result = seb.extract_speaker_embeddings_task.apply(args=[str(media_file.uuid)]).get()
 
     assert result["status"] == "error"
-    assert tracker.seen["extract_embeddings"] == 0, leak(tracker, "extract_embeddings")
+    assert tracker.seen["engine_embed"] == 0, leak(tracker, "engine_embed")
     assert tracker.depth == 0, "a session scope survived the failure"
 
 
@@ -245,55 +199,23 @@ def reassignment_env(db_session, monkeypatch):
 
     monkeypatch.setattr(rsb, "session_scope", tracker.scope)
 
-    def _download(storage_path):
-        tracker.observe("minio_download")
-        import io
+    engine = _FakeEngine(tracker, vector=(0.0, 1.0, 0.0))
+    monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
+    monkeypatch.setattr(fingerprint, "_v5_meta", lambda: {"model_revision": _REV})
 
-        return io.BytesIO(b"fake-media"), "video/mp4", 10
-
-    monkeypatch.setattr("app.services.minio_service.download_file", _download)
-
-    def _prepare(
-        temp_file_path, content_type, temp_dir, progress_callback=None, *, audio_stream_index=None
-    ):
-        tracker.observe("ffmpeg_prepare")
-        return temp_file_path
-
-    monkeypatch.setattr(
-        "app.tasks.transcription.audio_processor.prepare_audio_for_transcription", _prepare
-    )
-
-    class _FakeCached:
-        def extract_embedding_from_file(self, path, segment):
-            tracker.observe("segment_inference")
-            return np.array([0.0, 1.0, 0.0])
-
-    monkeypatch.setattr(
-        "app.services.speaker_embedding_service.get_cached_embedding_service",
-        lambda: _FakeCached(),
-    )
-
-    def _get_doc(uuid, **_kw):
-        tracker.observe("opensearch_get")
-        return None
-
-    monkeypatch.setattr("app.services.opensearch_service.get_speaker_document", _get_doc)
-
-    def _add(**kwargs):
+    def _write(docs):
         tracker.observe("opensearch_write")
-        recorded["add_speaker_embedding"] = kwargs
+        recorded["written"] = docs
+        return {"items": [{"index": {"_id": d["speaker_uuid"], "status": 200}} for d in docs]}
 
-    monkeypatch.setattr("app.services.opensearch_service.add_speaker_embedding", _add)
-    monkeypatch.setattr(
-        "app.services.opensearch_service.update_speaker_segment_count",
-        lambda uuid, count: tracker.observe("opensearch_count"),
-    )
+    monkeypatch.setattr(embed_file, "_default_writer", _write)
+    monkeypatch.setattr(rsb, "_rebuild_affected_aggregates", lambda plan: [])
 
     tracker.recorded = recorded
     return tracker
 
 
-def test_reassignment_holds_no_transaction_across_download_and_inference(
+def test_reassignment_holds_no_transaction_across_the_engine_call_and_the_write(
     db_session, normal_user, reassignment_env
 ):
     tracker = reassignment_env
@@ -317,20 +239,16 @@ def test_reassignment_holds_no_transaction_across_download_and_inference(
     assert result["status"] == "success", result
 
     observed = tracker.seen
-    for label in ("minio_download", "ffmpeg_prepare", "segment_inference"):
-        assert observed[label] == 0, leak(tracker, label)
-    # The OpenSearch phase needs no DB session at all.
-    for label in ("opensearch_get", "opensearch_write"):
+    # The engine call and the OpenSearch write need no DB session at all.
+    for label in ("engine_embed", "opensearch_write"):
         assert observed[label] == 0, leak(tracker, label)
 
     assert tracker.opened >= 1
     assert tracker.max_depth == 1, "session scopes must not nest"
     assert tracker.depth == 0
 
-    stored = tracker.recorded["add_speaker_embedding"]
-    assert stored["speaker_uuid"] == str(speakers[1].uuid)
-    assert stored["speaker_id"] == speakers[1].id
-    assert stored["segment_count"] == 1
+    written = {d["speaker_uuid"]: d["speaker_id"] for d in tracker.recorded["written"]}
+    assert written == {str(speakers[1].uuid): speakers[1].id, str(speakers[0].uuid): speakers[0].id}
 
 
 def test_reassignment_read_phase_returns_plain_data(db_session, normal_user, reassignment_env):
@@ -348,8 +266,9 @@ def test_reassignment_read_phase_returns_plain_data(db_session, normal_user, rea
 
     assert tracker.depth == 0
     assert "skip" not in plan
-    assert plan["target_speaker"]["id"] == speakers[0].id
-    assert plan["source_speaker_exists"] is True
+    data = plan["embed_input"]
+    assert [s.id for s in data.speakers] == [speakers[0].id, speakers[1].id]
+    assert data.segments, "the read phase carries the segments the window rule needs"
     assert plan["affected_profile_ids"] == set()
     for value in plan.values():
         assert not isinstance(value, (MediaFile, Speaker, TranscriptSegment))

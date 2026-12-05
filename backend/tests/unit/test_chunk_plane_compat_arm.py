@@ -49,6 +49,7 @@ _DECIDED = (
     "file_plane_query",
     "summary_plane_query",  # issue #963
     "summary_plane_clause",  # issue #963
+    "assistance_scope_filter",  # #1076 SQ-S: autocomplete and did-you-mean share it
 )
 
 #: ``<module>::<function>`` -> why this reader must NOT carry the chunk-plane arm.
@@ -114,6 +115,10 @@ _ALLOWED: dict[str, str] = {
     "services/search/split_bm25.py::_hydrate_page_highlights": (
         "Same: the collapse body's own filters, narrowed to ids that body returned."
     ),
+    "services/search/hybrid_highlight.py::hydrate_hybrid_highlights": (
+        "Same, for the fused hybrid page (#1076 SQ-H): it re-sends the text leg's filters, "
+        "which _build_filters armed, narrowed to the ids of chunks that page returned."
+    ),
 }
 
 
@@ -170,6 +175,15 @@ def test_every_chunks_index_reader_decides_about_doc_type() -> None:
         "compat-armed chunk_plane_clause(), or add an allowlist entry saying why the "
         "reader must see every plane (addendum G3/G4/G5): " + ", ".join(sorted(unexplained))
     )
+
+
+def test_the_assistance_scope_filter_carries_the_arm() -> None:
+    """``assistance_scope_filter`` counts as a decision only while it builds the arm itself."""
+    import inspect
+
+    from app.services.search.suggestions import assistance_scope_filter
+
+    assert "chunk_plane_clause()" in inspect.getsource(assistance_scope_filter)
 
 
 def test_the_allowlist_cannot_outlive_its_subjects() -> None:

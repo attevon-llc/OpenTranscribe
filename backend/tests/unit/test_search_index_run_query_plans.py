@@ -13,10 +13,10 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.services.search import rebuild_run_queries as q
+from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -33,25 +33,6 @@ def _values(state: str) -> dict[str, Any]:
     }
 
 
-def _plan_of(db: Any, call: Callable[[], Any]) -> str:
-    captured: list[Any] = []
-    real_execute = db.execute
-
-    def spy(stmt, *a, **k):
-        captured.append(stmt)
-        return real_execute(stmt, *a, **k)
-
-    db.execute = spy
-    try:
-        call()
-    finally:
-        del db.execute
-    assert captured, "the repository function issued no statement"
-    db.execute(text("SET LOCAL enable_seqscan = off"))
-    sql = str(captured[-1].compile(db.get_bind(), compile_kwargs={"literal_binds": True}))
-    return "\n".join(r[0] for r in db.execute(text("EXPLAIN " + sql)))
-
-
 @pytest.mark.parametrize("name", ["get_run", "active_run", "list_runs", "update_run"])
 def test_no_sequential_scan(db_session, name):
     row = q.insert_run(db_session, **_values("building"))
@@ -61,7 +42,7 @@ def test_no_sequential_scan(db_session, name):
         "list_runs": lambda: q.list_runs(db_session, before=None, limit=10),
         "update_run": lambda: q.update_run(db_session, row.uuid, total_batches=3),
     }
-    plan = _plan_of(db_session, calls[name])
+    plan = plan_of(db_session, calls[name])
     assert "Seq Scan on search_index_run" not in plan, plan
 
 

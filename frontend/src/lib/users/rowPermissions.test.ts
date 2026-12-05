@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   canAssignElevatedRoles,
+  AUTH_TYPE_SERVICE,
   isSuperAdmin,
   localPasswordAllowed,
   permittedRowActions,
@@ -135,7 +136,7 @@ describe('permittedRowActions', () => {
   });
 
   it('offers a service account no password, MFA, role or identity-link action', () => {
-    const row = target({ auth_type: 'service', role: 'user' });
+    const row = target({ auth_type: AUTH_TYPE_SERVICE, role: 'user' });
     const actions = permittedRowActions(superAdmin, row);
     expect(actions.changeRole).toBe(false);
     expect(actions.resetPassword).toBe(false);

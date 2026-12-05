@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS service_token (
 -- Query: the per-request lookup by public id (get_token_with_owner); revoke/rotate by UUID.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_service_token_uuid ON service_token (uuid);
 -- Query: one account's token list (keyset, uuid DESC), the per-account summary
--- (owner_user_id = ANY(:ids)), and the FK cascade on account delete.
+-- (owner_user_id = ANY of a list of ids), and the FK cascade on account delete.
 CREATE INDEX IF NOT EXISTS ix_service_token_owner_uuid
     ON service_token (owner_user_id, uuid DESC);
 -- Queries: the ON DELETE SET NULL lookups when a user row is deleted.

@@ -1013,11 +1013,9 @@ _T_STATUS = (
     "reset_file_for_retry, which refuses a held file"
 )
 
-#: Wave E open question O-2 is PENDING the owner, so the upgrade fails closed on holds: it only
-#: ADDS a v5 copy of a held file's voiceprint (from the unchanged audio and timestamps; no
-#: transcript, name or link changes), never erases a held profile's centroid, and pauses with
-#: ``held_voiceprints_unmigrated`` instead of deleting a legacy index while any held voice has no
-#: v5 copy (``services/voiceprint_upgrade/held.py``). Nothing held is destroyed or altered.
+#: Wave E O-2 is PENDING the owner, so the upgrade fails closed on holds: it only ADDS a v5 copy of a
+#: held voiceprint, never erases a held centroid, and pauses (``held_voiceprints_unmigrated``)
+#: rather than delete a legacy index while a held voice has no v5 copy (``voiceprint_upgrade/held.py``).
 _T_VOICEPRINT_UPGRADE = (
     "only adds v5 copies of a held file's voiceprints and refuses to delete a legacy index while "
     "a held voice lacks one (fail closed until the owner rules on O-2); changes no transcript, "

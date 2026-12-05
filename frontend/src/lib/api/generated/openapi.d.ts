@@ -9414,9 +9414,9 @@ export interface paths {
          *     policy. The total is the same on every page.
          *
          *     Raises:
-         *         HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for
-         *             a cursor this server did not issue for this query and file (or an invalid query
-         *             operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
+         *         HTTPException: 404 when the caller cannot see the file (never 403); 400
+         *             ``invalid_cursor`` for a cursor this server did not issue for this query and file
+         *             (or an invalid query operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
          *             503 when search is unavailable.
          */
         get: operations["list_file_matches_api_search_occurrences_get"];
@@ -16653,6 +16653,8 @@ export interface components {
              * @enum {string}
              */
             diarizer_sidecar_status: "reachable" | "unreachable" | "unknown";
+            engine_families: components["schemas"]["EngineSettingValue"];
+            pipeline_backend: components["schemas"]["EngineSettingValue"];
             transcriber_backend: components["schemas"]["EngineSettingValue"];
         };
         /** ErasureLedgerItem */
@@ -25649,6 +25651,10 @@ export interface components {
             diarizer_backend?: string | null;
             /** Diarizer Require Sidecar */
             diarizer_require_sidecar?: boolean | null;
+            /** Engine Families */
+            engine_families?: string[] | string | null;
+            /** Pipeline Backend */
+            pipeline_backend?: ("python" | "engine") | null;
             /** Transcriber Backend */
             transcriber_backend?: string | null;
         };

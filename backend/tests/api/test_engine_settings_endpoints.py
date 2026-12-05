@@ -86,6 +86,8 @@ def test_get_engine_settings_exposes_all_keys(client, super_admin_token_headers)
         "boundary_acoustic_recheck_enabled",
         "boundary_acoustic_cosine_margin",
         "boundary_acoustic_max_word_dur",
+        "pipeline_backend",
+        "engine_families",
         "diarizer_sidecar_status",
     }
     assert set(data) == expected

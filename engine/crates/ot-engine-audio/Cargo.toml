@@ -18,6 +18,11 @@ name = "fake-child"
 path = "tests/bin/fake_child.rs"
 required-features = ["test-child"]
 
+[[bin]]
+name = "sandbox-probe"
+path = "tests/bin/sandbox_probe.rs"
+required-features = ["test-child"]
+
 [dependencies]
 ot-engine-core.workspace = true
 async-trait.workspace = true
@@ -26,10 +31,13 @@ bytes.workspace = true
 cap-fs-ext.workspace = true
 cap-std.workspace = true
 futures-util.workspace = true
+landlock.workspace = true
+libc.workspace = true
 memmap2.workspace = true
 object_store.workspace = true
 reqwest.workspace = true
-rustix = { workspace = true, features = ["fs", "process"] }
+rustix = { workspace = true, features = ["fs", "process", "thread"] }
+seccompiler.workspace = true
 thiserror.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "net", "time", "sync", "process", "macros"] }

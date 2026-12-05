@@ -1,0 +1,67 @@
+//! The sandbox, from the outside: a probe process applies it to itself and then misbehaves.
+
+#![expect(clippy::unwrap_used, reason = "tests assert by panicking")]
+
+use std::io::Write as _;
+use std::os::unix::process::ExitStatusExt as _;
+use std::process::{Command, ExitStatus, Stdio};
+
+const PROBE: &str = env!("CARGO_BIN_EXE_sandbox-probe");
+const SIGSYS: i32 = 31;
+const SIGXCPU: i32 = 24;
+
+fn run(args: &[&str], stdin: &[u8]) -> (ExitStatus, Vec<u8>) {
+    let mut child = Command::new(PROBE)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(stdin).unwrap();
+    let output = child.wait_with_output().unwrap();
+    (output.status, output.stdout)
+}
+
+#[test]
+fn a_sandboxed_process_can_still_do_its_job() {
+    let (status, out) = run(&["echo"], b"decode me");
+    assert!(status.success(), "{status:?}");
+    assert_eq!(out, b"DECODE ME");
+}
+
+#[test]
+fn the_child_cannot_open_a_socket() {
+    let (status, _) = run(&["socket"], b"");
+    assert_eq!(status.signal(), Some(SIGSYS), "{status:?}");
+}
+
+#[test]
+fn the_child_cannot_open_a_file() {
+    let (status, _) = run(&["open"], b"");
+    assert_eq!(status.signal(), Some(SIGSYS), "{status:?}");
+}
+
+#[test]
+fn landlock_denies_every_path_except_the_files_it_was_given() {
+    let allowed = tempfile::NamedTempFile::new().unwrap();
+    let (status, _) = run(&["landlock", allowed.path().to_str().unwrap()], b"");
+    assert!(status.success(), "{status:?}");
+    let (status, _) = run(&["landlock"], b"");
+    assert!(
+        status.success(),
+        "no readable file: everything is denied, {status:?}"
+    );
+}
+
+#[test]
+fn cpu_limit_kills_only_the_child() {
+    let (status, _) = run(&["cpu"], b"");
+    assert_eq!(status.signal(), Some(SIGXCPU), "{status:?}");
+}
+
+#[test]
+fn an_inherited_descriptor_is_refused_not_ignored() {
+    let (status, _) = run(&["stray-fd"], b"");
+    assert!(status.success(), "{status:?}");
+}

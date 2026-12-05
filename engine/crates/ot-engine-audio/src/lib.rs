@@ -14,6 +14,7 @@ pub mod errors;
 pub mod metrics;
 pub mod protocol;
 pub mod range_cache;
+pub mod sandbox;
 pub mod session;
 pub mod source;
 pub mod spool;

@@ -78,3 +78,43 @@ class = "front_end"
 # The features in FP16 against the f64 reference; FP16 storage alone is up to 4.9e-4 here.
 [kernels.wmel_range]
 class = "front_end"
+
+# Decoder step kernels (wdec). Copies and counters are bit-exact; the attention kernels sum in
+# FP32 in another order than the reference's f64 (reference::dec), with FP16 rounding at the
+# same points.
+[kernels.wdec_embed]
+class = "exact"
+
+[kernels.wdec_kv_write]
+class = "exact"
+
+[kernels.wdec_advance]
+class = "exact"
+
+[kernels.wdec_self_attn]
+class = "accumulation_order"
+
+# Judged through the probabilities wdec_cross_pv captures, which are computed from its scores
+# and statistics.
+[kernels.wdec_cross_scores]
+class = "accumulation_order"
+
+[kernels.wdec_cross_pv]
+class = "accumulation_order"
+
+[kernels.wdec_cross_combine]
+class = "accumulation_order"
+
+# FP32 sums in another order than the reference's f64 dot products (reference::dec::gemv), the
+# bias added before the one rounding as in both.
+[kernels.wdec_gemv_1]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_2]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_4]
+class = "accumulation_order"
+
+[kernels.wdec_gemv_8]
+class = "accumulation_order"

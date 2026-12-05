@@ -48,7 +48,19 @@ entry_points = ["wattn_enc_flash_f16"]
 project = "whisper"
 name = "wdec"
 state = "source-only"
-entry_points = []
+entry_points = [
+  "wdec_embed",
+  "wdec_kv_write",
+  "wdec_self_attn",
+  "wdec_cross_scores",
+  "wdec_cross_pv",
+  "wdec_cross_combine",
+  "wdec_advance",
+  "wdec_gemv_1",
+  "wdec_gemv_2",
+  "wdec_gemv_4",
+  "wdec_gemv_8",
+]
 
 [[area]]
 project = "whisper"

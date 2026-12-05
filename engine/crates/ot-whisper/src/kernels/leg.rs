@@ -3,10 +3,11 @@
 //!
 //! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
-//! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`mel`] for
-//! `wmel`.
+//! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`dec`]
+//! for `wdec`, [`mel`] for `wmel`.
 
 pub mod attn;
+pub mod dec;
 pub mod enc;
 pub mod mel;
 
@@ -92,6 +93,7 @@ pub fn run(
     let mut rows = enc::gelu_rows(runtime, tolerances, &oracles.gelu_table)?;
     rows.extend(enc::rows(runtime, tolerances)?);
     rows.extend(attn::rows(runtime, tolerances)?);
+    rows.extend(dec::rows(runtime, tolerances)?);
     rows.extend(mel::rows(runtime, tolerances, &oracles.mel)?);
     Ok(rows)
 }

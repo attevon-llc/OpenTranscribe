@@ -8,10 +8,13 @@
 //! - [`model`]: the whole model built from [`ops`], checked against `transformers` (LN-C1).
 //! - One file per kernel area, built on [`ops`] with the kernels' FP16 rounding points:
 //!   [`enc`] and [`attn`] (LN-B1), [`dec`] (LN-B2), [`mel`] (LN-B3), [`align`] (LN-B4).
+//! - [`dec_step`]: a whole decoder step on the lane state, composed from [`dec`] and [`ops`]
+//!   (LN-B2), checked against `transformers` in `tests/dec_step.rs`.
 
 pub mod align;
 pub mod attn;
 pub mod dec;
+pub mod dec_step;
 pub mod enc;
 pub mod mel;
 pub mod model;

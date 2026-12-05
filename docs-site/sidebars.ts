@@ -114,6 +114,7 @@ const sidebars: SidebarsConfig = {
         'operations/object-storage',
         'operations/org-content-transfer',
         'operations/monitoring',
+        'operations/embeddings-server',
         'operations/performance-tuning',
         'operations/scaling-and-sizing',
         'operations/runbooks',

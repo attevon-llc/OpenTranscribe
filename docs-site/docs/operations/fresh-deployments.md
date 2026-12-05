@@ -101,8 +101,8 @@ any other stack.
 
 The `--with-*` test overlays (`--with-ldap-test`, `--with-smb-test`, `--with-monitoring`,
 `--with-keycloak-test`, `--with-authentik-test`, `--with-mock-llm`, `--with-mock-asr`,
-`--with-llm-test`, `--with-pki`) are isolated: container names, host ports, and named volumes all
-move with the deployment. `LLM_TEST_GPU_DEVICE_ID` is deliberately not offset, because a port
+`--with-llm-test`, `--with-embeddings`, `--with-pki`) are isolated: container names, host ports, and named volumes all
+move with the deployment. `LLM_TEST_GPU_DEVICE_ID` and `EMBEDDINGS_GPU_DEVICE_ID` are deliberately not offset, because a port
 offset never renumbers a physical GPU. The test LDAP server keeps the `LDAP_TEST_*` port names; the
 application's own `LDAP_PORT` is never offset.
 

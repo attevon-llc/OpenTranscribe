@@ -67,6 +67,7 @@ from app.startup.maintenance import _run_search_maintenance
 from app.startup.maintenance import _run_startup_recovery
 from app.startup.maintenance import _run_tag_tenant_repair
 from app.startup.maintenance import _run_thumbnail_migration
+from app.startup.maintenance import _run_voiceprint_upgrade_detect
 from app.startup.maintenance import _setup_minio
 from app.startup.warmups import _enforce_database_role_or_exit
 from app.startup.warmups import _initialize_neural_search
@@ -258,6 +259,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     embedding_migration = asyncio.create_task(_run_one_time_embedding_normalization())
     imohash_recompute_task = asyncio.create_task(_run_imohash_recompute())
     tag_tenant_repair = asyncio.create_task(_run_tag_tenant_repair())
+    voiceprint_upgrade_detect = asyncio.create_task(_run_voiceprint_upgrade_detect())
 
     yield
 
@@ -276,6 +278,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         embedding_migration,
         imohash_recompute_task,
         tag_tenant_repair,
+        voiceprint_upgrade_detect,
     ]:
         if not task.done():
             task.cancel()

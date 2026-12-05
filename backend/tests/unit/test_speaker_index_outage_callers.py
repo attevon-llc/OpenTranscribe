@@ -113,22 +113,21 @@ def test_profile_update_failure_is_reported_with_a_traceback(caplog):
     assert _tracebacks(caplog)
 
 
-def test_reassignment_does_not_store_one_segment_as_the_whole_voiceprint(cluster_down, caplog):
-    plan = {
-        "target_speaker": {"id": 1},
-        "duration": 1.0,
-        "organization_id": None,
-    }
-    add = MagicMock()
+def test_a_reassignment_the_index_did_not_take_is_retried_and_rebuilds_nothing(
+    cluster_down, caplog
+):
+    """The v5 write failed: the task retries (the re-embed is idempotent) and no aggregate
+    is rebuilt from a voiceprint that was never stored."""
+    rebuild = MagicMock()
     with (
-        patch.object(reassign, "_load_reassignment_plan", return_value=plan),
-        patch.object(reassign, "_extract_segment_embedding", return_value=[1.0, 0.0]),
-        patch("app.services.opensearch_service.add_speaker_embedding", add),
+        patch.object(reassign, "_load_reassignment_plan", return_value={"embed_input": None}),
+        patch.object(reassign, "_reembed_speakers", side_effect=OpenSearchUnavailableError("down")),
+        patch.object(reassign, "_rebuild_affected_aggregates", rebuild),
         caplog.at_level(logging.WARNING),
-        pytest.raises(Exception, match="cluster down|unavailable|lookup failed|Retry"),
+        pytest.raises(Exception, match="cluster down|unavailable|down|Retry"),
     ):
         reassign.update_speaker_embedding_on_reassignment.apply(
             args=["seg", "file", "tgt", None, 1], throw=True
         )
 
-    add.assert_not_called()
+    rebuild.assert_not_called()

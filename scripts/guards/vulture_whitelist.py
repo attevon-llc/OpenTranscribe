@@ -132,6 +132,4 @@ WHITELIST = (
     _.UserRow,
     # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
-    # [extension-seam] Wave E (plan docs/design/v080_opt_waveE_plan.md section 7.3 item 4): the one predicate LE-D's maintenance guards (consistency check skip, Re-cluster All 409) call. LE-B lands it with control.py; delete this entry when LE-D's guards land.
-    _.upgrade_in_progress,
 )

@@ -25,6 +25,7 @@ from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
 from app.engine_client import embed as embed_mod
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.errors import EngineError
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import embed_file
 from app.services.voiceprint_upgrade import embed_phase
@@ -106,7 +107,7 @@ class FakeOpenSearch:
                 self.docs.get(action["delete"]["_index"], {}).pop(action["delete"]["_id"], None)
         return {"errors": False, "items": []}
 
-    def write(self, docs: list[dict]) -> dict:
+    def write(self, docs: list[dict], *, model_revision: str | None = None) -> dict:
         """Stand-in for ``bulk_add_speaker_embeddings_v4`` (it writes to v5 by uuid)."""
         self.tracker.observe("opensearch.bulk_write")
         items = []
@@ -126,10 +127,11 @@ class FakeEngine:
     #: Per speaker uuid; ``None`` sends no quality figure (one window). Default 0.9.
     quality: dict[str, float | None] = field(default_factory=dict)
     model_revision: str = REV
-    error: embed_mod.EmbedCallError | None = None
+    error: EngineError | None = None
     calls: list[pb.EmbedRequest] = field(default_factory=list)
 
-    def __call__(self, request: pb.EmbedRequest, deadline_s: float) -> pb.EmbedReply:
+    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedReply:
+        """Stand-in for ``EngineClient.embed`` (``embed_mod.get_client`` returns this)."""
         self.tracker.observe("engine.embed")
         self.calls.append(request)
         if self.error is not None:
@@ -264,7 +266,7 @@ def install(monkeypatch, db_session, user_id: int) -> World:
     monkeypatch.setattr(_db, "session_scope", tracker.scope)
     monkeypatch.setattr(source_index, "_client", lambda: fake_os)
     monkeypatch.setattr(embed_file, "_default_writer", fake_os.write)
-    monkeypatch.setattr(embed_mod, "grpc_transport", engine)
+    monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
 
     def object_exists(path: str) -> int | None:
         tracker.observe("minio.stat")

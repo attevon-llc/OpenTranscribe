@@ -450,7 +450,7 @@ def test_a_segment_reassignment_leaves_voiceprints_alone_when_policy_forbids_the
 
     if scope == "allowed":
         assert "skip" not in plan
-        assert plan["organization_id"] is None
+        assert plan["embed_input"].file.organization_id is None
     else:
         assert plan == {"skip": {"status": "skipped", "reason": "voiceprints_disabled_by_policy"}}
 

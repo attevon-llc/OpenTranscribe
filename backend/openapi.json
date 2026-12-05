@@ -53130,7 +53130,7 @@
     },
     "/api/speaker-clusters/recluster": {
       "post": {
-        "description": "Trigger full re-clustering of all speakers.\n\nAnswers **409** ``voiceprints_disabled`` (with the layer that turned it off in\n``locked_by``) when the caller's active scope has voiceprint matching switched off\n(issue #1280). The task itself re-checks every scope it touches at run time and\nleaves a scope that is off exactly as it is.",
+        "description": "Trigger full re-clustering of all speakers.\n\nAnswers **409** ``voiceprints_disabled`` (with the layer that turned it off in\n``locked_by``) when the caller's active scope has voiceprint matching switched off\n(issue #1280). The task itself re-checks every scope it touches at run time and\nleaves a scope that is off exactly as it is. Answers **409**\n``voiceprint_upgrade_running`` while the voiceprint upgrade runs: ``speakers_v5`` then\nholds only the profiles migrated so far.",
         "operationId": "trigger_recluster_api_speaker_clusters_recluster_post",
         "requestBody": {
           "content": {

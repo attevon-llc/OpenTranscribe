@@ -1,7 +1,8 @@
-"""Speaker-embedding extraction, matching, and v4 staging writes.
+"""Speaker-embedding matching from the diarizer's inline centroids, and v4 staging writes.
 
-Two paths exist: native PyAnnote 256-dim centroids (no extra model load)
-and the traditional ``SpeakerEmbeddingService`` 512-dim path.
+Two paths exist: the diarizer's own 256-dim centroids (no extra pass), and otherwise the
+voiceprint stage (``speaker_embedding_task``), which computes the vectors through the engine
+voiceprint extractor (``services/voiceprint_extractor``).
 """
 
 import logging
@@ -10,7 +11,6 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core import stage_timing
 from app.core.embedding_models import get_speaker_index_v5
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
@@ -25,48 +25,7 @@ from .context import TranscriptionContext
 
 logger = logging.getLogger(__name__)
 
-# Bounded wait for the migration lock (issue #657, defect 4). Live
-# transcription and a running v4 migration batch both resolve the embedding
-# model through the same (mode, model_name)-keyed warm cache
-# (speaker_embedding_service.get_cached_embedding_service); with no
-# coordination they alternate the cache and each pays a 40-60s reload.
-# Waiting here is deliberately bounded rather than an indefinite pause -
-# migration_lock_service has a 4h safety-net TTL for a crashed migration,
-# and a wedged migration must never permanently starve transcription.
-_MIGRATION_LOCK_WAIT_TIMEOUT_SECONDS = 30
-_MIGRATION_LOCK_POLL_INTERVAL_SECONDS = 2
 
-
-def _wait_for_migration_lock_to_clear() -> None:
-    """Back off briefly while a v4 embedding migration holds the lock.
-
-    Fails closed: if Redis is unreachable the lock state is unknown, which counts as
-    active, so this backs off for the bounded wait and then proceeds anyway.
-    """
-    from app.services.migration_lock_service import migration_lock
-
-    if not migration_lock.is_active():
-        return
-
-    waited = 0.0
-    logger.info(
-        "Speaker embedding extraction: migration lock is active, backing off "
-        "for up to %ds to avoid thrashing the warm model cache",
-        _MIGRATION_LOCK_WAIT_TIMEOUT_SECONDS,
-    )
-    while waited < _MIGRATION_LOCK_WAIT_TIMEOUT_SECONDS and migration_lock.is_active():
-        time.sleep(_MIGRATION_LOCK_POLL_INTERVAL_SECONDS)
-        waited += _MIGRATION_LOCK_POLL_INTERVAL_SECONDS
-
-    if migration_lock.is_active():
-        logger.warning(
-            "Speaker embedding extraction: migration lock still active after "
-            "%ds, proceeding anyway (will contend for the warm model cache)",
-            _MIGRATION_LOCK_WAIT_TIMEOUT_SECONDS,
-        )
-
-
-@stage_timing.stage("speaker_embedding")
 def _process_speaker_embeddings_native(
     ctx: TranscriptionContext,
     native_embeddings: dict,
@@ -415,7 +374,7 @@ def _store_native_centroids_in_v4_staging(
 
 
 def _should_use_native_embeddings(result: dict) -> bool:
-    """Determine whether to use native PyAnnote centroids or traditional embedding model.
+    """Whether to use the inline PyAnnote centroids, or else the voiceprint stage.
 
     Decision logic:
     1. Check USE_NATIVE_SPEAKER_EMBEDDINGS env var (default true)
@@ -423,7 +382,7 @@ def _should_use_native_embeddings(result: dict) -> bool:
     3. Auto-detect index dimension compatibility:
        - Fresh install (no index): use native (creates 256-dim index)
        - v4 index (256-dim): compatible with native centroids
-       - v3 index (512-dim): incompatible, fall back to traditional
+       - v3 index (512-dim): incompatible, fall back to the voiceprint stage
 
     Returns:
         True if native embeddings should be used.
@@ -435,7 +394,7 @@ def _should_use_native_embeddings(result: dict) -> bool:
 
     native_embeddings = result.get("native_speaker_embeddings", {})
     if not native_embeddings:
-        logger.info("No native speaker embeddings in result, falling back to traditional path")
+        logger.info("No native speaker embeddings in result, falling back to the voiceprint stage")
         return False
 
     # Auto-detect index dimension compatibility
@@ -466,12 +425,12 @@ def _should_use_native_embeddings(result: dict) -> bool:
 
         logger.warning(
             f"Index dimension ({index_dim}) does not match centroid dimension "
-            f"({centroid_dim}). Falling back to traditional SpeakerEmbeddingService "
-            f"for backward compatibility with existing v3 embeddings."
+            f"({centroid_dim}). Falling back to the voiceprint stage "
+            f"(the engine extractor)."
         )
         return False
 
     except OpenSearchException:
         # An OpenSearch outage must be visible: the legacy path writes 512-dim vectors.
-        logger.exception("Error checking embedding dimension compatibility; using traditional path")
+        logger.exception("Embedding dimension check failed; using the voiceprint stage")
         return False

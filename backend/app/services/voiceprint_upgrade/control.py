@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
+from app.core.exceptions import ConflictError
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository.reviews import ReviewScope
 from app.services.voiceprint_upgrade.repository.runs import RunRow
@@ -30,6 +31,13 @@ from app.services.voiceprint_upgrade.vocab import RunState
 logger = logging.getLogger(__name__)
 
 STEP_TASK = "voiceprint_upgrade.step"
+#: The refusal of a maintenance action that would misread a half-filled ``speakers_v5``.
+#: The SPA maps the code to ``speakers.recluster.blockedDuringUpgrade``.
+UPGRADE_RUNNING_CODE = "voiceprint_upgrade_running"
+UPGRADE_RUNNING_MESSAGE = (
+    "Re-clustering is unavailable while the voiceprint upgrade is running. "
+    "It is available again when the upgrade completes."
+)
 RATE_WINDOW = timedelta(minutes=15)
 #: The banner stops this long after the run completed.
 BANNER_AFTER_COMPLETE = timedelta(days=7)
@@ -122,8 +130,18 @@ def status(db: Session) -> RunStatus:
 
 
 def upgrade_in_progress(db: Session) -> bool:
-    """The one predicate LE-D's maintenance guards use: a run is open."""
+    """The one predicate every maintenance guard uses: a run is open.
+
+    While it is, ``speakers_v5`` holds only the profiles migrated so far, so a job that reads
+    it as the whole library (the consistency repair, Re-cluster All) would act on a part.
+    """
     return repo.open_run(db) is not None
+
+
+def require_no_upgrade(db: Session) -> None:
+    """Raise the 409 (a fixed code and sentence) while an upgrade run is open."""
+    if upgrade_in_progress(db):
+        raise ConflictError({"code": UPGRADE_RUNNING_CODE, "message": UPGRADE_RUNNING_MESSAGE})
 
 
 def _transition(

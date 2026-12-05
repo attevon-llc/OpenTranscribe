@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Upgrading from 0.7.x: read [Upgrading to 0.8.0](docs-site/docs/operations/upgrading-to-0-8-0.md)
+first. The voiceprint upgrade is one-way: back up the database and snapshot OpenSearch before you
+upgrade.
+
 ### Added
+- Voiceprint upgrade at boot (Wave E, LE-D): the first 0.8.0 start detects a legacy speaker index (`speakers_v3`/`_v4`/`_v3_backup`, or v5's `_meta.migrated_from`) and starts the voiceprint upgrade run once per boot window (`run_once_per_boot("voiceprint_upgrade_detect")`); a fresh install starts nothing. New voiceprints come from `ot-engine` `Embed` (pyannote community-1) through `services/voiceprint_extractor` (`EngineVoiceprintExtractor`, the object key as source, no scratch WAV); a moved segment re-embeds both speakers from their current segments. Speaker-index writes refuse vectors from any model other than `speakers_v5` `_meta.model_revision` (`opensearch_service/speaker_space`), and the voiceprint stage reports `skipped` on a mismatch. While a run is open the consistency check skips and Re-cluster All answers 409 `voiceprint_upgrade_running`. The upgrade rehearsal gains phase 11c. Docs: [Upgrading to 0.8.0](docs-site/docs/operations/upgrading-to-0-8-0.md). **No rollback** past this upgrade.
 - Service tokens for API clients (#1393): a super_admin creates a **service account** (a non-person account that cannot sign in, holds role `user` only and owns its own files) and issues it `otst_` bearer tokens with the scopes `media:submit`, `media:read` and `media:delete`, a mandatory expiry (default 90 days, at most 365), a per-token rate limit and a cap on jobs in flight (429 with `Retry-After`). Only a SHA-256 digest is stored; the token is shown once. Revocation is checked on every request; rotation keeps the old token for a grace period. Seven routes are open to tokens (prepare, upload, file detail, captions, segments, trash, purge); every other route refuses them, including routes added later. Admin API `/api/admin/service-accounts`; audit events `admin.service_account.create`, `admin.service_token.{create,rotate,revoke}` and `auth.service_token.refused`; metric `service_token_requests_total`. Migration `v473_add_service_tokens`, whose downgrade refuses while service accounts exist. Docs: [Service tokens for API clients](docs-site/docs/authentication/service-tokens.md).
 
 ## [0.7.0] - 2026-11-28

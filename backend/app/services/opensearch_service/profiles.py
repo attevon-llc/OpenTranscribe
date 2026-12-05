@@ -13,6 +13,7 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
+from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.opensearch_service.client import _safe_index_exists
@@ -261,6 +262,7 @@ def store_profile_embedding(
     speaker_count: int,
     user_id: int,
     organization_id: int | None = None,
+    model_revision: str | None = None,
 ) -> bool:
     """
     Store profile embedding with distinct document type for proper filtering.
@@ -275,9 +277,14 @@ def store_profile_embedding(
         organization_id: Active org id (None = personal). Only written for org
             profiles so personal docs stay org-less (matches the search gate).
 
+        model_revision: The model that produced ``embedding`` when it did not come from
+            vectors already in the index; refused when it is not the one ``speakers_v5`` holds.
+
     Returns:
         True if successful, False otherwise
     """
+    if speaker_space.refuses(model_revision, what="a profile vector"):
+        return False
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized")
         return False

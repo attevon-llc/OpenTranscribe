@@ -107,7 +107,11 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Version notes',
           collapsed: true,
-          items: ['operations/upgrading-to-0-7-0', 'operations/upgrading-to-0-6-x'],
+          items: [
+            'operations/upgrading-to-0-8-0',
+            'operations/upgrading-to-0-7-0',
+            'operations/upgrading-to-0-6-x',
+          ],
         },
         'operations/backup-restore',
         'operations/backup-audit',

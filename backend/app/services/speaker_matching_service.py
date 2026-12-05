@@ -45,6 +45,10 @@ class SpeakerMatchingService:
     def __init__(self, db: Session, embedding_service: SpeakerEmbeddingService | None):
         self.db = db
         self.embedding_service = embedding_service
+        #: The model that produced the vectors this service stores, when its caller knows it
+        #: (the engine voiceprint stage); every voiceprint write is refused for any other
+        #: model (``opensearch_service.speaker_space``). ``None``: not declared.
+        self.model_revision: str | None = None
         # Auto-accepted matches rename speakers whose chunks may already be
         # indexed — the cloud-ASR path extracts embeddings on the GPU worker in
         # parallel with chunk indexing, and rediarize re-matches a long-completed

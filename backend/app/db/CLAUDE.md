@@ -393,8 +393,8 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 | presign identity (`ensure_presign_identity`) | per process | memoized in-process; each replica signs with it |
 | startup recovery dispatch | elected (`startup_recovery_dispatch`) | the task lock stops overlap, not a second run after the first |
 | search maintenance, availability reconcile, tag tenant repair, neural bootstrap | elected | |
-| thumbnail migration / backfill dispatch | elected (`thumbnail_migration_dispatch`) after the done-flag checks (`thumbnail_webp_migration_done`, `thumbnail_backfill_done`) | each walks the library once, then sets its flag (scale plan 5.2) |
-| imohash recompute dispatch | elected (`imohash_recompute_dispatch`) after the done-flag check | |
+| thumbnail migration / backfill, imohash recompute dispatches | elected (`thumbnail_migration_dispatch`, `imohash_recompute_dispatch`) after their done-flag checks (`thumbnail_webp_migration_done`, `thumbnail_backfill_done`, the imohash flag) | each walks the library once, then sets its flag (scale plan 5.2) |
 | embedding normalization dispatch | elected (concurrency audit M12) | |
+| voiceprint upgrade detection (`_run_voiceprint_upgrade_detect`) | elected (`voiceprint_upgrade_detect`) | reads v5 `_meta.migrated_from` and the legacy indices; `create_run_if_absent`'s one-open-run index makes a second asker read the first run; only a new run gets a step |
 
 Pinned by `tests/unit/test_startup_elections.py`.

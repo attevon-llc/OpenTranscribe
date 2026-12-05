@@ -595,26 +595,25 @@ def test_segment_reassignment_rebuilds_the_drifted_aggregates_and_relinks_nothin
         media_file_id=a.media_file_id,
         speaker_id=a.id,
         start_time=0.0,
-        end_time=2.0,
+        end_time=4.0,
         text="hello",
     )
     db_session.add(seg)
     db_session.commit()
-    pushed = [0.0, 1.0, 0.0, 0.0]
+    new_a = _unit([0.3, 1.0, 0.0, 0.0])
+    speaker_os_seams["engine_vectors"][str(a.uuid)] = new_a
 
     @contextlib.contextmanager
     def scope():
         yield db_session
 
     monkeypatch.setattr(seb, "session_scope", scope)
-    monkeypatch.setattr(seb, "_extract_segment_embedding", lambda plan: np.array(pushed))
 
     result = seb.update_speaker_embedding_on_reassignment.apply(
         args=[str(seg.uuid), "unused", str(a.uuid), None, normal_user.id]
     ).get()
 
     assert result["status"] == "success", result
-    new_a = _unit(((np.array(VA) + np.array(pushed)) / 2).tolist())
     assert cosine(speaker_os_seams["voiceprints"][str(a.uuid)], new_a) >= MATCH
     expected = _mean(new_a, VB)
     assert cosine(speaker_os_seams["clusters"][str(trio["cluster"].uuid)], expected) >= MATCH, (

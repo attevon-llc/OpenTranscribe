@@ -160,9 +160,10 @@ off, otherwise the stage it handed off to.
   and the post stage. Segment-timed models are merged at segment granularity, so a speaker
   change inside a segment is not detected (the plan reports this as a warning).
 - **Voiceprints** go through `services/voiceprint_extractor.py`:
-  `extract(audio_path, turns) -> Voiceprints` (256-d WeSpeaker vectors per speaker), served by
-  the diar-native sidecar's `/embed_window` with an in-process fallback.
-  `get_voiceprint_extractor()` is the seam a replacement implementation plugs into.
+  `extract(AudioSource(bucket, key, stream), turns) -> Voiceprints` (256-d pyannote
+  community-1 vectors per speaker), computed by `ot-engine`'s `Embed` call, which reads the
+  stored recording itself. A moved segment re-embeds both speakers from their current
+  segments through the same call.
 
 ### Per-file provenance
 

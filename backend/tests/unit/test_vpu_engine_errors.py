@@ -5,8 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from app.engine_client import embed as embed_mod
-from app.engine_client.embed import EmbedCallError
+from app.engine_client.errors import engine_error_for
 from app.services.voiceprint_upgrade.embed_phase import MAX_ATTEMPTS
 from app.services.voiceprint_upgrade.runner import run_one_step
 from tests.unit._vpu_fakes import V5
@@ -41,7 +40,7 @@ def _attempts(db, run, speaker_id) -> int:
 
 def test_resource_exhausted_waits_the_engines_delay_and_is_not_an_attempt(ready, db_session):
     world, run, sid, _ = ready
-    world.engine.error = EmbedCallError("RESOURCE_EXHAUSTED", retry_after_s=7.0)
+    world.engine.error = engine_error_for("RESOURCE_EXHAUSTED", retry_after_ms=7000)
     outcome = run_one_step(run.uuid)
     assert outcome.countdown is not None and 7.0 <= outcome.countdown <= 8.0
     assert world.items(run)[sid] == ("pending", None) and _attempts(db_session, run, sid) == 0
@@ -49,7 +48,7 @@ def test_resource_exhausted_waits_the_engines_delay_and_is_not_an_attempt(ready,
 
 def test_unavailable_counts_an_attempt_and_backs_off_then_fails(ready, db_session):
     world, run, sid, _ = ready
-    world.engine.error = EmbedCallError("UNAVAILABLE")
+    world.engine.error = engine_error_for("UNAVAILABLE")
     first = run_one_step(run.uuid)
     assert first.countdown == pytest.approx(15.0)
     assert world.items(run)[sid] == ("pending", None) and _attempts(db_session, run, sid) == 1
@@ -67,14 +66,14 @@ def test_unavailable_counts_an_attempt_and_backs_off_then_fails(ready, db_sessio
 )
 def test_permanent_statuses_settle_the_items(ready, status, expected):
     world, run, sid, _ = ready
-    world.engine.error = EmbedCallError(status)
+    world.engine.error = engine_error_for(status)
     run_one_step(run.uuid)
     assert world.items(run)[sid] == expected
 
 
 def test_failed_precondition_pauses_and_writes_nothing(ready):
     world, run, sid, suuid = ready
-    world.engine.error = EmbedCallError("FAILED_PRECONDITION")
+    world.engine.error = engine_error_for("FAILED_PRECONDITION")
     outcome = run_one_step(run.uuid)
     after = world.reload(run)
     assert outcome.countdown is None
@@ -109,15 +108,15 @@ def test_an_unpinned_model_fails_closed(ready, monkeypatch):
 
 def test_a_stop_during_the_engine_call_discards_the_results(ready, db_session, monkeypatch):
     world, run, sid, suuid = ready
-    real = world.engine.__call__
+    real = world.engine.embed
 
-    def stop_midway(request, deadline_s):
+    def stop_midway(request, *, timeout_s):
         db_session.execute(
             text("UPDATE voiceprint_upgrade_run SET state = 'stopped' WHERE id = :r"), {"r": run.id}
         )
-        return real(request, deadline_s)
+        return real(request, timeout_s=timeout_s)
 
-    monkeypatch.setattr(embed_mod, "grpc_transport", stop_midway)
+    monkeypatch.setattr(world.engine, "embed", stop_midway)
     outcome = run_one_step(run.uuid)
     assert outcome.countdown is None
     assert world.items(run)[sid] == ("pending", None) and suuid not in world.os.docs[V5]

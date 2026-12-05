@@ -132,8 +132,6 @@ RULES: tuple[Rule, ...] = (
                 'get_cached_embedding_service',
                 'get_cached_attribute_service',
                 '_run_inference',
-                'extract_embeddings_for_segments',
-                'extract_embedding_from_file',
                 'transcribe_audio',
                 'diarize_audio',
             }
@@ -145,7 +143,7 @@ RULES: tuple[Rule, ...] = (
         # pass, bounded only by its gRPC deadline (minutes), and it queues behind other work
         # at the engine's admission (Wave E plan, section 4.5 item 13).
         'session-engine',
-        frozenset({'embed_items', 'run_embed', 'engine_capacity', 'grpc_transport'}),
+        frozenset({'embed_items', 'run_embed', 'engine_capacity'}),
         ('engine_client.', 'EmbedStub', 'JobsStub', 'AdminStub'),
     ),
     Rule(

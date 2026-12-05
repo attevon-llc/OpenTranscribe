@@ -52,6 +52,7 @@ from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews
 from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews_of_speakers
 from app.services.voiceprint_upgrade.repository.runs import RunRow
 from app.services.voiceprint_upgrade.repository.runs import bump_totals
+from app.services.voiceprint_upgrade.repository.runs import complete_run_exists
 from app.services.voiceprint_upgrade.repository.runs import create_run_if_absent
 from app.services.voiceprint_upgrade.repository.runs import get_run
 from app.services.voiceprint_upgrade.repository.runs import latest_run
@@ -99,6 +100,7 @@ __all__ = [
     "insert_items_page",
     "insert_reviews",
     "item_status_counts",
+    "complete_run_exists",
     "latest_run",
     "list_reviews",
     "machine_identity_speakers",

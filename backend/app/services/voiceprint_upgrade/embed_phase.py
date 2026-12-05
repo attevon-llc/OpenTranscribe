@@ -18,9 +18,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 
-from app.engine_client.embed import EmbedCallError
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import Priority
+from app.engine_client.errors import EngineError
 from app.services import minio_service
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import voiceprints_allowed_for_file
@@ -184,7 +184,7 @@ def _media_missing(out: Outcome, speakers: Iterable[SpeakerRow], reason: ItemRea
             out.review(speaker, ReviewReason.MEDIA_MISSING)
 
 
-def _engine_failure(out: Outcome, exc: EmbedCallError, planned: list[SpeakerRow]) -> StepResult:
+def _engine_failure(out: Outcome, exc: EngineError, planned: list[SpeakerRow]) -> StepResult:
     status = exc.status
     if status == "RESOURCE_EXHAUSTED":
         delay = exc.retry_after_s if exc.retry_after_s is not None else 5.0
@@ -224,8 +224,8 @@ def _apply_results(out: Outcome, read: FileRead, results, planned: dict[str, Spe
     return to_write
 
 
-def _write_and_verify(out: Outcome, read: FileRead, plan, to_write) -> None:
-    written = write_vectors(plan, to_write)
+def _write_and_verify(out: Outcome, read: FileRead, plan, to_write, model_revision: str) -> None:
+    written = write_vectors(plan, to_write, model_revision=model_revision)
     by_uuid = plan.speakers
     for uuid in written.refused:
         out.mark(by_uuid[uuid], ItemStatus.SKIPPED_PRIVACY, ItemReason.POLICY_OFF)
@@ -330,7 +330,7 @@ def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
             job_id=f"vpu:{out.run.uuid}:{read.file.uuid}:{expected}",
             deadline_s=EMBED_DEADLINE_S,
         )
-    except EmbedCallError as exc:
+    except EngineError as exc:
         return _engine_failure(out, exc, planned), None
     if fingerprint is None or fingerprint.model_revision != expected:
         logger.error(
@@ -344,6 +344,6 @@ def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
         return StepResult.stop(), None
     to_write = _apply_results(out, read, results, plan.speakers)
     if to_write:
-        _write_and_verify(out, read, plan, to_write)
+        _write_and_verify(out, read, plan, to_write, fingerprint.model_revision)
     fp_check.fill_index_meta(fingerprint)
     return StepResult.pace(), fingerprint

@@ -88,10 +88,12 @@ def _held_gap_pause(run: RunRow) -> StepResult | None:
     if not gap:
         return None
     logger.error(
-        "Voiceprint upgrade %s: %d held speaker(s) and %d held profile(s) have no v5 copy",
+        "Voiceprint upgrade %s: %d held speaker(s), %d held profile(s) and %d held cluster(s) "
+        "have no v5 copy",
         run.uuid,
         gap.speakers,
         gap.profiles,
+        gap.clusters,
     )
     return fingerprint.pause(run, PauseReason.HELD_VOICEPRINTS_UNMIGRATED, gap.to_json())
 

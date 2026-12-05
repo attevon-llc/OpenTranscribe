@@ -157,6 +157,7 @@ def _store_voiceprint_and_matches(
         display_name=str(speaker.display_name) if speaker.display_name else match["suggested_name"],
         media_file_id=media_file_id,
         organization_id=organization_id,
+        model_revision=self.model_revision,
     )
 
     # Find and store matches with other speakers
@@ -419,6 +420,7 @@ def handle_no_speaker_match(
             display_name=str(speaker.display_name) if speaker.display_name else None,
             media_file_id=media_file_id,
             organization_id=organization_id,
+            model_revision=self.model_revision,
         )
 
         # Find and store matches with other speakers

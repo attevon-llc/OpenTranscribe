@@ -132,6 +132,23 @@ PG_STORES: tuple[PgStore, ...] = (
             for k in ("user", "org_member", "organization", "file")
         },
     ),
+    # The subject's OPEN voiceprint-upgrade reviews: an open review can re-embed a voice, so
+    # the erasure closes them (``gone``). One that survives (a failed close, or a review the
+    # upgrade wrote after it) is a residual, which keeps the erasure deferred until the sweep
+    # runs it again. A closed review holds ids, a reason and a raw cosine only, and goes by ON
+    # DELETE CASCADE with the speaker, the file, the owner or the organization; its resolver
+    # key is FK SET NULL. A file erasure has no clause: the review goes with the file.
+    PgStore(
+        "pg.speaker_identity_review.open",
+        "speaker_identity_review",
+        {
+            "user": "owner_user_id = :uid AND resolved_at IS NULL",
+            "org_member": (
+                "owner_user_id = :uid AND organization_id = :org AND resolved_at IS NULL"
+            ),
+            "organization": "organization_id = :org AND resolved_at IS NULL",
+        },
+    ),
     _owned("pg.speaker_profile", "speaker_profile"),
     _owned("pg.speaker_collection", "speaker_collection"),
     _owned("pg.speaker_cluster", "speaker_cluster"),
@@ -257,12 +274,6 @@ EXEMPT_TABLES: dict[str, str] = {
     "voiceprint_upgrade_item": (
         "ids and a status only (speaker, file, phase, reason); removed by ON DELETE CASCADE "
         "with the speaker and with the media file (pg.speaker, pg.media_file)"
-    ),
-    "speaker_identity_review": (
-        "ids, a reason and a raw-cosine number only, no name or text; removed by ON DELETE "
-        "CASCADE with the speaker, the media file, the owning user and the organization; the "
-        "resolver key is FK SET NULL, so a resolution made by the subject on another account's "
-        "review stays, de-attributed"
     ),
     "voiceprint_upgrade_run": (
         "deployment-level record of the voiceprint upgrade (state, totals, engine "

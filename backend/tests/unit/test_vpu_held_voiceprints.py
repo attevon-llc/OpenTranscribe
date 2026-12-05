@@ -81,3 +81,52 @@ def test_a_held_profiles_centroid_is_never_given_to_the_erasing_rebuild(
     assert free in strict_rebuilt
     assert gentle and all(pid == pat and strict is False for pid, strict in gentle)
     assert V5 in world.os.docs
+
+
+def _cluster_of(db, speaker_id: int, user_id: int) -> str:
+    """A cluster with ``speaker_id`` as its member; returns its uuid."""
+    cid, cuuid = db.execute(
+        text(
+            "INSERT INTO speaker_cluster (uuid, user_id, label, member_count) "
+            "VALUES (gen_random_uuid(), :u, 'held cluster', 1) RETURNING id, uuid"
+        ),
+        {"u": user_id},
+    ).one()
+    db.execute(
+        text(
+            "INSERT INTO speaker_cluster_member (uuid, cluster_id, speaker_id) "
+            "VALUES (gen_random_uuid(), :c, :s)"
+        ),
+        {"c": cid, "s": speaker_id},
+    )
+    return str(cuuid)
+
+
+def test_a_held_cluster_centroid_with_no_v5_copy_blocks_finish(
+    monkeypatch, db_session, normal_user
+):
+    """Erasure keeps a held cluster's centroid (``capture.held_voices``); finish must too.
+
+    The speaker itself migrates; only the cluster centroid is left with its legacy copy alone.
+    """
+    world = install(monkeypatch, db_session, normal_user.id)
+    install_identity_fakes(world, monkeypatch)
+    held_file = world.file()
+    sid, _ = world.speaker(held_file)
+    cuuid = _cluster_of(db_session, sid, normal_user.id)
+    world.os.docs[SOURCE][f"cluster_{cuuid}"] = {"document_type": "cluster"}
+    _hold(db_session, held_file, True)
+    run = world.run()
+    drive(world, run)
+
+    paused = world.reload(run)
+    assert (paused.state, paused.pause_reason) == ("paused", "held_voiceprints_unmigrated")
+    assert f"cluster_{cuuid}" in world.os.docs[SOURCE], "the only centroid copy was deleted"
+    _, payload = world.notified[-1]
+    assert payload["held_clusters_unmigrated"] == 1 and payload["cluster_uuids"] == [cuuid]
+    assert payload["held_speakers_unmigrated"] == 0
+
+    _hold(db_session, held_file, False)
+    repo.set_run_state(db_session, run.id, RunState.RUNNING, expect=[RunState.PAUSED])
+    drive(world, run)
+    assert world.reload(run).state == "complete" and SOURCE not in world.os.docs

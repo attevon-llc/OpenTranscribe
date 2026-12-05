@@ -28,8 +28,8 @@
 #   09  snapshot post-upgrade state
 #   10  diff snapshots, run feature liveness checks, write REPORT.md
 #   11  new upload + transcription on the upgraded stack (does it still work?)
-#   11b v0.6.0 feature checks on the upgraded stack (lib/feature-checks.sh); skipped by
-#       --only-rollback, and always BEFORE the rollback tail because it includes a purge
+#   11b v0.6.0 feature checks (lib/feature-checks.sh); forward path only, before the purge-sensitive tail
+#   11c the v0.8.0 voiceprint upgrade reaches complete, names survive (lib/voiceprint-upgrade.sh)
 #   12  assert the rollback precondition (# OT_PREVIOUS_IMAGE_TAG) was recorded
 #   13  stage the rollback tree (unpinned images); verify the TO-side backup too
 #   14  damage the database through the real API (delete a file, rename a speaker)
@@ -1964,9 +1964,7 @@ phase_11b_feature_checks() {
         as_record FAIL "login to upgraded stack for the v0.6.0 feature checks"
         return 0
     }
-    # Forward path only, on the upgraded stack and BEFORE the rollback tail (phase 12 onward):
-    # the purge in here is irreversible by design, and the rollback restores the pre-upgrade
-    # backup over whatever it leaves behind.
+    # Forward path only, BEFORE the rollback tail: the purge in here is irreversible by design.
     # The FROM checkout's backend dir: lets the feature checks tell which migrations this upgrade
     # actually runs (a check for a migration FROM already shipped is recorded N/A, not judged).
     FC_FROM_BACKEND_DIR="$TEST_ROOT/worktree-${FROM_VERSION}/backend"
@@ -2900,8 +2898,10 @@ phase 09 phase_09_snapshot_post
 phase 10 phase_10_assert_and_report
 phase 11 phase_11_new_data_post_upgrade
 phase 11b phase_11b_feature_checks
+phase 11c phase_11c_voiceprint_upgrade
 phase 12 phase_12_assert_rollback_precondition
 if [[ "$ROLLBACK_REHEARSAL" == "1" ]]; then
+    vu_rollback_not_offered
     phase 13 phase_13_stage_rollback_tree
     phase 14 phase_14_damage_database
     phase 15 phase_15_restore_and_assert

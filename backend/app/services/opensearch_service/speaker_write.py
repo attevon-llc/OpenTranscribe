@@ -19,6 +19,7 @@ from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
+from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import _is_index_corruption_error
 from app.services.opensearch_service.indices import ensure_indices_exist
@@ -168,7 +169,9 @@ def _declined_files_of(embeddings_data: list[dict[str, Any]]) -> set[int]:
         return declined_file_ids(db, ids)
 
 
-def bulk_add_speaker_embeddings_v4(embeddings_data: list[dict[str, Any]]) -> dict[str, Any] | None:
+def bulk_add_speaker_embeddings_v4(
+    embeddings_data: list[dict[str, Any]], *, model_revision: str | None = None
+) -> dict[str, Any] | None:
     """Bulk-index v4 (256-dim) speaker embeddings in one OpenSearch round-trip.
 
     Every post-transcription run stores one centroid per detected speaker.
@@ -185,15 +188,19 @@ def bulk_add_speaker_embeddings_v4(embeddings_data: list[dict[str, Any]]) -> dic
             ``add_speaker_embedding_v4``. ``speaker_uuid``, ``speaker_id``,
             ``user_id``, ``name``, and ``embedding`` are required. All
             other fields default the same way as the single-write helper.
+        model_revision: The model that produced the vectors (``speaker_space.refuses``):
+            the whole batch is refused when it is not the one ``speakers_v5`` holds.
 
     Returns:
         The OpenSearch bulk response dict, or None when the client is
-        unavailable or no valid entries remain after validation.
+        unavailable, the batch was refused, or no valid entries remain after validation.
     """
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized, skipping bulk v4 speaker embeddings")
         return None
     if not embeddings_data:
+        return None
+    if speaker_space.refuses(model_revision, what=f"{len(embeddings_data)} speaker vectors"):
         return None
 
     v4_index = get_speaker_index_v5()
@@ -341,6 +348,7 @@ def add_speaker_embedding(
     target_index: str | None = None,
     organization_id: int | None = None,
     merged_from: list[str] | None = None,
+    model_revision: str | None = None,
 ) -> dict[str, Any] | None:
     """
     Add a speaker embedding to OpenSearch with collection support
@@ -362,9 +370,13 @@ def add_speaker_embedding(
         merged_from: UUIDs of the speakers whose voiceprints this embedding has averaged
             in, written in the same document so a replayed merge sees it (issue #1159).
             Read back from ``_source`` only, never queried.
+        model_revision: The model that produced ``embedding``; refused (``None`` returned)
+            when it is not the one ``speakers_v5`` holds. ``None`` for a derived vector.
     """
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized, skipping speaker embedding")
+        return None
+    if speaker_space.refuses(model_revision, what="a speaker vector"):
         return None
 
     # Tier 3 of the privacy policy (see add_speaker_embedding_v4).

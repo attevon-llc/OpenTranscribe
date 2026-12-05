@@ -34,7 +34,6 @@ AVERAGES_ONE_FILE = {
     "segments; the migration skips a file its policy excludes before extracting it",
     "utils/embedding_helpers.py": "pure vector helper; callers own the file scope",
     "services/native_embedding_client.py": "tiles ONE audio clip's windows into one vector",
-    "services/voiceprint_extractor.py": "per-speaker vector from one file's audio",
 }
 
 #: Averages something that is not a stored voiceprint, or reaches one only through a caller that

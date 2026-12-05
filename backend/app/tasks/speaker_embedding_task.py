@@ -2,8 +2,8 @@
 Speaker embedding extraction task.
 
 Handles voice embedding extraction after transcription completes (routed to
-the CPU queue — ``SpeakerEmbeddingService`` resolves its device via
-``hardware_detection.py`` and needs no GPU diarization pass, see issue #584).
+the CPU queue: the vectors come from ``ot-engine`` ``Embed``, which reads the stored
+recording itself, so this worker loads no model and stages no audio).
 Embedding updates when segments are manually reassigned to different speakers
 live in ``speaker_embedding_reassignment_task``.
 """
@@ -18,10 +18,13 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client.errors import EngineError
+from app.engine_client.errors import Outcome
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.file_provenance import record_stage
 from app.services.file_provenance import voiceprint_facts
+from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.utils import benchmark_timing
@@ -143,75 +146,38 @@ def _load_speaker_embedding_inputs(file_uuid: str, task_id: str) -> dict:
     }
 
 
-def _stage_audio_for_embeddings(file_uuid: str, inputs: dict, temp_dir: str) -> str:
-    """Materialize a 16 kHz WAV for the file in ``temp_dir``. No DB session.
+def _extract_aggregated_embeddings(inputs: dict) -> dict:
+    """Phase 2 — the voiceprint extractor (``ot-engine`` ``Embed``). **No DB session is open.**
 
-    Prefers the preprocessed WAV the preprocess stage staged (a hard-link on the
-    shared scratch volume, otherwise one ~50 MB fetch) over re-downloading the
-    original media (Phase 2 PR #4).
+    Goes through the voiceprint stage's one interface (``services/voiceprint_extractor``): the
+    file's object key plus speaker turns in, one L2-normalised vector per speaker out. The
+    engine reads the object itself, so nothing is downloaded or transcoded here. Turns are
+    keyed by the speaker's DB id, so the result maps straight back onto this file's speakers
+    whatever produced the turns.
+
+    Raises:
+        EngineError: The engine refused or failed the call.
     """
-    import os
+    import numpy as np
 
-    from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
-    from app.services.minio_service import download_file
-    from app.services.minio_service import download_temp_audio
-    from app.services.temp_audio_probe import temp_audio_available
-    from app.tasks.transcription.audio_processor import get_audio_file_extension
-    from app.tasks.transcription.audio_processor import prepare_audio_for_transcription
-
-    audio_file_path = os.path.join(temp_dir, "audio.wav")
-    if temp_audio_available(file_uuid, caller="speaker embeddings"):
-        try:
-            download_temp_audio(file_uuid, audio_file_path)
-            logger.info("Using preprocessed WAV for speaker embedding extraction")
-            return audio_file_path
-        except STORAGE_UNAVAILABLE_ERRORS as temp_err:
-            logger.warning(
-                f"Temp WAV fetch failed ({temp_err}); falling back to original", exc_info=True
-            )
-
-    logger.info(f"Downloading original {inputs['storage_path']} for speaker embedding extraction")
-    file_data, _, _ = download_file(inputs["storage_path"])
-    file_ext = get_audio_file_extension(inputs["content_type"], inputs["filename"])
-    temp_file_path = os.path.join(temp_dir, f"input{file_ext}")
-    with open(temp_file_path, "wb") as f:
-        f.write(file_data.read())
-    # Re-run the 16 kHz mono conversion the preprocess task would otherwise
-    # already have done for us.
-    return prepare_audio_for_transcription(
-        temp_file_path,
-        inputs["content_type"],
-        temp_dir,
-        audio_stream_index=inputs.get("audio_stream_index"),
-    )
-
-
-def _extract_aggregated_embeddings(file_uuid: str, task_id: str, inputs: dict) -> dict:
-    """Phase 2 — audio staging and the voiceprint extractor. **No DB session is open.**
-
-    Goes through the voiceprint stage's one interface
-    (``services/voiceprint_extractor``): audio path + speaker turns in, one L2-normalised
-    vector per speaker out. Turns are keyed by the speaker's DB id, so the result maps
-    straight back onto this file's speakers whatever produced the turns.
-    """
-    import tempfile
-
+    from app.core.config import settings
+    from app.services.voiceprint_extractor import AudioSource
     from app.services.voiceprint_extractor import SpeakerTurn
     from app.services.voiceprint_extractor import get_voiceprint_extractor
-    from app.tasks.transcription.embeddings import _wait_for_migration_lock_to_clear
 
     turns = [
         SpeakerTurn(speaker=str(seg["speaker_id"]), start=seg["start"], end=seg["end"])
         for seg in inputs["processed_segments"]
         if seg["speaker_id"] is not None
     ]
-    # Real pause point for a running v4 migration, which shares the warm model (#657).
-    _wait_for_migration_lock_to_clear()
-    with tempfile.TemporaryDirectory() as temp_dir:
-        audio_file_path = _stage_audio_for_embeddings(file_uuid, inputs, temp_dir)
-        _set_task_progress(task_id, 0.4)
-        voiceprints = get_voiceprint_extractor().extract(audio_file_path, turns)
+    source = AudioSource(
+        bucket=settings.MEDIA_BUCKET_NAME,
+        key=inputs["storage_path"],
+        audio_stream_index=inputs.get("audio_stream_index"),
+    )
+    voiceprints = get_voiceprint_extractor().extract(source, turns)
     inputs["voiceprint_facts"] = voiceprint_facts(voiceprints)
+    inputs["embedding_fingerprint"] = voiceprints.fingerprint
     logger.info(
         "Voiceprints for file %s: %d speakers, %d-d (%s)",
         inputs["file_id"],
@@ -219,8 +185,6 @@ def _extract_aggregated_embeddings(file_uuid: str, task_id: str, inputs: dict) -
         voiceprints.dims,
         voiceprints.model,
     )
-    import numpy as np
-
     return {int(label): np.asarray(vector) for label, vector in voiceprints.vectors.items()}
 
 
@@ -253,6 +217,8 @@ def _match_and_finalize_embeddings(
         # aggregated and normalized from phase 2 — the matching service's only
         # use for it on this path is that aggregation.
         matching_service = SpeakerMatchingService(db, embedding_service=None)
+        fingerprint = inputs.get("embedding_fingerprint")
+        matching_service.model_revision = fingerprint.model_revision if fingerprint else None
         logger.info(
             f"Starting speaker matching for {len(aggregated_embeddings)} speakers in file {file_id}"
         )
@@ -316,24 +282,26 @@ def _complete_and_meter_parent(
     )
 
 
-def _skip_for_policy(
+def _skip_stage(
     file_uuid: str,
     task_id: str,
     inputs: dict,
     pipeline_task_id: str | None,
     closes_pipeline: bool,
+    reason: str = "voiceprints_disabled_by_policy",
 ) -> dict:
-    """Finish the voiceprint stage without computing anything because policy forbids it.
+    """Finish the voiceprint stage without storing anything (policy forbids it, or the
+    vectors came from another model than ``speakers_v5`` holds).
 
     Does what the normal tail does that is not about voiceprints: completes this task row,
     completes and meters the parent run when this stage is its terminus, tells the user, and
-    releases the temp audio.
+    releases the temp audio. Reports ``skipped``, never ``success``.
     """
     from app.services.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
-    logger.info("Voiceprints are off by policy for file %s; skipping the voiceprint stage", file_id)
+    logger.info("Voiceprint stage for file %s skipped: %s", file_id, reason)
     with session_scope() as db:
         update_task_status(db, task_id, "completed", progress=1.0, completed=True)
         if closes_pipeline:
@@ -347,11 +315,13 @@ def _skip_for_policy(
     with contextlib.suppress(Exception):
         cleanup_temp_audio(file_uuid)
     _close_pipeline_task(pipeline_task_id if closes_pipeline else None)
-    return {"status": "skipped", "reason": "voiceprints_disabled_by_policy"}
+    return {"status": "skipped", "reason": reason}
 
 
 #: First retry delay after the voiceprint index could not answer; doubles per attempt.
 _INDEX_RETRY_COUNTDOWN_S = 30
+#: Engine failures worth another attempt (busy, draining, a deadline); the rest fail the stage.
+_ENGINE_RETRY_OUTCOMES = frozenset({Outcome.RETRY_LATER, Outcome.REQUEUE_INFRA, Outcome.RETRY_ONCE})
 
 
 @celery_app.task(
@@ -410,12 +380,25 @@ def extract_speaker_embeddings_task(
             # Dispatched before the switch flipped (or by a path that does not consult the
             # plan). Nothing is extracted, matched or stored, but the run still completes:
             # this stage may be its terminus.
-            return _skip_for_policy(file_uuid, task_id, inputs, pipeline_task_id, closes_pipeline)
+            return _skip_stage(file_uuid, task_id, inputs, pipeline_task_id, closes_pipeline)
 
         _set_task_progress(task_id, 0.2)
 
-        # Phase 2 — audio + extractor. NO DB session is held here.
-        aggregated_embeddings = _extract_aggregated_embeddings(file_uuid, task_id, inputs)
+        # Phase 2 — the engine extractor. NO DB session is held here.
+        aggregated_embeddings = _extract_aggregated_embeddings(inputs)
+        _set_task_progress(task_id, 0.6)
+        fingerprint = inputs.get("embedding_fingerprint")
+        if fingerprint is not None and speaker_space.refuses(
+            fingerprint.model_revision, what=f"the voiceprints of file {inputs['file_id']}"
+        ):
+            return _skip_stage(
+                file_uuid,
+                task_id,
+                inputs,
+                pipeline_task_id,
+                closes_pipeline,
+                reason="embedding_model_mismatch",
+            )
 
         # Phase 3 — write (DB only, short).
         speakers_processed = _match_and_finalize_embeddings(
@@ -456,6 +439,15 @@ def extract_speaker_embeddings_task(
             raise self.retry(exc=e, countdown=countdown) from e
         logger.error(f"Error in speaker embedding task for {file_uuid}: {str(e)}", exc_info=True)
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)
+    except EngineError as e:
+        # The engine's own text can quote the object key: only its status is kept.
+        if e.outcome in _ENGINE_RETRY_OUTCOMES and self.request.retries < self.max_retries:
+            countdown = e.retry_after_s or _INDEX_RETRY_COUNTDOWN_S * 2**self.request.retries
+            logger.warning(f"Voiceprint engine {e.status} for {file_uuid}; retry in {countdown}s")
+            raise self.retry(exc=e, countdown=countdown) from e
+        logger.error("Voiceprint engine call for %s failed (%s)", file_uuid, e.status)
+        failure = RuntimeError(f"voiceprint engine call failed ({e.status or 'unknown'})")
+        return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, failure)
     except Exception as e:
         logger.error(f"Error in speaker embedding task for {file_uuid}: {str(e)}", exc_info=True)
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)

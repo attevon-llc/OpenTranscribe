@@ -419,11 +419,18 @@ def test_the_held_voice_scans_use_indexes(db_session, seeded):
         "items": lambda: holds.held_items_page(db_session, seeded["run"].id, 0, 500),
         "profiles": lambda: holds.held_profiles_page(db_session, 0, 500),
         "profile_ids": lambda: holds.held_profile_ids(db_session, [1, 2, 3]),
+        "clusters": lambda: holds.held_clusters_page(db_session, 0, 500),
     }
     plans = {name: _core_plans(db_session, call) for name, call in calls.items()}
     assert all(len(p) == 1 for p in plans.values()), plans
     for (plan,) in plans.values():
-        for table in ("voiceprint_upgrade_item", "speaker", "speaker_profile"):
+        for table in (
+            "voiceprint_upgrade_item",
+            "speaker",
+            "speaker_profile",
+            "speaker_cluster",
+            "speaker_cluster_member",
+        ):
             assert f"Seq Scan on {table}\n" not in plan + "\n", plan
             assert f"Seq Scan on {table} " not in plan, plan
 

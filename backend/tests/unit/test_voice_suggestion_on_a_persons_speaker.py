@@ -237,7 +237,6 @@ def test_the_batch_script_records_no_suggestion_on_a_person_verified_speaker(
             return None
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
-    monkeypatch.setattr(script, "SpeakerEmbeddingService", lambda: None)
     monkeypatch.setattr(script, "get_speaker_embedding", lambda speaker_id: [0.1] * 256)
 
     def only_mine(speaker_id, *args, **kw):

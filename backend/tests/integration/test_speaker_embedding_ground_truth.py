@@ -18,7 +18,7 @@ same file the boundary fixtures were frozen from).
 Method:
 
 1. Collapse consecutive same-speaker words (gap <= 0.5s, matching the merge behaviour
-   `extract_embeddings_for_segments` itself uses via `merge_adjacent_segments`) into
+   the voiceprint window rule uses via `merge_adjacent_segments`) into
    contiguous turns, dropping unlabelled (`speaker is None`) runs.
 2. Take the 4 longest turns per speaker. All are comfortably longer than
    `SPEAKER_SEGMENT_MIN_DURATION` (1.0s) — the real pipeline's own floor for a segment worth

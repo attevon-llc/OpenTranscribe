@@ -7,8 +7,10 @@ description: How to safely upgrade OpenTranscribe between versions
 
 This guide covers how to safely upgrade OpenTranscribe between versions: preparation, the upgrade
 itself, rollback, and what to check afterwards. What changed in a particular release, and what to
-check for it, is on that release's page: [Upgrading to 0.7.0](./upgrading-to-0-7-0.md), then
-[Upgrading to 0.6.x](./upgrading-to-0-6-x.md) for older installs.
+check for it, is on that release's page: [Upgrading to 0.8.0](./upgrading-to-0-8-0.md) (its
+voiceprint upgrade is one-way: there is no rollback to 0.7.x), then
+[Upgrading to 0.7.0](./upgrading-to-0-7-0.md) and [Upgrading to 0.6.x](./upgrading-to-0-6-x.md)
+for older installs.
 
 :::note[`opentranscribe.sh`, not `opentr.sh`]
 `opentranscribe.sh` is the management script the installer places next to your compose files, and it

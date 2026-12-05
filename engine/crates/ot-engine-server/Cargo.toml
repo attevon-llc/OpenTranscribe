@@ -62,6 +62,8 @@ cargo_metadata.workspace = true
 # The pinned model repository and file lists the manifest must equal (tests/models_cli.rs).
 speakrs = { workspace = true, features = ["cpu"] }
 tempfile.workspace = true
+# The fake driver and NVML of the card-rule tests (src/card_rules.rs).
+ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 # The scripted backend of the diarization tests.
 ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support"] }
 tonic = { workspace = true, features = ["channel"] }

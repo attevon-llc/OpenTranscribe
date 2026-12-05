@@ -64,6 +64,36 @@ fn check_rejects_an_unknown_key_with_exit_2_and_the_key_path() {
 }
 
 #[test]
+fn check_rejects_a_card_key_that_names_no_card() {
+    let dir = tempfile::tempdir().unwrap();
+    for (body, key) in [
+        ("[gpu]\ndeclared = \"the big one\"\n", "gpu.declared"),
+        (
+            "[gpu]\nforbidden = [\"0\", \"03:00.7\"]\n",
+            "gpu.forbidden[1]",
+        ),
+    ] {
+        let file = write(&dir, "card.toml", body);
+        let out = engine(&["config", "check", file.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(2), "{body}");
+        assert!(text(&out.stderr).contains(key), "{}", text(&out.stderr));
+    }
+}
+
+#[test]
+fn check_accepts_card_keys_written_as_pci_bus_ids_and_uuids() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = "[gpu]\ndeclared = \"00000000:04:00.0\"\n\
+                forbidden = [\"00000000:03:00.0\", \"GPU-2ca96ee7-c611-0ddb-8797-36b18f42f6d5\"]\n";
+    let out = engine(&[
+        "config",
+        "check",
+        write(&dir, "card.toml", body).to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+}
+
+#[test]
 fn check_rejects_an_over_budget_file() {
     let dir = tempfile::tempdir().unwrap();
     let body = "[gpu]\nvram_budget_mb = 10\nheadroom_mb = 20\nreserved_external_mb = 0\n\

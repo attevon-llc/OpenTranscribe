@@ -17,6 +17,17 @@
 # is deleted.
 
 [gpu]
+# SWEEP-ONLY (identity, not a measurement): the card the sweep runs on, this host's RTX 3080 Ti
+# (nvidia-smi index 1, PCI 04:00). The engine reads the identity of the card it opened from the
+# driver and refuses to serve on any other, so a wrong ENGINE_GPU_DEVICE_ID or a CUDA ordering
+# mix-up stops here instead of on GPU 0. `./opentr.sh start dev --with-engine` exports
+# OT_ENGINE__GPU__DECLARED for the card it reserves, and that wins over this file when
+# `--gpu-device N` moves the engine.
+declared = "00000000:04:00.0"
+# SWEEP-ONLY (identity, not a measurement): never opened. This host's GPU 0, the A6000 at 03:00,
+# runs unrelated work. A host index cannot be proven inside a container (NVML numbers only the
+# cards it was given), so it is named by PCI bus id; the default `["0"]` fails closed there.
+forbidden = ["00000000:03:00.0"]
 # SWEEP-ONLY (L0-G item 3a): the card is 12288 MB; 1088 MB is left to the driver and the display.
 vram_budget_mb = 11200
 # SWEEP-ONLY (L0-G item 3a): slack for fragmentation, counted inside the budget.

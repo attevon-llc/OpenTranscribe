@@ -21,6 +21,15 @@ a container NVML numbers only the cards it was given, so there the forbidden and
 must be named by PCI bus id or UUID; a host index fails closed. Check a mapping without opening a
 device with `python3 scripts/gpu-device-order-probe.py`.
 
+The config keys are `[gpu] declared` (the card this engine must run on; empty declares none) and
+`[gpu] forbidden` (a list of cards that must never be opened; default `["0"]`). Both take a host
+index, a PCI bus id (`00000000:04:00.0`) or a `GPU-` UUID, and a malformed entry is rejected when
+the configuration loads (`config check`, `serve`). `ot_engine_server::card_rules::CardRules`
+parses them with the guard's own `CardRef` and runs `DeviceSelection::resolve` once per forbidden
+card, so declared and forbidden are matched by the one matcher in `ot-engine-gpu`. The compose
+overlay exports `OT_ENGINE__GPU__DECLARED` and `OT_ENGINE__GPU__FORBIDDEN` as PCI bus ids read from
+nvidia-smi for `ENGINE_GPU_DEVICE_ID` and `OT_FORBIDDEN_GPUS`, so `--gpu-device N` moves both.
+
 ## Patched upstream crates
 
 Where a patch to `scriptrs`, `speakrs` or `cudakit` is ready but not merged upstream, the engine

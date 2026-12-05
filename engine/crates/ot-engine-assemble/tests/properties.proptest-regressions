@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f498a224931e90d33f0718da48c0ca913cc45e3ab7b48d7c0ca533ed1e697820 # shrinks to input = [Segment { text: "yeah.", start: 27.8, end: 35.08, speaker: None, words: [] }, Segment { text: "right.", start: 20.48, end: 35.09, speaker: None, words: [] }]

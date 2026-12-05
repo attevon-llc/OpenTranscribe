@@ -257,7 +257,7 @@ def _sentences_with_words() -> dict:
         words = timed(text, t, 0.31, 0.02)
         raw.append(segment_of(words, text))
         t = words[-1]['end'] + 1.0
-    # A segment whose words do not match its text: word mapping stops at the first miss.
+    # A word the text lacks stays with the sentence before it.
     odd = timed('Alpha beta. Gamma delta. Epsilon zeta.', t, 0.3)
     odd[2]['word'] = ' MISSING'
     raw.append(segment_of(odd, 'Alpha beta. Gamma delta. Epsilon zeta.'))

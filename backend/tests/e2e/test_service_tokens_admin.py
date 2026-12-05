@@ -79,7 +79,10 @@ def test_service_token_lifecycle(admin_home: Page, backend_url: str, account_nam
     assert _TOKEN_RE.fullmatch(token), "the modal must show a well-formed otst_ token"
     expect(secret_box.get_by_role("button")).to_be_visible()
 
-    page.get_by_role("button", name="Close").click()
+    # Scoped to the secret's own dialog, and exact: its header X is named "Close dialog", and the
+    # page holds other buttons with "Close" in their name (strict mode refuses an ambiguous match).
+    secret_dialog = page.get_by_role("dialog").filter(has=secret_box)
+    secret_dialog.get_by_role("button", name="Close", exact=True).click()
     expect(secret_box).to_have_count(0)
     assert token not in page.content(), "the secret must not remain in the page after closing"
 

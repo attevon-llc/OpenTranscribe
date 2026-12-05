@@ -7,10 +7,8 @@ adjacent-segment overlaps. It runs on every completed transcription
 (``clean_segments`` is called from the storage pipeline).
 
 Six defects were found and verified against the real function (not inferred
-from reading the source) before being fixed. Three are fixed in production
-code and asserted here as fixes (1-3 below); three remain open defects, still
-pinned as characterization tests describing today's (undesired) behavior
-(4-6 below):
+from reading the source) before being fixed. All six are now fixed in production
+code and asserted here as fixes (1-6 below):
 
 1. **FIXED — the docstring lied about the default.** ``deduplicate_segments``'s
    docstring said ``overlap_threshold`` defaults to ``0.8``; the signature
@@ -41,33 +39,35 @@ pinned as characterization tests describing today's (undesired) behavior
    (Phase 2) and a non-adjacent time-overlapping near-duplicate (Phase 3),
    each now correctly removed/merged.
 
-4. **``_map_words_to_sentence`` gives up at the first non-matching word and
-   never resumes** (``sent_lower.find(...)`` returning ``-1`` breaks the loop
-   entirely, not just skips one word). A single normalization mismatch
-   between a transcription word and NLTK's sentence text truncates every word
-   after it — including ones that WOULD have matched — clipping ``sent_end`` to
-   an earlier word's timestamp and losing word-level timing on the sentence
-   after it too (the frozen ``word_offset`` is handed to the next sentence).
-   NOT fixed — out of scope for this change.
+4. **FIXED — ``_map_words_to_sentence`` gave up at the first non-matching word and
+   never resumed**, so every word after one normalization mismatch between a
+   transcription word and NLTK's sentence text was silently lost from the output
+   (and the next sentence lost its word timing too). Words are now assigned to
+   sentences by ``_assign_words_to_sentences``: a word that no sentence can claim
+   stays with the sentence of the word before it, so every input word lands in
+   exactly one output sentence, in order.
 
-5. **``_clamp_overlapping_timestamps`` clamps only ``start``, never ``end``**
-   (``segments[i]["start"] = prev_end``), so a segment whose ``end`` sits
-   before the clamped ``start`` becomes an invalid negative-duration segment
-   with no guard rejecting it. NOT fixed — out of scope for this change.
+5. **FIXED — ``_clamp_overlapping_timestamps`` could invert a segment.** It moved
+   ``start`` to the previous segment's ``end`` without looking at ``end``, so a kept
+   child wholly inside the previous segment came back with ``start > end`` (60.0 / 52.5
+   in the ``dedup_contained`` golden). A segment is now moved only when it extends past
+   the previous end; one wholly inside keeps its true times, and nothing is dropped.
 
-Following the characterization-test convention of ``tests/unit/test_chunking_service.py``
-and ``tests/unit/test_transcription_storage.py`` for the still-open defects (4-5):
-each defect test's docstring says this is TODAY's behavior, not desired behavior,
-and what should replace it once fixed.
+6. **FIXED — the word-timed split path dropped the parent's ``speaker`` while the
+   no-words path kept it.** Both now carry it.
+
+Each fix has a regression test below that failed on the old code.
 """
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 from app.utils.segment_dedup import _EXACT_DUPLICATE_MAX_GAP_S
+from app.utils.segment_dedup import _assign_words_to_sentences
 from app.utils.segment_dedup import _clamp_overlapping_timestamps
-from app.utils.segment_dedup import _map_words_to_sentence
+from app.utils.segment_dedup import clean_segments
 from app.utils.segment_dedup import deduplicate_segments
 from app.utils.segment_dedup import split_sentences_nltk
 
@@ -321,90 +321,115 @@ def test_phase3_catches_a_time_overlapping_near_duplicate_two_positions_apart():
 
 
 # ---------------------------------------------------------------------------
-# 4. OPEN DEFECT: _map_words_to_sentence: one mismatched word truncates everything after it
+# 4. FIXED: no word is lost when a sentence cannot claim it
 # ---------------------------------------------------------------------------
 
-
-def test_map_words_to_sentence_stops_at_the_first_unmatched_word():
-    """Direct pin on ``_map_words_to_sentence``: a mid-list mismatch truncates the match.
-
-    ``sentence_text`` contains "bar" and would match it, but the word list has
-    a "mismatch" token in between that literally does not appear anywhere in
-    the sentence text. ``sent_lower.find("mismatch", pos)`` returns -1, and the
-    function ``break``s instead of skipping just that one word — so "foo" and
-    "bar", which DO appear later in the sentence, are never consumed.
-    """
-    sentence_text = "Hello world foo bar."
-    words = [
-        {"word": "Hello", "start": 0.0, "end": 0.5},
-        {"word": "world", "start": 0.5, "end": 1.0},
-        {"word": "mismatch", "start": 1.0, "end": 1.5},
-        {"word": "foo", "start": 1.5, "end": 2.0},
-        {"word": "bar", "start": 2.0, "end": 2.5},
-    ]
-
-    matched, next_offset = _map_words_to_sentence(sentence_text, words, 0)
-
-    assert [w["word"] for w in matched] == ["Hello", "world"]
-    assert next_offset == 2, "stopped at the mismatched word, not consumed past it"
-    assert matched[-1]["end"] == 1.0, "the timestamp a truncated sent_end would inherit"
+_UNMATCHED_WORDS = [
+    {"word": "Hello", "start": 100.0, "end": 100.5},
+    {"word": "world", "start": 100.5, "end": 101.0},
+    {"word": "mismatch", "start": 101.0, "end": 101.5},
+    {"word": "foo", "start": 101.5, "end": 102.0},
+    {"word": "bar", "start": 102.0, "end": 102.5},
+    {"word": "Another", "start": 103.0, "end": 103.5},
+    {"word": "sentence", "start": 103.5, "end": 104.0},
+    {"word": "follows", "start": 104.0, "end": 104.5},
+    {"word": "nicely", "start": 104.5, "end": 105.0},
+    {"word": "today", "start": 105.0, "end": 105.5},
+]
 
 
-def test_split_sentences_nltk_truncates_sent_end_and_drops_the_next_sentence_timing():
-    """End-to-end pin: the truncation reaches ``split_sentences_nltk``'s output.
-
-    The segment's real word timestamps run through 102.5 ("bar." ends there),
-    but the mismatched "mismatch" token (never present in the sentence text)
-    truncates the first sentence's word match at "world", so ``sent_end`` is
-    pinned to 101.0 instead of 102.5. The frozen ``word_offset`` (2, still
-    pointing at "mismatch") is then handed to the second sentence, whose
-    ``_map_words_to_sentence`` call breaks on its very first word — so the
-    second sentence gets NO matched words and falls back to character-position
-    interpolation, discarding real word timestamps it should have used.
-    """
-    seg = _segment(
+def _unmatched_word_segment() -> dict[str, Any]:
+    return _segment(
         100.0,
         110.0,
         "Hello world foo bar. Another sentence follows nicely today.",
-        words=[
-            {"word": "Hello", "start": 100.0, "end": 100.5},
-            {"word": "world", "start": 100.5, "end": 101.0},
-            {"word": "mismatch", "start": 101.0, "end": 101.5},
-            {"word": "foo", "start": 101.5, "end": 102.0},
-            {"word": "bar", "start": 102.0, "end": 102.5},
-            {"word": "Another", "start": 103.0, "end": 103.5},
-            {"word": "sentence", "start": 103.5, "end": 104.0},
-            {"word": "follows", "start": 104.0, "end": 104.5},
-            {"word": "nicely", "start": 104.5, "end": 105.0},
-            {"word": "today", "start": 105.0, "end": 105.5},
-        ],
+        words=[dict(w) for w in _UNMATCHED_WORDS],
     )
 
-    result = split_sentences_nltk([seg])
 
-    assert len(result) == 2
-    assert result[0]["text"] == "Hello world foo bar."
-    assert result[0]["end"] == 101.0, "truncated at 'world', not the real 102.5 for 'bar.'"
-    assert result[1]["text"] == "Another sentence follows nicely today."
-    assert result[1]["words"] == [], "word timing lost entirely by the frozen offset"
+def test_assign_words_keeps_an_unmatched_word_with_the_sentence_before_it():
+    """A word no sentence contains joins the sentence of the word before it, and matching goes on."""
+    sentences = ["Hello world foo bar.", "Another sentence follows nicely today."]
+
+    groups = _assign_words_to_sentences(sentences, [dict(w) for w in _UNMATCHED_WORDS])
+
+    assert [[w["word"] for w in g] for g in groups] == [
+        ["Hello", "world", "mismatch", "foo", "bar"],
+        ["Another", "sentence", "follows", "nicely", "today"],
+    ]
+
+
+def test_assign_words_puts_a_leading_unmatched_word_in_the_first_sentence():
+    words = [
+        {"word": "zzz", "start": 0.0, "end": 0.1},
+        {"word": "One.", "start": 0.1, "end": 0.5},
+        {"word": "Two.", "start": 0.5, "end": 0.9},
+    ]
+
+    groups = _assign_words_to_sentences(["One.", "Two."], words)
+
+    assert [[w["word"] for w in g] for g in groups] == [["zzz", "One."], ["Two."]]
+
+
+def test_assign_words_keeps_words_with_no_text():
+    words = [
+        {"word": "One.", "start": 0.0, "end": 0.4},
+        {"word": " ", "start": 0.4, "end": 0.5},
+        {"word": "Two.", "start": 0.5, "end": 0.9},
+    ]
+
+    groups = _assign_words_to_sentences(["One.", "Two."], words)
+
+    assert [[w["word"] for w in g] for g in groups] == [["One.", " "], ["Two."]]
+
+
+def test_split_sentences_nltk_keeps_every_word_and_its_sentence_timing():
+    """The unmatched word no longer truncates the first sentence or blanks the second."""
+    result = split_sentences_nltk([_unmatched_word_segment()])
+
+    assert [s["text"] for s in result] == [
+        "Hello world foo bar.",
+        "Another sentence follows nicely today.",
+    ]
+    assert (result[0]["start"], result[0]["end"]) == (100.0, 102.5)
+    assert (result[1]["start"], result[1]["end"]) == (103.0, 105.5)
+    assert [w["word"] for s in result for w in s["words"]] == [w["word"] for w in _UNMATCHED_WORDS]
+
+
+def test_split_sentences_nltk_loses_no_word_for_any_mismatch_position():
+    """Property: with any one word renamed to something no sentence has, every word is kept once."""
+    text = "Dr. Smith went home. He slept soundly. Then he woke up."
+    names = text.replace(".", "").split()
+    broken_positions = []
+    for broken in range(len(names)):
+        words = [
+            {"word": " QQQ" if i == broken else f" {n}", "start": float(i), "end": i + 0.5}
+            for i, n in enumerate(names)
+        ]
+        seg = _segment(0.0, float(len(names)), text, words=words)
+
+        result = split_sentences_nltk([seg])
+
+        kept = [w["start"] for s in result for w in s["words"]]
+        if len(result) < 2 or kept != [w["start"] for w in words]:
+            broken_positions.append(broken)
+        if any(s["start"] > s["end"] for s in result):
+            broken_positions.append(broken)
+
+    assert len(names) == 11, "the property must run over every word position"
+    assert broken_positions == []
 
 
 # ---------------------------------------------------------------------------
-# 5. OPEN DEFECT: _clamp_overlapping_timestamps clamps start but never end
+# 5. FIXED: clamping never inverts a segment or a word
 # ---------------------------------------------------------------------------
 
 
-def test_clamp_overlapping_timestamps_can_produce_an_invalid_start_after_end():
-    """TODAY's gap: clamping ``start`` forward past a short segment's own ``end``.
+def test_clamp_leaves_a_segment_wholly_inside_its_predecessor_alone():
+    """The reproducer of the inversion: a kept child inside the previous segment.
 
-    Segment 1 spans ``[2.0, 5.0]`` and overlaps segment 0's ``[0.0, 10.0]``, so
-    its ``start`` is clamped to segment 0's ``end`` (10.0) per L411. Nothing
-    clamps or validates ``end`` against the new ``start``, so segment 1 comes
-    back as ``start=10.0, end=5.0`` — a negative-duration segment — with no
-    guard rejecting it. Its first word is clamped the same way, producing an
-    equally invalid word span. If a guard is added, this must fail and be
-    replaced with an assertion that end is also advanced (or the segment
-    dropped).
+    Moving its start to the previous end (10.0) put it after its own end (5.0). Its times are
+    true, so it keeps them: a contained segment cannot tile, and dropping it would drop words.
     """
     segments = [
         _segment(0.0, 10.0, "first"),
@@ -413,10 +438,123 @@ def test_clamp_overlapping_timestamps_can_produce_an_invalid_start_after_end():
 
     clamped = _clamp_overlapping_timestamps(segments)
 
+    assert clamped == 0
+    assert (segments[1]["start"], segments[1]["end"]) == (2.0, 5.0)
+    assert (segments[1]["words"][0]["start"], segments[1]["words"][0]["end"]) == (2.0, 2.5)
+
+
+def test_clamp_measures_overlap_against_the_furthest_end_so_far():
+    """After a contained segment the next one is still tiled against the long one before it."""
+    segments = [
+        _segment(0.0, 10.0, "long"),
+        _segment(2.0, 5.0, "inside"),
+        _segment(8.0, 12.0, "after"),
+    ]
+
+    clamped = _clamp_overlapping_timestamps(segments)
+
     assert clamped == 1
+    assert (segments[2]["start"], segments[2]["end"]) == (10.0, 12.0)
+
+
+def test_clamp_a_segment_ending_exactly_at_the_previous_end_is_not_collapsed():
+    segments = [_segment(0.0, 10.0, "long"), _segment(9.0, 10.0, "tail")]
+
+    assert _clamp_overlapping_timestamps(segments) == 0
+    assert (segments[1]["start"], segments[1]["end"]) == (9.0, 10.0)
+
+
+def test_clamp_moves_a_first_word_that_ends_before_the_new_start_to_a_point_at_it():
+    segments = [
+        _segment(0.0, 10.0, "first"),
+        _segment(
+            9.9,
+            12.0,
+            "second",
+            words=[
+                {"word": "a", "start": 9.9, "end": 9.95},
+                {"word": "b", "start": 10.0, "end": 11.0},
+            ],
+        ),
+    ]
+
+    assert _clamp_overlapping_timestamps(segments) == 1
+
     assert segments[1]["start"] == 10.0
-    assert segments[1]["end"] == 5.0
-    assert segments[1]["start"] > segments[1]["end"], "invalid negative-duration segment"
-    assert segments[1]["words"][0]["start"] == 10.0
-    assert segments[1]["words"][0]["end"] == 2.5
-    assert segments[1]["words"][0]["start"] > segments[1]["words"][0]["end"]
+    first = segments[1]["words"][0]
+    assert (first["start"], first["end"]) == (10.0, 10.0)
+
+
+def test_clamp_never_inverts_a_segment_or_word_for_every_sorted_triple():
+    """Property, checked exhaustively on a grid of intervals: any sorted input keeps ``start <= end``
+    and every word, and tiles except for segments wholly inside an earlier one."""
+    pool = [
+        (0.0, 10.0),
+        (0.0, 0.0),
+        (2.0, 5.0),
+        (8.0, 12.0),
+        (9.9, 10.0),
+        (9.9, 10.5),
+        (10.0, 11.0),
+    ]
+    violations = []
+    checked = 0
+    for triple in itertools.product(pool, repeat=3):
+        checked += 1
+        segments = []
+        for start, end in sorted(triple):
+            words = [
+                {"word": "a", "start": start, "end": min(end, start + 0.05)},
+                {"word": "b", "start": min(end, start + 0.1), "end": end},
+            ]
+            segments.append(_segment(start, end, "t", words=words))
+
+        _clamp_overlapping_timestamps(segments)
+
+        furthest = float("-inf")
+        for seg in segments:
+            inverted = seg["start"] > seg["end"] or any(w["start"] > w["end"] for w in seg["words"])
+            tiles = seg["start"] >= furthest or seg["end"] <= furthest
+            if inverted or not tiles or len(seg["words"]) != 2:
+                violations.append((triple, seg))
+            furthest = max(furthest, seg["end"])
+
+    assert checked == len(pool) ** 3
+    assert violations == []
+
+
+def test_clean_segments_never_inverts_the_dedup_contained_reproducer():
+    """The case the Rust port found: a 10 s coarse segment covered 25% by a child that stays."""
+    raw = [
+        _segment(50.0, 60.0, "barely covered coarse segment", words=[]),
+        _segment(50.0, 52.5, "only a short child", words=[]),
+    ]
+
+    out = clean_segments(raw, enable_sentence_splitting=False)
+
+    assert [s["text"] for s in out] == ["barely covered coarse segment", "only a short child"]
+    assert all(s["start"] <= s["end"] for s in out)
+
+
+# ---------------------------------------------------------------------------
+# 6. FIXED: both split paths carry the parent's speaker
+# ---------------------------------------------------------------------------
+
+
+def test_split_carries_the_parents_speaker_with_and_without_word_times():
+    text = "Dr. Smith went home. He slept soundly."
+    timed = _segment(
+        0.0,
+        4.0,
+        text,
+        speaker="SPEAKER_03",
+        words=[
+            {"word": f" {t}", "start": float(i), "end": i + 0.5} for i, t in enumerate(text.split())
+        ],
+    )
+    untimed = _segment(10.0, 14.0, text, speaker="SPEAKER_03", words=[])
+
+    result = split_sentences_nltk([timed, untimed])
+
+    assert len(result) == 4
+    assert [s.get("speaker") for s in result] == ["SPEAKER_03"] * 4

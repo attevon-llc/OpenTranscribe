@@ -109,12 +109,20 @@ proptest! {
         prop_assert!(out.iter().flat_map(|s| &s.words).all(|w| w.speaker.is_some()));
     }
 
-    /// After cleaning, each segment starts no earlier than the previous one ends.
+    /// After cleaning, no segment and no word ends before it starts, and each segment either
+    /// starts no earlier than the furthest end before it or lies wholly inside what came before.
     #[test]
-    fn cleaned_segments_tile_without_overlap(input in segments()) {
+    fn cleaned_segments_never_invert_and_tile_except_when_nested(input in segments()) {
         let out = clean_segments(input, None);
-        for pair in out.windows(2) {
-            prop_assert!(pair[1].start >= pair[0].end, "{pair:?}");
+        let mut furthest = f64::NEG_INFINITY;
+        for segment in &out {
+            prop_assert!(segment.start <= segment.end, "{segment:?}");
+            prop_assert!(segment.words.iter().all(|w| w.start <= w.end), "{segment:?}");
+            prop_assert!(
+                segment.start >= furthest || segment.end <= furthest,
+                "{segment:?} against {furthest}"
+            );
+            furthest = furthest.max(segment.end);
         }
     }
 

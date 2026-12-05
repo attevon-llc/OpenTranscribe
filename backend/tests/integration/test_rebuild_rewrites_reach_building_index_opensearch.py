@@ -47,20 +47,20 @@ def building_plane(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
     monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", f"{prefix}-read")
     live, building = topology.versioned_index_name(1), topology.versioned_index_name(2)
-    for name in (live, building):
-        create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-    apply_alias_actions(client, topology.create_actions(live))
-    for target in (live, building):
-        client.index(
-            index=target,
-            id="f1_0",
-            body={"file_uuid": "f1", "chunk_index": 0, "accessible_user_ids": [1, 2]},
-        )
-        client.index(index=target, id="f2_0", body={"file_uuid": "f2", "chunk_index": 0})
-    apply_alias_actions(client, topology.attach_building_actions(live, building))
-    for name in (live, building):
-        client.indices.refresh(index=name)
     try:
+        for name in (live, building):
+            create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
+        apply_alias_actions(client, topology.create_actions(live))
+        for target in (live, building):
+            client.index(
+                index=target,
+                id="f1_0",
+                body={"file_uuid": "f1", "chunk_index": 0, "accessible_user_ids": [1, 2]},
+            )
+            client.index(index=target, id="f2_0", body={"file_uuid": "f2", "chunk_index": 0})
+        apply_alias_actions(client, topology.attach_building_actions(live, building))
+        for name in (live, building):
+            client.indices.refresh(index=name)
         yield client, topology, live, building
     finally:
         for name in (live, building):

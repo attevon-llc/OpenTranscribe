@@ -49,7 +49,7 @@ _DECIDED = (
     "file_plane_query",
     "summary_plane_query",  # issue #963
     "summary_plane_clause",  # issue #963
-    "assistance_scope_filter",  # #1076 SQ-S: autocomplete and did-you-mean share it
+    "assistance_scope_filter",  # autocomplete and did-you-mean: its list carries the chunk arm
 )
 
 #: ``<module>::<function>`` -> why this reader must NOT carry the chunk-plane arm.
@@ -112,12 +112,12 @@ _ALLOWED: dict[str, str] = {
         "Not a chunks reader: it counts the audit-logs-* indices, the file only mentions the "
         "chunks index to classify names. An audit document has no doc_type."
     ),
+    "services/search/hybrid_highlight.py::hydrate_hybrid_highlights": (
+        "Same: it re-sends the text leg of the fused body it is handed, whose filters "
+        "_build_filters armed, narrowed to chunk ids that body returned (#1076 SQ-H)."
+    ),
     "services/search/split_bm25.py::_hydrate_page_highlights": (
         "Same: the collapse body's own filters, narrowed to ids that body returned."
-    ),
-    "services/search/hybrid_highlight.py::hydrate_hybrid_highlights": (
-        "Same, for the fused hybrid page (#1076 SQ-H): it re-sends the text leg's filters, "
-        "which _build_filters armed, narrowed to the ids of chunks that page returned."
     ),
 }
 

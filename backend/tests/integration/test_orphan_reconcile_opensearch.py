@@ -125,6 +125,17 @@ def sandbox(monkeypatch) -> Iterator[tuple[object, str]]:
         delete_test_index(client, chunks)
 
 
+def all_alias() -> str:
+    """The key the sweep reports the chunk plane under: its rewrite alias over every space.
+
+    Since f10f5f190 the sweep scans ``<write>_all`` so an orphan in any vector space is found;
+    ``point_chunks_plane`` created that alias over the sandbox index.
+    """
+    from app.services.search.chunk_index_topology import all_alias as _all_alias
+
+    return _all_alias()
+
+
 def _index_docs(client, index: str, file_uuid: str, n: int) -> None:
     for _ in range(n):
         client.index(index=index, body={"file_uuid": file_uuid})
@@ -158,18 +169,18 @@ def test_dry_run_lists_the_orphans_and_a_forced_run_spares_a_file_that_exists(
     assert anchor_file in stale_snapshot, "the snapshot must hold another file (anchor_file)"
     monkeypatch.setattr(sweeper, "_get_all_file_uuids_from_db", lambda: stale_snapshot)
 
-    unforced = sweeper.run_orphan_cleanup(dry_run=False)[chunks]
+    unforced = sweeper.run_orphan_cleanup(dry_run=False)[all_alias()]
     assert unforced["refused"] == "ratio_guard"
     assert unforced["deleted_docs"] == 0
 
-    listing = sweeper.run_orphan_cleanup(dry_run=True)[chunks]
+    listing = sweeper.run_orphan_cleanup(dry_run=True)[all_alias()]
     assert listing["orphan_keys"] == orphans
     assert listing["orphan_keys_truncated"] is False
     assert listing["orphaned_docs"] == _ORPHANS
     assert listing["rechecked_present"] == 1
     assert _uuids_in(client, chunks)[existing_file] == 3, "a dry run deleted something"
 
-    forced = sweeper.run_orphan_cleanup(dry_run=False, force=True)[chunks]
+    forced = sweeper.run_orphan_cleanup(dry_run=False, force=True)[all_alias()]
     assert forced["refused"] is None
     assert forced["deleted_docs"] == _ORPHANS
     assert _uuids_in(client, chunks) == {existing_file: 3}
@@ -184,6 +195,6 @@ def test_force_never_overrides_an_empty_postgres_side(sandbox, monkeypatch):
     client.indices.refresh(index=chunks)
     monkeypatch.setattr(sweeper, "_get_all_file_uuids_from_db", set)
 
-    forced = sweeper.run_orphan_cleanup(dry_run=False, force=True)[chunks]
+    forced = sweeper.run_orphan_cleanup(dry_run=False, force=True)[all_alias()]
     assert forced["refused"] == "empty_valid_set"
     assert sum(_uuids_in(client, chunks).values()) == 40

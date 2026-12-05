@@ -32,21 +32,17 @@ from app.services.file_availability import index_availability
 from app.services.search import hybrid_search_service as hss
 from app.services.search import search_infra
 from app.services.search import suggestions
+from tests.fixtures.chunks_plane import ConcreteChunkIndices
 from tests.fixtures.opensearch_filter_eval import matches_all
 
 SUGGESTIONS = "/api/search/suggestions"
-
-
-class _FakeIndices:
-    def exists(self, index: str) -> bool:  # stub signature parity
-        return True
 
 
 class _FakeSuggestionsCluster:
     """Stub cluster that honours each leg's ``filter`` list, like a real one would."""
 
     def __init__(self) -> None:
-        self.indices = _FakeIndices()
+        self.indices = ConcreteChunkIndices()
         self.msearch_calls: list[list[dict[str, Any]]] = []
         self.title_docs: list[dict[str, Any]] = []
         self.speaker_docs: list[dict[str, Any]] = []  # plus "speaker", "doc_count"

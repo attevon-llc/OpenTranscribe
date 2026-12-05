@@ -1,0 +1,28 @@
+# The pin ledger: every upstream crate we patch, the tag the patches apply to, and the patches
+# in the order they apply. Checked by `cargo xtask upstream check` (see UPSTREAM_PRS.md).
+#
+# The patched source is a local clone at `local_clone`, branch `local_branch` = `upstream_tag`
+# plus exactly the listed patches (owner rule of 2026-12-05: no published fork, no push, no PR
+# to avencera until our end-to-end build passes). `fork_repo` and `fork_rev` are reserved for a
+# possible later fork and must stay empty: the checker rejects them.
+#
+# Each patch's `proposal` is its id in docs/design/v080_upstream_proposals.md, whose `## <id>:`
+# heading holds the held PR text. Fill `upstream_pr` when the PR is opened. If a patch is
+# regenerated, update its sha256 here in the same commit.
+
+[[crate]]
+name = "scriptrs"
+upstream_repo = "https://github.com/avencera/scriptrs"
+upstream_tag = "v0.5.1"
+upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
+local_clone = "/mnt/nvm/repos/scriptrs"
+local_branch = "ot/v080-explicit-cache-budget"
+fork_repo = ""
+fork_rev = ""
+
+[[crate.patch]]
+file = "patches/scriptrs/0001-explicit-cache-budget.patch"
+sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
+proposal = "U1"
+upstream_pr = ""
+fork_by = "wave-2"

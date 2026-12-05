@@ -6,18 +6,28 @@
 #![forbid(unsafe_code)]
 
 mod licences;
+mod upstream;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: cargo xtask <task>\n\n\
-tasks:\n  licences [--check]   write (or verify) THIRD_PARTY_LICENSES.md with cargo-about";
+tasks:\n  licences [--check]   write (or verify) THIRD_PARTY_LICENSES.md with cargo-about\n  \
+upstream check [--offline] [--local] [--online] [--engine-dir <dir>]\n                       \
+verify upstream/pins.toml; --local proves the patched clones, --online replays the patches\n                       \
+onto a fresh checkout of each upstream tag";
 
 /// A parsed command line.
 #[derive(Debug, PartialEq, Eq)]
 enum Task {
     Help,
-    Licences { check: bool },
+    Licences {
+        check: bool,
+    },
+    UpstreamCheck {
+        modes: upstream::Modes,
+        engine: Option<PathBuf>,
+    },
 }
 
 /// Parses the arguments after the program name; `Err` carries the message to print.
@@ -31,8 +41,31 @@ fn parse(args: &[String]) -> Result<Task, String> {
         ["-h" | "--help"] => Ok(Task::Help),
         ["licences"] => Ok(Task::Licences { check: false }),
         ["licences", "--check"] => Ok(Task::Licences { check: true }),
+        ["upstream", "check", rest @ ..] => parse_upstream(rest),
         other => Err(format!("unknown arguments {other:?}\n{USAGE}")),
     }
+}
+
+fn parse_upstream(flags: &[&str]) -> Result<Task, String> {
+    let mut modes = upstream::Modes {
+        local: false,
+        online: false,
+    };
+    let mut engine = None;
+    let mut rest = flags.iter();
+    while let Some(flag) = rest.next() {
+        match *flag {
+            "--offline" => {}
+            "--local" => modes.local = true,
+            "--online" => modes.online = true,
+            "--engine-dir" => match rest.next() {
+                Some(dir) => engine = Some(PathBuf::from(dir)),
+                None => return Err(format!("--engine-dir needs a directory\n{USAGE}")),
+            },
+            other => return Err(format!("unknown flag {other}\n{USAGE}")),
+        }
+    }
+    Ok(Task::UpstreamCheck { modes, engine })
 }
 
 /// The engine workspace root: the parent of this crate's manifest directory.
@@ -62,6 +95,19 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Task::UpstreamCheck { modes, engine } => {
+            let root = engine.unwrap_or_else(workspace_root);
+            match upstream::run(&root, modes) {
+                Ok(()) => {
+                    println!("upstream pins: ok");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("xtask upstream: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
     }
 }
 

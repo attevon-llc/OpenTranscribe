@@ -1,0 +1,206 @@
+//! The pin ledger, `engine/upstream/pins.toml`, and the checks that need no git.
+//!
+//! One `[[crate]]` per avencera crate we patch, each with an ordered `[[crate.patch]]` list.
+//! The patched source is a local clone (`local_clone`, branch `local_branch`) that Docker takes
+//! as a build context; `fork_repo` and `fork_rev` are reserved for a published fork and must stay
+//! empty until the owner allows one. Parsing follows the `toml` crate's serde support
+//! (<https://docs.rs/toml/1.2.3/toml/>), and unknown keys are rejected so a typo cannot hide.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use sha2::{Digest as _, Sha256};
+
+/// The whole ledger file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ledger {
+    /// One entry per patched crate.
+    #[serde(rename = "crate", default)]
+    pub crates: Vec<CrateEntry>,
+}
+
+/// One patched crate.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrateEntry {
+    /// Crate name; also the directory under `patches/`.
+    pub name: String,
+    /// Upstream git URL.
+    pub upstream_repo: String,
+    /// Upstream tag the patches apply to.
+    pub upstream_tag: String,
+    /// The commit that tag must resolve to.
+    pub upstream_commit: String,
+    /// Path of the local clone holding the patched branch (empty: no local clone).
+    #[serde(default)]
+    pub local_clone: String,
+    /// The branch in that clone: `upstream_tag` plus the patches.
+    #[serde(default)]
+    pub local_branch: String,
+    /// Reserved for a published fork; must be empty.
+    #[serde(default)]
+    pub fork_repo: String,
+    /// Reserved for a published fork; must be empty.
+    #[serde(default)]
+    pub fork_rev: String,
+    /// The patches, in the order they apply.
+    #[serde(default)]
+    pub patch: Vec<PatchEntry>,
+}
+
+/// One patch file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PatchEntry {
+    /// Path relative to `engine/upstream/`.
+    pub file: String,
+    /// Hex sha256 of the file.
+    pub sha256: String,
+    /// The proposal id (`U1`): its held PR text is a `## U1:` heading in the proposals document.
+    pub proposal: String,
+    /// URL once a PR or issue is open.
+    #[serde(default)]
+    pub upstream_pr: String,
+    /// When the patch must move into a fork if unmerged.
+    #[serde(default)]
+    pub fork_by: String,
+}
+
+/// Where the ledger's inputs live, from the engine workspace root.
+pub struct Layout {
+    /// `engine/upstream/`.
+    pub upstream: PathBuf,
+    /// `engine/deny.toml`.
+    pub deny: PathBuf,
+    /// `docs/design/v080_upstream_proposals.md`.
+    pub proposals: PathBuf,
+}
+
+impl Layout {
+    /// The layout under an engine workspace root.
+    #[must_use]
+    pub fn new(engine: &Path) -> Self {
+        let repo = engine.parent().unwrap_or(engine);
+        Self {
+            upstream: engine.join("upstream"),
+            deny: engine.join("deny.toml"),
+            proposals: repo.join("docs/design/v080_upstream_proposals.md"),
+        }
+    }
+}
+
+/// Hex sha256 of a file.
+fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
+    let bytes = std::fs::read(path)?;
+    Ok(Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// The `.patch` files directly inside `dir` (a `draft/` subdirectory is not looked into).
+fn patch_files(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "patch"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Every problem the ledger has that needs no git: files, hashes, order, proposals, reserved
+/// fields and the `deny.toml` git-source allowlist.
+#[must_use]
+pub fn offline_problems(ledger: &Ledger, layout: &Layout) -> Vec<String> {
+    let proposals = std::fs::read_to_string(&layout.proposals).unwrap_or_default();
+    let mut problems = Vec::new();
+    for entry in &ledger.crates {
+        problems.extend(crate_problems(entry, layout, &proposals));
+    }
+    problems.extend(deny_problems(layout));
+    problems
+}
+
+fn crate_problems(entry: &CrateEntry, layout: &Layout, proposals: &str) -> Vec<String> {
+    let name = &entry.name;
+    let mut problems = Vec::new();
+    if !entry.fork_repo.is_empty() || !entry.fork_rev.is_empty() {
+        problems.push(format!(
+            "{name}: fork_repo and fork_rev are reserved; no published fork is allowed yet"
+        ));
+    }
+    let listed: Vec<&str> = entry.patch.iter().map(|p| p.file.as_str()).collect();
+    if listed.windows(2).any(|pair| pair[0] >= pair[1]) {
+        problems.push(format!("{name}: patches are not listed in file-name order"));
+    }
+    for patch in &entry.patch {
+        problems.extend(patch_problems(name, patch, layout, proposals));
+    }
+    let dir = layout.upstream.join("patches").join(name);
+    for file in patch_files(&dir) {
+        if !listed
+            .iter()
+            .any(|l| Path::new(l).file_name().is_some_and(|f| *f == *file))
+        {
+            problems.push(format!(
+                "{name}: {file} is in patches/{name}/ but not in pins.toml"
+            ));
+        }
+    }
+    problems
+}
+
+fn patch_problems(name: &str, patch: &PatchEntry, layout: &Layout, proposals: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let path = layout.upstream.join(&patch.file);
+    match sha256_hex(&path) {
+        Err(error) => problems.push(format!("{name}: cannot read {}: {error}", patch.file)),
+        Ok(actual) if actual != patch.sha256 => problems.push(format!(
+            "{name}: {} sha256 is {actual}, pins.toml says {}",
+            patch.file, patch.sha256
+        )),
+        Ok(_) => {}
+    }
+    if patch.fork_by.is_empty() {
+        problems.push(format!("{name}: {} has no fork_by date", patch.file));
+    }
+    if !patch.upstream_pr.is_empty()
+        && !patch
+            .upstream_pr
+            .starts_with("https://github.com/avencera/")
+    {
+        problems.push(format!(
+            "{name}: {} upstream_pr is not an avencera GitHub URL: {}",
+            patch.file, patch.upstream_pr
+        ));
+    }
+    let heading = format!("## {}:", patch.proposal);
+    if !proposals.lines().any(|line| line.starts_with(&heading)) {
+        problems.push(format!(
+            "{name}: {} has no held PR text: no `{heading}` heading in the proposals document",
+            patch.file
+        ));
+    }
+    problems
+}
+
+/// `deny.toml` may allow git sources only for published forks, and none is allowed yet.
+fn deny_problems(layout: &Layout) -> Vec<String> {
+    let text = std::fs::read_to_string(&layout.deny).unwrap_or_default();
+    let allowed = text.parse::<toml::Table>().ok().and_then(|table| {
+        table
+            .get("sources")?
+            .get("allow-git")?
+            .as_array()
+            .map(Vec::len)
+    });
+    match allowed {
+        Some(0) => Vec::new(),
+        _ => vec!["deny.toml: sources.allow-git must be an empty list (no published fork)".into()],
+    }
+}

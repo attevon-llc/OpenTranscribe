@@ -46,9 +46,9 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.file_route_queries import get_owned_file_by_uuid
+from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.privacy import file_consent
 from app.utils import benchmark_timing
-from app.utils.whisper_model_choice import require_servable_whisper_model
 
 logger = logging.getLogger(__name__)
 

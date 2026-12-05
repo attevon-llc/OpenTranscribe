@@ -20,6 +20,10 @@ const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   language_support: 'multilingual',
   supports_translation: true,
   is_default: false,
+  family: 'whisper',
+  language_count: 99,
+  timestamp_grid_ms: 20,
+  licence_id: 'MIT',
   downloaded: false,
   partial: false,
   present_bytes: 0,
@@ -61,6 +65,15 @@ describe('rowView', () => {
     expect(v.status).toBe('downloaded');
     expect(v.showDownload).toBe(false);
     expect(v.activateDisabled).toBe(false);
+  });
+
+  it('offers no Set active on a Parakeet model: only Whisper can be the pinned model', () => {
+    const v = rowView(
+      entry({ id: 'parakeet-tdt-0.6b-v3', family: 'parakeet', downloaded: true }),
+      null
+    );
+    expect(v.showActivate).toBe(false);
+    expect(v.status).toBe('downloaded');
   });
 
   it('marks the active model and offers nothing to activate', () => {

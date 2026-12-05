@@ -25,7 +25,7 @@ import logging
 import os
 import sys
 
-from app.core import local_whisper_catalog
+from app.core import local_asr_catalog
 from app.services.local_models import downloader
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -56,8 +56,8 @@ def main(argv: list[str]) -> int:
         _emit({"ok": False, "code": "download_failed"})
         return 2
 
-    model_id = local_whisper_catalog.canonical_id(args.model)
-    entry = local_whisper_catalog.get(model_id) if model_id else None
+    model_id = local_asr_catalog.canonical_id(args.model)
+    entry = local_asr_catalog.get(model_id) if model_id else None
     if entry is None:
         _emit({"ok": False, "code": "unknown_local_model"})
         return 2

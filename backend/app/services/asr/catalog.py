@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.local_whisper_catalog import provider_model_dicts
+from app.core.local_asr_catalog import provider_model_dicts
 
 # Two capability fields every provider entry carries (a model entry overrides where it
 # differs), both filled from what the provider MODULE does, never from vendor docs:

@@ -383,7 +383,7 @@ done
 # ─── 2. Independent artifact check ──────────────────────────────────────────
 whisper_repo="$(run_in_image catalog "$PROBE_TIMEOUT_S" "$DOWNLOADER_IMAGE" python -c '
 import os
-from app.core.local_whisper_catalog import canonical_id, get
+from app.core.local_asr_catalog import canonical_id, get
 entry = get(canonical_id(os.environ["WHISPER_MODEL"]) or "")
 print(entry.repo_id if entry else "")' 2>/dev/null | tail -1 || true)"
 selected_csv="$(IFS=,; echo "${GROUPS_TO_RUN[*]}")"

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 #
 # This is NOT an allow-list. It exists so models already present in the cache under a legacy
 # name (``distil-*``, ``large``, ``turbo``) are still recognised and resolved. What a deployment
-# may newly download or select is ``core/local_whisper_catalog``.
+# may newly download or select is ``core/local_asr_catalog``.
 _SHORT_NAME_TO_REPO: dict[str, str] = {
     "tiny.en": "Systran/faster-whisper-tiny.en",
     "tiny": "Systran/faster-whisper-tiny",
@@ -111,11 +111,6 @@ def discover_local_models() -> list[dict]:
     # Sort by short name for stable ordering
     found.sort(key=lambda m: m["short_name"])
     return found
-
-
-def get_downloaded_model_names() -> set[str]:
-    """Return a set of short names of locally downloaded Whisper models."""
-    return {m["short_name"] for m in discover_local_models()}
 
 
 def resolve_loadable_model_name(model_name: str) -> str:

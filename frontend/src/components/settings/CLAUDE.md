@@ -55,6 +55,10 @@ AdminTaskHealthPanel).
   routing to one panel at a time. Owns `activeSection` (from `settingsModalStore`) and shared
   modals (ConfirmationModal, ProcessingDetailsModal).
 - `UserProfileSettings.svelte` — account/profile section.
+- `AsrEngineSettings.svelte` (#366) — the ASR engine picker (Auto (speed) / Parakeet / Whisper) at the
+  top of the Transcription → Provider & Model tab. Saves on change through `asr_family`; disabled with
+  an explanation while `engine_backend_active` is false (Python path). Options and the disabled rule
+  live in `$lib/settings/asrFamily`; the per-file model groups in `$lib/settings/perFileModel`.
 - `FileStatusSettings.svelte` — the condensed File Status (System group, every user): status counts,
   files needing attention and the last 24 h of uploads from `GET /my-files/status` (same `apiCache`
   key as the full page), plus an "Open full screen" **anchor** to `/file-status` (an `<a>`, so it

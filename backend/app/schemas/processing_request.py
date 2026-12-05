@@ -1,6 +1,6 @@
 """Request bodies that carry processing options: reprocess and prepare-upload.
 
-Both validate the same speaker-count and Whisper-model options; ``VALID_LOCAL_WHISPER_MODELS``
+Both validate the same speaker-count and Whisper-model options; ``VALID_LOCAL_ASR_MODELS``
 is the catalog the model check gates on.
 """
 
@@ -14,10 +14,10 @@ from pydantic import field_validator
 from pydantic import model_validator
 
 from app.core.languages import WHISPER_LANGUAGES
-from app.core.local_whisper_catalog import LOCAL_WHISPER_MODEL_IDS
+from app.core.local_asr_catalog import LOCAL_ASR_MODEL_IDS
 
 # The catalog is the one list of local Whisper models (#1246).
-VALID_LOCAL_WHISPER_MODELS = LOCAL_WHISPER_MODEL_IDS
+VALID_LOCAL_ASR_MODELS = LOCAL_ASR_MODEL_IDS
 
 
 class ReprocessRequest(BaseModel):
@@ -107,9 +107,9 @@ class ReprocessRequest(BaseModel):
         if v is None:
             return v
         v = v.strip()
-        if v and v not in VALID_LOCAL_WHISPER_MODELS:
+        if v and v not in VALID_LOCAL_ASR_MODELS:
             raise ValueError(
-                f"Unknown Whisper model '{v}'. Valid models: {sorted(VALID_LOCAL_WHISPER_MODELS)}"
+                f"Unknown Whisper model '{v}'. Valid models: {sorted(VALID_LOCAL_ASR_MODELS)}"
             )
         return v or None
 
@@ -275,9 +275,9 @@ class PrepareUploadRequest(BaseModel):
         if v is None:
             return v
         v = v.strip()
-        if v and v not in VALID_LOCAL_WHISPER_MODELS:
+        if v and v not in VALID_LOCAL_ASR_MODELS:
             raise ValueError(
-                f"Unknown Whisper model '{v}'. Valid models: {sorted(VALID_LOCAL_WHISPER_MODELS)}"
+                f"Unknown Whisper model '{v}'. Valid models: {sorted(VALID_LOCAL_ASR_MODELS)}"
             )
         return v or None
 

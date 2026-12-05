@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
+from app.core.constants import DEFAULT_ASR_FAMILY
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_ENABLED
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
@@ -22,6 +23,7 @@ from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
 from app.core.constants import DEFAULT_VAD_MIN_SPEECH_MS
 from app.core.constants import DEFAULT_VAD_SPEECH_PAD_MS
 from app.core.constants import DEFAULT_VAD_THRESHOLD
+from app.core.constants import VALID_ASR_FAMILIES
 from app.core.constants import VALID_DIARIZATION_SOURCES
 from app.core.constants import VALID_SPEAKER_PROMPT_BEHAVIORS
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
@@ -30,6 +32,7 @@ from app.core.languages import DEFAULT_TRANSLATE_TO_ENGLISH
 
 # Type alias for speaker prompt behavior
 SpeakerPromptBehavior = Literal["always_prompt", "use_defaults", "use_custom"]
+AsrFamily = Literal["auto", "parakeet", "whisper"]
 
 
 class TranscriptionSettings(BaseModel):
@@ -132,6 +135,20 @@ class TranscriptionSettings(BaseModel):
         default=None,
         description="The saved ASR configuration used for speakers when the source is asr_config",
     )
+    asr_family: AsrFamily = Field(
+        default=DEFAULT_ASR_FAMILY,
+        description=(
+            "ASR engine preference: 'auto' (the engine routes by speed and language), "
+            "'parakeet' (NVIDIA Parakeet) or 'whisper'"
+        ),
+    )
+    engine_backend_active: bool = Field(
+        default=False,
+        description=(
+            "Whether the engine backend serves transcription. When false the Python path runs "
+            "one Whisper model and asr_family has no effect."
+        ),
+    )
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -233,6 +250,9 @@ class TranscriptionSettingsUpdate(BaseModel):
         default=None,
         description="The saved ASR configuration to use for speakers with source asr_config",
     )
+    asr_family: AsrFamily | None = Field(
+        default=None, description="ASR engine preference: 'auto', 'parakeet' or 'whisper'"
+    )
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -305,6 +325,12 @@ class TranscriptionSystemDefaults(BaseModel):
     valid_diarization_sources: list[str] = Field(
         default=list(VALID_DIARIZATION_SOURCES),
         description="Valid diarization source options",
+    )
+    asr_family_default: str = Field(
+        default=DEFAULT_ASR_FAMILY, description="Deployment default ASR engine preference"
+    )
+    valid_asr_families: list[str] = Field(
+        default=list(VALID_ASR_FAMILIES), description="Valid ASR engine preferences"
     )
 
     model_config = ConfigDict(

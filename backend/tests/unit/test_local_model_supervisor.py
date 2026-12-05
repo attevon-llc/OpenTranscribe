@@ -16,7 +16,7 @@ import pytest
 from fixtures.hf_cache import make_complete_repo
 from fixtures.mock_hf_hub import default_repo
 
-from app.core import local_whisper_catalog as catalog
+from app.core import local_asr_catalog as catalog
 from app.services.local_models import cache
 from app.services.local_models import downloader
 from app.services.local_models import supervisor
@@ -25,7 +25,7 @@ from app.services.local_models.state import DownloadStore
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("local_model_redis")]
 
 
-def _entry(model_id: str) -> catalog.LocalWhisperModel:
+def _entry(model_id: str) -> catalog.LocalAsrModel:
     entry = catalog.get(model_id)
     assert entry is not None
     return entry

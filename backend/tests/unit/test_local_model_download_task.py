@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from fixtures.mock_hf_hub import default_repo
 
-from app.core import local_whisper_catalog as catalog
+from app.core import local_asr_catalog as catalog
 from app.core.celery import celery_app
 from app.core.constants import NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD
 from app.core.queues import CeleryQueues
@@ -21,7 +21,7 @@ from app.tasks import local_model_download as task_module
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("local_model_redis")]
 
 
-def _entry(model_id: str) -> catalog.LocalWhisperModel:
+def _entry(model_id: str) -> catalog.LocalAsrModel:
     entry = catalog.get(model_id)
     assert entry is not None
     return entry

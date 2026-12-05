@@ -17,6 +17,7 @@
   import TranscriptionLanguageSettings from '$components/settings/TranscriptionLanguageSettings.svelte';
   import TranscriptionAccuracySettings from '$components/settings/TranscriptionAccuracySettings.svelte';
   import ASRSettings from '$components/settings/ASRSettings.svelte';
+  import AsrEngineSettings from '$components/settings/AsrEngineSettings.svelte';
   import CustomVocabularySettings from '$components/settings/CustomVocabularySettings.svelte';
   import {
     transcriptionTabs,
@@ -100,6 +101,7 @@
     >
       {#if visited['tx-provider']}
         <p class="tab-description">{$t('settings.asrProvider.description')}</p>
+        <AsrEngineSettings />
         <ASRSettings
           {isAdmin}
           {isSuperAdmin}

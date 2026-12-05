@@ -7,7 +7,12 @@
  * and timing flags come from the same ASR catalog as the Settings pickers: nothing is named
  * here by hand, so a catalog change reaches every surface.
  */
-import { ASRSettingsApi, type ASRProviderInfo, type ASRStatusResponse } from '$lib/api/asrSettings';
+import {
+  ASRSettingsApi,
+  type ASRProviderInfo,
+  type ASRStatusResponse,
+  type LocalModelFamily,
+} from '$lib/api/asrSettings';
 import { modelCapability, type ModelCapability } from './asrCapabilities';
 
 /** The one model the Fast option requests (the server routes it to the CPU worker). */
@@ -21,7 +26,9 @@ export interface PerFileFacts {
 export interface PerFileOption {
   /** What is sent as `whisper_model`; null keeps the user's transcription setting. */
   value: string | null;
-  kind: 'default' | 'fast';
+  kind: 'default' | 'fast' | 'local';
+  /** Set on a downloaded local model of the engine path: the group it is listed under. */
+  family: LocalModelFamily | null;
   /** Runs on this server (its speakers come from this server's detector). */
   local: boolean;
   /** Cloud vendor shown in the label; null for this server. */
@@ -37,6 +44,7 @@ export function optionName(
   translate: (key: string, vars?: Record<string, string>) => string
 ): string {
   if (option.kind === 'fast') return translate('uploader.fastProcessingOption');
+  if (option.kind === 'local') return option.model;
   return option.vendor
     ? translate('uploader.cloudDefaultOption', { provider: option.vendor, model: option.model })
     : translate('uploader.highQualityOption', { model: option.model });
@@ -69,9 +77,35 @@ function defaultTarget(
   };
 }
 
+/** The downloaded local models of the engine path, except the one the first option already runs. */
+function engineLocalOptions(
+  facts: PerFileFacts | null,
+  runningModel: string | null
+): PerFileOption[] {
+  // The engine loads models lazily, so only there can any downloaded model be chosen per file.
+  if (!facts?.status.engine_backend_active || facts.status.deployment_mode === 'lite') return [];
+  const providers = facts.providers;
+  const local = providers.find((p) => p.id === 'local');
+  return (local?.models ?? [])
+    .filter((m) => m.downloaded && m.family && m.id !== FAST_MODEL && m.id !== runningModel)
+    .map(
+      (m): PerFileOption => ({
+        value: m.id,
+        kind: 'local',
+        family: m.family ?? null,
+        local: true,
+        vendor: null,
+        model: m.display_name,
+        capability: modelCapability(providers, 'local', m.id),
+      })
+    );
+}
+
 /**
  * The options in display order. Lite transcribes in the cloud only, so it has no Fast option
- * (the server refuses a per-file model there).
+ * (the server refuses a per-file model there). Where the engine serves transcription every
+ * downloaded local model is offered after them, so a Parakeet or a larger Whisper model can be
+ * chosen for one file; the Python path can only run its pinned model.
  */
 export function perFileOptions(facts: PerFileFacts | null, adminModel: string): PerFileOption[] {
   const status = facts?.status;
@@ -82,6 +116,7 @@ export function perFileOptions(facts: PerFileFacts | null, adminModel: string): 
     {
       value: null,
       kind: 'default',
+      family: null,
       local: !cloud,
       vendor: cloud ? info?.display_name ?? providerId : null,
       model,
@@ -92,11 +127,13 @@ export function perFileOptions(facts: PerFileFacts | null, adminModel: string): 
     options.push({
       value: FAST_MODEL,
       kind: 'fast',
+      family: null,
       local: true,
       vendor: null,
       model: FAST_MODEL,
       capability: facts ? modelCapability(providers, 'local', FAST_MODEL) : null,
     });
   }
+  options.push(...engineLocalOptions(facts, cloud ? null : model));
   return options;
 }

@@ -261,6 +261,14 @@ def native_provenance(base_url: str | None = None) -> tuple[str, str | None]:
     return "native", NATIVE_MODEL_NAME
 
 
+def engine_backend_active(base_url: str | None = None) -> bool:
+    """True when the target behind the URL is the engine (``/healthz`` names ``ot-engine``).
+
+    Uses the TTL-cached ``/healthz`` body, so a settings read adds no request per call.
+    """
+    return sidecar_status(base_url).get("engine") == ENGINE_ID
+
+
 def engine_status(base_url: str | None = None) -> dict[str, Any] | None:
     """Identity and ``Admin.Capacity`` of the engine behind the URL, or ``None`` for the sidecar.
 

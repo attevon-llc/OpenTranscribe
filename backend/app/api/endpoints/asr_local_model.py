@@ -29,7 +29,7 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core import local_whisper_catalog
+from app.core import local_asr_catalog
 from app.core.config import settings
 from app.core.constants import WHISPER_WORKER_PREFIXES
 from app.core.exceptions import DomainError
@@ -139,8 +139,8 @@ def set_active_local_model(
     # PyTorch checkpoint `nyrahealth/CrisperWhisper` (no CT2 model.bin, so faster-whisper cannot
     # load it) resolve to their loadable catalog entry; any other name, including an arbitrary
     # `org/repo`, is refused.
-    model_id = local_whisper_catalog.canonical_id(requested)
-    entry = local_whisper_catalog.get(model_id) if model_id else None
+    model_id = local_asr_catalog.canonical_id(requested)
+    entry = local_asr_catalog.get(model_id) if model_id else None
     if entry is None:
         raise HTTPException(
             status_code=400,
@@ -149,9 +149,19 @@ def set_active_local_model(
                 "message": "This model is not in the list of supported local models.",
             },
         )
+    # The Python worker pins one faster-whisper model; a Parakeet model is served by the engine
+    # only, so pinning it here would leave the worker with weights it cannot load.
+    if entry.family != "whisper":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "local_model_not_pinnable",
+                "message": "Only Whisper models can be the pinned model of the GPU worker.",
+            },
+        )
     # The worker loads the model from the cache with no network on restart; a model that is not
     # fully on disk would make it download inside preload or start unloaded.
-    if not local_model_cache.is_complete(entry.repo_id):
+    if not local_model_cache.is_complete(entry.repo_id, entry.required_files):
         raise HTTPException(
             status_code=409,
             detail={

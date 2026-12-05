@@ -144,6 +144,8 @@ const FALLBACK_TRANSCRIPTION_SYSTEM_DEFAULTS: TranscriptionSystemDefaults = {
   repetition_penalty: 1.0,
   diarization_source_default: 'provider',
   valid_diarization_sources: ['provider', 'local', 'pyannote', 'off'],
+  asr_family_default: 'auto',
+  valid_asr_families: ['auto', 'parakeet', 'whisper'],
 };
 
 const DEFAULT_ADMIN_MODEL = 'large-v3-turbo';

@@ -181,14 +181,14 @@ def test_refuse_on_lite_raises_only_on_lite_and_endpoint_body(monkeypatch):
     assert (res.status_code, res.json()) == (409, {"detail": expected})
 
 
-# ── whisper_model_choice ────────────────────────────────────────────────────────
+# ── model_choice ────────────────────────────────────────────────────────
 
 
 def test_unservable_whisper_model_is_422(monkeypatch):
     from app.core.config import settings
     from app.services.asr import model_discovery
+    from app.services.local_models import model_choice as wmc
     from app.transcription.config import LIGHTWEIGHT_MODELS
-    from app.utils import whisper_model_choice as wmc
 
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
     monkeypatch.setattr(wmc, "deployment_model_name", lambda: "large-v3")

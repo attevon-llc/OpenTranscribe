@@ -10,10 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from app.core.constants import ASR_FAMILY_DEFAULT_KEY
+from app.core.constants import DEFAULT_ASR_FAMILY
 from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
 from app.core.constants import DEFAULT_VAD_MIN_SPEECH_MS
 from app.core.constants import DEFAULT_VAD_SPEECH_PAD_MS
 from app.core.constants import DEFAULT_VAD_THRESHOLD
+from app.core.constants import VALID_ASR_FAMILIES
 from app.services.system_settings_service import get_settings_map
 from app.services.system_settings_service import set_setting
 
@@ -88,3 +91,22 @@ def set_deployment_vad_defaults(
             raise ValueError(f"{field} must be between {low} and {high}")
         set_setting(db, key, value, f"Deployment default for {field}")
     return get_deployment_vad_defaults(db)
+
+
+def get_deployment_asr_family(db: Session) -> str:
+    """The deployment's default ASR engine preference (stored value, else ``auto``)."""
+    stored = get_settings_map(db, [ASR_FAMILY_DEFAULT_KEY]).get(ASR_FAMILY_DEFAULT_KEY)
+    return stored if stored in VALID_ASR_FAMILIES else DEFAULT_ASR_FAMILY
+
+
+def set_deployment_asr_family(db: Session, family: str) -> str:
+    """Store the deployment default; only a valid preference is accepted."""
+    if family not in VALID_ASR_FAMILIES:
+        raise ValueError(f"asr_family must be one of {list(VALID_ASR_FAMILIES)}")
+    set_setting(db, ASR_FAMILY_DEFAULT_KEY, family, "Deployment default ASR engine preference")
+    return get_deployment_asr_family(db)
+
+
+def effective_asr_family(stored: str | None, db: Session) -> str:
+    """A user's stored preference when valid, else the deployment default."""
+    return stored if stored in VALID_ASR_FAMILIES else get_deployment_asr_family(db)

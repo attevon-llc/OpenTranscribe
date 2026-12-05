@@ -1,0 +1,440 @@
+"""The one catalog of local ASR models (Whisper and Parakeet) a deployment can download and select.
+
+Stdlib only, on purpose: ``schemas/media.py`` (the per-file model validator), the ASR provider
+catalog, the discovery scan, the ``/asr-settings/local-model/set`` allow-list and
+``scripts/download-models.py`` all read it, and none of them may pay for an import of
+``app.services.asr`` (which pulls in every cloud provider) or of a model library.
+
+Sizes are the sum of the files each entry's ``files`` selects, measured from the Hugging Face
+file-metadata API on 2026-10-15 (``HfApi.model_info(repo, files_metadata=True)``). Each entry
+carries the Hub ``revision`` it is downloaded at; the file hashes are not kept here, they are the
+manifest set's (``engine/models/manifest.toml``). The engine's model descriptors
+(``engine/config/models.gen.json``) are generated from this module by
+``scripts/generate-engine-model-catalog.py``. VRAM figures
+are float16 inference *hints* carried over from the earlier hand-typed provider catalog; they
+have not been measured here, so a UI must label them as estimates.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+# The Whisper/CT2 file allow-list, equal to the ``allow_patterns`` of ``faster_whisper.utils.download_model``; a unit test reads
+# that function's source so a faster-whisper bump that changes the set fails by name.
+WHISPER_CT2_FILES: tuple[str, ...] = (
+    "config.json",
+    "preprocessor_config.json",
+    "model.bin",
+    "tokenizer.json",
+    "vocabulary.*",
+)
+
+PARAKEET_V2_FILES: tuple[str, ...] = ("model.safetensors", "vocab.txt")
+PARAKEET_V3_FILES: tuple[str, ...] = ("model.safetensors", "parakeet_vocab.json")
+
+# The files faster-whisper cannot load a model without (a subset of WHISPER_CT2_FILES).
+WHISPER_CT2_REQUIRED: tuple[str, ...] = ("config.json", "model.bin")
+
+LanguageSupport = Literal["multilingual", "english_only", "english_optimized"]
+Family = Literal["whisper", "parakeet"]
+Tier = Literal["default", "light", "restricted"]
+
+# The named language set of the engine descriptors for every multilingual Whisper build.
+WHISPER_LANGUAGES = "whisper-99"
+WHISPER_LANGUAGE_COUNT = 99
+
+# The 25 languages of NVIDIA's model card for Parakeet TDT 0.6B v3.
+PARAKEET_V3_LANGUAGES: tuple[str, ...] = (
+    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it",
+    "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk",
+)  # fmt: skip
+
+# The spike-measured bias of Parakeet word times; to be replaced by the benchmark value.
+PARAKEET_TIMING_OFFSET_MS = -40
+
+_MIT_URL = "https://huggingface.co/openai/whisper-{}"
+_PARAKEET_URL = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-{}"
+
+
+@dataclass(frozen=True)
+class LocalAsrModel:
+    """One downloadable local ASR model.
+
+    Attributes:
+        id: What is stored in ``asr.local_model`` and sent by the UI (never changes).
+        repo_id: Hugging Face repository holding the weights the runtime loads.
+        display_name: Human label.
+        approx_bytes: Sum of the ``files`` in the repository.
+        vram_hint_gb: Hint for float16 inference, not a measurement.
+        language_support: ``multilingual``, ``english_only`` or ``english_optimized``.
+        supports_translation: Whether the model can translate to English.
+        is_default: Whether this is the model a fresh deployment uses.
+        family: ``whisper`` or ``parakeet``.
+        engine_id: The key of the engine's profiles and of the manifest set.
+        runtimes: Engine runtimes that can serve it (``ct2``, ``native``, ``scriptrs``).
+        tier: ``default``, ``light`` or ``restricted``.
+        languages: A named set (``whisper-99``) or an explicit tuple of codes.
+        tasks: ``transcribe``, and ``translate`` only where the weights support it.
+        timestamp_grid_ms: Resolution of the model's timestamps.
+        timing_offset_ms: The per-model constant bias of word times.
+        word_normaliser: ``none`` or ``crisperwhisper``.
+        revision: The Hub commit the files are downloaded at.
+        files: ``fnmatch`` allow-list of the repository files the runtime needs.
+        licence_id: SPDX id of the weights' licence.
+        commercial_use: Whether the licence allows commercial use.
+        acceptance_required: Whether the operator must accept the licence first.
+        licence_url: Where the licence text is.
+        vram_weights_mb: Size of the weights in memory, in MB (a hint).
+        engine_served: Whether the engine already serves it, which requires a manifest set.
+    """
+
+    id: str
+    repo_id: str
+    display_name: str
+    approx_bytes: int
+    vram_hint_gb: float
+    language_support: LanguageSupport
+    supports_translation: bool
+    family: Family
+    engine_id: str
+    runtimes: tuple[str, ...]
+    tier: Tier
+    languages: str | tuple[str, ...]
+    tasks: tuple[str, ...]
+    timestamp_grid_ms: int
+    timing_offset_ms: int
+    word_normaliser: str
+    revision: str
+    files: tuple[str, ...]
+    licence_id: str
+    commercial_use: bool
+    acceptance_required: bool
+    licence_url: str
+    vram_weights_mb: int
+    is_default: bool = False
+    engine_served: bool = False
+
+    @property
+    def required_files(self) -> tuple[str, ...]:
+        """Files a snapshot must hold, by exact name, for the model to count as downloaded."""
+        return WHISPER_CT2_REQUIRED if self.family == "whisper" else self.files
+
+    @property
+    def language_count(self) -> int:
+        """How many languages the model transcribes (what the UI shows)."""
+        if isinstance(self.languages, str):
+            return WHISPER_LANGUAGE_COUNT
+        return len(self.languages)
+
+    @property
+    def english_only(self) -> bool:
+        """Whether the model only transcribes English (forces ``language = en``)."""
+        return self.language_support == "english_only"
+
+
+def _whisper(
+    model_id: str,
+    repo_id: str,
+    display_name: str,
+    approx_bytes: int,
+    vram_hint_gb: float,
+    language_support: LanguageSupport,
+    supports_translation: bool,
+    revision: str,
+    tier: Tier,
+    is_default: bool = False,
+) -> LocalAsrModel:
+    """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser."""
+    crisper = model_id == "nyrahealth/faster_CrisperWhisper"
+    return LocalAsrModel(
+        id=model_id,
+        repo_id=repo_id,
+        display_name=display_name,
+        approx_bytes=approx_bytes,
+        vram_hint_gb=vram_hint_gb,
+        language_support=language_support,
+        supports_translation=supports_translation,
+        family="whisper",
+        engine_id="whisper-" + ("crisperwhisper" if crisper else model_id),
+        runtimes=("ct2",),
+        tier=tier,
+        languages=("en",) if language_support == "english_only" else WHISPER_LANGUAGES,
+        tasks=("transcribe", "translate") if supports_translation else ("transcribe",),
+        timestamp_grid_ms=20,
+        timing_offset_ms=0,
+        word_normaliser="crisperwhisper" if crisper else "none",
+        revision=revision,
+        files=WHISPER_CT2_FILES,
+        licence_id="CC-BY-NC-4.0" if crisper else "MIT",
+        commercial_use=not crisper,
+        acceptance_required=False,
+        licence_url=(
+            "https://huggingface.co/nyrahealth/CrisperWhisper"
+            if crisper
+            else _MIT_URL.format(repo_id.rsplit("whisper-", 1)[-1])
+        ),
+        vram_weights_mb=approx_bytes // 1_000_000,
+        is_default=is_default,
+    )
+
+
+def _parakeet(
+    version: str,
+    approx_bytes: int,
+    revision: str,
+    languages: tuple[str, ...],
+    files: tuple[str, ...],
+) -> LocalAsrModel:
+    return LocalAsrModel(
+        id=f"parakeet-tdt-0.6b-{version}",
+        repo_id=f"avencera/parakeet-tdt-0.6b-{version}-cuda",
+        display_name=f"Parakeet TDT 0.6B {version}",
+        approx_bytes=approx_bytes,
+        vram_hint_gb=4,
+        language_support="multilingual" if len(languages) > 1 else "english_only",
+        supports_translation=False,
+        family="parakeet",
+        engine_id=f"parakeet-tdt-0_6b-{version}",
+        runtimes=("scriptrs",),
+        tier="default",
+        languages=languages,
+        tasks=("transcribe",),
+        timestamp_grid_ms=80,
+        timing_offset_ms=PARAKEET_TIMING_OFFSET_MS,
+        word_normaliser="none",
+        revision=revision,
+        files=files,
+        licence_id="CC-BY-4.0",
+        commercial_use=True,
+        acceptance_required=False,
+        licence_url=_PARAKEET_URL.format(version),
+        vram_weights_mb=approx_bytes // 1_000_000,
+    )
+
+
+# Order is the order the UI lists them and the provider catalog serves them: the default first,
+# then by size descending, then the English-only and legacy builds, then Parakeet. Revisions are
+# the Hub ``sha`` of each repository's main branch on 2026-12-05 (metadata API, no weights).
+LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
+    _whisper(
+        "large-v3-turbo",
+        "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+        "Large V3 Turbo",
+        1_621_665_983,
+        6,
+        "english_optimized",
+        False,
+        "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+        "default",
+        True,
+    ),
+    _whisper(
+        "large-v3",
+        "Systran/faster-whisper-large-v3",
+        "Large V3",
+        3_090_835_702,
+        10,
+        "multilingual",
+        True,
+        "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+        "default",
+    ),
+    _whisper(
+        "large-v2",
+        "Systran/faster-whisper-large-v2",
+        "Large V2",
+        3_089_578_858,
+        10,
+        "multilingual",
+        True,
+        "f0fe81560cb8b68660e564f55dd99207059c092e",
+        "default",
+    ),
+    _whisper(
+        "large-v1",
+        "Systran/faster-whisper-large-v1",
+        "Large V1",
+        3_089_578_414,
+        10,
+        "multilingual",
+        True,
+        "b07c8d4be0be90092aa01a29c975077acb8d15c9",
+        "default",
+    ),
+    _whisper(
+        "medium",
+        "Systran/faster-whisper-medium",
+        "Medium",
+        1_530_571_735,
+        5,
+        "multilingual",
+        True,
+        "08e178d48790749d25932bbc082711ddcfdfbc4f",
+        "default",
+    ),
+    _whisper(
+        "medium.en",
+        "Systran/faster-whisper-medium.en",
+        "Medium (English)",
+        1_530_457_748,
+        5,
+        "english_only",
+        False,
+        "a29b04bd15381511a9af671baec01072039215e3",
+        "default",
+    ),
+    _whisper(
+        "small",
+        "Systran/faster-whisper-small",
+        "Small",
+        486_212_372,
+        2,
+        "multilingual",
+        True,
+        "536b0662742c02347bc0e980a01041f333bce120",
+        "light",
+    ),
+    _whisper(
+        "small.en",
+        "Systran/faster-whisper-small.en",
+        "Small (English)",
+        486_098_798,
+        2,
+        "english_only",
+        False,
+        "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
+        "light",
+    ),
+    _whisper(
+        "base",
+        "Systran/faster-whisper-base",
+        "Base",
+        147_882_941,
+        1,
+        "multilingual",
+        True,
+        "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+        "light",
+    ),
+    _whisper(
+        "base.en",
+        "Systran/faster-whisper-base.en",
+        "Base (English)",
+        147_769_510,
+        1,
+        "english_only",
+        False,
+        "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+        "light",
+    ),
+    _whisper(
+        "tiny",
+        "Systran/faster-whisper-tiny",
+        "Tiny",
+        78_203_619,
+        1,
+        "multilingual",
+        True,
+        "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "light",
+    ),
+    _whisper(
+        "tiny.en",
+        "Systran/faster-whisper-tiny.en",
+        "Tiny (English)",
+        78_090_594,
+        1,
+        "english_only",
+        False,
+        "0d3d19a32d3338f10357c0889762bd8d64bbdeba",
+        "light",
+    ),
+    # The CTranslate2 build is the only CrisperWhisper variant faster-whisper can load; the
+    # PyTorch checkpoint nyrahealth/CrisperWhisper has no model.bin. It is a large-v3-sized
+    # model, so the old catalog's "~3 GB VRAM" was almost certainly wrong; 10 is a hint to
+    # be measured.
+    _whisper(
+        "nyrahealth/faster_CrisperWhisper",
+        "nyrahealth/faster_CrisperWhisper",
+        "CrisperWhisper (English)",
+        3_091_111_230,
+        10,
+        "english_only",
+        False,
+        "6a042898d09e64133d76ef09b8bb25440debaa17",
+        "restricted",
+    ),
+    _parakeet(
+        "v3",
+        2_508_444_512 + 151_122,
+        "01ffcdb65d1e0087f4f12bbe87f5413f9b429626",
+        PARAKEET_V3_LANGUAGES,
+        PARAKEET_V3_FILES,
+    ),
+    _parakeet(
+        "v2",
+        2_471_715_672 + 9_384,
+        "ff259a9006fcd3fe19077ec5b76165c7703a7245",
+        ("en",),
+        PARAKEET_V2_FILES,
+    ),
+)
+
+LOCAL_ASR_MODEL_IDS: frozenset[str] = frozenset(m.id for m in LOCAL_ASR_MODELS)
+
+_BY_ID: dict[str, LocalAsrModel] = {m.id: m for m in LOCAL_ASR_MODELS}
+
+ALIASES: dict[str, str] = {
+    "crisperwhisper": "nyrahealth/faster_CrisperWhisper",
+    "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
+    "nyrahealth/CrisperWhisper": "nyrahealth/faster_CrisperWhisper",
+}
+
+
+def get(model_id: str) -> LocalAsrModel | None:
+    """Return the catalog entry for an exact id, or ``None``."""
+    return _BY_ID.get(model_id)
+
+
+def canonical_id(name: str) -> str | None:
+    """Resolve a name to a catalog id, applying :data:`ALIASES`.
+
+    Args:
+        name: A catalog id or a known alias.
+
+    Returns:
+        The catalog id, or ``None`` when the name is not in the catalog. Repository ids that
+        are not catalog entries are never accepted.
+    """
+    resolved = ALIASES.get(name, name)
+    return resolved if resolved in _BY_ID else None
+
+
+def provider_model_dicts() -> list[dict]:
+    """Return the entries the ASR provider catalog serves as ``local.models``.
+
+    The descriptions are fixed text built from the catalog's hints, so the provider catalog
+    and the Settings model library cannot disagree about a model.
+    """
+    return [
+        {
+            "id": m.id,
+            "display_name": m.display_name,
+            "description": (
+                f"~{m.vram_hint_gb:g} GB VRAM (estimate)" + (", default" if m.is_default else "")
+            ),
+            "price_per_min_batch": 0,
+            "supports_diarization": True,
+            "supports_translation": m.supports_translation,
+            "language_support": m.language_support,
+            "approx_bytes": m.approx_bytes,
+            "vram_hint_gb": m.vram_hint_gb,
+            "family": m.family,
+            "language_count": m.language_count,
+            "timestamp_grid_ms": m.timestamp_grid_ms,
+            **({"languages": 1} if m.language_support == "english_only" else {}),
+            **({"is_default": True} if m.is_default else {}),
+        }
+        for m in LOCAL_ASR_MODELS
+    ]

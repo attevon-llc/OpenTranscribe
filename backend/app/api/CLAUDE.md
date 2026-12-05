@@ -148,7 +148,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   Whisper (`set-active` a local config, `clear-active`, deleting the last config that can
   transcribe), creating/updating a `local` config, `/asr-settings/local-model/{set,restart}`
   (restart used to broadcast a shutdown to EVERY worker on lite), engine-settings
-  `transcriber_backend`, and any per-file `whisper_model` (`utils/whisper_model_choice`, the
+  `transcriber_backend`, and any per-file `whisper_model` (`services/local_models/model_choice`, the
   one chokepoint upload/URL/reprocess share). `local_diarization_unavailable`: the settings
   PUT for "this server", engine-settings `diarizer_backend`/`diarizer_require_sidecar`, and a
   manual re-detection whose plan resolves to this server's engine (Automatic included).

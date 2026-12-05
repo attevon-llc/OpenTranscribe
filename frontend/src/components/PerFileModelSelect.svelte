@@ -1,6 +1,8 @@
 <!--
   PerFileModelSelect.svelte — the transcription model choice of one upload or reprocess (#1243).
 
+  Where the engine serves transcription, every downloaded local model is listed too, grouped by
+  family (Whisper, Parakeet) in native optgroups.
   A native option cannot wrap, so a flag-laden label was cut at the select's edge in en and ar.
   Each option is just the model name; the selected option's flags show as the shared
   `CapabilityBadges` under the select, linked to it with aria-describedby. The options and their flags
@@ -16,6 +18,7 @@
     type PerFileFacts,
   } from '$lib/settings/perFileModel';
   import { t } from '$stores/locale';
+  import { FAMILY_KEYS } from '$lib/settings/localModelView';
   import CapabilityBadges from '$components/settings/CapabilityBadges.svelte';
 
   /** `whisper_model` to send: null keeps the user's transcription setting. Bindable. */
@@ -36,6 +39,10 @@
   $: if (value !== null && !options.some((option) => option.value === value)) value = null;
   $: selected = options.find((option) => option.value === value) ?? options[0];
   $: lite = facts?.status.deployment_mode === 'lite';
+  $: plainOptions = options.filter((option) => option.family === null);
+  $: familyGroups = (['whisper', 'parakeet'] as const)
+    .map((family) => ({ family, items: options.filter((option) => option.family === family) }))
+    .filter((group) => group.items.length > 0);
 </script>
 
 <select
@@ -45,8 +52,15 @@
   class="model-select"
   aria-describedby={selected?.capability ? `${id}-flags` : undefined}
 >
-  {#each options as option (option.kind)}
+  {#each plainOptions as option (option.kind)}
     <option value={option.value}>{optionName(option, $t)}</option>
+  {/each}
+  {#each familyGroups as group (group.family)}
+    <optgroup label={$t(FAMILY_KEYS[group.family])}>
+      {#each group.items as option (option.value)}
+        <option value={option.value}>{optionName(option, $t)}</option>
+      {/each}
+    </optgroup>
   {/each}
 </select>
 {#if selected?.capability}

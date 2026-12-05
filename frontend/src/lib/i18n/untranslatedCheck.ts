@@ -22,6 +22,10 @@ export const SAME_IN_EVERY_LANGUAGE: Record<string, string> = {
   'settings.download.audioBitrate':
     'a number and the unit abbreviation kbps, which Japanese and Chinese interfaces write as is',
   'nav.logoAlt': 'vendor or product name',
+  'settings.asrEngine.parakeet.label': 'vendor or product name',
+  'settings.asrEngine.whisper.label': 'vendor or product name',
+  'settings.localModels.family.whisper': 'vendor or product name',
+  'settings.localModels.family.parakeet': 'vendor or product name',
   'llm.provider.openai': 'vendor or product name',
   'llm.provider.ollama': 'vendor or product name',
   'llm.provider.claude': 'vendor or product name',

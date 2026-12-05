@@ -11,15 +11,15 @@ logger = logging.getLogger(__name__)
 def download_whisperx_models():
     """Download the local Whisper model named by ``WHISPER_MODEL`` from the model catalog.
 
-    The catalog (``app.core.local_whisper_catalog``) is the one list of models a deployment can
+    The catalog (``app.core.local_asr_catalog``) is the one list of models a deployment can
     download and select, and ``app.services.local_models.downloader`` is the one downloader the
     Settings page uses too. A name outside the catalog is refused rather than downloaded.
     """
     print_header('Downloading Local Whisper Model')
 
     try:
-        from app.core.local_whisper_catalog import (
-            LOCAL_WHISPER_MODELS,
+        from app.core.local_asr_catalog import (
+            LOCAL_ASR_MODELS,
             canonical_id,
             get,
         )
@@ -40,7 +40,7 @@ def download_whisperx_models():
     entry = get(model_id) if model_id else None
     if entry is None:
         print_error(f"'{requested}' is not a supported local model.")
-        print_info('Supported models: ' + ', '.join(m.id for m in LOCAL_WHISPER_MODELS))
+        print_info('Supported models: ' + ', '.join(m.id for m in LOCAL_ASR_MODELS))
         return {'whisperx': {'status': 'failed', 'error': 'unknown_local_model'}}
 
     print_info(f'Model: {entry.id} ({entry.repo_id})')

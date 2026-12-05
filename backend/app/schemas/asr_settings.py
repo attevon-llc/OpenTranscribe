@@ -348,6 +348,11 @@ class ASRStatusResponse(BaseModel):
     active_model: str | None = None
     active_config_uuid: UUID | None = None
     is_cloud_provider: bool = False
+    engine_backend_active: bool = Field(
+        False,
+        description="Whether the engine backend serves local transcription, so any downloaded "
+        "catalog model can be chosen per file.",
+    )
     active_model_capabilities: ASRModelCapabilities | None = None
 
 

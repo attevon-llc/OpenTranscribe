@@ -50,8 +50,15 @@ const PROVIDERS = [
   }),
 ];
 
-function facts(status: Partial<PerFileFacts['status']>, providers = PROVIDERS): PerFileFacts {
-  return { providers, status: status as PerFileFacts['status'] };
+function facts(
+  status: Partial<PerFileFacts['status']>,
+  providers = PROVIDERS,
+  engineActive = false
+): PerFileFacts {
+  return {
+    providers,
+    status: { ...status, engine_backend_active: engineActive } as PerFileFacts['status'],
+  };
 }
 
 describe('the per-file model options and what each returns (#1243)', () => {
@@ -106,5 +113,76 @@ describe('the per-file model options and what each returns (#1243)', () => {
       'large-v3-turbo'
     );
     expect(optionName(cloud, t)).toBe('uploader.cloudDefaultOption|Openai|whisper-1');
+  });
+
+  describe('on the engine path (#366)', () => {
+    const ENGINE_PROVIDERS = [
+      provider('local', {
+        models: [
+          {
+            id: 'large-v3-turbo',
+            name: 'a',
+            display_name: 'Large V3 Turbo',
+            downloaded: true,
+            family: 'whisper',
+          },
+          { id: 'base', name: 'b', display_name: 'Base', downloaded: true, family: 'whisper' },
+          {
+            id: 'large-v3',
+            name: 'c',
+            display_name: 'Large V3',
+            downloaded: false,
+            family: 'whisper',
+          },
+          { id: 'small', name: 'd', display_name: 'Small', downloaded: true, family: 'whisper' },
+          {
+            id: 'parakeet-tdt-0.6b-v3',
+            name: 'e',
+            display_name: 'Parakeet TDT 0.6B v3',
+            downloaded: true,
+            family: 'parakeet',
+          },
+        ],
+      }),
+    ];
+
+    it('offers every downloaded local model after the default and Fast, grouped by family', () => {
+      const options = perFileOptions(
+        facts({ deployment_mode: 'full' }, ENGINE_PROVIDERS, true),
+        'large-v3-turbo'
+      );
+      expect(options.map((o) => o.value)).toEqual([null, 'base', 'small', 'parakeet-tdt-0.6b-v3']);
+      expect(options.map((o) => o.family)).toEqual([null, null, 'whisper', 'parakeet']);
+      expect(options.find((o) => o.family === 'parakeet')).toMatchObject({
+        kind: 'local',
+        local: true,
+        model: 'Parakeet TDT 0.6B v3',
+      });
+    });
+
+    it('does not offer models that are not downloaded, or the model "my setting" already runs', () => {
+      const values = perFileOptions(
+        facts({ deployment_mode: 'full' }, ENGINE_PROVIDERS, true),
+        'large-v3-turbo'
+      ).map((o) => o.value);
+      expect(values).not.toContain('large-v3');
+      expect(values).not.toContain('large-v3-turbo');
+    });
+
+    it('keeps the Python-path list when the engine is not active', () => {
+      const options = perFileOptions(
+        facts({ deployment_mode: 'full' }, ENGINE_PROVIDERS, false),
+        'large-v3-turbo'
+      );
+      expect(options.map((o) => o.value)).toEqual([null, 'base']);
+    });
+
+    it('names a local model by its catalog display name', () => {
+      const parakeet = perFileOptions(
+        facts({ deployment_mode: 'full' }, ENGINE_PROVIDERS, true),
+        'large-v3-turbo'
+      ).find((o) => o.family === 'parakeet');
+      expect(parakeet && optionName(parakeet, (key) => key)).toBe('Parakeet TDT 0.6B v3');
+    });
   });
 });

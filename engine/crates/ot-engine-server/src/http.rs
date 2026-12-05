@@ -8,7 +8,8 @@
 //!
 //! Those three are open (no content worth protecting, internal network only). Registered routes
 //! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
-//! Every request has a timeout (tower-http `TimeoutLayer`, answering 408) and the router a
+//! Every request to those three has a timeout (tower-http `TimeoutLayer`, answering 408; a
+//! registered route sets its own) and the router a
 //! concurrency limit (tower `ConcurrencyLimitLayer`); axum's default 2 MiB body limit applies
 //! unless a registered route sets its own.
 //!
@@ -31,6 +32,8 @@ use tokio::net::TcpListener;
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
 
+pub mod compat;
+
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
 
@@ -51,7 +54,7 @@ fn state_name(s: &ReadyState) -> &'static str {
 async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
     let state = s.readiness.state();
     let (major, minor) = ot_engine_proto::CONTRACT_VERSION;
-    Json(serde_json::json!({
+    let mut body = serde_json::json!({
         "status": "ok",
         "state": state_name(&state),
         "engine_id": s.info.engine_id,
@@ -61,17 +64,28 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
         "config_sha256": s.info.config_sha256,
         "features": s.features.names(),
         "loaded_models": s.loaded_models,
-    }))
+    });
+    if let Some(fields) = body.as_object_mut() {
+        for (key, value) in &s.health {
+            fields.entry(key).or_insert_with(|| value.clone());
+        }
+    }
+    Json(body)
 }
 
-async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, &'static str) {
+async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
     let state = s.readiness.state();
-    let code = if state == ReadyState::Ready {
-        StatusCode::OK
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
+    if state == ReadyState::Ready {
+        return (StatusCode::OK, state_name(&state).to_owned());
+    }
+    let reason = match (&state, &s.not_ready) {
+        (ReadyState::Faulted(r), _) | (_, Some(r)) => format!(": {r}"),
+        _ => String::new(),
     };
-    (code, state_name(&state))
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        format!("{}{reason}", state_name(&state)),
+    )
 }
 
 async fn metrics(State(s): State<Arc<Shared>>) -> Response {
@@ -113,16 +127,18 @@ pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra:
     } else {
         extra
     };
+    // The timeout covers the server's own routes only: a registered route (a diarization of a
+    // long recording) takes as long as its job's deadline, which its handler enforces.
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/metrics", get(metrics))
         .with_state(shared)
-        .merge(extra)
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,
         ))
+        .merge(extra)
         .layer(ConcurrencyLimitLayer::new(CONCURRENCY))
 }
 

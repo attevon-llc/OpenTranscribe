@@ -15,7 +15,15 @@ cargo-fuzz = true
 libfuzzer-sys = "=0.4.13"
 ot-engine-audio = { path = "../crates/ot-engine-audio" }
 ot-engine-proto = { path = "../crates/ot-engine-proto" }
+ot-engine-server = { path = "../crates/ot-engine-server" }
 prost = "=0.14.6"
+
+[[bin]]
+name = "compat_requests"
+path = "fuzz_targets/compat_requests.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "decode_job_request"

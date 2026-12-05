@@ -100,4 +100,8 @@ pub struct Shared {
     pub result_chunk_bytes: usize,
     /// Models loaded and ready (filled by the lanes that load models).
     pub loaded_models: Vec<String>,
+    /// Extra `/healthz` fields from the registrations.
+    pub health: serde_json::Map<String, serde_json::Value>,
+    /// Why a registration left the engine not ready, if one did.
+    pub not_ready: Option<String>,
 }

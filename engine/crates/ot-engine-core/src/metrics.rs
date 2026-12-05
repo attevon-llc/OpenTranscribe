@@ -103,6 +103,10 @@ label_enum!(
         Segmentation => "segmentation",
         /// Embedding network.
         Embedding => "embedding",
+        /// One diarization unit: segmentation, embedding, clustering (L1-E's runner).
+        Diarize => "diarize",
+        /// One embed unit: a batch of windows (L1-E's runner).
+        Embed => "embed",
     }
 );
 

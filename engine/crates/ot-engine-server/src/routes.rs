@@ -49,13 +49,19 @@ pub struct Components {
     pub http: axum::Router,
     /// Models loaded and ready, for `/healthz` and `Admin.Capacity`.
     pub loaded_models: Vec<String>,
+    /// Fields merged into the `/healthz` body (the diar-native compatible fields the backend
+    /// client reads). A field the server itself writes is never overwritten.
+    pub health: serde_json::Map<String, serde_json::Value>,
+    /// Set by a registration whose models could not be made ready: the servers run, `/healthz`
+    /// answers 200, and `/readyz` stays 503 with this reason until the process is restarted.
+    pub not_ready: Option<String>,
 }
 
-/// The engine's registrations. Wave 1 starts with none; L1-E adds the speakrs line here.
+/// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E).
 ///
 /// # Errors
 ///
 /// The first registration that fails.
-pub fn register(_ctx: &RouteCtx<'_>, _components: &mut Components) -> Result<(), RouteError> {
-    Ok(())
+pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    crate::diar::register(ctx, components)
 }

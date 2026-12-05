@@ -1,0 +1,179 @@
+//! Diarization and `Embed` in the engine server (L1-E): the pipelines built over the model
+//! runner and the three ways in: `Jobs.Submit` for diarization-only jobs, the `Embed` RPC, and
+//! the diar-native compatible HTTP routes.
+//!
+//! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
+//! scripted backend in tests) and adds everything to the registration [`Components`].
+//! Loading speakrs from the configuration is in [`speakrs`].
+
+mod embedder;
+mod health;
+mod pipelines;
+pub mod speakrs;
+
+use std::sync::Arc;
+
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::{Admission, Readiness};
+use ot_engine_diar::embed::WindowRule;
+use ot_engine_diar::{Runner, RunnerHandle};
+use ot_engine_proto::v1 as pb;
+
+pub use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
+pub use health::ModelInfo;
+pub use pipelines::{CompatDiarIn, Diarizer};
+
+use crate::http::compat;
+use crate::ingest::Ingest;
+use crate::routes::{Components, RouteCtx, RouteError};
+
+/// The model id of the one diarization and embedding model of Wave 1.
+pub const MODEL_ID: &str = "speakrs-community1";
+/// `Provenance.diarization_provider`.
+pub const PROVIDER: &str = "ot-engine/speakrs";
+/// The features the diarization wiring serves.
+pub const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality"];
+
+/// Bounds of `Embed`, from `[models.speakrs-community1.embed]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmbedLimits {
+    /// Windows in one unit on the runner.
+    pub max_windows_per_unit: usize,
+    /// Windows in one request.
+    pub max_windows_per_request: usize,
+}
+
+/// Capacities of the pipelines (the `[pipeline.edges]` of the config, and worker counts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PipelineSizes {
+    /// The pipeline head (`fetch_decode`).
+    pub head: usize,
+    /// Ingest to diarization (`decode_diar`).
+    pub decode_diar: usize,
+    /// Diarization to assembly (`diar_post`).
+    pub diar_post: usize,
+    /// Diarizations that may wait on the runner at once (the runner's own queue orders them).
+    pub diar_workers: usize,
+    /// Embed requests that may wait on the runner at once.
+    pub embed_workers: usize,
+    /// Media decodes at once (`decode.concurrency`).
+    pub ingest_workers: usize,
+}
+
+/// Everything [`install`] needs.
+pub struct Wiring {
+    /// The runner that owns the loaded models.
+    pub runner: RunnerHandle,
+    /// The runner thread's owner, kept for the life of the server (dropping it stops the
+    /// thread). `None` when the caller keeps the runner itself, as the tests do.
+    pub owner: Option<Runner>,
+    /// Fetch and decode (L1-D), when one is registered.
+    pub ingest: Option<Arc<dyn Ingest>>,
+    /// What is loaded, for `/healthz` and provenance.
+    pub info: ModelInfo,
+    /// How embedding spans are cut.
+    pub window_rule: WindowRule,
+    /// Bounds of `Embed`.
+    pub embed: EmbedLimits,
+    /// Pipeline capacities.
+    pub sizes: PipelineSizes,
+}
+
+/// What the three entry points share.
+pub(crate) struct Core {
+    pub admission: Admission,
+    pub readiness: Readiness,
+    pub metrics: Arc<EngineMetrics>,
+    pub info: Arc<ModelInfo>,
+    pub provenance: pb::Provenance,
+    /// Keeps the runner thread alive as long as anything can submit work.
+    pub _runner: Option<Runner>,
+}
+
+/// Adds diarization jobs, `Embed` and the compatible routes to `components`.
+///
+/// # Errors
+///
+/// The wiring cannot fail today; the signature is the registration's.
+pub fn install(
+    ctx: &RouteCtx<'_>,
+    components: &mut Components,
+    wiring: Wiring,
+) -> Result<(), RouteError> {
+    let Wiring {
+        runner,
+        owner,
+        ingest,
+        info,
+        window_rule,
+        embed,
+        sizes,
+    } = wiring;
+    let info = Arc::new(info);
+    let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
+    let core = Arc::new(Core {
+        admission: ctx.admission.clone(),
+        readiness: ctx.readiness.clone(),
+        metrics: Arc::clone(ctx.metrics),
+        info: Arc::clone(&info),
+        provenance,
+        _runner: owner,
+    });
+
+    let embedder = Arc::new(Embedder::new(
+        Arc::clone(&core),
+        &runner,
+        ingest.clone(),
+        EmbedSetup {
+            rule: window_rule,
+            limits: embed,
+            sizes,
+        },
+    ));
+    let diarizer = Arc::new(Diarizer::new(
+        Arc::clone(&core),
+        &runner,
+        ingest.clone(),
+        sizes,
+    ));
+
+    components.features.extend(FEATURES);
+    if ingest.as_ref().is_some_and(|i| i.serves_waveform()) {
+        components.features.push("result.waveform");
+    }
+    components.job_pipeline = Some(pipelines::job_pipeline(&core, &runner, ingest, sizes));
+    components.loaded_models.push(MODEL_ID.to_owned());
+    components
+        .health
+        .extend(info.health_fields(&ctx.settings.config));
+    components.grpc = std::mem::take(&mut components.grpc).add_service(
+        crate::grpc::embed::service(Arc::clone(&embedder), ctx.settings.max_message_bytes),
+    );
+    components.http = std::mem::take(&mut components.http).merge(compat::router(compat::State {
+        core,
+        diarizer,
+        embedder,
+    }));
+    Ok(())
+}
+
+/// The registration `routes::register` calls: loads speakrs from the configuration and installs
+/// it. A build without a diarization backend, or a model set that cannot be loaded, leaves the
+/// engine serving but not ready, with the reason in `/readyz` and `/healthz`.
+///
+/// # Errors
+///
+/// Registration failures other than a model that cannot be made ready.
+pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    match speakrs::load_from_config(ctx) {
+        Ok(wiring) => install(ctx, components, wiring),
+        Err(reason) => {
+            tracing::error!(%reason, "the diarization models are not ready");
+            components
+                .health
+                .extend(health::unverified_fields(&reason, &ctx.settings.config));
+            components.not_ready = Some(reason);
+            Ok(())
+        }
+    }
+}

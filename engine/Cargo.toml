@@ -112,6 +112,12 @@ seccompiler = { version = "=0.5.0", default-features = false }
 landlock = "=0.4.8"
 libc = "=0.2.191"
 
+# L1-E: diarization and Embed. speakrs 0.8.1 with no default features: `online` (Hugging Face
+# downloads) stays off, so the serving path has no download code at all (D2). The backend
+# feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.
+speakrs = { version = "=0.8.1", default-features = false }
+base64 = "=0.22.1"
+
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
 ot-engine-core = { path = "crates/ot-engine-core" }

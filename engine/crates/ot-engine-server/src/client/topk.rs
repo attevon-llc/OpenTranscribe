@@ -1,4 +1,4 @@
-//! `ot-engine client topk-bench`: times the top-k kernels (M1 row E9) and writes JSON.
+//! `ot-engine client topk-bench` (feature `kernels`): times the top-k kernels (M1 row E9) and writes JSON.
 //!
 //! ```text
 //! CUDA_VISIBLE_DEVICES=1 ot-engine client topk-bench \
@@ -14,19 +14,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use clap::{Args, Subcommand};
+use clap::Args;
 
 use ot_engine_gpu::runtime;
 use ot_engine_gpu::topk::bench::{self, BenchConfig, BenchPoint};
 use ot_engine_gpu::{CudaDevice, DeviceSelection, VisibleDevices};
 use serde_json::json;
-
-/// `ot-engine client ...`: tools that drive the GPU directly, for measurement sessions.
-#[derive(Debug, Subcommand)]
-pub enum ClientCommand {
-    /// Time the top-k kernels at a grid of shapes and write JSON (M1 row E9).
-    TopkBench(TopkBenchArgs),
-}
 
 /// Arguments of `client topk-bench`; the defaults are the S10 grid.
 #[derive(Debug, Args)]
@@ -114,9 +107,8 @@ fn topk_bench(args: &TopkBenchArgs) -> Result<String, String> {
     serde_json::to_string_pretty(&report).map_err(|error| error.to_string())
 }
 
-/// Runs a `client` subcommand; prints errors and returns the exit code.
-pub fn run(command: &ClientCommand) -> ExitCode {
-    let ClientCommand::TopkBench(args) = command;
+/// Runs `client topk-bench`; prints errors and returns the exit code.
+pub fn run(args: &TopkBenchArgs) -> ExitCode {
     let result = topk_bench(args).and_then(|json| match &args.out {
         Some(path) => {
             std::fs::write(path, json + "\n").map_err(|e| format!("{}: {e}", path.display()))
@@ -139,31 +131,30 @@ pub fn run(command: &ClientCommand) -> ExitCode {
 mod tests {
     use clap::Parser;
 
-    use super::ClientCommand;
+    use super::TopkBenchArgs;
 
     #[derive(Debug, Parser)]
     struct Cli {
-        #[command(subcommand)]
-        command: ClientCommand,
+        #[command(flatten)]
+        args: TopkBenchArgs,
     }
 
-    fn parse(args: &[&str]) -> Result<super::TopkBenchArgs, clap::Error> {
-        let cli = Cli::try_parse_from(std::iter::once("client").chain(args.iter().copied()))?;
-        let ClientCommand::TopkBench(args) = cli.command;
-        Ok(args)
+    fn parse(args: &[&str]) -> Result<TopkBenchArgs, clap::Error> {
+        let cli = Cli::try_parse_from(std::iter::once("topk-bench").chain(args.iter().copied()))?;
+        Ok(cli.args)
     }
 
     #[test]
     fn defaults_are_the_s10_grid_and_flags_override_them() {
-        let config = parse(&["topk-bench"]).unwrap().config();
+        let config = parse(&[]).unwrap().config();
         assert_eq!(config.qs, [1, 8, 32]);
         assert_eq!(config.ns, [1_000, 10_000, 100_000]);
         assert_eq!(config.ks, [1, 2, 8]);
-        let args = parse(&["topk-bench", "--k", "2,4", "--out", "x.json"]).unwrap();
+        let args = parse(&["--k", "2,4", "--out", "x.json"]).unwrap();
         assert_eq!(args.config().ks, [2, 4]);
         assert_eq!(args.out.as_deref(), Some(std::path::Path::new("x.json")));
-        assert!(parse(&["topk-bench", "--k"]).is_err());
+        assert!(parse(&["--k"]).is_err());
         assert!(parse(&["other"]).is_err());
-        assert_eq!(parse(&["topk-bench"]).unwrap().ordinal, 0);
+        assert_eq!(parse(&[]).unwrap().ordinal, 0);
     }
 }

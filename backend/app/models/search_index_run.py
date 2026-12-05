@@ -36,6 +36,7 @@ RUN_STATES = ("building", "swapping", "swapped", "failed", "cancelled", "rolled_
 ACTIVE_RUN_STATES = ("building", "swapping", "swapped")
 ACTIVE_STATES_SQL = "state IN ('building', 'swapping', 'swapped')"
 
+TENANT_MOVE_CHECK_SQL = "kind <> 'tenant_move' OR target_space_id IS NOT NULL"
 KIND_CHECK_SQL = "kind IN ('rebuild', 'copy', 'tenant_move')"
 STATE_CHECK_SQL = (
     "state IN ('building', 'swapping', 'swapped', 'failed', 'cancelled', 'rolled_back', 'retired')"
@@ -63,6 +64,30 @@ class SearchIndexRun(Base):
         Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
     total_batches: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # v476 (#978): a tenant move names its tenant (NULL = the personal scope) and both spaces.
+    organization_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("organization.id", ondelete="SET NULL", name="fk_search_index_run_organization"),
+        nullable=True,
+    )
+    source_space_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "search_embedding_space.id",
+            ondelete="SET NULL",
+            name="fk_search_index_run_source_space",
+        ),
+        nullable=True,
+    )
+    target_space_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "search_embedding_space.id",
+            ondelete="SET NULL",
+            name="fk_search_index_run_target_space",
+        ),
+        nullable=True,
+    )
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -84,6 +109,7 @@ class SearchIndexRun(Base):
             "triggered_by",
             postgresql_where=text("triggered_by IS NOT NULL"),
         ),
+        CheckConstraint(TENANT_MOVE_CHECK_SQL, name="ck_search_index_run_tenant_move"),
         CheckConstraint(KIND_CHECK_SQL, name="ck_search_index_run_kind"),
         CheckConstraint("jsonb_typeof(spec) = 'object'", name="ck_search_index_run_spec"),
         CheckConstraint("total_batches >= 0", name="ck_search_index_run_batches"),

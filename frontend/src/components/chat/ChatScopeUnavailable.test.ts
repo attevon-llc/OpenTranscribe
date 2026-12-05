@@ -1,4 +1,4 @@
-/** #1213 — the banner for a conversation whose every picked recording was destroyed. */
+/** #1213 — the banner for a conversation none of whose picked recordings is available any more. */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 

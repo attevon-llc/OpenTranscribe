@@ -329,7 +329,8 @@ measurement separately.
 offered (`persistence._persist_reply`, same transaction; `citations.provenance_pairs`). The
 written policy is `derived_message_policy.py`'s docstring: ordinary delete marks
 `source_deleted` (text kept), GDPR erasure withdraws (text emptied, `purge_media_file(trigger=
-ERASURE)`), takedown hides at read time only, a scope whose every pick was destroyed answers 409
+ERASURE)`), takedown hides at read time only, a scope none of whose picks the caller can still
+reach (destroyed or no longer shared, never distinguished: GH #514) answers 409
 `chat_scope_unavailable`. It runs per file BEFORE the row delete (the FK NULLs the link), and
 the daily sweep marks what bypassed it. Citations are still scrubbed separately.
 

@@ -1,5 +1,6 @@
 <!--
-  ChatScopeUnavailable.svelte — the conversation's recordings were all deleted (issue #1213).
+  ChatScopeUnavailable.svelte — none of the conversation's recordings is available any more
+  (deleted or no longer shared; the server does not say which, GH #514) (issue #1213).
 
   The scope keeps its dead UUIDs on purpose (dropping them would widen it to "everything"), and
   the server refuses the next turn with 409. Both ways forward are the user's explicit choice:

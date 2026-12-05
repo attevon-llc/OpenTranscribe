@@ -107,3 +107,61 @@ def test_voiding_by_owner_is_scoped(db_session, normal_user, admin_user):
     assert _resolution(db_session, theirs) == (None, None)
     with pytest.raises(ValueError):
         repo.void_open_reviews_of_owner(db_session)
+
+
+_OPEN_REVIEWS = "pg.speaker_identity_review.open"
+
+
+@pytest.mark.parametrize("kind", ["user", "org_member", "organization"])
+def test_an_open_review_an_erasure_leaves_is_a_residual_of_its_receipt(
+    db_session, normal_user, kind
+):
+    """The receipt counts the subject's open reviews, so one that survives (a failed void, or a
+    review the upgrade wrote after it) keeps the erasure unverified: the entry stays deferred
+    and the reconciliation sweep runs the erasure, and the void, again."""
+    from app.services.erasure_receipt.inventory import stores_for
+    from app.services.erasure_receipt.receipt import build_receipt
+    from app.services.erasure_receipt.types import Captured
+    from app.services.erasure_receipt.types import ErasureScope
+
+    org_id = db_session.execute(
+        text(
+            "INSERT INTO organization (uuid, name) VALUES (gen_random_uuid(), 'rv-' || gen_random_uuid()) RETURNING id"
+        )
+    ).scalar_one()
+    _speaker_with_open_review(db_session, normal_user.id, org_id=org_id)
+    scope = {
+        "user": ErasureScope("user", user_id=normal_user.id),
+        "org_member": ErasureScope("org_member", user_id=normal_user.id, organization_id=org_id),
+        "organization": ErasureScope("organization", organization_id=org_id),
+    }[kind]
+    store = {s.key: s for s in stores_for(scope)}[_OPEN_REVIEWS]
+    assert store.disposition == "deleted"
+
+    left = store.count(scope, Captured(), db_session)
+    assert left == 1
+    receipt = build_receipt(scope, Captured(), {_OPEN_REVIEWS: 1}, {_OPEN_REVIEWS: left})
+    assert receipt.outcome == "residual" and receipt.residual[_OPEN_REVIEWS] == 1
+
+    repo.void_open_reviews_of_owner(
+        db_session,
+        user_id=scope.user_id,
+        organization_id=scope.organization_id,
+    )
+    assert store.count(scope, Captured(), db_session) == 0
+
+
+def test_a_failed_void_is_a_named_erasure_error(db_session, normal_user):
+    from sqlalchemy.exc import OperationalError
+
+    _speaker_with_open_review(db_session, normal_user.id)
+    with patch(
+        "app.services.voiceprint_upgrade.repository.void_open_reviews_of_owner",
+        side_effect=OperationalError("UPDATE", {}, Exception("down")),
+    ):
+        summary = _erase(db_session, normal_user.id)
+    assert {
+        "stage": "upgrade_reviews",
+        "error": "upgrade review void failed (OperationalError)",
+    } in (summary["errors"])
+    assert summary["complete"] is False

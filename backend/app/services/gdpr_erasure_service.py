@@ -149,7 +149,10 @@ def _void_upgrade_reviews(
     """Close the subject's open voiceprint-upgrade reviews, so none can re-embed an erased voice.
 
     Its own commit; a failure is recorded in ``summary["errors"]`` (a fixed text) and never
-    raised, like every other step of an erasure.
+    raised, like every other step of an erasure. The receipt counts the open reviews left
+    (``pg.speaker_identity_review.open``), so a failed close, or a review written after it,
+    is a residual: the ledger entry stays deferred and the reconciliation sweep runs the
+    erasure, and this step, again.
     """
     from sqlalchemy.exc import SQLAlchemyError
 
@@ -162,7 +165,12 @@ def _void_upgrade_reviews(
         db.commit()
     except SQLAlchemyError as e:
         db.rollback()
-        summary["errors"].append({"error": f"upgrade review void failed ({type(e).__name__})"})
+        summary["errors"].append(
+            {
+                "stage": "upgrade_reviews",
+                "error": f"upgrade review void failed ({type(e).__name__})",
+            }
+        )
         logger.exception("erasure: voiding voiceprint-upgrade reviews failed")
 
 

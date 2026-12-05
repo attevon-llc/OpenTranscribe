@@ -8,7 +8,6 @@ from app.core.exceptions import SearchIndexError
 
 #: Provider names, as accepted by ``SEARCH_EMBEDDING_PROVIDER``.
 PROVIDER_OPENSEARCH = "opensearch"
-PROVIDER_LOCAL = "local"
 PROVIDER_REMOTE = "remote"
 
 #: The only vector space the chunk index accepts (``services/search/notes/embedding-models.md``).
@@ -26,7 +25,7 @@ class EmbeddingSpec:
         window_tokens: Tokens embedded per text, ``[CLS]``/``[SEP]`` included. 128 matches
             what the OpenSearch catalog model embeds today (``ingest_artifacts/sizing.py``).
         space_type: Always ``cosinesimil``.
-        provider: ``opensearch`` | ``local`` | ``remote``.
+        provider: ``opensearch`` | ``remote``.
     """
 
     model: str

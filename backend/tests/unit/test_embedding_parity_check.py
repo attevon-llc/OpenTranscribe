@@ -1,6 +1,6 @@
 """The startup parity check refuses an app provider whose vectors drift (#1232, plan 2.3).
 
-Switching ``opensearch`` -> ``local``/``remote`` on an existing index promises no re-embedding,
+Switching ``opensearch`` -> ``remote`` on an existing index promises no re-embedding,
 which only holds when the new provider reproduces the stored vectors. The bar is a minimum
 cosine of 0.9999 over the committed probe set. These fakes return vectors rotated by an exact
 angle, so the test pins the threshold itself, not an approximation of it.
@@ -103,7 +103,7 @@ def test_one_bad_probe_is_enough_to_refuse() -> None:
             return vectors
 
     verdict = parity.check_parity(
-        _OneBad(_spec("local")), _FakeProvider(_spec("opensearch")), _TEXTS
+        _OneBad(_spec("remote")), _FakeProvider(_spec("opensearch")), _TEXTS
     )
 
     assert verdict.state == parity.PARITY_REFUSED

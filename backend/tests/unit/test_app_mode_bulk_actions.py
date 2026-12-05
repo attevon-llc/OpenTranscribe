@@ -1,6 +1,6 @@
 """App-side embedding writes vectors, not a pipeline, on every plane (#1232, plan 2.3).
 
-With ``SEARCH_EMBEDDING_PROVIDER=local|remote`` each bulk document must carry ``embedding``
+With ``SEARCH_EMBEDDING_PROVIDER=remote`` each bulk document must carry ``embedding``
 computed from its ``embedding_text`` and the action must name NO ``pipeline``: the ingest
 pipeline would re-embed with the ML Commons model (or fail when none is deployed). The chunk
 plane writes through ``_bulk_index_chunks``; the digest and summary planes share

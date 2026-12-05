@@ -203,7 +203,7 @@ def _app_provider_cannot_embed(model_name: str) -> bool:
     """The #1232 generalisation of the "undeployed model is refused" guard.
 
     Under ``remote`` the model must be named by some configured server's ``GET /info``;
-    ``local`` loads whatever it is given, and ``opensearch`` keeps the ML Commons check.
+    ``opensearch`` keeps the ML Commons check.
     """
     if settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_REMOTE:
         return False

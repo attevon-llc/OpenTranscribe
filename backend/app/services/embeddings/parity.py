@@ -1,6 +1,6 @@
 """The startup parity check: an app provider must reproduce the live vectors (#1232).
 
-Switching ``opensearch`` -> ``local``/``remote`` on an existing index promises no
+Switching ``opensearch`` -> ``remote`` on an existing index promises no
 re-embedding. That holds only when the new provider's vectors match the ML Commons model's,
 so the committed probe set (``parity_probe.json``: 64 in-house meeting-shaped texts, 5-400
 words, long enough to cross the 128-token window) is embedded by both, and the minimum cosine

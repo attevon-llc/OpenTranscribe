@@ -1,7 +1,7 @@
 """The ONE builder of the transcript plane's semantic (vector) leg (#1232).
 
 ``opensearch`` provider: a ``neural`` clause, so OpenSearch embeds the query with its ML
-Commons model (needs that model's id). App providers (``local``/``remote``): the query is
+Commons model (needs that model's id). The ``remote`` provider: the query is
 embedded here and sent as a plain ``knn`` clause on the same ``embedding`` field, the shape the
 speaker plane already uses (``opensearch_service/matching.py``) and
 https://docs.opensearch.org/latest/vector-search/ documents. Filter placement is unchanged

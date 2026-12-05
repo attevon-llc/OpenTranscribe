@@ -19,11 +19,9 @@ from app.services.ingest_artifacts.sizing import EMBEDDING_MAX_WORDPIECES
 from . import parity_state
 from .base import EmbeddingProvider
 from .egress import assert_endpoints_allowed
-from .local_adapter import LocalEmbeddingProvider
 from .opensearch_adapter import OpenSearchEmbeddingProvider
 from .remote_adapter import RemoteEmbeddingProvider
 from .remote_adapter import parse_urls
-from .types import PROVIDER_LOCAL
 from .types import PROVIDER_OPENSEARCH
 from .types import PROVIDER_REMOTE
 from .types import SPACE_TYPE
@@ -76,8 +74,6 @@ def build_provider(name: str, spec: EmbeddingSpec) -> EmbeddingProvider:
         EmbeddingEgressRefusedError: A remote URL is public and egress is not allowed.
         ValueError: ``remote`` with no URL configured.
     """
-    if name == PROVIDER_LOCAL:
-        return LocalEmbeddingProvider(spec)
     if name == PROVIDER_REMOTE:
         urls = parse_urls(settings.SEARCH_EMBEDDING_REMOTE_URLS)
         if not urls:

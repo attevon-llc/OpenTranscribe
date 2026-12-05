@@ -194,9 +194,10 @@ class SearchSettings(BaseSettings):
 
     # Where search embeddings are computed (issue #1232). Deployment topology, so env-only.
     # Orthogonal to OPENSEARCH_EMBEDDING_MODE, which only says who registers the ML Commons
-    # model. "opensearch" (default) keeps today's ingest pipeline + `neural` query; "local"
-    # embeds in-process (sentence-transformers, ONNX backend); "remote" calls an
-    # OpenAI-compatible /v1/embeddings server (HF text-embeddings-inference is the reference).
+    # model. "opensearch" (default) keeps today's ingest pipeline + `neural` query; "remote"
+    # calls an OpenAI-compatible /v1/embeddings server (HF text-embeddings-inference is the
+    # reference), on this host or compose network or, with the egress flag, elsewhere. There
+    # is no in-process provider: PyTorch is not in the images (owner ruling D21).
     # The model CHOICE stays DB-backed (`search.embedding_model`). See
     # app/services/embeddings/CLAUDE.md.
     SEARCH_EMBEDDING_PROVIDER: str = "opensearch"
@@ -212,9 +213,7 @@ class SearchSettings(BaseSettings):
     SEARCH_EMBEDDING_INFLIGHT: int = 2
 
     #: The only values SEARCH_EMBEDDING_PROVIDER may take; the factory dispatches on them.
-    _SEARCH_EMBEDDING_PROVIDERS: ClassVar[frozenset[str]] = frozenset(
-        {"opensearch", "local", "remote"}
-    )
+    _SEARCH_EMBEDDING_PROVIDERS: ClassVar[frozenset[str]] = frozenset({"opensearch", "remote"})
 
     @field_validator("SEARCH_EMBEDDING_PROVIDER", mode="after")
     @classmethod

@@ -1,4 +1,4 @@
-"""Pluggable search-embedding providers: ``opensearch`` (default), ``local``, ``remote`` (#1232).
+"""Pluggable search-embedding providers: ``opensearch`` (default), ``remote`` (#1232).
 
 See this package's ``CLAUDE.md`` for the window and dtype parity rules.
 """

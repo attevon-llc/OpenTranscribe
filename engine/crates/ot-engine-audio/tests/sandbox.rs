@@ -71,3 +71,10 @@ fn the_child_cannot_fork() {
     let (status, _) = run(&["fork"], b"");
     assert_eq!(status.signal(), Some(SIGSYS), "{status:?}");
 }
+
+#[test]
+fn an_aborting_child_dies_of_sigabrt_not_of_the_filter() {
+    // A failed allocation under RLIMIT_AS ends in abort(); that must not read as a seccomp kill.
+    let (status, _) = run(&["abort"], b"");
+    assert_eq!(status.signal(), Some(6), "{status:?}");
+}

@@ -46,10 +46,9 @@ impl ExitKind {
     pub fn failure_reason(self) -> FailureReason {
         match self {
             Self::Signal(s) if s == Signal::SYS.as_raw() => FailureReason::Seccomp,
-            // SIGXCPU at the soft limit, SIGKILL from the kernel at the hard one.
-            Self::Signal(s) if s == Signal::XCPU.as_raw() || s == Signal::KILL.as_raw() => {
-                FailureReason::CpuLimit
-            }
+            // SIGXCPU at the soft limit. A SIGKILL is not claimed as a CPU limit: the soft limit
+            // always comes first, and a bare SIGKILL is as likely the OOM killer.
+            Self::Signal(s) if s == Signal::XCPU.as_raw() => FailureReason::CpuLimit,
             _ => FailureReason::Exit,
         }
     }
@@ -159,10 +158,8 @@ mod tests {
             ExitKind::Signal(24).failure_reason(),
             FailureReason::CpuLimit
         );
-        assert_eq!(
-            ExitKind::Signal(9).failure_reason(),
-            FailureReason::CpuLimit
-        );
+        assert_eq!(ExitKind::Signal(9).failure_reason(), FailureReason::Exit);
+        assert_eq!(ExitKind::Signal(6).failure_reason(), FailureReason::Exit);
         assert_eq!(ExitKind::Signal(11).failure_reason(), FailureReason::Exit);
         assert_eq!(ExitKind::Code(1).failure_reason(), FailureReason::Exit);
     }

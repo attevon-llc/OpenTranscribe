@@ -16,7 +16,8 @@
 //! A separate UID is not used: the engine container runs non-root with every capability dropped
 //! and `no-new-privs`, so a same-UID child can neither change identity nor create a user
 //! namespace. The allow-list removes what a same-UID process could do to its parent: no
-//! `socket`/`connect`/`bind`, no `open*`, no `execve`, no `kill`/`tgkill`/`ptrace`/`process_vm_*`,
+//! `socket`/`connect`/`bind`, no `open*`, no `execve`, no `kill`/`ptrace`/`process_vm_*`, and
+//! `tgkill` only for SIGABRT on the child's own pid (what `abort()` does),
 //! no `prctl` after setup, no namespace calls (`unshare`, `setns`), and `clone` only as a thread
 //! (no `fork`, no `CLONE_PARENT`, no `CLONE_NEW*`).
 //!
@@ -264,6 +265,7 @@ pub const ALLOWED: &[Allowed] = allow! {
     SYS_sched_yield: "spin backoff",
     SYS_sched_getaffinity: "libav counts CPUs before it chooses a thread count",
     SYS_gettid: "glibc, error reporting",
+    SYS_getpid: "glibc abort() asks for its own pid before tgkill",
     SYS_clock_gettime: "timestamps",
     SYS_clock_nanosleep: "sleep",
     SYS_nanosleep: "sleep",
@@ -312,7 +314,7 @@ const ARCH: TargetArch = TargetArch::aarch64;
 ///
 /// # Errors
 /// [`SandboxError::Seccomp`].
-pub fn programs() -> Result<Vec<BpfProgram>, SandboxError> {
+pub fn programs(own_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Seccomp(e.to_string());
     let mut rules: BTreeMap<i64, Vec<SeccompRule>> =
         ALLOWED.iter().map(|a| (a.nr, Vec::new())).collect();
@@ -331,6 +333,22 @@ pub fn programs() -> Result<Vec<BpfProgram>, SandboxError> {
         vec![SeccompRule::new(vec![thread_only]).map_err(|e| fail(&e))?],
     );
     rules.insert(libc::SYS_clone3, Vec::new());
+    // abort(): glibc raises SIGABRT with tgkill(own pid, tid, SIGABRT). Without this a failed
+    // allocation under RLIMIT_AS dies of the filter and reads as a seccomp kill. Only the child's
+    // own process and only SIGABRT: it cannot signal the parent or anything else.
+    let own_process = SeccompCondition::new(
+        0,
+        SeccompCmpArgLen::Dword,
+        SeccompCmpOp::Eq,
+        u64::from(own_pid),
+    )
+    .map_err(|e| fail(&e))?;
+    let abort_signal = SeccompCondition::new(2, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, 6)
+        .map_err(|e| fail(&e))?;
+    rules.insert(
+        libc::SYS_tgkill,
+        vec![SeccompRule::new(vec![own_process, abort_signal]).map_err(|e| fail(&e))?],
+    );
     let allow_list = SeccompFilter::new(
         rules,
         SeccompAction::KillProcess,
@@ -357,7 +375,8 @@ pub fn programs() -> Result<Vec<BpfProgram>, SandboxError> {
 /// # Errors
 /// [`SandboxError::Seccomp`].
 pub fn seccomp() -> Result<(), SandboxError> {
-    for program in programs()? {
+    let own_pid = u32::try_from(rustix::process::getpid().as_raw_nonzero().get()).unwrap_or(0);
+    for program in programs(own_pid)? {
         seccompiler::apply_filter_all_threads(&program)
             .map_err(|e| SandboxError::Seccomp(e.to_string()))?;
     }
@@ -442,6 +461,6 @@ mod tests {
         numbers.sort_unstable();
         numbers.dedup();
         assert_eq!(numbers.len(), ALLOWED.len(), "no duplicates");
-        assert_eq!(programs().unwrap().len(), 2);
+        assert_eq!(programs(std::process::id()).unwrap().len(), 2);
     }
 }

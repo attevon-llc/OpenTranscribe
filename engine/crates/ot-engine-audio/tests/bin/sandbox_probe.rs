@@ -68,6 +68,9 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         }
+        "abort" => run(apply(&policy(30, None)), || -> std::io::Result<()> {
+            std::process::abort()
+        }),
         "fork" => {
             if apply(&policy(30, None)).is_err() {
                 return ExitCode::from(2);

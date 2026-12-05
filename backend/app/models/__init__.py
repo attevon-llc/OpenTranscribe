@@ -9,6 +9,7 @@ from .auth_config import AuthConfig
 from .auth_config import AuthConfigAudit
 from .chat import ChatConversation
 from .chat import ChatMessage
+from .chat import ChatMessageSource
 from .chat import ChatProject
 from .collection import Collection
 from .collection import CollectionMember
@@ -140,6 +141,7 @@ __all__ = [
     "PrivacyPurgePending",
     "ChatConversation",
     "ChatMessage",
+    "ChatMessageSource",
     "ChatProject",
     "ErasureLedgerEntry",
     "ErasureReceipt",

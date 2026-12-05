@@ -500,6 +500,15 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
         "The import-dedup ledger must keep remembering a file it already imported, "
         "or the watcher re-imports it.",
     ),
+    "chat_message_source.media_file_id": Disposition(
+        SET_NULL,
+        "ChatMessageSource",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v474 (issue #1213). Which chat answers drew on the file; the row survives with the "
+        "file key NULLed, which is the sweep's signal that a source was destroyed. Both paths "
+        "apply chat/derived_message_policy before the delete (mark, or withdraw for GDPR).",
+    ),
 }
 
 REGISTRY: dict[str, Disposition] = {**_OWNER_SCOPED, **_ACTOR, **_PRE_EXISTING_SET_NULL}

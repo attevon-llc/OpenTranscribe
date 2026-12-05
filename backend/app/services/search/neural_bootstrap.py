@@ -90,6 +90,9 @@ def _bootstrap_app_provider() -> BootstrapResult:
     from app.services.embeddings.parity import run_startup_check
 
     verdict = run_startup_check()
+    from app.services.search.space_health import run_space_checks
+
+    run_space_checks()
     if verdict.ok:
         return BootstrapResult(state="ok", stage=None, detail=verdict.detail, model_id=None)
     return BootstrapResult(state="degraded", stage="parity", detail=verdict.detail, model_id=None)

@@ -4,6 +4,7 @@
   "_clamp_pool_and_batch_floors",
   "_closed_deployment_mode",
   "_floor_embedding_inflight",
+  "_floor_embedding_max_spaces",
   "_floor_statement_timeout",
   "_normalize_max_upload_bytes",
   "_validate_embedding_mode",
@@ -1252,6 +1253,10 @@
    "annotation": "<class 'int'>",
    "default": "2"
   },
+  "SEARCH_EMBEDDING_MAX_SPACES": {
+   "annotation": "<class 'int'>",
+   "default": "3"
+  },
   "SEARCH_EMBEDDING_PROVIDER": {
    "annotation": "<class 'str'>",
    "default": "'opensearch'"
@@ -1527,6 +1532,7 @@
   "_closed_deployment_mode",
   "_copy_and_set_values",
   "_floor_embedding_inflight",
+  "_floor_embedding_max_spaces",
   "_floor_statement_timeout",
   "_get_value",
   "_iter",

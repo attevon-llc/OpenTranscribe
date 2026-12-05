@@ -215,6 +215,9 @@ class SearchSettings(BaseSettings):
     SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS: bool = False
     # In-flight embedding calls per process (back-pressure on the embedding server).
     SEARCH_EMBEDDING_INFLIGHT: int = 2
+    # Most live vector spaces (one per served model fingerprint) at once. Tenants share a space;
+    # each extra one is an index family and a served model. Needs SEARCH_EMBEDDING_PROVIDER=remote.
+    SEARCH_EMBEDDING_MAX_SPACES: int = 3
 
     #: The only values SEARCH_EMBEDDING_PROVIDER may take; the factory dispatches on them.
     _SEARCH_EMBEDDING_PROVIDERS: ClassVar[frozenset[str]] = frozenset({"opensearch", "remote"})
@@ -235,4 +238,10 @@ class SearchSettings(BaseSettings):
     @classmethod
     def _floor_embedding_inflight(cls, v: int) -> int:
         """At least one call must be allowed, or indexing would block forever."""
+        return max(v, 1)
+
+    @field_validator("SEARCH_EMBEDDING_MAX_SPACES")
+    @classmethod
+    def _floor_embedding_max_spaces(cls, v: int) -> int:
+        """There is always at least the personal tenant's space."""
         return max(v, 1)

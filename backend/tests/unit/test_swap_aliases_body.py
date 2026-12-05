@@ -36,7 +36,8 @@ def test_migration_is_remove_index_plus_both_adds_in_one_body():
         {"index": NEW, "alias": topo.write_alias(), "is_write_index": True},
     ) in actions
     assert ("add", {"index": NEW, "alias": topo.read_alias()}) in actions
-    assert len(actions) == 3
+    assert ("add", {"index": NEW, "alias": topo.all_alias()}) in actions
+    assert len(actions) == 4
 
 
 def test_swap_moves_read_and_write_flag_and_keeps_old_for_rewrites():
@@ -56,6 +57,7 @@ def test_attach_building_index_never_takes_the_write_flag_and_pins_the_live_one(
     # so the live index's flag is restated in the same call.
     assert ("add", {"index": OLD, "alias": topo.write_alias(), "is_write_index": True}) in actions
     assert ("add", {"index": NEXT, "alias": topo.write_alias(), "is_write_index": False}) in actions
+    assert ("add", {"index": NEXT, "alias": topo.all_alias()}) in actions
     assert all(alias != topo.read_alias() for _, a in actions for alias in [a.get("alias")])
 
 
@@ -84,4 +86,4 @@ def test_apply_makes_exactly_one_update_aliases_call():
     alias_swap.apply_alias_actions(client, topo.migration_actions(LEGACY, NEW))
     assert client.indices.update_aliases.call_count == 1
     body = client.indices.update_aliases.call_args.kwargs["body"]
-    assert len(body["actions"]) == 3
+    assert len(body["actions"]) == 4

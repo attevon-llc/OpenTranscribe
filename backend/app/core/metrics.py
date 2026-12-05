@@ -140,6 +140,7 @@ search_embedding_errors_total: Counter
 search_semantic_fallback_total: Counter
 search_embedding_parity_ok: Gauge
 search_embedding_parity_min_cosine: Gauge
+search_embedding_space_mismatch: Gauge
 
 
 def _register() -> None:
@@ -190,6 +191,7 @@ def _register() -> None:
     global search_semantic_fallback_total
     global search_embedding_parity_ok
     global search_embedding_parity_min_cosine
+    global search_embedding_space_mismatch
 
     if _COLLECTORS_REGISTERED:
         return
@@ -481,7 +483,7 @@ def _register() -> None:
 
     # Embedding and search-readiness (issue #1232). Observed inside Celery workers (indexing)
     # and the API (query embedding); served on the worker's WORKER_METRICS_PORT when enabled.
-    # `provider` is the bounded set local|opensearch|remote; `kind` is document|query.
+    # `provider` is the bounded set opensearch|remote; `kind` is document|query.
     search_ready_latency_seconds = Histogram(
         "search_ready_latency_seconds",
         "Seconds from a transcript being saved (media file completed_at) to its search "
@@ -515,6 +517,14 @@ def _register() -> None:
         "Minimum cosine similarity seen in the last embedding parity check.",
         multiprocess_mode="mostrecent",
     )
+    # `space` is a space_key: bounded by SEARCH_EMBEDDING_MAX_SPACES (default 3) live spaces.
+    search_embedding_space_mismatch = Gauge(
+        "search_embedding_space_mismatch",
+        "1 when the model served for a vector space does not match its index fingerprint, "
+        "so its semantic leg is off.",
+        ["space"],
+        multiprocess_mode="mostrecent",
+    )
 
     _COLLECTORS_REGISTERED = True
 
@@ -532,6 +542,11 @@ def count_embedding_error(provider: str, reason: str) -> None:
 def count_semantic_fallback(reason: str) -> None:
     """Count a search answered BM25-only because the embedding provider failed."""
     search_semantic_fallback_total.labels(reason=reason).inc()
+
+
+def set_space_mismatch(space: str, mismatched: bool) -> None:
+    """Publish whether one vector space's served model disagrees with its index."""
+    search_embedding_space_mismatch.labels(space=space).set(1 if mismatched else 0)
 
 
 def set_parity(ok: bool, min_cosine: float) -> None:

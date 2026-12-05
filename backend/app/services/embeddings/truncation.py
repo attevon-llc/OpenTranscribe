@@ -14,7 +14,11 @@ not: it lowercases, strips accents and re-spaces punctuation.
 
 from __future__ import annotations
 
+import logging
+
 from tokenizers import Tokenizer
+
+logger = logging.getLogger(__name__)
 
 #: Bounds a stalled Hub round trip; the file is ~700 KB and normally cached.
 _TOKENIZER_LOAD_TIMEOUT_S = 30.0
@@ -76,3 +80,41 @@ def load_tokenizer(model: str, revision: str | None) -> Tokenizer:
             return Tokenizer.from_pretrained(model, revision=revision or "main")
 
     return load_with_timeout(_load, timeout=_TOKENIZER_LOAD_TIMEOUT_S, label=f"{model} tokenizer")
+
+
+def tokenizer_sha256(model: str, revision: str | None) -> str | None:
+    """sha256 of the model's ``tokenizer.json`` (the tokenizer half of a space fingerprint).
+
+    ``None`` when the file cannot be fetched or read: the identity is then unpinned on that
+    field (``space.SpaceIdentity.matches``), never guessed.
+    """
+    import hashlib
+    from pathlib import Path
+
+    from huggingface_hub import hf_hub_download
+
+    from app.utils.hf_hub_offline import force_offline_if_requested
+    from app.utils.hf_hub_offline import hf_offline_requested
+    from app.utils.hf_hub_offline import load_with_timeout
+
+    def _fetch() -> str:
+        with force_offline_if_requested():
+            path = hf_hub_download(
+                model,
+                "tokenizer.json",
+                revision=revision or "main",
+                local_files_only=hf_offline_requested(),
+            )
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    try:
+        return load_with_timeout(
+            _fetch, timeout=_TOKENIZER_LOAD_TIMEOUT_S, label=f"{model} tokenizer hash"
+        )
+    except (OSError, ValueError, TimeoutError):
+        # Hub errors, a missing cache entry (both OSError/ValueError families) and a stalled
+        # round trip leave the field unpinned and visible in the log, never guessed.
+        logger.warning(
+            "No tokenizer hash for %s; its space is unpinned on it", model, exc_info=True
+        )
+        return None

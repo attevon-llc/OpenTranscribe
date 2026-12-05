@@ -215,7 +215,9 @@ def _classify(counts: dict[str, int], known: list[str], unattributed: int, total
     return "partially_unattributed" if unattributed else "uniform"
 
 
-def survey_embedding_models(index_name: str | None = None) -> EmbeddingProvenance:
+def survey_embedding_models(
+    index_name: str | None = None, *, space_key: str | None = None
+) -> EmbeddingProvenance:
     """Ask the index which models its vectors came from. One aggregation.
 
     ``mixed`` requires **two named models**. A single named model beside the
@@ -226,7 +228,10 @@ def survey_embedding_models(index_name: str | None = None) -> EmbeddingProvenanc
     trains people to ignore the alarm that is right for the dangerous one.
 
     Args:
-        index_name: Index to survey. Defaults to the configured chunks index.
+        index_name: Index to survey. Defaults to the read alias of ``space_key``.
+        space_key: The vector space to survey (#978); ``None`` is the original family. Each
+            space is surveyed on its own: the survey is "one model per index", and a mixed
+            verdict inside one space is the #437-class health failure.
 
     Only ``OpenSearchException`` is caught, and that is the measured set rather
     than a guess: both calls below raise ``opensearchpy.exceptions.ConnectionError``
@@ -245,7 +250,7 @@ def survey_embedding_models(index_name: str | None = None) -> EmbeddingProvenanc
     from app.services.opensearch_service import opensearch_client
     from app.services.search.chunk_index_topology import read_alias
 
-    index = index_name or read_alias()
+    index = index_name or read_alias(space_key)
 
     if not opensearch_client:
         return EmbeddingProvenance(verdict="unavailable")

@@ -15,6 +15,15 @@ lost in the new index. A bulk ``index`` action through the write alias lands onl
 index (https://docs.opensearch.org/latest/im-plugin/index-alias/), so a rebuild names its
 building index concretely, and a by-id read (``mget``) names :func:`write_index` concretely.
 
+Several vector spaces (#978 phase 2, plan section 10.1 option S1) are one index family each:
+``transcript_chunks__<space>_0001`` behind ``transcript_search__<space>`` (read) and
+``transcript_chunks__<space>`` (write). Every function below that names an alias or an index
+takes ``space_key=None`` for the original family (the names in the table above, unchanged for
+every install that never adds a space). Every concrete index of every family is also a member of
+:func:`all_alias`, the global REWRITE alias with no write index: an ACL change, an availability
+stamp or an erasure that must reach every copy of a file goes through it, and a bulk ``index``
+action to it fails loudly by design.
+
 Before the one-time migration the write alias name is still a concrete index (``legacy``);
 every helper here answers for that state too, so callers never branch on it.
 
@@ -24,11 +33,13 @@ The alias moves themselves are built here as pure action lists and sent through 
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import logging
 import re
 import threading
 from collections.abc import Callable
+from collections.abc import Iterable
 from dataclasses import asdict
 from dataclasses import dataclass
 from typing import Any
@@ -55,43 +66,62 @@ GENERATION_KEY = "chunks_index_generation"
 _SEQUENCE_DIGITS = 4
 
 
-def read_alias() -> str:
-    """The alias every search, count, aggregation and kNN read uses."""
-    return CHUNKS_ALIAS_NAME
+def read_alias(space_key: str | None = None) -> str:
+    """The alias every search, count, aggregation and kNN read uses (per space)."""
+    return CHUNKS_ALIAS_NAME if space_key is None else f"{CHUNKS_ALIAS_NAME}__{space_key}"
 
 
-def write_alias() -> str:
+def write_alias(space_key: str | None = None) -> str:
     """The alias bulk writes, rewrites and deletes use (the historical concrete name)."""
-    return settings.OPENSEARCH_CHUNKS_INDEX
+    base = settings.OPENSEARCH_CHUNKS_INDEX
+    return base if space_key is None else f"{base}__{space_key}"
 
 
-def versioned_index_name(sequence: int, version: int = _INDEX_VERSION) -> str:
-    """``transcript_chunks_v6_0001`` for ``sequence`` 1 at schema ``version`` 6."""
-    return f"{write_alias()}_v{version}_{sequence:0{_SEQUENCE_DIGITS}d}"
+def all_alias() -> str:
+    """``transcript_chunks_all``: every concrete index of every space, rewrites only."""
+    return f"{write_alias()}_all"
 
 
-def versioned_pattern() -> str:
-    """Wildcard matching every versioned chunk index (snapshots, listing)."""
-    return f"{write_alias()}_v*"
+def versioned_index_name(
+    sequence: int, version: int = _INDEX_VERSION, space_key: str | None = None
+) -> str:
+    """``transcript_chunks_v6_0001`` for ``sequence`` 1 at schema ``version`` 6.
+
+    A named space has no schema version in its name: ``transcript_chunks__<space>_0001``.
+    """
+    digits = f"{sequence:0{_SEQUENCE_DIGITS}d}"
+    if space_key is not None:
+        return f"{write_alias(space_key)}_{digits}"
+    return f"{write_alias()}_v{version}_{digits}"
 
 
-def _name_re() -> re.Pattern[str]:
-    return re.compile(rf"^{re.escape(write_alias())}_v(\d+)_(\d{{{_SEQUENCE_DIGITS},}})$")
+def versioned_pattern(space_key: str | None = None) -> str:
+    """Wildcard matching every versioned chunk index of one family (snapshots, listing)."""
+    return f"{write_alias(space_key)}_v*" if space_key is None else f"{write_alias(space_key)}_*"
 
 
-def parse_sequence(index: str) -> int | None:
+def _name_re(space_key: str | None = None) -> re.Pattern[str]:
+    digits = rf"(?P<seq>\d{{{_SEQUENCE_DIGITS},}})"
+    if space_key is not None:
+        return re.compile(rf"^{re.escape(write_alias(space_key))}_{digits}$")
+    return re.compile(rf"^{re.escape(write_alias())}_v\d+_{digits}$")
+
+
+def parse_sequence(index: str, space_key: str | None = None) -> int | None:
     """The sequence number of a versioned index name, or ``None`` for any other name."""
-    match = _name_re().match(index)
-    return int(match.group(2)) if match else None
+    match = _name_re(space_key).match(index)
+    return int(match.group("seq")) if match else None
 
 
-def next_index_name(existing: list[str], version: int = _INDEX_VERSION) -> str:
+def next_index_name(
+    existing: list[str], version: int = _INDEX_VERSION, space_key: str | None = None
+) -> str:
     """The next versioned name: one past the highest sequence of ANY schema version.
 
     Sequences never repeat across versions, so a name is never reused after a deletion.
     """
-    sequences = [s for s in (parse_sequence(name) for name in existing) if s is not None]
-    return versioned_index_name(max(sequences, default=0) + 1, version)
+    sequences = [s for s in (parse_sequence(n, space_key) for n in existing) if s is not None]
+    return versioned_index_name(max(sequences, default=0) + 1, version, space_key)
 
 
 # --------------------------------------------------------------------------------------
@@ -99,12 +129,18 @@ def next_index_name(existing: list[str], version: int = _INDEX_VERSION) -> str:
 # --------------------------------------------------------------------------------------
 
 
-def create_actions(index: str) -> list[AliasAction]:
-    """A fresh install: the first versioned index behind both aliases."""
+def create_actions(index: str, space_key: str | None = None) -> list[AliasAction]:
+    """A fresh install (or a new space): the first index behind both aliases and the all alias."""
     return [
-        AliasAction.add(index, write_alias(), is_write_index=True),
-        AliasAction.add(index, read_alias()),
+        AliasAction.add(index, write_alias(space_key), is_write_index=True),
+        AliasAction.add(index, read_alias(space_key)),
+        AliasAction.add(index, all_alias()),
     ]
+
+
+def all_alias_actions(indices: Iterable[str]) -> list[AliasAction]:
+    """Add existing indices to :func:`all_alias` (idempotent; backfills pre-#978 planes)."""
+    return [AliasAction.add(index, all_alias()) for index in indices]
 
 
 def migration_actions(legacy: str, index: str) -> list[AliasAction]:
@@ -117,25 +153,28 @@ def migration_actions(legacy: str, index: str) -> list[AliasAction]:
     return [AliasAction.remove_index(legacy), *create_actions(index)]
 
 
-def attach_building_actions(live: str, building: str) -> list[AliasAction]:
+def attach_building_actions(
+    live: str, building: str, space_key: str | None = None
+) -> list[AliasAction]:
     """Put ``building`` into the write alias for rewrites, without the write flag.
 
     The live index's flag is restated: with two members and no explicit write index the alias
-    would reject every bulk write.
+    would reject every bulk write. ``building`` joins :func:`all_alias` too.
     """
     return [
-        AliasAction.add(live, write_alias(), is_write_index=True),
-        AliasAction.add(building, write_alias(), is_write_index=False),
+        AliasAction.add(live, write_alias(space_key), is_write_index=True),
+        AliasAction.add(building, write_alias(space_key), is_write_index=False),
+        AliasAction.add(building, all_alias()),
     ]
 
 
-def swap_actions(old: str, new: str) -> list[AliasAction]:
+def swap_actions(old: str, new: str, space_key: str | None = None) -> list[AliasAction]:
     """Move reads and the write flag to ``new``; keep ``old`` reachable for rewrites only."""
     return [
-        AliasAction.add(new, write_alias(), is_write_index=True),
-        AliasAction.add(old, write_alias(), is_write_index=False),
-        AliasAction.remove(old, read_alias()),
-        AliasAction.add(new, read_alias()),
+        AliasAction.add(new, write_alias(space_key), is_write_index=True),
+        AliasAction.add(old, write_alias(space_key), is_write_index=False),
+        AliasAction.remove(old, read_alias(space_key)),
+        AliasAction.add(new, read_alias(space_key)),
     ]
 
 
@@ -186,29 +225,32 @@ class ChunkTopology:
         return tuple(i for i in self.rewrite_indices if i not in live)
 
 
-def topology_from_aliases(response: dict[str, Any], *, legacy: bool) -> ChunkTopology:
+def topology_from_aliases(
+    response: dict[str, Any], *, legacy: bool, space_key: str | None = None
+) -> ChunkTopology:
     """Build a :class:`ChunkTopology` from a ``GET /_alias/<read>,<write>`` response (pure)."""
     reads: list[str] = []
     rewrites: list[str] = []
     writer: str | None = None
+    read, write = read_alias(space_key), write_alias(space_key)
     for index, entry in sorted(response.items()):
         aliases = (entry or {}).get("aliases") or {}
-        if read_alias() in aliases:
+        if read in aliases:
             reads.append(index)
-        if write_alias() in aliases:
+        if write in aliases:
             rewrites.append(index)
-            if (aliases[write_alias()] or {}).get("is_write_index"):
+            if (aliases[write] or {}).get("is_write_index"):
                 writer = index
     if writer is None and len(rewrites) == 1:
         writer = rewrites[0]  # a single-member alias is implicitly its write index
     if legacy:
-        writer = write_alias()
-        rewrites = [write_alias()]
+        writer = write
+        rewrites = [write]
     return ChunkTopology(legacy, tuple(reads), writer, tuple(rewrites))
 
 
-def describe(client: Any | None = None) -> ChunkTopology:
-    """Ask the cluster for the current topology.
+def describe(client: Any | None = None, space_key: str | None = None) -> ChunkTopology:
+    """Ask the cluster for the current topology of one space's family (default: the original).
 
     Raises:
         OpenSearchException: the cluster could not answer. A topology is never guessed.
@@ -216,28 +258,32 @@ def describe(client: Any | None = None) -> ChunkTopology:
     client = client or _client.opensearch_client
     if client is None:
         return ChunkTopology(False, (), None, ())
-    legacy = bool(client.indices.exists(index=write_alias())) and not bool(
-        client.indices.exists_alias(name=write_alias())
+    write = write_alias(space_key)
+    # Only the original family can still be a concrete index (the pre-#1232 layout).
+    legacy = (
+        space_key is None
+        and bool(client.indices.exists(index=write))
+        and not bool(client.indices.exists_alias(name=write))
     )
     try:
-        response = client.indices.get_alias(name=f"{read_alias()},{write_alias()}")
+        response = client.indices.get_alias(name=f"{read_alias(space_key)},{write}")
     except NotFoundError:
         response = {}
-    return topology_from_aliases(response or {}, legacy=legacy)
+    return topology_from_aliases(response or {}, legacy=legacy, space_key=space_key)
 
 
-def list_versioned_indices(client: Any | None = None) -> list[str]:
-    """Every concrete versioned chunk index, in or out of an alias."""
+def list_versioned_indices(client: Any | None = None, space_key: str | None = None) -> list[str]:
+    """Every concrete versioned chunk index of one family, in or out of an alias."""
     client = client or _client.opensearch_client
     if client is None:
         return []
     try:
         response = client.indices.get_alias(
-            index=versioned_pattern(), params={"allow_no_indices": "true"}
+            index=versioned_pattern(space_key), params={"allow_no_indices": "true"}
         )
     except NotFoundError:
         return []
-    return sorted(name for name in (response or {}) if parse_sequence(name) is not None)
+    return sorted(name for name in (response or {}) if parse_sequence(name, space_key) is not None)
 
 
 @dataclass(frozen=True)
@@ -257,14 +303,14 @@ class ChunkIndexTarget:
     provenance: str
 
 
-def live_index(client: Any | None = None) -> str | None:
+def live_index(client: Any | None = None, space_key: str | None = None) -> str | None:
     """The concrete index reads hit (the legacy name before the migration)."""
-    return describe(client).live_index
+    return describe(client, space_key).live_index
 
 
-def write_index(client: Any | None = None) -> str | None:
+def write_index(client: Any | None = None, space_key: str | None = None) -> str | None:
     """The concrete index bulk writes land in, for by-id reads (``mget``) that need one."""
-    return describe(client).write_index
+    return describe(client, space_key).write_index
 
 
 # --------------------------------------------------------------------------------------
@@ -282,8 +328,10 @@ def spec_from_meta(meta: dict[str, Any] | None) -> EmbeddingSpec | None:
     block = (meta or {}).get("embedding")
     if not isinstance(block, dict):
         return None
+    # The block also carries the SM-A identity keys (space_key, fingerprint, ...).
+    fields = {f.name for f in dataclasses.fields(EmbeddingSpec)}
     try:
-        return EmbeddingSpec(**block)
+        return EmbeddingSpec(**{k: v for k, v in block.items() if k in fields})
     except TypeError:
         logger.warning("Unreadable _meta.embedding block: %r", block)
         return None

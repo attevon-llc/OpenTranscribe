@@ -167,6 +167,12 @@ class DiarizationProviderFactory:
                 plan produces.
         """
         if engine == "local":
+            from app.services.engine_switch import enabled_families
+
+            if "external" in enabled_families(db):
+                from .engine_provider import EngineDiarizationProvider
+
+                return EngineDiarizationProvider()
             from .local_provider import LocalDiarizationProvider
 
             return LocalDiarizationProvider()

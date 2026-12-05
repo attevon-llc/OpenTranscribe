@@ -10,6 +10,12 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).e
 
 import FileMatchList from './FileMatchList.svelte';
 
+/** The query parameters of the `n`th request the list made. */
+function paramsOf(n: number): Record<string, unknown> {
+  const config = get.mock.calls.at(n)?.at(1) as { params?: Record<string, unknown> } | undefined;
+  return config?.params ?? {};
+}
+
 function match(n: number) {
   return {
     snippet: `<mark>budget</mark> ${n}`,
@@ -37,13 +43,13 @@ describe('FileMatchList', () => {
     await fireEvent.click(more);
 
     await waitFor(() => expect(getAllByRole('listitem')).toHaveLength(3));
-    expect(get.mock.calls[0][1].params).not.toHaveProperty('cursor');
-    expect(get.mock.calls[1][1].params).toMatchObject({
+    expect(paramsOf(0)).not.toHaveProperty('cursor');
+    expect(paramsOf(1)).toMatchObject({
       cursor: 'c1',
       q: 'budget',
       file_uuid: 'f1',
     });
-    expect(Object.keys(get.mock.calls[1][1].params)).not.toContain('page');
+    expect(Object.keys(paramsOf(1))).not.toContain('page');
     expect(queryByRole('button', { name: /Show more/ })).toBeNull();
   });
 
@@ -74,6 +80,6 @@ describe('FileMatchList', () => {
     await fireEvent.click(await waitFor(() => getByRole('button', { name: /Show more/ })));
 
     await waitFor(() => expect(getAllByRole('listitem')).toHaveLength(2));
-    expect(get.mock.calls[2][1].params).not.toHaveProperty('cursor');
+    expect(paramsOf(2)).not.toHaveProperty('cursor');
   });
 });

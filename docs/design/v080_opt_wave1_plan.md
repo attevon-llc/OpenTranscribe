@@ -210,6 +210,9 @@ engine/
 - `ot-engine-config` and `ot-engine-proto` depend on no internal crate.
 - `ot-engine-core` depends on `ot-engine-config` only. It has no tonic, axum or CUDA types.
 - `ot-engine-audio`, `ot-engine-gpu` and `ot-engine-diar` depend on `ot-engine-core`.
+  `ot-engine-gpu` also depends on `ot-engine-config` (Wave 2 L2-C: the governor, registry and
+  batchers read their `[registry]` and `[models.*]` tables through it; `tests/layering.rs`
+  holds the edge).
   `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
   the ledger).
 - `ot-engine-vad` depends on `ot-engine-core` and `ot-engine-audio` (for `PcmRead`).

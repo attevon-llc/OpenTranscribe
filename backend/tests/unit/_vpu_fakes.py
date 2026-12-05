@@ -300,13 +300,13 @@ def drive(world: World, run, *, until: str | None = None, max_steps: int = 200) 
 
 @dataclass
 class IdentityFakes:
-    """Stand-ins for the aggregate rebuild, the profile kNN and the per-file matcher."""
+    """Stand-ins for the aggregate rebuild and the profile kNN (OpenSearch I/O only)."""
 
     reconciled: list[Any] = field(default_factory=list)
     #: speaker uuid -> the matches ``msearch_profile_knn_batch`` returns (raw cosine).
     knn: dict[str, list[dict]] = field(default_factory=dict)
-    #: (media_file_id, speaker ids) the catch-up handed to the normal matcher.
-    matched: list[tuple[int, list[int]]] = field(default_factory=list)
+    #: The ``accessible_profile_ids`` each kNN call was given (None = owner's own profiles).
+    accessible: list[set[int] | None] = field(default_factory=list)
 
 
 def install_identity_fakes(world: World, monkeypatch) -> IdentityFakes:
@@ -336,25 +336,24 @@ def install_identity_fakes(world: World, monkeypatch) -> IdentityFakes:
         held = world.os.docs[V5]
         return {i: held[i]["embedding"] for i in ids if i in held and "embedding" in held[i]}
 
-    def knn(embeddings, user_id, threshold, k, organization_id, strict):
+    def knn(
+        embeddings, user_id, threshold, k, organization_id, strict, accessible_profile_ids=None
+    ):
         world.tracker.observe("opensearch.msearch")
+        fakes.accessible.append(accessible_profile_ids)
+        allowed = accessible_profile_ids
         return {
-            u: [m for m in fakes.knn.get(u, []) if m["similarity"] >= threshold] for u in embeddings
+            u: [
+                m
+                for m in fakes.knn.get(u, [])
+                if m["similarity"] >= threshold and (allowed is None or m["profile_id"] in allowed)
+            ]
+            for u in embeddings
         }
-
-    class Matcher:
-        def __init__(self, db, embedding_service=None):
-            self.db = db
-
-        def process_speaker_embeddings_native(
-            self, media_file_id, user_id, native_embeddings, accessible_profile_ids
-        ):
-            fakes.matched.append((media_file_id, sorted(native_embeddings)))
-            return []
 
     monkeypatch.setattr(rebuild, "reconcile_speaker_impact", reconcile)
     monkeypatch.setattr(rematch, "get_speaker_embeddings_batch", vectors)
     monkeypatch.setattr(rematch, "msearch_profile_knn_batch", knn)
     monkeypatch.setattr(catchup, "get_speaker_embeddings_batch", vectors)
-    monkeypatch.setattr(catchup, "SpeakerMatchingService", Matcher)
+    monkeypatch.setattr(catchup, "msearch_profile_knn_batch", knn)
     return fakes

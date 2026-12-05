@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -153,54 +152,6 @@ def profiles_page(db: Session, after_profile_id: int, limit: int) -> list[Profil
         {"after": after_profile_id, "limit": _page(limit)},
     ).all()
     return [ProfileState(int(i), str(u), int(o), str(v)) for i, u, o, v in rows]
-
-
-@dataclass(frozen=True)
-class CatchupFile:
-    """A file uploaded during the run that still has a speaker nobody has identified."""
-
-    id: int
-    user_id: int
-
-
-def catchup_files(
-    db: Session, since: datetime, after_file_id: int, limit: int
-) -> list[CatchupFile]:
-    """Files uploaded at or after ``since`` with an unnamed, unlinked speaker; keyset on id.
-
-    Walks ``media_file``'s primary key from ``after_file_id``; the ``EXISTS`` probe goes through
-    ``speaker``'s ``media_file_id`` index.
-    """
-    rows = db.execute(
-        text(
-            "SELECT mf.id, mf.user_id FROM media_file mf "
-            "WHERE mf.id > :after AND mf.upload_time >= :since AND EXISTS ("
-            "  SELECT 1 FROM speaker sp WHERE sp.media_file_id = mf.id "
-            "  AND sp.profile_id IS NULL AND sp.display_name IS NULL) "
-            "ORDER BY mf.id LIMIT :limit"
-        ),
-        {"after": after_file_id, "since": since, "limit": _page(limit)},
-    ).all()
-    return [CatchupFile(int(i), int(u)) for i, u in rows]
-
-
-def unidentified_speakers(db: Session, media_file_ids: Sequence[int]) -> dict[int, dict[int, str]]:
-    """``{file_id: {speaker_id: uuid}}`` of these files' unnamed, unlinked speakers."""
-    ids = sorted({int(i) for i in media_file_ids})
-    if not ids:
-        return {}
-    rows = db.execute(
-        text(
-            "SELECT media_file_id, id, uuid FROM speaker "
-            "WHERE media_file_id = ANY(CAST(:ids AS integer[])) "
-            "AND profile_id IS NULL AND display_name IS NULL"
-        ),
-        {"ids": ids},
-    ).all()
-    out: dict[int, dict[int, str]] = {}
-    for file_id, speaker_id, speaker_uuid in rows:
-        out.setdefault(int(file_id), {})[int(speaker_id)] = str(speaker_uuid)
-    return out
 
 
 def done_speakers(

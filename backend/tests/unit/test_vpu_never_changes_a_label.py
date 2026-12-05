@@ -51,8 +51,10 @@ def test_no_phase_changes_an_identity(monkeypatch, db_session, normal_user):
         fakes.knn[speaker_uuid] = [{"profile_id": alice, "similarity": 0.91}]
     before, events = _identities(db_session, ids), _events(db_session)
 
+    # The unnamed voice matches a profile too: catch-up may only PROPOSE it.
+    fakes.knn[unnamed[1]] = [{"profile_id": bob, "similarity": 0.95}]
     run = world.run()
-    drive(world, run, until="catchup")
+    drive(world, run, until="verify")
 
     assert _identities(db_session, ids) == before, "a phase changed a speaker's identity"
     assert _events(db_session) == events, "a phase wrote an identity event"
@@ -60,22 +62,40 @@ def test_no_phase_changes_an_identity(monkeypatch, db_session, normal_user):
     assert disagreements == {
         (machine[0], "rematch_disagrees", alice),
         (link[0], "rematch_disagrees", alice),
+        (unnamed[0], "rematch_disagrees", bob),
     }
 
 
-def test_catchup_only_hands_the_normal_matcher_unidentified_speakers(
+def test_catchup_proposes_only_for_untouched_speakers_on_available_consenting_files(
     monkeypatch, db_session, normal_user
 ):
     world = install(monkeypatch, db_session, normal_user.id)
     fakes = install_identity_fakes(world, monkeypatch)
     pat = world.profile("Pat")
-    f = world.file()
-    named = world.speaker(f, display_name="Pat", profile_id=pat, identity_source="human")
-    unnamed = world.speaker(f)
+    f, declined = world.file(), world.file()
+    untouched = world.speaker(f)
+    unassigned = world.speaker(f)  # a person unassigned it from Pat: a blacklist row
+    confirmed = world.speaker(f)  # a person confirmed it as unnamed
+    opted_out = world.speaker(declined)
+    db_session.execute(
+        text("INSERT INTO speaker_profile_blacklist (speaker_id, profile_id) VALUES (:s, :p)"),
+        {"s": unassigned[0], "p": pat},
+    )
+    db_session.execute(
+        text("UPDATE speaker SET verified = true WHERE id = :s"), {"s": confirmed[0]}
+    )
     run = world.run()
+    drive(world, run, until="catchup")
+    db_session.execute(
+        text("UPDATE media_file SET voiceprint_consent = 'declined' WHERE id = :f"),
+        {"f": declined},
+    )
+    for _, speaker_uuid in (untouched, unassigned, confirmed, opted_out):
+        fakes.knn[speaker_uuid] = [{"profile_id": pat, "similarity": 0.95}]
+    ids = [s for s, _ in (untouched, unassigned, confirmed, opted_out)]
+    before, events = _identities(db_session, ids), _events(db_session)
     drive(world, run, until="verify")
 
-    # Files uploaded since the run started (here: the same transaction) get the matcher once,
-    # for their unnamed, unlinked speakers only, with their migrated vectors.
-    assert fakes.matched == [(f, [unnamed[0]])]
-    assert named[0] not in fakes.matched[0][1]
+    proposed = {(s, r, c) for s, r, c, _ in world.reviews()}
+    assert proposed == {(untouched[0], "rematch_disagrees", pat)}
+    assert _identities(db_session, ids) == before and _events(db_session) == events

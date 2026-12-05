@@ -363,7 +363,6 @@ def test_the_file_step_reads_are_index_lookups(db_session, seeded):
         "speaker_rows": lambda: reads.speaker_rows(db_session, speakers),
         "speaker_segments": lambda: reads.speaker_segments(db_session, file_id, speakers),
         "linked_profiles": lambda: reads.linked_profiles(db_session, speakers),
-        "unidentified_speakers": lambda: reads.unidentified_speakers(db_session, [file_id]),
     }
     plans = {name: _worker_indexed(db_session, call) for name, call in calls.items()}
     assert all(len(p) == 1 for p in plans.values()), "each read is ONE statement"
@@ -377,9 +376,6 @@ def test_the_keyset_walks_are_index_scans(db_session, seeded):
     assert "Index Scan using" in plan and "on voiceprint_upgrade_item" in plan, plan
     (plan,) = _worker_indexed(db_session, lambda: reads.profiles_page(db_session, 0, 500))
     assert "Index Scan" in plan, plan
-    since = datetime(2000, 1, 1, tzinfo=UTC)
-    (plan,) = _worker_indexed(db_session, lambda: reads.catchup_files(db_session, since, 0, 10))
-    assert "media_file_pkey" in plan, plan
 
 
 def test_the_profile_uuid_lookup_uses_the_primary_key(db_session, seeded):
@@ -430,3 +426,14 @@ def test_the_held_voice_scans_use_indexes(db_session, seeded):
         for table in ("voiceprint_upgrade_item", "speaker", "speaker_profile"):
             assert f"Seq Scan on {table}\n" not in plan + "\n", plan
             assert f"Seq Scan on {table} " not in plan, plan
+
+
+def test_the_catchup_selection_walks_the_speaker_key(db_session, seeded):
+    from app.services.voiceprint_upgrade.repository.catchup import catchup_speakers
+
+    since = datetime(2000, 1, 1, tzinfo=UTC)
+    assert catchup_speakers(db_session, since, 0, 10), "control: the seed has untouched speakers"
+    (plan,) = _core_plans(db_session, lambda: catchup_speakers(db_session, since, 0, 200))
+    assert "Index Scan using speaker_pkey on speaker" in plan, plan
+    for table in ("speaker", "media_file", "speaker_identity_event", "speaker_profile_blacklist"):
+        assert f"Seq Scan on {table} " not in plan, plan

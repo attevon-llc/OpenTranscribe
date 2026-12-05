@@ -154,7 +154,7 @@ def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
     from app.api import websockets as ws_module
     from app.core.config import settings
 
-    active = SimpleNamespace(is_active=True, uuid="u-1")
+    active = SimpleNamespace(is_active=True, uuid="u-1", auth_type="local")
 
     class _Query:
         def filter(self, *a, **k):
@@ -181,7 +181,7 @@ def test_websocket_auth_accepts_active_user_with_valid_token(monkeypatch):
     from app.api import websockets as ws_module
     from app.core.config import settings
 
-    active = SimpleNamespace(is_active=True, uuid="u-1")
+    active = SimpleNamespace(is_active=True, uuid="u-1", auth_type="local")
 
     class _Query:
         def filter(self, *a, **k):

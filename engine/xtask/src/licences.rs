@@ -7,6 +7,20 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The cargo-about invocation. Every package of the workspace, each with ALL its features: an
+/// image may be built with any feature set (`kernels`, `cuda`, `gender`, ...) and must ship
+/// the licence of every crate it links, so the inventory is the union over all of them, the
+/// same graph `deny.toml` checks (`all-features = true`). AGPL-3.0 and Apache-2.0 distribution
+/// both require it.
+const ABOUT_ARGS: &[&str] = &[
+    "about",
+    "generate",
+    "--locked",
+    "--workspace",
+    "--all-features",
+    "about.hbs",
+];
+
 /// The generated inventory, relative to the engine workspace root.
 const OUTPUT: &str = "THIRD_PARTY_LICENSES.md";
 
@@ -43,7 +57,7 @@ pub enum LicencesError {
 /// accessed, or (with `check`) the committed file differs from a fresh run.
 pub fn run(root: &Path, check: bool) -> Result<(), LicencesError> {
     let output = Command::new("cargo")
-        .args(["about", "generate", "--locked", "--workspace", "about.hbs"])
+        .args(ABOUT_ARGS)
         .current_dir(root)
         .output()
         .map_err(LicencesError::Spawn)?;
@@ -91,6 +105,12 @@ mod tests {
     fn output_ends_with_exactly_one_newline() {
         assert_eq!(normalise(b"a\n\n\n"), "a\n");
         assert_eq!(normalise(b"a"), "a\n");
+    }
+
+    #[test]
+    fn the_inventory_covers_every_feature_an_image_can_enable() {
+        assert!(super::ABOUT_ARGS.contains(&"--all-features"));
+        assert!(super::ABOUT_ARGS.contains(&"--workspace"));
     }
 
     #[test]

@@ -38,7 +38,12 @@
     { value: 'admin.user.update', key: 'settings.auditLog.events.userUpdate' },
     { value: 'admin.user.delete', key: 'settings.auditLog.events.userDelete' },
     { value: 'admin.role.change', key: 'settings.auditLog.events.roleChange' },
-    { value: 'admin.settings.change', key: 'settings.auditLog.events.settingsChange' }
+    { value: 'admin.settings.change', key: 'settings.auditLog.events.settingsChange' },
+    { value: 'admin.service_account.create', key: 'settings.auditLog.events.serviceAccountCreate' },
+    { value: 'admin.service_token.create', key: 'settings.auditLog.events.serviceTokenCreate' },
+    { value: 'admin.service_token.rotate', key: 'settings.auditLog.events.serviceTokenRotate' },
+    { value: 'admin.service_token.revoke', key: 'settings.auditLog.events.serviceTokenRevoke' },
+    { value: 'auth.service_token.refused', key: 'settings.auditLog.events.serviceTokenRefused' }
   ];
   $: eventTypes = eventTypeKeys.map(et => ({ value: et.value, label: $t(et.key) }));
 

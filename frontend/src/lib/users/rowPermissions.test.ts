@@ -133,4 +133,15 @@ describe('permittedRowActions', () => {
       false
     );
   });
+
+  it('offers a service account no password, MFA, role or identity-link action', () => {
+    const row = target({ auth_type: 'service', role: 'user' });
+    const actions = permittedRowActions(superAdmin, row);
+    expect(actions.changeRole).toBe(false);
+    expect(actions.resetPassword).toBe(false);
+    expect(actions.resetMfa).toBe(false);
+    expect(actions.linkIdentity).toBe(false);
+    expect(actions.lock).toBe(true);
+    expect(actions.delete).toBe(true);
+  });
 });

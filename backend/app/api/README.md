@@ -176,7 +176,7 @@ GET    /tasks/system/health
 
 ### Search (`search.py`)
 ```
-GET    /search, /search/count, /search/filters, /search/suggestions   # Hybrid BM25 + neural search
+GET    /search, /search/count, /search/facets, /search/suggestions   # Hybrid BM25 + neural search
 POST   /search/reindex;  GET /search/reindex/status;  POST /search/reindex/stop
 GET    /search/index-health;  POST /search/repair-indices, /search/reembed-degraded
 GET/POST /search/models, /search/models/neural/...                    # Neural model register/deploy/activate (admin)

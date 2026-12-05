@@ -45,15 +45,15 @@ def legacy_plane(monkeypatch: pytest.MonkeyPatch):
     assert client is not None, "the integration marker promised a reachable cluster"
     prefix = f"e2e-chunks-mig-{uuid.uuid4().hex[:8]}"
     read = f"{prefix}-read"
-    create_test_index(client, prefix, index_admin._get_index_body_with_dimension(384))
-    client.indices.put_alias(index=prefix, name=read)
-    for n in range(SEEDED):
-        client.index(index=prefix, id=f"seed_{n}", body={"file_uuid": "seed", "chunk_index": n})
-    client.indices.refresh(index=prefix)
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
-    monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", read)
-    monkeypatch.setattr(topology, "bump_generation", lambda: 0)
     try:
+        create_test_index(client, prefix, index_admin._get_index_body_with_dimension(384))
+        client.indices.put_alias(index=prefix, name=read)
+        for n in range(SEEDED):
+            client.index(index=prefix, id=f"seed_{n}", body={"file_uuid": "seed", "chunk_index": n})
+        client.indices.refresh(index=prefix)
+        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
+        monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", read)
+        monkeypatch.setattr(topology, "bump_generation", lambda: 0)
         yield client, prefix, read
     finally:
         for name in list(client.indices.get_alias(index=f"{prefix}*") or {}):

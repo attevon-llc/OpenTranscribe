@@ -9058,7 +9058,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/filters": {
+    "/api/search/did-you-mean": {
         parameters: {
             query?: never;
             header?: never;
@@ -9066,19 +9066,49 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Available Filters
-         * @description Return available filter options (speakers, tags, date range).
+         * Search Did You Mean
+         * @description A spelling correction the caller could actually find, never applied automatically.
          *
-         *     Quarantined (DMCA/abuse takedown) files are excluded from every facet for
-         *     callers the review exemption does not reach, including the file's own owner —
-         *     same exemption as the results page's ``_drop_quarantined_search_hits``. The
-         *     exclusion is the ``availability`` field on the documents, inside the
-         *     aggregation query, so it holds at any number of taken-down files.
+         *     The suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,
+         *     availability and hidden-file scope, so a term that exists only in files the caller cannot
+         *     read is never offered (``services/search/did_you_mean.py``).
+         *
+         *     Args:
+         *         q: The query that found few or no results.
          *
          *     Returns:
-         *         Dict with speakers, tags, and date_range filter options.
+         *         ``{"suggestion": {"text", "highlighted"} | null}``.
          */
-        get: operations["get_available_filters_api_search_filters_get"];
+        get: operations["search_did_you_mean_api_search_did_you_mean_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Search Facets
+         * @description File counts per facet for the current query and selections (multi-select).
+         *
+         *     Takes the filter parameters of ``GET /api/search``; a facet's counts ignore its own
+         *     selection and apply every other. The counts come from the same scope the results use
+         *     (tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a
+         *     file the caller cannot see. Collection buckets the caller cannot see are dropped.
+         *
+         *     Returns:
+         *         Speakers, tags, languages, file types, collections and a monthly date histogram,
+         *         each bucket carrying a distinct-file count.
+         */
+        get: operations["get_search_facets_api_search_facets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15007,6 +15037,21 @@ export interface components {
              */
             visibility: "organization" | "restricted";
         };
+        /** CollectionFacetBucket */
+        CollectionFacetBucket: {
+            /**
+             * Count
+             * @description Distinct matching files
+             */
+            count: number;
+            /** Name */
+            name: string;
+            /**
+             * Uuid
+             * @description Collection public UUID, what `collection_uuid` takes
+             */
+            uuid: string;
+        };
         /** CollectionMemberAdd */
         CollectionMemberAdd: {
             /** Media File Ids */
@@ -16523,6 +16568,22 @@ export interface components {
              * @default false
              */
             force_regenerate: boolean;
+        };
+        /**
+         * FacetBucket
+         * @description One facet value and the number of distinct FILES (not chunks) that carry it.
+         */
+        FacetBucket: {
+            /**
+             * Count
+             * @description Distinct matching files
+             */
+            count: number;
+            /**
+             * Key
+             * @description Facet value (speaker, tag, language, file type or month)
+             */
+            key: string;
         };
         /**
          * FileStatus
@@ -21068,6 +21129,30 @@ export interface components {
             query: components["schemas"]["QueryMatchViewSchema"];
             /** Total */
             total: number;
+        };
+        /**
+         * SearchFacets
+         * @description File counts per facet for the current query, within the caller's own scope.
+         *
+         *     Counts are over the keyword matches of the query (an empty query counts every visible
+         *     file); semantic-only matches are not counted.
+         */
+        SearchFacets: {
+            /** Collections */
+            collections: components["schemas"]["CollectionFacetBucket"][];
+            /**
+             * Dates
+             * @description Monthly histogram; key is ISO month start
+             */
+            dates: components["schemas"]["FacetBucket"][];
+            /** File Types */
+            file_types: components["schemas"]["FacetBucket"][];
+            /** Languages */
+            languages: components["schemas"]["FacetBucket"][];
+            /** Speakers */
+            speakers: components["schemas"]["FacetBucket"][];
+            /** Tags */
+            tags: components["schemas"]["FacetBucket"][];
         };
         /**
          * SegmentSpeakerUpdate
@@ -37924,9 +38009,11 @@ export interface operations {
             };
         };
     };
-    get_available_filters_api_search_filters_get: {
+    search_did_you_mean_api_search_did_you_mean_get: {
         parameters: {
-            query?: never;
+            query: {
+                q: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37942,6 +38029,75 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_facets_api_search_facets_get: {
+        parameters: {
+            query?: {
+                /** @description Search query; empty counts every visible file */
+                q?: string;
+                /** @description Selected speaker names */
+                speakers?: string[];
+                /** @description Selected tags */
+                tags?: string[];
+                /** @description Selected from date (ISO format) */
+                date_from?: string | null;
+                /** @description Selected to date (ISO format) */
+                date_to?: string | null;
+                /** @description Selected file type: audio, video */
+                file_type?: string[] | null;
+                /** @description Selected collection integer ID */
+                collection_id?: number | null;
+                /** @description Selected collection UUID */
+                collection_uuid?: string | null;
+                /** @description Minimum duration in seconds */
+                min_duration?: number | null;
+                /** @description Maximum duration in seconds */
+                max_duration?: number | null;
+                /** @description Minimum file size in bytes */
+                min_file_size?: number | null;
+                /** @description Maximum file size in bytes */
+                max_file_size?: number | null;
+                /** @description Selected language code */
+                language?: string | null;
+                /** @description Filter by filename/title (substring) */
+                title_filter?: string | null;
+                /** @description Scope to a single file (its UUID) */
+                file_uuid?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFacets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

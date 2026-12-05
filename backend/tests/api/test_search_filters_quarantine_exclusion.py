@@ -1,4 +1,4 @@
-"""``GET /search/filters`` keeps a taken-down file out of every facet (issues #876, #1253).
+"""``GET /search/facets`` keeps a taken-down file out of every facet (issues #876, #1253).
 
 The facets are aggregations: there is no hit list a post-filter could correct, so the takedown
 has to be excluded inside the query. It used to be a Postgres-resolved ``must_not terms`` list
@@ -25,13 +25,17 @@ import pytest
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.file_availability import index_availability
+from app.services.search import facets
 from app.services.search import search_infra
-from app.services.search import suggestions
 from tests.fixtures.opensearch_filter_eval import matches_all
 
-FILTERS = "/api/search/filters"
+FILTERS = "/api/search/facets"
 HIDDEN_SPEAKER = "Zzyzx-Facet-Speaker"
 VISIBLE_SPEAKER = "Plain-Facet-Speaker"
+
+
+def _facet(keys: list[str]) -> dict[str, Any]:
+    return {"buckets": {"buckets": [{"key": k, "files": {"value": 1}} for k in keys]}}
 
 
 class _FacetCluster:
@@ -47,11 +51,8 @@ class _FacetCluster:
         admitted = [d for d in self.docs if matches_all(d, body["query"]["bool"]["filter"])]
         return {
             "aggregations": {
-                "speakers": {"buckets": [{"key": d["speaker"], "doc_count": 1} for d in admitted]},
-                "tags": {
-                    "buckets": [{"key": t, "doc_count": 1} for d in admitted for t in d["tags"]]
-                },
-                "date_range": {},
+                "speakers": _facet([d["speaker"] for d in admitted]),
+                "tags": _facet([t for d in admitted for t in d["tags"]]),
             }
         }
 
@@ -59,7 +60,7 @@ class _FacetCluster:
 @pytest.fixture
 def fake_cluster(monkeypatch) -> _FacetCluster:
     fake = _FacetCluster()
-    monkeypatch.setattr(suggestions._client, "opensearch_client", fake)
+    monkeypatch.setattr(facets._client, "opensearch_client", fake)
     monkeypatch.setattr(search_infra, "_index_verified", True)
     return fake
 
@@ -107,8 +108,8 @@ def test_a_quarantined_files_speaker_and_tags_are_not_facets(
     response = client.get(FILTERS, headers=user_token_headers)
 
     assert response.status_code == 200, response.text
-    assert [s["name"] for s in response.json()["speakers"]] == [VISIBLE_SPEAKER]
-    assert [t["name"] for t in response.json()["tags"]] == [f"tag-{VISIBLE_SPEAKER}"]
+    assert [s["key"] for s in response.json()["speakers"]] == [VISIBLE_SPEAKER]
+    assert [t["key"] for t in response.json()["tags"]] == [f"tag-{VISIBLE_SPEAKER}"]
     assert hidden_uuid not in str(fake_cluster.bodies[0]), "no per-file id list"
 
 
@@ -120,6 +121,6 @@ def test_an_admin_keeps_a_quarantined_files_facets(
     response = client.get(FILTERS, headers=admin_token_headers)
 
     assert response.status_code == 200, response.text
-    assert sorted(s["name"] for s in response.json()["speakers"]) == sorted(
+    assert sorted(s["key"] for s in response.json()["speakers"]) == sorted(
         [HIDDEN_SPEAKER, VISIBLE_SPEAKER]
     )

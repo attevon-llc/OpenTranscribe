@@ -155,7 +155,6 @@ def test_the_sweep_finds_the_readers_it_is_meant_to_check() -> None:
     keys = {key for key, _, _ in _functions_touching_the_chunks_index()}
     for expected in (
         "services/search/indexing/chunk_plane.py::delete_transcript_chunks",
-        "services/search/suggestions.py::get_available_filters",
         "services/search/suggestions.py::get_suggestions",
         "tasks/reindex_completion.py::_cleanup_orphaned_chunks",
         "tasks/search_file_field_tasks.py::_rewrite_file_documents",

@@ -7,6 +7,13 @@
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import { getErrorCode } from '$lib/utils/apiError';
   import { createDebouncedHandler } from '$lib/utils/debounce';
+  import {
+    clearRecentSearches,
+    getRecentSearches,
+    setRecentSearchesEnabled,
+  } from '$lib/search/recentSearches';
+
+  const OPERATOR_HINTS = ['speaker:', '""', '-', ' OR '];
 
   export let value: string = '';
   export let placeholder: string = '';
@@ -21,6 +28,7 @@
   }
 
   let suggestions: SearchSuggestion[] = [];
+  let showingRecent = false;
   let showSuggestions = false;
   let selectedIndex = -1;
   let inputEl: HTMLInputElement;
@@ -35,12 +43,22 @@
     abortController?.abort();
   });
 
+  function openRecent() {
+    const recent = getRecentSearches().map((text) => ({ type: 'recent', text }));
+    const hints = OPERATOR_HINTS.map((text) => ({ type: 'hint', text }));
+    suggestions = [...recent, ...hints];
+    showingRecent = true;
+    showSuggestions = true;
+    selectedIndex = -1;
+  }
+
   async function fetchSuggestions(query: string) {
     if (query.length < 2) {
       suggestions = [];
       showSuggestions = false;
       return;
     }
+    showingRecent = false;
 
     // Cancel any in-flight request
     abortController?.abort();
@@ -72,9 +90,8 @@
     if (value === '') {
       debouncedFetch.cleanup();
       abortController?.abort();
-      suggestions = [];
-      showSuggestions = false;
       selectedIndex = -1;
+      openRecent();
       dispatch('clear');
       return;
     }
@@ -134,6 +151,14 @@
       return;
     }
 
+    // An operator hint only seeds the input; the user still types the term.
+    if (suggestion.type === 'hint') {
+      value = suggestion.text || '';
+      showSuggestions = false;
+      inputEl?.focus();
+      return;
+    }
+
     // Otherwise, populate search input for other suggestion types
     value = suggestion.text || suggestion.title || '';
     dispatch('select', value);
@@ -157,7 +182,11 @@
     if (searchExecuted) {
       return;
     }
-    if (suggestions.length > 0 && value.length >= 2) {
+    if (value.length < 2) {
+      openRecent();
+      return;
+    }
+    if (suggestions.length > 0) {
       showSuggestions = true;
     }
   }
@@ -229,11 +258,33 @@
             <path d={getSuggestionIcon(suggestion.type || 'content')}></path>
           </svg>
           <span class="suggestion-text">{suggestion.text || suggestion.title || suggestion}</span>
-          {#if suggestion.type}
+          {#if suggestion.type === 'recent' || suggestion.type === 'hint'}
+            <span class="suggestion-type">{$t(`search.suggestion.${suggestion.type}`)}</span>
+          {:else if suggestion.type}
             <span class="suggestion-type">{suggestion.type}</span>
           {/if}
         </button>
       {/each}
+      {#if showingRecent && suggestions.some((s) => s.type === 'recent')}
+        <div class="recent-actions">
+          <button
+            type="button"
+            class="recent-action"
+            on:mousedown|preventDefault={() => {
+              clearRecentSearches();
+              openRecent();
+            }}>{$t('search.recent.clear')}</button
+          >
+          <button
+            type="button"
+            class="recent-action"
+            on:mousedown|preventDefault={() => {
+              setRecentSearchesEnabled(false);
+              openRecent();
+            }}>{$t('search.recent.turnOff')}</button
+          >
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -334,6 +385,27 @@
     color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.03em;
+  }
+
+  .recent-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-top: 1px solid var(--border-color);
+  }
+
+  .recent-action {
+    padding: var(--space-1) 0;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    cursor: pointer;
+  }
+
+  .recent-action:hover {
+    color: var(--text-color);
   }
 
   .operator-hint {

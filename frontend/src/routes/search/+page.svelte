@@ -13,9 +13,13 @@
   import SearchPagination from '$components/search/SearchPagination.svelte';
   import SummaryModal from '$components/SummaryModal.svelte';
   import FilterSidebar from '$components/FilterSidebar.svelte';
+  import SearchFacets from '$components/search/SearchFacets.svelte';
+  import { buildFacetParams } from '$lib/mediaSearch/facets';
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
   import SearchAutocomplete from '$components/search/SearchAutocomplete.svelte';
+  import DidYouMean from '$components/search/DidYouMean.svelte';
+  import { addRecentSearch } from '$lib/search/recentSearches';
   import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
   import SortDropdown, { type SortOption } from '$components/ui/SortDropdown.svelte';
   import type { PlayerHandle } from '$lib/player/types';
@@ -26,7 +30,8 @@
     serializeApiParams,
     searchCacheKey,
     applyFilterDetail,
-    resetStoreFilters
+    resetStoreFilters,
+    type FilterSidebarDetail
   } from '$lib/mediaSearch/searchParams';
   import { openPreviewMedia, speakerAtTime } from '$lib/mediaSearch/previewMedia';
   import { dateRangeFromStore, searchRestoreAction } from '$lib/mediaSearch/restoreState';
@@ -264,6 +269,7 @@
 
     searchStore.setQuery(query);
     searchStore.setLoading(true);
+    addRecentSearch(query);
 
     // Update URL without navigation
     const params = buildPageUrlParams(query, pageNum, $searchStore);
@@ -368,6 +374,19 @@
     if ($searchStore.query) {
       void performSearch($searchStore.query, 1);
     }
+  }
+
+  // A facet value picked in the counts panel: mirror it into the sidebar's bound state (so the
+  // sidebar shows it), then run the same path as a sidebar change.
+  function handleFacetSelect(event: CustomEvent<FilterSidebarDetail>) {
+    const detail = event.detail;
+    if (detail.speaker !== undefined) filterSelectedSpeakers = detail.speaker;
+    if (detail.tags !== undefined) filterSelectedTags = detail.tags;
+    if (detail.language !== undefined) filterSelectedLanguage = detail.language;
+    if (detail.fileTypes !== undefined) filterSelectedFileTypes = detail.fileTypes;
+    if (detail.collectionId !== undefined) filterSelectedCollectionId = detail.collectionId;
+    if (detail.dates !== undefined) filterDateRange = detail.dates ?? { from: null, to: null };
+    handleFilterEvent(event);
   }
 
   // Tag / collection chips in the info card: filter the current query in place, keeping the
@@ -544,6 +563,18 @@
     <!-- Filter Content (hidden when collapsed) -->
     {#if showFilters}
       <div class="filter-content">
+        {#if $searchStore.query}
+          <SearchFacets
+            params={buildFacetParams($searchStore.query, $searchStore)}
+            selectedSpeakers={filterSelectedSpeakers}
+            selectedTags={filterSelectedTags}
+            selectedLanguage={filterSelectedLanguage}
+            selectedFileTypes={filterSelectedFileTypes}
+            selectedCollectionId={filterSelectedCollectionId}
+            dateFrom={$searchStore.dateFrom}
+            on:filter={handleFacetSelect}
+          />
+        {/if}
         <FilterSidebar
           bind:selectedTags={filterSelectedTags}
           bind:selectedSpeakers={filterSelectedSpeakers}
@@ -665,6 +696,14 @@
               />
             </div>
           </div>
+        {/if}
+        {#if $searchStore.query}
+          <DidYouMean
+            query={$searchStore.query}
+            resultCount={$searchStore.totalResults}
+            loading={$searchStore.isLoading}
+            on:apply={handleSuggestionSelect}
+          />
         {/if}
       </header>
 

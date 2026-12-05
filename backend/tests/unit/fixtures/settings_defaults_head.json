@@ -1289,6 +1289,10 @@
    "annotation": "<class 'int'>",
    "default": "600"
   },
+  "SEARCH_INDEX_ROLLBACK_RETENTION_HOURS": {
+   "annotation": "<class 'int'>",
+   "default": "168"
+  },
   "SEARCH_INDEX_SWEEP_BATCH_SIZE": {
    "annotation": "<class 'int'>",
    "default": "25"

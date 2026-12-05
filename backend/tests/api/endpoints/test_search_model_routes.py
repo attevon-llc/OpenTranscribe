@@ -94,20 +94,22 @@ def _standin_ml_service(*, deployed: bool = False, registered: bool = True):
 # ---------------------------------------------------------------------------
 
 
-def test_filters_requires_authentication(client):
-    assert client.get(f"{_BASE}/filters").status_code == status.HTTP_401_UNAUTHORIZED
+def test_facets_requires_authentication(client):
+    assert client.get(f"{_BASE}/facets").status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_filters_degrades_gracefully_without_an_opensearch_client(client, user_token_headers):
-    """Confirmed in ``suggestions.get_available_filters``: no client
+def test_facets_degrade_gracefully_without_an_opensearch_client(client, user_token_headers):
+    """Confirmed in ``facets.get_facets``: no client
     means an empty-but-200 payload, not a 500 — a facet panel with nothing
     selected must still render the rest of the search page."""
     with patch("app.services.opensearch_service.client.opensearch_client", None):
-        response = client.get(f"{_BASE}/filters", headers=user_token_headers)
+        response = client.get(f"{_BASE}/facets", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    assert body == {"speakers": [], "tags": [], "date_range": {}}
+    assert body == {
+        name: [] for name in ("speakers", "tags", "languages", "file_types", "collections", "dates")
+    }
 
 
 # ---------------------------------------------------------------------------

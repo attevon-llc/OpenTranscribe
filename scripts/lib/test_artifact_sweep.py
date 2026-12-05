@@ -140,6 +140,27 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         TIER_A,
         'integration/test_orphan_reconcile_opensearch.py, test_deletion_residue_live.py',
     ),
+    _spec(
+        'versioned-chunk-planes',
+        rf'e2e-chunks-(mig|copy|rw)-{_H8}(_v[0-9]+_[0-9]+)?',
+        TIER_A,
+        'integration/test_chunk_index_migration_no_gap_opensearch.py, '
+        'test_copy_rebuild_keeps_vectors_opensearch.py, '
+        'test_rebuild_rewrites_reach_building_index_opensearch.py (the prefix is the legacy '
+        'index or the versioned-name stem)',
+    ),
+    _spec(
+        'derived-fields',
+        rf'e2e-derived-{_H8}',
+        TIER_A,
+        'integration/test_derived_fields_opensearch.py',
+    ),
+    _spec(
+        'semantic-acl',
+        rf'test_semantic_acl_{_H12}',
+        TIER_A,
+        'integration/test_semantic_recall_under_acl_filter_opensearch.py',
+    ),
 ]
 
 #: Ingest pipelines a test registers (listed with the index plane, same tiering rules
@@ -156,6 +177,12 @@ TEST_PIPELINE_SPECS: list[ArtifactSpec] = [
         rf'test-fusion-ingest-{_H8}',
         TIER_A,
         'integration/test_fusion_strategy_switch.py',
+    ),
+    _spec(
+        'semantic-acl-ingest',
+        rf'test-semantic-acl-ingest-{_H8}',
+        TIER_A,
+        'integration/test_semantic_recall_under_acl_filter_opensearch.py',
     ),
 ]
 

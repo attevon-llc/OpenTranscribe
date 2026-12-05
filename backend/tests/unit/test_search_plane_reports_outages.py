@@ -61,13 +61,13 @@ def test_hybrid_search_outage_with_failed_bm25_fallback_raises():
 
 
 def test_available_filters_outage_raises_instead_of_empty_facets():
-    from app.services.search import suggestions
+    from app.services.search import facets
 
     client = MagicMock()
     client.search.side_effect = OpenSearchConnectionError("N/A", "down", Exception())
     with (
-        patch.object(suggestions._client, "opensearch_client", client),
-        patch.object(suggestions, "_chunks_index_verified", return_value=True),
+        patch.object(facets._client, "opensearch_client", client),
+        patch.object(facets, "_chunks_index_verified", return_value=True),
         pytest.raises(ServiceUnavailableError),
     ):
-        suggestions.get_available_filters(user_id=1, organization_id=None, is_admin=False)
+        facets.get_facets("", user_id=1, organization_id=None, is_admin=False)

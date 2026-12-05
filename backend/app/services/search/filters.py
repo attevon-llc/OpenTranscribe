@@ -107,6 +107,42 @@ def _file_type_filter_clause(file_type: list[str]) -> dict[str, Any]:
     return {"bool": {"should": should, "minimum_should_match": 1}}
 
 
+def facet_selection_clauses(
+    *,
+    speakers: list[str] | None = None,
+    tags: list[str] | None = None,
+    file_type: list[str] | None = None,
+    collection_id: int | None = None,
+    language: str | None = None,
+    date_from: Any | None = None,
+    date_to: Any | None = None,
+    speaker_field: str = "speaker",
+) -> dict[str, list[dict[str, Any]]]:
+    """The clauses of each FACETED selection, keyed by facet (``speakers``, ``tags``,
+    ``file_type``, ``collection``, ``language``, ``date``); a facet with no selection is absent.
+
+    The one place a selection becomes a clause: :func:`_build_filters` applies them all to
+    the hit query, and the facet request (``facets.py``) applies all but a facet's own to
+    that facet's aggregation (multi-select), so the two cannot drift.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
+    if speakers:
+        out["speakers"] = [{"terms": {speaker_field: speakers}}]
+    if tags:
+        out["tags"] = [{"terms": {"tags": tags}}]
+    if file_type:
+        out["file_type"] = [_file_type_filter_clause(file_type)]
+    if collection_id is not None:
+        out["collection"] = [_collection_filter_clause(collection_id)]
+    if language:
+        out["language"] = [{"term": {"language": language}}]
+    date: list[dict[str, Any]] = []
+    _append_range_filter(date, "upload_time", date_from, date_to)
+    if date:
+        out["date"] = date
+    return out
+
+
 def _collect_filters_applied(
     speakers: list[str] | None = None,
     tags: list[str] | None = None,
@@ -201,16 +237,18 @@ def _build_filters(
         # An empty resolved scope must match nothing, NOT everything.
         filters.append({"terms": {"file_uuid": list(file_uuids)}})
     filters.extend(exclude_files_clauses(exclude_file_uuids))
-    if speakers:
-        filters.append({"terms": {speaker_field: speakers}})
-    if tags:
-        filters.append({"terms": {"tags": tags}})
-    if file_type:
-        filters.append(_file_type_filter_clause(file_type))
-    if collection_id is not None:
-        filters.append(_collection_filter_clause(collection_id))
-    if language:
-        filters.append({"term": {"language": language}})
+    selections = facet_selection_clauses(
+        speakers=speakers,
+        tags=tags,
+        file_type=file_type,
+        collection_id=collection_id,
+        language=language,
+        date_from=date_from,
+        date_to=date_to,
+        speaker_field=speaker_field,
+    )
+    for facet in ("speakers", "tags", "file_type", "collection", "language"):
+        filters.extend(selections.get(facet, []))
     if title_filter:
         # Escape wildcard special characters to prevent injection
         escaped = title_filter.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?")
@@ -219,7 +257,7 @@ def _build_filters(
         )
 
     # Range filters for date, duration, and file size
-    _append_range_filter(filters, "upload_time", date_from, date_to)
+    filters.extend(selections.get("date", []))
     _append_range_filter(filters, "duration", min_duration, max_duration)
     _append_range_filter(filters, "file_size", min_file_size, max_file_size)
 

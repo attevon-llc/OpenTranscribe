@@ -75,6 +75,10 @@ class _EmptyExecuteResult:
     def fetchall(self):
         return []
 
+    def scalar(self):
+        # ``is_service_account_id``'s one-row read: no such row, so not a service account.
+        return None
+
     def first(self):
         # The rotation's conditional claim: report that it matched the presented row.
         return (1,)

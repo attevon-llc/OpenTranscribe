@@ -357,7 +357,6 @@ def test_prod_dispatch_is_inert_in_dev_and_skips_nginx_without_a_server_name(pro
 # --- --with-embeddings (TEI sidecar, v0.8.0 plan section 2.7) ------------------------------------
 
 EMBEDDINGS_OVERLAY = OPENTR.parent / "docker-compose.embeddings.yml"
-EMBEDDINGS_GPU_OVERLAY = OPENTR.parent / "docker-compose.embeddings-gpu.yml"
 EMBEDDINGS_LIB = OPENTR.parent / "scripts" / "lib" / "embeddings-overlay.sh"
 
 
@@ -374,7 +373,7 @@ def test_the_embeddings_overlay_is_isolated(source):
 def test_every_embeddings_port_and_service_is_recorded_for_fresh(embeddings_lib):
     text = EMBEDDINGS_OVERLAY.read_text(encoding="utf-8")
     published = _compose_published_vars(text.replace("127.0.0.1:", "${X:-127.0.0.1}:"))
-    assert set(published) == {"EMBEDDINGS_PORT", "EMBEDDINGS_NEXT_PORT"}, (
+    assert set(published) == {"EMBEDDINGS_A_PORT", "EMBEDDINGS_B_PORT", "EMBEDDINGS_C_PORT"}, (
         "the overlay publishes a port the fresh table does not know about (or vice versa)"
     )
     recorded = dict(e.split("=") for e in _bash_array(embeddings_lib, "FRESH_EMBEDDINGS_PORT_VARS"))
@@ -383,10 +382,14 @@ def test_every_embeddings_port_and_service_is_recorded_for_fresh(embeddings_lib)
     assert services == set(_bash_array(embeddings_lib, "FRESH_EMBEDDINGS_SERVICES"))
 
 
-def test_the_profile_gated_embeddings_port_is_not_preflighted(source):
-    """text-embeddings-next sits behind a profile; checking its port refuses a run over a bind
-    nothing in that invocation makes."""
-    assert "EMBEDDINGS_NEXT_PORT" in _bash_array(source, "OT_PROFILE_GATED_PORT_VARS")
+def test_the_embeddings_preflight_checks_only_the_enabled_slots(source):
+    """Slots sit behind profiles; checking all three refuses a run over ports nothing binds."""
+    assert "embeddings_enabled_port_entries" in source
+    assert not any("EMBEDDINGS_" in v for v in _bash_array(source, "OT_PROFILE_GATED_PORT_VARS"))
+    out = _run_embeddings(
+        "embeddings_parse_flag --with-embeddings=a,c; embeddings_enabled_port_entries"
+    )
+    assert out.stdout.split() == ["EMBEDDINGS_A_PORT=5191", "EMBEDDINGS_C_PORT=5193"]
 
 
 def test_the_embeddings_gpu_id_is_deliberately_not_offset(embeddings_lib):
@@ -395,41 +398,124 @@ def test_the_embeddings_gpu_id_is_deliberately_not_offset(embeddings_lib):
     )
 
 
-def test_fresh_records_the_gpu_overlay_with_the_flag(source, embeddings_lib):
+def test_fresh_records_every_gpu_overlay_with_the_flag(source, embeddings_lib):
     block = re.search(
         r'if \[ -n "\$WITH_EMBEDDINGS_FLAG" \]; then\n(.*?)\n    fi', source, re.DOTALL
     )
-    assert block and "EMBEDDINGS_GPU_OVERLAY" in block.group(1), (
-        "fresh-destroy would not address the GPU overlay's chain (the #347 shape)"
+    assert block and "FRESH_EMBEDDINGS_GPU_OVERLAYS" in block.group(1), (
+        "fresh-destroy would not address the GPU overlays' chain (the #347 shape)"
     )
-    assert EMBEDDINGS_GPU_OVERLAY.name in embeddings_lib
+    for slot in "abc":
+        assert f"docker-compose.embeddings-gpu-{slot}.yml" in embeddings_lib
 
 
-def _parse_embeddings(arg: str) -> subprocess.CompletedProcess[str]:
+def _run_embeddings(body: str, env: str = "") -> subprocess.CompletedProcess[str]:
     script = f"""
 set -u
 cd {OPENTR.parent}
+{env}
 source scripts/lib/embeddings-overlay.sh
-WITH_EMBEDDINGS_FLAG=""; EMBEDDINGS_GPU_FLAG=""
-embeddings_parse_flag {arg} || exit 7
-echo "flag=$WITH_EMBEDDINGS_FLAG gpu=$EMBEDDINGS_GPU_FLAG"
+WITH_EMBEDDINGS_FLAG=""
+{body}
 """
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+
+
+def _parse_embeddings(arg: str, env: str = "") -> subprocess.CompletedProcess[str]:
+    body = f'embeddings_parse_flag {arg} || exit 7\necho "slots=$EMBEDDINGS_SLOTS gpu=$EMBEDDINGS_GPU_SLOTS"'
+    return _run_embeddings(body, env)
 
 
 @pytest.mark.parametrize(
     ("arg", "expected"),
     [
-        ("--with-embeddings", "flag=--with-embeddings gpu="),
-        ("--with-embeddings=gpu", "flag=--with-embeddings gpu=gpu"),
+        ("--with-embeddings", "slots=a gpu="),
+        ("--with-embeddings=gpu", "slots=a gpu=a"),
+        ("--with-embeddings=a,b", "slots=a b gpu="),
+        ("--with-embeddings=a,b:gpu,c:cpu", "slots=a b c gpu=b"),
     ],
 )
-def test_the_embeddings_flag_parses_cpu_and_gpu(arg, expected):
+def test_the_embeddings_flag_parses_slots_and_placement(arg, expected):
     out = _parse_embeddings(arg)
     assert out.returncode == 0 and out.stdout.strip() == expected
 
 
-def test_the_embeddings_flag_rejects_unknown_values(source):
-    out = _parse_embeddings("--with-embeddings=cuda")
-    assert out.returncode == 7 and "takes no value or =gpu" in out.stdout
+def test_a_slot_placement_can_come_from_its_env_var():
+    out = _parse_embeddings("--with-embeddings=a,b", "export EMBEDDINGS_B_PLACEMENT=gpu")
+    assert out.stdout.strip() == "slots=a b gpu=b"
+
+
+@pytest.mark.parametrize(
+    "arg",
+    [
+        "--with-embeddings=cuda",
+        "--with-embeddings=d",
+        "--with-embeddings=a:tpu",
+        "--with-embeddings=a,a",
+    ],
+)
+def test_the_embeddings_flag_rejects_bad_values(arg, source):
+    out = _parse_embeddings(arg)
+    assert out.returncode == 7 and "--with-embeddings" in out.stdout
     assert "--with-embeddings|--with-embeddings=*)" in source
+
+
+def _budget(slots: str, env: str = "") -> subprocess.CompletedProcess[str]:
+    return _run_embeddings(
+        f"embeddings_parse_flag --with-embeddings={slots}; embeddings_budget_check", env
+    )
+
+
+def test_three_cpu_slots_fit_the_default_ram_budget():
+    assert _budget("a,b,c").returncode == 0
+
+
+def test_cpu_slots_over_the_ram_budget_are_refused():
+    out = _budget("a,b,c", "export EMBEDDINGS_RAM_BUDGET_MB=3000")
+    assert out.returncode == 1 and "EMBEDDINGS_RAM_BUDGET_MB" in out.stdout
+
+
+def test_one_gpu_slot_fits_a_small_card_budget_and_two_do_not():
+    assert _budget("a:gpu").returncode == 0
+    out = _budget("a:gpu,b:gpu")
+    assert out.returncode == 1 and "EMBEDDINGS_GPU_BUDGET_MB" in out.stdout
+
+
+def test_gpu_zero_is_refused():
+    out = _budget("a:gpu", "export EMBEDDINGS_GPU_DEVICE_ID=0")
+    assert out.returncode == 1 and "GPU 0" in out.stdout
+
+
+def test_a_gpu_device_id_of_zero_does_not_matter_for_cpu_slots():
+    assert _budget("a,b", "export EMBEDDINGS_GPU_DEVICE_ID=0").returncode == 0
+
+
+def _validate(slots: str, env: str = "") -> subprocess.CompletedProcess[str]:
+    return _run_embeddings(
+        f"embeddings_parse_flag --with-embeddings={slots}; embeddings_validate_slots", env
+    )
+
+
+def test_models_must_be_pinned_by_a_commit_sha():
+    assert _validate("a,b").returncode == 0
+    out = _validate("a", "export EMBEDDINGS_A_REVISION=main")
+    assert out.returncode == 1 and "40-hex" in out.stdout
+
+
+def test_slot_c_has_no_default_model():
+    out = _validate("c")
+    assert out.returncode == 1 and "EMBEDDINGS_C_MODEL_ID" in out.stdout
+    env = "export EMBEDDINGS_C_MODEL_ID=org/m EMBEDDINGS_C_REVISION=" + "0" * 40
+    assert _validate("c", env).returncode == 0
+
+
+def test_enabling_slots_exports_profiles_urls_and_a_derived_memory_limit():
+    out = _run_embeddings(
+        "embeddings_parse_flag --with-embeddings=a,b; embeddings_export_env;"
+        ' echo "$COMPOSE_PROFILES|$SEARCH_EMBEDDING_REMOTE_URLS|$EMBEDDINGS_A_MEM_LIMIT"',
+        "export COMPOSE_PROFILES=gpu-scale",
+    )
+    assert out.stdout.strip() == (
+        "gpu-scale,embeddings-a,embeddings-b"
+        "|http://text-embeddings-a:8080,http://text-embeddings-b:8080|1280m"
+    )

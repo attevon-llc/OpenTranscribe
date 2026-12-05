@@ -1,5 +1,5 @@
 # CUDA variant of the TEI sidecar -- ADDITIVE, load only next to docker-compose.embeddings.yml.
-# `./opentr.sh start dev --with-embeddings=gpu` appends it. Same split as
+# `./opentr.sh start dev --with-embeddings=<slot>:gpu` appends the file of each GPU slot. Same split as
 # docker-compose.diar-native-gpu.yml and for the same reason (#660): compose has no `if`, so a
 # device reservation inside docker-compose.embeddings.yml would be demanded of CPU-only hosts too.
 #
@@ -16,6 +16,9 @@
 # card by accident. A 12 GB card is tight beside Whisper; CPU TEI is the steady-state default.
 #
 # USE_FLASH_ATTENTION=false: flash attention needs fp16, and the parity mode runs fp32.
+# This file is slot b's; each slot has its own docker-compose.embeddings-gpu-<slot>.yml.
+# Compose has no per-service `if`, so placement is chosen per slot by loading or not loading
+# its file (scripts/lib/embeddings-overlay.sh). The three files are identical but for the slot.
 x-tei-gpu: &tei-gpu
   image: ${EMBEDDINGS_GPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:86-1.10.1@sha256:097109eeac801e1ddc330d555261715a504517b2b8a9f3c7e30c0a5262d0c0c6}
   environment:
@@ -29,5 +32,4 @@ x-tei-gpu: &tei-gpu
             device_ids: ['${EMBEDDINGS_GPU_DEVICE_ID:-1}']
 
 services:
-  text-embeddings: *tei-gpu
-  text-embeddings-next: *tei-gpu
+  text-embeddings-b: *tei-gpu

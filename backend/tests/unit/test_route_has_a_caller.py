@@ -162,18 +162,7 @@ _SUPPORT_ACCESS_REASON = (
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
-_SERVICE_TOKENS_REASON = (
-    "Issue #1393: the service-account admin API lands before its UI (lane L1393-UI builds the "
-    "Authentication > Service tokens tab against the generated contract). Strict xfail so the "
-    "entry is deleted the moment the SPA calls the route."
-)
-
 _NOT_YET_VERIFIED: dict[str, str] = {
-    # --- service accounts and tokens (#1393): backend lands first, the SPA follows ---
-    "/api/admin/service-accounts": _SERVICE_TOKENS_REASON,
-    "/api/admin/service-accounts/{account_uuid}/tokens": _SERVICE_TOKENS_REASON,
-    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}/rotate": _SERVICE_TOKENS_REASON,
-    "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}": _SERVICE_TOKENS_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,

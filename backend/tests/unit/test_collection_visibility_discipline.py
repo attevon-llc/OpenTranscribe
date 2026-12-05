@@ -123,6 +123,14 @@ ALLOWLIST: dict[str, str] = {
         "caller just submitted (Q6); the collection itself was authorized by "
         "get_collection_by_uuid_with_sharing"
     ),
+    "services/collection_queries.py::labels_for_ids": (
+        "A: labels only the ids search/facet_collections.py already narrowed to "
+        "visible_collection_ids"
+    ),
+    "services/collection_queries.py::ids_named_among": (
+        "A: restricted to the ids query_syntax_apply derived from visible_collection_ids, in the "
+        "same statement"
+    ),
     "services/collection_queries.py::load_collection_detail": (
         "A: reloads, with its members, the collection get_collection_by_uuid_with_permission "
         "already authorized for this caller"

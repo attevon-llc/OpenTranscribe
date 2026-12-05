@@ -9119,8 +9119,8 @@ export interface paths {
          *     quarantined files from the count itself instead.
          *
          *     Raises:
-         *         HTTPException: 404/403 from the permission chokepoint when ``file_uuid``
-         *             names a file the caller cannot see; 503 when the count query failed.
+         *         HTTPException: 404 from the permission chokepoint when ``file_uuid``
+         *             names a file the caller cannot see (never 403); 503 when the count query failed.
          */
         get: operations["search_match_count_api_search_count_get"];
         put?: never;

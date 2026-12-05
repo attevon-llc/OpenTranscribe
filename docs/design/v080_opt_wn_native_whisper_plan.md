@@ -303,6 +303,43 @@ FP16 inputs**); *accumulation order* (layer norms, decoder attention, GEMV, log-
 most 2 FP16 ulp); *fused* (encoder attention: relative L2 ≤ 2e-3 against the FP32 reference);
 *front end* (log-mel: max-abs ≤ 1e-3 in the normalised domain against the FP64 reference).
 
+**Ulp at scale (K-1, 2026-12-05).** The *accumulation order* limit is counted *at scale*
+(`max_ulp_at_scale`, `parity::ulp_distance_at_scale`): an element whose expected value is
+smaller than the RMS of its group (a layer norm's or GEMV's row, one attention head's 64
+columns) is counted in FP16 steps at that RMS, rounded up; every other element is the plain ulp
+distance. The plain `max_ulp = 2` was a mis-specified metric for a reduction: a sum is accurate
+relative to the terms it adds (Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd
+ed., §3.1: \|fl(xᵀy) − xᵀy\| ≤ γₙ\|x\|ᵀ\|y\|), not to its own value, so an output that cancels to
+near zero carries the absolute error of its neighbours and its own fine FP16 steps count that
+error in the hundreds. The RMS is a stricter scale than the bound's Σ\|terms\| (for the
+attention cases Σⱼ pⱼ\|vⱼ\| ≈ 1 against an RMS of 0.07 to 0.5). It is the same idea as an
+absolute tolerance beside a relative one (`torch.testing.assert_close`'s `atol`), tied to the
+data's own scale instead of a constant. The *exact* and *one rounding* classes keep the plain
+distance. K-1 failed eight rows on the plain metric; `tests/kernel_numerics` emulates each
+kernel's arithmetic in f32 in the device's order on the leg's inputs and reproduces them:
+
+| Row | K-1 device, plain | Host emulation, plain | Emulation, at scale | Worst element (emulation) | Cause |
+|---|---|---|---|---|---|
+| `wenc_layernorm` offset 60 | 8 ulp, 1,130 differ | 8, 1,142 | 1 | 6.49e-5 (row RMS ≈ 1) | the mean in one FP32 word: ulp(60) = 3.8e-6, so \|δmean\| ≤ 1.9e-6, times rstd·w |
+| `wenc_add_layernorm` offset 60 | 7, 1,126 | 8, 1,109 | 1 | −1.17e-4 | same |
+| `wdec_self_attn` W = 1 / 5 / 8 | 1 / 14 / 222 | 3 / 14 / 86 | 1 / 1 / 1 | W = 8: 5.94e-5 at row 8, position 341, head 8, Σp\|v\| = 1.03 | one FP16 probability (or score) rounded the other way, both sides rounding at the same point |
+| `wdec_cross_combine` W = 1 / 5 / 8 | 50 / 167 / 49 | 50 / 167 / 49 | 1 / 1 / 1 | W = 5: −2.29e-5, Σp\|v\| ≈ 1 | same, over 1,500 frames |
+| `wdec_gemv_2` [1280, 5120] | 5, 4 differ | 5, 4 (bit for bit) | 1 | 4.59e-5, Σ\|xw\| ≈ 64 | FP32 accumulation order over 5,120 terms |
+
+The layer norm is the formulation of mimizuku (`ln_row`, two passes) and of the baselines; the
+emulation with the f64 mean rounded once to FP32 — the floor for any statistic held in one FP32
+word, two-pass or PyTorch's Welford (`aten/src/ATen/native/cuda/layer_norm_kernel.cu`) — gives
+the same 8 ulp, so the formulation is not the cause (the kernel's FP32 row sums of these FP16
+values are exact, and its mean is that rounded mean). A corrected two-pass mean
+(Chan, Golub and LeVeque 1983, adding Σ(x − mean)/n back) would take the plain figure to 1 ulp
+at one extra block reduction; it is not adopted, because it changes nothing at the row's FP16
+resolution (1 step at scale either way) and would depart from the baselines' arithmetic. The
+decoder rows round at the reference's points (scores, probabilities, output; the split-K
+partials stay FP32 to the one rounding in `wdec_cross_combine`) and use its softmax (max
+subtraction, `exp`, divide); no indexing fault: a history table ignored, position 0 skipped, a
+group's K/V slot mixed up, a partial chunk dropped, a GEMV input or a weight pair misplaced are
+each planted in `tests/kernel_numerics` and each fails the class at scale.
+
 **Thresholds have one home.** LN-A adds the rows above to
 `docs/benchmark-corpus/parity_thresholds.json` under the key prefix `wn.` (family `whisper`),
 read by `scripts/parity_gate.py`.

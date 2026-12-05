@@ -412,7 +412,7 @@ def bump_generation() -> int:
 
 _spec_lock = threading.Lock()
 _spec_cache: dict[int, EmbeddingSpec | None] = {}
-_write_index_cache: dict[tuple[int, str | None], str] = {}
+_write_index_cache: dict[tuple[int, str], str] = {}
 
 
 def cached_write_index(space_key: str | None = None) -> str:
@@ -421,19 +421,26 @@ def cached_write_index(space_key: str | None = None) -> str:
     Used on the per-file hot path (the orphan probe's ``mget``), where a topology read per
     file would double its round trips. Falls back to the write alias name when the topology
     cannot be read, which is exactly the pre-migration behaviour.
+
+    Keyed on the family's write alias NAME, not on ``space_key``: the alias is what was
+    resolved, and it is derived from ``settings.OPENSEARCH_CHUNKS_INDEX``. Keyed on the space
+    alone, a process whose chunk plane was repointed without a generation bump (every
+    integration test does it) was handed the previous plane's index, and the orphan probe
+    then read an index the prune never wrote to: no stale chunk was ever found or deleted.
     """
     generation = current_generation()
-    key = (generation, space_key) if generation is not None else None
+    alias = write_alias(space_key)
+    key = (generation, alias) if generation is not None else None
     if key is not None:
         with _spec_lock:
             cached = _write_index_cache.get(key)
         if cached is not None:
             return cached
     try:
-        index = write_index(space_key=space_key) or write_alias(space_key)
+        index = write_index(space_key=space_key) or alias
     except OpenSearchException as exc:
         logger.warning("Could not resolve the chunk write index: %s", exc)
-        return write_alias(space_key)
+        return alias
     if key is not None:
         with _spec_lock:
             for stale in [k for k in _write_index_cache if k[0] != generation]:

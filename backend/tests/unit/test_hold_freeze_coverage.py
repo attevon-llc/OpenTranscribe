@@ -798,6 +798,16 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search_rebuild.py::cancel_rebuild",
             "search_rebuild.py::rollback_rebuild",
             "search_rebuild.py::finish_rebuild",
+            # A tenant move re-embeds the tenant's files from Postgres into another space and, when
+            # its retention window ends, deletes the previous space's search documents. Both sides
+            # are derived copies: no held file's record changes, and the move copies a held file
+            # like any other so it stays searchable.
+            "org_admin_search_model.py::start_search_model_move",
+            "org_admin_search_model.py::rollback_search_model_move",
+            "org_admin_search_model.py::cancel_search_model_move",
+            "search_spaces.py::move_personal_scope",
+            "search_spaces.py::rollback_space_run",
+            "search_spaces.py::cancel_space_run",
             "admin_settings.py::clear_cache_now",
             "admin_maintenance.py::repair_profile_embeddings",
             "admin_maintenance.py::start_embedding_consistency_repair",
@@ -1027,6 +1037,11 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/chunk_rebuild_task.py::finalize_chunk_rebuild_task",
             "tasks/chunk_rebuild_task.py::rollback_chunk_rebuild_task",
             "tasks/chunk_rebuild_task.py::maintain_chunk_index_task",
+            "tasks/tenant_move_task.py::start_tenant_move_task",
+            "tasks/tenant_move_task.py::tenant_move_batch_task",
+            "tasks/tenant_move_task.py::finalize_tenant_move_task",
+            "tasks/tenant_move_task.py::rollback_tenant_move_task",
+            "tasks/tenant_move_task.py::maintain_tenant_moves_task",
             "tasks/chunk_copy_task.py::poll_chunk_copy_task",
             "tasks/rename_digest_task.py::regenerate_rename_digests",
             "tasks/rename_propagation_task.py::propagate_speaker_rename",

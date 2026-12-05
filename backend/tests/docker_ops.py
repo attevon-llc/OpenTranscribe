@@ -29,8 +29,12 @@ so one contended second costs an entire module.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import subprocess
 import time
+from pathlib import Path
+
+_COMPOSE_LABELS_PATH = Path(__file__).resolve().parents[2] / "scripts" / "lib" / "compose_labels.py"
 
 #: Label every throwaway container/network a test creates must carry, so a run killed before
 #: its teardown leaves something the test-artifact sweep can find and nothing else matches.
@@ -118,3 +122,24 @@ def remove_container(name: str, *, timeout: int = DOCKER_OP_TIMEOUT) -> None:
         subprocess.run(
             ["docker", "rm", "-f", name], capture_output=True, timeout=timeout, check=False
         )
+
+
+def no_compose_identity(image: str) -> list[str]:
+    """``docker run`` flags that stop a container of ``image`` claiming a compose project.
+
+    ``docker compose build`` stamps ``com.docker.compose.project`` and ``service`` on the image,
+    and every container started from it inherits them, so a throwaway container running a locally
+    built stack image would count as that stack's service for ``verify_isolation`` and
+    ``compose-project.sh``, and the artifact sweep would refuse it as "not a test namespace".
+    Put the result before the image name. Shared implementation: ``scripts/lib/compose_labels.py``
+    (the reason in full: ``scripts/lib/gate-container.sh``, ``gc_build``).
+
+    Raises:
+        subprocess.CalledProcessError: the image cannot be inspected; the caller must not run it.
+    """
+    spec = importlib.util.spec_from_file_location("compose_labels", _COMPOSE_LABELS_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    blanks: list[str] = module.blank_label_args(image)
+    return blanks

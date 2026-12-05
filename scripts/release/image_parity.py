@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -92,6 +94,20 @@ def checkout_manifest(repo: Path = REPO_ROOT) -> list[str]:
     return lines
 
 
+def _probe_flags(image: str, purpose: str) -> list[str]:
+    """Name a probe container and strip the compose identity `image` may have inherited.
+
+    The tested image is the stack's own, built by compose, so a plain `docker run` of it would
+    claim the stack's project and service (scripts/lib/compose_labels.py says why that matters).
+    """
+    path = REPO_ROOT / 'scripts' / 'lib' / 'compose_labels.py'
+    spec = importlib.util.spec_from_file_location('compose_labels', path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return ['--name', f'ot-release-parity-{purpose}-{os.getpid()}', *module.blank_label_args(image)]
+
+
 def image_manifest(image: str, paths: list[str]) -> list[str]:
     """sha256 of exactly `paths` inside the image's /app; a missing file is a loud line."""
     script = (
@@ -99,7 +115,18 @@ def image_manifest(image: str, paths: list[str]) -> list[str]:
         'if [ -f "$p" ]; then sha256sum -- "$p"; else echo "MISSING  $p"; fi; done'
     )
     res = subprocess.run(
-        ['docker', 'run', '--rm', '-i', '--entrypoint', 'sh', image, '-c', script],
+        [
+            'docker',
+            'run',
+            '--rm',
+            '-i',
+            *_probe_flags(image, 'manifest'),
+            '--entrypoint',
+            'sh',
+            image,
+            '-c',
+            script,
+        ],
         input='\n'.join(paths) + '\n',
         capture_output=True,
         text=True,
@@ -120,7 +147,17 @@ PACKAGES_SCRIPT = (
 
 def installed_packages_lines(image: str) -> list[str]:
     res = subprocess.run(
-        ['docker', 'run', '--rm', '--entrypoint', 'python', image, '-c', PACKAGES_SCRIPT],
+        [
+            'docker',
+            'run',
+            '--rm',
+            *_probe_flags(image, 'packages'),
+            '--entrypoint',
+            'python',
+            image,
+            '-c',
+            PACKAGES_SCRIPT,
+        ],
         capture_output=True,
         text=True,
         check=True,

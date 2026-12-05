@@ -54,6 +54,7 @@ from pathlib import Path
 import pytest
 
 from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.docker_ops import no_compose_identity
 from tests.integration import throwaway_pg
 
 # These four have NO canonical home: they are ordinary test helpers that live in the sibling
@@ -160,8 +161,11 @@ def _backend_image_has_gpg() -> bool:
                 "docker",
                 "run",
                 "--rm",
+                "--name",
+                f"ot-restore600-gpgprobe-{uuid.uuid4().hex[:12]}",
                 "--label",
                 TEST_ARTIFACT_LABEL,
+                *no_compose_identity(_BACKEND_IMAGE),
                 "--entrypoint",
                 "gpg",
                 _BACKEND_IMAGE,
@@ -338,8 +342,11 @@ def _run_pg_dump_in_backend_container(
             "docker",
             "run",
             "--rm",
+            "--name",
+            f"ot-restore600-pgdump-{uuid.uuid4().hex[:12]}",
             "--label",
             TEST_ARTIFACT_LABEL,
+            *no_compose_identity(_BACKEND_IMAGE),
             "--network",
             network,
             "-v",

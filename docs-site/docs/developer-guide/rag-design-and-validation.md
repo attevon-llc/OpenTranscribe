@@ -138,6 +138,10 @@ Recording rejections is cheaper than rediscovering them.
 
 | Rejected | In favour of | Reason |
 |---|---|---|
+| One index with a `knn_vector` field per model | One index family per model (a space) | A field cannot be dropped, so retiring a model would leave dead vectors until a rebuild; moving a tenant would rewrite every document of the tenant in a shared index; and the index could no longer record the one model its vectors came from, which is what makes a mixed index detectable |
+| One index per tenant | Tenants that use the same model share a space | The shard count would grow with every organization, against the cluster's per-node shard limits |
+| Merging or mixing scores across embedding models | One model per tenant; a query never touches a second space | Two models' vectors are not comparable: on 206 judged MIRACL Spanish queries, multilingual vectors queried with the English model's embeddings scored nDCG@10 0.4386 against 0.6570 and 0.7618 for either model on its own (committed baselines `tests/eval/baselines/miracl-es-*`) |
+| Triton or Infinity as the embedding server | text-embeddings-inference, one container per model | Triton has no tokenizer, so tokenization would move into a Python backend or the client, and it would be a second CUDA owner on the engine's card; Infinity is under a source-available licence that needs a review for an AGPL product |
 | `ranx` as metric engine | `pytrec_eval_terrier` | Tie-break by dictionary insertion order — not reproducible. Also +445&nbsp;MB and 13 top-level packages including pandas, which this repo deliberately removed |
 | `sklearn.ndcg_score` | same | Its dense input shape cannot express "retrieved but unjudged", which is most of a real run |
 | BEIR's `EvaluateRetrieval` | same | It is a wrapper over `pytrec_eval_terrier`; the dependency buys nothing |
@@ -156,6 +160,7 @@ re-discovering the reasons in this document from scratch.
 
 | Deferred | What it would add | The gate |
 |---|---|---|
+| Per-language sub-indices inside one tenant | Several embedding models under one tenant, with a query fanned out and the results merged across spaces | A real tenant whose files are heterogeneous in language **and** a measured nDCG loss on Tier A multilingual corpora for the best single multilingual model against per-language models **and** a merging method (rank fusion across spaces, never score mixing) that beats the single model on both QMSum and MIRACL. Until then a tenant has one model and the language-mix suggestion on the organization card only recommends the multilingual model |
 | Topic-granularity second chunk plane | A third `doc_type` between `chunk` and `digest`, segmented by topic rather than speaker turn | A measured nDCG/recall win over the existing two-plane structure on a query class that specifically needs topic-level retrieval, large enough to justify a third additive-mapping plane, its own reindex cost, and a third predicate to get wrong (see the three-predicate trap in `services/search/CLAUDE.md`'s "Index v6" section) |
 | Neural sparse third leg | OpenSearch neural sparse search fused alongside the existing BM25 + dense legs | A measured win over the current two-leg RRF fusion on **both** standard corpora (QMSum and synthetic) — the bar the ten already-measured fusion arms failed to clear (see "MEASURED: RRF stays" above); a third leg needs to beat that bar, not merely add a plausible-sounding signal |
 | Action-item embeddings | Embedding `action_items`/`key_decisions` as their own retrievable unit, rather than reading them from `summary_data`/`file_facts.keyphrases` the way `chat/recurrence.py` does today | A measured recall improvement for action-item-specific queries against the current digest/recurrence read path, weighed against the write amplification of a fourth document kind and the loss of the no-LLM degraded mode recurrence detection has today  |
@@ -364,7 +369,7 @@ nobody re-implements a solved problem and everyone can tell which parts are deli
 | What it does | Industry name | What actually runs it |
 |---|---|---|
 | keyword scoring | **BM25** | OpenSearch, native |
-| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim), by default running **inside OpenSearch** via ML Commons; `SEARCH_EMBEDDING_PROVIDER=remote` computes the same vectors app-side (#1232) |
+| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim), by default running **inside OpenSearch** via ML Commons; `SEARCH_EMBEDDING_PROVIDER=remote` computes the same vectors app-side (#1232) from one text-embeddings-inference server per served model, and lets each tenant (the personal scope or one organization) use its own model: one vector **space** per model fingerprint, a tenant reads exactly one, moved with a copy, verify, flip and a rollback window ([Embedding spaces](../operations/embedding-spaces.md)) |
 | combining the two | **hybrid search + Reciprocal Rank Fusion** | OpenSearch `score-ranker-processor`, `rank_constant` 30 |
 | retrieve a small unit, answer from a bigger one | **parent-document / small-to-big retrieval** | the Stage 2 digest tier — a per-file extractive summary indexed alongside chunks |
 | summarise more documents than fit in a context | **map-reduce summarization** | Stage 4, two levels over digests |

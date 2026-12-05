@@ -387,3 +387,9 @@ export const UPLOAD_TYPE_KEYS: Record<UploadType, string> = {
   recording: 'upload.typeBadge.recording',
   'extracted-audio': 'upload.typeBadge.extractedAudio',
 };
+
+/** The search box's suggestion badge; other suggestion types show their own value. */
+export const SEARCH_SUGGESTION_TYPE_KEYS: Record<string, string> = {
+  recent: 'search.suggestion.recent',
+  hint: 'search.suggestion.hint',
+};

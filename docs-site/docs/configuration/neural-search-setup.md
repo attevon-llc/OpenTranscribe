@@ -63,13 +63,16 @@ that merely exists on Hugging Face fails registration at every version.
 Sizes, measured cross-lingual scores, and the warning about adding a model live in the
 [Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
-:::info[Dimension is what makes a switch expensive]
-Moving between models of the *same* dimension is a re-embed. Changing dimension
-**recreates the index**. Four of the seven are 384-dimension, matching the default, so
-switching between them is the cheap and reversible path.
+:::info[Every model has its own vector space]
+Vectors from two models cannot be compared, so the vectors of each model are kept in their own
+*space* and a tenant (the personal scope, or one organization) reads one space. Changing a
+tenant's model re-embeds all of its documents into the new space while search keeps using the old
+one, then switches over; the old copy is kept for a rollback window. Several models can be served
+at once and each tenant picks one. All of that needs the `remote` provider: see
+[Embedding spaces and model moves](../operations/embedding-spaces.md).
 :::
 
-Changing models requires a full reindex of all transcripts, because the vector dimensions and semantic space differ between models. The default, `all-MiniLM-L6-v2`, is the smallest and fastest; choose a multilingual model such as `paraphrase-multilingual-MiniLM-L12-v2` (50+ languages, same 384 dimensions) for non-English deployments.
+The default, `all-MiniLM-L6-v2`, is the smallest and fastest; choose a multilingual model such as `paraphrase-multilingual-MiniLM-L12-v2` (50+ languages, same 384 dimensions) for non-English deployments.
 
 ## Configuration Steps
 
@@ -77,7 +80,7 @@ Changing models requires a full reindex of all transcripts, because the vector d
 
 1. Sign in as an administrator
 2. Open **Settings**, then **Data & Storage**, then the **Search & Indexing** tab
-3. The page shows the index **Health** chip, the active **Embedding Model**, and the re-index controls
+3. The page shows the index **Health** chip, the **Model** chip, and the re-index controls, then the embedding model screens (**Served models**, **Spaces**, **Personal scope model**, **Models organizations may choose** and **Runs**)
 
 ### Step 2: Neural search is on by default
 
@@ -87,12 +90,15 @@ Neural search is controlled by `OPENSEARCH_NEURAL_SEARCH_ENABLED` (default `true
 If the model cannot be prepared, the page shows a **Neural search is degraded** banner with the last error and the time of the next automatic retry. Keyword search keeps working. A common cause is too little OpenSearch JVM heap; see Prerequisites.
 :::
 
-### Step 3: Select an Embedding Model
+### Step 3: Choose an Embedding Model
 
-1. Open the **Embedding Model** dropdown. Each entry shows its dimension and download size, the one in use is marked `(Current)`, and a model that is not yet on OpenSearch is marked **Not downloaded**.
-2. Pick one of the seven models listed above.
-3. For a model that is not downloaded, click **Download & deploy** and wait for "Model downloaded and deployed. You can apply it now."
-4. Click **Apply & Re-index**, or **Cancel** to keep the current model. Applying re-embeds every document, so the button only appears once you change the selection.
+The Settings page no longer has a single model dropdown with **Apply & Re-index**. A model change is a *move* of one tenant, shown in the **Runs** panel, and it needs a model that an embedding server serves:
+
+1. Set `SEARCH_EMBEDDING_PROVIDER=remote` and list the servers in `SEARCH_EMBEDDING_REMOTE_URLS`, for example by starting the stack with `./opentr.sh start dev --with-embeddings=a,b` (see [Computing Embeddings Outside OpenSearch](#computing-embeddings-outside-opensearch) and [TEI embedding server](../operations/embeddings-server.md)). Without it, the page shows a banner and every move is refused.
+2. Under **Personal scope model**, pick a served model and click **Move to this model**, then confirm. Search keeps using the current model until the move finishes.
+3. To let organization administrators choose their own model, tick the models under **Models organizations may choose** and save. Until a list is saved they can only keep the personal scope's model.
+
+Under the default `opensearch` provider the deployment has one space and the page offers no model change. A whole-deployment rebuild with another model, once that model is registered and deployed in OpenSearch, remains an administrator API call (`POST /api/search/rebuild` with `model_name`; the neural model endpoints are under `/api/search/models/neural`).
 
 :::note[Initial setup]
 Fetching and deploying a model can take several minutes depending on its size and the connection. Monitor the OpenSearch and backend logs (`./opentr.sh logs opensearch`) if it seems stuck.
@@ -146,12 +152,12 @@ OpenTranscribe uses **Reciprocal Rank Fusion (RRF)** to combine results:
 
 ## Reindexing Transcripts
 
-When you change models, you must reindex existing transcripts:
+A model change on the Settings page is a move and re-embeds the tenant's documents by itself; progress is the run's status in the **Runs** panel. **Re-index All Transcripts** is for rebuilding the index with the model already in use:
 
 ### Automatic Batch Indexing
 
 1. Go to **Settings**, then **Data & Storage**, then **Search & Indexing**
-2. Click **Re-index All Transcripts** (or **Apply & Re-index** after choosing a new model)
+2. Click **Re-index All Transcripts**
 3. The page shows progress while re-indexing runs, and a **Stop** button
 
 ### Progress Monitoring
@@ -169,7 +175,6 @@ For thousands of transcripts, reindexing runs in the background and search stays
 
 New transcripts are automatically embedded when uploaded. Only use **Re-index All Transcripts** when:
 - Neural search was previously disabled
-- Changing embedding models
 - Recovering from indexing errors
 
 ### Recovering Text-Only Files From a Neural Search Outage
@@ -216,12 +221,12 @@ The search page has two modes:
 When the neural model is not deployed the page shows **Keyword only** and Smart mode behaves as keyword search. Filters (speaker, date, tags, collections) apply to both modes. Results found only through meaning carry a **Semantic** badge; results matched both ways are marked as such.
 
 :::note[Admin Setting]
-Model selection is an administrator feature (Settings, Data & Storage, Search & Indexing). Users only see the results.
+Model selection is an administrator feature: the platform administrator under Settings, Data & Storage, Search & Indexing, and an organization administrator on the **Search model** card when that capability is on. Users only see the results.
 :::
 
 :::note[Several organizations]
 Everything that rebuilds, repairs or reconfigures the search index for the whole deployment acts
-on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, index repair, switching the embedding model, and registering, deploying or undeploying a neural
+on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, index repair, moving the personal scope to another embedding model, saving the allow-list, and registering, deploying or undeploying a neural
 model. On a deployment that hosts several organizations these need a super admin; any other
 administrator receives a 403 and nothing runs. A single-tenant deployment lets every
 administrator run them. Viewing status, index health and the model list is unchanged.
@@ -240,7 +245,7 @@ administration endpoints (under `/api/search`) are in
 
 ### Issue: Models Not Discovered
 
-**Symptoms**: Model dropdown appears empty or is empty
+**Symptoms**: The model list on the Search & Indexing tab is empty, or **Served models** shows "No embedding model is served"
 
 **Causes**:
 - OpenSearch not running
@@ -277,8 +282,8 @@ administration endpoints (under `/api/search`) are in
 | Error | Cause | Solution |
 |-------|-------|----------|
 | "Out of memory" / "Allocation failure" | Too little OpenSearch JVM heap for the model | Raise `OPENSEARCH_JAVA_OPTS` (Xms = Xmx) or pick a smaller model |
-| "Model not found" / "not downloaded" | Model registration failed | Use **Download & deploy** again from Settings, Data & Storage, Search & Indexing |
-| "Timeout exceeded" | Model too slow | Select a faster model or lower `SEARCH_NEURAL_BATCH_SIZE` |
+| "Model not found" / "not downloaded" | Model registration failed | Register and deploy it again (`POST /api/search/models/neural/{model}/register`, then `/deploy`) |
+| "Timeout exceeded" | Model too slow | Use a faster model or lower `SEARCH_NEURAL_BATCH_SIZE` |
 
 **Debugging Steps**:
 1. Check OpenSearch logs:
@@ -302,7 +307,7 @@ administration endpoints (under `/api/search`) are in
 | Symptom | Cause | Solution |
 |---------|-------|----------|
 | Slow hybrid search | Large index + heavy load | Check OpenSearch CPU and heap |
-| Slow semantic search | Model too large | Switch to a smaller model (all-MiniLM) |
+| Slow semantic search | Model too large | Move to a smaller model (all-MiniLM) |
 | Timeout errors | Long request queue | Check OpenSearch load and the backend logs |
 | High memory usage | Index too large | Raise the OpenSearch heap, consider archiving |
 
@@ -324,7 +329,7 @@ administration endpoints (under `/api/search`) are in
    SEARCH_NEURAL_BATCH_SIZE=2   # default 5
    ```
 
-2. Switch to a smaller model: Settings, Data & Storage, Search & Indexing, **Embedding Model**, `all-MiniLM-L6-v2`
+2. Move to a smaller model such as `all-MiniLM-L6-v2` (see Step 3)
 
 3. Give OpenSearch more heap (Xms must equal Xmx) in `.env`:
    ```bash
@@ -370,7 +375,7 @@ OpenSearch registers the embedding model from an artifact mounted into the conta
 See [Offline Installation](../installation/offline-installation.md) for the complete air-gapped procedure.
 
 :::note[Model sync]
-To add a model later, download it on a connected machine (step 1), copy the new files into `models/opensearch-ml/` on the offline machine, then choose it under **Embedding Model** and **Apply & Re-index**.
+To add a model later, download it on a connected machine (step 1), copy the new files into `models/opensearch-ml/` on the offline machine, then register it and move to it as described in Step 3.
 :::
 
 ## Advanced Configuration
@@ -388,7 +393,7 @@ reference; list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS`). The app then sends 
 vectors and queries with `knn`, so indexing throughput scales with embedding servers instead of
 the OpenSearch node. A server on the same host or compose network is the normal case.
 
-Switching an existing index needs no re-embedding, and the app checks that: at startup it embeds
+Switching an existing index between `opensearch` and `remote` needs no re-embedding, and the app checks that: at startup it embeds
 a fixed probe set with the new provider and with the deployed OpenSearch model, and uses the new
 provider only if every pair reaches cosine 0.9999. Otherwise it stays on `opensearch` and logs an
 error. To pass, run text-embeddings-inference with `--dtype float32`; the app truncates each text
@@ -396,6 +401,11 @@ to the same 128-token window OpenSearch embeds.
 
 Embedding sees unredacted transcript text. A remote URL outside loopback, private (RFC1918),
 link-local or a compose service name is refused unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true`.
+
+With `remote` you can serve more than one model and give each tenant its own, up to
+`SEARCH_EMBEDDING_MAX_SPACES` (default 3) live vector spaces. How that works, how a tenant is moved
+between models, and what is not measured yet are in
+[Embedding spaces and model moves](../operations/embedding-spaces.md).
 
 ### Scaling to Large Indexes
 

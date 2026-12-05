@@ -853,12 +853,6 @@ class TestLocalModelDiscovery:
             assert "repo_id" in m
             assert m["downloaded"] is True
 
-    def test_downloaded_model_names_returns_set(self):
-        from app.services.asr.model_discovery import get_downloaded_model_names
-
-        result = get_downloaded_model_names()
-        assert isinstance(result, set)
-
     def test_local_models_endpoint(self, client, user_token_headers):
         resp = client.get("/api/asr-settings/local-models", headers=user_token_headers)
         assert resp.status_code == 200

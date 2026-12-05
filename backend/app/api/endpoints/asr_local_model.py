@@ -149,9 +149,19 @@ def set_active_local_model(
                 "message": "This model is not in the list of supported local models.",
             },
         )
+    # The Python worker pins one faster-whisper model; a Parakeet model is served by the engine
+    # only, so pinning it here would leave the worker with weights it cannot load.
+    if entry.family != "whisper":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "local_model_not_pinnable",
+                "message": "Only Whisper models can be the pinned model of the GPU worker.",
+            },
+        )
     # The worker loads the model from the cache with no network on restart; a model that is not
     # fully on disk would make it download inside preload or start unloaded.
-    if not local_model_cache.is_complete(entry.repo_id):
+    if not local_model_cache.is_complete(entry.repo_id, entry.required_files):
         raise HTTPException(
             status_code=409,
             detail={

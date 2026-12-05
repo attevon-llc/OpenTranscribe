@@ -120,7 +120,7 @@ def test_short_ids_map_to_the_repo_faster_whisper_uses():
     fw_utils = pytest.importorskip("faster_whisper.utils")
     checked = 0
     for m in catalog.LOCAL_ASR_MODELS:
-        if "/" in m.id:
+        if "/" in m.id or m.family != "whisper":
             continue
         assert fw_utils._MODELS[m.id] == m.repo_id, m.id
         checked += 1

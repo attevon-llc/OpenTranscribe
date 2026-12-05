@@ -42,6 +42,7 @@ Tier = Literal["default", "light", "restricted"]
 
 # The named language set of the engine descriptors for every multilingual Whisper build.
 WHISPER_LANGUAGES = "whisper-99"
+WHISPER_LANGUAGE_COUNT = 99
 
 # The 25 languages of NVIDIA's model card for Parakeet TDT 0.6B v3.
 PARAKEET_V3_LANGUAGES: tuple[str, ...] = (
@@ -118,6 +119,13 @@ class LocalAsrModel:
     def required_files(self) -> tuple[str, ...]:
         """Files a snapshot must hold, by exact name, for the model to count as downloaded."""
         return WHISPER_CT2_REQUIRED if self.family == "whisper" else self.files
+
+    @property
+    def language_count(self) -> int:
+        """How many languages the model transcribes (what the UI shows)."""
+        if isinstance(self.languages, str):
+            return WHISPER_LANGUAGE_COUNT
+        return len(self.languages)
 
     @property
     def english_only(self) -> bool:
@@ -422,6 +430,9 @@ def provider_model_dicts() -> list[dict]:
             "language_support": m.language_support,
             "approx_bytes": m.approx_bytes,
             "vram_hint_gb": m.vram_hint_gb,
+            "family": m.family,
+            "language_count": m.language_count,
+            "timestamp_grid_ms": m.timestamp_grid_ms,
             **({"languages": 1} if m.language_support == "english_only" else {}),
             **({"is_default": True} if m.is_default else {}),
         }

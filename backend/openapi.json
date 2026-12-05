@@ -9800,6 +9800,14 @@
             "title": "Downloaded",
             "type": "boolean"
           },
+          "family": {
+            "enum": [
+              "whisper",
+              "parakeet"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -9813,6 +9821,11 @@
             "title": "Is Default",
             "type": "boolean"
           },
+          "language_count": {
+            "description": "How many languages the model transcribes.",
+            "title": "Language Count",
+            "type": "integer"
+          },
           "language_support": {
             "enum": [
               "multilingual",
@@ -9820,6 +9833,10 @@
               "english_optimized"
             ],
             "title": "Language Support",
+            "type": "string"
+          },
+          "licence_id": {
+            "title": "Licence Id",
             "type": "string"
           },
           "partial": {
@@ -9839,6 +9856,11 @@
             "title": "Supports Translation",
             "type": "boolean"
           },
+          "timestamp_grid_ms": {
+            "description": "Resolution of the model's word times.",
+            "title": "Timestamp Grid Ms",
+            "type": "integer"
+          },
           "vram_hint_gb": {
             "title": "Vram Hint Gb",
             "type": "number"
@@ -9853,6 +9875,10 @@
           "language_support",
           "supports_translation",
           "is_default",
+          "family",
+          "language_count",
+          "timestamp_grid_ms",
+          "licence_id",
           "downloaded",
           "partial",
           "present_bytes",

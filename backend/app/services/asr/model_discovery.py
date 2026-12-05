@@ -113,11 +113,6 @@ def discover_local_models() -> list[dict]:
     return found
 
 
-def get_downloaded_model_names() -> set[str]:
-    """Return a set of short names of locally downloaded Whisper models."""
-    return {m["short_name"] for m in discover_local_models()}
-
-
 def resolve_loadable_model_name(model_name: str) -> str:
     """Translate a custom short name to a HuggingFace repo id loadable by faster-whisper.
 

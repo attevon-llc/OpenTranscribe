@@ -17983,6 +17983,11 @@ export interface components {
             display_name: string;
             /** Downloaded */
             downloaded: boolean;
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "whisper" | "parakeet";
             /** Id */
             id: string;
             /**
@@ -17993,10 +17998,17 @@ export interface components {
             /** Is Default */
             is_default: boolean;
             /**
+             * Language Count
+             * @description How many languages the model transcribes.
+             */
+            language_count: number;
+            /**
              * Language Support
              * @enum {string}
              */
             language_support: "multilingual" | "english_only" | "english_optimized";
+            /** Licence Id */
+            licence_id: string;
             /**
              * Partial
              * @description A download was interrupted and left partial files.
@@ -18008,6 +18020,11 @@ export interface components {
             repo_id: string;
             /** Supports Translation */
             supports_translation: boolean;
+            /**
+             * Timestamp Grid Ms
+             * @description Resolution of the model's word times.
+             */
+            timestamp_grid_ms: number;
             /** Vram Hint Gb */
             vram_hint_gb: number;
         };

@@ -72,9 +72,14 @@ def get_providers(
 
     # Annotate local models with download availability
     try:
-        from app.services.asr.model_discovery import get_downloaded_model_names
+        from app.core import local_asr_catalog
+        from app.services.local_models import cache
 
-        downloaded = get_downloaded_model_names()
+        downloaded = {
+            m.id
+            for m in local_asr_catalog.LOCAL_ASR_MODELS
+            if cache.is_complete(m.repo_id, m.required_files)
+        }
         for p in providers:
             if p.get("id") == "local":
                 for m in p.get("models", []):

@@ -318,7 +318,7 @@ def _run_runner(hub, cache_dir: Path, *args: str, token: str | None = None):
 def test_the_runner_downloads_and_reports_one_json_line(hub, hf_cache):
     token = "hf_runner_secret_token"
 
-    cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", token=token)
+    cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", "--revision", COMMIT, token=token)
 
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == {"ok": True}
@@ -333,7 +333,7 @@ def test_the_runner_accepts_a_catalog_alias(hub, hf_cache):
     crisper = _entry("nyrahealth/faster_CrisperWhisper")
     hub.add_repo(default_repo(crisper.repo_id))
 
-    _cmd, done = _run_runner(hub, hf_cache, "--model", "crisperwhisper")
+    _cmd, done = _run_runner(hub, hf_cache, "--model", "crisperwhisper", "--revision", COMMIT)
 
     assert done.returncode == 0, done.stderr
     assert cache.is_complete(crisper.repo_id) is True
@@ -351,8 +351,26 @@ def test_the_runner_reports_a_classified_failure_without_leaking_the_token(hub, 
     hub.mode = "401"
     token = "hf_runner_secret_token"
 
-    _cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", token=token)
+    _cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", "--revision", COMMIT, token=token)
 
     assert done.returncode == 1
     assert json.loads(done.stdout) == {"ok": False, "code": "hf_auth_failed"}
     assert token not in done.stdout + done.stderr
+
+
+def test_a_download_without_a_revision_is_pinned_to_the_catalog_commit(hub, monkeypatch):
+    """The Settings route passes the plan's commit; the model-download script passes none."""
+    seen: list[str | None] = []
+
+    import huggingface_hub
+
+    def fake_snapshot_download(repo_id, **kwargs):
+        seen.append(kwargs.get("revision"))
+        return "/nowhere"
+
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot_download)
+    monkeypatch.setattr(downloader, "_point_main_at", lambda *a: None)
+
+    downloader.download_blocking(TINY, None, endpoint=hub.url)
+
+    assert seen == [TINY.revision]

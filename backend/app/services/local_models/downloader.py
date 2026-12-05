@@ -142,11 +142,13 @@ def download_blocking(
     Args:
         entry: Catalog model.
         token: Hugging Face token, or ``None``.
-        revision: Commit sha to fetch at, so the bytes counted are the bytes fetched.
+        revision: Commit sha to fetch at, so the bytes counted are the bytes fetched; the
+            entry's pinned ``revision`` when omitted.
         endpoint: Hub endpoint; ``None`` uses the library default.
     """
     from huggingface_hub import snapshot_download
 
+    revision = revision or entry.revision
     snapshot = snapshot_download(
         entry.repo_id,
         revision=revision,

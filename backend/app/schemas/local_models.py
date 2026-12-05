@@ -40,6 +40,10 @@ class LocalModelEntry(BaseModel):
     language_support: LanguageSupport
     supports_translation: bool
     is_default: bool
+    family: Literal["whisper", "parakeet"]
+    language_count: int = Field(description="How many languages the model transcribes.")
+    timestamp_grid_ms: int = Field(description="Resolution of the model's word times.")
+    licence_id: str
     downloaded: bool
     partial: bool = Field(description="A download was interrupted and left partial files.")
     present_bytes: int

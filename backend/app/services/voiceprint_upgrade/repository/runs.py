@@ -82,6 +82,15 @@ def latest_run(db: Session) -> RunRow | None:
     return _run_row(row) if row else None
 
 
+def complete_run_exists(db: Session) -> bool:
+    """Whether the upgrade has ever completed (boot detection then starts nothing).
+
+    The table holds a handful of rows in its life, like :func:`latest_run`: no index is needed.
+    """
+    stmt = select(literal(True)).where(_RUN.state == RunState.COMPLETE.value).limit(1)
+    return db.execute(stmt).first() is not None
+
+
 def get_run(db: Session, run_uuid: str) -> RunRow | None:
     """A run by its public uuid (the key a Celery message carries)."""
     stmt = select(*_RUN_COLUMNS).where(_RUN.uuid == uuid_pkg.UUID(str(run_uuid)))

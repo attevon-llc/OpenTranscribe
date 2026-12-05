@@ -514,3 +514,27 @@ def _dispatch_embedding_normalization() -> None:
         return
     result = normalize_speaker_embeddings_task.delay()
     logger.info("Embedding normalization dispatched to a worker: %s", getattr(result, "id", None))
+
+
+async def _run_voiceprint_upgrade_detect() -> None:
+    """Start the voiceprint upgrade when a legacy speaker index is left to migrate (plan §7.3).
+
+    Elected: one replica asks OpenSearch and Postgres per boot window, and the one-open-run
+    partial unique index stops a second run even if two ask. The lifespan has already run
+    ``ensure_indices_exist``, so ``speakers_v5`` exists and records ``migrated_from``.
+    """
+    try:
+        await asyncio.sleep(30)  # let the indices and the broker settle
+        await run_in_threadpool(_dispatch_voiceprint_upgrade_detect)
+    except Exception as e:
+        logger.error(f"Voiceprint upgrade detection failed: {e}", exc_info=True)
+
+
+def _dispatch_voiceprint_upgrade_detect() -> None:
+    """Blocking half of the startup step (Redis election, OpenSearch and DB reads, publish)."""
+    from app.services.voiceprint_upgrade.detect import detect_and_start
+    from app.utils.boot_once import run_once_per_boot
+
+    if not run_once_per_boot("voiceprint_upgrade_detect"):
+        return
+    logger.info("Voiceprint upgrade detection: %s", detect_and_start().value)

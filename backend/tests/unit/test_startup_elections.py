@@ -79,6 +79,23 @@ def test_thumbnail_dispatch_is_elected(election, monkeypatch, win):
     assert sent == (["webp", "backfill"] if win else [])
 
 
+@pytest.mark.parametrize("win", [True, False])
+def test_voiceprint_upgrade_detection_is_elected(election, monkeypatch, win):
+    ran: list[str] = []
+
+    def detect_and_start():
+        ran.append("detect")
+        return SimpleNamespace(value="fresh")
+
+    monkeypatch.setattr("app.services.voiceprint_upgrade.detect.detect_and_start", detect_and_start)
+    election.state["win"] = win
+
+    asyncio.run(maintenance._run_voiceprint_upgrade_detect())
+
+    assert "voiceprint_upgrade_detect" in election.asked
+    assert ran == (["detect"] if win else [])
+
+
 class _NoFlagSession:
     """A session whose system_settings lookup finds nothing (the recompute has not finished)."""
 

@@ -1,40 +1,15 @@
-"""``GET /api/search/facets``: parameters, collection visibility and the lookup's plan (#1076 SQ-F)."""
+"""``GET /api/search/facets``: collection visibility and the lookup's plan (#1076 SQ-F).
+
+The parameters are the shared filter dependency's: ``tests/unit/test_search_filter_params.py``.
+"""
 
 from __future__ import annotations
 
-import inspect
-
 from sqlalchemy import text
 
-from app.api.endpoints import search as search_endpoints
 from app.models.collection import Collection
 from app.services.collection_queries import labels_for_ids
 from app.services.search.facet_collections import label_collection_buckets
-
-#: `/search` parameters a facet request has no use for.
-_NOT_FACET_PARAMS = {
-    "request",
-    "response",
-    "page",
-    "page_size",
-    "sort_by",
-    "sort_order",
-    "search_mode",
-    "result_type",
-    "sources",
-}
-_INFRA_PARAMS = {"db", "ctx", "_active"}
-
-
-def _query_params(fn) -> set[str]:
-    return set(inspect.signature(fn).parameters) - _INFRA_PARAMS
-
-
-def test_facets_take_every_filter_search_takes() -> None:
-    """Fails on drift: a filter added to `/search` that `/facets` cannot count."""
-    search = _query_params(search_endpoints.search_transcripts) - _NOT_FACET_PARAMS
-    facets = _query_params(search_endpoints.get_search_facets)
-    assert search == facets, search ^ facets
 
 
 def _collection(db, user, name, **kwargs) -> Collection:

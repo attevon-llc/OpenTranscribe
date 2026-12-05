@@ -3,7 +3,6 @@
 import logging
 import math
 from typing import Any
-from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -17,12 +16,15 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.search_helpers import _attach_visible_collections
 from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
-from app.api.endpoints.search_helpers import _require_iso_date_bounds
 from app.api.endpoints.search_helpers import _require_valid_sort_and_mode
 from app.api.endpoints.search_helpers import _resolve_source_set
 from app.api.endpoints.search_helpers import _search_response_to_schema
 from app.api.endpoints.search_helpers import _source_counts
 from app.api.endpoints.search_helpers import _summary_search_payload
+from app.api.endpoints.search_helpers import apply_syntax_or_400
+from app.api.endpoints.search_params import SearchFilterParams
+from app.api.endpoints.search_params import resolve_filter_kwargs
+from app.api.endpoints.search_params import search_filter_params
 from app.api.rate_limit import get_search_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
@@ -34,36 +36,15 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.search import SearchCountResponse
 from app.schemas.search_facets import SearchFacets
-from app.services.collection_visibility import resolve_collection_filter
 from app.services.file_availability import unavailable_list_exempt
 from app.services.hidden_media_service import hidden_uuids
 from app.services.redaction.config import resolve_effective_config
 from app.services.request_context import RequestContext
-from app.services.search.query_syntax import QuerySyntaxError
-from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.query_view import match_view
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-def _apply_syntax(
-    db: Session, ctx: RequestContext, q: str, filter_kwargs: dict[str, Any]
-) -> tuple[str, dict[str, Any], list[str]]:
-    """Parse the query's operators into filters; an invalid operator value is a fixed-key 400."""
-    try:
-        return apply_query_syntax(
-            db,
-            user_id=ctx.user.id,
-            organization_id=ctx.org_id,
-            q=q,
-            filter_kwargs=filter_kwargs,
-        )
-    except QuerySyntaxError as exc:
-        raise HTTPException(
-            status_code=400, detail={"code": exc.key, "operator": exc.operator}
-        ) from None
 
 
 @router.get("")
@@ -76,10 +57,6 @@ def search_transcripts(
     page_size: int = Query(
         SEARCH_DEFAULT_PAGE_SIZE, ge=1, le=SEARCH_MAX_PAGE_SIZE, description="Results per page"
     ),
-    speakers: list[str] = Query(None, description="Filter by speaker names"),
-    tags: list[str] = Query(None, description="Filter by tags"),
-    date_from: str | None = Query(None, description="Filter from date (ISO format)"),
-    date_to: str | None = Query(None, description="Filter to date (ISO format)"),
     sort_by: str = Query(
         "relevance",
         description=(
@@ -89,36 +66,6 @@ def search_transcripts(
     ),
     sort_order: str = Query("desc", description="Sort order: asc or desc"),
     search_mode: str = Query("hybrid", description="Search mode: hybrid or keyword"),
-    file_type: list[str] | None = Query(None, description="Filter by file type: audio, video"),
-    collection_id: int | None = Query(
-        None,
-        description=(
-            "Filter by collection integer ID (API callers). A collection the caller "
-            "cannot see matches nothing. Mutually exclusive with `collection_uuid`."
-        ),
-    ),
-    collection_uuid: UUID | None = Query(
-        None,
-        description=(
-            "Filter by collection UUID (what the SPA sends). A collection the caller "
-            "cannot see matches nothing. Mutually exclusive with `collection_id`."
-        ),
-    ),
-    min_duration: float | None = Query(None, description="Minimum duration in seconds"),
-    max_duration: float | None = Query(None, description="Maximum duration in seconds"),
-    min_file_size: int | None = Query(None, description="Minimum file size in bytes"),
-    max_file_size: int | None = Query(None, description="Maximum file size in bytes"),
-    language: str | None = Query(None, description="Filter by language code"),
-    title_filter: str | None = Query(
-        None, description="Filter by filename/title (substring match)"
-    ),
-    file_uuid: str | None = Query(
-        None,
-        description=(
-            "Scope results to a single file (its UUID). Used by the in-page transcript "
-            "find bar to list every match across the whole paginated transcript."
-        ),
-    ),
     result_type: str = Query(
         "transcripts",
         description=(
@@ -140,6 +87,7 @@ def search_transcripts(
         ),
     ),
     response: Response,
+    filters: SearchFilterParams = Depends(search_filter_params),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
@@ -179,22 +127,6 @@ def search_transcripts(
     """
     _require_valid_sort_and_mode(sort_by, sort_order, search_mode)
 
-    _require_iso_date_bounds(date_from=date_from, date_to=date_to)
-
-    if collection_uuid is not None and collection_id is not None:
-        raise HTTPException(
-            status_code=400, detail="Pass collection_uuid or collection_id, not both"
-        )
-    # Every leg below filters by the RESOLVED id: one visibility rule, and a collection the
-    # caller cannot see narrows to nothing instead of answering differently for it.
-    collection_id = resolve_collection_filter(
-        db,
-        user_id=ctx.user.id,
-        organization_id=ctx.org_id,
-        collection_uuid=collection_uuid,
-        collection_id=collection_id,
-    )
-
     # Issue #760: `sources` wins outright over `result_type` when both are
     # supplied (never merged — two inputs that combine are one undebuggable
     # input). Omitting `sources` entirely preserves the legacy `result_type`
@@ -203,7 +135,7 @@ def search_transcripts(
 
     # The caller's hidden files (issue #1102) leave every leg's query, count and pill, except
     # when the request is scoped to one file the caller picked: hide is not access control.
-    hidden = [] if file_uuid else hidden_uuids(db, ctx.user.id)
+    hidden = [] if filters.file_uuid else hidden_uuids(db, ctx.user.id)
     include_quarantined = unavailable_list_exempt(ctx.bypass)
 
     # OR-union (issue #760, J-760-10): a file matches if it matches ANY
@@ -215,23 +147,12 @@ def search_transcripts(
     want_transcripts = bool(source_set & {"content", "title", "speaker"})
     want_summaries = "summary" in source_set
     transcript_sources = source_set - {"summary"}
+    # Every leg filters by the RESOLVED collection id (`resolve_filter_kwargs`).
     filter_kwargs: dict[str, Any] = {
-        "speakers": speakers,
-        "tags": tags,
-        "date_from": date_from,
-        "date_to": date_to,
-        "file_type": file_type,
-        "collection_id": collection_id,
-        "min_duration": min_duration,
-        "max_duration": max_duration,
-        "min_file_size": min_file_size,
-        "max_file_size": max_file_size,
-        "language": language,
-        "title_filter": title_filter,
-        "file_uuid": file_uuid,
+        **resolve_filter_kwargs(db, ctx, filters),
         "exclude_file_uuids": hidden,
     }
-    search_text, filter_kwargs, syntax_ignored = _apply_syntax(db, ctx, q, filter_kwargs)
+    search_text, filter_kwargs, syntax_ignored = apply_syntax_or_400(db, ctx, q, filter_kwargs)
     redaction_cfg = (
         resolve_effective_config(db, ctx.user.id, organization_id=ctx.org_id)
         if want_summaries
@@ -330,6 +251,9 @@ def search_transcripts(
             "results": [],
             "total_results": 0,
             "total_files": 0,
+            "total_files_estimated": False,
+            "reachable_files": 0,
+            "results_capped": False,
             "page": page,
             "page_size": page_size,
             "total_pages": 0,
@@ -431,7 +355,7 @@ def search_match_count(
     # A whole-corpus count leaves out the caller's hidden files (issue #1102); a count
     # inside one file the caller opened does not.
     hidden = None if file_uuid else hidden_uuids(db, ctx.user.id)
-    count_text, count_filters, _ignored = _apply_syntax(db, ctx, q, {})
+    count_text, count_filters, _ignored = apply_syntax_or_400(db, ctx, q, {})
     # Per-keystroke: release the request transaction before the OpenSearch count
     # (concurrency audit F4).
     db.close()
@@ -537,28 +461,15 @@ def search_did_you_mean(
 @router.get("/facets", response_model=SearchFacets)
 def get_search_facets(
     q: str = Query("", description="Search query; empty counts every visible file"),
-    speakers: list[str] = Query(None, description="Selected speaker names"),
-    tags: list[str] = Query(None, description="Selected tags"),
-    date_from: str | None = Query(None, description="Selected from date (ISO format)"),
-    date_to: str | None = Query(None, description="Selected to date (ISO format)"),
-    file_type: list[str] | None = Query(None, description="Selected file type: audio, video"),
-    collection_id: int | None = Query(None, description="Selected collection integer ID"),
-    collection_uuid: UUID | None = Query(None, description="Selected collection UUID"),
-    min_duration: float | None = Query(None, description="Minimum duration in seconds"),
-    max_duration: float | None = Query(None, description="Maximum duration in seconds"),
-    min_file_size: int | None = Query(None, description="Minimum file size in bytes"),
-    max_file_size: int | None = Query(None, description="Maximum file size in bytes"),
-    language: str | None = Query(None, description="Selected language code"),
-    title_filter: str | None = Query(None, description="Filter by filename/title (substring)"),
-    file_uuid: str | None = Query(None, description="Scope to a single file (its UUID)"),
+    filters: SearchFilterParams = Depends(search_filter_params),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> dict[str, Any]:
     """File counts per facet for the current query and selections (multi-select).
 
-    Takes the filter parameters of ``GET /api/search``; a facet's counts ignore its own
-    selection and apply every other. The counts come from the same scope the results use
+    Takes the filter parameters of ``GET /api/search`` (one dependency parses both); a
+    facet's counts ignore its own selection and apply every other. The counts come from the same scope the results use
     (tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a
     file the caller cannot see. Collection buckets the caller cannot see are dropped.
 
@@ -569,19 +480,8 @@ def get_search_facets(
     from app.services.search.facet_collections import label_collection_buckets
     from app.services.search.hybrid_search_service import HybridSearchService
 
-    _require_iso_date_bounds(date_from=date_from, date_to=date_to)
-    if collection_uuid is not None and collection_id is not None:
-        raise HTTPException(
-            status_code=400, detail="Pass collection_uuid or collection_id, not both"
-        )
-    collection_id = resolve_collection_filter(
-        db,
-        user_id=ctx.user.id,
-        organization_id=ctx.org_id,
-        collection_uuid=collection_uuid,
-        collection_id=collection_id,
-    )
-    hidden = [] if file_uuid else hidden_uuids(db, ctx.user.id)
+    filter_kwargs = resolve_filter_kwargs(db, ctx, filters)
+    hidden = [] if filters.file_uuid else hidden_uuids(db, ctx.user.id)
     # The facet aggregation is an OpenSearch round trip: release the request transaction
     # first (concurrency audit F4); the collection names reopen a short one afterwards.
     db.close()
@@ -592,19 +492,7 @@ def get_search_facets(
         organization_id=ctx.org_id,
         is_admin=unavailable_list_exempt(ctx.bypass),
         exclude_file_uuids=hidden,
-        speakers=speakers,
-        tags=tags,
-        date_from=date_from,
-        date_to=date_to,
-        file_type=file_type,
-        collection_id=collection_id,
-        min_duration=min_duration,
-        max_duration=max_duration,
-        min_file_size=min_file_size,
-        max_file_size=max_file_size,
-        language=language,
-        title_filter=title_filter,
-        file_uuid=file_uuid,
+        **filter_kwargs,
     )
     facets["collections"] = label_collection_buckets(
         db, ctx.user.id, ctx.org_id, facets["collections"]

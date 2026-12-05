@@ -7274,6 +7274,77 @@
         "title": "FacetBucket",
         "type": "object"
       },
+      "FileMatch": {
+        "description": "One match of a query in a file, for the \"show all matches\" list (#1076 SQ-P).",
+        "properties": {
+          "chunk_index": {
+            "title": "Chunk Index",
+            "type": "integer"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "number"
+          },
+          "snippet": {
+            "description": "Masked transcript excerpt; matches wrapped in <mark>",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "start_time": {
+            "description": "Seconds from the start of the recording",
+            "title": "Start Time",
+            "type": "number"
+          }
+        },
+        "required": [
+          "snippet",
+          "speaker",
+          "start_time",
+          "end_time",
+          "chunk_index"
+        ],
+        "title": "FileMatch",
+        "type": "object"
+      },
+      "FileMatchPage": {
+        "description": "One page of a file's matches, in time order, paged by an opaque cursor.",
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque. Pass it back as `cursor` for the next page; null on the last page. A cursor for another query or file is a 400, an expired one a 410.",
+            "title": "Next Cursor"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/FileMatch"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "total": {
+            "description": "Matches in the file; the same on every page",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "occurrences",
+          "total"
+        ],
+        "title": "FileMatchPage",
+        "type": "object"
+      },
       "FileStatus": {
         "description": "Processing status for media files.",
         "enum": [
@@ -49850,17 +49921,93 @@
             }
           },
           {
+            "description": "Sort by: relevance, upload_time, completed_at, filename, duration, file_size. Note: completed_at uses upload_time for search results (completion time not indexed).",
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "relevance",
+              "description": "Sort by: relevance, upload_time, completed_at, filename, duration, file_size. Note: completed_at uses upload_time for search results (completion time not indexed).",
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort order: asc or desc",
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "description": "Sort order: asc or desc",
+              "title": "Sort Order",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search mode: hybrid or keyword",
+            "in": "query",
+            "name": "search_mode",
+            "required": false,
+            "schema": {
+              "default": "hybrid",
+              "description": "Search mode: hybrid or keyword",
+              "title": "Search Mode",
+              "type": "string"
+            }
+          },
+          {
+            "description": "DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied.",
+            "in": "query",
+            "name": "result_type",
+            "required": false,
+            "schema": {
+              "default": "transcripts",
+              "description": "DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied.",
+              "title": "Result Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400.",
+            "in": "query",
+            "name": "sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400.",
+              "title": "Sources"
+            }
+          },
+          {
             "description": "Filter by speaker names",
             "in": "query",
             "name": "speakers",
             "required": false,
             "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "description": "Filter by speaker names",
-              "items": {
-                "type": "string"
-              },
-              "title": "Speakers",
-              "type": "array"
+              "title": "Speakers"
             }
           },
           {
@@ -49869,12 +50016,19 @@
             "name": "tags",
             "required": false,
             "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "description": "Filter by tags",
-              "items": {
-                "type": "string"
-              },
-              "title": "Tags",
-              "type": "array"
+              "title": "Tags"
             }
           },
           {
@@ -49911,42 +50065,6 @@
               ],
               "description": "Filter to date (ISO format)",
               "title": "Date To"
-            }
-          },
-          {
-            "description": "Sort by: relevance, upload_time, completed_at, filename, duration, file_size. Note: completed_at uses upload_time for search results (completion time not indexed).",
-            "in": "query",
-            "name": "sort_by",
-            "required": false,
-            "schema": {
-              "default": "relevance",
-              "description": "Sort by: relevance, upload_time, completed_at, filename, duration, file_size. Note: completed_at uses upload_time for search results (completion time not indexed).",
-              "title": "Sort By",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Sort order: asc or desc",
-            "in": "query",
-            "name": "sort_order",
-            "required": false,
-            "schema": {
-              "default": "desc",
-              "description": "Sort order: asc or desc",
-              "title": "Sort Order",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Search mode: hybrid or keyword",
-            "in": "query",
-            "name": "search_mode",
-            "required": false,
-            "schema": {
-              "default": "hybrid",
-              "description": "Search mode: hybrid or keyword",
-              "title": "Search Mode",
-              "type": "string"
             }
           },
           {
@@ -50131,39 +50249,6 @@
               ],
               "description": "Scope results to a single file (its UUID). Used by the in-page transcript find bar to list every match across the whole paginated transcript.",
               "title": "File Uuid"
-            }
-          },
-          {
-            "description": "DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied.",
-            "in": "query",
-            "name": "result_type",
-            "required": false,
-            "schema": {
-              "default": "transcripts",
-              "description": "DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied.",
-              "title": "Result Type",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400.",
-            "in": "query",
-            "name": "sources",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400.",
-              "title": "Sources"
             }
           }
         ],
@@ -50438,7 +50523,7 @@
     },
     "/api/search/facets": {
       "get": {
-        "description": "File counts per facet for the current query and selections (multi-select).\n\nTakes the filter parameters of ``GET /api/search``; a facet's counts ignore its own\nselection and apply every other. The counts come from the same scope the results use\n(tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a\nfile the caller cannot see. Collection buckets the caller cannot see are dropped.\n\nReturns:\n    Speakers, tags, languages, file types, collections and a monthly date histogram,\n    each bucket carrying a distinct-file count.",
+        "description": "File counts per facet for the current query and selections (multi-select).\n\nTakes the filter parameters of ``GET /api/search`` (one dependency parses both); a\nfacet's counts ignore its own selection and apply every other. The counts come from the same scope the results use\n(tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a\nfile the caller cannot see. Collection buckets the caller cannot see are dropped.\n\nReturns:\n    Speakers, tags, languages, file types, collections and a monthly date histogram,\n    each bucket carrying a distinct-file count.",
         "operationId": "get_search_facets_api_search_facets_get",
         "parameters": [
           {
@@ -50454,35 +50539,49 @@
             }
           },
           {
-            "description": "Selected speaker names",
+            "description": "Filter by speaker names",
             "in": "query",
             "name": "speakers",
             "required": false,
             "schema": {
-              "description": "Selected speaker names",
-              "items": {
-                "type": "string"
-              },
-              "title": "Speakers",
-              "type": "array"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by speaker names",
+              "title": "Speakers"
             }
           },
           {
-            "description": "Selected tags",
+            "description": "Filter by tags",
             "in": "query",
             "name": "tags",
             "required": false,
             "schema": {
-              "description": "Selected tags",
-              "items": {
-                "type": "string"
-              },
-              "title": "Tags",
-              "type": "array"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by tags",
+              "title": "Tags"
             }
           },
           {
-            "description": "Selected from date (ISO format)",
+            "description": "Filter from date (ISO format)",
             "in": "query",
             "name": "date_from",
             "required": false,
@@ -50495,12 +50594,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected from date (ISO format)",
+              "description": "Filter from date (ISO format)",
               "title": "Date From"
             }
           },
           {
-            "description": "Selected to date (ISO format)",
+            "description": "Filter to date (ISO format)",
             "in": "query",
             "name": "date_to",
             "required": false,
@@ -50513,12 +50612,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected to date (ISO format)",
+              "description": "Filter to date (ISO format)",
               "title": "Date To"
             }
           },
           {
-            "description": "Selected file type: audio, video",
+            "description": "Filter by file type: audio, video",
             "in": "query",
             "name": "file_type",
             "required": false,
@@ -50534,12 +50633,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected file type: audio, video",
+              "description": "Filter by file type: audio, video",
               "title": "File Type"
             }
           },
           {
-            "description": "Selected collection integer ID",
+            "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
             "in": "query",
             "name": "collection_id",
             "required": false,
@@ -50552,12 +50651,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected collection integer ID",
+              "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
               "title": "Collection Id"
             }
           },
           {
-            "description": "Selected collection UUID",
+            "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
             "in": "query",
             "name": "collection_uuid",
             "required": false,
@@ -50571,7 +50670,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected collection UUID",
+              "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
               "title": "Collection Uuid"
             }
           },
@@ -50648,7 +50747,7 @@
             }
           },
           {
-            "description": "Selected language code",
+            "description": "Filter by language code",
             "in": "query",
             "name": "language",
             "required": false,
@@ -50661,12 +50760,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Selected language code",
+              "description": "Filter by language code",
               "title": "Language"
             }
           },
           {
-            "description": "Filter by filename/title (substring)",
+            "description": "Filter by filename/title (substring match)",
             "in": "query",
             "name": "title_filter",
             "required": false,
@@ -50679,12 +50778,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by filename/title (substring)",
+              "description": "Filter by filename/title (substring match)",
               "title": "Title Filter"
             }
           },
           {
-            "description": "Scope to a single file (its UUID)",
+            "description": "Scope results to a single file (its UUID). Used by the in-page transcript find bar to list every match across the whole paginated transcript.",
             "in": "query",
             "name": "file_uuid",
             "required": false,
@@ -50697,7 +50796,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Scope to a single file (its UUID)",
+              "description": "Scope results to a single file (its UUID). Used by the in-page transcript find bar to list every match across the whole paginated transcript.",
               "title": "File Uuid"
             }
           }
@@ -50967,6 +51066,101 @@
           }
         ],
         "summary": "Undeploy Neural Model",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/occurrences": {
+      "get": {
+        "description": "Every chunk of one file that matches ``q``, in time order, one page at a time.\n\nRate-limited like ``/search``: every page masks its snippets under the caller's redaction\npolicy. The total is the same on every page.\n\nRaises:\n    HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for\n        a cursor this server did not issue for this query and file (or an invalid query\n        operator); 410 ``cursor_expired`` when the list sat idle past its point in time;\n        503 when search is unavailable.",
+        "operationId": "list_file_matches_api_search_occurrences_get",
+        "parameters": [
+          {
+            "description": "Search query",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Search query",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file whose matches are listed (its UUID).",
+            "in": "query",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "description": "The file whose matches are listed (its UUID).",
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The previous page's `next_cursor`; omit it for the first page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The previous page's `next_cursor`; omit it for the first page.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Matches per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Matches per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMatchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List File Matches",
         "tags": [
           "search"
         ]

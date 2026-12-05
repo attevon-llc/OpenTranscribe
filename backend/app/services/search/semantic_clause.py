@@ -68,7 +68,9 @@ def _cached_vector(provider: EmbeddingProvider, text: str) -> tuple[float, ...]:
         entry = _query_cache.get(key)
         if entry is not None and entry[0] is provider:
             _query_cache.move_to_end(key)
+            telemetry.count_query_vector_cache(hit=True)
             return entry[1]
+    telemetry.count_query_vector_cache(hit=False)
     vector = tuple(provider.embed_query(text))
     with _query_cache_lock:
         _query_cache[key] = (provider, vector)

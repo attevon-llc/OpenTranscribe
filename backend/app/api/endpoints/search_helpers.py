@@ -17,9 +17,33 @@ from app.services.collection_visibility import collections_on_files
 from app.services.file_availability import unavailable_among
 from app.services.file_availability import unavailable_list_exempt
 from app.services.request_context import RequestContext
+from app.services.search.query_syntax import QuerySyntaxError
+from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.search_types import SearchResponse
 
 logger = logging.getLogger(__name__)
+
+
+def apply_syntax_or_400(
+    db: Session, ctx: RequestContext, q: str, filter_kwargs: dict[str, Any]
+) -> tuple[str, dict[str, Any], list[str]]:
+    """Parse the query's operators into filters; an invalid operator value is a fixed-key 400.
+
+    The one parse every search read uses (``/search``, ``/count``, ``/occurrences``), so a
+    query means the same thing on the results page, in the find bar and in the match list.
+    """
+    try:
+        return apply_query_syntax(
+            db,
+            user_id=ctx.user.id,
+            organization_id=ctx.org_id,
+            q=q,
+            filter_kwargs=filter_kwargs,
+        )
+    except QuerySyntaxError as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": exc.key, "operator": exc.operator}
+        ) from None
 
 
 def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:
@@ -82,6 +106,9 @@ def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:
         ],
         "total_results": response.total_results,
         "total_files": response.total_files,
+        "total_files_estimated": response.total_files_estimated,
+        "reachable_files": response.reachable_files,
+        "results_capped": response.results_capped,
         "page": response.page,
         "page_size": response.page_size,
         "total_pages": response.total_pages,
@@ -239,6 +266,8 @@ def _drop_quarantined_search_hits(
         response.total_results = max(0, int(getattr(response, "total_results", 0)) - removed)
     if hasattr(response, "total_files"):
         response.total_files = max(0, int(getattr(response, "total_files", 0)) - removed)
+    if hasattr(response, "reachable_files"):
+        response.reachable_files = min(int(response.reachable_files), response.total_files)
     return response
 
 

@@ -12,7 +12,8 @@ counts and would grow with file length). Multi-select: each facet's aggregation 
 ``filter`` aggregation holding every OTHER facet's selection, and the hit query holds none
 (https://docs.opensearch.org/latest/aggregations/bucket/filter/).
 Aggregations are bounded: ``terms`` carry an explicit ``size``, the histogram is monthly.
-The request goes with ``request_cache=true`` (shard request cache, cached for ``size: 0``;
+The request goes with ``request_cache=SEARCH_REQUEST_CACHE`` (default true; shard request cache,
+cached for ``size: 0``;
 https://docs.opensearch.org/latest/search-plugins/caching/request-cache/): the key is the whole
 body, which carries the caller's ACL terms, so a cached answer is never shared across callers.
 """
@@ -22,6 +23,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.core.config import settings
 from app.core.constants import FILE_TYPE_MIME_PREFIXES
 from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import client as _client
@@ -199,7 +201,9 @@ def get_facets(
     )
     body = build_facet_body(query, scope_filters, selections)
     try:
-        response = client.search(index=index_name, body=body, request_cache=True)
+        response = client.search(
+            index=index_name, body=body, request_cache=settings.SEARCH_REQUEST_CACHE
+        )
     except Exception as exc:
         logger.error("Error getting facets: %s", exc, exc_info=True)
         raise ServiceUnavailableError("Search facets are temporarily unavailable.") from exc

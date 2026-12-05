@@ -1253,6 +1253,10 @@
    "annotation": "<class 'str'>",
    "default": "''"
   },
+  "SEARCH_EAGER_GLOBAL_ORDINALS": {
+   "annotation": "bool | None",
+   "default": "None"
+  },
   "SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS": {
    "annotation": "<class 'bool'>",
    "default": "False"
@@ -1285,9 +1289,21 @@
    "annotation": "<class 'str'>",
    "default": "'rrf'"
   },
+  "SEARCH_HYBRID_BM25_EXACT_ONLY": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
+  "SEARCH_HYBRID_DISTINCT_GROUPS": {
+   "annotation": "bool | None",
+   "default": "None"
+  },
   "SEARCH_HYBRID_MIN_SCORE": {
    "annotation": "<class 'float'>",
    "default": "0.005"
+  },
+  "SEARCH_HYBRID_PAGINATION_DEPTH": {
+   "annotation": "<class 'int'>",
+   "default": "0"
   },
   "SEARCH_INDEX_RETRY_BASE_DELAY_S": {
    "annotation": "<class 'int'>",
@@ -1333,6 +1349,10 @@
    "annotation": "<class 'str'>",
    "default": "'min_max'"
   },
+  "SEARCH_PROFILE": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
   "SEARCH_RECENCY_DECAY": {
    "annotation": "<class 'float'>",
    "default": "0.5"
@@ -1344,6 +1364,10 @@
   "SEARCH_RECENCY_SCALE_DAYS": {
    "annotation": "<class 'int'>",
    "default": "180"
+  },
+  "SEARCH_REQUEST_CACHE": {
+   "annotation": "<class 'bool'>",
+   "default": "True"
   },
   "SEARCH_RRF_RANK_CONSTANT": {
    "annotation": "<class 'int'>",

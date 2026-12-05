@@ -52,6 +52,30 @@ class SearchCountResponse(BaseModel):
     query: QueryMatchViewSchema
 
 
+class FileMatch(BaseModel):
+    """One match of a query in a file, for the "show all matches" list (#1076 SQ-P)."""
+
+    snippet: str = Field(..., description="Masked transcript excerpt; matches wrapped in <mark>")
+    speaker: str
+    start_time: float = Field(..., description="Seconds from the start of the recording")
+    end_time: float
+    chunk_index: int
+
+
+class FileMatchPage(BaseModel):
+    """One page of a file's matches, in time order, paged by an opaque cursor."""
+
+    occurrences: list[FileMatch]
+    total: int = Field(..., description="Matches in the file; the same on every page")
+    next_cursor: str | None = Field(
+        None,
+        description=(
+            "Opaque. Pass it back as `cursor` for the next page; null on the last page. "
+            "A cursor for another query or file is a 400, an expired one a 410."
+        ),
+    )
+
+
 # Neural Search Model Schemas
 
 

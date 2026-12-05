@@ -32,7 +32,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[3] / "backend" / "app"
 
-_READS = {"search", "msearch", "count"}
+_READS = {"search", "msearch", "count", "create_pit"}
 #: What the global rewrite alias may be used for (surveys are size-0 searches).
 _ALL_ALIAS_OK = {"search", "count", "update_by_query", "delete_by_query"}
 _REWRITES = {"delete_by_query", "update_by_query", "bulk", "index", "delete", "update"}

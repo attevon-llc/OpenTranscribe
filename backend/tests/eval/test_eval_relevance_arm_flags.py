@@ -51,6 +51,11 @@ _DEFAULTS = {
     "SEARCH_RECENCY_SCALE_DAYS": 180,
     "SEARCH_RECENCY_DECAY": 0.5,
     "SEARCH_FILE_SCORE_BETA": 0.0,
+    "SEARCH_MAX_OVERFETCH": 1000,
+    "SEARCH_HYBRID_PAGINATION_DEPTH": 0,
+    "SEARCH_REQUEST_CACHE": True,
+    "SEARCH_HYBRID_BM25_EXACT_ONLY": False,
+    "SEARCH_PROFILE": False,
 }
 
 
@@ -79,6 +84,11 @@ def test_the_knob_table_covers_exactly_the_arm_settings() -> None:
         (["--recency-scale-days", "30"], "SEARCH_RECENCY_SCALE_DAYS", 30),
         (["--recency-decay", "0.25"], "SEARCH_RECENCY_DECAY", 0.25),
         (["--file-score-beta", "0.005"], "SEARCH_FILE_SCORE_BETA", 0.005),
+        (["--max-overfetch", "5000"], "SEARCH_MAX_OVERFETCH", 5000),
+        (["--pagination-depth", "600"], "SEARCH_HYBRID_PAGINATION_DEPTH", 600),
+        (["--no-request-cache"], "SEARCH_REQUEST_CACHE", False),
+        (["--bm25-exact-only"], "SEARCH_HYBRID_BM25_EXACT_ONLY", True),
+        (["--search-profile"], "SEARCH_PROFILE", True),
     ],
 )
 def test_a_flag_sets_its_knob_and_leaves_the_others(
@@ -101,7 +111,13 @@ def test_no_recency_turns_an_env_enabled_decay_off(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize(
     "flags",
-    [["--boost-title", "0"], ["--recency-decay", "1"], ["--file-score-beta", "-1"]],
+    [
+        ["--boost-title", "0"],
+        ["--recency-decay", "1"],
+        ["--file-score-beta", "-1"],
+        ["--max-overfetch", "20000"],
+        ["--pagination-depth", "-1"],
+    ],
 )
 def test_a_value_the_settings_refuse_stops_the_run(flags: list[str]) -> None:
     with pytest.raises(SystemExit, match="Unusable relevance-arm flag"):

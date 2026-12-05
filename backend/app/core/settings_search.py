@@ -158,9 +158,26 @@ class SearchSettings(BaseSettings):
 
     # Max concurrent group searches for collapse inner_hits (OpenSearch default: 0 = sequential)
     SEARCH_COLLAPSE_MAX_CONCURRENT: int = 20
-    # Maximum number of collapsed file groups to over-fetch for client-side sorting.
-    # Higher values improve recall for large collections at the cost of memory.
-    SEARCH_MAX_OVERFETCH: int = 1000
+    # Maximum number of collapsed file groups to over-fetch for client-side sorting: the most
+    # files a result list can page through (#1076 SQ-P measures p95 at 1,000 / 2,000 / 5,000 and
+    # sets it). Above it the page states the cap. Bounded by OpenSearch's index.max_result_window.
+    SEARCH_MAX_OVERFETCH: int = Field(default=1000, ge=100, le=10000)
+    # Speed and limit arms (#1076 SQ-P, plan section 9). Env-only measurement knobs (#566), each
+    # defaulting to the behaviour before it existed: services/search/notes/speed-and-limits.md.
+    # The fused hybrid window's per-subquery depth (the hybrid query's `pagination_depth`).
+    # 0 = the page-1 over-fetch it has always been (10 x page size, capped as above).
+    SEARCH_HYBRID_PAGINATION_DEPTH: int = Field(default=0, ge=0, le=10000)
+    # `request_cache` sent with the size-0 facet and match-count requests (false bypasses it).
+    SEARCH_REQUEST_CACHE: bool = True
+    # The hybrid BM25 leg queries `content.exact` only, as the keyword body does.
+    SEARCH_HYBRID_BM25_EXACT_ONLY: bool = False
+    # Log OpenSearch's `profile` of the collapsed search beside the request's own wall time.
+    SEARCH_PROFILE: bool = False
+    # Index-level arms, applied to every live chunk index at bootstrap. Unset leaves the index
+    # as it is; true/false makes it match. Eager global ordinals on `language`/`content_type`,
+    # and OpenSearch 3.10's distinct groups for collapsed hybrid queries.
+    SEARCH_EAGER_GLOBAL_ORDINALS: bool | None = None
+    SEARCH_HYBRID_DISTINCT_GROUPS: bool | None = None
     # Chunk threshold above which bulk indexing temporarily disables OpenSearch
     # refresh (sets refresh_interval=-1) for the target index to avoid one
     # segment-refresh per bulk batch. The interval is restored afterwards so

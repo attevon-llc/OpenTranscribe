@@ -18,6 +18,8 @@ from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
 from app.services.search.relevance_arms import field_boosts
 from app.services.search.relevance_arms import recency_decayed
+from app.services.search.search_totals import TOTAL_FILES_AGG
+from app.services.search.search_totals import files_cardinality
 from app.services.search.semantic_clause import semantic_clause
 from app.services.search.space_routing import SpaceHandle
 
@@ -118,14 +120,19 @@ def _build_collapsed_search_body(
         whether the caller must attach the ``search_pipeline`` param — see
         the starvation check below for why this is not simply ``use_neural``).
     """
+    # #1076 SQ-P arm: the BM25 leg on content.exact only, as the keyword body (default off).
+    exact_only = settings.SEARCH_HYBRID_BM25_EXACT_ONLY
     search_fields = service._get_search_fields(
         has_speaker_filter,
+        use_exact=exact_only,
         sources=sources,
         options=service._field_options(filters, space),
         boosts=field_boosts(),
     )
     text_query_clause = recency_decayed(service._build_text_query(query, search_fields))
-    highlight_fields = service._build_highlight_fields(has_speaker_filter, sources=sources)
+    highlight_fields = service._build_highlight_fields(
+        has_speaker_filter, use_exact=exact_only, sources=sources
+    )
 
     # Inner hits: top segments per file group
     inner_hits_config: dict[str, Any] = {
@@ -181,26 +188,28 @@ def _build_collapsed_search_body(
                     "_source": {"excludes": ["embedding"]},
                     "track_total_hits": False,
                 }
+                # Sized as for page 1 on every page, like the fused window below: its groups
+                # are the whole list (the BM25 backfill finds none), so a window that grew
+                # with the page would make the files total grow while paging (#1076 SQ-P).
                 body["size"] = service._apply_sort_clause(
-                    body, sort_by, sort_order, page, page_size, use_search_pipeline=False
+                    body, sort_by, sort_order, 1, page_size, use_search_pipeline=False
                 )
                 return body, False
 
+            hybrid: dict[str, Any] = {
+                "queries": [
+                    {
+                        "bool": {
+                            "must": [text_query_clause],
+                            "filter": filters,
+                        }
+                    },
+                    neural_clause,
+                ]
+            }
             body = {
-                "size": 0,  # Placeholder — set by _apply_sort_clause
-                "query": {
-                    "hybrid": {
-                        "queries": [
-                            {
-                                "bool": {
-                                    "must": [text_query_clause],
-                                    "filter": filters,
-                                }
-                            },
-                            neural_clause,
-                        ]
-                    }
-                },
+                "size": 0,  # Placeholder — set below
+                "query": {"hybrid": hybrid},
                 "collapse": collapse_config,
                 "highlight": {"fields": highlight_fields},
                 "_source": {"excludes": ["embedding"]},
@@ -219,9 +228,9 @@ def _build_collapsed_search_body(
             # shown twice across 9 pages. Keyword matches past the window
             # stay reachable through the backfill, whose BM25 order is stable
             # as ITS window grows.
-            body["size"] = service._apply_sort_clause(
-                body, sort_by, sort_order, 1, page_size, use_search_pipeline=True
-            )
+            depth = _fused_window_depth(service, body, sort_by, sort_order, page_size)
+            hybrid["pagination_depth"] = depth
+            body["size"] = depth
             return body, True
 
     # BM25-only collapse
@@ -238,6 +247,29 @@ def _build_collapsed_search_body(
         ),
         False,
     )
+
+
+def _fused_window_depth(
+    service: "HybridSearchService",
+    body: dict[str, Any],
+    sort_by: str,
+    sort_order: str,
+    page_size: int,
+) -> int:
+    """The fused hybrid window, as the hybrid query's ``pagination_depth`` (#1076 SQ-P).
+
+    ``pagination_depth`` is the documented per-shard, per-subquery depth; without it OpenSearch
+    takes each subquery's depth from ``from + size``, which is how this window used to be set.
+    The request's ``size`` stays equal to it, so the fused documents collapsed into groups are
+    the same window. ``SEARCH_HYBRID_PAGINATION_DEPTH`` sets it for a measured arm; 0 keeps the
+    page-1 over-fetch. Never a function of the page (#1079).
+
+    Docs: https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/pagination/
+    """
+    page_one = service._apply_sort_clause(
+        body, sort_by, sort_order, 1, page_size, use_search_pipeline=True
+    )
+    return settings.SEARCH_HYBRID_PAGINATION_DEPTH or page_one
 
 
 def _bm25_leg_is_starved(
@@ -361,9 +393,7 @@ def _build_collapsed_bm25_body(
         "highlight": {"fields": bm25_highlight_fields},
         "_source": {"excludes": ["embedding"]},
         "track_total_hits": False,
-        "aggs": {
-            "total_files": {"cardinality": {"field": "file_uuid", "precision_threshold": 10000}}
-        },
+        "aggs": {TOTAL_FILES_AGG: files_cardinality()},
     }
     body["size"] = _apply_sort_clause(body, sort_by, sort_order, page, page_size)
     return body

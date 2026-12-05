@@ -32,6 +32,10 @@ A status indicator beside the toggle reads **Semantic on** or **Keyword only**. 
 
 Each result is one file: its title, a line of date, duration and relevance, and snippets with the matching words highlighted. A file with several matches lists the first few and offers **Show N more matches**; **Collapse all** / **Expand all** above the list opens or closes every match list at once.
 
+A card lists at most ten matches. When a file has more, **Show all N matches in this file** opens the file with a list of every match in time order above the transcript; **Show more** loads the next part of the list, and clicking a match plays the recording from that point.
+
+The line above the results counts files. In Exact mode it is an exact count (**N files**); in Smart mode it reads **About N files**, because related matches are counted only among the top results. A result list pages through at most a fixed number of files (1,000 by default, `SEARCH_MAX_OVERFETCH`); when more files match, the page says **Showing the top N files. Refine your query or add a filter.**
+
 - The play button on a snippet previews the audio or video from that point in a floating player.
 - **View Transcript** opens the transcript with the matches highlighted, and **View summary** does the same for a summary hit.
 - **Details** (**Pin details** on wide screens) shows the file's speakers, tags, collections, size and the sources that matched. On a wide screen the details sit in a side panel that follows the card you hover or focus; pinning keeps it on one result. Clicking a tag or collection in the details narrows the results to it. **Open file** goes to the file page.

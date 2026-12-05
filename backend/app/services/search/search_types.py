@@ -75,4 +75,10 @@ class SearchResponse:
     search_time_ms: float
     filters_applied: dict[str, Any] = field(default_factory=dict)
     search_mode: str = "hybrid"
+    # #1076 SQ-P: the total counts semantic matches only inside the fused window ("about N").
+    total_files_estimated: bool = False
+    # How many of ``total_files`` the pages walk (``SEARCH_MAX_OVERFETCH`` caps it), and whether
+    # that cap cut the list; the page then says so instead of capping in silence.
+    reachable_files: int = 0
+    results_capped: bool = False
     _fell_back_to_bm25: bool = False  # Internal flag — skip caching if True

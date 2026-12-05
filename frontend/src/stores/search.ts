@@ -78,6 +78,11 @@ export interface SearchResponse {
   results: SearchHit[];
   total_results: number;
   total_files: number;
+  // #1076 SQ-P: a hybrid total counts semantic matches only inside the fused window ("about").
+  total_files_estimated?: boolean;
+  // How many of `total_files` the pages walk, and whether the server's cap cut the list.
+  reachable_files?: number;
+  results_capped?: boolean;
   page: number;
   page_size: number;
   total_pages: number;
@@ -99,6 +104,9 @@ export interface SearchState {
   results: SearchHit[];
   totalResults: number;
   totalFiles: number;
+  totalFilesEstimated: boolean;
+  reachableFiles: number;
+  resultsCapped: boolean;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -146,6 +154,9 @@ const initialState: SearchState = {
   results: [],
   totalResults: 0,
   totalFiles: 0,
+  totalFilesEstimated: true,
+  reachableFiles: 0,
+  resultsCapped: false,
   page: 1,
   pageSize: 20,
   totalPages: 0,
@@ -241,6 +252,9 @@ function createSearchStore() {
         queryMatch: readQueryMatchView(response.query_match),
         totalResults: response.total_results,
         totalFiles: response.total_files,
+        totalFilesEstimated: response.total_files_estimated ?? true,
+        reachableFiles: response.reachable_files ?? response.total_files,
+        resultsCapped: response.results_capped ?? false,
         page: response.page,
         totalPages: response.total_pages,
         searchTimeMs: response.search_time_ms,

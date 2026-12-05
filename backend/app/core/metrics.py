@@ -139,6 +139,7 @@ search_embedding_request_seconds: Histogram
 search_embedding_errors_total: Counter
 search_semantic_fallback_total: Counter
 search_semantic_highlight_skipped_total: Counter
+search_query_vector_cache_total: Counter
 search_embedding_parity_ok: Gauge
 search_embedding_parity_min_cosine: Gauge
 search_embedding_space_mismatch: Gauge
@@ -191,6 +192,7 @@ def _register() -> None:
     global search_embedding_errors_total
     global search_semantic_fallback_total
     global search_semantic_highlight_skipped_total
+    global search_query_vector_cache_total
     global search_embedding_parity_ok
     global search_embedding_parity_min_cosine
     global search_embedding_space_mismatch
@@ -515,6 +517,12 @@ def _register() -> None:
         "embedding provider), by reason.",
         ["reason"],
     )
+    search_query_vector_cache_total = Counter(
+        "search_query_vector_cache_total",
+        "Query-vector lookups of the per-process cache (pagination and chat legs reuse a "
+        "query's vector), by result: hit or miss.",
+        ["result"],
+    )
     search_embedding_parity_ok = Gauge(
         "search_embedding_parity_ok",
         "1 when the last embedding parity check passed, 0 when it refused.",
@@ -555,6 +563,11 @@ def count_semantic_fallback(reason: str) -> None:
 def count_semantic_highlight_skipped(reason: str) -> None:
     """Count a result page shown without semantic passage marks."""
     search_semantic_highlight_skipped_total.labels(reason=reason).inc()
+
+
+def count_query_vector_cache(hit: bool) -> None:
+    """Count one query-vector cache lookup (``hit`` or ``miss``)."""
+    search_query_vector_cache_total.labels(result="hit" if hit else "miss").inc()
 
 
 def set_space_mismatch(space: str, mismatched: bool) -> None:

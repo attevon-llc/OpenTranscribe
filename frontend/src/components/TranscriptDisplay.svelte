@@ -5,6 +5,7 @@
   import { resolveGroupedSegments } from '$lib/transcript/resolveGroupedSegments';
   import { createEventDispatcher } from 'svelte';
   import TranscriptSearch from './TranscriptSearch.svelte';
+  import FileMatchList from '$components/search/FileMatchList.svelte';
   import TranscriptSegmentList from './transcript/TranscriptSegmentList.svelte';
   import type { TranscriptSegment, TranscriptSourceFile } from '$lib/types/media';
   import { findNearestSegment } from '$lib/utils/scrollbarCalculations';
@@ -184,6 +185,13 @@
 </script>
 
 <section class="transcript-column">
+  {#if initialSearchQuery.trim() && file?.uuid}
+    <!-- "Show all matches in this file" (#1076 SQ-P): every match, paged by cursor; keyed so a
+         new file or query is a new list. -->
+    {#key `${file.uuid}|${initialSearchQuery}`}
+      <FileMatchList fileUuid={String(file.uuid)} query={initialSearchQuery} on:seekTo />
+    {/key}
+  {/if}
   <div class="transcript-header">
     <!-- Search component moved to header. Wrapped so its own `width: 100%` resolves
          against this shrinkable slot rather than crowding out the jump button below. -->

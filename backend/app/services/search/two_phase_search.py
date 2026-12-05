@@ -413,6 +413,9 @@ def _search_with_two_phase(
             search_time_ms=elapsed_ms,
             filters_applied=filters_applied,
             search_mode=search_mode,
+            # Phase 1 lists every fused file it found (no over-fetch cap); kNN has no total.
+            total_files_estimated=True,
+            reachable_files=total_files,
         )
 
     # ── Phase 2: BM25 collapse on page file UUIDs ────────────────────────
@@ -500,4 +503,7 @@ def _search_with_two_phase(
         search_time_ms=elapsed_ms,
         filters_applied=filters_applied,
         search_mode=search_mode,
+        # Phase 1 lists every fused file it found (no over-fetch cap); kNN has no total.
+        total_files_estimated=True,
+        reachable_files=total_files,
     )

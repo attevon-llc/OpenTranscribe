@@ -9203,8 +9203,8 @@ export interface paths {
          * Get Search Facets
          * @description File counts per facet for the current query and selections (multi-select).
          *
-         *     Takes the filter parameters of ``GET /api/search``; a facet's counts ignore its own
-         *     selection and apply every other. The counts come from the same scope the results use
+         *     Takes the filter parameters of ``GET /api/search`` (one dependency parses both); a
+         *     facet's counts ignore its own selection and apply every other. The counts come from the same scope the results use
          *     (tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a
          *     file the caller cannot see. Collection buckets the caller cannot see are dropped.
          *
@@ -9393,6 +9393,35 @@ export interface paths {
          *         Dict with undeploy status.
          */
         post: operations["undeploy_neural_model_api_search_models_neural__model_name__undeploy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List File Matches
+         * @description Every chunk of one file that matches ``q``, in time order, one page at a time.
+         *
+         *     Rate-limited like ``/search``: every page masks its snippets under the caller's redaction
+         *     policy. The total is the same on every page.
+         *
+         *     Raises:
+         *         HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for
+         *             a cursor this server did not issue for this query and file (or an invalid query
+         *             operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
+         *             503 when search is unavailable.
+         */
+        get: operations["list_file_matches_api_search_occurrences_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15761,6 +15790,11 @@ export interface components {
              */
             scope: components["schemas"]["ChatScope"];
             /**
+             * Scope Files Available
+             * @default 0
+             */
+            scope_files_available: number;
+            /**
              * Scope Unavailable
              * @default false
              */
@@ -16750,6 +16784,46 @@ export interface components {
              * @description Facet value (speaker, tag, language, file type or month)
              */
             key: string;
+        };
+        /**
+         * FileMatch
+         * @description One match of a query in a file, for the "show all matches" list (#1076 SQ-P).
+         */
+        FileMatch: {
+            /** Chunk Index */
+            chunk_index: number;
+            /** End Time */
+            end_time: number;
+            /**
+             * Snippet
+             * @description Masked transcript excerpt; matches wrapped in <mark>
+             */
+            snippet: string;
+            /** Speaker */
+            speaker: string;
+            /**
+             * Start Time
+             * @description Seconds from the start of the recording
+             */
+            start_time: number;
+        };
+        /**
+         * FileMatchPage
+         * @description One page of a file's matches, in time order, paged by an opaque cursor.
+         */
+        FileMatchPage: {
+            /**
+             * Next Cursor
+             * @description Opaque. Pass it back as `cursor` for the next page; null on the last page. A cursor for another query or file is a 400, an expired one a 410.
+             */
+            next_cursor?: string | null;
+            /** Occurrences */
+            occurrences: components["schemas"]["FileMatch"][];
+            /**
+             * Total
+             * @description Matches in the file; the same on every page
+             */
+            total: number;
         };
         /**
          * FileStatus
@@ -38489,20 +38563,24 @@ export interface operations {
                 page?: number;
                 /** @description Results per page */
                 page_size?: number;
-                /** @description Filter by speaker names */
-                speakers?: string[];
-                /** @description Filter by tags */
-                tags?: string[];
-                /** @description Filter from date (ISO format) */
-                date_from?: string | null;
-                /** @description Filter to date (ISO format) */
-                date_to?: string | null;
                 /** @description Sort by: relevance, upload_time, completed_at, filename, duration, file_size. Note: completed_at uses upload_time for search results (completion time not indexed). */
                 sort_by?: string;
                 /** @description Sort order: asc or desc */
                 sort_order?: string;
                 /** @description Search mode: hybrid or keyword */
                 search_mode?: string;
+                /** @description DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied. */
+                result_type?: string;
+                /** @description Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400. */
+                sources?: string[] | null;
+                /** @description Filter by speaker names */
+                speakers?: string[] | null;
+                /** @description Filter by tags */
+                tags?: string[] | null;
+                /** @description Filter from date (ISO format) */
+                date_from?: string | null;
+                /** @description Filter to date (ISO format) */
+                date_to?: string | null;
                 /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
                 /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
@@ -38523,10 +38601,6 @@ export interface operations {
                 title_filter?: string | null;
                 /** @description Scope results to a single file (its UUID). Used by the in-page transcript find bar to list every match across the whole paginated transcript. */
                 file_uuid?: string | null;
-                /** @description DEPRECATED — superseded by `sources` (issue #760). Which result group(s) to return: transcripts, summaries, or all. Defaults to transcripts for byte-identical behavior against existing callers. Ignored when `sources` is supplied. */
-                result_type?: string;
-                /** @description Issue #760 — which result source(s) to search: content, title, speaker, summary (repeat the param for more than one, e.g. `sources=content&sources=title`). Wins over `result_type` when both are supplied. Omitting it entirely preserves `result_type`'s (or its own default's) byte-identical legacy behavior. An explicitly empty or unknown value is a 400. */
-                sources?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -38703,19 +38777,19 @@ export interface operations {
             query?: {
                 /** @description Search query; empty counts every visible file */
                 q?: string;
-                /** @description Selected speaker names */
-                speakers?: string[];
-                /** @description Selected tags */
-                tags?: string[];
-                /** @description Selected from date (ISO format) */
+                /** @description Filter by speaker names */
+                speakers?: string[] | null;
+                /** @description Filter by tags */
+                tags?: string[] | null;
+                /** @description Filter from date (ISO format) */
                 date_from?: string | null;
-                /** @description Selected to date (ISO format) */
+                /** @description Filter to date (ISO format) */
                 date_to?: string | null;
-                /** @description Selected file type: audio, video */
+                /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
-                /** @description Selected collection integer ID */
+                /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
                 collection_id?: number | null;
-                /** @description Selected collection UUID */
+                /** @description Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`. */
                 collection_uuid?: string | null;
                 /** @description Minimum duration in seconds */
                 min_duration?: number | null;
@@ -38725,11 +38799,11 @@ export interface operations {
                 min_file_size?: number | null;
                 /** @description Maximum file size in bytes */
                 max_file_size?: number | null;
-                /** @description Selected language code */
+                /** @description Filter by language code */
                 language?: string | null;
-                /** @description Filter by filename/title (substring) */
+                /** @description Filter by filename/title (substring match) */
                 title_filter?: string | null;
-                /** @description Scope to a single file (its UUID) */
+                /** @description Scope results to a single file (its UUID). Used by the in-page transcript find bar to list every match across the whole paginated transcript. */
                 file_uuid?: string | null;
             };
             header?: never;
@@ -38910,6 +38984,44 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_file_matches_api_search_occurrences_get: {
+        parameters: {
+            query: {
+                /** @description Search query */
+                q: string;
+                /** @description The file whose matches are listed (its UUID). */
+                file_uuid: string;
+                /** @description The previous page's `next_cursor`; omit it for the first page. */
+                cursor?: string | null;
+                /** @description Matches per page */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMatchPage"];
                 };
             };
             /** @description Validation Error */

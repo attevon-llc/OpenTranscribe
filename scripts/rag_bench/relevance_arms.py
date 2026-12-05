@@ -24,6 +24,12 @@ ARM_SETTINGS: dict[str, str] = {
     'recency_scale_days': 'SEARCH_RECENCY_SCALE_DAYS',
     'recency_decay': 'SEARCH_RECENCY_DECAY',
     'file_score_beta': 'SEARCH_FILE_SCORE_BETA',
+    # #1076 SQ-P speed and limit arms (query-side; the index-level ones need the app's bootstrap).
+    'max_overfetch': 'SEARCH_MAX_OVERFETCH',
+    'pagination_depth': 'SEARCH_HYBRID_PAGINATION_DEPTH',
+    'request_cache': 'SEARCH_REQUEST_CACHE',
+    'bm25_exact_only': 'SEARCH_HYBRID_BM25_EXACT_ONLY',
+    'search_profile': 'SEARCH_PROFILE',
 }
 
 
@@ -79,6 +85,49 @@ def add_relevance_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar='B',
         help='file score = best chunk + B * ln(1 + matching chunks), in RRF units (0 = off)',
+    )
+    _add_speed_arguments(parser)
+
+
+def _add_speed_arguments(parser: argparse.ArgumentParser) -> None:
+    """The speed and limit arms (#1076 SQ-P): same rules as the relevance arms above."""
+    group = parser.add_argument_group(
+        'speed and limit arms (#1076 SQ-P, --surface search only)',
+        'Query-side knobs of services/search/notes/speed-and-limits.md. The index-level ones '
+        '(SEARCH_EAGER_GLOBAL_ORDINALS, SEARCH_HYBRID_DISTINCT_GROUPS) are applied by the '
+        "app's bootstrap: set them in .env and restart the backend instead.",
+    )
+    group.add_argument(
+        '--max-overfetch',
+        type=int,
+        default=None,
+        metavar='N',
+        help='most files one result list pages through (default 1000; 100..10000)',
+    )
+    group.add_argument(
+        '--pagination-depth',
+        type=int,
+        default=None,
+        metavar='N',
+        help="the fused hybrid window's per-subquery depth (0 = the page-1 over-fetch)",
+    )
+    group.add_argument(
+        '--request-cache',
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help='send request_cache on the size-0 facet and count requests (default on)',
+    )
+    group.add_argument(
+        '--bm25-exact-only',
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help='query the hybrid BM25 leg on content.exact only, as the keyword body does',
+    )
+    group.add_argument(
+        '--search-profile',
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help='log the profiled shard time beside the wall time of each collapsed search',
     )
 
 

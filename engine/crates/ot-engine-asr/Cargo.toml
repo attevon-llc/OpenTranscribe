@@ -12,9 +12,21 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+ot-engine-core.workspace = true
+ot-engine-audio.workspace = true
+ot-engine-vad.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
+# The fakes build their job contexts with a nil id (feature `test-fakes`).
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Turns on `test-fakes` for this crate's own tests, so `cargo test --workspace` runs them.
+ot-engine-asr = { path = ".", features = ["test-fakes"] }
+tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
@@ -25,4 +37,4 @@ ct2 = []
 # Whisper on CTranslate2 with CUDA (L2-B).
 ct2-cuda = []
 # Fake backends and fake PCM for the tests of this crate and of the server.
-test-fakes = []
+test-fakes = ["dep:uuid"]

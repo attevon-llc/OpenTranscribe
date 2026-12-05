@@ -7,3 +7,7 @@
 //! Wave 4's endpointing reads the regions. Everything here runs on the CPU.
 
 #![forbid(unsafe_code)]
+
+pub mod frames;
+
+pub use frames::{FRAME_SAMPLES, SAMPLE_RATE, VadFrames};

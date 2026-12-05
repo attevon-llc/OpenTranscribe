@@ -163,3 +163,48 @@ async fn a_dropped_writer_fails_its_reader() {
     let mut buf = [0f32; 8];
     assert!(reader.next_f32(&mut buf).await.is_err());
 }
+
+#[tokio::test]
+async fn pcm_read_follows_the_writer_watermark_and_refuses_past_it() {
+    use ot_engine_audio::spool::{PcmError, PcmRead};
+
+    let (_tmp, spool_dir) = dir(1 << 20);
+    let mut writer = spool_dir.writer(PcmFormat::S16).unwrap();
+    let reader = writer.reader();
+    assert_eq!((reader.watermark(), reader.is_complete()), (0, false));
+
+    writer.append(&[100, -200, 300]).await.unwrap();
+    assert_eq!((reader.watermark(), reader.is_complete()), (3, false));
+    let mut s16 = [0i16; 2];
+    reader.read_s16(1..3, &mut s16).unwrap();
+    assert_eq!(s16, [-200, 300]);
+    let mut beyond = [0f32; 2];
+    assert!(matches!(
+        reader.read_f32(2..4, &mut beyond),
+        Err(PcmError::NotReady {
+            start: 2,
+            end: 4,
+            watermark: 3
+        })
+    ));
+    let mut short = [0f32; 1];
+    assert!(matches!(
+        reader.read_f32(0..2, &mut short),
+        Err(PcmError::Length { buffer: 1, .. })
+    ));
+
+    writer.append(&[400]).await.unwrap();
+    reader.read_f32(2..4, &mut beyond).unwrap();
+    assert_eq!(beyond, [300.0 / 32768.0, 400.0 / 32768.0]);
+
+    let spool = writer.finish();
+    assert_eq!((reader.watermark(), reader.is_complete()), (4, true));
+    assert_eq!((spool.watermark(), spool.is_complete()), (4, true));
+    let mut all = [0i16; 4];
+    PcmRead::read_s16(&spool, 0..4, &mut all).unwrap();
+    assert_eq!(all, [100, -200, 300, 400]);
+    assert!(matches!(
+        PcmRead::read_s16(&spool, 3..5, &mut s16),
+        Err(PcmError::NotReady { .. })
+    ));
+}

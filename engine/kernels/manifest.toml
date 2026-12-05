@@ -66,4 +66,4 @@ entry_points = []
 project = "whisper"
 name = "wmel"
 state = "source-only"
-entry_points = []
+entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]

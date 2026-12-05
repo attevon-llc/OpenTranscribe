@@ -279,6 +279,9 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/speakers"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
+    ("POST", "/api/speaker-reviews/{review_uuid}/resolve"): A(
+        ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_speaker_reviews_api.py"
+    ),
     ("POST", "/api/speakers/{speaker_uuid}/confirm-gender"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),

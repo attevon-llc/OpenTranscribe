@@ -151,6 +151,10 @@ class AuditEventType(StrEnum):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.
     AUDIT_EXPORT = "audit.export"
 
+    # A super_admin operated the voiceprint upgrade (pause, resume, stop, throttle, CSV export).
+    # ``details`` holds the action (and the throttle percent or the export kind) only.
+    ADMIN_VOICEPRINT_UPGRADE_CONTROL = "admin.voiceprint_upgrade.control"
+
     # A forced OpenSearch orphan purge that overrode the sweep's ratio guard
     ADMIN_DATA_INTEGRITY_PURGE = "admin.data_integrity.purge"
 

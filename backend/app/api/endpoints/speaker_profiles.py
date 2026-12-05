@@ -114,6 +114,9 @@ def _profile_list_entry(
         "avatar_url": avatar_url,
         "is_shared": is_shared,
         "owner_name": owner_name,
+        # ``needs_sample`` once the voiceprint upgrade left no member voice to average: the
+        # card asks for a new recording (``vocab.VoiceState``).
+        "voice_state": profile.voice_state,
     }
 
 

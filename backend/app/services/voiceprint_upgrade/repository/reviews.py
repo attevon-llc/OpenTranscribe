@@ -75,10 +75,39 @@ def insert_reviews(db: Session, rows: Sequence[NewReview]) -> int:
 
 @dataclass(frozen=True)
 class ReviewScope:
-    """Whose open reviews a viewer may see: their own, and those of organizations they administer."""
+    """Whose open reviews a viewer may see: their own, and those of organizations they administer.
+
+    ``tenant_scoped`` limits the viewer's OWN reviews to one tenant, ``tenant_organization_id``
+    (``None`` = personal files): the API lists the active tenant only, like every content list.
+    """
 
     owner_user_id: int | None = None
     organization_ids: tuple[int, ...] = ()
+    tenant_scoped: bool = False
+    tenant_organization_id: int | None = None
+
+
+_OWNER_TENANT = "AND r.organization_id IS NOT DISTINCT FROM :tenant"
+
+
+_COUNT_OWN = (
+    "SELECT count(*) FROM speaker_identity_review r "
+    "WHERE r.owner_user_id = :owner AND r.resolved_at IS NULL"
+)
+_COUNT_OWN_IN_TENANT = (
+    "SELECT count(*) FROM speaker_identity_review r "
+    "WHERE r.owner_user_id = :owner AND r.organization_id IS NOT DISTINCT FROM :tenant "
+    "AND r.resolved_at IS NULL"
+)
+
+
+def _owner_clause(scope: ReviewScope) -> tuple[str, dict[str, Any]]:
+    sql = "r.owner_user_id = :owner"
+    params: dict[str, Any] = {"owner": scope.owner_user_id}
+    if scope.tenant_scoped:
+        sql = f"{sql} {_OWNER_TENANT}"
+        params["tenant"] = scope.tenant_organization_id
+    return sql, params
 
 
 @dataclass(frozen=True)
@@ -166,11 +195,8 @@ def list_reviews(
     size = _page(limit)
     streams: list[list[ReviewRow]] = []
     if scope.owner_user_id is not None:
-        streams.append(
-            _review_scan(
-                db, "r.owner_user_id = :owner", {"owner": scope.owner_user_id}, after, size
-            )
-        )
+        owner_sql, owner_params = _owner_clause(scope)
+        streams.append(_review_scan(db, owner_sql, owner_params, after, size))
     for org_id in scope.organization_ids:
         streams.append(_review_scan(db, "r.organization_id = :org", {"org": org_id}, after, size))
     merged = heapq.merge(*streams, key=lambda r: (r.created_at, r.id), reverse=True)
@@ -190,15 +216,9 @@ def count_open_reviews(db: Session, scope: ReviewScope) -> int:
     """How many open reviews ``scope`` can see (the banner's number); a review is counted once."""
     total = 0
     if scope.owner_user_id is not None:
-        total += int(
-            db.execute(
-                text(
-                    "SELECT count(*) FROM speaker_identity_review "
-                    "WHERE owner_user_id = :owner AND resolved_at IS NULL"
-                ),
-                {"owner": scope.owner_user_id},
-            ).scalar_one()
-        )
+        _, owner_params = _owner_clause(scope)
+        sql = _COUNT_OWN_IN_TENANT if scope.tenant_scoped else _COUNT_OWN
+        total += int(db.execute(text(sql), owner_params).scalar_one())
     for org_id in scope.organization_ids:
         total += int(
             db.execute(

@@ -406,10 +406,12 @@ EXCLUDED_GROUPS: dict[str, str] = {
     'directory-sync': 'needs a configured LDAP/SCIM directory to sync from',
     'embedding-migration': 'one-off administrator re-embedding of every voiceprint',
     'scim': 'machine-to-machine user provisioning with a SCIM bearer token, not a browser user',
+    'speaker-reviews': 'the voiceprint upgrade review queue: open reviews exist only during and after an upgrade run, never on the seed',
     'speaker-attribute-migration': 'one-off administrator data migration',
     'support-access': 'support-access grants are a hosted-edition operator workflow',
     'takedown-notices': 'per-user takedown list, rate limited per person and empty on the seed',
     'watch-sources': 'needs a watched folder, S3 bucket or SMB share to exist',
+    'voiceprint-upgrade': 'the upgrade banner answers state none on a seed with no upgrade run; LE-C2 adds the page-boot fetch, and a persona with it',
 }
 
 # The users of one identity block (``scenario.pool_bounds``), for SEED_NEEDS.

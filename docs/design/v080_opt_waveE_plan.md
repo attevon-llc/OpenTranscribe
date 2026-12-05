@@ -322,7 +322,7 @@ env vars.
 | `backend/app/engine_client/embed.py` | LE-B | §1.3 |
 | `backend/app/services/voiceprint_upgrade/{scope,embed_file,rebuild,rematch,finish,control}.py` | LE-B | the phase logic (plain functions over plain data) |
 | `backend/app/tasks/voiceprint_upgrade/{__init__,step}.py` | LE-B | the continuation task and the reembed-one task |
-| `backend/app/api/endpoints/voiceprint_upgrade.py`, `speaker_reviews.py`, `backend/app/schemas/voiceprint_upgrade.py`, `services/voiceprint_upgrade/review_actions.py` | LE-C1 | admin and user API; review actions |
+| `backend/app/api/endpoints/voiceprint_upgrade.py`, `speaker_reviews.py`, `voiceprint_upgrade_wire.py` (as built; see §5.3.1), `services/voiceprint_upgrade/review_actions.py` | LE-C1 | admin and user API; review actions |
 | `frontend/src/...` (§6) | LE-C2 | admin page, banner, review queue |
 | `backend/app/startup/` detection, `services/voiceprint_extractor.py` engine implementation, maintenance guards | LE-D | §7 |
 | `scripts/voiceprint_upgrade_rehearsal/` | LE-F | GE tooling |
@@ -804,11 +804,53 @@ new write path**):
 - A review whose speaker was deleted is resolved `gone` by the FK cascade's absence on read: the
   list query joins `speaker`.
 
+#### 5.3.1 As built (LE-C1, 2026-12-05): what changed from the table above, and why
+
+- **The API says what a person may answer.** Each review item carries `actions` (exactly what
+  the resolve route accepts now) and a `note` (`proposal`, `single_window`, `voiceprints_off`,
+  or null). One function decides both (`review_queue.situation`), used by the list and by the
+  resolve route, so the UI never offers a button the server refuses.
+- **A fourth action, `reembed`, replaces "keep dispatches the re-embed".** The re-embed task only
+  acts on an OPEN `low_quality` review (LE-B's gate), so "keep" could not both close the review
+  and re-embed. `reembed` queues `voiceprint_upgrade.reembed_speaker` and leaves the review open
+  (the task closes it as `kept` when a vector lands); `keep` confirms and closes. A person whose
+  voice stays too unclear therefore always has a way out (`keep` or `unlink`) instead of a retry
+  loop.
+- **Single-window voices (quality `None`).** The run stores the quality as the review's
+  `confidence`; a single window has none and would come back the same from every re-embed. Such a
+  review is offered `keep` (and `unlink` when linked) with `note = single_window`, never
+  `reembed`. `keep` confirms the current identity (the voice stays without a v5 vector; the name
+  survives); `unlink` removes it. LE-C2 shows the note as "This voice has too little clear speech
+  to check again. Keep the current name or unlink it."
+- **`unlink` on `low_quality` does not dispatch a re-embed** (the review is closed by then, so the
+  task's gate would refuse it, and an unlinked unclear voice gains nothing from one).
+- **`keep` records exactly one identity event**: `record_human_identity` is called without
+  `keep_recorded` (with it, an already-human speaker writes no event). For a
+  `rematch_disagrees`, keep also records the candidate as refused (`record_unassignment`,
+  `rejected_by_user`, the verify-reject rule) so no automatic path proposes it again. A speaker
+  with no visible identity (a catch-up proposal, an unnamed unclear voice) has only its question
+  closed: there is nothing to confirm, so no event.
+- **`accept`** uses `SpeakerMatchingService.assign_speaker_to_profile`, extended with
+  `origin=` and `override_unassignment=False` (the `assign-profile` route keeps its lift). A
+  blocked candidate is refused before anything is written (409, fixed message). The candidate
+  must still exist in the file's tenant (409 otherwise).
+- **`unlink`** is the unassign rule: `detach_from_cluster` from the profile's promoted clusters,
+  `unlink_from_profile`, the profile blacklist, then `reconcile_speaker_impact`.
+- **Tenant.** A person sees their OWN reviews of the active tenant, and an org admin also the
+  organization's (`ReviewScope.tenant_scoped`, used by the banner count too). A review outside
+  that is the same 404 as a missing one. A held file answers the standard hold 409 before any
+  write. A support grant is refused on `/speaker-reviews`.
+- **Voiceprints off** for the file: candidate, score and a machine-made current link are
+  withheld; `accept` and `reembed` are not offered.
+- **CSV export** reads each page in its own short session (`_db.session_scope`) after closing the
+  request session (audit H4, `test_streaming_routes_release_db_session`).
+- **Profiles**: the profile list gains `voice_state`.
+
 ### 5.4 Files
 
 - `backend/app/api/endpoints/voiceprint_upgrade.py`, `speaker_reviews.py`, registered in the
   router.
-- `backend/app/schemas/voiceprint_upgrade.py`.
+- `backend/app/api/endpoints/voiceprint_upgrade_wire.py` (as built: the wire models import the service vocabulary, which `app.schemas` may not; §5.3.1).
 - `services/voiceprint_upgrade/review_actions.py`.
 - `backend/openapi.json`, regenerated with `scripts/generate-openapi.py --write`.
 - `frontend/src/lib/api/generated/openapi.d.ts`, regenerated with `npm run generate:api-types`.

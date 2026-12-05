@@ -129,6 +129,13 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "content (issue #1353); erase-file destroys a named recording and returns the same",
     ),
     (
+        r"^\w+ /api/admin/voiceprint-upgrade",
+        "platform-ops",
+        "the voiceprint upgrade run (v0.8.0 Wave E): state, counters, rate and ETA for admins; "
+        "pause, resume, stop, throttle and a CSV of speaker and file uuids with reason codes "
+        "for a super_admin, audited with the action only; no names, titles or transcript text",
+    ),
+    (
         r"^\w+ /api/admin/self-erasure",
         "platform-ops",
         "the self-service erasure switch and grace period: two instance settings, no tenant "

@@ -20,7 +20,8 @@ use crate::nvml::format_cuda_uuid;
 use crate::select::SelectedDevice;
 use crate::{GpuError, VramProbe};
 
-fn driver(call: &'static str) -> impl FnOnce(DriverError) -> GpuError {
+/// Maps a driver error to [`GpuError::Driver`] naming `call`.
+pub(crate) fn driver(call: &'static str) -> impl FnOnce(DriverError) -> GpuError {
     move |e| GpuError::Driver {
         call,
         message: e.to_string(),

@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+mod kernels;
 mod licences;
 mod upstream;
 
@@ -28,6 +29,7 @@ enum Task {
         modes: upstream::Modes,
         engine: Option<PathBuf>,
     },
+    Kernels(kernels::Command),
 }
 
 /// Parses the arguments after the program name; `Err` carries the message to print.
@@ -42,6 +44,9 @@ fn parse(args: &[String]) -> Result<Task, String> {
         ["licences"] => Ok(Task::Licences { check: false }),
         ["licences", "--check"] => Ok(Task::Licences { check: true }),
         ["upstream", "check", rest @ ..] => parse_upstream(rest),
+        ["kernels", rest @ ..] => kernels::parse(rest)
+            .map(Task::Kernels)
+            .map_err(|message| format!("{message}\n{USAGE}\n{}", kernels::USAGE)),
         other => Err(format!("unknown arguments {other:?}\n{USAGE}")),
     }
 }
@@ -85,7 +90,7 @@ fn main() -> ExitCode {
     };
     match task {
         Task::Help => {
-            println!("{USAGE}");
+            println!("{USAGE}\n{}", kernels::USAGE);
             ExitCode::SUCCESS
         }
         Task::Licences { check } => match licences::run(&workspace_root(), check) {
@@ -108,6 +113,13 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Task::Kernels(command) => match kernels::run(&command, &workspace_root()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("xtask kernels: {error}");
+                ExitCode::FAILURE
+            }
+        },
     }
 }
 

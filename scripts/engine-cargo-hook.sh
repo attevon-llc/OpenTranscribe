@@ -4,13 +4,14 @@
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one gate of ~/.claude/rules/rust.md:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings
 #   test    cargo test --workspace --locked
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied
 #   deny    cargo deny check (licences, bans, sources, advisories)
+#   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
 # Runs from engine/. CARGO_TARGET_DIR defaults to <repo>/.claude/tmp/cargo-target/hooks (never
 # into the tree); a lane exports its own. Incremental builds are off (engine/.cargo/config.toml) so the
@@ -23,7 +24,7 @@ usage() {
 
 case "${1:-}" in
   -h | --help | help) usage; exit 0 ;;
-  fmt | clippy | test | doc | deny | all) gate="$1" ;;
+  fmt | clippy | test | doc | deny | kernels | all) gate="$1" ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -47,11 +48,14 @@ run_deny() {
   cargo deny check
 }
 
+run_kernels() { cargo xtask kernels check; }
+
 case "$gate" in
   fmt) run_fmt ;;
   clippy) run_clippy ;;
   test) run_test ;;
   doc) run_doc ;;
   deny) run_deny ;;
-  all) run_fmt; run_clippy; run_test; run_doc; run_deny ;;
+  kernels) run_kernels ;;
+  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_kernels ;;
 esac

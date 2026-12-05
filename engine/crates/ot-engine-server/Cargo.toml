@@ -48,6 +48,7 @@ default = []
 cpu = ["ot-engine-diar/cpu"]
 cuda-rtx30 = ["ot-engine-diar/cuda-rtx30"]
 cuda = ["ot-engine-diar/cuda"]
+# The engine's own kernels and `ot-engine client topk-bench` (plan section 9).
 kernels = ["ot-engine-gpu/kernels"]
 gender = ["ot-engine-diar/gender"]
 

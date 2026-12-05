@@ -1,0 +1,32 @@
+[package]
+name = "ot-engine-kernels"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "cuda-oxide device kernels of the OpenTranscribe engine, compiled offline to PTX and cubins"
+license = "Apache-2.0"
+
+# Standalone: cuda-oxide needs the pinned nightly (../rust-toolchain.toml) and CUDA 13, so this
+# crate is outside the engine workspace and is only built by `cargo xtask kernels build` in the
+# pinned builder image (engine/docker/Dockerfile.kernel-builder). cudakit-build requires its own
+# `[workspace]` table, its own Cargo.lock and no path dependencies: the source hash in each area
+# manifest covers this directory only.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+# One feature per kernel area. `cargo xtask kernels build` compiles the crate once per area, so
+# each area is its own PTX module and the host looks entries up by name inside it.
+[features]
+topk = []
+# PTX tiers above the sm_75 baseline, cumulative as in speakrs: code behind `tier-sm80` also goes
+# into the sm120 variant. No area ships above sm75 yet.
+tier-sm80 = []
+tier-sm90 = ["tier-sm80"]
+tier-sm120 = ["tier-sm90"]
+
+[dependencies]
+# Keep the rev equal to the `cuda_oxide_rev` pin in engine/xtask/src/kernels/projects.rs and the
+# CUDA_OXIDE_REV build argument of engine/docker/Dockerfile.kernel-builder.
+cuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "918bbde123671153b29a89542f1781f1c7494c14" }

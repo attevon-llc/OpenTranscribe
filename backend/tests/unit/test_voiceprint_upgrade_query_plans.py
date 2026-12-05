@@ -123,10 +123,20 @@ def seeded(db_session, normal_user):
 
 
 def test_claim_next_file_walks_the_cursor_index(db_session, seeded):
-    cursor = repo.Cursor(1, -(seeded["first_file"] + 1000), 0)
+    # A cursor in the middle of the phase's pending files, read from the data, so the claim finds
+    # a file after it and issues exactly two statements (no wrap-around).
+    middle = db_session.execute(
+        text(
+            "SELECT file_order FROM voiceprint_upgrade_item WHERE run_id = :r AND phase = 1 "
+            "AND status = 'pending' ORDER BY file_order OFFSET 100 LIMIT 1"
+        ),
+        {"r": seeded["run"].id},
+    ).scalar_one()
+    cursor = repo.Cursor(1, middle, 0)
     plans = _plans(
         db_session, lambda: repo.claim_next_file(db_session, seeded["run"].id, 1, cursor)
     )
+    assert len(plans) == 2, "the claim wrapped around: the cursor was past the last file"
     first, second = plans[0][1], plans[1][1]
     assert "ix_voiceprint_upgrade_item_cursor" in first, first
     assert "Sort" not in first, "the index yields (file_order, speaker_id) order\n" + first

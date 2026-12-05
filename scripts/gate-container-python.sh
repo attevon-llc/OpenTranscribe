@@ -29,6 +29,9 @@
 #   --mount          not -v: a missing bind source is an ERROR, never a root-owned empty stub.
 #   -e NAME          the host environment is forwarded by NAME, so values (passwords) never
 #                    appear in argv, `ps` or --dry-run output.
+#   --name           otgate-<project>-<phase>-<pid>. The image carries NO compose labels
+#                    (gc_build blanks the ones compose stamped on the base), so a gate container
+#                    is never counted as a member of the stack it tests.
 set -euo pipefail
 
 DRY_RUN=false
@@ -56,15 +59,40 @@ _gc_deny_exact=" PATH HOME USER LOGNAME SHELL PWD OLDPWD SHLVL _ HOSTNAME TMPDIR
 _gc_forwardable() {
     local n=$1
     [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
-    case "$n" in OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_*) return 1 ;; esac
+    # Editor, terminal and agent-session plumbing (some carry tokens): no test reads them.
+    case "$n" in
+        OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_* | CLAUDE* | VSCODE_* | TMUX* \
+            | NVM_* | COPILOT_* | TERM_PROGRAM* | GIT_ASKPASS | GIT_EDITOR) return 1 ;;
+    esac
     [[ "$_gc_deny_exact" != *[[:space:]]"$n"[[:space:]]* ]]
 }
 
 # shellcheck source=scripts/lib/gate-container.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gate-container.sh"   # gc_valid_gpu
 
+# gc_phase_slug PYTHON_ARGV... -> a short name for the phase: its junit basename, `collect` for a
+# collect-only probe, else the first test path's basename.
+gc_phase_slug() {
+    local a slug="" first=""
+    for a in "$@"; do
+        case "$a" in
+            --junitxml=*) slug="${a##*/}"; slug="${slug%.xml}" ;;
+            --collect-only) [[ -n "$slug" ]] || slug=collect ;;
+            tests/* | tests) [[ -n "$first" ]] || first="${a%/}" ;;
+        esac
+    done
+    [[ -n "$slug" ]] || { first="${first##*/}"; slug="${first%.py}"; }
+    slug="${slug:-pytest}"
+    printf '%s\n' "${slug//[^A-Za-z0-9_.-]/-}"
+}
+
 root=$OT_GC_ROOT
-args=(run --rm --network host --pid host --label org.opentranscribe.gate-pytest=1 -w "$root/backend")
+# A deterministic, recognisable name: `otgate-` never matches an anchored `^<project>-` lookup,
+# and the label below is what tooling keys on. The pid keeps two concurrent probes distinct.
+_gc_project="${COMPOSE_PROJECT_NAME:-noproject}"
+_gc_name="otgate-${_gc_project//[^A-Za-z0-9_.-]/-}-$(gc_phase_slug "$@")-$$"
+args=(run --rm --name "$_gc_name" --network host --pid host
+      --label org.opentranscribe.gate-pytest=1 -w "$root/backend")
 
 _gc_mount() { args+=(--mount "type=bind,src=$1,dst=$2"); }
 _gc_mount "$root" "$root"
@@ -74,6 +102,13 @@ _gc_mount "$root/backend" /app
 _gc_mount /tmp /tmp
 if [[ -n "${OT_GC_GIT_COMMON_DIR:-}" && "$OT_GC_GIT_COMMON_DIR" != "$root"/* ]]; then
     _gc_mount "$OT_GC_GIT_COMMON_DIR" "$OT_GC_GIT_COMMON_DIR"
+fi
+# conftest reads <checkout>/.env for the DB/MinIO credentials. In a worktree that is a symlink to
+# the main checkout's .env (opentr.sh links it), which the container does not otherwise see, so it
+# dangled and every DB test failed on the password. Mount the target, read-only, at its own path.
+if [[ -L "$root/.env" ]] && _gc_env_target="$(realpath -e -- "$root/.env" 2>/dev/null)" \
+    && [[ "$_gc_env_target" != "$root"/* ]]; then
+    args+=(--mount "type=bind,src=$_gc_env_target,dst=$_gc_env_target,readonly")
 fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"

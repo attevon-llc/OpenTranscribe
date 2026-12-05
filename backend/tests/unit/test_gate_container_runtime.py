@@ -86,6 +86,26 @@ def test_checkout_tmp_and_caches_mount_where_the_code_expects(tmp_path: Path) ->
     assert "-v" not in words
 
 
+def test_a_worktree_env_symlink_resolves_inside_the_container(tmp_path: Path) -> None:
+    """conftest reads <checkout>/.env for DB credentials; a worktree's is a symlink to the main
+    checkout's, so its target must be mounted at its own path or every DB test fails auth."""
+    root, main = tmp_path / "wt", tmp_path / "main"
+    (root / "backend").mkdir(parents=True)
+    main.mkdir()
+    (main / ".env").write_text("", encoding="utf-8")
+    (root / ".env").symlink_to(main / ".env")
+    words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root)}))
+    assert f"type=bind,src={main}/.env,dst={main}/.env,readonly" in words
+
+
+def test_a_dangling_or_absent_env_adds_no_mount(tmp_path: Path) -> None:
+    root = tmp_path / "wt"
+    (root / "backend").mkdir(parents=True)
+    (root / ".env").symlink_to(tmp_path / "nowhere" / ".env")
+    words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root)}))
+    assert not any(".env" in w for w in words)
+
+
 def test_no_gpu_unless_the_phase_asks(tmp_path: Path) -> None:
     words = _argv(_dry_run(tmp_path))
     assert "--gpus" not in words
@@ -117,6 +137,8 @@ def test_interpreter_and_host_session_variables_stay_out(tmp_path: Path) -> None
     blocked = {
         "VIRTUAL_ENV": "/x", "PYTHONPATH": "/x", "CUDA_VISIBLE_DEVICES": "0", "HF_HOME": "/x",
         "XDG_RUNTIME_DIR": "/x", "LC_ALL": "C", "DOCKER_HOST": "tcp://x",
+        "CLAUDE_CODE_MESSAGING_TOKEN": "x", "GIT_ASKPASS": "/x", "VSCODE_IPC_HOOK_CLI": "/x",
+        "TMUX_PANE": "%1", "NVM_DIR": "/x",
     }  # fmt: skip
     words = _argv(_dry_run(tmp_path, blocked))
     forwarded = _forwarded(words)
@@ -132,6 +154,29 @@ def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
     )  # fmt: skip
     words = _argv(proc)
     assert words[words.index("--cpu-shares") + 1] == "512"
+
+
+@pytest.mark.parametrize(
+    ("argv", "phase"),
+    [
+        (["tests/", "--junitxml=/tmp/g/unit.xml"], "unit"),
+        (["--collect-only", "-q"], "collect"),
+        (["tests/unit/test_schema_drift.py", "-q"], "test_schema_drift"),
+    ],
+)
+def test_container_name_is_deterministic_and_never_a_stack_name(
+    tmp_path: Path, argv: list[str], phase: str
+) -> None:
+    env = {"PATH": os.environ["PATH"], "OT_GC_IMAGE": _IMAGE, "OT_GC_ROOT": str(_REPO),
+           "OT_GC_MODEL_CACHE_DIR": str(tmp_path), "COMPOSE_PROJECT_NAME": "otfresh-v080w2"}  # fmt: skip
+    proc = subprocess.run(
+        [str(_SHIM), "--dry-run", "-m", "pytest", *argv],
+        env=env, capture_output=True, text=True, check=False, timeout=30,
+    )  # fmt: skip
+    words = _argv(proc)
+    name = words[words.index("--name") + 1]
+    assert re.fullmatch(rf"otgate-otfresh-v080w2-{re.escape(phase)}-\d+", name), name
+    assert not name.startswith("otfresh-v080w2-")
 
 
 def test_unconfigured_shim_refuses(tmp_path: Path) -> None:
@@ -209,6 +254,60 @@ def test_build_runs_once_against_the_gate_target_when_inputs_changed(tmp_path: P
     assert len(builds) == 1
     assert "--target gate" in builds[0] and "--build-arg BASE_IMAGE=base:tag" in builds[0]
     assert f"--label org.opentranscribe.gate.inputs={_expected_hash(tmp_path)}" in builds[0]
+
+
+_COMPOSE_LABELS = (
+    "com.docker.compose.project\totfresh-v080w2\n"
+    "com.docker.compose.service\tbackend\n"
+    "com.docker.compose.version\t5.8.1\n"
+    "org.opencontainers.image.title\tOpenTranscribe\n"
+)
+
+
+def test_build_blanks_every_compose_label_the_base_inherited(tmp_path: Path) -> None:
+    """Compose stamps project/service on the image it builds; FROM inherits them, so without
+    this every gate container counted as the stack's `backend` and the stack preflight
+    failed every phase with WRONG_PROJECT(21) on the first real container run."""
+    listing = tmp_path / "labels.txt"
+    listing.write_text(_COMPOSE_LABELS, encoding="utf-8")
+    path = _stub_docker(
+        tmp_path,
+        f'case "$*" in *range*) cat {listing} ;; *Labels*) echo stale ;; *) echo sha256:base ;; esac',
+    )
+    proc = _lib(f"gc_build {shlex.quote(str(_REPO))} base:tag test:tag", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+    build = next(
+        c for c in (tmp_path / "docker.calls").read_text().splitlines() if c.startswith("build ")
+    )
+    for key in ("project", "service", "version"):
+        assert f"--label com.docker.compose.{key}= " in build, build
+    assert "org.opencontainers.image.title=" not in build
+
+
+def test_a_gate_image_still_claiming_a_project_is_refused(tmp_path: Path) -> None:
+    listing = tmp_path / "labels.txt"
+    listing.write_text(_COMPOSE_LABELS, encoding="utf-8")
+    path = _stub_docker(tmp_path, f"cat {listing}")
+    proc = _lib("gc_assert_not_a_stack_member test:tag", tmp_path, path)
+    assert proc.returncode == 1
+    assert "com.docker.compose.project" in proc.stderr
+
+
+def test_blanked_compose_labels_are_not_membership(tmp_path: Path) -> None:
+    listing = tmp_path / "labels.txt"
+    listing.write_text(
+        "com.docker.compose.project\t\ncom.docker.compose.service\t\n", encoding="utf-8"
+    )
+    path = _stub_docker(tmp_path, f"cat {listing}")
+    proc = _lib("gc_assert_not_a_stack_member test:tag", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_setup_refuses_when_the_built_image_still_claims_the_stack() -> None:
+    body = _LIB.read_text(encoding="utf-8")
+    m = re.search(r"^gc_setup\(\) \{\n(.*?)^\}\n", body, re.M | re.S)
+    assert m
+    assert 'gc_assert_not_a_stack_member "$tag" || return 1' in m.group(1)
 
 
 def test_inputs_hash_moves_with_the_base_image(tmp_path: Path) -> None:

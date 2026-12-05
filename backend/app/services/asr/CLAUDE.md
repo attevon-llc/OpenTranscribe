@@ -48,13 +48,37 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   `discover_local_models()` only surfaces repos present in its short-name map **and complete**
   (`services/local_models/cache.is_complete`: `refs/main` -> snapshot with `config.json` and
   `model.bin`, no `*.incomplete` blob). The short-name map is not an allow-list.
-- `core/local_asr_catalog.py` (#1246) is the ONE list of local Whisper models: 13 ids with
-  repo, measured size, VRAM hint, language/translation flags. `local.models` in the provider
-  catalog, `schemas/media.VALID_LOCAL_WHISPER_MODELS`, `POST /asr-settings/local-model/set` and
-  `scripts/download-models.py` all read it. `/local-model/set` accepts only a catalog id (or an
-  alias such as `crisperwhisper`) whose repo is complete in the hub cache: 400
-  `unknown_local_model` / 409 `local_model_not_downloaded`. A model already configured outside
-  the catalog keeps loading (resolution is unchanged); it just cannot be newly selected.
+- `core/local_asr_catalog.py` (#1246, #366) is the ONE list of local ASR models, both families:
+  13 Whisper (CTranslate2) ids and 2 Parakeet (`parakeet-tdt-0.6b-v3`, `-v2`, safetensors from the
+  `avencera/*-cuda` repos scriptrs loads). Each entry carries repo, **pinned Hub revision**, a
+  per-family file allow-list, size, VRAM hint, language set, tasks, timestamp grid, timing offset,
+  licence facts and the engine's `engine_id`. Stdlib only. `local.models` in the provider catalog,
+  `schemas/processing_request.VALID_LOCAL_ASR_MODELS`, the model library, the downloader and
+  `scripts/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
+  stored in `asr.local_model` and `media_file.requested_whisper_model` and never change.
+  Downloads fetch at the entry's `revision` (`downloader.resolve_plan`), and "downloaded" means the
+  entry's `required_files` are in the snapshot (`cache.is_complete(repo, entry.required_files)`).
+  `/local-model/set` accepts only a catalog **Whisper** id (or an alias such as `crisperwhisper`)
+  whose repo is complete in the hub cache: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
+  (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_downloaded`.
+  A model already configured outside the catalog keeps loading; it just cannot be newly selected.
+- **The engine's descriptors are generated from the catalog**: `scripts/generate-engine-model-catalog.py
+  --write` writes `engine/config/models.gen.json` (schema `ot-engine-models/v1`); the
+  `engine-model-catalog-drift` hook runs `--check`, which also fails when a catalog `repo_id` or
+  `revision` differs from the `engine/models/manifest.toml` set of the same `engine_id`, or when an
+  entry with `engine_served=True` has no set. A lane that makes the engine serve a model adds its
+  manifest set and flips `engine_served`; hashes live in the manifest only.
+- **Per-file model on the engine path** (`services/local_models/model_choice.py`,
+  `require_servable_whisper_model`): where `diar_sidecar_status.engine_backend_active()` says the
+  engine serves transcription, any catalog id (alias resolved) whose files are in the cache is
+  honoured; unknown is a 400 `unknown_local_model`, not downloaded a 409
+  `local_model_not_downloaded`. The Python path keeps its rule (pinned model or lightweight).
+  `MediaFile.requested_local_model` is the alias of the `requested_whisper_model` column.
+- **ASR engine preference** `asr_family` (`auto` | `parakeet` | `whisper`): user setting on
+  `/user-settings/transcription` (reset group `engine`), admin default
+  `transcription.default_asr_family` on `/admin/transcription-defaults`, coded default `auto` in
+  `core/constants.py`; `_get_user_transcription_settings()["asr_family"]` is what the engine request
+  builder reads. A deployment that locks model choice ignores a stored value.
 
 ## Adding a provider
 

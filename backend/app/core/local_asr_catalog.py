@@ -50,7 +50,7 @@ PARAKEET_V3_LANGUAGES: tuple[str, ...] = (
     "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk",
 )  # fmt: skip
 
-# Placeholder until L2-R replaces it with the measured value: the S2 spike's bias for Parakeet.
+# The spike-measured bias of Parakeet word times; to be replaced by the benchmark value.
 PARAKEET_TIMING_OFFSET_MS = -40
 
 _MIT_URL = "https://huggingface.co/openai/whisper-{}"
@@ -83,7 +83,7 @@ class LocalAsrModel:
         files: ``fnmatch`` allow-list of the repository files the runtime needs.
         licence_id: SPDX id of the weights' licence.
         commercial_use: Whether the licence allows commercial use.
-        acceptance_required: Whether the operator must accept the licence first (L4-I).
+        acceptance_required: Whether the operator must accept the licence first.
         licence_url: Where the licence text is.
         vram_weights_mb: Size of the weights in memory, in MB (a hint).
         engine_served: Whether the engine already serves it, which requires a manifest set.

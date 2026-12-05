@@ -7,11 +7,25 @@ A super admin can download and switch the local Whisper model from **Settings �
 
 ## The model list
 
-Thirteen faster-whisper (CTranslate2) models are offered, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds. Each row shows the download size, an estimated GPU memory need, whether the model is multilingual or English-only, whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
+Fifteen models are offered in two families: thirteen faster-whisper (CTranslate2) **Whisper** models, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds, and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
 The default model is `large-v3-turbo`.
 
 Only models on this list can be downloaded or selected. Typing a Hugging Face repository name is refused. A deployment that already runs another model keeps running it, but the switch buttons only accept listed models.
+
+## Choose the ASR engine
+
+**Settings → Transcription → Provider & Model → ASR engine** picks the model family that transcribes your files:
+
+- **Auto (speed)** uses Parakeet when it supports the file's language, which is much faster, and Whisper otherwise.
+- **Parakeet** is the fastest; files in a language it does not cover go to Whisper.
+- **Whisper** covers about 99 languages and is the only family that translates to English.
+
+An administrator can set the deployment default under the transcription defaults; your own choice wins. The choice only takes effect where the engine backend serves transcription. On a server that still transcribes with the single Whisper model an administrator pinned, the options are disabled and say so.
+
+## Choose a model for one file
+
+Where the engine backend is active, the model choice on upload and reprocess lists every downloaded model, grouped by family (Whisper, Parakeet). Choosing a model that is not downloaded is refused with a message to download it first. On the Python path only the pinned model and the lightweight models can be chosen per file.
 
 ## Download a model
 
@@ -26,7 +40,7 @@ Errors are shown as fixed messages: authentication failed, repository not found,
 
 ## Switch the active model
 
-A model must be fully downloaded before it can be made active.
+A model must be fully downloaded before it can be made active. Only Whisper models can be the active model of the Python worker; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
 
 1. Choose **Set active** on a downloaded model and confirm. The dialog says the transcription worker restarts after running jobs finish.
 2. The server stores the choice, then asks only the Whisper workers to restart. Jobs already running finish on the old model; new jobs wait for the restarted worker.

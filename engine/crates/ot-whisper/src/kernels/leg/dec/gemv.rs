@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use cudakit::cudarc::driver::CudaStream;
 
-use super::super::{LegError, LegRow, judge_f16_grouped, upload};
+use super::super::{LegError, LegRow, judge_f16, upload};
 use super::fp16_uniform;
 use crate::kernels::dec::{DecoderStep, Linear};
-use crate::parity::ToleranceFile;
+use crate::parity::{Scale, ToleranceFile};
 use crate::reference::dec as reference;
+use crate::reference::scale as reference_scale;
 
 /// `(outputs, inputs, bias)` of turbo's decoder projections, cycled over the row counts: the
 /// fused QKV, the MLP's two, and a vocabulary-like head without a bias whose width is not a
@@ -103,14 +104,15 @@ pub(super) fn rows(
         };
         let mut y = stream.alloc_zeros::<u16>(rows * outputs)?;
         step.gemv(stream, &x_dev.as_view(), &linear, &mut y.as_view_mut())?;
-        out.push(judge_f16_grouped(
+        let scale = reference_scale::gemv(&x, inputs, &w, has_bias.then_some(bias.as_slice()));
+        out.push(judge_f16(
             entry(rows),
             format!(
                 "{rows} rows, [{outputs}, {inputs}], {}",
                 if has_bias { "bias" } else { "no bias" }
             ),
             (&stream.clone_dtoh(&y)?, &want),
-            outputs,
+            Scale::PerElement(&scale),
             tolerances,
         )?);
     }

@@ -7,11 +7,12 @@ use cudakit::cudarc::driver::CudaStream;
 
 use half::f16;
 
-use super::{LegError, LegRow, fp16_values, judge, judge_f16, judge_f16_grouped, upload};
+use super::{LegError, LegRow, fp16_values, judge, judge_f16, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, Im2col, Norm, Positions, XkvPack};
-use crate::parity::{ToleranceFile, compare_f16};
+use crate::parity::{Scale, ToleranceFile, compare_f16};
 use crate::reference::enc as reference;
+use crate::reference::scale as reference_scale;
 use crate::xkv::XkvLayout;
 
 /// Turbo's width, the largest Whisper `d`.
@@ -54,7 +55,7 @@ pub fn gelu_rows(
     let mut row = judge(
         "wgelu_erf",
         format!("all 65,536 FP16 inputs against {}", table.display()),
-        compare_f16(&actual, &oracle)?,
+        compare_f16(&actual, &oracle, Scale::Plain)?,
         tolerances,
     )?;
     if nan_mismatches > 0 {
@@ -125,8 +126,8 @@ fn im2col_rows(
     rows.push(judge_f16(
         "wenc_im2col1",
         "2 x [128, 3000]".into(),
-        &stream.clone_dtoh(&x)?,
-        &want,
+        (&stream.clone_dtoh(&x)?, &want),
+        Scale::Plain,
         tolerances,
     )?);
 
@@ -144,8 +145,8 @@ fn im2col_rows(
     rows.push(judge_f16(
         "wenc_im2col2",
         "2 x [3000, 1280]".into(),
-        &stream.clone_dtoh(&x)?,
-        &want,
+        (&stream.clone_dtoh(&x)?, &want),
+        Scale::Plain,
         tolerances,
     )?);
 
@@ -173,8 +174,8 @@ fn elementwise_rows(
     rows.push(judge_f16(
         "wenc_add_pos",
         "2 x [1500, 1280]".into(),
-        &stream.clone_dtoh(&x)?,
-        &host,
+        (&stream.clone_dtoh(&x)?, &host),
+        Scale::Plain,
         tolerances,
     )?);
 
@@ -188,8 +189,8 @@ fn elementwise_rows(
     rows.push(judge_f16(
         "wenc_fill_bias",
         "[1500, 1536], bias 1280".into(),
-        &stream.clone_dtoh(&y_dev)?,
-        &y,
+        (&stream.clone_dtoh(&y_dev)?, &y),
+        Scale::Plain,
         tolerances,
     )?);
 
@@ -238,11 +239,12 @@ fn norm_rows(
         let mut out = stream.alloc_zeros::<u16>(x.len())?;
         glue.layernorm(stream, &x_dev.as_view(), norm, &mut out.as_view_mut())?;
         let want = reference::layernorm(&x, D, &w, &b);
-        rows.push(judge_f16_grouped(
+        let scale = reference_scale::layernorm(&x, D, &w, &b);
+        rows.push(judge_f16(
             "wenc_layernorm",
             format!("[1500, 1280] {case}"),
             (&stream.clone_dtoh(&out)?, &want),
-            D,
+            Scale::PerElement(&scale),
             tolerances,
         )?);
 
@@ -254,19 +256,24 @@ fn norm_rows(
             &mut d_dev.as_view_mut(),
             norm,
         )?;
+        // The residual add's terms are the two addends.
+        let added: Vec<f64> = (xh.iter().zip(&dh))
+            .map(|(a, b)| f64::from(a.abs()) + f64::from(b.abs()))
+            .collect();
         reference::add_layernorm(&mut xh, &mut dh, D, (&w, &b));
         rows.push(judge_f16(
             "wenc_add_layernorm",
             format!("[1500, 1280] {case}, residual"),
-            &stream.clone_dtoh(&x_dev)?,
-            &xh,
+            (&stream.clone_dtoh(&x_dev)?, &xh),
+            Scale::PerElement(&added),
             tolerances,
         )?);
-        rows.push(judge_f16_grouped(
+        let scale = reference_scale::layernorm(&xh, D, &w, &b);
+        rows.push(judge_f16(
             "wenc_add_layernorm",
             format!("[1500, 1280] {case}, norm"),
             (&stream.clone_dtoh(&d_dev)?, &dh),
-            D,
+            Scale::PerElement(&scale),
             tolerances,
         )?);
     }
@@ -305,8 +312,8 @@ fn xkv_rows(
     rows.push(judge_f16(
         "wenc_xkv_pack",
         "turbo, 2 windows to slots [2, 0], layer 3".into(),
-        &stream.clone_dtoh(&xkv)?,
-        &want,
+        (&stream.clone_dtoh(&xkv)?, &want),
+        Scale::Plain,
         tolerances,
     )?);
     Ok(())

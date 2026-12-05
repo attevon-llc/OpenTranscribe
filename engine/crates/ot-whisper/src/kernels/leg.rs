@@ -24,7 +24,7 @@ use cudakit::cudarc::driver::{CudaSlice, CudaStream};
 use half::f16;
 
 use super::WhisperRuntime;
-use crate::parity::{Agreement, ParityError, ToleranceFile, Verdict, compare_f16_grouped};
+use crate::parity::{Agreement, ParityError, Scale, ToleranceFile, Verdict, compare_f16};
 
 /// One kernel case on the device against its oracle.
 #[derive(Debug, Clone)]
@@ -125,38 +125,30 @@ pub(crate) fn judge(
     })
 }
 
-/// Judges FP16 device output against an FP32 reference rounded to FP16, the whole tensor one
-/// group for the ulp at scale.
+/// Each value's magnitude as its own scale: the scale of a sum of positive terms, such as a
+/// softmax probability, where no cancellation can make the value smaller than its terms.
+pub(crate) fn magnitudes(values: &[f32]) -> Vec<f64> {
+    values.iter().map(|v| f64::from(v.abs())).collect()
+}
+
+/// Judges FP16 device output against an FP32 reference rounded to FP16, each element's error
+/// scaled by `scale` (an accumulating kernel's per-element scale from `reference::scale`, or
+/// [`Scale::Plain`] for kernels judged in plain ulp).
 pub(crate) fn judge_f16(
     kernel: &'static str,
     case: String,
-    device: &[u16],
-    reference: &[f32],
-    tolerances: &ToleranceFile,
-) -> Result<LegRow, LegError> {
-    judge_f16_grouped(
-        kernel,
-        case,
-        (device, reference),
-        reference.len(),
-        tolerances,
-    )
-}
-
-/// [`judge_f16`] with the ulp at scale counted per `group` consecutive elements: the reduction's
-/// own unit (a layer norm's row, an attention head's 64 columns, a GEMV's output row), so a value
-/// that cancels to near zero is judged at the scale of the values it was summed with.
-pub(crate) fn judge_f16_grouped(
-    kernel: &'static str,
-    case: String,
     (device, reference): (&[u16], &[f32]),
-    group: usize,
+    scale: Scale<'_>,
     tolerances: &ToleranceFile,
 ) -> Result<LegRow, LegError> {
     let actual: Vec<f16> = device.iter().map(|bits| f16::from_bits(*bits)).collect();
     let expected: Vec<f16> = reference.iter().map(|v| f16::from_f32(*v)).collect();
-    let agreement = compare_f16_grouped(&actual, &expected, group)?;
-    judge(kernel, case, agreement, tolerances)
+    judge(
+        kernel,
+        case,
+        compare_f16(&actual, &expected, scale)?,
+        tolerances,
+    )
 }
 
 /// Deterministic FP16 values (held in `f32`) in about `[offset - scale, offset + scale)`:

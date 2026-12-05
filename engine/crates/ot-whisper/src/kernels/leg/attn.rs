@@ -3,7 +3,7 @@
 use super::{LegError, LegRow, fp16_values, judge_f16, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
-use crate::parity::ToleranceFile;
+use crate::parity::{Scale, ToleranceFile};
 use crate::reference::attn::{EncAttention, plain};
 
 /// `wattn_enc_flash_f16` against [`plain`] (class *fused*): turbo's width over two full windows
@@ -76,8 +76,8 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
         rows.push(judge_f16(
             "wattn_enc_flash_f16",
             case,
-            &stream.clone_dtoh(&out)?,
-            &plain(&qkv, shape),
+            (&stream.clone_dtoh(&out)?, &plain(&qkv, shape)),
+            Scale::Plain,
             tolerances,
         )?);
     }

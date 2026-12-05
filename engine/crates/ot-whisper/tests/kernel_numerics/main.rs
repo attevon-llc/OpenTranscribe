@@ -1,13 +1,15 @@
 //! The kernels' arithmetic, emulated on the host ([`emulate`]), against their references on the
-//! K-1 kernel-leg inputs and judged with the committed tolerances, the way the GPU leg judges
-//! the device (`src/kernels/leg`).
+//! K-1 kernel-leg inputs and judged with the committed tolerances, the way the GPU leg judges the
+//! device (`src/kernels/leg`).
 //!
 //! K-1 failed eight rows of the *accumulation order* class on a plain `max_ulp = 2`: the layer
 //! norms on rows with a mean of 60 (8 and 7 ulp), decoder self attention at W = 5 and 8 (14 and
-//! 222), cross attention (50, 167, 49) and the 5,120-long GEMV (5). The emulations reproduce
-//! those figures, and every one sits on a value far below its neighbours: a sum that cancels to
-//! near zero keeps the absolute error of the terms it summed. Counted at the scale of its group
-//! (WN plan section 3.2), each is at most one FP16 step; the planted defects below are not.
+//! 222), cross attention (50, 167, 49) and the 5,120-long GEMV (5). The emulations reproduce those
+//! figures; each worst element is a value that cancels to near zero, so its error is judged
+//! against the magnitude of the terms it sums (`reference::scale`, WN plan section 3.2). The
+//! class also bounds the relative L2 error and the share of differing elements, from the K-1
+//! measurements, so small systematic defects fail: each planted one below must exceed a limit by
+//! at least [`MARGIN`].
 
 mod emulate;
 
@@ -17,57 +19,98 @@ use ot_whisper::kernels::leg::dec::{
     CASES, FRAMES, LAYER, POSITIONS, XSLOT, cross_inputs, lane_rows, self_inputs,
 };
 use ot_whisper::kernels::leg::enc::{D, NORM_CASES, norm_input, norm_residual, norm_weights};
-use ot_whisper::parity::{Agreement, ParityError, ToleranceFile, compare_f16_grouped};
+use ot_whisper::parity::{Agreement, ParityError, Scale, Tolerance, ToleranceFile, compare_f16};
 use ot_whisper::reference::dec::{self as rdec, HEAD_DIM};
 use ot_whisper::reference::enc as renc;
+use ot_whisper::reference::scale;
 use ot_whisper::xkv::Half;
 
-use emulate::Mean;
+use emulate::{Flaw, Mean};
 
-fn tolerances() -> Result<ToleranceFile, ParityError> {
+/// How far past its tightest-crossed limit a planted defect must land.
+const MARGIN: f64 = 2.0;
+
+fn tolerance(kernel: &str) -> Result<Tolerance, ParityError> {
     ToleranceFile::load(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/kernel_tolerances.toml"),
-    )
+    )?
+    .tolerance_for(kernel)
 }
 
-fn compare(got: &[f32], want: &[f32], group: usize) -> Result<Agreement, ParityError> {
+fn compare(got: &[f32], want: &[f32], scale: &[f64]) -> Result<Agreement, ParityError> {
     let halves = |v: &[f32]| v.iter().map(|x| f16::from_f32(*x)).collect::<Vec<_>>();
-    compare_f16_grouped(&halves(got), &halves(want), group)
+    compare_f16(&halves(got), &halves(want), Scale::PerElement(scale))
 }
 
-/// `agreement` judged with `kernel`'s committed tolerance: `Ok` when it passes.
-fn verdict(kernel: &str, agreement: &Agreement) -> Result<Vec<String>, ParityError> {
-    Ok(tolerances()?
-        .tolerance_for(kernel)?
-        .check(agreement)
-        .failures)
+/// The largest measured-to-limit ratio over the limits `kernel` sets: below 1 passes.
+fn worst_ratio(kernel: &str, a: &Agreement) -> Result<f64, ParityError> {
+    let t = tolerance(kernel)?;
+    let ratio = |got: f64, limit: Option<f64>| match limit {
+        Some(0.0) if got > 0.0 => f64::INFINITY,
+        Some(limit) if limit > 0.0 => got / limit,
+        _ => 0.0,
+    };
+    let ulp = |v: Option<u32>| v.map_or(f64::INFINITY, f64::from);
+    Ok([
+        ratio(ulp(a.max_ulp), t.max_ulp.map(f64::from)),
+        ratio(a.differing_fraction(), t.max_differing_fraction),
+        ratio(a.rel_l2, t.max_rel_l2),
+        ratio(a.max_abs, t.max_abs),
+        ratio(
+            a.max_scaled_excess.unwrap_or(f64::INFINITY),
+            t.max_scaled_excess,
+        ),
+    ]
+    .into_iter()
+    .fold(0.0, f64::max))
+}
+
+/// `agreement` passes `kernel`'s committed tolerance.
+fn passes(kernel: &str, agreement: &Agreement) -> Result<(), ParityError> {
+    let failures = tolerance(kernel)?.check(agreement).failures;
+    assert!(failures.is_empty(), "{kernel}: {failures:?} {agreement:?}");
+    Ok(())
+}
+
+/// `agreement` fails `kernel`'s committed tolerance by at least [`MARGIN`].
+fn fails_by_margin(kernel: &str, agreement: &Agreement, what: &str) -> Result<(), ParityError> {
+    let ratio = worst_ratio(kernel, agreement)?;
+    eprintln!("{what}: {ratio:.1} times the limit; {agreement:?}");
+    assert!(
+        ratio >= MARGIN,
+        "{what} passes {kernel} or fails by only {ratio:.2}"
+    );
+    Ok(())
+}
+
+/// The layer-norm case at `offset` (after the residual add when `residual`) with weights `w`:
+/// the emulation with `flaw` against the reference.
+fn layer_norm(
+    offset: f32,
+    residual: bool,
+    w: &[f32],
+    (mean, flaw): (Mean, Flaw),
+) -> Result<Agreement, ParityError> {
+    let b = norm_weights().1;
+    let mut x = norm_input(offset);
+    if residual {
+        let mut dx = norm_residual();
+        renc::add_layernorm(&mut x, &mut dx, D, (w, &b));
+    }
+    let want = renc::layernorm(&x, D, w, &b);
+    let got = emulate::layernorm(&x, D, (w, &b), (mean, flaw));
+    compare(&got, &want, &scale::layernorm(&x, D, w, &b))
 }
 
 #[test]
-fn layer_norms_on_offset_rows_are_one_step_at_scale() -> Result<(), ParityError> {
-    let (w, b) = norm_weights();
+fn layer_norms_pass() -> Result<(), ParityError> {
+    let w = norm_weights().0;
     for (case, offset) in NORM_CASES {
-        let x = norm_input(offset);
-        let want = renc::layernorm(&x, D, &w, &b);
-        let ln = compare(&emulate::layernorm(&x, D, (&w, &b), Mean::Device), &want, D)?;
-        let (mut xh, mut dh) = (x, norm_residual());
-        renc::add_layernorm(&mut xh, &mut dh, D, (&w, &b));
-        let add = compare(&emulate::layernorm(&xh, D, (&w, &b), Mean::Device), &dh, D)?;
-        eprintln!("{case}: layernorm {ln:?}\n{case}: add_layernorm {add:?}");
-        assert_eq!(
-            verdict("wenc_layernorm", &ln)?,
-            Vec::<String>::new(),
-            "{case}"
-        );
-        assert_eq!(
-            verdict("wenc_add_layernorm", &add)?,
-            Vec::<String>::new(),
-            "{case}"
-        );
-        assert_eq!(
-            (ln.max_ulp_at_scale, add.max_ulp_at_scale),
-            (Some(1), Some(1))
-        );
+        for (kernel, residual) in [("wenc_layernorm", false), ("wenc_add_layernorm", true)] {
+            let a = layer_norm(offset, residual, &w, (Mean::Device, Flaw::None))?;
+            eprintln!("{kernel} {case}: {a:?}");
+            passes(kernel, &a)?;
+        }
     }
     Ok(())
 }
@@ -76,33 +119,57 @@ fn layer_norms_on_offset_rows_are_one_step_at_scale() -> Result<(), ParityError>
 /// no FP32 statistic (two-pass, Welford) improves on, loses exactly what the kernel's mean does.
 #[test]
 fn the_offset_rows_lose_what_any_fp32_mean_loses() -> Result<(), ParityError> {
-    let (w, b) = norm_weights();
-    let x = norm_input(NORM_CASES[1].1);
-    let want = renc::layernorm(&x, D, &w, &b);
-    let device = compare(&emulate::layernorm(&x, D, (&w, &b), Mean::Device), &want, D)?;
-    let best = compare(
-        &emulate::layernorm(&x, D, (&w, &b), Mean::ExactlyRounded),
-        &want,
-        D,
-    )?;
+    let (w, offset) = (norm_weights().0, NORM_CASES[1].1);
+    let device = layer_norm(offset, false, &w, (Mean::Device, Flaw::None))?;
+    let best = layer_norm(offset, false, &w, (Mean::ExactlyRounded, Flaw::None))?;
     assert_eq!(device.max_ulp, best.max_ulp);
     assert!(device.max_ulp > Some(2), "K-1 measured 8: {device:?}");
     Ok(())
 }
 
+const FLAWS: [Flaw; 5] = [
+    Flaw::UnbiasedVariance,
+    Flaw::Eps1e3,
+    Flaw::TowardZero,
+    Flaw::Bias,
+    Flaw::FlushSubnormals,
+];
+
 #[test]
-fn a_planted_layer_norm_defect_fails_at_scale() -> Result<(), ParityError> {
-    // The weights of each FP16 pair swapped, a packing slip.
-    let (w, b) = norm_weights();
+fn small_systematic_layer_norm_defects_fail() -> Result<(), ParityError> {
+    let w = norm_weights().0;
+    for flaw in FLAWS {
+        let a = layer_norm(NORM_CASES[1].1, false, &w, (Mean::Device, flaw))?;
+        fails_by_margin("wenc_layernorm", &a, &format!("{flaw:?}"))?;
+    }
+    // A packing slip: the weights of each FP16 pair swapped.
     let swapped: Vec<f32> = w.chunks_exact(2).flat_map(|p| [p[1], p[0]]).collect();
+    let b = norm_weights().1;
     let x = norm_input(NORM_CASES[1].1);
-    let want = renc::layernorm(&x, D, &w, &b);
-    let got = compare(
-        &emulate::layernorm(&x, D, (&swapped, &b), Mean::Device),
-        &want,
-        D,
+    let got = emulate::layernorm(&x, D, (&swapped, &b), (Mean::Device, Flaw::None));
+    let a = compare(
+        &got,
+        &renc::layernorm(&x, D, &w, &b),
+        &scale::layernorm(&x, D, &w, &b),
     )?;
-    assert!(!verdict("wenc_layernorm", &got)?.is_empty(), "{got:?}");
+    fails_by_margin("wenc_layernorm", &a, "swapped weights")
+}
+
+/// One channel with weight 300, as real activations have: the scale is per element, so the
+/// outlier does not loosen the check of the other channels.
+#[test]
+fn an_outlier_channel_does_not_loosen_its_neighbours() -> Result<(), ParityError> {
+    let mut w = norm_weights().0;
+    w[7] = 300.0;
+    let offset = NORM_CASES[1].1;
+    passes(
+        "wenc_layernorm",
+        &layer_norm(offset, false, &w, (Mean::Device, Flaw::None))?,
+    )?;
+    for flaw in [Flaw::FlushSubnormals, Flaw::Bias] {
+        let a = layer_norm(offset, false, &w, (Mean::Device, flaw))?;
+        fails_by_margin("wenc_layernorm", &a, &format!("outlier channel, {flaw:?}"))?;
+    }
     Ok(())
 }
 
@@ -164,19 +231,15 @@ fn self_case(seed: u32, width: usize, read: Read) -> Result<Agreement, ParityErr
                 .copy_from_slice(&emulate::self_attention(q, &keys, &values));
         }
     }
-    compare(&got, &want, HEAD_DIM)
+    compare(&got, &want, &scale::self_attn(&call, &inputs.qkv, &cache))
 }
 
 #[test]
-fn decoder_self_attention_is_one_step_at_scale() -> Result<(), ParityError> {
+fn decoder_self_attention_passes() -> Result<(), ParityError> {
     for (seed, width) in CASES {
         let agreement = self_case(seed, width, Read::Kernel)?;
         eprintln!("W = {width}: {agreement:?}");
-        assert_eq!(
-            verdict("wdec_self_attn", &agreement)?,
-            Vec::<String>::new(),
-            "W = {width}"
-        );
+        passes("wdec_self_attn", &agreement)?;
     }
     // K-1's 14 ulp at W = 5, reproduced: a value of -3.96e-3 off by one FP16 step of the
     // probabilities that sum to it.
@@ -188,13 +251,13 @@ fn decoder_self_attention_is_one_step_at_scale() -> Result<(), ParityError> {
 }
 
 #[test]
-fn planted_self_attention_indexing_defects_fail_at_scale() -> Result<(), ParityError> {
-    for read in [Read::OwnSlot, Read::SkipFirst] {
+fn planted_self_attention_indexing_defects_fail() -> Result<(), ParityError> {
+    for (read, what) in [
+        (Read::OwnSlot, "history ignored"),
+        (Read::SkipFirst, "position 0 skipped"),
+    ] {
         let agreement = self_case(CASES[1].0, CASES[1].1, read)?;
-        assert!(
-            !verdict("wdec_self_attn", &agreement)?.is_empty(),
-            "{agreement:?}"
-        );
+        fails_by_margin("wdec_self_attn", &agreement, what)?;
     }
     Ok(())
 }
@@ -236,7 +299,7 @@ fn cross_case(
             got[r * D + head * HEAD_DIM..][..HEAD_DIM].copy_from_slice(&o);
         }
     }
-    compare(&got, &want, HEAD_DIM)
+    compare(&got, &want, &scale::cross_attn(&call, &q, &cross))
 }
 
 fn kernel_slot(group: usize) -> usize {
@@ -244,15 +307,12 @@ fn kernel_slot(group: usize) -> usize {
 }
 
 #[test]
-fn decoder_cross_attention_is_one_step_at_scale() -> Result<(), ParityError> {
+fn decoder_cross_attention_passes() -> Result<(), ParityError> {
     let mut raw = Vec::new();
     for case in CASES {
         let agreement = cross_case(case, FRAMES, kernel_slot)?;
         eprintln!("W = {}: {agreement:?}", case.1);
-        assert_eq!(
-            verdict("wdec_cross_combine", &agreement)?,
-            Vec::<String>::new()
-        );
+        passes("wdec_cross_combine", &agreement)?;
         raw.push(agreement.max_ulp);
     }
     // K-1 measured 50, 167 and 49 on the device.
@@ -261,22 +321,21 @@ fn decoder_cross_attention_is_one_step_at_scale() -> Result<(), ParityError> {
 }
 
 #[test]
-fn planted_cross_attention_defects_fail_at_scale() -> Result<(), ParityError> {
-    // The window's last, partial chunk not read; and the group index taken for its slot.
+fn planted_cross_attention_defects_fail() -> Result<(), ParityError> {
     let tail = cross_case(CASES[0], FRAMES - FRAMES % 64, kernel_slot)?;
+    fails_by_margin("wdec_cross_combine", &tail, "last partial chunk dropped")?;
     let slot = cross_case(CASES[0], FRAMES, |group| group)?;
-    for agreement in [tail, slot] {
-        assert!(
-            !verdict("wdec_cross_combine", &agreement)?.is_empty(),
-            "{agreement:?}"
-        );
-    }
-    Ok(())
+    fails_by_margin(
+        "wdec_cross_combine",
+        &slot,
+        "group index taken for the slot",
+    )
 }
 
-fn gemv_agreement(rows: usize, seed: u32, plant: bool) -> Result<Agreement, ParityError> {
+/// The GEMV case of `rows` rows, with input `drop` left out of every output when given.
+fn gemv_agreement(rows: usize, seed: u32, drop: Option<usize>) -> Result<Agreement, ParityError> {
     let GemvCase {
-        outputs,
+        outputs: _,
         inputs,
         has_bias,
         x,
@@ -285,26 +344,26 @@ fn gemv_agreement(rows: usize, seed: u32, plant: bool) -> Result<Agreement, Pari
     } = gemv_case(rows, seed);
     let bias = has_bias.then_some(bias.as_slice());
     let want = rdec::gemv(&x, inputs, &w, bias);
-    if plant {
-        // The reduction's last input left out, a loop bound off by one.
+    let scale = scale::gemv(&x, inputs, &w, bias);
+    if let Some(i) = drop {
         for row in w.chunks_exact_mut(inputs) {
-            row[inputs - 1] = 0.0;
+            row[i] = 0.0;
         }
     }
-    compare(&emulate::gemv(&x, inputs, &w, bias), &want, outputs)
+    compare(&emulate::gemv(&x, inputs, &w, bias), &want, &scale)
+}
+
+fn gemv_kernel(rows: usize) -> &'static str {
+    ["wdec_gemv_1", "wdec_gemv_2", "wdec_gemv_4", "wdec_gemv_8"]
+        [rows.next_power_of_two().trailing_zeros() as usize]
 }
 
 #[test]
-fn gemvs_are_one_step_at_scale() -> Result<(), ParityError> {
+fn gemvs_pass() -> Result<(), ParityError> {
     for (rows, seed) in gemv_cases() {
-        let agreement = gemv_agreement(rows, seed, false)?;
-        let kernel = ["wdec_gemv_1", "wdec_gemv_2", "wdec_gemv_4", "wdec_gemv_8"]
-            [rows.next_power_of_two().trailing_zeros() as usize];
-        assert_eq!(
-            verdict(kernel, &agreement)?,
-            Vec::<String>::new(),
-            "{rows} rows"
-        );
+        let agreement = gemv_agreement(rows, seed, None)?;
+        eprintln!("{rows} rows: {agreement:?}");
+        passes(gemv_kernel(rows), &agreement)?;
         if rows == 2 {
             // K-1's row, bit for bit: 5 ulp on 4.59e-5, an output whose terms sum to about 64.
             assert_eq!((agreement.max_ulp, agreement.differing), (Some(5), 4));
@@ -313,13 +372,16 @@ fn gemvs_are_one_step_at_scale() -> Result<(), ParityError> {
     Ok(())
 }
 
+/// One small term dropped from every output: the input at the first percentile of `|x|` in the
+/// first row, whose products with the weights (±0.05) are below 1e-3 against outputs near 1.
 #[test]
-fn a_planted_gemv_defect_fails_at_scale() -> Result<(), ParityError> {
+fn a_dropped_small_gemv_term_fails() -> Result<(), ParityError> {
     let (rows, seed) = gemv_cases().nth(1).unwrap_or_default();
-    let agreement = gemv_agreement(rows, seed, true)?;
-    assert!(
-        !verdict("wdec_gemv_2", &agreement)?.is_empty(),
-        "{agreement:?}"
-    );
-    Ok(())
+    let GemvCase { inputs, x, .. } = gemv_case(rows, seed);
+    let mut order: Vec<usize> = (0..inputs).collect();
+    order.sort_by(|a, b| x[*a].abs().total_cmp(&x[*b].abs()));
+    let small = order[inputs / 100];
+    eprintln!("dropped input {small}: |x| = {}", x[small].abs());
+    let agreement = gemv_agreement(rows, seed, Some(small))?;
+    fails_by_margin(gemv_kernel(rows), &agreement, "one small term dropped")
 }

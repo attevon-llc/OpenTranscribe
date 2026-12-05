@@ -14,14 +14,14 @@ use half::f16;
 
 use super::lane_image::LaneImage;
 use super::search::Device;
-use super::{LegError, LegRow, fp16_values, judge_f16};
+use super::{LegError, LegRow, fp16_values, judge_f16, magnitudes};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::search::align::{AlignBatch, AlignGeometry, encode_items, pack};
 use crate::kernels::search::{
     AlignKernels, SearchGeometry, SearchKernels, SearchLane, SearchRules,
 };
 use crate::lane::state::{ctl, flag, gstate};
-use crate::parity::ToleranceFile;
+use crate::parity::{Scale, ToleranceFile};
 use crate::reference::align::{AlignItem, post, token_prob};
 use crate::reference::search::Arithmetic;
 
@@ -120,7 +120,13 @@ fn post_row(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<LegR
         "{} items of {HEADS} heads, frames 1500, 911 and 3",
         items.len()
     );
-    judge_f16("walign_post", case, &device[..out_len], &want, tolerances)
+    judge_f16(
+        "walign_post",
+        case,
+        (&device[..out_len], &want),
+        Scale::PerElement(&magnitudes(&want)),
+        tolerances,
+    )
 }
 
 fn token_prob_row(
@@ -194,5 +200,11 @@ fn token_prob_row(
         }
     }
     let case = format!("{rows} forced rows of 4 to 32 tokens, vocabulary {vocab}");
-    judge_f16("wsearch_token_prob", case, &device, &want, tolerances)
+    judge_f16(
+        "wsearch_token_prob",
+        case,
+        (&device, &want),
+        Scale::PerElement(&magnitudes(&want)),
+        tolerances,
+    )
 }

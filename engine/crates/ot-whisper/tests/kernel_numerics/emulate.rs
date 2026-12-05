@@ -58,9 +58,43 @@ pub enum Mean {
     ExactlyRounded,
 }
 
+/// A small systematic defect planted in [`layernorm`], each one the class must still reject.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Flaw {
+    /// The kernel as it is.
+    None,
+    /// The unbiased variance, `/ (n - 1)`.
+    UnbiasedVariance,
+    /// Epsilon `1e-3` instead of `1e-5`.
+    Eps1e3,
+    /// The final rounding toward zero instead of to nearest.
+    TowardZero,
+    /// `2^-11` added to every output before its rounding.
+    Bias,
+    /// FP16 subnormal outputs flushed to zero.
+    FlushSubnormals,
+}
+
+/// `value` rounded to FP16 the way `flaw` says.
+fn store(value: f32, flaw: Flaw) -> f32 {
+    let nearest = f16::from_f32(value);
+    match flaw {
+        Flaw::TowardZero if f64::from(nearest).abs() > f64::from(value).abs() => {
+            f16::from_bits(nearest.to_bits() - 1).to_f32()
+        }
+        Flaw::FlushSubnormals if nearest.to_f32().abs() < 2f32.powi(-14) => 0.0,
+        _ => nearest.to_f32(),
+    }
+}
+
 /// `wenc_layernorm` (`ln_row`): two passes over each row for the mean and the biased variance,
-/// `rsqrt`, then `(v - mean) · rstd · w + b` rounded once.
-pub fn layernorm(x: &[f32], d: usize, (w, b): (&[f32], &[f32]), mean_from: Mean) -> Vec<f32> {
+/// `rsqrt`, then `(v - mean) · rstd · w + b` rounded once; `flaw` plants a defect.
+pub fn layernorm(
+    x: &[f32],
+    d: usize,
+    (w, b): (&[f32], &[f32]),
+    (mean_from, flaw): (Mean, Flaw),
+) -> Vec<f32> {
     let mut out = Vec::with_capacity(x.len());
     for row in x.chunks_exact(d) {
         let pairs = |t: usize| {
@@ -85,10 +119,21 @@ pub fn layernorm(x: &[f32], d: usize, (w, b): (&[f32], &[f32]), mean_from: Mean)
                 })
             })
             .collect();
-        let variance = block_sum(&squares) / d as f32;
-        let rstd = (1.0 / f64::from(variance + 1e-5).sqrt()) as f32;
+        let n = if flaw == Flaw::UnbiasedVariance {
+            d - 1
+        } else {
+            d
+        };
+        let variance = block_sum(&squares) / n as f32;
+        let eps = if flaw == Flaw::Eps1e3 { 1e-3 } else { 1e-5 };
+        let rstd = (1.0 / f64::from(variance + eps).sqrt()) as f32;
+        let shift = if flaw == Flaw::Bias {
+            2f32.powi(-11)
+        } else {
+            0.0
+        };
         for ((v, w), b) in row.iter().zip(w).zip(b) {
-            out.push(r16(((v - mean) * rstd).mul_add(*w, *b)));
+            out.push(store(((v - mean) * rstd).mul_add(*w, *b) + shift, flaw));
         }
     }
     out

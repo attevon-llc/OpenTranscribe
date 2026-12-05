@@ -169,7 +169,7 @@ fn agreement(jobs: &[Job<'_>], got: &[Outcome]) -> Agreement {
     Agreement {
         n: jobs.len(),
         max_ulp: None,
-        max_ulp_at_scale: None,
+        max_scaled_excess: None,
         differing,
         rel_l2: if diff_sq == 0.0 {
             0.0

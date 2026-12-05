@@ -9,16 +9,17 @@ use std::sync::Arc;
 
 use cudakit::cudarc::driver::{CudaSlice, CudaStream};
 
-use super::{LegError, LegRow, judge, judge_f16, judge_f16_grouped, upload};
+use super::{LegError, LegRow, judge, judge_f16, magnitudes, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::dec::{
     Cache, CacheMut, Capture, Counters, Cross, CrossScratch, DecoderStep, Embedding, Rows,
     StepCall, StepShape,
 };
 use crate::lane::state::flag;
-use crate::parity::{Agreement, ToleranceFile};
-use crate::reference::dec::{self as reference, HEAD_DIM};
+use crate::parity::{Agreement, Scale, ToleranceFile};
+use crate::reference::dec as reference;
 use crate::reference::enc::round_f16;
+use crate::reference::scale as reference_scale;
 use crate::xkv::XkvLayout;
 
 /// Turbo's width (20 heads).
@@ -166,7 +167,7 @@ fn exact<T: PartialEq + Copy + Into<f64>>(actual: &[T], expected: &[T]) -> Agree
     Agreement {
         n: expected.len(),
         max_ulp: Some(if differing == 0 { 0 } else { u32::MAX }),
-        max_ulp_at_scale: Some(if differing == 0 { 0 } else { u32::MAX }),
+        max_scaled_excess: None,
         differing,
         rel_l2: if differing == 0 { 0.0 } else { f64::INFINITY },
         max_abs,
@@ -270,8 +271,8 @@ impl<'a> Case<'a> {
         out.push(judge_f16(
             "wdec_embed",
             self.label("embedding"),
-            &got,
-            &want,
+            (&got, &want),
+            Scale::Plain,
             self.tolerances,
         )?);
         Ok(())
@@ -330,8 +331,8 @@ impl<'a> Case<'a> {
             out.push(judge_f16(
                 "wdec_kv_write",
                 self.label(name),
-                &self.stream.clone_dtoh(device)?,
-                host,
+                (&self.stream.clone_dtoh(device)?, host),
+                Scale::Plain,
                 self.tolerances,
             )?);
         }
@@ -349,6 +350,7 @@ impl<'a> Case<'a> {
             hist: &hist,
         };
         reference::self_attn(&self.host(), &qkv, &host_cache, &mut want);
+        let scale = reference_scale::self_attn(&self.host(), &qkv, &host_cache);
         let mut att = self.stream.alloc_zeros::<u16>(want.len())?;
         let (k, v, h) = (kc_dev.as_view(), vc_dev.as_view(), hist_dev.as_view());
         let cache = Cache {
@@ -362,11 +364,11 @@ impl<'a> Case<'a> {
             (&qkv_dev.as_view(), &cache),
             &mut att.as_view_mut(),
         )?;
-        out.push(judge_f16_grouped(
+        out.push(judge_f16(
             "wdec_self_attn",
             self.label("positions 0 to 447, shared history"),
             (&self.stream.clone_dtoh(&att)?, &want),
-            HEAD_DIM,
+            Scale::PerElement(&scale),
             self.tolerances,
         )?);
         Ok(())
@@ -452,15 +454,21 @@ impl<'a> Case<'a> {
         out.push(judge_f16(
             "wdec_cross_pv",
             self.label("captured probabilities"),
-            &self.stream.clone_dtoh(&align_dev)?,
-            &align,
+            (&self.stream.clone_dtoh(&align_dev)?, &align),
+            Scale::PerElement(&magnitudes(&align)),
             self.tolerances,
         )?);
-        out.push(judge_f16_grouped(
+        let host_cross = reference::Cross {
+            xkv: &xkv,
+            layout,
+            xslot: &xslot,
+        };
+        let scale = reference_scale::cross_attn(&self.host(), &q, &host_cross);
+        out.push(judge_f16(
             "wdec_cross_combine",
             self.label("output, one K/V read per group, slots [2, 0, 1]"),
             (&self.stream.clone_dtoh(&att)?, &want),
-            HEAD_DIM,
+            Scale::PerElement(&scale),
             self.tolerances,
         )?);
         Ok(())

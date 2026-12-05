@@ -1150,10 +1150,14 @@ dependencies = [
  "cudakit",
  "nvml-wrapper",
  "ot-engine-gpu",
+ "ot-ptx-sm120",
+ "ot-ptx-sm75",
+ "ot-ptx-sm80",
  "proptest",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "toml_edit 0.25.21+spec-1.1.0",
  "tracing",
 ]
 

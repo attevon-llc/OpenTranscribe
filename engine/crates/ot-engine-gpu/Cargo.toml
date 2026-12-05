@@ -15,20 +15,34 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true
 tracing.workspace = true
+ot-ptx-sm75 = { workspace = true, optional = true }
+ot-ptx-sm80 = { workspace = true, optional = true }
+ot-ptx-sm120 = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Turns on `test-support` for this crate's own tests, so the fakes are compiled for them and
 # for nothing else (Cargo unifies a package's dev-dependency features into its test builds).
 ot-engine-gpu = { path = ".", features = ["test-support"] }
 proptest.workspace = true
+toml_edit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 
 [lints]
 workspace = true
 
-# Placeholders for the backend features of the server (plan section 2.1); the lane that owns this
-# crate makes each one enable its real dependency.
+# The engine's own kernels (plan section 9.4). `kernels-<tier>` embeds the artifacts each GPU
+# tier selects, as cudakit's guide lays out (`cuda-sm75` etc.); a higher tier needs the lower
+# tiers' crates because an area's best variant may be an older one. `kernels` is every tier.
+# Off by default: `cargo xtask kernels check` fails if a default build or the image turns them on
+# while an area is still source-only (engine/kernels/manifest.toml).
 [features]
-kernels = []
+kernels = ["kernels-sm75", "kernels-sm80", "kernels-sm120"]
+kernels-sm75 = ["dep:ot-ptx-sm75"]
+kernels-sm80 = ["kernels-sm75", "dep:ot-ptx-sm80"]
+kernels-sm120 = ["kernels-sm80", "dep:ot-ptx-sm120"]
 # The fakes in `fake`: for tests of this crate and of crates that code against its traits.
 test-support = []
+
+[[test]]
+name = "topk_gpu"
+required-features = ["kernels"]

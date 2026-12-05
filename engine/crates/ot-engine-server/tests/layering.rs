@@ -18,7 +18,17 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-engine-core", Some(&["ot-engine-config"][..])),
         ("ot-engine-audio", Some(&["ot-engine-core"][..])),
         ("ot-demux", Some(&[][..])),
-        ("ot-engine-gpu", Some(&["ot-engine-core"][..])),
+        (
+            "ot-engine-gpu",
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-ptx-sm75",
+                    "ot-ptx-sm80",
+                    "ot-ptx-sm120",
+                ][..],
+            ),
+        ),
         (
             "ot-engine-diar",
             Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),

@@ -1,0 +1,240 @@
+//! An in-process engine whose models are the scripted backend and whose ingest is a fake that
+//! reads the duration out of the path (`/audio/12s.wav` is twelve seconds of silence).
+
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers outside #[test] functions; a failed expect is a failed test"
+)]
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use ot_engine_core::{AudioSeconds, EngineError, JobCtx, UserMessage};
+use ot_engine_diar::embed::WindowRule;
+use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
+use ot_engine_diar::{DiarBackend, HostPcm, Runner, RunnerConfig};
+use ot_engine_proto::v1 as pb;
+use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
+use ot_engine_server::ingest::{BoxFuture, Ingest, Ingested};
+use ot_engine_server::routes::{Components, RouteCtx, RouteError};
+use ot_engine_server::secret::Secret;
+use ot_engine_server::serve;
+use ot_engine_server::settings::Settings;
+use tokio::sync::oneshot;
+
+use crate::common::{self, SECRET};
+
+/// Reads `/audio/<seconds>s.wav` as that many seconds of silence; `/audio/bad` is undecodable.
+pub struct FakeIngest;
+
+impl Ingest for FakeIngest {
+    fn ingest<'a>(
+        &'a self,
+        ctx: &'a JobCtx,
+        source: &'a pb::Source,
+        _audio_stream_index: Option<u32>,
+        _want_waveform: bool,
+    ) -> BoxFuture<'a, Result<Ingested, EngineError>> {
+        Box::pin(async move {
+            let Some(pb::source::Location::ScratchPath(path)) = &source.location else {
+                return Err(EngineError::InvalidArgument(UserMessage("no path".into())));
+            };
+            let seconds: f64 = path
+                .strip_prefix("/audio/")
+                .and_then(|p| p.strip_suffix("s.wav"))
+                .and_then(|p| p.parse().ok())
+                .ok_or_else(|| {
+                    EngineError::InvalidArgument(UserMessage("the media cannot be decoded".into()))
+                })?;
+            ctx.correct_duration(AudioSeconds(seconds));
+            let pcm: Arc<dyn HostPcm> = Arc::new(vec![0.0_f32; (seconds * 16_000.0) as usize]);
+            Ok(Ingested {
+                pcm,
+                waveform: Default::default(),
+            })
+        })
+    }
+}
+
+/// What a test chooses about its engine.
+pub struct Options {
+    pub script: FakeScript,
+    pub ingest: bool,
+    pub settings: fn(&mut Settings),
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            script: FakeScript::default(),
+            ingest: true,
+            settings: |_| {},
+        }
+    }
+}
+
+pub struct DiarEngine {
+    pub http: SocketAddr,
+    pub grpc: SocketAddr,
+    pub log: Arc<FakeLog>,
+    stop: Option<oneshot::Sender<()>>,
+    done: tokio::task::JoinHandle<serve::Exit>,
+}
+
+pub async fn start(opts: Options) -> DiarEngine {
+    let log = FakeLog::new();
+    let mut settings = common::settings();
+    (opts.settings)(&mut settings);
+    let register_log = Arc::clone(&log);
+    let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
+        let backend = FakeBackend::new(opts.script, register_log);
+        let caps = backend.capabilities().clone();
+        let runner = Runner::spawn(
+            backend,
+            RunnerConfig {
+                diar_queue_size: 16,
+                embed_queue_size: 64,
+                max_files_per_unit: 1,
+                max_windows_per_unit: 32,
+                diar_queue_delay: Duration::ZERO,
+                embed_queue_delay: Duration::ZERO,
+                finish_workers: 2,
+                finish_capacity: 4,
+                backfill_min_share: 0.0,
+            },
+            Arc::clone(ctx.metrics),
+            ctx.readiness.fault_latch(),
+            tokio::runtime::Handle::current(),
+        )?;
+        let ingest: Option<Arc<dyn Ingest>> = opts.ingest.then(|| Arc::new(FakeIngest) as _);
+        install(
+            ctx,
+            c,
+            Wiring {
+                runner: runner.handle(),
+                owner: Some(runner),
+                ingest,
+                info: ModelInfo {
+                    caps,
+                    models_dir: "/models".into(),
+                    verified_at: SystemTime::UNIX_EPOCH,
+                },
+                window_rule: WindowRule::TileTo10s,
+                embed: EmbedLimits {
+                    max_windows_per_unit: 32,
+                    max_windows_per_request: 16,
+                },
+                sizes: PipelineSizes {
+                    head: 4,
+                    decode_diar: 2,
+                    diar_post: 4,
+                    diar_workers: 8,
+                    embed_workers: 8,
+                    ingest_workers: 4,
+                },
+            },
+        )
+    };
+    let secret = Secret::from_bytes(SECRET.as_bytes()).expect("secret");
+    let bound = serve::bind(settings, secret, register).await.expect("bind");
+    let http = bound.http_addr().expect("http addr");
+    let grpc = bound.grpc_addr().expect("grpc addr");
+    let readiness = bound.readiness();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let done = tokio::spawn(bound.run(async move {
+        let _ = stopped.await;
+    }));
+    for _ in 0..200 {
+        if readiness.is_ready() && tokio::net::TcpStream::connect(grpc).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    DiarEngine {
+        http,
+        grpc,
+        log,
+        stop: Some(stop),
+        done,
+    }
+}
+
+impl DiarEngine {
+    pub async fn stop(mut self) {
+        if let Some(s) = self.stop.take() {
+            let _ = s.send(());
+        }
+        let _ = self.done.await;
+    }
+
+    pub async fn channel(&self) -> tonic::transport::Channel {
+        tonic::transport::Endpoint::from_shared(format!("http://{}", self.grpc))
+            .expect("endpoint")
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(30))
+            .connect()
+            .await
+            .expect("connect")
+    }
+}
+
+/// The reply of an HTTP call.
+pub struct Reply {
+    pub status: u16,
+    pub headers: hyper::HeaderMap,
+    pub body: String,
+}
+
+impl Reply {
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("not JSON ({e}): {}", self.body))
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+}
+
+/// POSTs `body` to `path`, with the secret unless `auth` is false.
+pub async fn post(
+    addr: SocketAddr,
+    path: &str,
+    body: &str,
+    auth: bool,
+    extra: &[(&str, &str)],
+) -> Reply {
+    use http_body_util::{BodyExt, Full};
+    use hyper::body::Bytes;
+    let stream = tokio::net::TcpStream::connect(addr).await.expect("connect");
+    let (mut sender, conn) =
+        hyper::client::conn::http1::handshake(hyper_util::rt::TokioIo::new(stream))
+            .await
+            .expect("handshake");
+    tokio::spawn(conn);
+    let mut req = hyper::Request::post(path)
+        .header("host", addr.to_string())
+        .header("content-type", "application/json");
+    if auth {
+        req = req.header("authorization", format!("Bearer {SECRET}"));
+    }
+    for (k, v) in extra {
+        req = req.header(*k, *v);
+    }
+    let resp = sender
+        .send_request(
+            req.body(Full::new(Bytes::from(body.to_owned())))
+                .expect("request"),
+        )
+        .await
+        .expect("send");
+    let status = resp.status().as_u16();
+    let headers = resp.headers().clone();
+    let bytes = resp.into_body().collect().await.expect("body").to_bytes();
+    Reply {
+        status,
+        headers,
+        body: String::from_utf8_lossy(&bytes).into_owned(),
+    }
+}

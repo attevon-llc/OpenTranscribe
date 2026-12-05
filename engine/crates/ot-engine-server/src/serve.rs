@@ -140,6 +140,8 @@ pub async fn bind(
         grpc: grpc_extra,
         http: http_routes,
         loaded_models,
+        health,
+        not_ready,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {
@@ -172,6 +174,8 @@ pub async fn bind(
         },
         result_chunk_bytes: settings.result_chunk_bytes,
         loaded_models,
+        health,
+        not_ready,
     });
     let http_router = http::router(
         Arc::clone(&shared),
@@ -270,8 +274,12 @@ impl Bound {
         ));
         tasks.close();
 
-        shared.readiness.set_ready();
-        tracing::info!(profile = %settings.profile, "ready");
+        if let Some(reason) = &shared.not_ready {
+            tracing::error!(%reason, "serving, but not ready: /readyz stays 503");
+        } else {
+            shared.readiness.set_ready();
+            tracing::info!(profile = %settings.profile, "ready");
+        }
         let faulted = tokio::select! {
             () = shutdown => false,
             reason = shared.readiness.faulted() => {

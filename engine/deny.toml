@@ -47,6 +47,15 @@ allow = [
 ]
 confidence-threshold = 0.9
 
+# ar_archive_writer is a build-time dependency of psm (stack-switching assembly), reached through
+# speakrs -> ndarray-npy -> py_literal -> pest -> stacker. "Apache-2.0 WITH LLVM-exception" is
+# Apache-2.0 plus a clause that removes its attribution duty for compiled output, so nothing in
+# it reaches our binaries beyond Apache-2.0. Added 2026-12-05 with speakrs (L1-E); retired if
+# speakrs stops reading .npy files or this crate gains a plain Apache-2.0 or MIT licence.
+[[licenses.exceptions]]
+crate = "ar_archive_writer"
+allow = ["Apache-2.0 WITH LLVM-exception"]
+
 [licenses.private]
 # Workspace crates are `publish = false`, so their own AGPL-3.0-or-later (D18) is not checked
 # against the list above.

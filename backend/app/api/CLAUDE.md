@@ -57,7 +57,9 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 
 - **Path params are UUIDs, never DB integers** (`/{file_uuid}`, `/{speaker_uuid}`). Resolve via
   `app/services/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
-  and tenant gates, `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin
+  and tenant gates and **conceals by default** (`conceal_inaccessible=True`: a file the caller cannot
+  open is a 404 "File not found", never a 403, issue #1213; `tests/unit/test_file_route_conceal_guard.py`
+  fails on an unlisted opt-out or a bare `get_file_by_uuid` in a route), `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin
   bypass is **evaluated on the loaded row** (`ctx.bypass.allows(org_id=row.organization_id, ...)`),
   never in front of the lookup; pass `bypass=ctx.bypass` through the chokepoints and never read
   `current_user.is_admin` to widen content access (`tests/unit/test_platform_bypass_discipline.py`

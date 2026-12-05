@@ -43,6 +43,7 @@ def get_media_file_by_uuid(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
     min_permission: str = "viewer",
+    conceal_inaccessible: bool = True,
 ) -> MediaFile:
     """
     Get a media file by UUID and user ID.
@@ -65,6 +66,8 @@ def get_media_file_by_uuid(
             preserving prior behavior for read-only call sites. Mutating
             endpoints should pass ``min_permission="editor"``. Does not affect
             direct ownership; a non-viewer level asks the bypass for WRITE access.
+        conceal_inaccessible: A file the caller cannot open answers 404 like a missing
+            one (default; issue #1213). A share below ``min_permission`` stays 403.
 
     Returns:
         MediaFile object
@@ -79,6 +82,7 @@ def get_media_file_by_uuid(
         bypass=bypass,
         organization_id=organization_id,
         min_permission=min_permission,
+        conceal_inaccessible=conceal_inaccessible,
     )
 
 

@@ -263,7 +263,7 @@ def get_file_by_uuid_with_permission(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
     min_permission: str = "viewer",
-    conceal_inaccessible: bool = False,
+    conceal_inaccessible: bool = True,
 ) -> MediaFile:
     """
     Get media file by UUID with permission check.
@@ -288,9 +288,11 @@ def get_file_by_uuid_with_permission(
             preserving prior behavior for read-only call sites. Mutating
             endpoints should pass ``min_permission="editor"``. Does not affect
             direct ownership; a non-viewer level asks the bypass for WRITE access.
-        conceal_inaccessible: Answer a file the caller cannot open at all (out of the
+        conceal_inaccessible: Defaults to True (issue #1213, owner decision 2026-12-05).
+            Answers a file the caller cannot open at all (out of the
             tenant scope, or no ownership and no share) exactly like a missing one,
-            404 "File not found", so the route is no existence signal. A share below
+            404 "File not found", so the route is no existence signal. Pass False only
+            where the caller is meant to learn the file exists, and say why at the call. A share below
             ``min_permission`` is still a 403: that caller can already see the file.
 
     Returns:

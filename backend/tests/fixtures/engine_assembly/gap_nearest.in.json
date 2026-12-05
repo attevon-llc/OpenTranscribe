@@ -1,0 +1,85 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "gap_nearest",
+ "note": "words and segments in a gap take the nearest turn midpoint",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 1.0,
+   "end": 2.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 5.0,
+   "end": 6.0,
+   "speaker": "SPEAKER_B"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "before",
+   "start": 0.0,
+   "end": 0.5,
+   "words": [
+    {
+     "word": " before",
+     "start": 0.0,
+     "end": 0.5,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "nearA nearB equidistant",
+   "start": 3.0,
+   "end": 4.0,
+   "words": [
+    {
+     "word": " nearA",
+     "start": 3.0,
+     "end": 3.4,
+     "probability": 0.9
+    },
+    {
+     "word": " nearB",
+     "start": 3.5,
+     "end": 4.5,
+     "probability": 0.9
+    },
+    {
+     "word": " equidistant",
+     "start": 3.0,
+     "end": 4.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "after",
+   "start": 7.0,
+   "end": 8.0,
+   "words": [
+    {
+     "word": " after",
+     "start": 7.0,
+     "end": 8.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "A segment in the gap.",
+   "start": 3.2,
+   "end": 3.6,
+   "words": []
+  }
+ ]
+}

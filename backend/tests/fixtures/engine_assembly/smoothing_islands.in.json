@@ -1,0 +1,538 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "smoothing_islands",
+ "note": "wrong-speaker islands: collapsible, behind a pause, short flanks, and long",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.5
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 10.1,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 10.1,
+   "end": 10.5,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 10.5,
+   "end": 38.8,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 38.8,
+   "end": 39.6,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 39.6,
+   "end": 58.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 58.0,
+   "end": 59.0,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 59.0,
+   "end": 61.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 61.0,
+   "end": 61.3,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 61.3,
+   "end": 63.3,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 63.3,
+   "end": 64.3,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 64.3,
+   "end": 88.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 88.0,
+   "end": 89.2,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 89.2,
+   "end": 100.0,
+   "speaker": "SPEAKER_A"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "a0 a1 a2 a3 a4 a5",
+   "start": 2.0,
+   "end": 8.0,
+   "words": [
+    {
+     "word": " a0",
+     "start": 2.0,
+     "end": 3.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a1",
+     "start": 3.0,
+     "end": 4.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a2",
+     "start": 4.0,
+     "end": 5.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a3",
+     "start": 5.0,
+     "end": 6.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a4",
+     "start": 6.0,
+     "end": 7.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a5",
+     "start": 7.0,
+     "end": 8.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "a6 a7 i1 i2 b0 b1",
+   "start": 8.0,
+   "end": 12.6,
+   "words": [
+    {
+     "word": " a6",
+     "start": 8.0,
+     "end": 9.0,
+     "probability": 0.9
+    },
+    {
+     "word": " a7",
+     "start": 9.0,
+     "end": 10.0,
+     "probability": 0.9
+    },
+    {
+     "word": " i1",
+     "start": 10.0,
+     "end": 10.3,
+     "probability": 0.9
+    },
+    {
+     "word": " i2",
+     "start": 10.3,
+     "end": 10.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b0",
+     "start": 10.6,
+     "end": 11.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b1",
+     "start": 11.6,
+     "end": 12.6,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "b2 b3 b4 b5 b6 b7",
+   "start": 12.6,
+   "end": 18.6,
+   "words": [
+    {
+     "word": " b2",
+     "start": 12.6,
+     "end": 13.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b3",
+     "start": 13.6,
+     "end": 14.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b4",
+     "start": 14.6,
+     "end": 15.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b5",
+     "start": 15.6,
+     "end": 16.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b6",
+     "start": 16.6,
+     "end": 17.6,
+     "probability": 0.9
+    },
+    {
+     "word": " b7",
+     "start": 17.6,
+     "end": 18.6,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "c0 c1 c2 c3 c4 c5",
+   "start": 30.0,
+   "end": 36.0,
+   "words": [
+    {
+     "word": " c0",
+     "start": 30.0,
+     "end": 31.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c1",
+     "start": 31.0,
+     "end": 32.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c2",
+     "start": 32.0,
+     "end": 33.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c3",
+     "start": 33.0,
+     "end": 34.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c4",
+     "start": 34.0,
+     "end": 35.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c5",
+     "start": 35.0,
+     "end": 36.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "c6 c7 p1 p2 d0 d1",
+   "start": 36.0,
+   "end": 41.6,
+   "words": [
+    {
+     "word": " c6",
+     "start": 36.0,
+     "end": 37.0,
+     "probability": 0.9
+    },
+    {
+     "word": " c7",
+     "start": 37.0,
+     "end": 38.0,
+     "probability": 0.9
+    },
+    {
+     "word": " p1",
+     "start": 38.8,
+     "end": 39.2,
+     "probability": 0.9
+    },
+    {
+     "word": " p2",
+     "start": 39.2,
+     "end": 39.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d0",
+     "start": 39.6,
+     "end": 40.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d1",
+     "start": 40.6,
+     "end": 41.6,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "d2 d3 d4 d5 d6 d7",
+   "start": 41.6,
+   "end": 47.6,
+   "words": [
+    {
+     "word": " d2",
+     "start": 41.6,
+     "end": 42.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d3",
+     "start": 42.6,
+     "end": 43.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d4",
+     "start": 43.6,
+     "end": 44.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d5",
+     "start": 44.6,
+     "end": 45.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d6",
+     "start": 45.6,
+     "end": 46.6,
+     "probability": 0.9
+    },
+    {
+     "word": " d7",
+     "start": 46.6,
+     "end": 47.6,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "x1 e0 e1 s1 f0 f1",
+   "start": 58.0,
+   "end": 63.3,
+   "words": [
+    {
+     "word": " x1",
+     "start": 58.0,
+     "end": 59.0,
+     "probability": 0.9
+    },
+    {
+     "word": " e0",
+     "start": 59.0,
+     "end": 60.0,
+     "probability": 0.9
+    },
+    {
+     "word": " e1",
+     "start": 60.0,
+     "end": 61.0,
+     "probability": 0.9
+    },
+    {
+     "word": " s1",
+     "start": 61.0,
+     "end": 61.3,
+     "probability": 0.9
+    },
+    {
+     "word": " f0",
+     "start": 61.3,
+     "end": 62.3,
+     "probability": 0.9
+    },
+    {
+     "word": " f1",
+     "start": 62.3,
+     "end": 63.3,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "y1 g0 g1 g2 g3 g4",
+   "start": 63.3,
+   "end": 85.0,
+   "words": [
+    {
+     "word": " y1",
+     "start": 63.3,
+     "end": 64.3,
+     "probability": 0.9
+    },
+    {
+     "word": " g0",
+     "start": 80.0,
+     "end": 81.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g1",
+     "start": 81.0,
+     "end": 82.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g2",
+     "start": 82.0,
+     "end": 83.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g3",
+     "start": 83.0,
+     "end": 84.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g4",
+     "start": 84.0,
+     "end": 85.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "g5 g6 g7 q0 q1 q2",
+   "start": 85.0,
+   "end": 88.89999999999999,
+   "words": [
+    {
+     "word": " g5",
+     "start": 85.0,
+     "end": 86.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g6",
+     "start": 86.0,
+     "end": 87.0,
+     "probability": 0.9
+    },
+    {
+     "word": " g7",
+     "start": 87.0,
+     "end": 88.0,
+     "probability": 0.9
+    },
+    {
+     "word": " q0",
+     "start": 88.0,
+     "end": 88.3,
+     "probability": 0.9
+    },
+    {
+     "word": " q1",
+     "start": 88.3,
+     "end": 88.6,
+     "probability": 0.9
+    },
+    {
+     "word": " q2",
+     "start": 88.6,
+     "end": 88.89999999999999,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "q3 h0 h1 h2 h3 h4",
+   "start": 88.9,
+   "end": 94.2,
+   "words": [
+    {
+     "word": " q3",
+     "start": 88.9,
+     "end": 89.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h0",
+     "start": 89.2,
+     "end": 90.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h1",
+     "start": 90.2,
+     "end": 91.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h2",
+     "start": 91.2,
+     "end": 92.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h3",
+     "start": 92.2,
+     "end": 93.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h4",
+     "start": 93.2,
+     "end": 94.2,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "h5 h6 h7",
+   "start": 94.2,
+   "end": 97.2,
+   "words": [
+    {
+     "word": " h5",
+     "start": 94.2,
+     "end": 95.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h6",
+     "start": 95.2,
+     "end": 96.2,
+     "probability": 0.9
+    },
+    {
+     "word": " h7",
+     "start": 96.2,
+     "end": 97.2,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

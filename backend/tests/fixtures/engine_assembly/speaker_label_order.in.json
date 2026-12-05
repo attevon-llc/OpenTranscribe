@@ -1,0 +1,98 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "speaker_label_order",
+ "note": "labels sort by code point, \"SPEAKER_10\" before \"SPEAKER_2\"; exact ties go first",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 2.0,
+   "speaker": "SPEAKER_10"
+  },
+  {
+   "start": 2.0,
+   "end": 4.0,
+   "speaker": "SPEAKER_2"
+  },
+  {
+   "start": 4.0,
+   "end": 6.0,
+   "speaker": "SPEAKER_1"
+  },
+  {
+   "start": 6.0,
+   "end": 8.0,
+   "speaker": "Ünknown"
+  },
+  {
+   "start": 8.0,
+   "end": 10.0,
+   "speaker": "speaker_a"
+  },
+  {
+   "start": 0.0,
+   "end": 10.0,
+   "speaker": "SPEAKER_1"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "w0 w1 w2",
+   "start": 0.5,
+   "end": 5.5,
+   "words": [
+    {
+     "word": " w0",
+     "start": 0.5,
+     "end": 1.5,
+     "probability": 0.9
+    },
+    {
+     "word": " w1",
+     "start": 2.5,
+     "end": 3.5,
+     "probability": 0.9
+    },
+    {
+     "word": " w2",
+     "start": 4.5,
+     "end": 5.5,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "w3 w4 tied",
+   "start": 6.5,
+   "end": 10.0,
+   "words": [
+    {
+     "word": " w3",
+     "start": 6.5,
+     "end": 7.5,
+     "probability": 0.9
+    },
+    {
+     "word": " w4",
+     "start": 8.5,
+     "end": 9.5,
+     "probability": 0.9
+    },
+    {
+     "word": " tied",
+     "start": 0.0,
+     "end": 10.0,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

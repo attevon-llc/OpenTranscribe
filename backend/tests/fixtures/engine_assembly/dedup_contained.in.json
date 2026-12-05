@@ -1,0 +1,107 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "dedup_contained",
+ "note": "coarse segments covered by finer ones; a barely covered one stays",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 40.0,
+   "speaker": "SPEAKER_00"
+  },
+  {
+   "start": 40.0,
+   "end": 90.0,
+   "speaker": "SPEAKER_01"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "first second third sentence of the long take",
+   "start": 0.0,
+   "end": 40.0,
+   "words": []
+  },
+  {
+   "text": "first sentence of the long take",
+   "start": 0.0,
+   "end": 13.0,
+   "words": []
+  },
+  {
+   "text": "second sentence of the long take",
+   "start": 14.0,
+   "end": 25.0,
+   "words": []
+  },
+  {
+   "text": "third sentence of the long take",
+   "start": 26.0,
+   "end": 40.0,
+   "words": []
+  },
+  {
+   "text": "barely covered coarse segment",
+   "start": 50.0,
+   "end": 60.0,
+   "words": []
+  },
+  {
+   "text": "only a short child",
+   "start": 50.0,
+   "end": 52.5,
+   "words": []
+  },
+  {
+   "text": "tiny",
+   "start": 70.0,
+   "end": 70.4,
+   "words": []
+  },
+  {
+   "text": "with word times kept intact",
+   "start": 80.0,
+   "end": 82.5,
+   "words": [
+    {
+     "word": " with",
+     "start": 80.0,
+     "end": 80.5,
+     "probability": 0.9
+    },
+    {
+     "word": " word",
+     "start": 80.5,
+     "end": 81.0,
+     "probability": 0.9
+    },
+    {
+     "word": " times",
+     "start": 81.0,
+     "end": 81.5,
+     "probability": 0.9
+    },
+    {
+     "word": " kept",
+     "start": 81.5,
+     "end": 82.0,
+     "probability": 0.9
+    },
+    {
+     "word": " intact",
+     "start": 82.0,
+     "end": 82.5,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

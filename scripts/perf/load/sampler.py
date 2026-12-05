@@ -56,6 +56,8 @@ QUEUES = (
     'gpu-transcribe',
     'gpu-diarize',
     'redaction',
+    'engine',
+    'voiceprint-upgrade',
     'celery',
 )
 FORBIDDEN_GPUS = frozenset({0})

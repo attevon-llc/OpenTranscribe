@@ -1,0 +1,50 @@
+# MERGE NOTE (lane L1-B): this is a minimal stand-in so ot-engine-proto builds before L1-A's
+# workspace lands. At merge, keep L1-A's file and add the L1-B lines marked below to its
+# [workspace.dependencies] (wave-1 plan section 0 rule 7).
+[workspace]
+resolver = "3"
+members = ["crates/ot-engine-proto"]
+exclude = ["kernels", "fuzz"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# The levels wave-1 plan section 3.4 fixes, so this crate is held to L1-A's gate.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
+await_holding_lock = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+[workspace.dependencies]
+# L1-B: contract v1 (ot-engine-proto)
+prost = "=0.14.6"
+proptest = "=1.12.0"
+protox = "=0.10.0"
+tonic = { version = "=0.14.9", default-features = false }
+tonic-prost = "=0.14.9"
+tonic-prost-build = { version = "=0.14.9", default-features = false }
+
+# Small build targets with usable backtraces (owner rule of 2026-12-05: Rust build caches grow
+# fast and are cleaned during building and testing). Cargo profiles reference,
+# https://doc.rust-lang.org/cargo/reference/profiles.html: `line-tables-only` is "the minimal
+# amount of debug info for backtraces with filename/line number info"; `package."*"` matches
+# every non-workspace member, so dependencies carry no debug info; `test` inherits `dev`.
+# Incremental caches are the largest part of a dev target and buy nothing in a lane or CI
+# build, which compiles each tree once.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false

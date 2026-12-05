@@ -1,0 +1,23 @@
+[package]
+name = "ot-engine-proto"
+version = "0.1.0"
+description = "Contract v1 of ot-engine: tonic and prost types generated from engine/proto at build time. No logic."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prost = { workspace = true }
+tonic = { workspace = true, features = ["codegen"] }
+tonic-prost = { workspace = true }
+
+[build-dependencies]
+protox = { workspace = true }
+tonic-prost-build = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+# cargo-fuzz targets (https://rust-fuzz.github.io/book/cargo-fuzz.html). Outside the engine
+# workspace (`exclude = ["fuzz"]`) because they need nightly and libFuzzer; run in CI and by the
+# coordinator with `cargo +nightly fuzz run <target>` from engine/.
+[package]
+name = "ot-engine-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+ot-engine-proto = { path = "../crates/ot-engine-proto" }
+prost = "=0.14.6"
+
+[[bin]]
+name = "decode_job_request"
+path = "fuzz_targets/decode_job_request.rs"
+test = false
+doc = false
+bench = false
+
+# Its own workspace, as cargo-fuzz generates it, so the engine workspace never sees libFuzzer.
+[workspace]
+members = ["."]

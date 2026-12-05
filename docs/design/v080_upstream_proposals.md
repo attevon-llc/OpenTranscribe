@@ -26,6 +26,7 @@
 | U3 | speakrs | device-resident PCM inputs | design issue drafted; opens after G0 | S12, M1 E6 | yes, on the interim host path |
 | U4 | scriptrs | device-resident features | design issue drafted; opens after G0 | S12 | yes, on the interim host path |
 | U5–U11 | both | proposals | written up; each opens on its trigger | per item | yes, except U8 (see there) |
+| U12 | figment (not avencera) | `escape()` slices a quoted string at a character index | patch ready (local branch), **held** | none: found by our property test | yes: our loader rejects the trigger |
 
 ---
 
@@ -329,6 +330,34 @@ event) in place of audio? Bucketing and decode stay as they are.
 
 Each is written up as an issue in the diar-native format (motivation, evidence row, proposed
 API, "upstream may prefer…") when its trigger fires. Until then this table is the record.
+
+---
+
+## U12: figment, `escape()` slices a quoted string at a character index
+
+Not an avencera crate: figment is Sergio Benitez's (`SergioBenitez/Figment`). It is held under
+the same rule: no PR, issue or push until the owner approves.
+
+- **Problem.** `src/value/escape.rs:22,28` (figment 0.10.19, and still on `master` at `02d975d`)
+  iterates `string.chars().enumerate()` and then slices `string[..i]` with that index. `i`
+  counts characters; slicing needs a byte offset. Any multi-byte character before a backslash
+  in a quoted string therefore panics (`"¡\a"`: "end byte index 1 is not a char boundary"),
+  or, when the index lands on a boundary, silently drops text (`"ée\n"` decodes to `é\n`
+  with the `e` lost). It is reachable from the public `Value::from_str` (and so from
+  `figment::providers::Env`, which parses values with it).
+- **Evidence.** Our `ot-engine-config` property
+  `arbitrary_env_never_panics_the_loader` failed on random operator input; minimal case
+  `OT_ENGINE___` = `"¡\a"` (with the quotes). Named regression test
+  `the_proptest_counterexample_is_an_error_not_a_panic`.
+- **Change.** One line: `string.chars().enumerate()` becomes `string.char_indices()`. The `i`
+  that `hex()` passes into errors is then a byte offset too. Local branch
+  `fix/escape-char-index` in `/mnt/nvm/repos/figment` (commit `d9d1ddf`) with a test,
+  `check_escapes_after_multibyte_chars`, watched failing on the old line and passing on the new.
+- **Upstream may prefer** a different error position convention for `InvalidEscape` and
+  friends; the offsets those carry change from character to byte positions.
+- **v0.8.0 without it.** Yes. `ot-engine-config::env` rejects a value holding `"`, `\` and
+  non-ASCII text with an issue naming the variable. The fix does not depend on the patch. When
+  a figment release carries the fix, delete `trips_figment_escape_bug` and its tests.
 
 ---
 

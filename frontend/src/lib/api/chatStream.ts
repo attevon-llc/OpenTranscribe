@@ -195,6 +195,7 @@ async function readErrorBody(
 function errorCodeFor(status: number, message: string, detailCode: string | null): ChatErrorCode {
   if (status === 402) return 'quota_exceeded';
   if (status === 429) return 'rate_limited';
+  if (status === 409 && detailCode === 'chat_scope_unavailable') return 'chat_scope_unavailable';
   if (status === 503) return 'provider_unavailable';
   if (status === 400 && detailCode === 'llm_config_unusable') return 'llm_config_unusable';
   if (status === 400 && /llm/i.test(message)) return 'llm_unconfigured';

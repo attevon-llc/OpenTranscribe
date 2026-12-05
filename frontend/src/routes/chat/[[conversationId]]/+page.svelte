@@ -36,6 +36,7 @@
   import ChatEmptyState from '$components/chat/ChatEmptyState.svelte';
   import ChatControlsPanel from '$components/chat/ChatControlsPanel.svelte';
   import ChatTracePanel from '$components/chat/ChatTracePanel.svelte';
+  import ChatScopeUnavailable from '$components/chat/ChatScopeUnavailable.svelte';
   import FilePickerModal from '$components/chat/FilePickerModal.svelte';
   import TokenUsagePanel from '$components/chat/TokenUsagePanel.svelte';
   import LargeSelectionWarningModal from '$components/chat/LargeSelectionWarningModal.svelte';
@@ -547,7 +548,14 @@
       </header>
 
       <div class="chat-body">
-        {#if state.error}
+        {#if state.activeConversation?.scope_unavailable}
+          <ChatScopeUnavailable
+            on:choose={() => (pickerOpen = true)}
+            on:searchAll={handleClearScope}
+          />
+        {/if}
+
+        {#if state.error && state.error !== 'chat_scope_unavailable'}
           <div class="chat-error" role="alert" data-testid="chat-error-banner">
             <span>
               {#if state.error === 'rate_limited' && $rateRemaining > 0}

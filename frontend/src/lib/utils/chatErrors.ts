@@ -19,6 +19,7 @@ const CHAT_ERROR_CODE_SET: Record<ChatErrorCode, true> = {
   transcript_not_ready: true,
   llm_budget_exceeded: true,
   llm_budget_unavailable: true,
+  chat_scope_unavailable: true,
 };
 
 export const CHAT_ERROR_CODES = Object.keys(CHAT_ERROR_CODE_SET) as ChatErrorCode[];

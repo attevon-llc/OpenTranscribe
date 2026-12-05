@@ -49,7 +49,15 @@ export function createComposerActions({ store, session }: ChatStoreContext) {
     async persistScope(scope: ChatScope): Promise<void> {
       update((s) => ({ ...s, scope }));
       const uuid = get(store).activeConversationId;
-      if (uuid) await chatApi.updateConversation(uuid, { scope });
+      if (!uuid) return;
+      const updated = await chatApi.updateConversation(uuid, { scope });
+      // The server recomputes `scope_unavailable`; keep it so the banner clears on a new pick.
+      update((s) => ({
+        ...s,
+        activeConversation: s.activeConversation
+          ? { ...s.activeConversation, scope_unavailable: updated.scope_unavailable }
+          : s.activeConversation,
+      }));
     },
 
     async setUseContext(useContext: boolean): Promise<void> {

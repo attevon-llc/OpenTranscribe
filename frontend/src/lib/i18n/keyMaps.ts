@@ -84,6 +84,7 @@ export const CHAT_STATE_ERROR_KEYS: Record<
   transcript_not_ready: 'chat.errors.transcript_not_ready',
   llm_budget_exceeded: 'chat.errors.llm_budget_exceeded',
   llm_budget_unavailable: 'chat.errors.llm_budget_unavailable',
+  chat_scope_unavailable: 'chat.errors.chat_scope_unavailable',
   send: 'chat.errors.send',
   conversationNotFound: 'chat.errors.conversationNotFound',
   loadConversations: 'chat.errors.loadConversations',

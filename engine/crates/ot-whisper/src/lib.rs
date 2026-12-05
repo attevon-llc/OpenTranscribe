@@ -34,6 +34,9 @@
 //!
 //! From the kernel lanes (LN-B1..B4, plan sections 5.2-5.5):
 //!
+//! - [`mel`] (LN-B3): Whisper's log-mel front end in both padding modes (plan F13), its
+//!   filterbank and DFT basis; [`reference::mel`] is its f64 reference, checked against
+//!   faster-whisper and `transformers` on the CPU.
 //! - [`kernels`]: the kernel areas of `engine/kernels/ot-whisper-kernels`, their cudakit
 //!   runtime and one launcher file per area;
 //! - [`mod@reference`]: the host reference of every kernel, which its kernel-leg parity test is
@@ -53,6 +56,7 @@ pub mod kernels;
 pub mod lane;
 pub mod layout;
 pub mod manifest;
+pub mod mel;
 pub mod parity;
 pub mod reference;
 pub mod search;

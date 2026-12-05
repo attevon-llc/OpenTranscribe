@@ -81,7 +81,7 @@ EXEMPT.update(
         'backend/app/utils/nltk_offline.py': f'{_HANDOFF}: NLTK_OFFLINE/NLTK_DATA are the nltk library interface',
         'backend/app/scripts/benchmark_reranker_threads.py': f'{_CLI}: benchmark entry point',
         'backend/app/scripts/build_password_blocklist.py': f'{_CLI}: operator build script',
-        'backend/app/scripts/corpus_injection/adapters/miracl.py': f'{_CLI}: corpus tooling',
+        'backend/app/scripts/corpus_injection/adapters/passage.py': f'{_CLI}: corpus tooling',
         'backend/app/scripts/corpus_injection/env.py': f'{_CLI}: corpus tooling .env loader',
         'backend/app/scripts/gpu_stage_vram_probe.py': f'{_CLI}: GPU probe sets its own environment',
         'backend/app/scripts/probe_torch_thread_scope.py': f'{_CLI}: diagnostic probe',

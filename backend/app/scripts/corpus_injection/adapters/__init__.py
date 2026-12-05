@@ -17,9 +17,11 @@ from typing import Any
 
 from app.scripts.corpus_injection.adapters.ami import AMIDistractorAdapter
 from app.scripts.corpus_injection.adapters.base import CorpusAdapter
+from app.scripts.corpus_injection.adapters.ciral import CiralAdapter
 from app.scripts.corpus_injection.adapters.elitr_bench import ElitrBenchAdapter
 from app.scripts.corpus_injection.adapters.miracl import DEFAULT_QUERY_COUNT
 from app.scripts.corpus_injection.adapters.miracl import MiraclAdapter
+from app.scripts.corpus_injection.adapters.mrtydi import MrTydiAdapter
 from app.scripts.corpus_injection.adapters.qmsum import QMSumAdapter
 from app.scripts.corpus_injection.adapters.synthetic import DEFAULT_MEETING_BUDGET
 from app.scripts.corpus_injection.adapters.synthetic import DEFAULT_SELECT_FOR
@@ -53,6 +55,26 @@ _BUILDERS: dict[str, tuple[str, Builder]] = {
         lambda root, _data_dir, options: MiraclAdapter(
             root,
             language=str(options.get("language", "es")),
+            query_count=int(options.get("query_count", DEFAULT_QUERY_COUNT)),
+            split=str(options.get("split", "dev")),
+        ),
+    ),
+    # Mr. TyDi and CIRAL: same one-passage-per-file shape as MIRACL. The adapter root is
+    # the NAS `multilingual/` parent holding `mrtydi/` + `mrtydi-corpus/` (resp. `ciral/` + `ciral-corpus/`).
+    "mrtydi": (
+        "multilingual",
+        lambda root, _data_dir, options: MrTydiAdapter(
+            root,
+            language=str(options.get("language", "arabic")),
+            query_count=int(options.get("query_count", DEFAULT_QUERY_COUNT)),
+            split=str(options.get("split", "dev")),
+        ),
+    ),
+    "ciral": (
+        "multilingual",
+        lambda root, _data_dir, options: CiralAdapter(
+            root,
+            language=str(options.get("language", "hausa")),
             query_count=int(options.get("query_count", DEFAULT_QUERY_COUNT)),
             split=str(options.get("split", "dev")),
         ),
@@ -107,8 +129,10 @@ def build_adapter(
 __all__ = [
     "AVAILABLE",
     "AMIDistractorAdapter",
+    "CiralAdapter",
     "CorpusAdapter",
     "ElitrBenchAdapter",
+    "MrTydiAdapter",
     "QMSumAdapter",
     "SyntheticAdapter",
     "build_adapter",

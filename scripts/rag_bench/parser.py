@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=0,
         metavar='N',
-        help='--surface search: also time N calls per mode for page 1, page 5 and an empty-'
+        help='--surface search: also time N calls per mode for page 1, page 5, page 20 and an empty-'
         'query browse; writes latency.json (p50/p95).',
     )
     parser.add_argument(
@@ -92,6 +92,14 @@ def build_parser() -> argparse.ArgumentParser:
         help='--surface search: fail (exit 4) on an nDCG@10 drop whose paired-bootstrap CI '
         'excludes 0, or a p95 regression above 15%% against this committed baseline '
         '(it needs latency.json beside metrics.json and --latency N to gate latency).',
+    )
+    parser.add_argument(
+        '--slo',
+        default=None,
+        metavar='SLO_JSON',
+        help="--surface search: fail (exit 4) when a shape's p95 exceeds its absolute budget "
+        'in this file (backend/tests/eval/slo/search.json); needs --latency N. Independent '
+        'of --gate-against.',
     )
     add_fusion_arguments(parser)
     parser.add_argument('--size', type=int, default=48, help='Candidate pool per query')

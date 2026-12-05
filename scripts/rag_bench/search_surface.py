@@ -26,13 +26,16 @@ from pathlib import Path
 from typing import Any
 
 from rag_bench.config import DEFAULT_BASELINE_ROOT, logger
+from rag_bench.query_classes import operator_violations
 from rag_bench.scoring import latency_summary
 from rag_bench.search_gate import latency_violations, quality_violations
+from rag_bench.slo import slo_violations
 
 SURFACE_MODES = ('keyword', 'hybrid')
 FILES_PER_QUERY = 50
 LATENCY_PAGE_SIZE = 20
 DEEP_PAGE = 5
+VERY_DEEP_PAGE = 20
 GATE_EXIT = 4
 
 
@@ -64,6 +67,7 @@ def measure_latency(search, queries: list[str], samples: int, workers: int) -> d
         shapes = {
             'page1': [(q, 1) for q in cycled],
             f'page{DEEP_PAGE}': [(q, DEEP_PAGE) for q in cycled],
+            'deep': [(q, VERY_DEEP_PAGE) for q in cycled],
             'browse': [('', 1)] * samples,
         }
         modes[mode] = {}
@@ -117,8 +121,10 @@ def run_search_surface(  # a CLI stage, read top to bottom
 
     def ranked_files(query, mode: str) -> tuple[str, list]:
         response = search(query.text, page=1, page_size=FILES_PER_QUERY, search_mode=mode)
+        returned_files[mode][query.query_id] = {hit.file_uuid for hit in response.results}
         return query.query_id, file_run(hit.file_uuid for hit in response.results)
 
+    returned_files: dict[str, dict[str, set[str]]] = {mode: {} for mode in SURFACE_MODES}
     modes: dict[str, Any] = {}
     flat_rows: list[dict[str, Any]] = []
     for mode in SURFACE_MODES:
@@ -158,8 +164,32 @@ def run_search_surface(  # a CLI stage, read top to bottom
             encoding='utf-8',
         )
 
-    if not args.gate_against:
-        return 0
+    problems: list[str] = []
+    problems += _operator_problems(queries, qrels, returned_files)
+    if args.slo:
+        if latency is None:
+            raise SystemExit('--slo needs --latency N: a budget cannot be checked unmeasured.')
+        problems += slo_violations(json.loads(Path(args.slo).read_text()), latency)
+    if args.gate_against:
+        problems += _gate_problems(args, results, latency)
+    for problem in problems:
+        logger.error('GATE: %s', problem)
+    return GATE_EXIT if problems else 0
+
+
+def _operator_problems(
+    queries: list, qrels: dict[str, dict[str, int]], returned: dict[str, dict[str, set[str]]]
+) -> list[str]:
+    """Operator queries must return exactly their gold files, in every mode."""
+    gold = {q.query_id: set(qrels[q.query_id]) for q in queries if q.query_class == 'operator'}
+    return [
+        f'{mode}: {problem}'
+        for mode in SURFACE_MODES
+        for problem in operator_violations(gold, returned[mode])
+    ]
+
+
+def _gate_problems(args, results: dict[str, Any], latency: dict[str, Any] | None) -> list[str]:
     base_dir = Path(args.gate_against)
     problems = quality_violations(json.loads((base_dir / 'metrics.json').read_text()), results)
     base_latency = base_dir / 'latency.json'
@@ -167,6 +197,4 @@ def run_search_surface(  # a CLI stage, read top to bottom
         problems += latency_violations(json.loads(base_latency.read_text()), latency)
     elif latency is None:
         logger.warning('Latency gate skipped: pass --latency N to measure it.')
-    for problem in problems:
-        logger.error('GATE: %s', problem)
-    return GATE_EXIT if problems else 0
+    return problems

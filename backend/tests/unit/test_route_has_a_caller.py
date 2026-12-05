@@ -168,7 +168,21 @@ _SEARCH_REBUILD_REASON = (
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
+_SEARCH_SPACES_REASON = (
+    "Issue #978 phase 2 lane SM-C: the tenant-move API (start, status, cancel, rollback) ships "
+    "before its admin screens, which are lane SM-E's (docs/design/v080_search_phase2_plan.md "
+    "§10.10). Strict xfail so the entry is deleted the moment the SPA calls the route."
+)
+
 _NOT_YET_VERIFIED: dict[str, str] = {
+    # --- tenant moves between embedding spaces (#978 SM-C): backend lands first ---
+    "/api/search/space-runs": _SEARCH_SPACES_REASON,
+    "/api/search/personal-model": _SEARCH_SPACES_REASON,
+    "/api/search/space-runs/{run_uuid}/rollback": _SEARCH_SPACES_REASON,
+    "/api/search/space-runs/{run_uuid}/cancel": _SEARCH_SPACES_REASON,
+    "/api/org-admin/search-model": _SEARCH_SPACES_REASON,
+    "/api/org-admin/search-model/rollback": _SEARCH_SPACES_REASON,
+    "/api/org-admin/search-model/cancel": _SEARCH_SPACES_REASON,
     # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
     "/api/search/rebuild": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,

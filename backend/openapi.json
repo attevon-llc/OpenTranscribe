@@ -13061,6 +13061,96 @@
         "title": "MirrorS3TestResponse",
         "type": "object"
       },
+      "MoveAccepted": {
+        "properties": {
+          "status": {
+            "const": "queued",
+            "default": "queued",
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "MoveAccepted",
+        "type": "object"
+      },
+      "MoveActionAccepted": {
+        "properties": {
+          "run_uuid": {
+            "format": "uuid",
+            "title": "Run Uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "run_uuid"
+        ],
+        "title": "MoveActionAccepted",
+        "type": "object"
+      },
+      "MoveRefusal": {
+        "description": "The body of a 409: why the move was refused (one fixed sentence per reason).",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/MoveRefusalDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "MoveRefusal",
+        "type": "object"
+      },
+      "MoveRefusalDetail": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "unknown_model",
+              "not_allowed",
+              "not_served",
+              "too_many_spaces",
+              "provider_not_remote",
+              "same_space",
+              "move_open",
+              "run_in_progress",
+              "disk_short",
+              "no_tenant_space",
+              "not_in_window",
+              "source_unavailable",
+              "tenant_changed",
+              "not_cancellable",
+              "not_a_move"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "MoveRefusalDetail",
+        "type": "object"
+      },
       "MultipartRegexTestRequest": {
         "description": "Request to test a multipart regex against a filename.",
         "properties": {
@@ -18408,6 +18498,83 @@
         "title": "SearchFacets",
         "type": "object"
       },
+      "SearchSynonymsLimits": {
+        "properties": {
+          "max_rule_chars": {
+            "title": "Max Rule Chars",
+            "type": "integer"
+          },
+          "max_rules": {
+            "title": "Max Rules",
+            "type": "integer"
+          },
+          "max_terms_per_rule": {
+            "title": "Max Terms Per Rule",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_rules",
+          "max_rule_chars",
+          "max_terms_per_rule"
+        ],
+        "title": "SearchSynonymsLimits",
+        "type": "object"
+      },
+      "SearchSynonymsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SearchSynonymsLimits"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "supported": {
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "rules",
+          "supported",
+          "limits"
+        ],
+        "title": "SearchSynonymsResponse",
+        "type": "object"
+      },
+      "SearchSynonymsUpdate": {
+        "additionalProperties": false,
+        "description": "The whole saved state. Bounded here so an oversized body is a 422 before any work.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "rules": {
+            "description": "Solr-format rules: 'a, b' (equivalent) or 'a, b => c' (rewrite).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SearchSynonymsUpdate",
+        "type": "object"
+      },
       "SegmentSpeakerUpdate": {
         "description": "Schema for updating a transcript segment's speaker assignment.\n\nAttributes:\n    speaker_uuid: UUID of the speaker to assign (null to unassign speaker)",
         "properties": {
@@ -19509,6 +19676,209 @@
         "title": "SourceType",
         "type": "string"
       },
+      "SpaceRef": {
+        "description": "One vector space, as the admin screens name it.",
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "space_key": {
+            "title": "Space Key",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "building",
+              "live",
+              "retiring",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "space_key",
+          "model",
+          "dimension",
+          "state"
+        ],
+        "title": "SpaceRef",
+        "type": "object"
+      },
+      "SpaceRun": {
+        "description": "One run of the search-index run table: a rebuild, a copy or a tenant move.",
+        "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "can_rollback": {
+            "title": "Can Rollback",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A fixed sentence; never a raw error.",
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "enum": [
+              "rebuild",
+              "copy",
+              "tenant_move"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "organization_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tenant of a move; null is the personal scope (or a rebuild).",
+            "title": "Organization Uuid"
+          },
+          "retention_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the retained copy is deleted and a rollback is no longer possible.",
+            "title": "Retention Ends At"
+          },
+          "source_space": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "swapped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swapped At"
+          },
+          "target_space": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_batches": {
+            "title": "Total Batches",
+            "type": "integer"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "kind",
+          "state",
+          "created_at",
+          "total_batches",
+          "can_cancel",
+          "can_rollback"
+        ],
+        "title": "SpaceRun",
+        "type": "object"
+      },
+      "SpaceRunPage": {
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next (older) page; null on the last page.",
+            "title": "Next Cursor"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "SpaceRunPage",
+        "type": "object"
+      },
       "Speaker": {
         "description": "Speaker with UUID as public identifier",
         "properties": {
@@ -20346,6 +20716,23 @@
           }
         },
         "title": "SpeakerUpdate",
+        "type": "object"
+      },
+      "StartMove": {
+        "additionalProperties": false,
+        "description": "Which model a tenant moves to (a catalog name from the allow-list).",
+        "properties": {
+          "model_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_name"
+        ],
+        "title": "StartMove",
         "type": "object"
       },
       "StorageOrphanFile": {
@@ -22678,6 +23065,45 @@
           "enabled"
         ],
         "title": "TelemetryUpdate",
+        "type": "object"
+      },
+      "TenantSearchModel": {
+        "description": "What an organization admin sees: where the tenant is, what it may pick, how a move goes.",
+        "properties": {
+          "allowed_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Models",
+            "type": "array"
+          },
+          "current_space": {
+            "$ref": "#/components/schemas/SpaceRef"
+          },
+          "open_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recent_runs": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceRun"
+            },
+            "title": "Recent Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current_space",
+          "allowed_models",
+          "recent_runs"
+        ],
+        "title": "TenantSearchModel",
         "type": "object"
       },
       "Token": {
@@ -47672,6 +48098,162 @@
         ]
       }
     },
+    "/api/org-admin/search-model": {
+      "get": {
+        "description": "The organization's current space, the models it may pick, and its recent moves.",
+        "operationId": "get_search_model_api_org_admin_search_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSearchModel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Search Model",
+        "tags": [
+          "org-admin"
+        ]
+      },
+      "put": {
+        "description": "Re-embed the organization's documents with another model, then switch to it.",
+        "operationId": "start_search_model_move_api_org_admin_search_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Search Model Move",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
+    "/api/org-admin/search-model/cancel": {
+      "post": {
+        "description": "Stop the organization's move while it is still building.",
+        "operationId": "cancel_search_model_move_api_org_admin_search_model_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveActionAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Search Model Move",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
+    "/api/org-admin/search-model/rollback": {
+      "post": {
+        "description": "Return the organization to its previous model (inside the retention window only).",
+        "operationId": "rollback_search_model_move_api_org_admin_search_model_rollback_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveActionAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rollback Search Model Move",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
     "/api/org-admin/support-access": {
       "get": {
         "operationId": "list_org_grants_api_org_admin_support_access_get",
@@ -50085,6 +50667,63 @@
         ]
       }
     },
+    "/api/search/personal-model": {
+      "put": {
+        "description": "Move the personal scope's documents to another embedding model (a tenant move).",
+        "operationId": "move_personal_scope_api_search_personal_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Move Personal Scope",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/search/rebuild": {
       "get": {
         "description": "The chunk-plane topology as the cluster reports it, and the active run if any.",
@@ -50463,6 +51102,194 @@
         ]
       }
     },
+    "/api/search/space-runs": {
+      "get": {
+        "description": "Every rebuild, copy and tenant move, newest first, cursor-paged.",
+        "operationId": "list_space_runs_api_search_space_runs_get",
+        "parameters": [
+          {
+            "description": "uuid of the last run of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "uuid of the last run of the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceRunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Space Runs",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/space-runs/{run_uuid}/cancel": {
+      "post": {
+        "description": "Stop a move that is still building; its copy in the target space is removed.",
+        "operationId": "cancel_space_run_api_search_space_runs__run_uuid__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveActionAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Space Run",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/space-runs/{run_uuid}/rollback": {
+      "post": {
+        "description": "Return a tenant to its previous space (inside the retention window only).",
+        "operationId": "rollback_space_run_api_search_space_runs__run_uuid__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveActionAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefusal"
+                }
+              }
+            },
+            "description": "Refused: one fixed sentence per reason."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rollback Space Run",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/search/suggestions": {
       "get": {
         "description": "Auto-complete suggestions as user types.\n\nReturns ranked suggestions from title prefix matches,\nspeaker name matches, and frequent content terms.\n\nQuarantined (DMCA/abuse takedown) and trashed files are excluded on BOTH the\ntitle and speaker legs inside ``HybridSearchService.get_suggestions`` itself\n(issue #817), through the ``availability`` field on their documents — the\nspeaker-name leg carries no file linkage a post-filter here could check.\n\nArgs:\n    q: Search prefix text.\n    limit: Maximum number of suggestions.\n\nReturns:\n    List of suggestion items with type and text.",
@@ -50528,6 +51355,78 @@
           }
         ],
         "summary": "Search Suggestions",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/synonyms": {
+      "get": {
+        "description": "The saved synonym switch and rules, with the limits a save is held to.",
+        "operationId": "get_synonyms_api_search_synonyms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSynonymsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Synonyms",
+        "tags": [
+          "search"
+        ]
+      },
+      "put": {
+        "description": "Replace the rules and the switch, and reload them into the live index.\n\nThe change takes effect on the next search with no reindex. Nothing is saved unless the\nreload succeeded.\n\nRaises:\n    HTTPException: 422 with ``{code, line}`` for a rule the filter would misread; 409 when\n        the deployment cannot apply synonyms or the live index needs the rebuild first;\n        503 when the rule file or the reload failed.",
+        "operationId": "put_synonyms_api_search_synonyms_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSynonymsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSynonymsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Synonyms",
         "tags": [
           "search"
         ]

@@ -59,6 +59,7 @@ from .endpoints import org_admin_erasure
 from .endpoints import org_admin_holds
 from .endpoints import org_admin_ownership
 from .endpoints import org_admin_policy
+from .endpoints import org_admin_search_model
 from .endpoints import org_admin_takedown
 from .endpoints import pipeline_settings
 from .endpoints import privacy
@@ -69,6 +70,7 @@ from .endpoints import search_index_health
 from .endpoints import search_models
 from .endpoints import search_rebuild
 from .endpoints import search_reindex
+from .endpoints import search_spaces
 from .endpoints import search_synonyms
 from .endpoints import self_erasure
 from .endpoints import speaker_attribute_migration
@@ -171,6 +173,9 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     search_rebuild.router, prefix="/search", tags=["search"], refuse_under_grant=True
+)
+include_router_with_consistency(
+    search_spaces.router, prefix="/search", tags=["search"], refuse_under_grant=True
 )
 include_router_with_consistency(
     search_synonyms.router, prefix="/search", tags=["search"], refuse_under_grant=True
@@ -332,6 +337,17 @@ include_router_with_consistency(
     prefix="/org-admin/policy",
     tags=["org-admin"],
     capability="org.defaults",
+    platform_admin_bypass=False,
+    refuse_under_grant=True,
+)
+# An organization's own embedding model (issue #978): own capability, no platform-admin bypass
+# (platform staff are not organization administrators), refused under a support grant. The
+# organization is always the caller's own (``ctx.org_id``).
+include_router_with_consistency(
+    org_admin_search_model.router,
+    prefix="/org-admin/search-model",
+    tags=["org-admin"],
+    capability="search.model_choice",
     platform_admin_bypass=False,
     refuse_under_grant=True,
 )

@@ -8552,6 +8552,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-admin/search-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Search Model
+         * @description The organization's current space, the models it may pick, and its recent moves.
+         */
+        get: operations["get_search_model_api_org_admin_search_model_get"];
+        /**
+         * Start Search Model Move
+         * @description Re-embed the organization's documents with another model, then switch to it.
+         */
+        put: operations["start_search_model_move_api_org_admin_search_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/search-model/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Search Model Move
+         * @description Stop the organization's move while it is still building.
+         */
+        post: operations["cancel_search_model_move_api_org_admin_search_model_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/search-model/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollback Search Model Move
+         * @description Return the organization to its previous model (inside the retention window only).
+         */
+        post: operations["rollback_search_model_move_api_org_admin_search_model_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/org-admin/support-access": {
         parameters: {
             query?: never;
@@ -9373,6 +9437,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/personal-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move Personal Scope
+         * @description Move the personal scope's documents to another embedding model (a tenant move).
+         */
+        put: operations["move_personal_scope_api_search_personal_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/rebuild": {
         parameters: {
             query?: never;
@@ -9638,6 +9722,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/space-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Space Runs
+         * @description Every rebuild, copy and tenant move, newest first, cursor-paged.
+         */
+        get: operations["list_space_runs_api_search_space_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/space-runs/{run_uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Space Run
+         * @description Stop a move that is still building; its copy in the target space is removed.
+         */
+        post: operations["cancel_space_run_api_search_space_runs__run_uuid__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/space-runs/{run_uuid}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollback Space Run
+         * @description Return a tenant to its previous space (inside the retention window only).
+         */
+        post: operations["rollback_space_run_api_search_space_runs__run_uuid__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/suggestions": {
         parameters: {
             query?: never;
@@ -9666,6 +9810,38 @@ export interface paths {
          */
         get: operations["search_suggestions_api_search_suggestions_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/synonyms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Synonyms
+         * @description The saved synonym switch and rules, with the limits a save is held to.
+         */
+        get: operations["get_synonyms_api_search_synonyms_get"];
+        /**
+         * Put Synonyms
+         * @description Replace the rules and the switch, and reload them into the live index.
+         *
+         *     The change takes effect on the next search with no reindex. Nothing is saved unless the
+         *     reload succeeded.
+         *
+         *     Raises:
+         *         HTTPException: 422 with ``{code, line}`` for a rule the filter would misread; 409 when
+         *             the deployment cannot apply synonyms or the live index needs the rebuild first;
+         *             503 when the rule file or the reload failed.
+         */
+        put: operations["put_synonyms_api_search_synonyms_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18788,6 +18964,47 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** MoveAccepted */
+        MoveAccepted: {
+            /**
+             * Status
+             * @default queued
+             * @constant
+             */
+            status: "queued";
+            /** Task Id */
+            task_id: string;
+        };
+        /** MoveActionAccepted */
+        MoveActionAccepted: {
+            /**
+             * Run Uuid
+             * Format: uuid
+             */
+            run_uuid: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "cancelled";
+        };
+        /**
+         * MoveRefusal
+         * @description The body of a 409: why the move was refused (one fixed sentence per reason).
+         */
+        MoveRefusal: {
+            detail: components["schemas"]["MoveRefusalDetail"];
+        };
+        /** MoveRefusalDetail */
+        MoveRefusalDetail: {
+            /** Message */
+            message: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unknown_model" | "not_allowed" | "not_served" | "too_many_spaces" | "provider_not_remote" | "same_space" | "move_open" | "run_in_progress" | "disk_short" | "no_tenant_space" | "not_in_window" | "source_unavailable" | "tenant_changed" | "not_cancellable" | "not_a_move";
+        };
         /**
          * MultipartRegexTestRequest
          * @description Request to test a multipart regex against a filename.
@@ -21154,6 +21371,38 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["FacetBucket"][];
         };
+        /** SearchSynonymsLimits */
+        SearchSynonymsLimits: {
+            /** Max Rule Chars */
+            max_rule_chars: number;
+            /** Max Rules */
+            max_rules: number;
+            /** Max Terms Per Rule */
+            max_terms_per_rule: number;
+        };
+        /** SearchSynonymsResponse */
+        SearchSynonymsResponse: {
+            /** Enabled */
+            enabled: boolean;
+            limits: components["schemas"]["SearchSynonymsLimits"];
+            /** Rules */
+            rules: string[];
+            /** Supported */
+            supported: boolean;
+        };
+        /**
+         * SearchSynonymsUpdate
+         * @description The whole saved state. Bounded here so an oversized body is a 422 before any work.
+         */
+        SearchSynonymsUpdate: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Rules
+             * @description Solr-format rules: 'a, b' (equivalent) or 'a, b => c' (rewrite).
+             */
+            rules?: string[];
+        };
         /**
          * SegmentSpeakerUpdate
          * @description Schema for updating a transcript segment's speaker assignment.
@@ -21651,6 +21900,88 @@ export interface components {
          */
         SourceType: "local" | "s3" | "smb";
         /**
+         * SpaceRef
+         * @description One vector space, as the admin screens name it.
+         */
+        SpaceRef: {
+            /** Dimension */
+            dimension: number;
+            /** Model */
+            model: string;
+            /** Space Key */
+            space_key: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "building" | "live" | "retiring" | "retired";
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * SpaceRun
+         * @description One run of the search-index run table: a rebuild, a copy or a tenant move.
+         */
+        SpaceRun: {
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Can Rollback */
+            can_rollback: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Error
+             * @description A fixed sentence; never a raw error.
+             */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rebuild" | "copy" | "tenant_move";
+            /**
+             * Organization Uuid
+             * @description The tenant of a move; null is the personal scope (or a rebuild).
+             */
+            organization_uuid?: string | null;
+            /**
+             * Retention Ends At
+             * @description When the retained copy is deleted and a rollback is no longer possible.
+             */
+            retention_ends_at?: string | null;
+            source_space?: components["schemas"]["SpaceRef"] | null;
+            /** State */
+            state: string;
+            /** Swapped At */
+            swapped_at?: string | null;
+            target_space?: components["schemas"]["SpaceRef"] | null;
+            /** Total Batches */
+            total_batches: number;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /** SpaceRunPage */
+        SpaceRunPage: {
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next (older) page; null on the last page.
+             */
+            next_cursor?: string | null;
+            /** Runs */
+            runs: components["schemas"]["SpaceRun"][];
+        };
+        /**
          * Speaker
          * @description Speaker with UUID as public identifier
          */
@@ -21958,6 +22289,14 @@ export interface components {
             suggested_name?: string | null;
             /** Verified */
             verified?: boolean | null;
+        };
+        /**
+         * StartMove
+         * @description Which model a tenant moves to (a catalog name from the allow-list).
+         */
+        StartMove: {
+            /** Model Name */
+            model_name: string;
         };
         /**
          * StorageOrphanFile
@@ -23083,6 +23422,18 @@ export interface components {
         TelemetryUpdate: {
             /** Enabled */
             enabled: boolean;
+        };
+        /**
+         * TenantSearchModel
+         * @description What an organization admin sees: where the tenant is, what it may pick, how a move goes.
+         */
+        TenantSearchModel: {
+            /** Allowed Models */
+            allowed_models: string[];
+            current_space: components["schemas"]["SpaceRef"];
+            open_run?: components["schemas"]["SpaceRun"] | null;
+            /** Recent Runs */
+            recent_runs: components["schemas"]["SpaceRun"][];
         };
         /** Token */
         Token: {
@@ -37207,6 +37558,126 @@ export interface operations {
             };
         };
     };
+    get_search_model_api_org_admin_search_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSearchModel"];
+                };
+            };
+        };
+    };
+    start_search_model_move_api_org_admin_search_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_search_model_move_api_org_admin_search_model_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveActionAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+        };
+    };
+    rollback_search_model_move_api_org_admin_search_model_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveActionAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+        };
+    };
     list_org_grants_api_org_admin_support_access_get: {
         parameters: {
             query?: {
@@ -38358,6 +38829,48 @@ export interface operations {
             };
         };
     };
+    move_personal_scope_api_search_personal_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rebuild_status_api_search_rebuild_get: {
         parameters: {
             query?: never;
@@ -38625,6 +39138,119 @@ export interface operations {
             };
         };
     };
+    list_space_runs_api_search_space_runs_get: {
+        parameters: {
+            query?: {
+                /** @description uuid of the last run of the previous page */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceRunPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_space_run_api_search_space_runs__run_uuid__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveActionAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollback_space_run_api_search_space_runs__run_uuid__rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveActionAccepted"];
+                };
+            };
+            /** @description Refused: one fixed sentence per reason. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_suggestions_api_search_suggestions_get: {
         parameters: {
             query: {
@@ -38648,6 +39274,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_synonyms_api_search_synonyms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSynonymsResponse"];
+                };
+            };
+        };
+    };
+    put_synonyms_api_search_synonyms_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchSynonymsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSynonymsResponse"];
                 };
             };
             /** @description Validation Error */

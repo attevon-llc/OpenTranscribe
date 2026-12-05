@@ -1001,6 +1001,14 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "file' / 'Requires {min_permission} permission on this file') -- a "
         "validator message, not a caught library exception",
     ),
+    "services/voiceprint_upgrade/embed_phase.py::_embed_allowed": (
+        1,
+        "internal-only and text-free: _engine_failure(out, exc, planned) reads exc.status "
+        "and exc.retry_after_s to choose the step's verdict and returns a StepResult, whose "
+        "only fields are a Next enum and a float countdown (step_types.py). Its one consumer "
+        "is runner.run_one_step -> tasks/voiceprint_upgrade/step.py, which re-enqueues the "
+        "Celery task; no response or receipt reads it, and the engine text goes nowhere",
+    ),
 }
 
 

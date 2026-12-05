@@ -53,7 +53,7 @@ def test_a_failed_forget_is_a_residual_error_the_receipt_reports_as_partial(othe
     residual = cleanup._purge_external_copies(PLAN)
     assert [r["stage"] for r in residual] == ["engine_job_cache"]
     assert residual[0]["file_uuid"] == FILE_UUID
-    assert "UNAVAILABLE" in residual[0]["error"]
+    assert "EngineUnavailableError" in residual[0]["error"]  # the failure's class, never its text
     assert "engine down" not in residual[0]["error"]  # the engine's own text stays in the log
 
 

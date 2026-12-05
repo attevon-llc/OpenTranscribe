@@ -33,6 +33,7 @@ def _profile():
         organization_id=None,
         embedding_count=0,
         last_embedding_update=None,
+        voice_state="ok",
     )
 
 
@@ -85,7 +86,9 @@ def test_emptied_profile_strict_raises_and_records_the_empty_count():
         _run(db, strict=True)
     assert db.commit.call_count == 2  # release the read transaction, then the short write
     (written,) = db.query.return_value.filter.return_value.update.call_args_list
-    assert list(written.args[0].values())[0] == 0
+    count, _when, voice_state = written.args[0].values()
+    assert count == 0
+    assert voice_state == "needs_sample"  # update_profile_embedding is the only writer
 
 
 @pytest.mark.parametrize(("strict", "removals"), [(True, 0), (False, 1)])

@@ -1,6 +1,6 @@
 """The voiceprint upgrade's Celery tasks: the continuation, the review re-embed, the watchdog.
 
-``voiceprint_upgrade.step(run_uuid, lease_token)`` runs ONE unit (one file, or one page) through
+``voiceprint_upgrade.step(run_uuid, lease_id)`` runs ONE unit (one file, or one page) through
 ``services/voiceprint_upgrade/runner.run_one_step`` and re-enqueues itself with
 ``apply_async(countdown=...)`` (Celery "Calling Tasks": ``countdown``); no worker ever sleeps.
 
@@ -10,7 +10,8 @@ token (boot detection, ``resume``, the watchdog) acquires it with a fresh token,
 stands down if another chain holds it; a continuation carries its chain's token and adopts it,
 standing down if the lease was lost. A heartbeat renews it during the unit, and before the next
 unit is scheduled its TTL is extended past the countdown, so a long pause cannot lapse it. The
-message carries ids only: the run uuid and the lease token.
+message carries ids only: the run uuid and the lease id (the lease's owner token, a random
+nonce that names the chain; it authorises nothing outside this lease).
 
 The upgrade is an admin batch, not a per-file post-processing step: it never reports through
 ``post_processing_status``.
@@ -68,10 +69,10 @@ def _take_lease(client: redis.Redis, run_uuid: str, token: str | None) -> tuple[
 
 
 @celery_app.task(bind=True, name="voiceprint_upgrade.step", acks_late=True, max_retries=0)
-def voiceprint_upgrade_step(self: Any, run_uuid: str, lease_token: str | None = None) -> dict:
+def voiceprint_upgrade_step(self: Any, run_uuid: str, lease_id: str | None = None) -> dict:
     """Run one unit of the upgrade and schedule the next."""
     client = get_redis()
-    held = _take_lease(client, run_uuid, lease_token)
+    held = _take_lease(client, run_uuid, lease_id)
     if held is None:
         logger.info("Voiceprint upgrade %s: another step holds the run; standing down", run_uuid)
         return {"status": "standing_down"}

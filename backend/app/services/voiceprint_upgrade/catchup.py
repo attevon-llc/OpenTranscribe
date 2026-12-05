@@ -48,14 +48,14 @@ def _read(run: RunRow) -> tuple[list[CatchupSpeaker], dict[int, set[int]], int] 
         if not page:
             repo.set_run_progress(db, run.id, Phase.VERIFY, {})
             return None
-        decisions = voiceprint_decisions(db, {(s.user_id, s.organization_id) for s in page})
+        decisions = voiceprint_decisions(db, {(s.user_id, s.file_organization_id) for s in page})
         declined = declined_file_ids(db, {s.media_file_id for s in page})
         allowed = [
             s
             for s in page
             if s.media_file_id not in declined
-            and decisions.get((s.user_id, s.organization_id)) is not None
-            and decisions[(s.user_id, s.organization_id)].enabled
+            and decisions.get((s.user_id, s.file_organization_id)) is not None
+            and decisions[(s.user_id, s.file_organization_id)].enabled
         ]
         accessible = {
             file_id: PermissionService.get_accessible_profile_ids_for_file(db, user_id, file_id)
@@ -82,7 +82,7 @@ def proposals(
             threshold=ConfidenceLevel.HIGH,
             k=KNN_K,
             accessible_profile_ids=accessible.get(file_id),
-            organization_id=first.organization_id,
+            organization_id=first.file_organization_id,
             strict=True,
         )
         for speaker in members:
@@ -96,7 +96,7 @@ def proposals(
                     speaker_id=speaker.speaker_id,
                     media_file_id=speaker.media_file_id,
                     owner_user_id=speaker.user_id,
-                    organization_id=speaker.organization_id,
+                    organization_id=speaker.file_organization_id,
                     reason=ReviewReason.REMATCH_DISAGREES,
                     candidate_profile_id=int(ranked[0]["profile_id"]),
                     confidence=float(ranked[0]["similarity"]),

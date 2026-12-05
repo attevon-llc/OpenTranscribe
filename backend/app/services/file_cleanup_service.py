@@ -408,7 +408,7 @@ def _forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
             {
                 "stage": "engine_job_cache",
                 "file_uuid": file_uuid,
-                "error": f"the engine could not erase its job state ({exc.status or 'unknown'})",
+                "error": f"the engine could not erase its job state ({type(exc).__name__})",
             }
         ]
     return []

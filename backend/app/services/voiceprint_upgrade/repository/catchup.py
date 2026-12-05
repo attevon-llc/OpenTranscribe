@@ -34,7 +34,9 @@ class CatchupSpeaker:
     speaker_uuid: str
     media_file_id: int
     user_id: int
-    organization_id: int | None
+    #: The FILE's tenant (``media_file.organization_id``): the pipeline never stamps the
+    #: speaker row's own column, so a speaker's tenant is always read from its file.
+    file_organization_id: int | None
 
 
 def catchup_speakers(

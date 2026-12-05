@@ -261,6 +261,14 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "has no generic except, and never constructs an Engine stage, so no checkpoint is "
         "reachable."
     ),
+    "app.tasks.voiceprint_upgrade.step::voiceprint_upgrade.step": (
+        "Runs one upgrade unit through services/voiceprint_upgrade/runner.run_one_step: "
+        "Postgres, OpenSearch and the engine's unary Embed call (engine_client/embed.py), never "
+        "engine_client/stream.py or an Engine stage, so no raise_if_shutting_down checkpoint and "
+        "no TranscriptionAbortedError is reachable. It touches no media file's status, and its "
+        "one except re-raises (leaving the lease to lapse for the watchdog), so nothing is acked "
+        "as an ERROR."
+    ),
 }
 
 

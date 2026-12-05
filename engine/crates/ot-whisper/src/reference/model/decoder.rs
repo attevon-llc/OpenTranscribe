@@ -38,6 +38,18 @@ impl DecoderCache {
         self.len == 0
     }
 
+    /// A cache holding `len` positions: per layer, keys `k[l]` and values `v[l]`, `[len][d]`.
+    /// The decode lane's host reference gathers a row's history into one.
+    pub(crate) fn from_layers(k: Vec<Vec<f32>>, v: Vec<Vec<f32>>, len: usize) -> Self {
+        Self { k, v, len }
+    }
+
+    /// Keys and values of `layer` at position `pos`, `[d]` each.
+    pub(crate) fn position(&self, layer: usize, pos: usize, d: usize) -> (&[f32], &[f32]) {
+        let range = pos * d..(pos + 1) * d;
+        (&self.k[layer][range.clone()], &self.v[layer][range])
+    }
+
     /// Keeps the first `len` positions.
     pub fn truncate(&mut self, len: usize, d: usize) {
         if len < self.len {

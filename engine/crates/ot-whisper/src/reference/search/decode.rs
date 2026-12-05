@@ -256,9 +256,7 @@ fn processed_log_probs(
     rules: &LogitRules,
 ) -> Vec<f32> {
     let tokens: Vec<u32> = prompt.iter().chain(generated).copied().collect();
-    let mut logits = source.logits(&tokens);
-    rules.apply(generated, &mut logits);
-    rules.log_softmax(&logits)
+    rules.log_probs(generated, source.logits(&tokens))
 }
 
 fn beam_window(

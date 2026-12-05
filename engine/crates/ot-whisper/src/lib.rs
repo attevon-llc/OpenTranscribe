@@ -32,6 +32,14 @@
 //!   host reference now and by the device model when the kernels land), [`encoder`] (batch
 //!   classes and GEMM shapes), [`xkv`] (cross K/V slots) and [`lane`] (the lane's device state).
 //!
+//! From lane LN-C2 (plan section 5.7):
+//!
+//! - [`lane`]: the decode lane, `G` groups × `W` rows with refill between checks. A finished
+//!   window's group takes the next window while the others keep decoding; beams share prefixes
+//!   through a history table; the scheduler gate is asked before every launch group. The lane
+//!   drives a [`lane::LaneDevice`]; [`lane::host`] is its CPU reference, and the CUDA device plugs
+//!   in behind the same trait once the step and search kernels land.
+//!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
 //! item's docs cite the upstream file and line.

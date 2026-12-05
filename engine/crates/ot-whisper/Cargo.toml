@@ -31,6 +31,7 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 tempfile.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

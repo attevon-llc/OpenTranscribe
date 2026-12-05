@@ -2031,6 +2031,7 @@ dependencies = [
  "libm",
  "libz-sys",
  "memmap2",
+ "proptest",
  "safetensors",
  "serde",
  "serde_json",

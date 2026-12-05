@@ -6,14 +6,27 @@
 //! Every deterministic case must give the same token sequences, and scores and no-speech
 //! probabilities within 1e-4 (plan section 3.2, "Search semantics"). Sampled cases cannot be
 //! replayed draw for draw; for them the recorded tokens are re-scored by teacher forcing.
+//!
+//! The same cases then run through the decode lane (LN-C2) on the host reference device, in
+//! random orders and group counts, and must equal their solo decode bit for bit: the lane keeps
+//! LN-C3's semantics while it refills groups and reorders beams through its history table.
 
 use std::collections::BTreeMap;
 
+use std::sync::Arc;
+
+use ot_whisper::lane::host::{HostLane, RowStepper};
+use ot_whisper::lane::{
+    LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
+};
 use ot_whisper::reference::search::{
-    Arithmetic, LogitRules, LogitSource, Strategy, WindowSearch, decode_window, prompt_layout,
+    Arithmetic, LogitRules, LogitSource, Strategy, WindowResult, WindowSearch, decode_window,
+    prompt_layout,
 };
 use ot_whisper::search::step_limit;
 use ot_whisper::vocab::SpecialTokens;
+use proptest::prelude::{Just, ProptestConfig, TestCaseError, prop_assert_eq, proptest};
+use proptest::strategy::Strategy as _;
 use serde::Deserialize;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -154,6 +167,22 @@ fn max_new_tokens(case: &Case) -> Option<u32> {
     (case.options.max_length != 448).then(|| case.options.max_length - prompt)
 }
 
+/// The case's search as faster-whisper hands it to CTranslate2.
+fn search(fixture: &Fixture, case: &Case) -> TestResult<WindowSearch> {
+    let o = &case.options;
+    Ok(WindowSearch {
+        rules: rules(fixture, o)?,
+        strategy: Strategy::Beam {
+            width: o.beam_size,
+            patience: o.patience,
+        },
+        length_penalty: o.length_penalty,
+        max_new_tokens: max_new_tokens(case),
+        max_initial_timestamp_index: o.max_initial_timestamp_index,
+        num_hypotheses: o.num_hypotheses,
+    })
+}
+
 #[test]
 fn deterministic_runs_match_ctranslate2() -> TestResult {
     let fixture = fixture()?;
@@ -163,17 +192,7 @@ fn deterministic_runs_match_ctranslate2() -> TestResult {
         let mut source = table(&model.logits)?;
         for (index, case) in model.cases.iter().enumerate() {
             let o = &case.options;
-            let search = WindowSearch {
-                rules: rules(&fixture, o)?,
-                strategy: Strategy::Beam {
-                    width: o.beam_size,
-                    patience: o.patience,
-                },
-                length_penalty: o.length_penalty,
-                max_new_tokens: max_new_tokens(case),
-                max_initial_timestamp_index: o.max_initial_timestamp_index,
-                num_hypotheses: o.num_hypotheses,
-            };
+            let search = search(&fixture, case)?;
             let result = decode_window(&mut source, &case.prompt, &search)?;
             let got: Vec<Vec<u32>> = result.hypotheses.iter().map(|h| h.tokens.clone()).collect();
             let scores_close = result
@@ -263,3 +282,157 @@ fn sampled_runs_score_untempered_log_probabilities() -> TestResult {
     assert!(checked >= 32, "{checked}");
     Ok(())
 }
+
+/// The recorded table as the decoder step of a host lane (its logits ignore the history).
+struct TableStepper<'a>(&'a Table);
+
+impl RowStepper for TableStepper<'_> {
+    type Window = ();
+
+    fn encode(&mut self, _features: &[f32]) -> Result<(), LaneError> {
+        Ok(())
+    }
+
+    fn step(
+        &mut self,
+        _: &(),
+        _row: usize,
+        token: u32,
+        _hist: &[i32],
+    ) -> Result<Vec<f32>, LaneError> {
+        let table = &self.0.0;
+        table
+            .get(token as usize)
+            .cloned()
+            .ok_or_else(|| LaneError::Device(format!("no table row for {token}")))
+    }
+}
+
+/// One window of the lane runs: which model's table, its prompt and search, and the reference.
+struct Item {
+    model: String,
+    prompt: Vec<u32>,
+    search: WindowSearch,
+    want: WindowResult,
+}
+
+/// Every deterministic case, plus the same prompt sampled at 0.7 with three rows, each with the
+/// host reference's result.
+fn lane_items() -> TestResult<(Fixture, BTreeMap<String, Table>, Vec<Item>)> {
+    let fixture = fixture()?;
+    let mut tables = BTreeMap::new();
+    let mut items = Vec::new();
+    for (name, model) in &fixture.models {
+        let mut source = table(&model.logits)?;
+        for (index, case) in model.cases.iter().enumerate() {
+            let beam = search(&fixture, case)?;
+            let sample = WindowSearch {
+                strategy: Strategy::Sample {
+                    temperature: 0.7,
+                    best_of: 3,
+                    seed: 7,
+                    window: u32::try_from(index)?,
+                },
+                num_hypotheses: 3,
+                ..beam.clone()
+            };
+            for search in [beam, sample] {
+                let want = decode_window(&mut source, &case.prompt, &search)?;
+                items.push(Item {
+                    model: name.clone(),
+                    prompt: case.prompt.clone(),
+                    search,
+                    want,
+                });
+            }
+        }
+        tables.insert(name.clone(), source);
+    }
+    Ok((fixture, tables, items))
+}
+
+/// Runs `order` of `items` through lanes of `groups` groups (one lane per model and rule set),
+/// refilling groups as they finish; returns each item's result by index.
+fn run_lanes(
+    tables: &BTreeMap<String, Table>,
+    items: &[Item],
+    order: &[usize],
+    groups: usize,
+) -> TestResult<BTreeMap<usize, WindowResult>> {
+    let mut buckets: Vec<((String, LaneRules), Vec<usize>)> = Vec::new();
+    for &i in order {
+        let key = (
+            items[i].model.clone(),
+            LaneRules::of(&items[i].search.rules),
+        );
+        match buckets.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, list)) => list.push(i),
+            None => buckets.push((key, vec![i])),
+        }
+    }
+    let shape = LaneShape {
+        groups,
+        width: 8,
+        positions: 448,
+        layers: 1,
+        d_model: 1,
+        capture_heads: 0,
+        frames: 0,
+        replay_rows: 0,
+        patience: 2.0,
+    };
+    let mut results = BTreeMap::new();
+    for ((model, rules), list) in buckets {
+        let table = tables.get(&model).ok_or("no table")?;
+        let device = HostLane::new(TableStepper(table), shape, rules.clone());
+        let config = LaneConfig {
+            steps_per_check: 3,
+            rules,
+        };
+        let mut lane = WhisperLane::new(device, config)?;
+        let mut queue = list.into_iter();
+        let mut pending = queue.next();
+        while pending.is_some() || !lane.is_idle() {
+            while let Some(i) = pending.filter(|_| lane.free_groups() > 0) {
+                let window = LaneWindow {
+                    features: Arc::from(Vec::new()),
+                    prompt: items[i].prompt.clone(),
+                    search: items[i].search.clone(),
+                    tag: i,
+                };
+                lane.admit(window).map_err(|r| r.error)?;
+                pending = queue.next();
+            }
+            for done in lane.advance(&mut OpenGate)?.finished {
+                results.insert(done.tag, done.result?);
+            }
+        }
+    }
+    Ok(results)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(8))]
+
+    /// Refill does not change results: whatever the arrival order and the number of groups,
+    /// every window decoded in a lane equals its solo decode by the host reference, at beam
+    /// widths 1 to 8, with patience, length penalties, repetition penalty, timestamp rules and
+    /// sampled rows, bit for bit.
+    #[test]
+    fn lane_results_equal_solo_decodes_in_any_order(
+        groups in 1usize..=6,
+        order in Just((0..LANE_ITEMS).collect::<Vec<usize>>()).prop_shuffle(),
+    ) {
+        let (_, tables, items) = lane_items().map_err(|e| TestCaseError::fail(e.to_string()))?;
+        prop_assert_eq!(items.len(), LANE_ITEMS);
+        let got = run_lanes(&tables, &items, &order, groups)
+            .map_err(|e| TestCaseError::fail(e.to_string()))?;
+        prop_assert_eq!(got.len(), items.len());
+        for (i, item) in items.iter().enumerate() {
+            prop_assert_eq!(got.get(&i), Some(&item.want), "item {} {:?}", i, item.search.strategy);
+        }
+    }
+}
+
+/// Two windows (beam and sampled) per deterministic case.
+const LANE_ITEMS: usize = 2 * 352;

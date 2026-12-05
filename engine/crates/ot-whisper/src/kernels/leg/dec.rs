@@ -3,7 +3,7 @@
 //! {1, 5, 8} rows at mixed positions (0 and 447 included), a done row, an idle row and capture
 //! on two rows; and the skinny GEMMs (`gemv.rs`).
 
-mod gemv;
+pub mod gemv;
 
 use std::sync::Arc;
 
@@ -22,17 +22,17 @@ use crate::reference::enc::round_f16;
 use crate::xkv::XkvLayout;
 
 /// Turbo's width (20 heads).
-const D: usize = 1280;
+pub const D: usize = 1280;
 /// Positions per row.
-const POSITIONS: usize = 448;
+pub const POSITIONS: usize = 448;
 /// Encoder frames per window.
-const FRAMES: usize = 1500;
+pub const FRAMES: usize = 1500;
 /// Groups in the lane, and K/V slots.
-const GROUPS: usize = 3;
+pub const GROUPS: usize = 3;
 /// Decoder layers in the caches; the cases run layer 1.
-const LAYERS: usize = 2;
+pub const LAYERS: usize = 2;
 /// The layer the cases run.
-const LAYER: usize = 1;
+pub const LAYER: usize = 1;
 /// Token embedding rows.
 const VOCAB: usize = 4096;
 /// Replay rows with a capture buffer, capture heads, and the capture line pitch.
@@ -80,6 +80,79 @@ pub fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {
     hist
 }
 
+/// The lane of a case with groups of `width`: its shape, and each row's position and flags, at
+/// mixed positions (0 and 447 included) with a done row, an idle row and capture on two rows.
+#[must_use]
+pub fn lane_rows(width: usize) -> (StepShape, Vec<i32>, Vec<u32>) {
+    let rows = GROUPS * width;
+    let shape = StepShape {
+        rows,
+        width,
+        lane_rows: rows,
+        positions: POSITIONS,
+        d: D,
+        layers: LAYERS,
+    };
+    let mut pos: Vec<i32> = (0..rows)
+        .map(|r| ((r * 97 + 13) % POSITIONS) as i32)
+        .collect();
+    pos[rows - 1] = (POSITIONS - 1) as i32;
+    let mut flags = vec![flag::ACTIVE; rows];
+    flags[0] |= flag::CAPTURE;
+    if rows > 3 {
+        pos[1] = 0;
+        flags[1] |= flag::CAPTURE;
+        flags[2] |= flag::DONE;
+        flags[3] = 0;
+    }
+    (shape, pos, flags)
+}
+
+/// `(seed, W)` of the step cases.
+pub const CASES: [(u32, usize); 3] = [(40, 1), (50, 5), (60, 8)];
+
+/// The K/V slot of each group in the cross-attention cases.
+pub const XSLOT: [i32; GROUPS] = [2, 0, 1];
+
+/// The self-attention case's host inputs, before `wdec_kv_write`.
+pub struct SelfInputs {
+    /// Keys, `[layers][lane_rows][positions][d]`.
+    pub kc: Vec<f32>,
+    /// Values, as `kc`.
+    pub vc: Vec<f32>,
+    /// The step's fused Q, K, V, `[rows][3d]`.
+    pub qkv: Vec<f32>,
+    /// The history table, earlier positions held by other rows of the group as beams share
+    /// prefixes ([`shared_history`]).
+    pub hist: Vec<i32>,
+}
+
+/// The self-attention case's inputs for the lane `s` at positions `pos`.
+#[must_use]
+pub fn self_inputs(s: &StepShape, pos: &[i32], seed: u32) -> SelfInputs {
+    let cache_len = LAYERS * s.lane_rows * POSITIONS * D;
+    SelfInputs {
+        kc: fp16_uniform(cache_len, seed + 2, 2.0),
+        vc: fp16_uniform(cache_len, seed + 3, 2.0),
+        qkv: fp16_uniform(s.rows * 3 * D, seed + 4, 2.0),
+        hist: shared_history(s, pos),
+    }
+}
+
+/// The cross-attention case's slot layout, its slots' K/V and the queries `[rows][d]`.
+#[must_use]
+pub fn cross_inputs(s: &StepShape, seed: u32) -> (XkvLayout, Vec<f32>, Vec<f32>) {
+    let layout = XkvLayout {
+        slots: GROUPS,
+        layers: LAYERS,
+        heads: s.heads(),
+        frames: FRAMES,
+        head_dim: 64,
+    };
+    let xkv = fp16_uniform(GROUPS * layout.slot_elements(), seed + 5, 2.0);
+    (layout, xkv, fp16_uniform(s.rows * D, seed + 6, 2.0))
+}
+
 /// Bit-equality of integer state as an agreement the *exact* class judges: zero FP16 steps when
 /// every element is equal, an unpassable distance otherwise.
 fn exact<T: PartialEq + Copy + Into<f64>>(actual: &[T], expected: &[T]) -> Agreement {
@@ -120,27 +193,8 @@ impl<'a> Case<'a> {
         width: usize,
         seed: u32,
     ) -> Result<Self, LegError> {
-        let rows = GROUPS * width;
-        let shape = StepShape {
-            rows,
-            width,
-            lane_rows: rows,
-            positions: POSITIONS,
-            d: D,
-            layers: LAYERS,
-        };
-        let mut pos: Vec<i32> = (0..rows)
-            .map(|r| ((r * 97 + 13) % POSITIONS) as i32)
-            .collect();
-        pos[rows - 1] = (POSITIONS - 1) as i32;
-        let mut flags = vec![flag::ACTIVE; rows];
-        flags[0] |= flag::CAPTURE;
-        if rows > 3 {
-            pos[1] = 0;
-            flags[1] |= flag::CAPTURE;
-            flags[2] |= flag::DONE;
-            flags[3] = 0;
-        }
+        let (shape, pos, flags) = lane_rows(width);
+        let rows = shape.rows;
         let tok: Vec<i32> = fp16_uniform(rows * POSITIONS, seed, 1.0)
             .into_iter()
             .map(|u| ((u + 1.0) * 0.5 * (VOCAB - 1) as f32) as i32)
@@ -225,14 +279,12 @@ impl<'a> Case<'a> {
     /// `wdec_kv_write`, then `wdec_self_attn` over the written caches.
     fn self_attention(&self, out: &mut Vec<LegRow>) -> Result<(), LegError> {
         let s = self.shape;
-        let cache_len = LAYERS * s.lane_rows * POSITIONS * D;
-        let (mut kc, mut vc) = (
-            fp16_uniform(cache_len, self.seed + 2, 2.0),
-            fp16_uniform(cache_len, self.seed + 3, 2.0),
-        );
-        let qkv = fp16_uniform(s.rows * 3 * D, self.seed + 4, 2.0);
-        // Earlier positions held by other rows of the group, as beams share prefixes.
-        let mut hist = shared_history(&s, &self.pos);
+        let SelfInputs {
+            mut kc,
+            mut vc,
+            qkv,
+            mut hist,
+        } = self_inputs(&s, &self.pos, self.seed);
         let (mut kc_dev, mut vc_dev) = (upload(self.stream, &kc)?, upload(self.stream, &vc)?);
         let mut hist_dev = self.stream.clone_htod(&hist)?;
         let qkv_dev = upload(self.stream, &qkv)?;
@@ -323,16 +375,8 @@ impl<'a> Case<'a> {
     /// `wdec_cross_pv` (and the scores they come from), the output `wdec_cross_combine`.
     fn cross(&self, out: &mut Vec<LegRow>) -> Result<(), LegError> {
         let s = self.shape;
-        let layout = XkvLayout {
-            slots: GROUPS,
-            layers: LAYERS,
-            heads: s.heads(),
-            frames: FRAMES,
-            head_dim: 64,
-        };
-        let xkv = fp16_uniform(GROUPS * layout.slot_elements(), self.seed + 5, 2.0);
-        let q = fp16_uniform(s.rows * D, self.seed + 6, 2.0);
-        let xslot: Vec<i32> = vec![2, 0, 1];
+        let (layout, xkv, q) = cross_inputs(&s, self.seed);
+        let xslot = XSLOT.to_vec();
         let mut aslot = vec![-1i32; LAYERS * s.heads()];
         aslot[LAYER * s.heads() + 3] = 0;
         aslot[LAYER * s.heads() + 17] = 1;
@@ -468,7 +512,7 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
     let step = DecoderStep::load(runtime)?;
     let stream = runtime.stream();
     let mut out = Vec::new();
-    for (seed, width) in [(40, 1), (50, 5), (60, 8)] {
+    for (seed, width) in CASES {
         let case = Case::new(&step, stream, tolerances, width, seed)?;
         case.embed(&mut out)?;
         case.self_attention(&mut out)?;

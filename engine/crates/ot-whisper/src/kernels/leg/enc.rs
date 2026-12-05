@@ -15,11 +15,11 @@ use crate::reference::enc as reference;
 use crate::xkv::XkvLayout;
 
 /// Turbo's width, the largest Whisper `d`.
-const D: usize = 1280;
+pub const D: usize = 1280;
 /// Mel frames of a window.
 const FRAMES: usize = 3000;
 /// Encoder positions of a window.
-const POSITIONS: usize = 1500;
+pub const POSITIONS: usize = 1500;
 
 /// `wgelu_erf` over all 65,536 FP16 inputs against PyTorch's table (WN plan section 5.2, step 2).
 ///
@@ -196,6 +196,28 @@ fn elementwise_rows(
     Ok(())
 }
 
+/// The layer-norm cases: centred rows, and rows with a mean of 60 against a spread of 8, where
+/// a mean held in one FP32 word is coarse beside the values it is subtracted from.
+pub const NORM_CASES: [(&str, f32); 2] = [("centred", 0.0), ("offset 60", 60.0)];
+
+/// The layer norms' weight and bias, `[d]` each.
+#[must_use]
+pub fn norm_weights() -> (Vec<f32>, Vec<f32>) {
+    (fp16_values(D, 5, 1.0, 1.0), fp16_values(D, 6, 0.5, 0.0))
+}
+
+/// The layer norms' input rows `[1500][d]` around `offset`.
+#[must_use]
+pub fn norm_input(offset: f32) -> Vec<f32> {
+    fp16_values(POSITIONS * D, 7, 8.0, offset)
+}
+
+/// The residual `wenc_add_layernorm` adds to [`norm_input`].
+#[must_use]
+pub fn norm_residual() -> Vec<f32> {
+    fp16_values(POSITIONS * D, 8, 2.0, 0.0)
+}
+
 /// Both layer norms, centred and offset rows.
 fn norm_rows(
     glue: &EncoderGlue,
@@ -203,16 +225,15 @@ fn norm_rows(
     tolerances: &ToleranceFile,
     rows: &mut Vec<LegRow>,
 ) -> Result<(), LegError> {
-    // Layer norms: rows with a large mean beside small ones, which a one-pass variance loses.
-    let (w, b) = (fp16_values(D, 5, 1.0, 1.0), fp16_values(D, 6, 0.5, 0.0));
+    let (w, b) = norm_weights();
     let (w_dev, b_dev) = (upload(stream, &w)?, upload(stream, &b)?);
     let (w_view, b_view) = (w_dev.as_view(), b_dev.as_view());
     let norm = Norm {
         w: &w_view,
         b: &b_view,
     };
-    for (case, offset) in [("centred", 0.0), ("offset 60", 60.0)] {
-        let x = fp16_values(POSITIONS * D, 7, 8.0, offset);
+    for (case, offset) in NORM_CASES {
+        let x = norm_input(offset);
         let x_dev = upload(stream, &x)?;
         let mut out = stream.alloc_zeros::<u16>(x.len())?;
         glue.layernorm(stream, &x_dev.as_view(), norm, &mut out.as_view_mut())?;
@@ -225,7 +246,7 @@ fn norm_rows(
             tolerances,
         )?);
 
-        let (mut xh, mut dh) = (x.clone(), fp16_values(x.len(), 8, 2.0, 0.0));
+        let (mut xh, mut dh) = (x.clone(), norm_residual());
         let (mut x_dev, mut d_dev) = (upload(stream, &xh)?, upload(stream, &dh)?);
         glue.add_layernorm(
             stream,

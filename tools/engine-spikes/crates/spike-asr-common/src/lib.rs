@@ -6,5 +6,7 @@ pub mod audio;
 pub mod gpu_guard;
 pub mod hyp;
 pub mod result;
+pub mod run;
 pub mod stats;
 pub mod vram;
+pub mod words;

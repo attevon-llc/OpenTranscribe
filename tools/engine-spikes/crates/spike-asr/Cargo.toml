@@ -7,9 +7,19 @@ license.workspace = true
 publish.workspace = true
 description = "ASR-side Wave 0 spike binaries (run by the coordinator in M0; the lane only compiles them)"
 
+[features]
+default = []
+# scriptrs (Parakeet, Nemotron streaming) on native CUDA; driver-only build, no toolkit needed.
+cuda = ["dep:scriptrs"]
+
 [lib]
 name = "spike_asr"
 path = "src/lib.rs"
+
+[[bin]]
+name = "spike-parakeet"
+path = "src/bin/spike_parakeet.rs"
+required-features = ["cuda"]
 
 [dependencies]
 spike-asr-common = { path = "../spike-asr-common" }
@@ -17,3 +27,14 @@ anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Pinned exactly: "the public API is still moving" (scriptrs README). Offline models only
+# (`online` off): weights are provisioned by pinned revision and sha256 (owner ruling D2).
+scriptrs = { version = "=0.5.1", default-features = false, features = ["cuda", "vad", "low-precision"], optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

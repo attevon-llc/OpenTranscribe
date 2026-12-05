@@ -811,6 +811,7 @@
     fileUuid={transcriptModalFileUuid}
     fileName={transcriptModalFileName}
     searchQuery={$searchStore.query}
+    searchQueryMatch={$searchStore.queryMatch}
     occurrences={transcriptModalOccurrences}
     on:close={() => transcriptModalOpen = false}
   />

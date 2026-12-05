@@ -16280,6 +16280,53 @@
         "title": "QuarantinedFilesList",
         "type": "object"
       },
+      "QueryMatchItemSchema": {
+        "description": "One word or phrase the query asks to find in a transcript (#1076 SQ-H).",
+        "properties": {
+          "phrase": {
+            "default": false,
+            "description": "A quoted phrase: its words must be adjacent",
+            "title": "Phrase",
+            "type": "boolean"
+          },
+          "prefix": {
+            "default": false,
+            "description": "A `word*` prefix match (`text` has no `*`)",
+            "title": "Prefix",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "QueryMatchItemSchema",
+        "type": "object"
+      },
+      "QueryMatchViewSchema": {
+        "description": "What the parsed query looks for, so the in-file find bar matches by the results page's rules.\n\n``include`` are the words and phrases to mark; ``exclude`` are the ``-word`` / ``-\"phrase\"``\nexclusions, which keep a segment from being a match. Produced by the one parser\n(``services/search/query_view``); the SPA never re-parses the query.",
+        "properties": {
+          "exclude": {
+            "items": {
+              "$ref": "#/components/schemas/QueryMatchItemSchema"
+            },
+            "title": "Exclude",
+            "type": "array"
+          },
+          "include": {
+            "items": {
+              "$ref": "#/components/schemas/QueryMatchItemSchema"
+            },
+            "title": "Include",
+            "type": "array"
+          }
+        },
+        "title": "QueryMatchViewSchema",
+        "type": "object"
+      },
       "QuestionStats": {
         "properties": {
           "by_speaker": {
@@ -18283,6 +18330,24 @@
           "status"
         ],
         "title": "ScheduledErasureReceipt",
+        "type": "object"
+      },
+      "SearchCountResponse": {
+        "description": "``GET /search/count``: matching chunks, and the parsed query the count was run for.",
+        "properties": {
+          "query": {
+            "$ref": "#/components/schemas/QueryMatchViewSchema"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "query"
+        ],
+        "title": "SearchCountResponse",
         "type": "object"
       },
       "SearchFacets": {
@@ -49185,7 +49250,7 @@
     },
     "/api/search/count": {
       "get": {
-        "description": "Lightweight transcript match-count for the in-page find bar.\n\nReturns just ``{\"total\": N}`` — the number of transcript chunks matching ``q``\n(optionally within a single file). This is intentionally far cheaper than the full\nhybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),\nso it stays fast under concurrent use: the find bar polls it as the user types to\nlearn whether matches exist beyond the segments currently loaded in the browser.\n\nA ``file_uuid`` scope is resolved through the permission chokepoint BEFORE\nOpenSearch is ever touched (issue #817): without this, the endpoint answered\na real chunk count for a file the caller could not otherwise see at all — a\nquarantined file, or one outside the caller's tenant — making the count a\ncontent oracle for exactly the recordings a takedown or the tenant gate\nexists to hide. The whole-corpus (no ``file_uuid``) case has no single\nresource to check permission against, so ``count_matches`` excludes\nquarantined files from the count itself instead.\n\nRaises:\n    HTTPException: 404/403 from the permission chokepoint when ``file_uuid``\n        names a file the caller cannot see; 503 when the count query failed.",
+        "description": "Lightweight transcript match-count for the in-page find bar.\n\nReturns ``{\"total\": N, \"query\": {\"include\": [...], \"exclude\": [...]}}``: the number of\ntranscript chunks matching ``q`` (optionally within a single file), and what the parsed\nquery looks for, so the find bar matches loaded text by the same rules the results page\nsearched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full\nhybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),\nso it stays fast under concurrent use: the find bar polls it as the user types to\nlearn whether matches exist beyond the segments currently loaded in the browser.\n\nA ``file_uuid`` scope is resolved through the permission chokepoint BEFORE\nOpenSearch is ever touched (issue #817): without this, the endpoint answered\na real chunk count for a file the caller could not otherwise see at all — a\nquarantined file, or one outside the caller's tenant — making the count a\ncontent oracle for exactly the recordings a takedown or the tenant gate\nexists to hide. The whole-corpus (no ``file_uuid``) case has no single\nresource to check permission against, so ``count_matches`` excludes\nquarantined files from the count itself instead.\n\nRaises:\n    HTTPException: 404/403 from the permission chokepoint when ``file_uuid``\n        names a file the caller cannot see; 503 when the count query failed.",
         "operationId": "search_match_count_api_search_count_get",
         "parameters": [
           {
@@ -49224,11 +49289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "title": "Response Search Match Count Api Search Count Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SearchCountResponse"
                 }
               }
             },
@@ -49303,6 +49364,58 @@
           }
         ],
         "summary": "Get Degraded Embeddings",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/did-you-mean": {
+      "get": {
+        "description": "A spelling correction the caller could actually find, never applied automatically.\n\nThe suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,\navailability and hidden-file scope, so a term that exists only in files the caller cannot\nread is never offered (``services/search/did_you_mean.py``).\n\nArgs:\n    q: The query that found few or no results.\n\nReturns:\n    ``{\"suggestion\": {\"text\", \"highlighted\"} | null}``.",
+        "operationId": "search_did_you_mean_api_search_did_you_mean_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 3,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Search Did You Mean Api Search Did You Mean Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Search Did You Mean",
         "tags": [
           "search"
         ]

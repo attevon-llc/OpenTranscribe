@@ -9,6 +9,7 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
+  import type { QueryMatchView } from '$lib/transcript/queryMatcher';
   import { formatClock } from '$lib/utils/formatting';
   import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
@@ -34,6 +35,8 @@
 
   // Search props
   export let searchQuery: string = '';
+  // The server's parse of the results-page query; see `$lib/transcript/queryMatcher`.
+  export let searchQueryMatch: QueryMatchView | null = null;
   export let searchMatches: SearchMatch[] = [];
   export let currentMatchIndex: number = -1;
 
@@ -68,11 +71,12 @@
     query: string,
     matches: SearchMatch[],
     currentIdx: number,
-    classification: Record<string, MatchClassificationType>
+    classification: Record<string, MatchClassificationType>,
+    queryMatch: QueryMatchView | null
   ): string {
     const cls = classification[String(segment.uuid)];
     if (cls) {
-      return highlightClassifiedText(segment.text, cls, query);
+      return highlightClassifiedText(segment.text, cls, query, queryMatch);
     }
     return highlightTextWithMatches(
       segment.text,
@@ -392,7 +396,7 @@
             class:keyword-segment={segmentClassification[String(segment.uuid)] === 'keyword'}
             class:semantic-segment={segmentClassification[String(segment.uuid)] === 'semantic'}
           >
-            <SanitizedHtml html={segmentHighlight(segment, searchQuery, searchMatches, currentMatchIndex, segmentClassification)} />
+            <SanitizedHtml html={segmentHighlight(segment, searchQuery, searchMatches, currentMatchIndex, segmentClassification, searchQueryMatch)} />
             {#if segment.confidence !== undefined && segment.confidence !== null && segment.confidence < 0.7}
               <span class="low-confidence-dot" role="img" aria-label={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'} title={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'}><MenuIcon name="dot" size={8} /></span>
             {/if}

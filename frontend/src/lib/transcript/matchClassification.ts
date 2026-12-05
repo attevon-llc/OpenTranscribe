@@ -12,6 +12,7 @@
  */
 
 import { escapeHtml } from '$lib/utils/sanitizeHtml';
+import { includeRanges, literalView, type QueryMatchView } from '$lib/transcript/queryMatcher';
 
 export interface TimeRange {
   start: number;
@@ -92,40 +93,41 @@ export function countByType(occurrences: Occurrence[]): ClassifiedCounts {
  * Highlight a classified segment's text.
  *
  * - `semantic`: the whole segment is the relevant unit — wrap it entirely.
- * - `keyword`: highlight the literal query words (case-insensitive, whole-word). No stemming
+ * - `keyword`: highlight what the query looks for (`view`, the server's parse of it, see
+ *   `./queryMatcher`; absent, the query as one literal word). Case-insensitive, no stemming
  *   (issue #755 J4 — a hand-rolled English suffix stripper does not belong in a 12-locale
- *   product; #453 shipped multilingual retrieval).
+ *   product; #453 shipped multilingual retrieval). Exclusions never suppress here: the
+ *   segment is classified by the server's own occurrences.
  * - otherwise: escaped, unhighlighted text.
  */
 export function highlightClassifiedText(
   text: string,
   type: MatchClassificationType | undefined,
-  query: string
+  query: string,
+  view?: QueryMatchView | null
 ): string {
   if (!text) return '';
   if (type === 'semantic') {
     return `<span class="search-semantic-segment">${escapeHtml(text)}</span>`;
   }
   if (type === 'keyword') {
-    return highlightKeywordWords(text, query);
+    return highlightKeywordRanges(text, view ?? literalView(query));
   }
   return escapeHtml(text);
 }
 
-function highlightKeywordWords(text: string, query: string): string {
-  const words = (query || '')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((w) => w.length >= 2)
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-
-  if (words.length === 0) {
+function highlightKeywordRanges(text: string, view: QueryMatchView): string {
+  if (view.include.length === 0) {
     return `<span class="search-keyword-match">${escapeHtml(text)}</span>`;
   }
-
-  const pattern = new RegExp(`(${words.join('|')})`, 'gi');
-  const escaped = escapeHtml(text);
-  // `escapeHtml` never introduces the query's own characters as markup, so matching against
-  // the escaped string with the same (unescaped) query words is safe here.
-  return escaped.replace(pattern, (match) => `<span class="search-keyword-match">${match}</span>`);
+  let html = '';
+  let last = 0;
+  for (const { start, length } of includeRanges(text, view)) {
+    html += escapeHtml(text.slice(last, start));
+    html += `<span class="search-keyword-match">${escapeHtml(
+      text.slice(start, start + length)
+    )}</span>`;
+    last = start + length;
+  }
+  return html + escapeHtml(text.slice(last));
 }

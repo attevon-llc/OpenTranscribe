@@ -41,6 +41,15 @@
   $: maxVisible = hit.has_both_match_types ? 2 : 1;
   $: visibleOccurrences = expanded ? hit.occurrences : hit.occurrences.slice(0, maxVisible);
   $: hiddenCount = hit.occurrences.length - maxVisible;
+  // The card carries at most SEARCH_MAX_SNIPPETS_PER_FILE occurrences; the file's own find bar
+  // pages through every one of the `total_occurrences`.
+  $: showAllParams =
+    hit.total_occurrences > hit.occurrences.length && query.trim()
+      ? new URLSearchParams({
+          q: query,
+          ...(hit.occurrences[0] ? { t: String(hit.occurrences[0].start_time) } : {}),
+        }).toString()
+      : null;
   $: hasMatches = hit.occurrences.length > 0;
   $: occurrencesId = `search-result-occurrences-${hit.file_uuid}`;
   $: inlineDetailsId = `search-result-details-${hit.file_uuid}`;
@@ -171,6 +180,14 @@
       >
         {expanded ? $t('search.showLess') : $t('search.showMore', { count: hiddenCount })}
       </button>
+    {/if}
+    {#if showAllParams}
+      <a
+        class="text-btn show-all-in-file"
+        href={resolve(`/files/[id]?${showAllParams}`, { id: hit.file_uuid })}
+      >
+        {$t('search.showAllInFile', { count: hit.total_occurrences })}
+      </a>
     {/if}
     {#if panelMode}
       <button

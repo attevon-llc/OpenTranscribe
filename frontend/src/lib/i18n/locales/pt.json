@@ -2863,6 +2863,7 @@
   "search.reindexStarting": "Iniciando...",
   "search.reindexProgressBar": "Progresso da indexação de pesquisa",
   "search.showMore": "Mostrar mais {{count}} correspondências",
+  "search.showAllInFile": "Mostrar todas as {{count}} correspondências neste arquivo",
   "search.showLess": "Mostrar menos",
   "search.previewClip": "Reproduzir a partir daqui",
   "search.titleMatch": "Título",

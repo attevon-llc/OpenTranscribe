@@ -2847,6 +2847,7 @@
   "search.embeddingModel": "Modelo de Embedding",
   "search.embeddingModelDesc": "Seleccione el modelo de IA utilizado para la búsqueda semántica. Cambiar de modelo requiere reindexar todas las transcripciones.",
   "search.showMore": "Mostrar {{count}} coincidencias más",
+  "search.showAllInFile": "Mostrar las {{count}} coincidencias de este archivo",
   "search.showLess": "Mostrar menos",
   "search.previewClip": "Reproducir desde aquí",
   "search.titleMatch": "Título",

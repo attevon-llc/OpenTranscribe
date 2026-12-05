@@ -54,6 +54,27 @@ describe('SearchResultCard — compact result', () => {
     expect(container.querySelectorAll('.occurrence-row')).toHaveLength(1);
   });
 
+  it("links to the file's own find bar when the card holds fewer matches than the file has", () => {
+    const { getByRole } = render(SearchResultCard, {
+      props: {
+        hit: searchHit({ total_occurrences: 25 }),
+        query: '"next quarter" -budget',
+      },
+    });
+    const link = getByRole('link', { name: 'Show all 25 matches in this file' });
+    const url = new URL(link.getAttribute('href') as string, 'http://x');
+    expect(url.pathname).toBe('/files/file-1');
+    expect(url.searchParams.get('q')).toBe('"next quarter" -budget');
+    expect(url.searchParams.has('t')).toBe(true);
+  });
+
+  it('has no "show all" link when the card already lists every match', () => {
+    const { queryByRole } = render(SearchResultCard, {
+      props: { hit: searchHit(), query: 'roadmap' },
+    });
+    expect(queryByRole('link', { name: /Show all/ })).toBeNull();
+  });
+
   it('narrow layout: "Details" expands the info card inline', async () => {
     const { getByRole, getByText, container } = render(SearchResultCard, {
       props: { hit: searchHit(), panelMode: false },

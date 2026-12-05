@@ -32,6 +32,7 @@
   import TranscriptSegmentList from './TranscriptSegmentList.svelte';
   import { resolveGroupedSegments } from '$lib/transcript/resolveGroupedSegments';
   import { classifySegments, countByType } from '$lib/transcript/matchClassification';
+  import type { QueryMatchView } from '$lib/transcript/queryMatcher';
   import { appendSegmentPage, type SegmentPage, type SegmentBearingFile } from '$lib/fileDetail/segmentSync';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -60,6 +61,7 @@
   // --- mode="search" props (self-fetching — issue #755 J3) --------------------------------
   export let fileUuid = '';
   export let searchQuery = '';
+  export let searchQueryMatch: QueryMatchView | null = null;
   export let occurrences: SearchOccurrence[] = [];
 
   const dispatch = createEventDispatcher<{
@@ -374,6 +376,7 @@
         editingSegmentText=""
         savingTranscript={false}
         searchQuery={mode === 'file' ? '' : searchQuery}
+        searchQueryMatch={mode === 'file' ? null : searchQueryMatch}
         {segmentClassification}
         totalSegments={activeTotalSegments}
         hasMoreSegments={activeHasMore}

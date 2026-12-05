@@ -2942,6 +2942,7 @@
   "search.reindexStarting": "Запуск...",
   "search.reindexProgressBar": "Ход индексации поиска",
   "search.showMore": "Показать ещё совпадений: {{count}}",
+  "search.showAllInFile": "Показать все совпадения в этом файле: {{count}}",
   "search.showLess": "Показать меньше",
   "search.previewClip": "Воспроизвести с этого места",
   "search.titleMatch": "Название",

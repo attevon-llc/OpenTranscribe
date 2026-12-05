@@ -2798,6 +2798,7 @@
   "search.reindexStarting": "시작하는 중...",
   "search.reindexProgressBar": "검색 색인 진행률",
   "search.showMore": "일치 항목 {{count}}개 더 보기",
+  "search.showAllInFile": "이 파일의 일치 항목 {{count}}개 모두 보기",
   "search.showLess": "간략히 보기",
   "search.previewClip": "이 지점부터 재생",
   "search.titleMatch": "제목",

@@ -47,6 +47,7 @@ from app.services.search import collapsed_search
 from app.services.search import facets
 from app.services.search import filters as search_filters
 from app.services.search import highlighting
+from app.services.search import hybrid_highlight
 from app.services.search import query_building
 from app.services.search import result_processing
 from app.services.search import semantic_clause
@@ -114,6 +115,7 @@ class HybridSearchService:
     _build_collapsed_bm25_body = staticmethod(collapse_bodies._build_collapsed_bm25_body)
     _execute_split_bm25_collapse = staticmethod(split_bm25._execute_split_bm25_collapse)
     _hydrate_page_highlights = staticmethod(split_bm25._hydrate_page_highlights)
+    _hydrate_hybrid_highlights = staticmethod(hybrid_highlight.hydrate_hybrid_highlights)
     _detect_keyword_match_fallback = staticmethod(highlighting._detect_keyword_match_fallback)
     _process_inner_hits = staticmethod(result_processing._process_inner_hits)
     _normalize_relevance_percent = staticmethod(result_processing._normalize_relevance_percent)

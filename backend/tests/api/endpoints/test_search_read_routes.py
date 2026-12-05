@@ -85,7 +85,33 @@ def test_count_of_an_unmatchable_query_is_zero(client, user_token_headers):
         response = client.get(COUNT, headers=user_token_headers, params={"q": uuid_pkg.uuid4().hex})
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"total": 0}
+    assert response.json()["total"] == 0
+
+
+def test_count_returns_the_parsed_query_the_find_bar_matches_by(client, user_token_headers):
+    """The count carries the one parser's reading of ``q`` (phrase, exclusion, prefix, OR).
+
+    The in-file find bar applies this view to loaded text instead of parsing the query itself
+    (#1076 SQ-H). Engine substituted.
+    """
+    engine = _StandInEngine(total=4)
+    index_patch, infra_patch = _standin_count_engine(engine)
+
+    with index_patch, infra_patch:
+        response = client.get(
+            COUNT,
+            headers=user_token_headers,
+            params={"q": '"next quarter" OR plan* -budget speaker:Ana'},
+        )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["query"] == {
+        "include": [
+            {"text": "next quarter", "phrase": True, "prefix": False},
+            {"text": "plan", "phrase": False, "prefix": True},
+        ],
+        "exclude": [{"text": "budget", "phrase": False, "prefix": False}],
+    }
 
 
 def test_count_returns_the_engines_total(client, user_token_headers):
@@ -102,7 +128,7 @@ def test_count_returns_the_engines_total(client, user_token_headers):
         response = client.get(COUNT, headers=user_token_headers, params={"q": "pricing"})
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"total": 137}
+    assert response.json()["total"] == 137
     assert engine.bodies[0]["size"] == 0
     assert engine.bodies[0]["track_total_hits"] is True
 

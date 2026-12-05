@@ -2767,6 +2767,7 @@
   "search.reindexStarting": "開始中...",
   "search.reindexProgressBar": "検索インデックス作成の進行状況",
   "search.showMore": "さらに {{count}} 件表示",
+  "search.showAllInFile": "このファイルの {{count}} 件の一致をすべて表示",
   "search.showLess": "折りたたむ",
   "search.previewClip": "この位置から再生",
   "search.titleMatch": "タイトル",

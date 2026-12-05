@@ -62,3 +62,7 @@ empty set and got **every snippet on every page verbatim**. Four things about th
 Not masked, deliberately: `title_highlighted` and `speaker_highlighted`. Both are
 user-assigned labels rather than transcript text, and masking a speaker name is what the
 speaker plane exists to let people *set*.
+
+## Semantic passage marks (#1076 SQ-H)
+
+`semantic_highlight.mark_semantic_sentences` wraps the sentence of a semantic-only snippet closest to the query in `<mark class="semantic">` BEFORE `mask_snippets` runs. The tag split above is what keeps that safe: the sentence's text runs are masked and the tags restored, so a masked sentence stays masked inside its mark (`test_semantic_highlight.py::test_a_marked_sentence_is_masked_by_the_viewers_policy`), and a fail-closed page has no snippet text to mark. The pick embeds the unmasked snippet inside the deployment under the embedding egress guard; the budget, the cap and the skip counter are in the module docstring.

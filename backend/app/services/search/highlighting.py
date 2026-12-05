@@ -14,7 +14,10 @@ from typing import Any
 
 from nltk.stem import SnowballStemmer
 
+from app.services.search.query_view import highlight_terms
+from app.services.search.query_view import highlight_words
 from app.services.search.search_types import SearchHit
+from app.services.search.semantic_highlight import mark_semantic_sentences
 
 
 def _sanitize_html(text: str) -> str:
@@ -201,7 +204,7 @@ class QueryHighlightContext:
                 ``None`` or an unstemmed language means the words are their own stems.
         """
         stem_language = snowball_language_for(language)
-        query_words = [w.lower() for w in query.split() if len(w) >= 2]
+        query_words = [w.lower() for w in highlight_words(query) if len(w) >= 2]
         query_stems = [
             _get_word_stem(w, stem_language) if stem_language else w for w in query_words
         ]
@@ -315,6 +318,40 @@ def _extract_highlighted_field(
     return ""
 
 
+WordPattern = tuple[str, re.Pattern[str], re.Pattern[str]]
+
+
+def build_word_patterns(query: str, language: str | None) -> list[WordPattern]:
+    """Word-boundary patterns for the keyword fallback, one per term the query wants found.
+
+    Terms come from the parsed query (``query_view``): an excluded ``-word`` is never a pattern,
+    and a quoted phrase is ONE pattern whose words must be adjacent. Stemming follows the
+    document's language so the pattern matches the way the index analyzed it.
+    """
+    stem_language = snowball_language_for(language)
+    patterns: list[WordPattern] = []
+    for term in highlight_terms(query):
+        words = [w.lower() for w in term.split()]
+        if not words or (len(words) == 1 and len(words[0]) < 2):
+            continue
+        lowered = " ".join(words)
+        if len(words) > 1:
+            body = r"\s+".join(re.escape(w) for w in words)
+            phrase = re.compile(rf"\b{body}\b", re.IGNORECASE)
+            patterns.append((lowered, phrase, phrase))
+            continue
+        word = words[0]
+        stem = _get_word_stem(word, stem_language) if stem_language else word
+        patterns.append(
+            (
+                word,
+                re.compile(rf"\b{re.escape(word)}\w{{0,5}}\b", re.IGNORECASE),
+                re.compile(rf"\b{re.escape(stem)}\w{{0,5}}\b", re.IGNORECASE),
+            )
+        )
+    return patterns
+
+
 def _detect_keyword_match_fallback(
     inner_source: dict[str, Any],
     word_patterns: list[tuple[str, re.Pattern[str], re.Pattern[str]]],
@@ -401,10 +438,11 @@ def _apply_semantic_highlights(results: list[SearchHit], query: str) -> None:
     # library returns a mixed-language page.
     contexts: dict[str, QueryHighlightContext] = {}
     sem_words: set[str] = set()
+    sentence_marked = mark_semantic_sentences(results, query)
     for hit in results:
         ctx = contexts.get(hit.language)
         if ctx is None:
             ctx = contexts[hit.language] = QueryHighlightContext.from_query(query, hit.language)
         for occ in hit.occurrences:
-            if not occ.has_keyword_match:
+            if not occ.has_keyword_match and id(occ) not in sentence_marked:
                 occ.snippet = _add_semantic_highlights(occ.snippet, query, sem_words, ctx)

@@ -8997,8 +8997,10 @@ export interface paths {
          * Search Match Count
          * @description Lightweight transcript match-count for the in-page find bar.
          *
-         *     Returns just ``{"total": N}`` — the number of transcript chunks matching ``q``
-         *     (optionally within a single file). This is intentionally far cheaper than the full
+         *     Returns ``{"total": N, "query": {"include": [...], "exclude": [...]}}``: the number of
+         *     transcript chunks matching ``q`` (optionally within a single file), and what the parsed
+         *     query looks for, so the find bar matches loaded text by the same rules the results page
+         *     searched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full
          *     hybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),
          *     so it stays fast under concurrent use: the find bar polls it as the user types to
          *     learn whether matches exist beyond the segments currently loaded in the browser.
@@ -9048,6 +9050,36 @@ export interface paths {
          *     request's bypass sees the whole scope). A single-tenant deployment lists everything.
          */
         get: operations["get_degraded_embeddings_api_search_degraded_embeddings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/did-you-mean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Did You Mean
+         * @description A spelling correction the caller could actually find, never applied automatically.
+         *
+         *     The suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,
+         *     availability and hidden-file scope, so a term that exists only in files the caller cannot
+         *     read is never offered (``services/search/did_you_mean.py``).
+         *
+         *     Args:
+         *         q: The query that found few or no results.
+         *
+         *     Returns:
+         *         ``{"suggestion": {"text", "highlighted"} | null}``.
+         */
+        get: operations["search_did_you_mean_api_search_did_you_mean_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20254,6 +20286,40 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * QueryMatchItemSchema
+         * @description One word or phrase the query asks to find in a transcript (#1076 SQ-H).
+         */
+        QueryMatchItemSchema: {
+            /**
+             * Phrase
+             * @description A quoted phrase: its words must be adjacent
+             * @default false
+             */
+            phrase: boolean;
+            /**
+             * Prefix
+             * @description A `word*` prefix match (`text` has no `*`)
+             * @default false
+             */
+            prefix: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
+         * QueryMatchViewSchema
+         * @description What the parsed query looks for, so the in-file find bar matches by the results page's rules.
+         *
+         *     ``include`` are the words and phrases to mark; ``exclude`` are the ``-word`` / ``-"phrase"``
+         *     exclusions, which keep a segment from being a match. Produced by the one parser
+         *     (``services/search/query_view``); the SPA never re-parses the query.
+         */
+        QueryMatchViewSchema: {
+            /** Exclude */
+            exclude?: components["schemas"]["QueryMatchItemSchema"][];
+            /** Include */
+            include?: components["schemas"]["QueryMatchItemSchema"][];
+        };
         /** QuestionStats */
         QuestionStats: {
             /**
@@ -21054,6 +21120,15 @@ export interface components {
             subject_type: "org_member" | "organization";
             /** Subject User Uuid */
             subject_user_uuid?: string | null;
+        };
+        /**
+         * SearchCountResponse
+         * @description ``GET /search/count``: matching chunks, and the parsed query the count was run for.
+         */
+        SearchCountResponse: {
+            query: components["schemas"]["QueryMatchViewSchema"];
+            /** Total */
+            total: number;
         };
         /**
          * SearchFacets
@@ -37887,9 +37962,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["SearchCountResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37907,6 +37980,39 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_did_you_mean_api_search_did_you_mean_get: {
+        parameters: {
+            query: {
+                q: string;
             };
             header?: never;
             path?: never;

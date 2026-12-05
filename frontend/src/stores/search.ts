@@ -1,4 +1,5 @@
 import { writable, derived } from 'svelte/store';
+import { readQueryMatchView, type QueryMatchView } from '$lib/transcript/queryMatcher';
 
 export interface SearchOccurrence {
   snippet: string;
@@ -71,6 +72,9 @@ type SourceCounts = Partial<Record<SearchSource, number | null>>;
 
 export interface SearchResponse {
   query: string;
+  // What the server's parser read from `query` (phrases, -x, OR, word*), for in-transcript
+  // highlighting by the same rules as the results.
+  query_match?: QueryMatchView;
   results: SearchHit[];
   total_results: number;
   total_files: number;
@@ -91,6 +95,7 @@ export interface SearchResponse {
 
 export interface SearchState {
   query: string;
+  queryMatch: QueryMatchView | null;
   results: SearchHit[];
   totalResults: number;
   totalFiles: number;
@@ -137,6 +142,7 @@ export interface SearchState {
 
 const initialState: SearchState = {
   query: '',
+  queryMatch: null,
   results: [],
   totalResults: 0,
   totalFiles: 0,
@@ -232,6 +238,7 @@ function createSearchStore() {
       update((s) => ({
         ...s,
         results: response.results,
+        queryMatch: readQueryMatchView(response.query_match),
         totalResults: response.total_results,
         totalFiles: response.total_files,
         page: response.page,

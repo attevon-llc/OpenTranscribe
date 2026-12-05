@@ -42,6 +42,7 @@
   export let totalSegments: number = 0;
   export let hasMoreSegments: boolean = false;
   export let loadingMoreSegments: boolean = false;
+  export let initialSearchQuery: string = '';
 
   const dispatch = createEventDispatcher();
   // A held file's transcript is read-only (legal-hold plan, Lane D); the note above says why.
@@ -193,6 +194,7 @@
         fileUuid={file?.uuid ?? ''}
         {hasMoreSegments}
         {loadingMoreSegments}
+        initialQuery={initialSearchQuery}
         disabled={!file?.transcript_segments?.length}
         on:searchResults={handleSearchResults}
         on:navigateToMatch={handleNavigateToMatch}

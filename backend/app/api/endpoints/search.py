@@ -32,6 +32,7 @@ from app.core.constants import SEARCH_MAX_PAGE_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.search import SearchCountResponse
 from app.schemas.search_facets import SearchFacets
 from app.services.collection_visibility import resolve_collection_filter
 from app.services.file_availability import unavailable_list_exempt
@@ -40,6 +41,7 @@ from app.services.redaction.config import resolve_effective_config
 from app.services.request_context import RequestContext
 from app.services.search.query_syntax import QuerySyntaxError
 from app.services.search.query_syntax_apply import apply_query_syntax
+from app.services.search.query_view import match_view
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +313,7 @@ def search_transcripts(
 
         payload = _search_response_to_schema(search_response)
         payload["query"] = q
+        payload["query_match"] = match_view(search_text)
         if syntax_ignored:
             payload["filters_applied"] = {
                 **payload["filters_applied"],
@@ -323,6 +326,7 @@ def search_transcripts(
         # and doesn't have to special-case an absent `results` key.
         payload = {
             "query": q,
+            "query_match": match_view(search_text),
             "results": [],
             "total_results": 0,
             "total_files": 0,
@@ -377,18 +381,20 @@ def search_transcripts(
     return payload
 
 
-@router.get("/count")
+@router.get("/count", response_model=SearchCountResponse)
 def search_match_count(
     q: str = Query(..., min_length=1, description="Search query"),
     file_uuid: str | None = Query(None, description="Scope the count to a single file (its UUID)."),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
-) -> dict[str, int]:
+) -> dict[str, Any]:
     """Lightweight transcript match-count for the in-page find bar.
 
-    Returns just ``{"total": N}`` — the number of transcript chunks matching ``q``
-    (optionally within a single file). This is intentionally far cheaper than the full
+    Returns ``{"total": N, "query": {"include": [...], "exclude": [...]}}``: the number of
+    transcript chunks matching ``q`` (optionally within a single file), and what the parsed
+    query looks for, so the find bar matches loaded text by the same rules the results page
+    searched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full
     hybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),
     so it stays fast under concurrent use: the find bar polls it as the user types to
     learn whether matches exist beyond the segments currently loaded in the browser.
@@ -447,7 +453,7 @@ def search_match_count(
             status_code=503,
             detail="Search is temporarily unavailable.",
         ) from e
-    return {"total": total}
+    return {"total": total, "query": match_view(count_text)}
 
 
 @router.get("/suggestions")

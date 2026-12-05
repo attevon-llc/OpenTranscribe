@@ -1242,6 +1242,16 @@ _set_frontend_bind_host() {
     grep -qE '^FRONTEND_BIND_HOST=.+' .env 2>/dev/null || _upsert_env FRONTEND_BIND_HOST "$1"
 }
 
+# The engine's internal secret is a FILE, not a .env value (docker-compose.engine.yml mounts it as
+# a compose secret): 32 random bytes as hex, mode 0600, created once and never printed.
+# scripts/lib/engine-overlay.sh does the same for a git checkout; this script is fetched and run
+# on its own, so it carries its own copy.
+_create_engine_secret() {
+    [ -s secrets/ot_engine_internal_secret ] && return 0
+    mkdir -p secrets
+    ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > secrets/ot_engine_internal_secret )
+}
+
 # Create .env from template and write all auto-generated credentials immediately.
 # Called only on a fresh install (no existing .env).
 _create_initial_env() {
@@ -1250,6 +1260,7 @@ _create_initial_env() {
     # `cp` inherits the umask (0644 on a default host), and the sed backup copy made by
     # _sed_env_inplace is created at the same mode for the duration of each call.
     ensure_env_permissions .env
+    _create_engine_secret
 
     _replace_env_value POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
     _replace_env_value MINIO_ROOT_PASSWORD "$MINIO_ROOT_PASSWORD"

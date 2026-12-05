@@ -260,6 +260,31 @@ check_huggingface_token() {
     exit 1
 }
 
+# The engine's pinned model set (engine/models/manifest.toml), pulled by `ot-engine models pull`
+# in a one-shot container of the engine image: the only code of the engine that touches the
+# network, and never run in the serving container. Skipped when OT_ENGINE_MODELS=false, or when
+# the image is not built here (OT_ENGINE_MODELS=true makes that an error). `verify` then writes
+# the provisioning marker the engine reads at start; it fails closed until the manifest carries
+# the sets' hashes, which is reported, not fatal.
+download_engine_models() {
+    local image="${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}" mode="${OT_ENGINE_MODELS:-auto}"
+    [ "$mode" = "false" ] && return 0
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        [ "$mode" = "true" ] || return 0
+        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build --with-engine)"
+        return 1
+    fi
+    mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"
+    print_info "Pulling the engine's pinned models with $image (licence and revision are printed)"
+    local models_dir
+    models_dir="$(realpath "$MODEL_CACHE_DIR/engine")"
+    docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -e HF_ENDPOINT -e HF_TOKEN \
+        -v "$models_dir:/models/engine" "$image" models pull --set diar || return 1
+    docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine" \
+        "$image" models verify --set diar \
+        || print_warning "engine models are downloaded but not verified yet (the manifest is not locked): the engine will report models_state=unverified"
+}
+
 download_models_docker() {
     print_header "Downloading AI Models"
 
@@ -378,6 +403,7 @@ download_models_docker() {
         # Create marker file to indicate successful download
         date -u +"%Y-%m-%dT%H:%M:%SZ" > "$MODEL_CACHE_DIR/.download_complete"
 
+        download_engine_models || return 1
         return 0
     else
         # Download failed - provide detailed error information

@@ -2031,6 +2031,7 @@ dependencies = [
  "libm",
  "libz-sys",
  "memmap2",
+ "ot-engine-core",
  "proptest",
  "safetensors",
  "serde",
@@ -2040,6 +2041,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
+ "uuid",
 ]
 
 [[package]]

@@ -39,6 +39,8 @@
 //!   through a history table; the scheduler gate is asked before every launch group. The lane
 //!   drives a [`lane::LaneDevice`]; [`lane::host`] is its CPU reference, and the CUDA device plugs
 //!   in behind the same trait once the step and search kernels land.
+//! - [`pipeline`]: the standalone window pipeline (`Transcriber`): windows of many jobs from a
+//!   bounded source, admitted in preferred batch sizes, results back in window order per job.
 //!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
@@ -53,6 +55,7 @@ pub mod lane;
 pub mod layout;
 pub mod manifest;
 pub mod parity;
+pub mod pipeline;
 pub mod reference;
 pub mod search;
 pub mod st;

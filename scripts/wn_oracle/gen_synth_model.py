@@ -76,6 +76,9 @@ def build_tokenizer(layout: dict, seed: int, path: Path) -> None:
         if tok.token_to_id(name) != idx:
             raise SystemExit(f'{name} has id {tok.token_to_id(name)}, layout says {idx}')
     tok.save(str(path))
+    path.write_text(
+        path.read_text() + '\n'
+    )  # end-of-file-fixer would add it and break the manifest
 
 
 def suppress_lists(layout: dict, seed: int) -> tuple[list[int], list[int]]:

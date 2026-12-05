@@ -61,7 +61,7 @@ BASE_ENV = {
     'HOME': '/tmp',  # the upstream image already sets HOME=/tmp for uid 10001
 }
 
-#: ``scripts/diar-native-der-parity.py``'s own gate. "Parity" between two arms is meaningless
+#: the absolute ceiling of ``backend/tests/integration/test_diarization_parity_gate.py``. "Parity" between two arms is meaningless
 #: if both are simply bad, so an absolute ceiling is checked as well as the delta.
 DEFAULT_MAX_DER = 0.15
 
@@ -179,7 +179,7 @@ def to_annotation(segments: list[dict], uri: str):
 
 
 def score(reference, hypothesis) -> dict:
-    """DER/JER under the same settings ``scripts/diar-native-der-parity.py`` uses."""
+    """DER/JER under the same settings ``backend/tests/integration/test_diarization_parity_gate.py`` uses."""
     from pyannote.metrics.diarization import DiarizationErrorRate, JaccardErrorRate
 
     return {

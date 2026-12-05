@@ -80,7 +80,7 @@ Clip: `karpathy_10m.wav` (600 s, 2 speakers) against the maintainer's hand label
 | A′ — shipped, **after** the fix | `opentranscribe-backend:blas721` | `/opt/diar-native/lib/libopenblasp-r0.3.26.so` | 90 | 2 | **0.0669** | 0.0913 | 0.0729 |
 | CONTROL — broken | (arm A, all speech collapsed to 1 speaker) | — | 90 | 1 | 0.3301 | 0.3570 | 0.6449 |
 
-- **DER 6.69% on the shipped image**, against `diar-native-der-parity.py`'s own ≤ 0.15 gate.
+- **DER 6.69% on the shipped image**, against `backend/tests/integration/test_diarization_parity_gate.py`'s absolute ≤ 0.15 gate.
 - All three real arms are **bit-identical**: `segments`, `exclusive_segments` and `rttm` all
   equal, and the 2×256 PLDA centroids differ by **exactly 0.0**.
 - The **collapsed control** is the falsifiability check. Without it, "both arms agree" is
@@ -95,7 +95,7 @@ measurable.** The version gap has no effect on this architecture in either direc
 is exactly why the fix is low-risk here. On its own it says nothing about aarch64 — that
 took a separate run on real hardware, below.
 
-> These are **not** the same numbers as `scripts/diar-native-der-parity.py`'s recorded
+> These are **not** the same numbers as the retired `diar-native-der-parity.py` script's recorded
 > `native` row (103 segs, DER 0.0515) and should not be read as a regression against it.
 > That run was **CUDA**, driven through `ModelManager.diarize(audio)`; this one is
 > **`DIAR_MODE=cpu`**, posted straight to `/diarize` with a `wav_path`. Device and entry path

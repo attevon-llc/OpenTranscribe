@@ -242,3 +242,13 @@ def test_fake_commands_take_the_real_parameters():
 def test_the_not_faked_table_names_only_commands_the_app_still_sends():
     stale = set(NOT_FAKED) - _app_commands()
     assert stale == set(), f"NOT_FAKED entries the app no longer sends: {stale}"
+
+
+def test_rpush_appends_in_order_and_returns_the_new_length():
+    """redis-py: RPUSH appends at the tail, multi-value pushes keep argument order, and the
+    reply is the list length after the push (LPUSH is the head-inserting twin)."""
+    fake = FakeRedis()
+    assert fake.rpush("q", "a") == 1
+    assert fake.rpush("q", "b", "c") == 3
+    assert fake.lpush("q", "z") == 4
+    assert fake.lrange("q", 0, -1) == ["z", "a", "b", "c"]

@@ -129,6 +129,11 @@ class FakeRedis:
             bucket.insert(0, str(value))
         return len(bucket)
 
+    def rpush(self, name: str, *values: str) -> int:
+        bucket = self.lists.setdefault(name, [])
+        bucket.extend(str(value) for value in values)
+        return len(bucket)
+
     def lrange(self, name: str, start: int, end: int) -> list[str]:
         bucket = self.lists.get(name, [])
         return bucket[start : None if end == -1 else end + 1]

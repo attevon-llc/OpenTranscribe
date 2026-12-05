@@ -6,6 +6,10 @@
 //! there, so the interleaved video a demuxer skips (a `moov`-at-end MP4, a 5 GB file) is never
 //! downloaded.
 //!
+//! A session may fetch at most [`FETCH_BUDGET_FACTOR`] times the object's size in total; past that
+//! the read fails with `BudgetExceeded`, so seeking back and forth cannot turn into an endless
+//! download.
+//!
 //! Sizes are clamped so that the bound always holds: `read <= window / 4`, which leaves room for
 //! the chunk that straddles the read offset, the chunks the read still needs, and one fetch.
 
@@ -16,6 +20,10 @@ use bytes::{Bytes, BytesMut};
 
 use crate::source::{FetchError, MediaSource};
 
+/// Bytes a session may fetch, as a multiple of the object's size. A demuxer reads each byte about
+/// once; the rest is seeks back to an index and the odd re-read of a window.
+pub const FETCH_BUDGET_FACTOR: u64 = 4;
+
 /// The read-ahead window.
 pub struct RangeCache {
     source: Arc<dyn MediaSource>,
@@ -25,6 +33,7 @@ pub struct RangeCache {
     start: u64,
     chunks: VecDeque<Bytes>,
     held: usize,
+    fetched: u64,
 }
 
 impl RangeCache {
@@ -49,6 +58,7 @@ impl RangeCache {
             start: 0,
             chunks: VecDeque::new(),
             held: 0,
+            fetched: 0,
         })
     }
 
@@ -105,6 +115,10 @@ impl RangeCache {
             self.held -= front.len();
             self.chunks.pop_front();
         }
+        if self.fetched.saturating_add(want as u64) > self.size.saturating_mul(FETCH_BUDGET_FACTOR)
+        {
+            return Err(FetchError::BudgetExceeded);
+        }
         let chunk = self
             .source
             .read_at(at, u32::try_from(want).unwrap_or(u32::MAX))
@@ -114,6 +128,7 @@ impl RangeCache {
                 "the source returned an unexpected length".into(),
             ));
         }
+        self.fetched += chunk.len() as u64;
         self.held += chunk.len();
         self.chunks.push_back(chunk);
         Ok(())
@@ -240,6 +255,25 @@ mod tests {
         assert!(cache.read_at(100, 4).await.unwrap().is_empty());
     }
 
+    #[tokio::test]
+    async fn seeking_back_and_forth_cannot_download_more_than_a_few_times_the_object() {
+        let src = Pattern::new(1000);
+        let mut cache = RangeCache::new(src.clone(), 64, 16).unwrap();
+        let mut ended = None;
+        for round in 0..10_000u64 {
+            let offset = if round % 2 == 0 { 0 } else { 500 };
+            if let Err(error) = cache.read_at(offset, 8).await {
+                ended = Some(error);
+                break;
+            }
+        }
+        assert!(
+            matches!(ended, Some(FetchError::BudgetExceeded)),
+            "{ended:?}"
+        );
+        assert!(src.fetched.load(Ordering::SeqCst) <= 4 * 1000);
+    }
+
     mod props {
         use proptest::prelude::*;
 
@@ -257,7 +291,12 @@ mod tests {
                 rt.block_on(async {
                     let mut cache = RangeCache::new(Pattern::new(size), window, read).unwrap();
                     for (offset, len) in reads {
-                        let got = cache.read_at(offset, len).await.unwrap();
+                        let got = match cache.read_at(offset, len).await {
+                            Ok(got) => got,
+                            // random seeks may legitimately spend the fetch budget of a tiny object
+                            Err(FetchError::BudgetExceeded) => break,
+                            Err(other) => return Err(TestCaseError::fail(format!("{other:?}"))),
+                        };
                         let want_len = (len as usize).min(cache.max_read());
                         prop_assert_eq!(&got[..], &expect(offset, want_len, size)[..]);
                         prop_assert!(cache.resident() <= window.max(4), "held {} > window {}", cache.resident(), window);

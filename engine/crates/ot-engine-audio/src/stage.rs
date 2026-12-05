@@ -154,6 +154,10 @@ fn source_error(fetch: &FetchError) -> EngineError {
         FetchError::Status(code) if (400..500).contains(code) => {
             EngineError::InvalidArgument(UserMessage(UNREADABLE.into()))
         }
+        // A decode that asks for far more bytes than the file holds is a broken or hostile file.
+        FetchError::BudgetExceeded => {
+            EngineError::InvalidArgument(UserMessage(crate::errors::text::GENERIC.into()))
+        }
         FetchError::Timeout | FetchError::Status(_) | FetchError::Transport(_) => {
             EngineError::Unavailable("source unavailable".into())
         }
@@ -199,6 +203,10 @@ mod tests {
         assert!(matches!(
             case(DecodeError::Child(FailureReason::Timeout)),
             EngineError::DeadlineExceeded
+        ));
+        assert!(matches!(
+            case(DecodeError::Source(F::BudgetExceeded)),
+            EngineError::InvalidArgument(_)
         ));
         assert!(matches!(
             engine_error(IngestError::Deadline),

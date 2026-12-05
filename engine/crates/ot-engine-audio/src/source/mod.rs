@@ -42,6 +42,10 @@ pub enum FetchError {
     /// The path is outside the scratch root or crosses a symlink.
     #[error("path escapes the scratch root")]
     PathEscape,
+    /// The session fetched more than a small multiple of the object's size (a hostile or broken
+    /// child seeking back and forth would otherwise make the engine download without end).
+    #[error("fetch budget exhausted")]
+    BudgetExceeded,
     /// A transport or I/O failure that is not one of the cases above.
     #[error("transport: {0}")]
     Transport(String),

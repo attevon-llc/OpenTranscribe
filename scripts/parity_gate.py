@@ -31,6 +31,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 SCORE_SCHEMA = 'ot-parity-score/v1'
 THRESHOLD_SCHEMA = 'ot-parity-thresholds/v1'
+# The families the thresholds file may name; ``--family`` accepts only these, and
+# ``test_parity_corpora`` checks every rule's family against this tuple.
+FAMILIES = ('whisper', 'parakeet', 'diar', 'light', 'fairness', 'lid', 'rss', 'cancel', 'reattach')
 _EPS = 1e-9  # float slack so a move of exactly the allowance passes
 
 
@@ -137,7 +140,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--scores', type=Path, required=True)
     parser.add_argument('--thresholds', type=Path, required=True)
-    parser.add_argument('--family', required=True)
+    parser.add_argument('--family', required=True, choices=FAMILIES)
     parser.add_argument('--key-prefix', help='gate only the family rules whose key starts so')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()

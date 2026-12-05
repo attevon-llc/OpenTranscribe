@@ -60,6 +60,14 @@ Plan: `v080_opt_wave0_baseline_and_gates_plan.md` §8. Baseline commit for B-row
 | C: long rows | Sun 12:00 onward, in agreed windows | B2: exclusive. B4: shared. | B2 duration curve, full corpus (~58 h sequential; may be split by ladder across nights); B4 Tier F accuracy (~2.7 h GPU) | B2 is timing, so exclusive; B4 is accuracy, so shared |
 | M0-N | inside phase B | exclusive | native Whisper spike S11 measurements, turbo and large-v3 | timing |
 
+**Owner rule, 2026-12-05 (overrides the windows above):** no multi-hour soak runs just to show
+something works. Every row runs on a **handful of real files**: phase A uses the O20 set (21 windows:
+Karpathy, clip30 and four AMI meetings); B3 uses one AMI meeting, one ICSI meeting and Karpathy. Phase B
+times **the same handful** on v0.7.0 (a213e319d) and on the Rust engine: B1 at concurrency 1 and 2 only,
+plus B6 cold start and image size, in about an hour. B2 (full-corpus duration curve) and B4 (Tier F) are
+dropped from M0, and run only if a measured difference needs explaining. The question every row answers
+is: **does the Rust path give the same results as v0.7.0, and how much faster and smaller is it?**
+
 B7 (#713 multi-GPU rows) is **deferred**: GPU 2 is OpenProcessor's.
 
 Every timing row records `uptime`, `/proc/loadavg`, the `overlap.owner` contents, and `nvidia-smi` at its start and end. A row whose 1-minute load exceeded 8 is re-run.

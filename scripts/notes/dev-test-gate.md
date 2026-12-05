@@ -16,8 +16,13 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   Mode flags are composable (union their phases). **Overlay auto-orchestration**
   (`scripts/lib/dev-test-overlays.sh`, issue #630): mock-LLM/Keycloak/LDAP test containers
   needed by the requested phase start automatically and tear back down on exit, restoring any
-  `auth_config` DB setting (`oidc_enabled`/`ldap_enabled`) they flipped — an overlay already
-  running before the script started is left alone. `--all-overlays` also brings up
+  `auth_config` DB setting they flipped — an overlay already running before the script started
+  is left alone. `ldap_enabled` is forced on for the LDAP overlay; `oidc_enabled` is only
+  snapshotted and restored, never forced, because OIDC without a configured client is a broken
+  login page (`client_id=` in the authorize URL — the deterministic v0.8.0 T1 OIDC red).
+  `test_ldap_oidc.py` provisions the Keycloak realm, client and users and configures the app
+  itself, and is the one OIDC login suite; for a fresh stack run it with
+  `scripts/run-auth-e2e.sh --fresh <name>`. `--all-overlays` also brings up
   `--with-watch` (the only `all`-tier overlay; `mock-asr` and `diar-native` are `auto`-tier, started
   by the phase that needs them); `--with-gpu-scale` exercises the multi-GPU worker topology
   and auto-skips with a clear message on a single-GPU deployment (never auto-started under any

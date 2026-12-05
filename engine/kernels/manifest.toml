@@ -17,3 +17,45 @@ project = "ot-engine"
 name = "topk"
 state = "built"
 entry_points = ["topk_chunks", "topk_merge"]
+
+[[area]]
+project = "whisper"
+name = "wenc"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wgelu"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wattn"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wdec"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wsearch"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "walign"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wmel"
+state = "source-only"
+entry_points = []

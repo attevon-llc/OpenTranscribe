@@ -36,11 +36,17 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.
-        ("ot-whisper", Some(&[][..])),
+        // Its only internal dependencies are its own generated kernel artifact crates (WN-11).
+        (
+            "ot-whisper",
+            Some(&["ot-whisper-ptx-sm75", "ot-whisper-ptx-sm80"][..]),
+        ),
         ("ot-whisper-bench", Some(&["ot-whisper"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
         ("ot-ptx-sm120", Some(&[][..])),
+        ("ot-whisper-ptx-sm75", Some(&[][..])),
+        ("ot-whisper-ptx-sm80", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

@@ -1,0 +1,46 @@
+[package]
+name = "ot-whisper-kernels"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "cuda-oxide device kernels of OpenTranscribe's native Whisper runtime, compiled offline to PTX and cubins"
+license = "Apache-2.0"
+
+# Standalone, like ot-engine-kernels: cuda-oxide needs the pinned nightly (../rust-toolchain.toml)
+# and CUDA 13, so this crate is outside the engine workspace and is only built by
+# `cargo xtask kernels build --project whisper` in the pinned builder image
+# (engine/docker/Dockerfile.kernel-builder). cudakit-build requires its own `[workspace]` table,
+# its own Cargo.lock and no path dependencies: the source hash of each area manifest covers this
+# directory only. The project's pins live in engine/xtask/src/kernels/projects.rs (`WHISPER`).
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+# One feature per kernel area (WN plan section 2.4). `cargo xtask kernels build --project whisper`
+# compiles the crate once per area and tier, so each area is its own PTX module and the host
+# looks entries up by name inside it.
+[features]
+# Encoder glue: conv im2col, positions, layer norms, bias fill, cross K/V packing (LN-B1).
+wenc = []
+# Exact-erf GELU through libdevice's `__nv_erff`, its own area because a libdevice call moves an
+# area from `llc` to the libdevice link path (WN plan F9, LN-B1).
+wgelu = []
+# Fused encoder self-attention; its kernels need `mma.sync` and `cp.async`, so the sm75
+# variant only traps and the host never loads it (LN-B1).
+wattn = []
+# Decoder step kernels (LN-B2).
+wdec = []
+# Logit rules, greedy choice, beam search, sampling, token probabilities (LN-B4).
+wsearch = []
+# Alignment-head post-processing (LN-B4).
+walign = []
+# Device log-mel (LN-B3).
+wmel = []
+# The sm_80 PTX tier, above the sm_75 baseline.
+tier-sm80 = []
+
+[dependencies]
+# Keep the rev equal to the `cuda_oxide_rev` pin in engine/xtask/src/kernels/projects.rs and the
+# CUDA_OXIDE_REV build argument of engine/docker/Dockerfile.kernel-builder.
+cuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "918bbde123671153b29a89542f1781f1c7494c14" }

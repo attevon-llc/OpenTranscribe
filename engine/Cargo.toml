@@ -20,6 +20,8 @@ members = [
   "crates/ot-ptx-sm75",
   "crates/ot-ptx-sm80",
   "crates/ot-ptx-sm120",
+  "crates/ot-whisper-ptx-sm75",
+  "crates/ot-whisper-ptx-sm80",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -30,7 +32,8 @@ version = "0.8.0"
 edition = "2024"
 # speakrs 0.8.1 and scriptrs 0.5.1 declare 1.96 (F17); rust-toolchain.toml pins the compiler.
 rust-version = "1.96"
-# D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-* crates, which
+# D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-* and
+# ot-whisper-ptx-* crates, which
 # say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional).
 license = "AGPL-3.0-or-later"
 publish = false
@@ -135,6 +138,8 @@ ot-whisper = { path = "crates/ot-whisper" }
 ot-ptx-sm75 = { path = "crates/ot-ptx-sm75" }
 ot-ptx-sm80 = { path = "crates/ot-ptx-sm80" }
 ot-ptx-sm120 = { path = "crates/ot-ptx-sm120" }
+ot-whisper-ptx-sm75 = { path = "crates/ot-whisper-ptx-sm75" }
+ot-whisper-ptx-sm80 = { path = "crates/ot-whisper-ptx-sm80" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -92,7 +92,7 @@ impl Fixture {
         fixture.write("crates/ot-ptx-sm75/Cargo.toml", "");
         fixture.tool("bin/cargo", FAKE_CARGO);
         fixture.tool("cuda/bin/ptxas", FAKE_PTXAS);
-        let out = fixture.xtask(&["kernels", "embeds"]);
+        let out = fixture.xtask(&["kernels", "embeds", "--project", "ot-engine"]);
         assert!(out.status.success(), "{}", stderr(&out));
         fixture
     }
@@ -141,7 +141,7 @@ impl Fixture {
     /// `kernels build` with a canned PTX module exporting `entries`.
     fn build(&self, entries: &[&str]) -> Output {
         self.write("canned.ptx", &ptx(entries));
-        self.xtask(&["kernels", "build"])
+        self.xtask(&["kernels", "build", "--project", "ot-engine"])
     }
 }
 
@@ -152,14 +152,14 @@ fn stderr(out: &Output) -> String {
 #[test]
 fn a_source_only_project_with_kernels_off_passes() {
     let fixture = Fixture::new(&[]);
-    let out = fixture.xtask(&["kernels", "check"]);
+    let out = fixture.xtask(&["kernels", "check", "--project", "ot-engine"]);
     assert!(out.status.success(), "{}", stderr(&out));
 }
 
 #[test]
 fn source_only_with_kernels_enabled_fails() {
     let fixture = Fixture::new(&["kernels"]);
-    let out = fixture.xtask(&["kernels", "check"]);
+    let out = fixture.xtask(&["kernels", "check", "--project", "ot-engine"]);
     assert!(!out.status.success());
     let message = stderr(&out);
     assert!(
@@ -180,13 +180,18 @@ fn a_built_area_passes_and_a_planted_hash_mismatch_fails() {
         std::fs::read_to_string(fixture.path("crates/ot-engine-gpu/src/embedded.rs")).unwrap();
     assert!(embeds.contains("\"ptx/topk.sm75\""), "{embeds}");
     // Once built, kernels may be on: the gate only guards source-only projects.
-    assert!(fixture.xtask(&["kernels", "check"]).status.success());
+    assert!(
+        fixture
+            .xtask(&["kernels", "check", "--project", "ot-engine"])
+            .status
+            .success()
+    );
 
     let file = fixture.path("crates/ot-ptx-sm75/ptx/topk.sm75.ptx");
     let mut text = std::fs::read_to_string(&file).unwrap();
     text.push_str("// edited by hand\n");
     std::fs::write(&file, text).unwrap();
-    let out = fixture.xtask(&["kernels", "check"]);
+    let out = fixture.xtask(&["kernels", "check", "--project", "ot-engine"]);
     assert!(!out.status.success());
     let message = stderr(&out);
     assert!(
@@ -214,7 +219,7 @@ fn a_listed_entry_point_missing_from_the_source_fails() {
         "kernels/ot-engine-kernels/src/topk.rs",
         &KERNEL_SOURCE.replace("topk_merge", "topk_merged"),
     );
-    let out = fixture.xtask(&["kernels", "check"]);
+    let out = fixture.xtask(&["kernels", "check", "--project", "ot-engine"]);
     assert!(!out.status.success());
     let message = stderr(&out);
     assert!(
@@ -227,7 +232,7 @@ fn a_listed_entry_point_missing_from_the_source_fails() {
 fn a_stale_embed_module_fails() {
     let fixture = Fixture::new(&[]);
     fixture.write("crates/ot-engine-gpu/src/embedded.rs", "// edited\n");
-    let out = fixture.xtask(&["kernels", "check"]);
+    let out = fixture.xtask(&["kernels", "check", "--project", "ot-engine"]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("embedded.rs is missing or stale"),

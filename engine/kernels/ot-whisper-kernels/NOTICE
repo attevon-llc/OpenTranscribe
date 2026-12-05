@@ -1,0 +1,71 @@
+ot-whisper-kernels
+Copyright 2026 The OpenTranscribe authors. Licensed under the Apache License, Version 2.0
+(engine/kernels/LICENSE).
+
+Parts of these kernels are ported from the projects below. A ported kernel names its source file
+and lines in its doc comment. Their notices and licences are reproduced as they require.
+
+--------------------------------------------------------------------------------------------------
+mimizuku 0.1.0 (https://github.com/hayatree/mimizuku, commit 0a0aceddb2f4a9670388ca2eaa93d4a074f8365e)
+Licensed under Apache-2.0 OR MIT; used here under Apache-2.0. kernels/whisper.cu, src/model.rs.
+Its NOTICE, reproduced in full:
+
+mimizuku
+Copyright (c) 2026 hayatree
+
+mimizuku is an independent Rust and CUDA implementation of Whisper inference. It was written to match Hugging Face
+Transformers, so parts of it are translations of that code into another language, modified and restructured
+(batched decoding, CUDA graphs, own kernels). Those parts derive from:
+
+- Hugging Face Transformers (https://github.com/huggingface/transformers)
+  Copyright 2022-2024 The HuggingFace Inc. team; audio_utils.py also by the librosa and torchaudio authors
+  Apache License 2.0
+  Log-mel features (WhisperFeatureExtractor, mel filter bank), token timestamps from the alignment heads
+  (_extract_token_timestamps: normalisation, median filter, dynamic time warping), generation settings.
+
+- Whisper (https://github.com/openai/whisper)
+  Copyright (c) 2022 OpenAI, MIT License
+  Model architecture, byte-level BPE decoding, and the timing method that Transformers follows.
+
+The Apache License 2.0 is in LICENSE-APACHE. Whisper's MIT licence:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+  the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+No model weights are included.
+
+--------------------------------------------------------------------------------------------------
+faster-whisper 1.2.1 (https://github.com/SYSTRAN/faster-whisper, tag v1.2.1)
+CTranslate2 4.8.4 (https://github.com/OpenNMT/CTranslate2, tag v4.8.4)
+Logic ported from them (decoding and feature semantics) is reimplemented, not copied. MIT License:
+
+Copyright (c) 2023 SYSTRAN (faster-whisper)
+Copyright (c) 2019 The OpenNMT Authors (CTranslate2)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

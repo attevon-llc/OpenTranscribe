@@ -11,8 +11,10 @@ load time instead of skewing a metric.
 
 from __future__ import annotations
 
+import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 HYP_SCHEMA = 'ot-parity-hyp/v1'
@@ -33,12 +35,39 @@ class RefWord:
 
 
 @dataclass(frozen=True, slots=True)
+class HypWord:
+    w: str
+    start: float
+    end: float
+    speaker: str | None
+    p: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    start: float
+    end: float
+    speaker: str
+
+
+@dataclass(frozen=True, slots=True)
 class Reference:
     recording_id: str
     corpus: str
     words: tuple[RefWord, ...]
     turns_rttm: str
     scored_region: tuple[float, float]
+
+
+@dataclass(frozen=True, slots=True)
+class Hypothesis:
+    recording_id: str
+    system: str
+    words: tuple[HypWord, ...]
+    turns: tuple[Turn, ...]
+    duration_s: float | None
+    system_meta: dict[str, Any] = field(default_factory=dict)
+    audio_sha256: str | None = None
 
 
 def _number(value: Any, where: str, *, nullable: bool = False) -> float | None:
@@ -110,3 +139,90 @@ def parse_reference(doc: Any) -> Reference:
         turns_rttm=turns_rttm,
         scored_region=(lo, hi),
     )
+
+
+def parse_hypothesis(doc: Any) -> Hypothesis:
+    """Validate an ``ot-parity-hyp/v1`` document; words are returned ordered by start (stable)."""
+    doc = _check_schema(doc, HYP_SCHEMA)
+    words = []
+    for i, raw in enumerate(_require(doc, 'words', 'hypothesis')):
+        where = f'words[{i}]'
+        start, end = _span(raw, where, nullable=False)
+        assert start is not None and end is not None
+        p = _number(raw.get('p'), f'{where}.p', nullable=True)
+        words.append(HypWord(_word_text(raw, where), start, end, _speaker(raw, where), p))
+    words.sort(key=lambda w: w.start)
+    turns = []
+    for i, raw in enumerate(_require(doc, 'turns', 'hypothesis')):
+        where = f'turns[{i}]'
+        start, end = _span(raw, where, nullable=False)
+        assert start is not None and end is not None
+        speaker = _speaker(raw, where)
+        if speaker is None:
+            raise SchemaError(f'{where}.speaker: a turn needs a speaker label')
+        turns.append(Turn(start, end, speaker))
+    duration = _number(doc.get('duration_s'), 'duration_s', nullable=True)
+    meta = doc.get('system_meta') or {}
+    return Hypothesis(
+        recording_id=str(_require(doc, 'recording_id', 'hypothesis')),
+        system=str(_require(doc, 'system', 'hypothesis')),
+        words=tuple(words),
+        turns=tuple(turns),
+        duration_s=duration,
+        system_meta=dict(meta),
+        audio_sha256=doc.get('audio_sha256'),
+    )
+
+
+def _load_json(path: Path) -> Any:
+    try:
+        with path.open(encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SchemaError(f'{path}: {exc}') from exc
+
+
+def load_reference(path: Path) -> Reference:
+    try:
+        return parse_reference(_load_json(path))
+    except SchemaError as exc:
+        raise SchemaError(f'{path}: {exc}') from exc
+
+
+def load_hypothesis(path: Path) -> Hypothesis:
+    try:
+        return parse_hypothesis(_load_json(path))
+    except SchemaError as exc:
+        raise SchemaError(f'{path}: {exc}') from exc
+
+
+def _collect[T](source: Path, loader: Any, wanted: set[str] | None) -> dict[str, T]:
+    """Load ``source`` (a file, or a directory of ``*.json``) keyed by recording id.
+
+    With ``wanted`` set on a directory, a ``<recording_id>.json`` per wanted id is read directly
+    when present, so scoring 16 meetings never parses a 246-file reference tree.
+    """
+    if source.is_dir():
+        direct = [source / f'{rid}.json' for rid in sorted(wanted or ())]
+        files = (
+            direct if wanted and all(p.is_file() for p in direct) else sorted(source.glob('*.json'))
+        )
+    else:
+        files = [source]
+    found: dict[str, T] = {}
+    for path in files:
+        item = loader(path)
+        if item.recording_id in found:
+            raise SchemaError(f'{path}: duplicate recording_id {item.recording_id!r}')
+        found[item.recording_id] = item
+    return found
+
+
+def load_hypotheses(source: Path, wanted: set[str] | None = None) -> dict[str, Hypothesis]:
+    """Load one hypothesis file, or every ``*.json`` in a directory, keyed by recording id."""
+    return _collect(source, load_hypothesis, wanted)
+
+
+def load_references(source: Path, wanted: set[str] | None = None) -> dict[str, Reference]:
+    """Load one reference file, or every ``*.json`` in a directory, keyed by recording id."""
+    return _collect(source, load_reference, wanted)

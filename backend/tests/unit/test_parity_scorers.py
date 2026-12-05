@@ -21,7 +21,9 @@ _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "parity"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+import score_asr_parity
 from parity import ami_nxt
+from parity import asr_metrics
 from parity import icsi_nxt
 from parity import schema
 
@@ -34,6 +36,21 @@ def _ref_doc(words: list[dict[str, Any]], **over: Any) -> dict[str, Any]:
         "words": words,
         "turns_rttm": "REC1.rttm",
         "scored_region": [0.0, 100.0],
+    }
+    doc.update(over)
+    return doc
+
+
+def _hyp_doc(words: list[dict[str, Any]], **over: Any) -> dict[str, Any]:
+    doc: dict[str, Any] = {
+        "schema": "ot-parity-hyp/v1",
+        "recording_id": "REC1",
+        "system": "unit",
+        "system_meta": {},
+        "audio_sha256": None,
+        "duration_s": 100.0,
+        "words": words,
+        "turns": [],
     }
     doc.update(over)
     return doc
@@ -75,6 +92,27 @@ def test_reference_rejects_malformed_documents(mutate: Any, needle: str) -> None
     mutate(doc)
     with pytest.raises(schema.SchemaError, match=needle):
         schema.parse_reference(doc)
+
+
+def test_hypothesis_requires_times_and_sorts_by_start() -> None:
+    """Hypothesis words must be timed; the loader orders them by start so alignment is stable."""
+    doc = _hyp_doc(
+        [
+            {"w": "b", "start": 2.0, "end": 2.5, "speaker": "S1", "p": 0.9},
+            {"w": "a", "start": 1.0, "end": 1.5, "speaker": "S0"},
+        ]
+    )
+    hyp = schema.parse_hypothesis(doc)
+    assert [w.w for w in hyp.words] == ["a", "b"]
+
+    doc["words"].append({"w": "c", "start": None, "end": None, "speaker": "S0"})
+    with pytest.raises(schema.SchemaError, match="start"):
+        schema.parse_hypothesis(doc)
+
+
+def test_hypothesis_rejects_wrong_schema_tag() -> None:
+    with pytest.raises(schema.SchemaError, match="schema"):
+        schema.parse_hypothesis(_hyp_doc([], schema="ot-parity-ref/v1"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -165,3 +203,284 @@ def test_reference_doc_drops_end_before_start() -> None:
     assert doc["words"][0] == _w("do", 2162.31, None, "A")
     assert doc["words"][1] == _w("you", 2162.39, 2162.45, "A")
     schema.parse_reference(doc)
+
+
+# --------------------------------------------------------------------------------------------
+# ASR metrics
+# --------------------------------------------------------------------------------------------
+
+_TEXT = [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "golf",
+    "hotel",
+    "india",
+    "juliet",
+]
+
+
+def _base_ref(n: int = 10) -> list[dict[str, Any]]:
+    """Ten words, word i at [0.5 i, 0.5 i + 0.3]; speaker A for words 0-4, B for words 5-9."""
+    return [_w(_TEXT[i], 0.5 * i, 0.5 * i + 0.3, "A" if i < n // 2 else "B") for i in range(n)]
+
+
+def _hyp_from(
+    ref_words: list[dict[str, Any]],
+    *,
+    shift: Any = 0.0,
+    labels: dict[str, str] | None = None,
+    swap: tuple[int, ...] = (),
+) -> list[dict[str, Any]]:
+    """Hypothesis copy of ``ref_words``: start/end moved by ``shift(i)`` seconds.
+
+    Speakers are renamed through ``labels`` (default A->S0, B->S1); indices in ``swap`` get the
+    other speaker's label.
+    """
+    labels = labels or {"A": "S0", "B": "S1"}
+    other = {"S0": "S1", "S1": "S0"}
+    shift_fn = shift if callable(shift) else (lambda _i: shift)
+    out = []
+    for i, w in enumerate(ref_words):
+        spk = labels[w["speaker"]]
+        out.append(
+            {
+                "w": w["w"],
+                "start": w["start"] + shift_fn(i),
+                "end": w["end"] + shift_fn(i),
+                "speaker": other[spk] if i in swap else spk,
+            }
+        )
+    return out
+
+
+def _count(
+    ref_words: list[dict[str, Any]], hyp_words: list[dict[str, Any]], **hyp_over: Any
+) -> Any:
+    ref = schema.parse_reference(_ref_doc(ref_words))
+    hyp = schema.parse_hypothesis(_hyp_doc(hyp_words, **hyp_over))
+    return asr_metrics.count_recording(ref, hyp)
+
+
+def _metrics(ref_words: list[dict[str, Any]], hyp_words: list[dict[str, Any]], **over: Any) -> Any:
+    return asr_metrics.summarize([_count(ref_words, hyp_words, **over)])
+
+
+def test_identical_hyp_scores_perfect() -> None:
+    """Identical words, times and (renamed) speakers: every error metric is 0, every share 1."""
+    ref = _base_ref()
+    m = _metrics(ref, _hyp_from(ref))
+    for key in (
+        "wer",
+        "cpwer",
+        "wser",
+        "start_abs_median_s",
+        "start_abs_p90_s",
+        "end_abs_median_s",
+    ):
+        assert m[key]["value"] == 0.0, key
+    assert m["start_within_100ms"]["value"] == 1.0
+    assert m["start_within_200ms"]["value"] == 1.0
+    assert m["word_match_rate"]["value"] == 1.0
+    assert m["wer"]["n"] == 10
+
+
+def test_shifted_word_list_is_detected() -> None:
+    """The #880 acceptance test: a hypothesis shifted by +150 ms must read as shifted.
+
+    Every hyp word is exactly +0.150 s from its reference word, so by hand: median |Δstart| =
+    p90 = 0.150; the share within 100 ms is 0 of 10 = 0.0 and within 200 ms is 10 of 10 = 1.0;
+    the signed median (bias) is +0.150; after subtracting that bias every delta is 0, so the
+    corrected median is 0.0 and the corrected share within 100 ms is 1.0. Words and speakers are
+    untouched, so WER and WSER stay 0.
+    """
+    ref = _base_ref()
+    m = _metrics(ref, _hyp_from(ref, shift=0.150))
+    assert m["start_abs_median_s"]["value"] == pytest.approx(0.150)
+    assert m["start_abs_p90_s"]["value"] == pytest.approx(0.150)
+    assert m["end_abs_median_s"]["value"] == pytest.approx(0.150)
+    assert m["start_within_100ms"]["value"] == 0.0
+    assert m["start_within_200ms"]["value"] == 1.0
+    assert m["start_bias_s"]["value"] == pytest.approx(0.150)
+    assert m["start_bias_corrected_abs_median_s"]["value"] == pytest.approx(0.0)
+    assert m["start_bias_corrected_within_100ms"]["value"] == 1.0
+    assert m["wer"]["value"] == 0.0
+    assert m["wser"]["value"] == 0.0
+
+
+def test_timing_percentiles_match_hand_computation() -> None:
+    """Word i is late by 0.03 i s (i = 0..9), so |Δ| = [0, .03, .06, ..., .27].
+
+    Median = (0.12 + 0.15) / 2 = 0.135. p90 is linear interpolation at index 0.9 * 9 = 8.1,
+    i.e. 0.24 + 0.1 * (0.27 - 0.24) = 0.243 (numpy's default method). Within 100 ms (<= 0.10):
+    i = 0..3, so 4/10; within 200 ms (<= 0.20): i = 0..6, so 7/10. Bias = signed median = 0.135;
+    |Δ - 0.135| sorts to [.015,.015,.045,.045,.075,.075,.105,.105,.135,.135], median 0.075.
+    """
+    ref = _base_ref()
+    m = _metrics(ref, _hyp_from(ref, shift=lambda i: 0.03 * i))
+    assert m["start_abs_median_s"]["value"] == pytest.approx(0.135)
+    assert m["start_abs_p90_s"]["value"] == pytest.approx(0.243)
+    assert m["start_within_100ms"]["value"] == pytest.approx(0.4)
+    assert m["start_within_200ms"]["value"] == pytest.approx(0.7)
+    assert m["start_bias_s"]["value"] == pytest.approx(0.135)
+    assert m["start_bias_corrected_abs_median_s"]["value"] == pytest.approx(0.075)
+    np = pytest.importorskip("numpy")
+    assert m["start_abs_p90_s"]["value"] == pytest.approx(
+        float(np.percentile([0.03 * i for i in range(10)], 90))
+    )
+
+
+def test_wer_counts_substitution_and_insertion_after_normalising() -> None:
+    """ref "The cat sat, on the mat." vs hyp "the cat sit on the big mat".
+
+    Normalisation (lowercase, punctuation stripped) makes the first words identical. The edit
+    distance is 1 substitution (sat -> sit) + 1 insertion (big) = 2 errors over 6 reference words
+    = 0.333333; cross-checked against meeteval on the same normalised strings.
+    """
+    ref = [
+        _w(t, 0.5 * i, 0.5 * i + 0.3, "A")
+        for i, t in enumerate(["The", "cat", "sat,", "on", "the", "mat."])
+    ]
+    hyp_text = ["the", "cat", "sit", "on", "the", "big", "mat"]
+    hyp = [
+        {"w": t, "start": 0.5 * i, "end": 0.5 * i + 0.3, "speaker": "S0"}
+        for i, t in enumerate(hyp_text)
+    ]
+    m = _metrics(ref, hyp)
+    assert m["wer"]["value"] == pytest.approx(2 / 6)
+    assert m["wer"]["n"] == 6
+    from meeteval.wer import siso_word_error_rate
+
+    lib = siso_word_error_rate("the cat sat on the mat", "the cat sit on the big mat")
+    assert (lib.errors, lib.length) == (2, 6)
+
+
+def test_speaker_swap_raises_wser_not_wer() -> None:
+    """Swap the speaker label on words 0, 1, 5 and 6 (4 of 10); words and times are unchanged.
+
+    WER is 0 (same words). WSER: ref A has 3 words under hyp S0 and 2 under S1, ref B 2 under S0
+    and 3 under S1; the best one-to-one mapping is the identity (3 + 3 = 6 correct), so WSER =
+    4/10. cpWER: hyp S0 = "charlie delta echo foxtrot golf", hyp S1 = "alpha bravo hotel india
+    juliet"; identity mapping costs 4 (ref A vs S0: delete alpha bravo, insert foxtrot golf) + 2
+    (ref B vs S1: foxtrot golf -> alpha bravo) = 6 of 10 = 0.6; the crossed mapping costs 8.
+    """
+    ref = _base_ref()
+    hyp = _hyp_from(ref, swap=(0, 1, 5, 6))
+    m = _metrics(ref, hyp)
+    assert m["wer"]["value"] == 0.0
+    assert m["wser"]["value"] == pytest.approx(0.4)
+    assert m["cpwer"]["value"] == pytest.approx(0.6)
+
+    from meeteval.wer import cp_word_error_rate
+
+    by_spk = lambda words, key: {  # noqa: E731 - tiny local grouping helper
+        s: " ".join(w["w"] for w in words if w["speaker"] == s)
+        for s in {w["speaker"] for w in words}
+    }
+    lib = cp_word_error_rate(by_spk(ref, "speaker"), by_spk(hyp, "speaker"))
+    assert lib.error_rate == pytest.approx(0.6)
+
+
+def test_untimed_words_reduce_coverage_not_error() -> None:
+    """Half the reference words have ``start: null``: coverage is 0.5, timing uses the other half.
+
+    Words 0, 2, 4, 6, 8 are untimed. The 5 timed words are 0.05 s late, so on those the median
+    |Δstart| is 0.05 with n = 5 and timed_coverage = 5 matched-and-timed / 10 matched = 0.5.
+    The untimed words still count for WER (0) because their text matches.
+    """
+    ref = _base_ref()
+    hyp = _hyp_from(ref, shift=0.05)
+    for i in (0, 2, 4, 6, 8):
+        ref[i]["start"] = None
+    m = _metrics(ref, hyp)
+    assert m["start_abs_median_s"]["value"] == pytest.approx(0.05)
+    assert m["start_abs_median_s"]["n"] == 5
+    assert m["start_abs_median_s"]["timed_coverage"] == 0.5
+    assert m["wer"]["value"] == 0.0
+    assert m["wer"]["n"] == 10
+
+
+def test_asr_scores_only_the_hypothesis_audio() -> None:
+    """The crop trap for words: a 20 s reference against a hypothesis covering the first 10 s.
+
+    Reference words 0-4 sit in [0, 2.8], 5-9 in [2.5, 4.8] (all inside 10 s), so extend: words
+    10-19 at 10 + 0.5 k. A hypothesis of words 0-9 with duration_s 10 scores WER 0 on the
+    10 in-region words; uncropped it would miss 10 of 20 words (0.5).
+    """
+    ref = [_w(f"w{i}", 1.0 * i, 1.0 * i + 0.5, "A") for i in range(20)]
+    hyp = [{**w, "speaker": "S0"} for w in ref[:10]]
+    cropped = _metrics(ref, hyp, duration_s=10.0)
+    assert cropped["wer"]["value"] == 0.0
+    assert cropped["wer"]["n"] == 10
+    uncropped = _metrics(ref, hyp, duration_s=None)
+    assert uncropped["wer"]["value"] == pytest.approx(0.5)
+
+
+def test_aggregate_pools_errors_instead_of_averaging_rates() -> None:
+    """Recording 1: 10 words, 1 error. Recording 2: 5 words, 1 error.
+
+    Pooled WER = 2 / 15 = 0.133333; the mean of the two rates would be (0.1 + 0.2) / 2 = 0.15.
+    """
+    ref1 = _base_ref()
+    hyp1 = _hyp_from(ref1)
+    hyp1[3] = {**hyp1[3], "w": "wrong"}
+    ref2 = _base_ref(5)
+    hyp2 = _hyp_from(ref2)
+    hyp2[1] = {**hyp2[1], "w": "wrong"}
+    counts = [_count(ref1, hyp1), _count(ref2, hyp2)]
+    agg = asr_metrics.summarize(counts)
+    assert agg["wer"]["value"] == pytest.approx(2 / 15)
+    assert agg["wer"]["n"] == 15
+
+
+# --------------------------------------------------------------------------------------------
+# ASR CLI
+# --------------------------------------------------------------------------------------------
+
+
+def _write_inputs(tmp_path: Path, shift: float = 0.0) -> tuple[Path, Path]:
+    ref_words = _base_ref()
+    hyp_dir, ref_dir = tmp_path / "hyp", tmp_path / "ref"
+    hyp_dir.mkdir()
+    ref_dir.mkdir()
+    (ref_dir / "REC1.json").write_text(json.dumps(_ref_doc(ref_words)))
+    (hyp_dir / "REC1.json").write_text(json.dumps(_hyp_doc(_hyp_from(ref_words, shift=shift))))
+    return hyp_dir, ref_dir
+
+
+def test_determinism(tmp_path: Path) -> None:
+    """Two runs on the same inputs write byte-identical files."""
+    hyp_dir, ref_dir = _write_inputs(tmp_path, shift=0.0123)
+    outs = [tmp_path / "a.json", tmp_path / "b.json"]
+    for out in outs:
+        rc = score_asr_parity.main(
+            ["--hyp", str(hyp_dir), "--ref", str(ref_dir), "--out", str(out)]
+        )
+        assert rc == 0
+    assert outs[0].read_bytes() == outs[1].read_bytes()
+    doc = json.loads(outs[0].read_text())
+    assert doc["schema"] == "ot-parity-score/v1"
+    assert doc["kind"] == "asr"
+    assert doc["aggregate"]["start_abs_median_s"]["value"] == pytest.approx(0.0123)
+    assert doc["recordings"]["REC1"]["wer"]["value"] == 0.0
+
+
+def test_asr_cli_rejects_a_recording_without_a_reference(tmp_path: Path) -> None:
+    hyp_dir, ref_dir = _write_inputs(tmp_path)
+    rc = score_asr_parity.main(
+        [
+            "--hyp",
+            str(hyp_dir),
+            "--ref",
+            str(ref_dir),
+            "--out",
+            str(tmp_path / "o.json"),
+            "--recordings",
+            "NOPE",
+        ]
+    )
+    assert rc == 2
+    assert not (tmp_path / "o.json").exists()

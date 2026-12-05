@@ -184,6 +184,8 @@ def summarize(
     }
     out.update(_timing('start', [abs(d) for d in starts], start_cov, with_within=True))
     out.update(_timing('end', [abs(d) for d in ends], end_cov, with_within=False))
+    # Matched words that carry a timing on both sides; the light tier's "every word timed" row.
+    out['word_start_timed_coverage'] = report.metric(start_cov, matched)
     out['word_start_bias_s'] = report.metric(bias_s, len(starts), timed_coverage=start_cov)
     corrected = [abs(d - bias_s) for d in starts] if bias_s is not None else []
     out.update(_timing('start_bias_corrected', corrected, start_cov, with_within=True))

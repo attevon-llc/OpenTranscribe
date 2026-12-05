@@ -35,6 +35,36 @@
       "metric": "pct_start_within_200ms", "family": "parakeet", "direction": "higher_is_better",
       "bound": 0.90
     },
+    "fairness.short_file_ratio_min": {
+      "metric": "short_file_ratio", "family": "fairness", "direction": "higher_is_better",
+      "bound": 0.40,
+      "why": "G2: the shortest ladder file at concurrency 8 keeps at least 40% of its solo speed (v0.7.0 falls to about 13% on the A6000); read from bench_parallel/fairness.py"
+    },
+    "lid.wrong_routes_max": {
+      "metric": "wrong_routes", "family": "lid", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "G2: every non-European and multi-language clip goes to Whisper when Parakeet is asked; one wrong route fails the row"
+    },
+    "rss.per_job_mb_max": {
+      "metric": "per_job_mb", "family": "rss", "direction": "lower_is_better",
+      "bound": 300,
+      "why": "G2 (#1073): host memory per in-flight job at any duration, as anonymous memory (RssAnon above the idle baseline plus the decoder child's RSS); read from engine_probes.py rss"
+    },
+    "cancel.latency_s_max": {
+      "metric": "latency_s", "family": "cancel", "direction": "lower_is_better",
+      "bound": 2.0,
+      "why": "G2: a cancel reaches CANCELLED within 2 s; read from engine_probes.py cancel"
+    },
+    "reattach.ok_min": {
+      "metric": "ok", "family": "reattach", "direction": "higher_is_better",
+      "bound": 1,
+      "why": "G2: re-submitting a dropped job_id reattaches to the running job; read from engine_probes.py reattach"
+    },
+    "light.word_coverage_min": {
+      "metric": "word_start_timed_coverage", "family": "light", "direction": "higher_is_better",
+      "bound": 1.0,
+      "why": "G2: the light tier times 100% of its words (matched words with a timing on both sides); provisional, L2-R re-sets it from the measured run"
+    },
     "diar.der_collar_0.25": {
       "metric": "der_collar_0.25", "family": "diar", "direction": "lower_is_better",
       "max_delta_abs": 0.005,

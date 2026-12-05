@@ -272,6 +272,31 @@ def describe(client: Any | None = None, space_key: str | None = None) -> ChunkTo
     return topology_from_aliases(response or {}, legacy=legacy, space_key=space_key)
 
 
+def live_indices(client: Any | None = None) -> tuple[str, ...]:
+    """The live concrete index of EVERY family: the original one and each named space's.
+
+    For an index-level operation that must reach every vector space (an analyzer reload).
+    Empty when no family has a live index.
+
+    Raises:
+        OpenSearchException: the cluster could not answer.
+    """
+    client = client or _client.opensearch_client
+    if client is None:
+        return ()
+    found: set[str] = set()
+    original = describe(client).live_index
+    if original is not None:
+        found.add(original)
+    try:
+        # Each named family's read alias points at exactly its live index.
+        response = client.indices.get_alias(name=f"{read_alias()}__*")
+    except NotFoundError:
+        response = {}
+    found.update(response or {})
+    return tuple(sorted(found))
+
+
 def list_versioned_indices(client: Any | None = None, space_key: str | None = None) -> list[str]:
     """Every concrete versioned chunk index of one family, in or out of an alias."""
     client = client or _client.opensearch_client

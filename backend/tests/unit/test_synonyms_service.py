@@ -53,9 +53,7 @@ def saved(monkeypatch):
     )
     monkeypatch.setattr(synonyms, "session_scope", _no_database)
     monkeypatch.setattr(
-        synonyms.topology,
-        "describe",
-        lambda client: SimpleNamespace(live_index="transcript_chunks_v6_0001"),
+        synonyms.topology, "live_indices", lambda client: ("transcript_chunks_v6_0001",)
     )
     return store
 
@@ -164,3 +162,38 @@ def test_no_opensearch_client_is_a_reload_failure_that_undoes_the_file(tmp_path,
         synonyms.apply_state(None, enabled=True, rules=["a, b"], directory=tmp_path)
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
     assert _file(tmp_path).read_text().strip() == PLACEHOLDER_RULE
+
+
+def test_every_vector_spaces_live_index_reloads_the_instance_wide_rules(
+    tmp_path, saved, monkeypatch
+):
+    monkeypatch.setattr(
+        synonyms.topology,
+        "live_indices",
+        lambda client: ("transcript_chunks_v6_0001", "transcript_chunks__mpnet-768_0001"),
+    )
+    client = _Client()
+
+    synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+
+    assert [path for _, path in client.calls] == [
+        "/_plugins/_refresh_search_analyzers/transcript_chunks_v6_0001",
+        "/_plugins/_refresh_search_analyzers/transcript_chunks__mpnet-768_0001",
+    ]
+
+
+def test_a_space_whose_live_index_has_no_synonym_analyzer_needs_its_rebuild(
+    tmp_path, saved, monkeypatch
+):
+    monkeypatch.setattr(
+        synonyms.topology,
+        "live_indices",
+        lambda client: ("transcript_chunks__mpnet-768_0001",),
+    )
+
+    with pytest.raises(synonyms.SynonymsUnavailableError) as err:
+        synonyms.apply_state(
+            _Client(refreshed=()), enabled=True, rules=["a, b"], directory=tmp_path
+        )
+
+    assert err.value.code == synonyms.KEY_NEEDS_REBUILD

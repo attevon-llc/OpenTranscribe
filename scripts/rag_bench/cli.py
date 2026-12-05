@@ -29,6 +29,70 @@ def quiet_app_loggers() -> None:
     logging.getLogger('app.services.search.chunk_retrieval').setLevel(logging.WARNING)
 
 
+def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[str, Any] | None:
+    """``index_state`` plus the embedding provenance, or None over a mixed vector space."""
+    # The embedding model belongs in the CLAIM, not in runinfo.json (#437). A
+    # retrieval number is a statement about a corpus AND the model that vectorised
+    # it — swap the model and the same code over the same corpus produces a
+    # different number, so a baseline that does not name it cannot be compared to
+    # anything. The nine baselines committed before this field existed name no
+    # model, and — measured, not assumed — the cluster cannot supply one for them
+    # either: all 210,908 documents carry `embedding_model: "neural"`, #437's
+    # single UNKNOWN bucket. Their model is circumstantial (a 384-dimension index
+    # and a configured all-MiniLM-L6-v2), never provable. That is the whole cost
+    # of having recorded it late, and why it is recorded here rather than argued
+    # about later; `backend/tests/eval/baselines/README.md` classifies each one.
+    #
+    # Sourced from the DOCUMENTS, not from get_search_embedding_settings(). #437
+    # established that the settings are not authoritative about the vectors: two
+    # SystemSettings keys (search.embedding_model drives the index dimension,
+    # search.opensearch_model_id drives the pipeline) are written by different
+    # endpoints with nothing reconciling them, so a settings-derived label can
+    # name a model that never touched a single vector in this corpus. The survey
+    # aggregates what the indexed documents themselves report, which is the only
+    # thing that can be true about a measurement already taken.
+    try:
+        from app.services.search.embedding_provenance import survey_embedding_models
+        from app.services.search.settings_service import get_search_embedding_settings
+
+        provenance = survey_embedding_models(settings.OPENSEARCH_CHUNKS_INDEX)
+        configured_model, embedding_dimension = get_search_embedding_settings()
+        index_state = {
+            **index_state,
+            'embedding_models': list(provenance.known_models),
+            'embedding_verdict': provenance.verdict,
+            'embedding_unattributed': provenance.unattributed,
+            'embedding_dimension': embedding_dimension,
+            # Kept as a separate, differently-named field precisely so that
+            # drift between what is configured and what is indexed is visible
+            # in the committed baseline rather than collapsed into one number.
+            'configured_embedding_model': configured_model,
+        }
+    except (OpenSearchException, SQLAlchemyError, ImportError, OSError):  # recorded, not fatal
+        # Recorded rather than swallowed: "we could not read the model" and "the
+        # model is X" must not look the same in a committed baseline.
+        logger.warning('Could not resolve the embedding provenance', exc_info=True)
+        index_state = {
+            **index_state,
+            'embedding_models': [],
+            'embedding_verdict': 'UNRESOLVED',
+            'embedding_dimension': 0,
+        }
+    else:
+        # A mixed corpus makes the measurement meaningless rather than merely
+        # unlabelled: cosine between two models is not a similarity, so the
+        # ranking being scored fused two incomparable vector populations. Refuse
+        # to write a baseline nobody could correctly interpret later.
+        if provenance.mixed:
+            logger.error('%s', provenance.describe())
+            logger.error(
+                'Refusing to record a baseline over a mixed vector space — '
+                'reindex to one model first (GET /search/models/neural/status).'
+            )
+            return None
+    return index_state
+
+
 def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     args = build_parser().parse_args(argv)
     logging.basicConfig(
@@ -122,65 +186,10 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
             return 3
     index_state = index_reader.prepare_index(client, settings.OPENSEARCH_CHUNKS_INDEX)
 
-    # The embedding model belongs in the CLAIM, not in runinfo.json (#437). A
-    # retrieval number is a statement about a corpus AND the model that vectorised
-    # it — swap the model and the same code over the same corpus produces a
-    # different number, so a baseline that does not name it cannot be compared to
-    # anything. The nine baselines committed before this field existed name no
-    # model, and — measured, not assumed — the cluster cannot supply one for them
-    # either: all 210,908 documents carry `embedding_model: "neural"`, #437's
-    # single UNKNOWN bucket. Their model is circumstantial (a 384-dimension index
-    # and a configured all-MiniLM-L6-v2), never provable. That is the whole cost
-    # of having recorded it late, and why it is recorded here rather than argued
-    # about later; `backend/tests/eval/baselines/README.md` classifies each one.
-    #
-    # Sourced from the DOCUMENTS, not from get_search_embedding_settings(). #437
-    # established that the settings are not authoritative about the vectors: two
-    # SystemSettings keys (search.embedding_model drives the index dimension,
-    # search.opensearch_model_id drives the pipeline) are written by different
-    # endpoints with nothing reconciling them, so a settings-derived label can
-    # name a model that never touched a single vector in this corpus. The survey
-    # aggregates what the indexed documents themselves report, which is the only
-    # thing that can be true about a measurement already taken.
-    try:
-        from app.services.search.embedding_provenance import survey_embedding_models
-        from app.services.search.settings_service import get_search_embedding_settings
-
-        provenance = survey_embedding_models(settings.OPENSEARCH_CHUNKS_INDEX)
-        configured_model, embedding_dimension = get_search_embedding_settings()
-        index_state = {
-            **index_state,
-            'embedding_models': list(provenance.known_models),
-            'embedding_verdict': provenance.verdict,
-            'embedding_unattributed': provenance.unattributed,
-            'embedding_dimension': embedding_dimension,
-            # Kept as a separate, differently-named field precisely so that
-            # drift between what is configured and what is indexed is visible
-            # in the committed baseline rather than collapsed into one number.
-            'configured_embedding_model': configured_model,
-        }
-    except (OpenSearchException, SQLAlchemyError, ImportError, OSError):  # recorded, not fatal
-        # Recorded rather than swallowed: "we could not read the model" and "the
-        # model is X" must not look the same in a committed baseline.
-        logger.warning('Could not resolve the embedding provenance', exc_info=True)
-        index_state = {
-            **index_state,
-            'embedding_models': [],
-            'embedding_verdict': 'UNRESOLVED',
-            'embedding_dimension': 0,
-        }
-    else:
-        # A mixed corpus makes the measurement meaningless rather than merely
-        # unlabelled: cosine between two models is not a similarity, so the
-        # ranking being scored fused two incomparable vector populations. Refuse
-        # to write a baseline nobody could correctly interpret later.
-        if provenance.mixed:
-            logger.error('%s', provenance.describe())
-            logger.error(
-                'Refusing to record a baseline over a mixed vector space — '
-                'reindex to one model first (GET /search/models/neural/status).'
-            )
-            return 3
+    resolved = _with_embedding_provenance(index_state, settings)
+    if resolved is None:
+        return 3
+    index_state = resolved
 
     if settled is not None:
         # Only the settled counters go in the committed document. How many polls
@@ -192,6 +201,11 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
             'corpus_chunks': settled['chunks'],
             'expected_files': settled['expected_files'],
         }
+
+    if args.surface == 'search':
+        from rag_bench.search_surface import run_search_surface
+
+        return run_search_surface(args, loaded, user_id, client, settings, index_state, target)
 
     all_queries = []
     answer_queries = []

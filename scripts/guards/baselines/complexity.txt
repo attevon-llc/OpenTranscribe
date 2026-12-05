@@ -12,7 +12,7 @@ scripts/e2e_bench/stages.py::calculate_stages	24	complexity: decomposition plann
 scripts/generate-sbom-report.py::main	18	complexity: decomposition planned
 scripts/mutation-verify-apply.py::main	20	complexity: decomposition planned
 scripts/pyannote_direct/pipeline.py::load_pipeline	18	complexity: decomposition planned
-scripts/rag_bench/cli.py::main	23	complexity: decomposition planned
+scripts/rag_bench/cli.py::main	22	complexity: decomposition planned
 scripts/session_lifetime_audit/cli.py::main	21	complexity: decomposition planned
 scripts/session_lifetime_audit/scan.py::scan_source	21	complexity: decomposition planned
 scripts/vram-probe-diarization.py::run_one	16	complexity: decomposition planned

@@ -68,6 +68,31 @@ def build_parser() -> argparse.ArgumentParser:
         "HybridSearchService's own boosted field list (use_exact=True). Recorded in "
         'runinfo.json under retrieval.text_fields_preset.',
     )
+    parser.add_argument(
+        '--surface',
+        default='chat',
+        choices=('chat', 'search'),
+        help='chat = the retrieve_chunks path the RAG benchmark has always scored. '
+        'search = HybridSearchService.search, the collapsed per-file path the Search page '
+        'uses (#1076 S1): file-level nDCG@10 / R@50 / MRR for keyword and hybrid, Tier A '
+        'rows only in metrics.md. Ignores --stage, --scope and --search-mode.',
+    )
+    parser.add_argument(
+        '--latency',
+        type=int,
+        default=0,
+        metavar='N',
+        help='--surface search: also time N calls per mode for page 1, page 5 and an empty-'
+        'query browse; writes latency.json (p50/p95).',
+    )
+    parser.add_argument(
+        '--gate-against',
+        default=None,
+        metavar='BASELINE_DIR',
+        help='--surface search: fail (exit 4) on an nDCG@10 drop whose paired-bootstrap CI '
+        'excludes 0, or a p95 regression above 15%% against this committed baseline '
+        '(it needs latency.json beside metrics.json and --latency N to gate latency).',
+    )
     add_fusion_arguments(parser)
     parser.add_argument('--size', type=int, default=48, help='Candidate pool per query')
     parser.add_argument(

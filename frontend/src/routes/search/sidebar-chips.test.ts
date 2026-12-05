@@ -16,9 +16,7 @@ vi.mock('svelte-range-slider-pips', () => ({
   },
 }));
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocaleEn());
 
 const mockGoto = vi.hoisted(() => vi.fn());
 const mockBeforeNavigate = vi.hoisted(() => vi.fn());

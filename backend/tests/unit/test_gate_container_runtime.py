@@ -134,6 +134,29 @@ def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
     assert words[words.index("--cpu-shares") + 1] == "512"
 
 
+@pytest.mark.parametrize(
+    ("argv", "phase"),
+    [
+        (["tests/", "--junitxml=/tmp/g/unit.xml"], "unit"),
+        (["--collect-only", "-q"], "collect"),
+        (["tests/unit/test_schema_drift.py", "-q"], "test_schema_drift"),
+    ],
+)
+def test_container_name_is_deterministic_and_never_a_stack_name(
+    tmp_path: Path, argv: list[str], phase: str
+) -> None:
+    env = {"PATH": os.environ["PATH"], "OT_GC_IMAGE": _IMAGE, "OT_GC_ROOT": str(_REPO),
+           "OT_GC_MODEL_CACHE_DIR": str(tmp_path), "COMPOSE_PROJECT_NAME": "otfresh-v080w2"}  # fmt: skip
+    proc = subprocess.run(
+        [str(_SHIM), "--dry-run", "-m", "pytest", *argv],
+        env=env, capture_output=True, text=True, check=False, timeout=30,
+    )  # fmt: skip
+    words = _argv(proc)
+    name = words[words.index("--name") + 1]
+    assert re.fullmatch(rf"otgate-otfresh-v080w2-{re.escape(phase)}-\d+", name), name
+    assert not name.startswith("otfresh-v080w2-")
+
+
 def test_unconfigured_shim_refuses(tmp_path: Path) -> None:
     proc = subprocess.run(
         [str(_SHIM), "-m", "pytest"], env={"PATH": os.environ["PATH"]},
@@ -209,6 +232,60 @@ def test_build_runs_once_against_the_gate_target_when_inputs_changed(tmp_path: P
     assert len(builds) == 1
     assert "--target gate" in builds[0] and "--build-arg BASE_IMAGE=base:tag" in builds[0]
     assert f"--label org.opentranscribe.gate.inputs={_expected_hash(tmp_path)}" in builds[0]
+
+
+_COMPOSE_LABELS = (
+    "com.docker.compose.project\totfresh-v080w2\n"
+    "com.docker.compose.service\tbackend\n"
+    "com.docker.compose.version\t5.8.1\n"
+    "org.opencontainers.image.title\tOpenTranscribe\n"
+)
+
+
+def test_build_blanks_every_compose_label_the_base_inherited(tmp_path: Path) -> None:
+    """Compose stamps project/service on the image it builds; FROM inherits them, so without
+    this every gate container counted as the stack's `backend` and the stack preflight
+    failed every phase with WRONG_PROJECT(21) on the first real container run."""
+    listing = tmp_path / "labels.txt"
+    listing.write_text(_COMPOSE_LABELS, encoding="utf-8")
+    path = _stub_docker(
+        tmp_path,
+        f'case "$*" in *range*) cat {listing} ;; *Labels*) echo stale ;; *) echo sha256:base ;; esac',
+    )
+    proc = _lib(f"gc_build {shlex.quote(str(_REPO))} base:tag test:tag", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+    build = next(
+        c for c in (tmp_path / "docker.calls").read_text().splitlines() if c.startswith("build ")
+    )
+    for key in ("project", "service", "version"):
+        assert f"--label com.docker.compose.{key}= " in build, build
+    assert "org.opencontainers.image.title=" not in build
+
+
+def test_a_gate_image_still_claiming_a_project_is_refused(tmp_path: Path) -> None:
+    listing = tmp_path / "labels.txt"
+    listing.write_text(_COMPOSE_LABELS, encoding="utf-8")
+    path = _stub_docker(tmp_path, f"cat {listing}")
+    proc = _lib("gc_assert_not_a_stack_member test:tag", tmp_path, path)
+    assert proc.returncode == 1
+    assert "com.docker.compose.project" in proc.stderr
+
+
+def test_blanked_compose_labels_are_not_membership(tmp_path: Path) -> None:
+    listing = tmp_path / "labels.txt"
+    listing.write_text(
+        "com.docker.compose.project\t\ncom.docker.compose.service\t\n", encoding="utf-8"
+    )
+    path = _stub_docker(tmp_path, f"cat {listing}")
+    proc = _lib("gc_assert_not_a_stack_member test:tag", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_setup_refuses_when_the_built_image_still_claims_the_stack() -> None:
+    body = _LIB.read_text(encoding="utf-8")
+    m = re.search(r"^gc_setup\(\) \{\n(.*?)^\}\n", body, re.M | re.S)
+    assert m
+    assert 'gc_assert_not_a_stack_member "$tag" || return 1' in m.group(1)
 
 
 def test_inputs_hash_moves_with_the_base_image(tmp_path: Path) -> None:

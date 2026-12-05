@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.metrics import count_embedding_error as _count_embedding_error
 from app.core.metrics import count_semantic_fallback as _count_semantic_fallback
+from app.core.metrics import count_semantic_highlight_skipped as _count_semantic_highlight_skipped
 from app.core.metrics import observe_embedding as _observe_embedding
 from app.core.metrics import set_parity as _set_parity
 from app.core.metrics import set_space_mismatch as _set_space_mismatch
@@ -35,6 +36,11 @@ def count_embedding_error(provider: str, reason: str) -> None:
 def count_semantic_fallback(reason: str) -> None:
     """Count one search answered BM25-only because the provider failed."""
     _call("count_semantic_fallback", _count_semantic_fallback, reason)
+
+
+def count_semantic_highlight_skipped(reason: str) -> None:
+    """Count one result page shown without semantic passage marks."""
+    _call("count_semantic_highlight_skipped", _count_semantic_highlight_skipped, reason)
 
 
 def set_parity(ok: bool, min_cosine: float | None) -> None:

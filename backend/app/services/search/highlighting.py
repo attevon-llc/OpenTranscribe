@@ -17,6 +17,7 @@ from nltk.stem import SnowballStemmer
 from app.services.search.query_view import highlight_terms
 from app.services.search.query_view import highlight_words
 from app.services.search.search_types import SearchHit
+from app.services.search.semantic_highlight import mark_semantic_sentences
 
 
 def _sanitize_html(text: str) -> str:
@@ -437,10 +438,11 @@ def _apply_semantic_highlights(results: list[SearchHit], query: str) -> None:
     # library returns a mixed-language page.
     contexts: dict[str, QueryHighlightContext] = {}
     sem_words: set[str] = set()
+    sentence_marked = mark_semantic_sentences(results, query)
     for hit in results:
         ctx = contexts.get(hit.language)
         if ctx is None:
             ctx = contexts[hit.language] = QueryHighlightContext.from_query(query, hit.language)
         for occ in hit.occurrences:
-            if not occ.has_keyword_match:
+            if not occ.has_keyword_match and id(occ) not in sentence_marked:
                 occ.snippet = _add_semantic_highlights(occ.snippet, query, sem_words, ctx)

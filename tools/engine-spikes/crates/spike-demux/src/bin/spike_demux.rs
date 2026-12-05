@@ -40,6 +40,7 @@ use spike_demux::measure::{cpu_between, usage};
 use spike_demux::range::{DEFAULT_READ, DEFAULT_WINDOW, FetchStats, RangeSource, ReadAhead};
 use spike_demux::relay::serve;
 use spike_demux::source::FileRange;
+use spike_demux::supervise::{CHILD_CPU_SECONDS, CHILD_WALL_TIMEOUT, Watchdog, guard};
 
 #[derive(Parser)]
 #[command(about = "S8/S13: audio-only demux speed, isolation cost and ranged streaming")]
@@ -251,6 +252,7 @@ fn ot_demux(
         .stdin(Stdio::from(OwnedFd::from(child_sock)))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    guard(&mut command, CHILD_CPU_SECONDS);
     if let Some((limits, mode)) = sandbox {
         isolate(&mut command, limits, mode)?;
     }
@@ -258,6 +260,7 @@ fn ot_demux(
     let mut proc = command
         .spawn()
         .with_context(|| format!("spawning {child}"))?;
+    let mut watchdog = Watchdog::arm(proc.id(), CHILD_WALL_TIMEOUT);
     drop(command); // closes this process's copy of the child's end of the socket
     let server = std::thread::spawn(move || {
         let mut cache = ReadAhead::new(source, DEFAULT_WINDOW, DEFAULT_READ);
@@ -271,8 +274,13 @@ fn ot_demux(
         }
         text
     });
-    let (bytes, first) = drain_pcm(proc.stdout.take().context("no stdout")?, started)?;
+    let drained = drain_pcm(proc.stdout.take().context("no stdout")?, started);
+    let timed_out = watchdog.disarm();
     let status = proc.wait()?;
+    let (bytes, first) = drained?;
+    if timed_out {
+        bail!("{child} exceeded its {CHILD_WALL_TIMEOUT:?} wall-clock budget");
+    }
     let stats = server
         .join()
         .map_err(|_| anyhow::anyhow!("relay panicked"))??;

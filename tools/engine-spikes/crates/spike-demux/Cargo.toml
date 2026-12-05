@@ -27,6 +27,11 @@ name = "ot-demux-child"
 path = "src/bin/ot_demux_child.rs"
 required-features = ["libav"]
 
+# Test helper: a parent that starts a guarded child and exits (tests/parent_death.rs).
+[[bin]]
+name = "orphan-parent"
+path = "tests/bin/orphan_parent.rs"
+
 [dependencies]
 spike-asr-common = { path = "../spike-asr-common" }
 anyhow.workspace = true
@@ -36,7 +41,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 # Isolation for the child: user and network namespaces, rlimits, no_new_privs (all safe wrappers;
 # the one unsafe call is `Command::pre_exec`), and seccompiler (rust-vmm) for the allow-list.
-nix = { version = "=0.32.0", default-features = false, features = ["sched", "resource", "process", "fs"] }
+nix = { version = "=0.32.0", default-features = false, features = ["sched", "resource", "process", "fs", "signal"] }
 seccompiler = "=0.5.0"
 # Ranged GETs for the parent. http only unless `tls` is on; every call has a timeout.
 ureq = { version = "=3.5.2", default-features = false }

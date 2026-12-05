@@ -153,7 +153,7 @@ flowchart LR
 L1-A creates every crate below as a documented, empty library, so no later lane creates a crate
 and two lanes never race on the member list.
 
-```
+```text
 engine/
   Cargo.toml  Cargo.lock  rust-toolchain.toml  rustfmt.toml  clippy.toml  deny.toml  about.toml
   proto/ot_engine/v1/engine.proto          contract (L1-B)
@@ -867,7 +867,7 @@ timings.
 
 ### 5.3 Files
 
-```
+```text
 engine/crates/ot-engine-core/src/
   lib.rs
   class.rs        Class, FairnessKey, AudioSeconds
@@ -1103,7 +1103,7 @@ filesystem, and holds PCM once on the host [MP §3.4, §3.11.2]. It closes #1073
 
 ### 6.3 Files
 
-```
+```text
 engine/crates/ot-engine-audio/src/
   lib.rs
   source.rs       MediaSource trait; ObjectRangeSource, PresignedUrlSource, ScratchFileSource
@@ -1377,7 +1377,7 @@ voiceprint migration depends on, on the **same weight copy**.
 
 ### 7.3 Files and types
 
-```
+```text
 engine/crates/ot-engine-diar/src/
   lib.rs
   backend.rs      DiarBackend trait; SpeakrsBackend; FakeBackend (tests)
@@ -1510,7 +1510,7 @@ not require it, G3 does.
 serves three kinds of work on the one weight copy: diarization units, embed units, and, from
 Wave 4, live ticks.
 
-```
+```text
 loop:
   unit = UnitQueue.pop()                    # class priority, backfill share, fairness (ClassQueue)
   match unit:
@@ -1906,7 +1906,7 @@ on every live match [RC §2.6].
 
 ### 9.3 Files
 
-```
+```text
 engine/kernels/                      standalone workspace (pinned nightly), Apache-2.0
   Cargo.toml  rust-toolchain.toml  LICENSE
   ot-topk-kernels/src/lib.rs         device code: topk_chunks, topk_merge
@@ -2049,7 +2049,7 @@ written and unit-tested now and merges with its first consumer (§21 V12).
 
 ### 10.3 Files
 
-```
+```text
 engine/crates/ot-engine-gpu/src/
   nvml.rs        GpuIdentity, NvmlSampler                                   (part a)
   governor.rs    Governor trait (§2.3), StaticLedger, Lease, VramSnapshot   (part a)
@@ -2572,7 +2572,7 @@ identifiable from outside [MP §3.11.4]. Every other lane reads its numbers from
 
 ### 14.3 Files
 
-```
+```text
 engine/crates/ot-engine-config/src/
   lib.rs
   schema.rs      the structs of §2.4, each #[serde(deny_unknown_fields)], every field documented
@@ -2843,14 +2843,15 @@ scripts/safe-precommit.sh run --all-files --hook-stage pre-push
 ./opentr.sh build --with-engine
 #    Trivy on the engine image (the command release.sh scan uses)
 
-# 4. Backend: the full pre-merge gate, once
+# 4. ONE stack, on GPU 1 (GPU 0 is never used); the dry run first, to read the overlay chain
+./opentr.sh start dev --fresh v080w1 --gpu-device 1 --no-bindmount --with-engine --dry-run
+./opentr.sh start dev --fresh v080w1 --gpu-device 1 --no-bindmount --with-engine
+
+# 5. Backend: the full pre-merge gate, once, against that stack
 ./scripts/run-integration-tests.sh
 python3 scripts/audit-tests.py backend/tests
 
-# 5. Engine in the stack, on GPU 1 (GPU 0 is never used)
-./opentr.sh start dev --fresh v080w1 --gpu-device 1 --no-bindmount --with-engine --dry-run
-./opentr.sh start dev --fresh v080w1 --gpu-device 1 --no-bindmount --with-engine
-#    the pending-wave tests of L1-D, L1-E, L1-F and L1-H, and the gpu-marked diarization tests:
+# 6. The pending-wave tests of L1-D, L1-E, L1-F and L1-H, and the gpu-marked diarization tests
 /mnt/nvm/repos/transcribe-app/backend/venv/bin/pytest -v -m "gpu or integration" \
   backend/tests/integration/test_diarization_parity_gate.py \
   backend/tests/integration/test_diar_native_is_actually_used.py \
@@ -2860,9 +2861,9 @@ python3 scripts/audit-tests.py backend/tests
 ./opentr.sh engine --fresh v080w1 selftest --all
 ```
 
-- **One build, one stack.** Steps 4 and 5 reuse the images of step 3. If
-  `run-integration-tests.sh` needs the live stack, it is pointed at the `v080w1` fresh stack; a
-  second stack is not started.
+- **One build, one stack.** Steps 4–6 reuse the images of step 3 and the one `v080w1` fresh
+  stack. `run-integration-tests.sh` is pointed at it (its header documents the variables); a
+  second stack is not started, and nothing is rebuilt.
 - `ot-engine selftest` is the one container-side entry for the pending tests the lanes listed
   (decoder sandbox and fixture matrix, kernel parity on the GPU). L1-C creates the command and
   its case registry; L1-D, L1-G and L1-E register their cases. It exits non-zero on any failure

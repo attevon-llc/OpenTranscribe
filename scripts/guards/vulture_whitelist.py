@@ -136,4 +136,6 @@ WHITELIST = (
     _.PauseReason,
     _.from_json,
     _.update_speaker_index_meta,
+    # [extension-seam] LE-B lands the Embed client one commit before the migration worker that calls it (plan docs/design/v080_opt_waveE_plan.md section 4.7). Delete with that commit.
+    _.embed_items,
 )

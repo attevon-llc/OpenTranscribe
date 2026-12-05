@@ -33,6 +33,9 @@
       {showOriginal
         ? $t('settings.contentRedaction.showingOriginal')
         : $t('settings.contentRedaction.showingRedacted')}
+      {#if !showOriginal && redactionEnabled}
+        <span class="redaction-audio-note">{$t('player.redaction.audioNotRedacted')}</span>
+      {/if}
     </span>
     <div class="redaction-bar-actions">
       {#if canViewOriginal && redactionEnabled}
@@ -103,6 +106,10 @@
   .redaction-status {
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
+  }
+  .redaction-audio-note {
+    margin-inline-start: var(--space-2);
+    font-style: italic;
   }
   .redaction-bar-actions {
     display: flex;

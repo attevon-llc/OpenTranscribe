@@ -71,6 +71,7 @@
   {:else}
     <div class="settings-form">
       <p class="intro-desc">{$t('settings.redactionPolicy.description')}</p>
+      <p class="intro-desc scope-note">{$t('settings.contentRedaction.scopeNote')}</p>
 
       <div class="settings-section">
         <h3 class="section-title">{$t('settings.redactionPolicy.forceCategoriesTitle')}</h3>
@@ -163,6 +164,10 @@
   .redaction-policy-settings {
     padding: var(--space-2) 0;
   }
+  .scope-note {
+    font-weight: var(--font-weight-medium);
+  }
+
   .intro-desc {
     font-size: var(--font-size-md);
     color: var(--text-secondary);

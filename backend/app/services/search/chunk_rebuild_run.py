@@ -51,6 +51,11 @@ _DONE_PREFIX = "chunks_rebuild:done:"
 _LEASE_GRACE_SECONDS = 86400
 
 
+#: The two strategies of a chunk-index rebuild, stored as ``search_index_run.kind``.
+RUN_KIND_REBUILD = "rebuild"
+RUN_KIND_COPY = "copy"
+
+
 class RebuildState(StrEnum):
     """Where a run is. Only the first three hold ``ACTIVE_KEY``."""
 
@@ -91,6 +96,8 @@ class RebuildRun:
         finished_at: Epoch seconds, once the run reached a terminal state.
         total_batches: Build batches dispatched (finished ones: :func:`done_batches`).
         error: A fixed sentence when the run failed.
+        kind: ``rebuild`` (re-embed from Postgres) or ``copy`` (``_reindex`` keeping the
+            vectors; ``copy_rebuild.py``). Stored in ``search_index_run.kind``.
     """
 
     run_id: str
@@ -109,6 +116,7 @@ class RebuildRun:
     finished_at: float | None = None
     total_batches: int = 0
     error: str | None = None
+    kind: str = RUN_KIND_REBUILD
 
     def target(self) -> ChunkIndexTarget:
         """Where the build writes, and in which vector space."""
@@ -219,7 +227,7 @@ class PostgresRunStore:
 def _row_values(run: RebuildRun) -> dict[str, Any]:
     return {
         "uuid": uuid_pkg.UUID(run.run_id),
-        "kind": "rebuild",
+        "kind": run.kind,
         "state": run.state,
         "source_index": run.source_index,
         "target_index": run.target_index,
@@ -259,6 +267,7 @@ def _from_row(row: Any) -> RebuildRun | None:
         finished_at=_epoch(row.finished_at),
         total_batches=int(row.total_batches),
         error=row.error,
+        kind=row.kind,
     )
 
 

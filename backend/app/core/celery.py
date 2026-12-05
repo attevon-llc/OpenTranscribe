@@ -186,6 +186,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.ingest_artifacts_task",
         "app.tasks.reindex_task",
         "app.tasks.chunk_rebuild_task",
+        "app.tasks.chunk_copy_task",
         "app.tasks.search_maintenance_task",
         "app.tasks.speaker_profile_sync_task",
         "app.tasks.opensearch_integrity_task",

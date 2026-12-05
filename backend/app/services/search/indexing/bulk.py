@@ -13,6 +13,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import call_idempotent_write
+from app.services.search.embedding_space import stamp_embedding_space
 from app.services.search.indexing import vectors
 from app.services.search.indexing.target import IndexTargetMixin
 
@@ -155,6 +156,7 @@ class BulkIndexMixin(IndexTargetMixin):
 
         index_name = self._write_index_name()
         self._before_bulk_write(document for _, document in documents)
+        stamp_embedding_space(document for _, document in documents)
         vectors.attach_vectors(
             [document for _, document in documents], use_neural_pipeline, self.target_index
         )
@@ -204,6 +206,7 @@ class BulkIndexMixin(IndexTargetMixin):
         batch_size = settings.SEARCH_BULK_BATCH_SIZE
         total_indexed = 0
         self._before_bulk_write(chunks)
+        stamp_embedding_space(chunks)
 
         for batch_start in range(0, len(chunks), batch_size):
             batch = chunks[batch_start : batch_start + batch_size]

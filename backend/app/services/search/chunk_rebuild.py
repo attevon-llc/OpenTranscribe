@@ -10,9 +10,10 @@ Order inside :func:`swap` (all under ``opensearch_index_structure_lock``):
 
 1. freeze writes on the live index (``index.blocks.write``; a bulk write meeting the block
    retries, ``indexing/bulk.py`` treats ``cluster_block_exception`` as transient);
-2. catch up the dirty and failed files into the new index;
+2. catch up the dirty and failed files into the new index (re-embedded; a copy run moved the
+   rest with ``_reindex``, ``copy_rebuild.py``);
 3. verify per-file counts and access tuples (``chunk_rebuild_verify.py``), re-copying any
-   mismatch once; a remaining mismatch aborts;
+   mismatch once; a remaining mismatch aborts; a copy run also proves a sample of vectors kept;
 4. activate the new model (settings, ML Commons active model, live ingest pipeline);
 5. ONE ``_aliases`` call moves reads and the write flag; the old index stays in the write
    alias so rewrites (ACL, erasure) still reach it during the rollback window;
@@ -40,6 +41,8 @@ from app.services.search import chunk_rebuild_run as runs
 from app.services.search import chunk_rebuild_verify as verify
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.chunk_rebuild_disk import disk_refusal
+from app.services.search.chunk_rebuild_run import RUN_KIND_COPY
+from app.services.search.chunk_rebuild_run import RUN_KIND_REBUILD
 from app.services.search.chunk_rebuild_run import RebuildConflictError
 from app.services.search.chunk_rebuild_run import RebuildRun
 from app.services.search.chunk_rebuild_run import RebuildState
@@ -104,10 +107,15 @@ def begin_rebuild(
     previous_model_name: str,
     previous_ml_model_id: str | None,
     triggered_by: int | None,
+    kind: str = RUN_KIND_REBUILD,
 ) -> RebuildRun:
     """Create the target index, add it to the write alias, and record the run.
 
     The caller has migrated a legacy concrete index first (``chunk_index_migration``).
+
+    ``kind`` is ``copy`` for a mapping-only change: the target takes the live index's own
+    vector space (read from its ``_meta``, never from settings) because the vectors are moved,
+    not recomputed, and the model never changes (``model_name`` is the live one).
 
     Raises:
         RebuildConflictError: another run holds the slot, the plane is not migrated, or the
@@ -127,7 +135,13 @@ def begin_rebuild(
     if runs.active_run() is not None:
         raise RebuildConflictError("A search index rebuild is already in progress.")
 
-    spec = spec_for(model_name, settings.SEARCH_EMBEDDING_PROVIDER)
+    if kind == RUN_KIND_COPY:
+        copied_spec = topology.spec_from_meta(topology.index_meta(live))
+        if copied_spec is None:
+            raise RebuildConflictError("The live index does not record its vector space.")
+        spec = copied_spec
+    else:
+        spec = spec_for(model_name, settings.SEARCH_EMBEDDING_PROVIDER)
     target = topology.next_index_name(topology.list_versioned_indices(client))
     run_id = str(uuid.uuid4())
     run = RebuildRun(
@@ -146,6 +160,7 @@ def begin_rebuild(
             else None
         ),
         triggered_by=triggered_by,
+        kind=kind,
     )
     # The durable INSERT is the claim (one active run, enforced by a unique index), taken
     # before anything is created in the cluster.
@@ -256,6 +271,19 @@ def verify_and_repair(live: str, target: ChunkIndexTarget, recopy: Recopy) -> No
         )
 
 
+def _kept_vectors_or_raise(run: RebuildRun) -> None:
+    """A copy run must prove the vectors came along (``chunk_rebuild_verify.vector_mismatches``)."""
+    if run.kind != RUN_KIND_COPY:
+        return
+    bad = verify.vector_mismatches(
+        _os(), run.source_index, run.target_index, before_epoch=run.started_at
+    )
+    if bad:
+        raise RebuildVerificationError(
+            f"{len(bad)} sampled document(s) lost or changed their vector in the copy"
+        )
+
+
 def _activate(model_name: str, ml_model_id: str | None) -> None:
     from app.services.search.model_switch import activate_embedding_model
 
@@ -287,8 +315,11 @@ def swap(run: RebuildRun, recopy: Recopy) -> None:
         catch_up(run, target, recopy, live=run.source_index, since=run.started_at)
         finish_building_index(run.target_index)
         verify_and_repair(run.source_index, target, recopy)
-        _activate(run.model_name, run.ml_model_id)
-        activated = True
+        _kept_vectors_or_raise(run)
+        # A copy keeps the model, so there is nothing to activate (or to undo).
+        if run.kind != RUN_KIND_COPY:
+            _activate(run.model_name, run.ml_model_id)
+            activated = True
         apply_alias_actions(client, topology.swap_actions(run.source_index, run.target_index))
     except (OpenSearchException, RebuildVerificationError) as exc:
         if activated:
@@ -341,7 +372,8 @@ def rollback(run: RebuildRun, recopy: Recopy) -> None:
     _freeze(run.target_index, True)
     try:
         catch_up(run, old_target, recopy, live=run.target_index, since=run.swapped_at or 0.0)
-        _activate(run.previous_model_name, run.previous_ml_model_id)
+        if run.kind != RUN_KIND_COPY:
+            _activate(run.previous_model_name, run.previous_ml_model_id)
         apply_alias_actions(client, topology.swap_actions(run.target_index, run.source_index))
     except OpenSearchException:
         _freeze(run.target_index, False)

@@ -272,6 +272,26 @@ def _reopened(index_name: str) -> bool:
     return False
 
 
+def backfill_pending() -> bool:
+    """Whether the live chunk index predates a mapping step that only a copy rebuild brings.
+
+    True means the new fields exist on no document of the live index yet; the fix is a
+    copy-mode rebuild (``copy_rebuild.dispatch_copy_rebuild``), which keeps the vectors.
+    Derived from the live index's own ``_meta.additive_version``, so a rollback to an older
+    index reads pending again. ``False`` when there is no live versioned index to judge.
+
+    Raises:
+        OpenSearchException: the cluster could not be read; an outage is not "no backfill".
+    """
+    from app.services.search.index_schema import REBUILD_STEP_VERSION
+
+    live = topology.live_index()
+    if live is None:
+        return False
+    stamped = int(topology.index_meta(live).get("additive_version", 0) or 0)
+    return stamped < REBUILD_STEP_VERSION
+
+
 def check_and_repair_chunks_index() -> list[str]:
     """Probe the chunk plane's vector index and act on the verdict.
 

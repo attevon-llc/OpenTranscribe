@@ -142,6 +142,15 @@ def test_a_fresh_index_body_is_stamped_at_the_latest_additive_version():
     assert schema._ADDITIVE_VERSION >= 1, "no additive steps registered — nothing to test"
 
 
+def _contains(whole: Any, part: Any) -> bool:
+    """``part`` is ``whole`` or a sub-tree of it (a step may add only the new subfields)."""
+    if isinstance(part, dict):
+        return isinstance(whole, dict) and all(
+            key in whole and _contains(whole[key], value) for key, value in part.items()
+        )
+    return bool(whole == part)
+
+
 def test_a_fresh_index_body_already_carries_every_additive_field():
     assert schema.ADDITIVE_MAPPING_STEPS, "no additive steps registered — the loop below is vacuous"
     mappings = cast(dict[str, Any], schema.TRANSCRIPT_CHUNKS_INDEX_BODY["mappings"])
@@ -149,7 +158,7 @@ def test_a_fresh_index_body_already_carries_every_additive_field():
     for step in schema.ADDITIVE_MAPPING_STEPS:
         assert step.properties, f"step {step.version} declares no fields at all"
         for field, definition in step.properties.items():
-            assert properties.get(field) == definition, (
+            assert _contains(properties.get(field), definition), (
                 f"{field} (additive step {step.version}) is missing from the base "
                 "mapping — a freshly created index would not have it, only an "
                 "existing one walked forward by _apply_pending_additive_steps"
@@ -165,19 +174,21 @@ def test_applying_pending_steps_bumps_additive_version_and_preserves_major_versi
     put_calls = client.indices.put_mapping.call_args_list
     assert put_calls, "no pending steps were applied against a fresh (additive_version=0) index"
 
-    # Every step's `properties` fragment was PUT...
+    # Every in-place step's `properties` fragment was PUT. A step that needs a rebuild (new
+    # analysis) is never PUT: it cannot be applied to an open index.
+    in_place = [s for s in schema.ADDITIVE_MAPPING_STEPS if not s.needs_rebuild]
     field_calls = [c for c in put_calls if "properties" in c.kwargs.get("body", {})]
-    assert len(field_calls) == len(schema.ADDITIVE_MAPPING_STEPS)
-    for step, call in zip(schema.ADDITIVE_MAPPING_STEPS, field_calls, strict=True):
+    assert len(field_calls) == len(in_place)
+    for step, call in zip(in_place, field_calls, strict=True):
         assert call.kwargs["body"]["properties"] == step.properties
 
-    # ...and the FINAL call wrote the new additive_version while preserving the
-    # untouched major version.
+    # ...and the FINAL call wrote the new additive_version (the last step before the first one
+    # that needs a rebuild) while preserving the untouched major version.
     meta_calls = [c for c in put_calls if "_meta" in c.kwargs.get("body", {})]
     assert len(meta_calls) == 1
     written_meta = meta_calls[0].kwargs["body"]["_meta"]
     assert written_meta["version"] == schema._INDEX_VERSION
-    assert written_meta["additive_version"] == schema._ADDITIVE_VERSION
+    assert written_meta["additive_version"] == schema.REBUILD_STEP_VERSION - 1
 
 
 def test_an_index_already_at_the_target_additive_version_is_untouched():

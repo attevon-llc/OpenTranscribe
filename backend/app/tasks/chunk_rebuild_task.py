@@ -165,9 +165,16 @@ def copy_files_into(target: ChunkIndexTarget, file_uuids: list[str]) -> set[str]
 
 @celery_app.task(name="search.chunk_rebuild_start", priority=UtilityPriority.BACKGROUND)
 def start_chunk_rebuild_task(
-    model_name: str, ml_model_id: str | None, triggered_by: int | None
+    model_name: str,
+    ml_model_id: str | None,
+    triggered_by: int | None,
+    kind: str = runs.RUN_KIND_REBUILD,
 ) -> dict[str, Any]:
-    """Migrate a legacy index if needed, create the target, then dispatch the copy batches."""
+    """Migrate a legacy index if needed, create the target, then dispatch the copy batches.
+
+    ``kind="copy"`` (``services/search/copy_rebuild.py``) moves the documents with ``_reindex``
+    instead of re-embedding them from Postgres; ``model_name`` is then the live model.
+    """
     from app.services.search.chunk_index_migration import migrate_legacy_index
     from app.services.search.ml_model_service import get_ml_model_service
     from app.services.search.settings_service import get_search_embedding_model
@@ -185,10 +192,16 @@ def start_chunk_rebuild_task(
                 previous_model_name=previous,
                 previous_ml_model_id=previous_ml,
                 triggered_by=triggered_by,
+                kind=kind,
             )
         except runs.RebuildConflictError as e:
             logger.warning("Chunk rebuild not started: %s", e)
             return {"status": "refused", "reason": str(e)}
+
+    if run.kind == runs.RUN_KIND_COPY:
+        from app.tasks.chunk_copy_task import begin_copy
+
+        return begin_copy(run)
 
     max_id, total_files = _corpus_bounds()
     run.total_batches = math.ceil(total_files / _BATCH_FILES)

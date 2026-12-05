@@ -142,7 +142,7 @@ leaving an organization or switching a collection to restricted needs no reindex
 is a fresh `collection_ids` on the chunks, so `update_file_access_index` rewrites it together with
 `accessible_user_ids`, and every add to / removal from an organization collection (and auto-label)
 dispatches it. A bare `{"terms": {"accessible_user_ids": ...}}` in a new reader hides files the rest
-of the app lets the caller open.
+of the app lets the caller open. Autocomplete and did-you-mean reuse that scope (never the completion suggester; did-you-mean's `collate` must carry it, or other tenants' words leak): `notes/assistance.md`.
 
 ## Trash and quarantine are an index field, not an exclusion list (#1101, #1253)
 

@@ -95,6 +95,10 @@ SEARCH_DEFAULT_PAGE_SIZE = 20
 SEARCH_MAX_PAGE_SIZE = 100
 SEARCH_MAX_SNIPPETS_PER_FILE = 10  # Top occurrences per file (reduces memory/latency)
 SEARCH_MAX_SEMANTIC_SNIPPETS_PER_FILE = 2  # Display limit for card view (deprecated)
+# Did-you-mean (#1076 SQ-S): shown when a search finds fewer files than the threshold.
+SEARCH_DIDYOUMEAN_MAX_RESULTS = 3
+SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS = 200  # bound on the text the phrase suggester analyses
+SEARCH_DIDYOUMEAN_TIMEOUT_MS = 150  # server-side budget; a correction is optional
 # SEARCH_HYBRID_MIN_SCORE lives in config.Settings (env-tunable, default 0.005) —
 # services/search/result_processing.py reads settings.SEARCH_HYBRID_MIN_SCORE. A same-named
 # constant here was dead and shadowed the real value when tuning.

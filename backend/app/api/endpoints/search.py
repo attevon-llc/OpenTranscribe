@@ -27,6 +27,7 @@ from app.api.rate_limit import get_search_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.constants import SEARCH_DEFAULT_PAGE_SIZE
+from app.core.constants import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
 from app.core.constants import SEARCH_MAX_PAGE_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
@@ -491,6 +492,40 @@ def search_suggestions(
         is_admin=unavailable_list_exempt(ctx.bypass),
         exclude_file_uuids=hidden,
     )
+
+
+@router.get("/did-you-mean")
+def search_did_you_mean(
+    q: str = Query(..., min_length=3, max_length=SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS),
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+    _active: User = Depends(get_current_active_user),  # preserve the is_active gate
+) -> dict[str, Any]:
+    """A spelling correction the caller could actually find, never applied automatically.
+
+    The suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,
+    availability and hidden-file scope, so a term that exists only in files the caller cannot
+    read is never offered (``services/search/did_you_mean.py``).
+
+    Args:
+        q: The query that found few or no results.
+
+    Returns:
+        ``{"suggestion": {"text", "highlighted"} | null}``.
+    """
+    from app.services.search.did_you_mean import get_did_you_mean
+
+    hidden = hidden_uuids(db, ctx.user.id)
+    db.close()  # release the request transaction before OpenSearch
+    return {
+        "suggestion": get_did_you_mean(
+            q,
+            ctx.user.id,
+            organization_id=ctx.org_id,
+            is_admin=unavailable_list_exempt(ctx.bypass),
+            exclude_file_uuids=hidden,
+        )
+    }
 
 
 @router.get("/facets", response_model=SearchFacets)

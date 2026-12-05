@@ -34,6 +34,7 @@ from app.core.constants import DEFAULT_SPEAKER_PROMPT_BEHAVIOR
 from app.core.constants import DEFAULT_TRANSCRIPTION_MAX_SPEAKERS
 from app.core.constants import DEFAULT_TRANSCRIPTION_MIN_SPEAKERS
 from app.core.constants import TRANSCRIPTION_SETTING_GROUPS
+from app.core.constants import VALID_ASR_FAMILIES
 from app.core.constants import VALID_DIARIZATION_SOURCES
 from app.core.constants import VALID_SPEAKER_PROMPT_BEHAVIORS
 from app.core.languages import COMMON_LANGUAGES
@@ -47,10 +48,13 @@ from app.schemas.transcription_settings import TranscriptionSettings
 from app.schemas.transcription_settings import TranscriptionSettingsUpdate
 from app.schemas.transcription_settings import TranscriptionSystemDefaults
 from app.services import system_settings_service
+from app.services.transcription_defaults import effective_asr_family
+from app.services.transcription_defaults import get_deployment_asr_family
 from app.services.transcription_defaults import get_deployment_vad_defaults
 from app.services.user_setting_queries import delete_user_settings
 from app.services.user_setting_queries import list_user_settings
 from app.services.user_setting_queries import upsert_user_setting
+from app.transcription.diar_sidecar_status import engine_backend_active
 from app.utils.lite_mode import is_lite_deployment
 
 logger = logging.getLogger(__name__)
@@ -74,6 +78,7 @@ _TRANSCRIPTION_DB_KEYS = [
     "transcription_repetition_penalty",
     "transcription_diarization_source",
     "transcription_diarization_asr_config_uuid",
+    "transcription_asr_family",
 ]
 
 
@@ -189,6 +194,11 @@ def get_transcription_settings(
         diarization_asr_config_uuid=_stored_uuid(
             settings_map.get("transcription_diarization_asr_config_uuid")
         ),
+        asr_family=cast(
+            Literal["auto", "parakeet", "whisper"],
+            effective_asr_family(settings_map.get("transcription_asr_family"), db),
+        ),
+        engine_backend_active=engine_backend_active(),
     )
 
 
@@ -294,6 +304,7 @@ def update_transcription_settings(
         "repetition_penalty": ("transcription_repetition_penalty", None),
         "diarization_source": ("transcription_diarization_source", None),
         "diarization_asr_config_uuid": ("transcription_diarization_asr_config_uuid", str),
+        "asr_family": ("transcription_asr_family", None),
     }
 
     diarization_src = update_data.get("diarization_source")
@@ -321,7 +332,7 @@ def update_transcription_settings(
 
 @router.delete("/transcription")
 def reset_transcription_settings(
-    group: Literal["language", "accuracy", "speakers"] | None = Query(
+    group: Literal["language", "accuracy", "speakers", "engine"] | None = Query(
         None,
         description="Reset only this field group. Omit to reset every transcription setting.",
     ),
@@ -367,6 +378,7 @@ def reset_transcription_settings(
         "vad_speech_pad_ms": deployment.vad_speech_pad_ms,
         "hallucination_silence_threshold": DEFAULT_HALLUCINATION_SILENCE_THRESHOLD,
         "repetition_penalty": DEFAULT_REPETITION_PENALTY,
+        "asr_family": get_deployment_asr_family(db),
     }
 
     return {
@@ -414,6 +426,8 @@ def get_transcription_system_defaults(
         hallucination_silence_threshold=DEFAULT_HALLUCINATION_SILENCE_THRESHOLD,
         repetition_penalty=DEFAULT_REPETITION_PENALTY,
         diarization_source_default=DEFAULT_DIARIZATION_SOURCE,
+        asr_family_default=get_deployment_asr_family(db),
+        valid_asr_families=list(VALID_ASR_FAMILIES),
         # Lite has no local speaker detection (#1228): never offer "this server" there.
         valid_diarization_sources=[
             source

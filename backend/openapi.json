@@ -24026,6 +24026,17 @@
           "vad_threshold": 0.5
         },
         "properties": {
+          "asr_family": {
+            "default": "auto",
+            "description": "ASR engine preference: 'auto' (the engine routes by speed and language), 'parakeet' (NVIDIA Parakeet) or 'whisper'",
+            "enum": [
+              "auto",
+              "parakeet",
+              "whisper"
+            ],
+            "title": "Asr Family",
+            "type": "string"
+          },
           "diarization_asr_config_uuid": {
             "anyOf": [
               {
@@ -24044,6 +24055,12 @@
             "description": "Diarization source: 'provider' (Automatic: the transcription provider's speakers, or this server when it returns text only), 'local' (this server's engine), 'pyannote' (pyannote.ai cloud diarization), 'asr_config' (another saved provider's speaker detection, named by diarization_asr_config_uuid), 'off' (no diarization)",
             "title": "Diarization Source",
             "type": "string"
+          },
+          "engine_backend_active": {
+            "default": false,
+            "description": "Whether the engine backend serves transcription. When false the Python path runs one Whisper model and asr_family has no effect.",
+            "title": "Engine Backend Active",
+            "type": "boolean"
           },
           "garbage_cleanup_enabled": {
             "default": true,
@@ -24176,6 +24193,23 @@
           "vad_threshold": 0.3
         },
         "properties": {
+          "asr_family": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "parakeet",
+                  "whisper"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ASR engine preference: 'auto', 'parakeet' or 'whisper'",
+            "title": "Asr Family"
+          },
           "diarization_asr_config_uuid": {
             "anyOf": [
               {
@@ -24425,6 +24459,12 @@
           ]
         },
         "properties": {
+          "asr_family_default": {
+            "default": "auto",
+            "description": "Deployment default ASR engine preference",
+            "title": "Asr Family Default",
+            "type": "string"
+          },
           "available_llm_output_languages": {
             "additionalProperties": {
               "type": "string"
@@ -24513,6 +24553,19 @@
             "description": "System default VAD threshold",
             "title": "Vad Threshold",
             "type": "number"
+          },
+          "valid_asr_families": {
+            "default": [
+              "auto",
+              "parakeet",
+              "whisper"
+            ],
+            "description": "Valid ASR engine preferences",
+            "items": {
+              "type": "string"
+            },
+            "title": "Valid Asr Families",
+            "type": "array"
           },
           "valid_diarization_sources": {
             "default": [
@@ -26522,8 +26575,12 @@
         "type": "object"
       },
       "VadDefaults": {
-        "description": "The deployment's speech-detection defaults.",
+        "description": "The deployment's transcription defaults: speech detection and the ASR engine preference.",
         "properties": {
+          "asr_family": {
+            "title": "Asr Family",
+            "type": "string"
+          },
           "vad_min_silence_ms": {
             "title": "Vad Min Silence Ms",
             "type": "integer"
@@ -26545,7 +26602,8 @@
           "vad_threshold",
           "vad_min_silence_ms",
           "vad_min_speech_ms",
-          "vad_speech_pad_ms"
+          "vad_speech_pad_ms",
+          "asr_family"
         ],
         "title": "VadDefaults",
         "type": "object"
@@ -26554,6 +26612,22 @@
         "additionalProperties": false,
         "description": "Fields to change; omitted fields keep their stored value.",
         "properties": {
+          "asr_family": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "parakeet",
+                  "whisper"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Family"
+          },
           "vad_min_silence_ms": {
             "anyOf": [
               {
@@ -58233,7 +58307,8 @@
                   "enum": [
                     "language",
                     "accuracy",
-                    "speakers"
+                    "speakers",
+                    "engine"
                   ],
                   "type": "string"
                 },

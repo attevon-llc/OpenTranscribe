@@ -8,6 +8,7 @@ magic numbers shared across the application. Domain groups live beside it:
 """
 
 from typing import Final
+from typing import Literal
 
 # File upload constants
 UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024  # 10MB chunks for file uploads
@@ -260,6 +261,13 @@ DEFAULT_GARBAGE_CLEANUP_THRESHOLD = 50
 TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY = "transcription.fair_share_threshold"
 DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD = 5
 
+# The ASR engine preference (`asr_family`): which model family the engine uses. `auto` lets the
+# engine route by speed and language. The deployment default is stored as
+# SystemSettings `transcription.default_asr_family`; a user's own choice wins.
+VALID_ASR_FAMILIES = ("auto", "parakeet", "whisper")
+DEFAULT_ASR_FAMILY: Literal["auto", "parakeet", "whisper"] = "auto"
+ASR_FAMILY_DEFAULT_KEY = "transcription.default_asr_family"
+
 # Field groups for the scoped reset (DELETE /user-settings/transcription?group=...).
 # The union must equal the fields the PUT handler persists; a unit test enforces it.
 TRANSCRIPTION_SETTING_GROUPS: dict[str, tuple[str, ...]] = {
@@ -281,6 +289,7 @@ TRANSCRIPTION_SETTING_GROUPS: dict[str, tuple[str, ...]] = {
         "min_speakers",
         "max_speakers",
     ),
+    "engine": ("asr_family",),
 }
 
 # Watch Sources global tuning (DB-backed via SystemSettings, admin-UI managed,

@@ -23916,6 +23916,13 @@ export interface components {
          */
         TranscriptionSettings: {
             /**
+             * Asr Family
+             * @description ASR engine preference: 'auto' (the engine routes by speed and language), 'parakeet' (NVIDIA Parakeet) or 'whisper'
+             * @default auto
+             * @enum {string}
+             */
+            asr_family: "auto" | "parakeet" | "whisper";
+            /**
              * Diarization Asr Config Uuid
              * @description The saved ASR configuration used for speakers when the source is asr_config
              */
@@ -23926,6 +23933,12 @@ export interface components {
              * @default provider
              */
             diarization_source: string;
+            /**
+             * Engine Backend Active
+             * @description Whether the engine backend serves transcription. When false the Python path runs one Whisper model and asr_family has no effect.
+             * @default false
+             */
+            engine_backend_active: boolean;
             /**
              * Garbage Cleanup Enabled
              * @description Whether automatic garbage segment cleanup is enabled
@@ -24031,6 +24044,11 @@ export interface components {
          *     }
          */
         TranscriptionSettingsUpdate: {
+            /**
+             * Asr Family
+             * @description ASR engine preference: 'auto', 'parakeet' or 'whisper'
+             */
+            asr_family?: ("auto" | "parakeet" | "whisper") | null;
             /**
              * Diarization Asr Config Uuid
              * @description The saved ASR configuration to use for speakers with source asr_config
@@ -24146,6 +24164,12 @@ export interface components {
          */
         TranscriptionSystemDefaults: {
             /**
+             * Asr Family Default
+             * @description Deployment default ASR engine preference
+             * @default auto
+             */
+            asr_family_default: string;
+            /**
              * Available Llm Output Languages
              * @description Available languages for LLM output (code -> name)
              */
@@ -24222,6 +24246,16 @@ export interface components {
              * @description System default VAD threshold
              */
             vad_threshold: number;
+            /**
+             * Valid Asr Families
+             * @description Valid ASR engine preferences
+             * @default [
+             *       "auto",
+             *       "parakeet",
+             *       "whisper"
+             *     ]
+             */
+            valid_asr_families: string[];
             /**
              * Valid Diarization Sources
              * @description Valid diarization source options
@@ -25058,9 +25092,11 @@ export interface components {
         };
         /**
          * VadDefaults
-         * @description The deployment's speech-detection defaults.
+         * @description The deployment's transcription defaults: speech detection and the ASR engine preference.
          */
         VadDefaults: {
+            /** Asr Family */
+            asr_family: string;
             /** Vad Min Silence Ms */
             vad_min_silence_ms: number;
             /** Vad Min Speech Ms */
@@ -25075,6 +25111,8 @@ export interface components {
          * @description Fields to change; omitted fields keep their stored value.
          */
         VadDefaultsUpdate: {
+            /** Asr Family */
+            asr_family?: ("auto" | "parakeet" | "whisper") | null;
             /** Vad Min Silence Ms */
             vad_min_silence_ms?: number | null;
             /** Vad Min Speech Ms */
@@ -43458,7 +43496,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Reset only this field group. Omit to reset every transcription setting. */
-                group?: ("language" | "accuracy" | "speakers") | null;
+                group?: ("language" | "accuracy" | "speakers" | "engine") | null;
             };
             header?: never;
             path?: never;

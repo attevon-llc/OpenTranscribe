@@ -20,6 +20,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
+from app.schemas.transcription_settings import AsrFamily
 from app.services import transcription_defaults as defaults
 from app.utils.client_ip import known_client_ip
 
@@ -29,12 +30,13 @@ router = APIRouter()
 
 
 class VadDefaults(BaseModel):
-    """The deployment's speech-detection defaults."""
+    """The deployment's transcription defaults: speech detection and the ASR engine preference."""
 
     vad_threshold: float
     vad_min_silence_ms: int
     vad_min_speech_ms: int
     vad_speech_pad_ms: int
+    asr_family: str
 
 
 class VadDefaultsUpdate(BaseModel):
@@ -46,6 +48,16 @@ class VadDefaultsUpdate(BaseModel):
     vad_min_silence_ms: int | None = Field(default=None, ge=100, le=5000)
     vad_min_speech_ms: int | None = Field(default=None, ge=50, le=5000)
     vad_speech_pad_ms: int | None = Field(default=None, ge=0, le=2000)
+    asr_family: AsrFamily | None = None
+
+
+def _current(db: Session) -> VadDefaults:
+    return VadDefaults.model_validate(
+        {
+            **asdict(defaults.get_deployment_vad_defaults(db)),
+            "asr_family": defaults.get_deployment_asr_family(db),
+        }
+    )
 
 
 @router.get("/transcription-defaults", response_model=VadDefaults)
@@ -54,7 +66,7 @@ def get_transcription_defaults(
     current_user: models.User = Depends(get_current_admin_user),
 ) -> VadDefaults:
     """Return the deployment's speech-detection defaults."""
-    return VadDefaults.model_validate(asdict(defaults.get_deployment_vad_defaults(db)))
+    return _current(db)
 
 
 @router.put("/transcription-defaults", response_model=VadDefaults)
@@ -68,7 +80,12 @@ def put_transcription_defaults(
     updates = body.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields provided to update")
-    result = defaults.set_deployment_vad_defaults(db, updates)
+    family = updates.pop("asr_family", None)
+    if updates:
+        defaults.set_deployment_vad_defaults(db, updates)
+    if family is not None:
+        defaults.set_deployment_asr_family(db, family)
+    updates = body.model_dump(exclude_none=True)
     audit_logger.log(
         event_type=AuditEventType.ADMIN_SETTINGS_CHANGE,
         outcome=AuditOutcome.SUCCESS,
@@ -81,4 +98,4 @@ def put_transcription_defaults(
         },
     )
     logger.info("Admin %s updated VAD deployment defaults: %s", current_user.email, sorted(updates))
-    return VadDefaults.model_validate(asdict(result))
+    return _current(db)

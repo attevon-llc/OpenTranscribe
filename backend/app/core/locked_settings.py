@@ -27,6 +27,7 @@ ADVANCED = "transcription.advanced"
 #: Transcription-settings API field -> capability that lets a user set it.
 #: The stored ``UserSetting`` key is always ``"transcription_" + field``.
 TRANSCRIPTION_FIELD_CAPABILITY: dict[str, str] = {
+    "asr_family": MODEL_CHOICE,
     "diarization_source": DIARIZATION_SOURCE,
     # The saved ASR configuration an ``asr_config`` source points at is part of the same
     # choice: a locked source must not leave a user-chosen diarizer behind it.

@@ -103,7 +103,9 @@ describe('ServiceTokenSettings', () => {
       target: { value: '0' },
     });
     const buttons = screen.getAllByRole('button', { name: 'settings.serviceTokens.rotate' });
-    await fireEvent.click(buttons[buttons.length - 1]);
+    const confirm = buttons.at(-1);
+    if (!confirm) throw new Error('rotate confirm button not rendered');
+    await fireEvent.click(confirm);
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(

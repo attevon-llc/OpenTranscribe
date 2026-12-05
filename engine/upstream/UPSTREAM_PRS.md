@@ -1,0 +1,184 @@
+# Upstream patches to avencera's crates: the ledger
+
+Every change OpenTranscribe offers to `avencera/scriptrs`, `avencera/speakrs` or
+`avencera/cudakit` is listed here, one row per patch. The patches are **Apache-2.0**, the licence
+of the crates they change (owner ruling D18; `LICENSE` in this directory), so upstream can take
+them as they are.
+
+- **Why each patch exists, and the PR or issue text:** `docs/design/v080_upstream_proposals.md`.
+- **Machine check:** L1-J's `engine/upstream/pins.toml` and `cargo xtask upstream check`. The
+  values it needs for each patch are in the "pins.toml values" section below.
+- **Who opens them:** the coordinator, with the owner's approval. A lane never pushes and never
+  opens a PR or issue. The URL column is filled when one is opened.
+- **Held (owner rule of 2026-12-05).** No PR, issue or push goes to avencera until our own engine
+  has been built and tested end to end on the patched code, so upstream never gets early or wrong
+  code. Every PR text in the proposals document is marked "held until our end-to-end build passes".
+- **Where the patched source lives (owner rule of 2026-12-05).** Each crate is a proper clone at
+  `/mnt/nvm/repos/<crate>` (`origin` = avencera's GitHub, never pushed), with one local branch per
+  topic named `ot/v080-<topic>`. The crate's own fmt, clippy and tests run there, with
+  `CARGO_TARGET_DIR` pointed at the lane's target dir and `CARGO_INCREMENTAL=0`. Our engine and
+  the spikes consume the branch through a Cargo `[patch]` (below). The patch file here is the
+  durable copy: the branch can always be rebuilt from it.
+- **Fork rule** (D6a, D16): a patch not merged upstream by its "fork by" date is carried in a
+  pinned fork under L1-J's check. Its row then gets the fork repository and revision.
+
+## Ledger
+
+| ID | Crate | Base tag (commit) | Patch file | sha256 | Test that fails without it | Upstream PR / issue | Status | Fork by |
+|---|---|---|---|---|---|---|---|---|
+| U1 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`) | `patches/scriptrs/0001-explicit-cache-budget.patch` (commit `fdc42fde99fd5b5b33845818c4888c78cd906a68`, branch `ot/v080-explicit-cache-budget`) | `2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf` | host: `models::tests::default_cache_budget_is_half_of_free_memory`, `cuda::model::tests::the_kept_shape_survives_its_own_eviction` (and 8 more, below); GPU: `cuda::model::tests::gpu_caches_keep_a_byte_budget` | — | patch ready; **held** until our end-to-end build passes | start of Wave 2 |
+| U2a | scriptrs | `v0.5.1` | `patches/scriptrs/0002-device-ordinal.patch` | — | — | — | not written; opens at G0 | start of Wave 3 |
+| U2a | speakrs | `v0.8.1` | `patches/speakrs/0001-device-ordinal.patch` | — | — | — | not written; opens at G0 | start of Wave 3 |
+| U2b | scriptrs, speakrs | — | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
+| U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
+| U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
+
+U5–U11 are proposals with no patch yet. Each opens only on the trigger named in the proposals
+document, §15.5 of the Wave 1 plan.
+
+## U1: how it was checked
+
+Upstream's own gates, run on the patched tree as its CI runs them (`justfile`, `.github/workflows/ci.yml`
+at `v0.5.1`), with no GPU:
+
+| Gate | Command | Result |
+|---|---|---|
+| format | `cargo fmt --check`, also for `crates/scriptrs-python` | clean |
+| clippy | `cargo clippy --locked --all --all-targets --all-features -- -D warnings`, and the same for `crates/scriptrs-python` | clean |
+| docs | `DOCS_RS=1 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --all-features` | clean |
+| tests | `cargo test --locked --all-features` | 135 passed, 45 ignored (GPU), doc tests pass |
+| tests, default features | `cargo test --locked --lib` | 57 passed, 2 ignored |
+| no ONNX Runtime | `cargo tree --all-features --target all -e normal,build` has no `ort` | clean |
+| cargo-deny | `cargo deny --all-features check` | bans, licences and sources pass. Advisories fail on a yanked `pin-project-lite 0.2.17` in upstream's own `Cargo.lock`, which the patch does not touch; the same failure occurs on unpatched `v0.5.1` |
+| applies | `git apply --check` on a clean checkout of `v0.5.1` | applies. `master` equals `v0.5.1` (checked 2026-12-05), so it also applies to `master` |
+
+Default-feature clippy over `--all-targets` fails at `v0.5.1` itself (an example's fields are
+unused without `cuda`). Upstream's CI does not run that combination, and the patch does not
+change it.
+
+**Red first.** The host tests were watched failing against a broken implementation:
+
+- with the `HALF_OF_FREE` divisor set to 3, `default_cache_budget_is_half_of_free_memory` failed;
+- with the eviction helper allowed to evict the shape being added,
+  `the_kept_shape_survives_its_own_eviction` failed;
+- both were green again with the patch restored.
+
+Against plain `v0.5.1` the new tests do not compile, because `CacheBudget` does not exist yet.
+
+**What only the GPU test proves.** That the budget reaches both caches: the model's shape cache
+from `ModelBundle::with_cache_budget`, and the scheduler's encoder cache by inheritance or through
+`SchedulerConfig::cache_budget`. That test is `#[ignore]`. It runs in M0's S7 leg (below).
+
+### The host tests the patch adds
+
+- `models::tests::default_cache_budget_is_half_of_free_memory`
+- `models::tests::cache_budget_shares_free_memory_by_its_divisor`
+- `models::tests::byte_cache_budget_ignores_free_memory`
+- `models::tests::native_bundle_keeps_its_cache_budget`
+- `models::tests::coreml_bundle_ignores_a_cache_budget`
+- `scheduler::tests::scheduler_takes_the_model_cache_budget_by_default`
+- `cuda::model::tests::a_byte_budget_evicts_the_least_recently_used_shapes`
+- `cuda::model::tests::the_kept_shape_survives_its_own_eviction`
+- `cuda::model::tests::eviction_without_a_kept_shape_may_empty_the_cache`
+- `cuda::model::tests::a_cache_under_budget_keeps_every_shape`
+
+## U1: how M0's S7 leg uses the patched branch
+
+S7's third load order runs against U1 (Wave 0 plan §6.2, `spike-residency`). It builds against
+the local branch in `/mnt/nvm/repos/scriptrs`. If that clone does not exist yet, it is rebuilt
+from the patch file:
+
+```bash
+REPO=/mnt/nvm/repos/transcribe-app
+U1=/mnt/nvm/repos/scriptrs
+export CARGO_TARGET_DIR=$REPO/.claude/tmp/cargo-target/<session> CARGO_INCREMENTAL=0
+[ -d "$U1" ] || git clone https://github.com/avencera/scriptrs "$U1"
+git -C "$U1" switch -c ot/v080-explicit-cache-budget v0.5.1   # skip if the branch exists
+git -C "$U1" am "$REPO/engine/upstream/patches/scriptrs/0001-explicit-cache-budget.patch"
+
+# 1. The patch's own GPU test, on GPU 1 (CUDA_VISIBLE_DEVICES remaps it to ordinal 0;
+#    GPU 0 is never used). SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory
+#    S2 uses.
+(cd "$U1" && CUDA_VISIBLE_DEVICES=1 SCRIPTRS_NATIVE_MODELS=<native weights dir> \
+  cargo test --release --features cuda,long-form --lib gpu_caches_keep_a_byte_budget \
+  -- --ignored --nocapture)
+
+# 2. The spike, built against the patched crate. A command-line [patch] leaves the spike's
+#    Cargo.toml alone. The crate version stays 0.5.1, so the `=0.5.1` pin still matches.
+#    Without --locked: the patch changes the lock file's source for scriptrs.
+(cd "$REPO/tools/engine-spikes" && \
+  cargo build --release -p spike-asr --bin spike-residency \
+  --features cuda,ct2,speakrs,scriptrs-cache-budget \
+  --config "patch.crates-io.scriptrs.path=\"$U1\"")
+```
+
+The command-line `[patch]` was checked on 2026-12-05 against a copy of `tools/engine-spikes`:
+`cargo tree --all-features -i scriptrs` resolved scriptrs to the local path for `spike-asr`,
+`spike-coresidency` and `spike-transfer`.
+
+**What the spike still needs (owner of `tools/engine-spikes`, before S7's third order).**
+`spike-residency` (`crates/spike-asr/src/bin/spike_residency.rs`) today records "cache-budget
+patch order: not run, needs the L1-I item 1 branch". It needs:
+
+- a `scriptrs-cache-budget` feature on `spike-asr`;
+- with that feature, the Parakeet load calls
+  `ModelBundle::with_cache_budget(CacheBudget::Bytes(cache_budget_mb << 20))`, and
+  `SchedulerConfig::cache_budget` stays `None`, so the encoder cache inherits the same budget.
+
+Without the feature, the spike builds against crates.io `0.5.1`. That covers load orders 1 and 2.
+
+That feature compiles **only** against the patched crate, so `--all-features` on the spike
+workspace against crates.io would fail. Its hooks must leave it out (for example, list features
+explicitly instead of `--all-features`), or build it only with the `[patch]` above.
+`cache_budget_mb` comes from the provisional `rtx3080ti-12g` profile (L0-G item 3a). Until that
+profile exists, S7 passes it on the command line and records the value.
+
+**What S7 records for the PR.** For each load order, VRAM after each load and the peak in the
+30-minute mixed run. For the third order, also the two budgets the GPU test asserts. These fill
+the evidence table of the U1 PR text.
+
+## pins.toml values (for L1-J)
+
+```toml
+[[crate]]
+name = "scriptrs"
+upstream_repo = "https://github.com/avencera/scriptrs"
+upstream_tag = "v0.5.1"
+upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
+fork_repo = ""            # empty until a fork is active (L2-A, if U1 is unmerged at Wave 2)
+fork_rev = ""
+[[crate.patch]]
+file = "patches/scriptrs/0001-explicit-cache-budget.patch"
+sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
+upstream_pr = ""          # URL once opened
+fork_by = "wave-2"
+```
+
+If the patch is regenerated after review, update its sha256 here and in pins.toml in the same
+commit.
+
+## Open items
+
+1. **How CI and other machines get the patched code** (owner rule of 2026-12-05: not solved by
+   a push). Local builds use the clone at `/mnt/nvm/repos/<crate>` through a `[patch]` (path).
+   CI and any other host cannot see that path. Options for the owner:
+   - publish a fork (for example `attevon-llc/scriptrs`) and pin `fork_rev` in `pins.toml`;
+   - have CI rebuild the branch from `upstream_commit` plus the listed patch files, which L1-J's
+     online check already does to compare trees.
+
+   Until one is chosen, nothing in `engine/` may depend on a patched API. Wave 1 does not: no
+   workspace crate depends on scriptrs yet (Wave 1 plan §13.4). **Owner of the decision:** the
+   owner. **Needed by:** L2-A's first commit, at the start of Wave 2, if U1 is still unmerged.
+2. **The clone location.** The lane could not create `/mnt/nvm/repos/scriptrs`: the session's
+   permission rules denied it. The branch exists for now in the lane's scratch clone,
+   `.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs` (branch `ot/v080-explicit-cache-budget`,
+   commit `fdc42fd`). The coordinator moves it with:
+
+   ```bash
+   git clone https://github.com/avencera/scriptrs /mnt/nvm/repos/scriptrs
+   git -C /mnt/nvm/repos/scriptrs fetch \
+     /mnt/nvm/repos/transcribe-app/.claude/worktrees/l1-i/.claude/tmp/upstream/scriptrs \
+     ot/v080-explicit-cache-budget:ot/v080-explicit-cache-budget
+   ```
+
+   Then it deletes the scratch clone. The commit hash, and so the patch's sha256, stay the same.

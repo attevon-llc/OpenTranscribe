@@ -211,6 +211,14 @@ services:
       - opensearch_data:/usr/share/opensearch/data
       # Pre-downloaded neural search models for offline deployments
       - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models:ro
+      # Instance-wide search synonyms (#1076 SQ-L). The chunk index's updatable
+      # `synonym_graph` filter reads `config/analysis/ot_synonyms.txt`; the backend writes it
+      # through the same host directory and reloads it with the Refresh Search Analyzer API
+      # (https://docs.opensearch.org/latest/im-plugin/refresh-analyzer/). Read-only here.
+      # A host bind is not namespaced by the compose project and the backend WRITES this one, so
+      # a --fresh stack replaces both mounts with its own `.fresh/<name>/` directory through an
+      # overlay in its compose chain (scripts/lib/fresh-synonyms.sh).
+      - ${SEARCH_SYNONYMS_HOST_DIR:-${MODEL_CACHE_DIR:-./models}/opensearch-synonyms}:/usr/share/opensearch/config/analysis:ro
     ports:
       # Loopback-only (reached internally as opensearch:9200).
       - "127.0.0.1:${OPENSEARCH_PORT:-5180}:9200"
@@ -293,6 +301,9 @@ services:
       # its OWN filesystem, so a model the backend downloads must land in this shared
       # path, not the backend's private cache, for OpenSearch to ever find it.
       - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models
+      # The synonym rule file OpenSearch reads (see the `opensearch` service). Read-write: only
+      # this service's admin API writes it; SEARCH_SYNONYMS_DIR in core/constants.py.
+      - ${SEARCH_SYNONYMS_HOST_DIR:-${MODEL_CACHE_DIR:-./models}/opensearch-synonyms}:/search-synonyms
       # Offline breached-password list (SHA-1 hashes), installed by
       # `./opentranscribe.sh download-models password-blocklist`. Read-only: only the
       # downloader writes it. Absent or empty is fine - the check is then skipped.

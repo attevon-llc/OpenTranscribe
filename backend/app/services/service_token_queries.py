@@ -23,6 +23,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.service_token import ServiceToken
 from app.models.user import User
+from app.services.file_availability import available_pred
 
 #: Statuses a submitted file holds until it stops using a worker slot.
 IN_FLIGHT_STATUSES: tuple[str, ...] = (
@@ -79,7 +80,7 @@ def count_in_flight_files(db: Session, owner_id: int) -> int:
             .select_from(MediaFile)
             .where(MediaFile.user_id == owner_id)
             .where(MediaFile.status.in_(IN_FLIGHT_STATUSES))
-            .where(MediaFile.deleted_at.is_(None))
+            .where(available_pred())
         ).scalar_one()
     )
 

@@ -321,6 +321,22 @@ export const SEARCH_SYNTAX_ERROR_KEYS: Record<string, string> = {
   'search.syntax.single_value': 'search.syntax.single_value',
 };
 
+/** What a refused synonyms save says, by the stable `detail.code` of the 409/422/503 (#1076 SQ-L). */
+export const SEARCH_SYNONYMS_ERROR_KEYS: Record<string, string> = {
+  'search.synonyms.too_many_rules': 'settings.search.synonymsError.tooManyRules',
+  'search.synonyms.rule_empty': 'settings.search.synonymsError.ruleEmpty',
+  'search.synonyms.rule_too_long': 'settings.search.synonymsError.ruleTooLong',
+  'search.synonyms.rule_characters': 'settings.search.synonymsError.ruleCharacters',
+  'search.synonyms.rule_needs_terms': 'settings.search.synonymsError.ruleNeedsTerms',
+  'search.synonyms.rule_arrow': 'settings.search.synonymsError.ruleArrow',
+  'search.synonyms.rule_too_many_terms': 'settings.search.synonymsError.ruleTooManyTerms',
+  'search.synonyms.rule_duplicate': 'settings.search.synonymsError.ruleDuplicate',
+  'search.synonyms.unsupported': 'settings.search.synonymsError.unsupported',
+  'search.synonyms.needs_rebuild': 'settings.search.synonymsError.needsRebuild',
+  'search.synonyms.file_unavailable': 'settings.search.synonymsError.fileUnavailable',
+  'search.synonyms.refresh_failed': 'settings.search.synonymsError.refreshFailed',
+};
+
 /** The hover text of the "Legal hold" badge, by who holds the item (issue #1276). */
 export const HOLD_BADGE_TITLE_KEYS: Record<string, string> = {
   organization: 'holds.badgeTitle.organization',

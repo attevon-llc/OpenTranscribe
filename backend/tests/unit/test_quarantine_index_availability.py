@@ -333,6 +333,7 @@ class _AggregationCluster(InMemoryCluster):
 def _facet_body(monkeypatch, *, quarantined: int, include_quarantined: bool) -> tuple[str, int]:
     """The facet aggregation body with Postgres holding ``quarantined`` taken-down files, and
     how many times building it opened a database session."""
+    from app.services.search import facets
     from app.services.search import search_infra
     from app.services.search import suggestions
 
@@ -356,7 +357,7 @@ def _facet_body(monkeypatch, *, quarantined: int, include_quarantined: bool) -> 
     monkeypatch.setattr(suggestions._client, "opensearch_client", fake)
     monkeypatch.setattr(search_infra, "_index_verified", True)
 
-    suggestions.get_available_filters(user_id=7, is_admin=include_quarantined)
+    facets.get_facets("", user_id=7, is_admin=include_quarantined)
 
     (body,) = fake.bodies
     return json.dumps(body, sort_keys=True), opened

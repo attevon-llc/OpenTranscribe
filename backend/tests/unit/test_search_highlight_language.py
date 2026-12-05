@@ -32,6 +32,7 @@ from app.services.search.highlighting import QueryHighlightContext
 from app.services.search.highlighting import _apply_semantic_highlights
 from app.services.search.highlighting import _get_word_stem
 from app.services.search.highlighting import snowball_language_for
+from tests.fixtures.space_handles import original_space
 
 
 @pytest.mark.parametrize(
@@ -115,7 +116,7 @@ def test_a_mixed_language_page_gets_one_context_per_language(english_first: bool
     english = _hit("en", "we discussed the budget")
     page = [english, spanish] if english_first else [spanish, english]
 
-    _apply_semantic_highlights(page, "hablando")
+    _apply_semantic_highlights(page, "hablando", original_space(None))
 
     assert "<mark" in spanish.occurrences[0].snippet, (
         "the Spanish hit was not highlighted: 'hablando' stems to itself under the English "

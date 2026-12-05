@@ -127,7 +127,7 @@ def copy_begin_world(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(chunk_rebuild, "disk_refusal", lambda c, i: None)
     monkeypatch.setattr(chunk_rebuild, "apply_alias_actions", lambda c, a: None)
     monkeypatch.setattr(runs, "store", MemoryRunStore())
-    monkeypatch.setattr(runs, "get_redis", lambda: FakeRedis())
+    monkeypatch.setattr(runs, "get_request_redis", lambda: FakeRedis())
     import app.services.search.index_admin as admin
 
     monkeypatch.setattr(
@@ -222,8 +222,8 @@ def test_the_sample_is_stratified_over_the_doc_types_and_skips_rewritten_documen
 @pytest.fixture
 def swap_world(monkeypatch: pytest.MonkeyPatch):
     redis = FakeRedis()
-    monkeypatch.setattr(runs, "get_redis", lambda: redis)
-    monkeypatch.setattr("app.core.redis.get_redis", lambda: redis)
+    monkeypatch.setattr(runs, "get_request_redis", lambda: redis)
+    monkeypatch.setattr("app.core.redis.get_request_redis", lambda: redis)
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", lambda: None)
     activated: list[str] = []
     monkeypatch.setattr(chunk_rebuild, "_activate", lambda name, _ml: activated.append(name))
@@ -284,7 +284,7 @@ def test_a_rebuild_run_does_not_run_the_vector_check(swap_world):
 def poll_world(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(runs, "store", MemoryRunStore())
     redis = FakeRedis()
-    monkeypatch.setattr(runs, "get_redis", lambda: redis)
+    monkeypatch.setattr(runs, "get_request_redis", lambda: redis)
     assert runs.create_run(_run())
     requeued: list[dict[str, Any]] = []
     finalized: list[str] = []

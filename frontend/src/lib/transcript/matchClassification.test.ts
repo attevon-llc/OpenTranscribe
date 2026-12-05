@@ -112,6 +112,26 @@ describe('highlightClassifiedText', () => {
     );
   });
 
+  it('marks the phrase and the prefix word of the parsed query, not the words of its syntax', () => {
+    const view = {
+      include: [
+        { text: 'next quarter', phrase: true, prefix: false },
+        { text: 'plan', phrase: false, prefix: true },
+      ],
+      exclude: [{ text: 'budget', phrase: false, prefix: false }],
+    };
+    expect(
+      highlightClassifiedText(
+        'the next quarter plans',
+        'keyword',
+        '"next quarter" plan* -budget',
+        view
+      )
+    ).toBe(
+      'the <span class="search-keyword-match">next quarter</span> <span class="search-keyword-match">plans</span>'
+    );
+  });
+
   it('escapes text with no classification', () => {
     expect(highlightClassifiedText('<b>x</b>', undefined, 'q')).toBe('&lt;b&gt;x&lt;/b&gt;');
   });

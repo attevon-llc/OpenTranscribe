@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
+def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
     """Run the model switch and turn its two refusals into HTTP status codes.
 
     The switch itself is business logic and lives in
@@ -149,7 +149,7 @@ def set_embedding_model(
     leaving the ingest pipeline embedding with the previous model (issue #437).
     """
     ctx.bypass.require_deployment_scope("Switching the embedding model")
-    applied = _switch_model(request.model_id, current_user.id)
+    applied = switch_model(request.model_id, current_user.id)
     model_info = OPENSEARCH_EMBEDDING_MODELS[request.model_id]
     return {
         **applied,
@@ -416,7 +416,7 @@ def set_active_neural_model(
         Dict with status, reindex task ids, and the post-switch provenance survey.
     """
     ctx.bypass.require_deployment_scope("Switching the active neural model")
-    applied = _switch_model(model_name, current_user.id)
+    applied = switch_model(model_name, current_user.id)
     model_info = OPENSEARCH_EMBEDDING_MODELS[model_name]
     return {
         **applied,

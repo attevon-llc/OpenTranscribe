@@ -24,7 +24,7 @@ Tokens belong to a **service account**, not to a person. A service account:
   (never shared or public files of anyone else);
 - is never a share or group target, never offered by user search, invisible to SCIM, and is
   never sent email (its address is in the reserved `.invalid` domain, RFC 6761);
-- appears in Settings → Users, where it can be renamed, deactivated or deleted. Deactivating it
+- appears in Settings → User Management, where it can be renamed, deactivated or deleted. Deactivating it
   stops all its tokens at once; deleting it deletes its tokens and, like any account deletion,
   its files.
 

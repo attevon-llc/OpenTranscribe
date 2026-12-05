@@ -95,6 +95,13 @@ SEARCH_DEFAULT_PAGE_SIZE = 20
 SEARCH_MAX_PAGE_SIZE = 100
 SEARCH_MAX_SNIPPETS_PER_FILE = 10  # Top occurrences per file (reduces memory/latency)
 SEARCH_MAX_SEMANTIC_SNIPPETS_PER_FILE = 2  # Display limit for card view (deprecated)
+# Semantic passage marks (#1076 SQ-H)
+SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS = 60  # time a page may spend picking its semantic passages
+SEARCH_SEMANTIC_HIGHLIGHT_MAX_SENTENCES = 200  # sentences embedded per result page
+# Did-you-mean (#1076 SQ-S): shown when a search finds fewer files than the threshold.
+SEARCH_DIDYOUMEAN_MAX_RESULTS = 3
+SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS = 200  # bound on the text the phrase suggester analyses
+SEARCH_DIDYOUMEAN_TIMEOUT_MS = 150  # server-side budget; a correction is optional
 # SEARCH_HYBRID_MIN_SCORE lives in config.Settings (env-tunable, default 0.005) —
 # services/search/result_processing.py reads settings.SEARCH_HYBRID_MIN_SCORE. A same-named
 # constant here was dead and shadowed the real value when tuning.
@@ -856,3 +863,18 @@ SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE = 10
 SERVICE_TOKEN_ROTATION_DEFAULT_GRACE_HOURS = 24
 SERVICE_TOKEN_ROTATION_MAX_GRACE_HOURS = 168
 SERVICE_TOKEN_EXPIRING_SOON_DAYS = 14
+
+# --- Search synonyms (issue #1076 SQ-L) -------------------------------------------------
+# ONE ``SystemSettings`` key holds ``{"enabled": bool, "rules": [str, ...]}`` as JSON, so the
+# switch and the rules change atomically. Absent means OFF with no rules (the default).
+SEARCH_SYNONYMS_SETTING_KEY = "search.synonyms"
+# The rule file OpenSearch loads (``synonyms_path``), seen from the backend container. Shared
+# with OpenSearch through the ``opensearch-synonyms`` model-cache bind mount, which OpenSearch
+# sees as ``config/analysis``. A fixed path: an admin never supplies a file name.
+SEARCH_SYNONYMS_DIR = "/search-synonyms"
+SEARCH_SYNONYMS_FILE_NAME = "ot_synonyms.txt"
+# Bounds on what an admin may save. Each is enforced twice: by the request schema (422 before
+# the body is read into memory) and by ``synonym_rules.validate_rules``.
+SEARCH_SYNONYMS_MAX_RULES = 2000
+SEARCH_SYNONYMS_MAX_RULE_CHARS = 200
+SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10

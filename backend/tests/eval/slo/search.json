@@ -1,5 +1,5 @@
 {
-  "_note": "Proposed budgets (#1076 plan 9.3; didyoumean joins when SQ-S lands its service function); P-W0 measures them and the owner sets the final numbers. p95 is enforced; p50 is recorded for reference.",
+  "_note": "Proposed budgets (#1076 plan 9.3); P-W0 measures them and the owner sets the final numbers. p95 is enforced; p50 is recorded for reference.",
   "modes": {
     "keyword": {"page1": {"p50": 60, "p95": 150}},
     "hybrid": {
@@ -10,6 +10,7 @@
   "shapes": {
     "facets": {"p50": 40, "p95": 120},
     "suggest": {"p50": 15, "p95": 50},
+    "didyoumean": {"p50": 25, "p95": 100},
     "infile": {"p50": 30, "p95": 100}
   }
 }

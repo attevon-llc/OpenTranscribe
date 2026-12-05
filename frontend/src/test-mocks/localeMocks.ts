@@ -71,6 +71,9 @@ export const keyLocale = (options: { code?: string | null } = {}) => {
   return code === null ? { t } : { t, locale: readable(code) };
 };
 
+/** `keyLocale` with the `locale` store set to 'en', for pages that format language names. */
+export const keyLocaleEn = () => keyLocale({ code: 'en' });
+
 /**
  * Returns `key:{json}` when vars are given, else the key, and exposes `locale` as 'en'. Hand-rolled
  * store contract (`subscribe` only), as the components under test read it.

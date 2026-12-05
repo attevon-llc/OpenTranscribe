@@ -1816,7 +1816,7 @@ fresh_compose_chain() {
     case "$aux" in docker-compose.prod.yml | docker-compose.local.yml) continue ;; esac
     [ -n "$aux" ] && [ -f "$aux" ] && chain="$chain -f $aux"
   done < <(fresh_read_aux "$name")
-  [ -f "${FRESH_OVERLAY_DIR}/${name}.yml" ] && chain="$chain -f ${FRESH_OVERLAY_DIR}/${name}.yml"
+  [ -f "${FRESH_OVERLAY_DIR}/${name}.yml" ] && chain="$chain -f ${FRESH_OVERLAY_DIR}/${name}.yml$(fresh_synonyms_chain "$name")"
   echo "$chain"
 }
 
@@ -2114,9 +2114,9 @@ fresh_destroy() {
     if [ -d "$diar_dir" ]; then
       diar_dir_left="$diar_dir"
     else
-      # Drop the now-empty per-deployment parent (.fresh/<name>/) too. `rmdir` refuses a
-      # non-empty directory, so this is a silent no-op if anything else still lives there.
-      rmdir "$(dirname "$diar_dir")" 2>/dev/null || true
+      # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
+      # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
+      fresh_synonyms_reclaim "$name"
     fi
   fi
 
@@ -2448,10 +2448,10 @@ start_app() {
       _aux_files+=("$(overlay_file_for WITH_LLM_TEST_FLAG)")
     fi
     if [ -n "$WITH_EMBEDDINGS_FLAG" ]; then
-      _port_vars+=("${FRESH_EMBEDDINGS_PORT_VARS[@]}")
-      _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]}")
+      _port_vars+=("${FRESH_EMBEDDINGS_PORT_VARS[@]:?set by scripts/lib/embeddings-overlay.sh}")
+      _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]:?set by scripts/lib/embeddings-overlay.sh}")
       _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
-      _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]}")
+      _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]:?set by scripts/lib/embeddings-overlay.sh}")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
@@ -2924,7 +2924,7 @@ start_app() {
   # Fresh-mode overlay goes LAST so its container_name re-pinning wins. Ports are
   # NOT overlaid — they come from the exported *_PORT vars (see FRESH_PORT_VARS).
   if [ -n "$FRESH_FLAG" ] && [ -n "$FRESH_OVERLAY" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f $FRESH_OVERLAY"
+    COMPOSE_FILES="$COMPOSE_FILES -f $FRESH_OVERLAY$(fresh_synonyms_chain "$FRESH_NAME")"
   fi
 
   # --no-bindmount: replace the ./backend:/app hot-reload bind (and drop
@@ -4213,11 +4213,11 @@ case "$1" in
         echo "🛑 Stopping any running bench stack..."
         # Drain otbench-celery-worker before `down` reaches it (issue #782) -- a real GPU
         # worker, not a mock.
-        ot_drain_gpu_workers "$BENCH_COMPOSE"
+        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
         # shellcheck disable=SC2086
         # Use 'down' (not 'stop') so containers are removed before volume rm.
         # docker volume rm fails silently when stopped containers still reference it.
-        docker compose $BENCH_COMPOSE down --remove-orphans 2>/dev/null || true
+        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} down --remove-orphans 2>/dev/null || true
 
         # Wipe bench volumes so each run starts with an empty DB/MinIO/OpenSearch/Redis
         echo "🗑  Wiping bench volumes for clean run..."
@@ -4240,7 +4240,7 @@ case "$1" in
         echo ""
         echo "🚀 Starting bench stack on $TARGET_BRANCH (no NAS, fresh volumes)..."
         # shellcheck disable=SC2086
-        if ! docker compose $BENCH_COMPOSE up -d --build; then
+        if ! docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --build; then
           echo "❌ Bench stack failed to build/start -- see the output above."
           exit 1
         fi
@@ -4260,17 +4260,17 @@ case "$1" in
 
       stop)
         echo "🛑 Stopping bench stack..."
-        ot_drain_gpu_workers "$BENCH_COMPOSE"
+        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
         # shellcheck disable=SC2086
-        docker compose $BENCH_COMPOSE stop
+        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} stop
         echo "✅ Bench stack stopped. Volumes preserved. Use 'bench clean' to wipe."
         ;;
 
       clean)
         echo "🗑  Stopping bench stack and wiping all bench volumes..."
-        ot_drain_gpu_workers "$BENCH_COMPOSE"
+        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
         # shellcheck disable=SC2086
-        docker compose $BENCH_COMPOSE down --remove-orphans 2>/dev/null || true
+        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} down --remove-orphans 2>/dev/null || true
         docker volume rm \
           "${BENCH_VOLUME_PREFIX}_postgres_bench_data" \
           "${BENCH_VOLUME_PREFIX}_minio_bench_data" \
@@ -4376,9 +4376,9 @@ case "$1" in
 
         # Wipe bench volumes for a clean slate
         echo "🗑  Wiping bench volumes for clean run..."
-        ot_drain_gpu_workers "$BENCH_COMPOSE"
+        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
         # shellcheck disable=SC2086
-        docker compose $BENCH_COMPOSE down --remove-orphans 2>/dev/null || true
+        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} down --remove-orphans 2>/dev/null || true
         docker volume rm \
           "${BENCH_VOLUME_PREFIX}_postgres_bench_data" \
           "${BENCH_VOLUME_PREFIX}_minio_bench_data" \
@@ -4396,7 +4396,7 @@ case "$1" in
         # unrelated content changes).
         echo "🚀 Building bench stack from current branch (backend + infra only)..."
         # shellcheck disable=SC2086
-        if ! docker compose $BENCH_COMPOSE build \
+        if ! docker compose ${BENCH_COMPOSE:?set by bench_stack_env} build \
           backend celery-worker celery-download-worker celery-cpu-worker \
           celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker \
           celery-beat flower; then
@@ -4404,7 +4404,7 @@ case "$1" in
           exit 1
         fi
         # shellcheck disable=SC2086
-        if ! docker compose $BENCH_COMPOSE up -d --no-build \
+        if ! docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --no-build \
           postgres redis minio opensearch \
           backend celery-worker celery-download-worker celery-cpu-worker \
           celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker \
@@ -4422,7 +4422,7 @@ case "$1" in
         if [ "$(docker ps --format '{{.Names}}' | grep -c "^${WORKER}$")" -eq 0 ]; then
           echo "❌ Worker container '${WORKER}' not running — check logs."
           # shellcheck disable=SC2086
-          docker compose $BENCH_COMPOSE logs --tail=30 celery-worker
+          docker compose ${BENCH_COMPOSE:?set by bench_stack_env} logs --tail=30 celery-worker
           exit 1
         fi
 
@@ -4467,9 +4467,9 @@ case "$1" in
         echo "   GPU idle between tasks (conc=3):  <  5 s"
         echo ""
         echo "🛑 Stopping bench stack (volumes kept for inspection)..."
-        ot_drain_gpu_workers "$BENCH_COMPOSE"
+        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
         # shellcheck disable=SC2086
-        docker compose $BENCH_COMPOSE stop
+        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} stop
         ;;
 
       all|phase)

@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.unit._rebuild_run_store import MemoryRunStore
 
@@ -67,29 +68,29 @@ def plane(monkeypatch: pytest.MonkeyPatch):
     live = topology.versioned_index_name(1)
     body = build_versioned_index_body(current_target_spec(), created_at="2026-01-01T00:00:00")
     body["settings"]["index"].pop("final_pipeline")
-    client.indices.create(index=live, body=body)
-    apply_alias_actions(client, topology.create_actions(live))
-    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)).isoformat()
-    for file_uuid, (language, chunks) in FILES.items():
-        for n in range(chunks):
-            client.index(
-                index=topology.write_alias(),
-                id=f"{file_uuid}_{n}",
-                body={
-                    "file_uuid": file_uuid,
-                    "chunk_index": n,
-                    "language": language,
-                    "content": f"texto {file_uuid} {n}",
-                    "doc_type": "chunk",
-                    "accessible_user_ids": [1],
-                    "availability": "available",
-                    "embedding_model": MODEL,
-                    "indexed_at": old,
-                    "embedding": _vector(ord(file_uuid) + n),
-                },
-            )
-    client.indices.refresh(index=live)
     try:
+        create_test_index(client, live, body)
+        apply_alias_actions(client, topology.create_actions(live))
+        old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)).isoformat()
+        for file_uuid, (language, chunks) in FILES.items():
+            for n in range(chunks):
+                client.index(
+                    index=topology.write_alias(),
+                    id=f"{file_uuid}_{n}",
+                    body={
+                        "file_uuid": file_uuid,
+                        "chunk_index": n,
+                        "language": language,
+                        "content": f"texto {file_uuid} {n}",
+                        "doc_type": "chunk",
+                        "accessible_user_ids": [1],
+                        "availability": "available",
+                        "embedding_model": MODEL,
+                        "indexed_at": old,
+                        "embedding": _vector(ord(file_uuid) + n),
+                    },
+                )
+        client.indices.refresh(index=live)
         yield client, topology, chunk_rebuild, runs, live
     finally:
         for name in topology.list_versioned_indices(client):

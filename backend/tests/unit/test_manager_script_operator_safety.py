@@ -179,9 +179,9 @@ def test_watch_folder_chown_applies_to_a_dedicated_folder(tmp_path):
 def test_stack_build_and_up_exit_codes_are_checked():
     needles = (
         'docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"',
-        "docker compose $BENCH_COMPOSE up -d --build",
-        "docker compose $BENCH_COMPOSE build",
-        "docker compose $BENCH_COMPOSE up -d --no-build",
+        "docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --build",
+        "docker compose ${BENCH_COMPOSE:?set by bench_stack_env} build",
+        "docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --no-build",
     )
     lines = OPENTR.read_text().splitlines()
     sites = [ln.strip() for ln in lines if any(n in ln for n in needles)]

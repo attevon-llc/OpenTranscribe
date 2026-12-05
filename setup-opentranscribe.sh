@@ -2350,7 +2350,7 @@ prepare_model_cache_dirs() {
     # scripts/download-models.sh's own mkdir block for why it is included here anyway:
     # `bash scripts/download-models.sh models` below runs the diar-native download group
     # too, and its bind-mount source must exist and be owned correctly before that runs.
-    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-ml models/diar-native models/password-blocklist
+    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-ml models/opensearch-synonyms models/diar-native models/password-blocklist
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible

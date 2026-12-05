@@ -131,7 +131,7 @@ def test_a_scoped_count_still_works_for_a_file_that_is_not_quarantined(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 3}
+    assert response.json()["total"] == 3
     assert len(fake_count_engine.bodies) == 1
 
 
@@ -152,7 +152,7 @@ def test_an_admin_can_still_count_within_a_quarantined_file(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 5}
+    assert response.json()["total"] == 5
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +184,7 @@ def test_an_unscoped_count_excludes_quarantined_files(
     response = client.get(COUNT, headers=user_token_headers, params={"q": "pricing"})
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 1}
+    assert response.json()["total"] == 1
     assert hidden_uuid not in str(fake_count_engine.bodies[0])
 
 
@@ -199,7 +199,7 @@ def test_an_admin_counts_quarantined_files_across_the_corpus(
     response = client.get(COUNT, headers=admin_token_headers, params={"q": "pricing"})
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 2}
+    assert response.json()["total"] == 2
 
 
 # ---------------------------------------------------------------------------
@@ -218,4 +218,4 @@ def test_an_opensearch_error_is_503_not_a_silent_zero(client, user_token_headers
     response = client.get(COUNT, headers=user_token_headers, params={"q": "pricing"})
 
     assert response.status_code == 503, response.text
-    assert response.json() != {"total": 0}
+    assert "total" not in response.json()

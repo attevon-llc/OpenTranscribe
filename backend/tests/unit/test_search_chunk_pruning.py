@@ -51,6 +51,7 @@ from app.services.search import index_schema
 from app.services.search import indexing_service as svc
 from app.services.search import pipelines
 from app.services.search.chunk_index_topology import read_alias
+from app.services.search.derived_fields import derived_fields_pipeline_body
 from app.services.search.fusion import FusionConfig
 from app.services.search.fusion import search_pipeline_id
 from app.services.search.indexing import orphans
@@ -99,6 +100,9 @@ class _FakeIndices:
     def exists_alias(self, name: str) -> bool:
         return True
 
+    def update_aliases(self, body: dict[str, Any]) -> None:
+        """The alias self-heal re-applies the topology; the fake's aliases already match it."""
+
     def get_alias(self, **_: Any) -> dict[str, Any]:
         """One versioned index behind both aliases (#1232 Lane A)."""
         return {
@@ -123,12 +127,20 @@ class _FakeTransport:
         return {search_pipeline_id(cfg): cfg.pipeline_body()}
 
 
+class _FakeIngest:
+    """The ``client.ingest`` namespace: the derived-fields pipeline is already in place."""
+
+    def get_pipeline(self, **params: Any) -> dict[str, Any]:
+        return {params["id"]: derived_fields_pipeline_body()}
+
+
 class _FakeIndex:
     """A document store that evaluates the term/range queries this module sends."""
 
     def __init__(self) -> None:
         self.docs: dict[str, dict[str, Any]] = {}
         self.indices = _FakeIndices()
+        self.ingest = _FakeIngest()
         self.transport = _FakeTransport()
         self.count_bodies: list[dict[str, Any]] = []
         self.delete_bodies: list[dict[str, Any]] = []

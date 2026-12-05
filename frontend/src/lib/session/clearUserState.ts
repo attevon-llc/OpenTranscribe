@@ -39,6 +39,8 @@ export async function purgeTenantDataCaches(): Promise<void> {
     import('$stores/search').then(({ searchStore }) => searchStore.reset()),
     import('$stores/transcriptStore').then(({ transcriptStore }) => transcriptStore.clear()),
     import('$stores/chat').then(({ chatStore }) => chatStore.reset()),
+    // Browser-only recent searches name the previous tenant's content (#1076).
+    import('$lib/search/recentSearches').then((m) => m.clearRecentSearches()),
     // The processing card's missed-frame throttle is keyed by the previous tenant's file ids.
     import('$lib/notifications/reconcile').then((m) => m.resetReconcileThrottle()),
     import('$lib/notifications/progressFloor').then((m) => m.resetProgressFloor()),

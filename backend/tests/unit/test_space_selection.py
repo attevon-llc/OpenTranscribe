@@ -105,3 +105,18 @@ def test_a_server_that_runs_the_model_at_half_precision_is_not_the_fp32_space():
     with pytest.raises(sel.ModelSelectionRefusedError) as raised:
         sel.select_model(MPNET, allow_list=[MPNET], served=half, live_space_keys=[], max_spaces=3)
     assert raised.value.reason == sel.REASON_NOT_SERVED
+
+
+def test_the_bound_defaults_to_the_platform_setting(monkeypatch):
+    """With no explicit bound, ``SEARCH_EMBEDDING_MAX_SPACES`` decides whether a space may open."""
+    from app.core.config import settings
+
+    served = _served((MPNET, 768))
+    monkeypatch.setattr(settings, "SEARCH_EMBEDDING_MAX_SPACES", 1)
+    with pytest.raises(sel.ModelSelectionRefusedError) as refused:
+        sel.select_model(MPNET, allow_list=[MPNET], served=served, live_space_keys=["other"])
+    assert refused.value.reason == sel.REASON_TOO_MANY_SPACES
+
+    monkeypatch.setattr(settings, "SEARCH_EMBEDDING_MAX_SPACES", 2)
+    got = sel.select_model(MPNET, allow_list=[MPNET], served=served, live_space_keys=["other"])
+    assert got.needs_new_space

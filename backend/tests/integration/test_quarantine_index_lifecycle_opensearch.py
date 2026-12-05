@@ -115,11 +115,11 @@ def test_the_review_exemption_still_sees_a_quarantined_file(
     hits = service.search(
         query=PHRASE, user_id=user.id, search_mode="keyword", include_quarantined=True
     )
-    facets = service.get_available_filters(user_id=user.id, is_admin=True)
+    facets = service.get_facets("", user_id=user.id, is_admin=True)
 
     assert any(h.file_uuid == str(media_file.uuid) for h in hits.results)
     assert service.count_matches(query=PHRASE, user_id=user.id, is_admin=True) > 0
-    assert SPEAKER in [s["name"] for s in facets["speakers"]]
+    assert SPEAKER in [s["key"] for s in facets["speakers"]]
 
 
 def test_the_stamp_reaches_every_plane_and_a_trashed_takedown_reads_trashed(
@@ -242,7 +242,7 @@ def test_search_still_answers_with_10001_quarantined_files(
     db_session.commit()
 
     for path, params in (
-        ("/api/search/filters", {}),
+        ("/api/search/facets", {}),
         ("/api/search/suggestions", {"q": "Budget"}),
         ("/api/search/count", {"q": PHRASE}),
     ):

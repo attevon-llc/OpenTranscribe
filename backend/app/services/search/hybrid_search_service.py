@@ -44,8 +44,10 @@ from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import get_opensearch_client
 from app.services.search import collapse_bodies
 from app.services.search import collapsed_search
+from app.services.search import facets
 from app.services.search import filters as search_filters
 from app.services.search import highlighting
+from app.services.search import hybrid_highlight
 from app.services.search import query_building
 from app.services.search import result_processing
 from app.services.search import semantic_clause
@@ -55,6 +57,8 @@ from app.services.search import suggestions
 from app.services.search import summary_plane_search
 from app.services.search import two_phase_search
 from app.services.search.chunk_index_topology import retried_across_swap
+from app.services.search.field_options import FieldOptions
+from app.services.search.field_options import resolve_field_options
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
 from app.services.search.search_infra import _ensure_infrastructure
@@ -103,7 +107,7 @@ class HybridSearchService:
     _redact_snippets = staticmethod(snippet_redaction._redact_snippets)
     _sort_and_paginate = staticmethod(result_processing._sort_and_paginate)
     get_suggestions = staticmethod(suggestions.get_suggestions)
-    get_available_filters = staticmethod(suggestions.get_available_filters)
+    get_facets = staticmethod(facets.get_facets)
     _build_filters = staticmethod(search_filters._build_filters)
     search_summary_plane = summary_plane_search.search_summary_plane
     _build_highlight_fields = staticmethod(query_building._build_highlight_fields)
@@ -115,6 +119,7 @@ class HybridSearchService:
     _build_collapsed_bm25_body = staticmethod(collapse_bodies._build_collapsed_bm25_body)
     _execute_split_bm25_collapse = staticmethod(split_bm25._execute_split_bm25_collapse)
     _hydrate_page_highlights = staticmethod(split_bm25._hydrate_page_highlights)
+    _hydrate_hybrid_highlights = staticmethod(hybrid_highlight.hydrate_hybrid_highlights)
     _detect_keyword_match_fallback = staticmethod(highlighting._detect_keyword_match_fallback)
     _process_inner_hits = staticmethod(result_processing._process_inner_hits)
     _normalize_relevance_percent = staticmethod(result_processing._normalize_relevance_percent)
@@ -137,6 +142,10 @@ class HybridSearchService:
         all the requests a single search makes.
         """
         return get_opensearch_client()
+
+    def _field_options(self, filters: list[dict[str, Any]], space: SpaceHandle) -> FieldOptions:
+        """The optional BM25 fields (language, synonyms) for a search in ``space``."""
+        return resolve_field_options(self._client(), filters, space)
 
     @staticmethod
     def _infrastructure(fusion: FusionConfig | None = None) -> str:

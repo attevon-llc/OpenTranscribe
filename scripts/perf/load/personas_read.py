@@ -246,6 +246,7 @@ class Administrator(Viewer):
             'admin.first_run',
             'admin.group_mappings',
             'admin.scim_tokens',
+            'admin.service_accounts',
         ):
             self._call(route)
 

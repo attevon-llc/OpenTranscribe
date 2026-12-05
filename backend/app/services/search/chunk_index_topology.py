@@ -350,10 +350,10 @@ def index_meta(index: str, client: Any | None = None) -> dict[str, Any]:
 
 def current_generation() -> int | None:
     """The swap counter, or ``None`` when Redis cannot answer (then nothing may be cached)."""
-    from app.core.redis import get_redis
+    from app.core.redis import get_request_redis
 
     try:
-        raw = get_redis().get(GENERATION_KEY)
+        raw = get_request_redis().get(GENERATION_KEY)
     except RedisError as exc:
         logger.warning("Could not read %s: %s", GENERATION_KEY, exc)
         return None
@@ -362,9 +362,9 @@ def current_generation() -> int | None:
 
 def bump_generation() -> int:
     """Advance the counter after a swap or rollback; every process re-reads its spec."""
-    from app.core.redis import get_redis
+    from app.core.redis import get_request_redis
 
-    value = int(get_redis().incr(GENERATION_KEY))
+    value = int(get_request_redis().incr(GENERATION_KEY))
     reset_live_spec_cache()
     return value
 

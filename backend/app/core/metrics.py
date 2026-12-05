@@ -138,6 +138,7 @@ search_ready_latency_seconds: Histogram
 search_embedding_request_seconds: Histogram
 search_embedding_errors_total: Counter
 search_semantic_fallback_total: Counter
+search_semantic_highlight_skipped_total: Counter
 search_embedding_parity_ok: Gauge
 search_embedding_parity_min_cosine: Gauge
 search_embedding_space_mismatch: Gauge
@@ -189,6 +190,7 @@ def _register() -> None:
     global search_embedding_request_seconds
     global search_embedding_errors_total
     global search_semantic_fallback_total
+    global search_semantic_highlight_skipped_total
     global search_embedding_parity_ok
     global search_embedding_parity_min_cosine
     global search_embedding_space_mismatch
@@ -507,6 +509,12 @@ def _register() -> None:
         "Searches answered with BM25 only because the embedding provider failed, by reason.",
         ["reason"],
     )
+    search_semantic_highlight_skipped_total = Counter(
+        "search_semantic_highlight_skipped_total",
+        "Result pages shown without semantic passage marks (a slower-than-budget or failed "
+        "embedding provider), by reason.",
+        ["reason"],
+    )
     search_embedding_parity_ok = Gauge(
         "search_embedding_parity_ok",
         "1 when the last embedding parity check passed, 0 when it refused.",
@@ -542,6 +550,11 @@ def count_embedding_error(provider: str, reason: str) -> None:
 def count_semantic_fallback(reason: str) -> None:
     """Count a search answered BM25-only because the embedding provider failed."""
     search_semantic_fallback_total.labels(reason=reason).inc()
+
+
+def count_semantic_highlight_skipped(reason: str) -> None:
+    """Count a result page shown without semantic passage marks."""
+    search_semantic_highlight_skipped_total.labels(reason=reason).inc()
 
 
 def set_space_mismatch(space: str, mismatched: bool) -> None:

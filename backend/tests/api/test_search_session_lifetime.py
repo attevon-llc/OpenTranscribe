@@ -1,7 +1,7 @@
 """The search handlers must not hold the request transaction across OpenSearch.
 
 Concurrency audit F4 (``docs/design/concurrency_foundations_plan.md``): ``GET /api/search``,
-``/search/count``, ``/search/suggestions`` and ``/search/filters`` read a few rows through the
+``/search/count``, ``/search/suggestions`` and ``/search/facets`` read a few rows through the
 request session (hidden files, the collection filter, the redaction policy, a permission
 check) and then made their OpenSearch round trips with that transaction still open. The
 session comes from ``Depends(get_db)`` and lives until the response is sent, so every
@@ -138,7 +138,7 @@ def test_count_runs_outside_the_transaction(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"total": 5}
+    assert response.json()["total"] == 5
     assert trackers[-1].seen == {"count_matches": False}, trackers[-1].observations
     assert trackers[-1].opened >= 1
 
@@ -154,13 +154,15 @@ def test_suggestions_run_outside_the_transaction(client, user_token_headers, tra
     assert trackers[-1].opened >= 1
 
 
-def test_filters_run_outside_the_transaction(client, user_token_headers, trackers, monkeypatch):
-    facets: dict[str, object] = {"speakers": [], "tags": [], "date_range": {}}
-    _observing(monkeypatch, trackers, "get_available_filters", facets)
+def test_facets_run_outside_the_transaction(client, user_token_headers, trackers, monkeypatch):
+    facets: dict[str, object] = {
+        name: [] for name in ("speakers", "tags", "languages", "file_types", "collections", "dates")
+    }
+    _observing(monkeypatch, trackers, "get_facets", facets)
 
-    response = client.get("/api/search/filters", headers=user_token_headers)
+    response = client.get("/api/search/facets", headers=user_token_headers)
 
     assert response.status_code == 200, response.text
     assert response.json() == facets
-    assert trackers[-1].seen == {"get_available_filters": False}, trackers[-1].observations
+    assert trackers[-1].seen == {"get_facets": False}, trackers[-1].observations
     assert trackers[-1].opened >= 1

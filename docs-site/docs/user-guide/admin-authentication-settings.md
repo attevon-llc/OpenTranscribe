@@ -99,7 +99,7 @@ revokes its sessions without deleting it or its transcripts.
 
 Programs that call the API without a person signing in use a **service token** issued to a
 **service account** (super_admin only). A service account cannot sign in, never becomes a
-person, and shows in Settings → Users, where it can be deactivated or deleted. Scopes, limits,
+person, and shows in Settings → User Management, where it can be deactivated or deleted. Scopes, limits,
 rotation, revocation and every error code are on
 [Service tokens for API clients](../authentication/service-tokens.md).
 

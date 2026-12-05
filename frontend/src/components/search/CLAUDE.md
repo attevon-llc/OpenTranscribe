@@ -24,7 +24,7 @@ coordinator). Its request-shaping and preview logic lives in `$lib/mediaSearch/`
 - `SearchResultCard.svelte` — one file's hit as a compact search-engine result: title, one
   muted meta line (date, duration, relevance), 1 snippet (2 when `has_both_match_types`), a
   caret at the header's top inline-end corner that collapses the match list (`matchesOpen`,
-  `toggleMatches`), "Show N more matches", and the details control: "Pin details"
+  `toggleMatches`), "Show N more matches", a "Show all M matches in this file" link (`?q=` + `?t=` into `/files/<uuid>`, shown when `total_occurrences` exceeds the card's occurrences; the file page opens its find bar on `?q=`), and the details control: "Pin details"
   (`aria-pressed`) in panel mode, "Details" (`aria-expanded`) inline otherwise. Speakers,
   tags, collections, size and match sources are NOT in the card; they live in
   `SearchResultInfoCard.svelte` (`panel` in the aside, `inline` inside the card on narrow
@@ -36,6 +36,13 @@ coordinator). Its request-shaping and preview logic lives in `$lib/mediaSearch/`
   `filterCollection` so the page filters in place. `collections` come from `/api/search`,
   already restricted to what the caller may see (`services/collection_visibility.py`); never
   look collections up client-side.
+- `SearchFacets.svelte` — query-scoped facet counts (speakers, tags, languages, file types,
+  collections, a monthly histogram) from `GET /search/facets` (#1076 SQ-F). Counts are FILES
+  containing the query's words (keyword matches only, said by `searchFacets.scopeNote`) and a
+  facet ignores its own selection, so several values can be picked. A click dispatches the
+  sidebar's `filter` detail (`FilterSidebarDetail`); the page mirrors it into the sidebar state
+  and re-runs the one filter path. Request params come from `$lib/mediaSearch/facets.ts`
+  (`buildFacetParams`: the search's filters, no paging or ordering). Debounced and abortable.
 - `SearchPreviewButton.svelte` — the per-occurrence play control, state
   `idle | playing | paused`. `activePreview.playing` follows the floating player's
   `play`/`pause` events (`ended` reports `pause`), so the glyph never claims "playing" for a

@@ -2090,6 +2090,32 @@
         "title": "Body_login_for_access_token_api_auth_token_post",
         "type": "object"
       },
+      "Body_start_rebuild_api_search_rebuild_post": {
+        "properties": {
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "strategy": {
+            "default": "rebuild",
+            "enum": [
+              "rebuild",
+              "copy"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "title": "Body_start_rebuild_api_search_rebuild_post",
+        "type": "object"
+      },
       "Body_update_ai_summary_setting_api_user_settings_ai_summary_put": {
         "properties": {
           "enabled": {
@@ -3612,6 +3638,32 @@
           "name"
         ],
         "title": "CollectionCreate",
+        "type": "object"
+      },
+      "CollectionFacetBucket": {
+        "properties": {
+          "count": {
+            "description": "Distinct matching files",
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uuid": {
+            "description": "Collection public UUID, what `collection_uuid` takes",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "count"
+        ],
+        "title": "CollectionFacetBucket",
         "type": "object"
       },
       "CollectionMemberAdd": {
@@ -7174,6 +7226,28 @@
           }
         },
         "title": "ExtractTopicsRequest",
+        "type": "object"
+      },
+      "FacetBucket": {
+        "description": "One facet value and the number of distinct FILES (not chunks) that carry it.",
+        "properties": {
+          "count": {
+            "description": "Distinct matching files",
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "description": "Facet value (speaker, tag, language, file type or month)",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "FacetBucket",
         "type": "object"
       },
       "FileStatus": {
@@ -16206,6 +16280,53 @@
         "title": "QuarantinedFilesList",
         "type": "object"
       },
+      "QueryMatchItemSchema": {
+        "description": "One word or phrase the query asks to find in a transcript (#1076 SQ-H).",
+        "properties": {
+          "phrase": {
+            "default": false,
+            "description": "A quoted phrase: its words must be adjacent",
+            "title": "Phrase",
+            "type": "boolean"
+          },
+          "prefix": {
+            "default": false,
+            "description": "A `word*` prefix match (`text` has no `*`)",
+            "title": "Prefix",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "QueryMatchItemSchema",
+        "type": "object"
+      },
+      "QueryMatchViewSchema": {
+        "description": "What the parsed query looks for, so the in-file find bar matches by the results page's rules.\n\n``include`` are the words and phrases to mark; ``exclude`` are the ``-word`` / ``-\"phrase\"``\nexclusions, which keep a segment from being a match. Produced by the one parser\n(``services/search/query_view``); the SPA never re-parses the query.",
+        "properties": {
+          "exclude": {
+            "items": {
+              "$ref": "#/components/schemas/QueryMatchItemSchema"
+            },
+            "title": "Exclude",
+            "type": "array"
+          },
+          "include": {
+            "items": {
+              "$ref": "#/components/schemas/QueryMatchItemSchema"
+            },
+            "title": "Include",
+            "type": "array"
+          }
+        },
+        "title": "QueryMatchViewSchema",
+        "type": "object"
+      },
       "QuestionStats": {
         "properties": {
           "by_speaker": {
@@ -18209,6 +18330,82 @@
           "status"
         ],
         "title": "ScheduledErasureReceipt",
+        "type": "object"
+      },
+      "SearchCountResponse": {
+        "description": "``GET /search/count``: matching chunks, and the parsed query the count was run for.",
+        "properties": {
+          "query": {
+            "$ref": "#/components/schemas/QueryMatchViewSchema"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "query"
+        ],
+        "title": "SearchCountResponse",
+        "type": "object"
+      },
+      "SearchFacets": {
+        "description": "File counts per facet for the current query, within the caller's own scope.\n\nCounts are over the keyword matches of the query (an empty query counts every visible\nfile); semantic-only matches are not counted.",
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionFacetBucket"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "dates": {
+            "description": "Monthly histogram; key is ISO month start",
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "file_types": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "File Types",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "speakers",
+          "tags",
+          "languages",
+          "file_types",
+          "collections",
+          "dates"
+        ],
+        "title": "SearchFacets",
         "type": "object"
       },
       "SegmentSpeakerUpdate": {
@@ -49053,7 +49250,7 @@
     },
     "/api/search/count": {
       "get": {
-        "description": "Lightweight transcript match-count for the in-page find bar.\n\nReturns just ``{\"total\": N}`` — the number of transcript chunks matching ``q``\n(optionally within a single file). This is intentionally far cheaper than the full\nhybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),\nso it stays fast under concurrent use: the find bar polls it as the user types to\nlearn whether matches exist beyond the segments currently loaded in the browser.\n\nA ``file_uuid`` scope is resolved through the permission chokepoint BEFORE\nOpenSearch is ever touched (issue #817): without this, the endpoint answered\na real chunk count for a file the caller could not otherwise see at all — a\nquarantined file, or one outside the caller's tenant — making the count a\ncontent oracle for exactly the recordings a takedown or the tenant gate\nexists to hide. The whole-corpus (no ``file_uuid``) case has no single\nresource to check permission against, so ``count_matches`` excludes\nquarantined files from the count itself instead.\n\nRaises:\n    HTTPException: 404/403 from the permission chokepoint when ``file_uuid``\n        names a file the caller cannot see; 503 when the count query failed.",
+        "description": "Lightweight transcript match-count for the in-page find bar.\n\nReturns ``{\"total\": N, \"query\": {\"include\": [...], \"exclude\": [...]}}``: the number of\ntranscript chunks matching ``q`` (optionally within a single file), and what the parsed\nquery looks for, so the find bar matches loaded text by the same rules the results page\nsearched by (one parser, #1076 SQ-H). This is intentionally far cheaper than the full\nhybrid ``/search`` (no query embedding, RRF pipeline, snippets, or highlighting),\nso it stays fast under concurrent use: the find bar polls it as the user types to\nlearn whether matches exist beyond the segments currently loaded in the browser.\n\nA ``file_uuid`` scope is resolved through the permission chokepoint BEFORE\nOpenSearch is ever touched (issue #817): without this, the endpoint answered\na real chunk count for a file the caller could not otherwise see at all — a\nquarantined file, or one outside the caller's tenant — making the count a\ncontent oracle for exactly the recordings a takedown or the tenant gate\nexists to hide. The whole-corpus (no ``file_uuid``) case has no single\nresource to check permission against, so ``count_matches`` excludes\nquarantined files from the count itself instead.\n\nRaises:\n    HTTPException: 404/403 from the permission chokepoint when ``file_uuid``\n        names a file the caller cannot see; 503 when the count query failed.",
         "operationId": "search_match_count_api_search_count_get",
         "parameters": [
           {
@@ -49092,11 +49289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "title": "Response Search Match Count Api Search Count Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SearchCountResponse"
                 }
               }
             },
@@ -49176,22 +49369,45 @@
         ]
       }
     },
-    "/api/search/filters": {
+    "/api/search/did-you-mean": {
       "get": {
-        "description": "Return available filter options (speakers, tags, date range).\n\nQuarantined (DMCA/abuse takedown) files are excluded from every facet for\ncallers the review exemption does not reach, including the file's own owner —\nsame exemption as the results page's ``_drop_quarantined_search_hits``. The\nexclusion is the ``availability`` field on the documents, inside the\naggregation query, so it holds at any number of taken-down files.\n\nReturns:\n    Dict with speakers, tags, and date_range filter options.",
-        "operationId": "get_available_filters_api_search_filters_get",
+        "description": "A spelling correction the caller could actually find, never applied automatically.\n\nThe suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,\navailability and hidden-file scope, so a term that exists only in files the caller cannot\nread is never offered (``services/search/did_you_mean.py``).\n\nArgs:\n    q: The query that found few or no results.\n\nReturns:\n    ``{\"suggestion\": {\"text\", \"highlighted\"} | null}``.",
+        "operationId": "search_did_you_mean_api_search_did_you_mean_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 3,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Available Filters Api Search Filters Get",
+                  "title": "Response Search Did You Mean Api Search Did You Mean Get",
                   "type": "object"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -49199,7 +49415,306 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Available Filters",
+        "summary": "Search Did You Mean",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/facets": {
+      "get": {
+        "description": "File counts per facet for the current query and selections (multi-select).\n\nTakes the filter parameters of ``GET /api/search``; a facet's counts ignore its own\nselection and apply every other. The counts come from the same scope the results use\n(tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a\nfile the caller cannot see. Collection buckets the caller cannot see are dropped.\n\nReturns:\n    Speakers, tags, languages, file types, collections and a monthly date histogram,\n    each bucket carrying a distinct-file count.",
+        "operationId": "get_search_facets_api_search_facets_get",
+        "parameters": [
+          {
+            "description": "Search query; empty counts every visible file",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Search query; empty counts every visible file",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Selected speaker names",
+            "in": "query",
+            "name": "speakers",
+            "required": false,
+            "schema": {
+              "description": "Selected speaker names",
+              "items": {
+                "type": "string"
+              },
+              "title": "Speakers",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Selected tags",
+            "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "description": "Selected tags",
+              "items": {
+                "type": "string"
+              },
+              "title": "Tags",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Selected from date (ISO format)",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected from date (ISO format)",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Selected to date (ISO format)",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected to date (ISO format)",
+              "title": "Date To"
+            }
+          },
+          {
+            "description": "Selected file type: audio, video",
+            "in": "query",
+            "name": "file_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected file type: audio, video",
+              "title": "File Type"
+            }
+          },
+          {
+            "description": "Selected collection integer ID",
+            "in": "query",
+            "name": "collection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected collection integer ID",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "description": "Selected collection UUID",
+            "in": "query",
+            "name": "collection_uuid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected collection UUID",
+              "title": "Collection Uuid"
+            }
+          },
+          {
+            "description": "Minimum duration in seconds",
+            "in": "query",
+            "name": "min_duration",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum duration in seconds",
+              "title": "Min Duration"
+            }
+          },
+          {
+            "description": "Maximum duration in seconds",
+            "in": "query",
+            "name": "max_duration",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Maximum duration in seconds",
+              "title": "Max Duration"
+            }
+          },
+          {
+            "description": "Minimum file size in bytes",
+            "in": "query",
+            "name": "min_file_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum file size in bytes",
+              "title": "Min File Size"
+            }
+          },
+          {
+            "description": "Maximum file size in bytes",
+            "in": "query",
+            "name": "max_file_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Maximum file size in bytes",
+              "title": "Max File Size"
+            }
+          },
+          {
+            "description": "Selected language code",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selected language code",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Filter by filename/title (substring)",
+            "in": "query",
+            "name": "title_filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by filename/title (substring)",
+              "title": "Title Filter"
+            }
+          },
+          {
+            "description": "Scope to a single file (its UUID)",
+            "in": "query",
+            "name": "file_uuid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Scope to a single file (its UUID)",
+              "title": "File Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFacets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Search Facets",
         "tags": [
           "search"
         ]
@@ -49263,7 +49778,7 @@
         ]
       },
       "post": {
-        "description": "Set the embedding model and reindex every user's transcripts.\n\nThe settings-UI entry point. It delegates to\n``services/search/model_switch`` — it used to write the settings row and\nnothing else, which changed the recorded model and the index dimension while\nleaving the ingest pipeline embedding with the previous model (issue #437).",
+        "description": "Set the embedding model: rebuild every user's transcripts into a new index, then swap.\n\nThe settings-UI entry point. It delegates to\n``services/search/model_switch`` — it used to write the settings row and\nnothing else, which changed the recorded model and the index dimension while\nleaving the ingest pipeline embedding with the previous model (issue #437).",
         "operationId": "set_embedding_model_api_search_models_post",
         "requestBody": {
           "content": {
@@ -49341,7 +49856,7 @@
     },
     "/api/search/models/neural/active": {
       "put": {
-        "description": "Set the active neural model for search and reindex every user's transcripts.\n\nThe model must be registered and deployed first. This will:\n\n1. Persist the model **and its dimension** to settings\n2. Update the neural ingest pipeline with the new model\n3. Recreate the index if the dimension changed\n4. Dispatch a reindex for **every** user that owns transcripts\n5. Reset search caches\n\nStep 1 used to be missing (issue #437), so the reindex coordinator then read\nthe *previous* dimension and recreated the index a second time at the wrong\nsize; step 4 used to cover only the caller, leaving every other user's chunks\nin the old model's vector space. Both live in\n``services/search/model_switch.apply_embedding_model_switch``, which\n``POST /search/models`` shares — the two endpoints were each doing a different\nhalf of the same job.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with status, reindex task ids, and the post-switch provenance survey.",
+        "description": "Set the active neural model for search and reindex every user's transcripts.\n\nThe model must be registered and deployed first. This will:\n\n1. Rebuild every user's transcripts into a new versioned index with the new\n   model (``chunk_rebuild.py``, #1232 Lane A)\n2. At the swap: persist the model **and its dimension**, repoint the live\n   ingest pipeline, and move the aliases in one atomic call\n\nStep 1 used to be missing (issue #437), so the reindex coordinator then read\nthe *previous* dimension and recreated the index a second time at the wrong\nsize; step 4 used to cover only the caller, leaving every other user's chunks\nin the old model's vector space. Both live in\n``services/search/model_switch.apply_embedding_model_switch``, which\n``POST /search/models`` shares — the two endpoints were each doing a different\nhalf of the same job.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with status, reindex task ids, and the post-switch provenance survey.",
         "operationId": "set_active_neural_model_api_search_models_neural_active_put",
         "parameters": [
           {
@@ -49565,6 +50080,168 @@
           }
         ],
         "summary": "Undeploy Neural Model",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/rebuild": {
+      "get": {
+        "description": "The chunk-plane topology as the cluster reports it, and the active run if any.",
+        "operationId": "rebuild_status_api_search_rebuild_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rebuild Status Api Search Rebuild Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rebuild Status",
+        "tags": [
+          "search"
+        ]
+      },
+      "post": {
+        "description": "Rebuild every transcript into a new index (optionally with another model), then swap.\n\nSearch keeps answering from the current index until the swap; the previous index stays\nfor ``SEARCH_INDEX_ROLLBACK_RETENTION_HOURS``. ``strategy=\"copy\"`` applies a mapping change\nto the current index and the current model without re-embedding (vectors are kept); it\ntakes no ``model_name``.",
+        "operationId": "start_rebuild_api_search_rebuild_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_start_rebuild_api_search_rebuild_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Rebuild Api Search Rebuild Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Rebuild",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/rebuild/cancel": {
+      "post": {
+        "description": "Stop a rebuild that is still building; its half-built index is deleted.",
+        "operationId": "cancel_rebuild_api_search_rebuild_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Rebuild Api Search Rebuild Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Rebuild",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/rebuild/finish": {
+      "post": {
+        "description": "End the rollback window now: delete the previous index (audited).",
+        "operationId": "finish_rebuild_api_search_rebuild_finish_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Rebuild Api Search Rebuild Finish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Finish Rebuild",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/rebuild/rollback": {
+      "post": {
+        "description": "Queue a swap back to the previous index (inside the rollback window only).",
+        "operationId": "rollback_rebuild_api_search_rebuild_rollback_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rollback Rebuild Api Search Rebuild Rollback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rollback Rebuild",
         "tags": [
           "search"
         ]

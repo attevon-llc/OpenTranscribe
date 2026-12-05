@@ -54,11 +54,11 @@ def _key(spec: EmbeddingSpec) -> str:
 
 def record(spec: EmbeddingSpec, verdict: ParityVerdict) -> None:
     """Persist a verdict for every process (best effort: logged, never raised)."""
-    from app.core.redis import get_redis
+    from app.core.redis import get_request_redis
 
     key = _key(spec)
     try:
-        get_redis().set(key, json.dumps({**asdict(verdict), "at": time.time()}))
+        get_request_redis().set(key, json.dumps({**asdict(verdict), "at": time.time()}))
     except RedisError:
         logger.exception("Could not record the embedding parity verdict")
     with _lock:

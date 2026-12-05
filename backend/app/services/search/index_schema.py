@@ -13,6 +13,8 @@ from app.services.search.availability_field import AVAILABILITY_MAPPING
 from app.services.search.derived_fields import DERIVED_FIELDS_PIPELINE_ID
 from app.services.search.embedding_space import EMBEDDING_SPACE_FIELD
 from app.services.search.language_fields import language_field_properties
+from app.services.search.synonym_analysis import content_syn_field
+from app.services.search.synonym_analysis import synonym_analysis
 
 if TYPE_CHECKING:
     from app.services.embeddings.space import SpaceIdentity
@@ -74,6 +76,17 @@ class AdditiveMappingStep:
     properties: dict[str, Any]
     analysis: dict[str, dict[str, Any]] = field(default_factory=dict)
     needs_rebuild: bool = False
+
+
+def _merge(base: dict[str, Any], addition: dict[str, Any]) -> dict[str, Any]:
+    """Deep-merge ``addition`` into a copy of ``base`` (nested dicts merge, leaves replace)."""
+    merged = copy.deepcopy(base)
+    for key, value in addition.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
 
 
 #: Append here for the next additive field. Never edit a landed entry's
@@ -143,33 +156,36 @@ ADDITIVE_MAPPING_STEPS: tuple[AdditiveMappingStep, ...] = (
             "embedding_space (#1076 SQ-M)"
         ),
         needs_rebuild=True,
-        analysis={
-            "analyzer": {
-                # The did-you-mean phrase suggester's field: shingles, NO stemming, so a
-                # suggestion is a word that was actually said
-                # (https://docs.opensearch.org/latest/search-plugins/searching-data/did-you-mean/).
-                "trigram": {
-                    "type": "custom",
-                    "tokenizer": "standard",
-                    "filter": ["lowercase", "trigram_shingle"],
-                }
+        analysis=_merge(
+            {
+                "analyzer": {
+                    # The did-you-mean phrase suggester's field: shingles, NO stemming, so a
+                    # suggestion is a word that was actually said
+                    # (https://docs.opensearch.org/latest/search-plugins/searching-data/did-you-mean/).
+                    "trigram": {
+                        "type": "custom",
+                        "tokenizer": "standard",
+                        "filter": ["lowercase", "trigram_shingle"],
+                    }
+                },
+                "filter": {
+                    "trigram_shingle": {
+                        "type": "shingle",
+                        "min_shingle_size": 2,
+                        "max_shingle_size": 3,
+                    }
+                },
             },
-            "filter": {
-                "trigram_shingle": {
-                    "type": "shingle",
-                    "min_shingle_size": 2,
-                    "max_shingle_size": 3,
-                }
-            },
-        },
+            # The updatable synonym search analyzer (#1076 SQ-L) rides this step, so the one
+            # copy rebuild carries the whole bundle (services/search/synonym_analysis.py).
+            synonym_analysis(),
+        ),
         properties={
             "content": {
                 "fields": {
                     "trigram": {"type": "text", "analyzer": "trigram"},
-                    # Index analyzer only. The synonym search analyzer needs a synonym filter
-                    # in the index analysis settings, which SQ-L decides (updatable file or a
-                    # copy rebuild); see the plan section 8.1.
-                    "syn": {"type": "text", "analyzer": "standard"},
+                    # Standard at index time; the updatable synonym filter is search-time only.
+                    "syn": content_syn_field(),
                 }
             },
             "title": {"fields": {"sayt": {"type": "search_as_you_type"}}},
@@ -183,20 +199,6 @@ ADDITIVE_MAPPING_STEPS: tuple[AdditiveMappingStep, ...] = (
 #: The highest step version — what a freshly created index is stamped with, and
 #: what ``_apply_pending_additive_steps`` brings an existing index up to.
 _ADDITIVE_VERSION = max((step.version for step in ADDITIVE_MAPPING_STEPS), default=0)
-
-
-#: Union of every step's field additions, folded into the base mapping so a
-#: FRESH index is created with them already present — only an EXISTING index
-#: needs the incremental ``put_mapping`` walk.
-def _merge(base: dict[str, Any], addition: dict[str, Any]) -> dict[str, Any]:
-    """Deep-merge ``addition`` into a copy of ``base`` (nested dicts merge, leaves replace)."""
-    merged = copy.deepcopy(base)
-    for key, value in addition.items():
-        if isinstance(value, dict) and isinstance(merged.get(key), dict):
-            merged[key] = _merge(merged[key], value)
-        else:
-            merged[key] = copy.deepcopy(value)
-    return merged
 
 
 def _step_properties() -> dict[str, dict[str, Any]]:

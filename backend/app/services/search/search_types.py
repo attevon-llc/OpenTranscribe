@@ -29,6 +29,7 @@ class SearchOccurrence:
     speaker_highlighted: str = ""  # Speaker name with <mark> tags if matched
     has_keyword_match: bool = True  # False for semantic-only hits (no highlights)
     highlight_type: str = "keyword"  # "keyword" or "semantic"
+    chunk_id: str = ""  # index document id; internal, lets the page highlight pass find the chunk
 
 
 @dataclass

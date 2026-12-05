@@ -16,6 +16,7 @@ from fixtures.media_rows import add_media_file
 from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
 from app.models.media import MediaFile
 from app.services import hidden_media_service
+from app.services.search import facets
 from app.services.search import suggestions
 from app.services.search.filters import _build_filters
 from app.services.search.hybrid_search_service import HybridSearchService
@@ -145,15 +146,16 @@ def test_suggestions_and_facets_carry_the_exclusion(monkeypatch):
             bodies.extend(b for b in body if "query" in b)
             return {"responses": []}
 
-        def search(self, index, body):
+        def search(self, index, body, **_kw):
             bodies.append(body)
             return {"aggregations": {}}
 
     monkeypatch.setattr(suggestions._client, "opensearch_client", _Client())
     monkeypatch.setattr(suggestions, "_chunks_index_verified", lambda *_a: True)
+    monkeypatch.setattr(facets, "_chunks_index_verified", lambda *_a: True)
 
     suggestions.get_suggestions("la", 1, is_admin=True, exclude_file_uuids=["h"])
-    suggestions.get_available_filters(1, is_admin=True, exclude_file_uuids=["h"])
+    facets.get_facets("", 1, is_admin=True, exclude_file_uuids=["h"])
 
     assert len(bodies) == 3
     for body in bodies:

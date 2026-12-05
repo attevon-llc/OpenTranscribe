@@ -83,8 +83,8 @@ class _Cluster:
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch):
     redis = FakeRedis()
-    monkeypatch.setattr(runs, "get_redis", lambda: redis)
-    monkeypatch.setattr("app.core.redis.get_redis", lambda: redis)
+    monkeypatch.setattr(runs, "get_request_redis", lambda: redis)
+    monkeypatch.setattr("app.core.redis.get_request_redis", lambda: redis)
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", lambda: None)
     activated: list[str] = []
     monkeypatch.setattr(chunk_rebuild, "_activate", lambda name, _ml: activated.append(name))

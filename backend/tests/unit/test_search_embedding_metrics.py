@@ -71,3 +71,10 @@ class TestSearchReadyLatency:
         before = _sample("search_ready_latency_seconds_count")
         index_retry.record_search_ready(None if age is None else now - age, now=now)
         assert _sample("search_ready_latency_seconds_count") == before
+
+
+def test_semantic_highlight_skip_counter():
+    labels = {"reason": "timeout"}
+    before = _sample("search_semantic_highlight_skipped_total", labels)
+    metrics.count_semantic_highlight_skipped("timeout")
+    assert _sample("search_semantic_highlight_skipped_total", labels) == before + 1

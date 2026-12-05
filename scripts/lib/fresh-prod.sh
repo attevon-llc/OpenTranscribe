@@ -19,13 +19,18 @@ FRESH_NGINX_SERVICES=(nginx)
 FRESH_PKI_PROD_PORT_VARS=("PKI_HTTPS_PORT=5182")
 FRESH_PKI_PROD_FILES=(docker-compose.pki.yml scripts/pki/test-certs/pki-test.compose.yml)
 
+# shellcheck source=scripts/lib/fresh-synonyms.sh
+source ./scripts/lib/fresh-synonyms.sh
+
 # 0 when add_nginx_overlay will load the proxy (the single predicate for both).
 nginx_overlay_wanted() {
   [ -n "${NGINX_SERVER_NAME:-}" ] && [ "${ENVIRONMENT:-}" = "prod" ] && [ -f "docker-compose.nginx.yml" ]
 }
 
-# Record the prod chain and its published ports/names for a fresh deployment. No-op in dev.
+# Record the prod chain and its published ports/names for a fresh deployment (no-op in dev), and
+# give the deployment its own synonyms directory.
 fresh_prod_dispatch() {
+  fresh_synonyms_prepare # per-deployment host state, dev and prod alike (fresh-synonyms.sh)
   [ "${ENVIRONMENT:-}" = "prod" ] || return 0
   _aux_files+=("docker-compose.prod.yml")
   # --build runs under docker-compose.local.yml, and its images must not retag the main

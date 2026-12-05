@@ -86,6 +86,7 @@ DEPLOYMENTS=(
     "dev-authentik-test|start dev --with-authentik-test"
     "dev-smb-test|start dev --with-smb-test"
     "dev-mock-llm|start dev --with-mock-llm"
+    "dev-embeddings|start dev --with-embeddings"
     "dev-fresh|start dev --fresh ${FRESH_NAME} --port-offset 40"
     "dev-lite-monitoring|start dev --lite --with-monitoring"
     "prod|start prod"

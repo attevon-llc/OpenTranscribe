@@ -651,11 +651,26 @@ def _head_registered(head: str, is_email: bool) -> bool:
         return False
     if is_email:
         return any(head.startswith(h) and h for h in _email_heads())
-    return any(head.startswith(p) for p in _registered_name_prefixes())
+    return any(head.startswith(p) for p in _registered_name_prefixes()) or any(
+        head.startswith(p) for p in _service_account_name_heads()
+    )
+
+
+def _service_account_name_heads() -> list[str]:
+    """Display-name heads cleanup-test-users.py sweeps on ``auth_type = 'service'`` rows."""
+    users = cleanup._load_cleanup_users_module()
+    return [p.split("%", 1)[0] for p in users.SERVICE_ACCOUNT_NAME_PATTERNS]
 
 
 #: Uniquified e2e literals that name nothing persistent, keyed ``file::head``.
 _E2E_LITERAL_NOT_PERSISTED: dict[str, str] = {
+    "backend/tests/e2e/test_chat_deleted_source.py::keptmarker": (
+        "a token inside a chat message's text, not a name; the message lives in a conversation "
+        "titled by unique_conversation_title (a registered head), deleted in the fixture's finally"
+    ),
+    "backend/tests/e2e/test_service_tokens_admin.py::/api/files/": (
+        "a request path with a random file uuid, probed with a bearer token; creates nothing"
+    ),
     "backend/tests/e2e/conftest.py::Zq3!": "a password value, not a name",
     "backend/tests/e2e/test_support_access.py::Zq3!": "a password value, not a name",
     "backend/tests/e2e/test_support_access.py::INC-": (

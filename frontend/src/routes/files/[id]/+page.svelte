@@ -32,7 +32,7 @@
     type SpeakerItem,
     type SpeakerNameBaseline,
   } from '$lib/fileDetail/speakerNames';
-  import { seekTimeFromSearch } from '$lib/fileDetail/deepLinks';
+  import { searchQueryFromSearch, seekTimeFromSearch } from '$lib/fileDetail/deepLinks';
   import { createSegmentEditor, hasUnsavedSegmentEdit } from '$lib/fileDetail/segmentEdit';
 
   import FilePlayer from '$components/fileDetail/FilePlayer.svelte';
@@ -763,6 +763,7 @@
           {totalSegments}
           {hasMoreSegments}
           {loadingMoreSegments}
+          initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
           on:segmentClick={handleSegmentClick}
           on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
           on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}

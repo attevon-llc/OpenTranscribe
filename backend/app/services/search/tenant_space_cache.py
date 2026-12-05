@@ -53,10 +53,10 @@ def current_generation(organization_id: int | None) -> int | None:
 
 def bump_generation(organization_id: int | None) -> int:
     """Advance the tenant's counter after its row changed and committed."""
-    from app.core.redis import get_redis
+    from app.core.redis import get_request_redis
 
     label = _tenant_label(organization_id)
-    value = int(get_redis().incr(_KEY.format(tenant=label)))
+    value = int(get_request_redis().incr(_KEY.format(tenant=label)))
     with _lock:
         _cache.pop(label, None)
     return value

@@ -42,8 +42,9 @@ inside `SettingsModal`. Media/transcript search is server-side hybrid keyword+se
   accent-folded normalized string and misalign with the original display label. Highlight separately
   with `$lib/utils/searchHighlight`, and every `{@html}` must go through `sanitizeHighlightHtml`
   (`$lib/utils/sanitizeHtml`) — `SettingsSearch.svelte` does this.
-- In-document find lives in `TranscriptSearch.svelte`'s `computeMatches` (plain-text, indexOf over
-  loaded segment text + speaker labels) and `$lib/transcript/matchClassification.ts`'s
+- In-document find lives in `TranscriptSearch.svelte`'s `computeMatches` (over loaded segment text +
+  speaker labels, by the server-parsed query view that `/search/count` returns, applied with
+  `$lib/transcript/queryMatcher` — the find bar never parses query syntax itself, #1076 SQ-H) and `$lib/transcript/matchClassification.ts`'s
   `classifySegments`/`buildTimeRanges`/`overlapsAny` (time-range: classifies keyword-vs-semantic
   matches by overlap against segment start/end times — moved out of the deleted
   `search/SearchTranscriptModal.svelte` in issue #755, same algorithm). These solve genuinely

@@ -84,12 +84,12 @@ def clear_query_vector_cache() -> None:
 
 
 def query_vector(text: str, space: SpaceHandle) -> list[float] | None:
-    """Embed a query in ``space`` with its app provider; ``None`` (and a counted fallback) if not.
+    """Embed a query in ``space`` with its provider; ``None`` (and a counted fallback) if not.
 
     Exceptions are not cached by ``lru_cache``, so the next request retries the provider.
     """
     provider = space.provider
-    if provider is None or provider.server_side or space.mismatch is not None:
+    if provider is None or space.mismatch is not None:
         return None
     if isinstance(text, SyntaxQuery):
         text = text.parsed.semantic_text

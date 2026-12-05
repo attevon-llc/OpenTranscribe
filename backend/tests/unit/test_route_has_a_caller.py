@@ -267,7 +267,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/files/{file_uuid}/waveform/generate": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/waveform/peaks": _UNVERIFIED_REASON,
     "/api/prompts/by-content-type/{content_type}": _UNVERIFIED_REASON,
-    "/api/search/filters": _UNVERIFIED_REASON,
     "/api/speaker-clusters/stats": _UNVERIFIED_REASON,
     "/api/speaker-profiles/collections": _UNVERIFIED_REASON,
     "/api/speaker-profiles/profiles/{profile_uuid}/occurrences": _UNVERIFIED_REASON,

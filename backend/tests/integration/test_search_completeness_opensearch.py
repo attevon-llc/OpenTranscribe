@@ -348,7 +348,7 @@ def _single_request(client, index: str, query: str, page: int, fs: dict[str, Any
         query, grouped, "relevance", "desc", "keyword", page, PAGE_SIZE, {}, time.time()
     )
     result.total_files = len(grouped)
-    svc._apply_semantic_highlights(result.results, query)
+    svc._apply_semantic_highlights(result.results, query, resolve(None))
     return result
 
 

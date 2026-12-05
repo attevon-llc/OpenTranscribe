@@ -4,7 +4,7 @@ DEFECT THIS CATCHES: AIFF, WMA, ALAC and AVI uploads transcribed fine but never 
 The player sat at 00:00, because Firefox and Chromium cannot decode them (issue #1044's
 matrix). Nothing produced a playable copy. The only ffmpeg transcodes were download-only.
 
-Every fixture is a real file that ffmpeg generates at test time. The playability rules are
+Every fixture is a real file that ffmpeg generates at test time (WebM is remuxed from a\ncommitted fixture: the shipped ffmpeg has no VP9 encoder, see ``tests/fixtures/ffmpeg_encoders.py``). The playability rules are
 exercised against ffprobe's real output, not hand-written dicts. Object storage is an
 in-memory fake, and Postgres is the real savepoint session. The encode itself is real
 ffmpeg, and the stored rendition is re-probed to check it is AAC/M4A.
@@ -30,6 +30,7 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.services import playback_rendition as pr
 from app.services.playback_rendition import PlaybackNeed
+from tests.fixtures import ffmpeg_encoders as enc
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.skipif(
@@ -49,12 +50,12 @@ FIXTURES: dict[str, tuple[list[str], str, PlaybackNeed]] = {
     "a.wav": ([*_A, "-c:a", "pcm_s16le"], "audio/wav", PlaybackNeed.NONE),
     "a24.wav": ([*_A, "-c:a", "pcm_s24le"], "audio/wav", PlaybackNeed.NONE),
     "a.flac": ([*_A, "-c:a", "flac"], "audio/flac", PlaybackNeed.NONE),
-    "a.ogg": ([*_A, "-c:a", "libvorbis"], "audio/ogg", PlaybackNeed.NONE),
-    "a.opus": ([*_A, "-c:a", "libopus", "-ar", "48000"], "audio/ogg", PlaybackNeed.NONE),
+    "a.ogg": ([*_A, *enc.VORBIS], "audio/ogg", PlaybackNeed.NONE),
+    "a.opus": ([*_A, *enc.OPUS], "audio/ogg", PlaybackNeed.NONE),
     "a.aac": ([*_A, "-c:a", "aac", "-f", "adts"], "audio/aac", PlaybackNeed.NONE),
     "a.m4a": ([*_A, "-c:a", "aac"], "audio/mp4", PlaybackNeed.NONE),
     "v.mp4": ([*_V, *_H264, "-c:a", "aac"], "video/mp4", PlaybackNeed.NONE),
-    "v.webm": ([*_V, "-c:v", "libvpx-vp9", "-c:a", "libopus"], "video/webm", PlaybackNeed.NONE),
+    "v.webm": ([*enc.WEBM_VP9_OPUS], "video/webm", PlaybackNeed.NONE),
     "v.mov": ([*_V, *_H264, "-c:a", "aac"], "video/quicktime", PlaybackNeed.NONE),
     "v.mkv": ([*_V, *_H264, "-c:a", "aac"], "video/x-matroska", PlaybackNeed.NONE),
     # --- audio no browser decodes: converted

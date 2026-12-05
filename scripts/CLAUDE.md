@@ -62,8 +62,8 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   variable in a comment — a guard that could not fail, in the file written to prevent tests
   that cannot fail.
 - **GPU diarization suites** — `run-diarization-gpu-tests.sh` (issue #577). The gate's `-m gpu`
-  phase runs in `backend/venv`, so the three container-only diarization suites SKIP there; this
-  is the only thing that executes them. It builds `opentranscribe-backend-test:latest` from
+  phase (venv, or the gate container: `scripts/notes/dev-test-gate.md`) has no benchmark fixture
+  mounts, so the three diarization suites SKIP there; this is the only thing that executes them. It builds `opentranscribe-backend-test:latest` from
   `backend/Dockerfile.test` (prod image + `requirements-test.txt`) and runs the
   `diarization-tests` service in its own compose project, so it can neither re-tag nor recreate
   anything the live dev stack is using. **Never `pip install` pytest into the prod image at run

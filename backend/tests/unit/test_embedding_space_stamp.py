@@ -21,7 +21,7 @@ def test_a_document_without_a_space_gets_the_default():
 class _Writer(bulk_module.BulkIndexMixin):
     target_index = None
 
-    def _write_index_name(self) -> str:
+    def _bulk_index_name(self, organization_id: int | None) -> str:
         return "idx"
 
 
@@ -54,3 +54,11 @@ def test_the_id_addressed_bulk_path_stamps_the_space(bulk_calls):
     docs = [("u_digest_0", {"file_uuid": "u", "content": "x"})]
     _Writer()._bulk_index_documents(docs, use_neural_pipeline=False)
     assert bulk_calls[0][1]["embedding_space"] == DEFAULT_EMBEDDING_SPACE
+
+
+def test_a_named_family_stamps_its_own_space_key_and_never_overwrites_one_already_set():
+    docs: list[dict[str, Any]] = [{"a": 1}, {"embedding_space": "carried"}]
+
+    stamp_embedding_space(docs, "mpnet-768-w128-abcd1234")
+
+    assert [d["embedding_space"] for d in docs] == ["mpnet-768-w128-abcd1234", "carried"]

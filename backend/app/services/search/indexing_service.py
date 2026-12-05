@@ -45,6 +45,22 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
     def __init__(self, target_index: ChunkIndexTarget | None = None) -> None:
         self.target_index = target_index
 
+    def embedding_mode(self, organization_id: int | None) -> tuple[bool, str | None]:
+        """``(vectors wanted, the model that makes them)`` for one tenant's writes.
+
+        The one answer the chunk path and the digest and summary re-index tasks share, so a
+        tenant on a named space never gets the ML Commons pipeline's label or availability.
+        With the ingest pipeline the label is resolved by the pipeline check (``"neural"`` =
+        unknown, #437); an app provider stamps its own model; a rebuild target its own.
+        """
+        app_embedding = app_index_embedding(self.target_index, organization_id)
+        if app_embedding is not None:
+            return app_embedding
+        if self.target_index is not None:
+            return self.target_index.ingest_pipeline is not None, self.target_index.provenance
+        use_neural = is_neural_pipeline_available()
+        return use_neural, active_embedding_model() if use_neural else None
+
     def index_transcript_chunks(
         self,
         file_id: int,
@@ -147,7 +163,9 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # (every segment empty after cleanup) reaches here rather than the
             # `not segments` guard above. Without this, those chunks stayed
             # searchable forever with no way to notice.
-            pruned = self._prune_stale_chunks(file_uuid, keep_count=0)
+            pruned = self._prune_stale_chunks(
+                file_uuid, keep_count=0, organization_id=organization_id
+            )
             logger.warning(
                 f"No chunks generated for file {file_uuid}; pruned {pruned} stale chunk(s)"
             )
@@ -179,16 +197,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # resolved by the pipeline check; when it could not be named this is the
             # same ``"neural"`` every pre-#437 document carries, so unknown stays one
             # bucket. An app embedding provider (#1232) stamps its own model.
-            app_embedding = app_index_embedding(self.target_index)
-            if app_embedding is not None:
-                use_neural, provenance = app_embedding
-            elif self.target_index is not None:
-                # A rebuild embeds through its own pipeline, never the live one.
-                use_neural = self.target_index.ingest_pipeline is not None
-                provenance = self.target_index.provenance
-            else:
-                use_neural = is_neural_pipeline_available()
-                provenance = active_embedding_model()
+            use_neural, provenance = self.embedding_mode(organization_id)
             if use_neural:
                 for chunk in chunks:
                     chunk["embedding_model"] = provenance
@@ -203,7 +212,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # per-batch refresh cost. The context manager restores the prior
             # refresh_interval on exit.
             with _suspended_refresh_for_large_index(
-                self._probe_index_name(),
+                self._probe_index_name(organization_id),
                 chunk_count=len(chunks),
                 threshold=settings.SEARCH_LARGE_TRANSCRIPT_CHUNKS,
             ):
@@ -236,7 +245,9 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # a speaker-turn change or a SEARCH_CHUNK_TARGET_WORDS bump leaves stale
             # documents — old text, old speakers, old timestamps — that keep surfacing
             # in search and in RAG chat retrieval (issue #400).
-            stale_removed = self._prune_stale_chunks(file_uuid, keep_count=len(chunks))
+            stale_removed = self._prune_stale_chunks(
+                file_uuid, keep_count=len(chunks), organization_id=organization_id
+            )
 
             # The digest plane (#403 Stage 3, addendum G1). It rides the chunk
             # index rather than the coordinator because `delete_transcript_chunks`

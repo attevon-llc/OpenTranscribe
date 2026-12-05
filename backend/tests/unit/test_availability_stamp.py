@@ -111,7 +111,7 @@ def test_the_stamp_rewrites_only_the_files_documents_that_differ(monkeypatch):
     outcome = availability_stamp.stamp_files([5, 3, 5], TRASHED, client=client)
 
     assert outcome.complete and outcome.updated == 3
-    assert [c["index"] for c in client.calls] == ["chunks_t", "transcripts_t", "speakers_t_v4"]
+    assert [c["index"] for c in client.calls] == ["chunks_t_all", "transcripts_t", "speakers_t_v4"]
     for call, id_field in zip(client.calls, ("file_id", "file_id", "media_file_id"), strict=True):
         assert call["refresh"] is True
         assert call["conflicts"] == "proceed"
@@ -141,7 +141,7 @@ def test_the_unstamp_writes_available_through_the_same_call(monkeypatch):
 
 def test_a_large_trash_is_chunked_under_the_terms_limit(monkeypatch):
     _targets(monkeypatch)
-    client = _RecordingClient(existing={"chunks_t"})
+    client = _RecordingClient(existing={"chunks_t_all"})
 
     availability_stamp.stamp_files(range(1, 10_002), TRASHED, client=client)
 
@@ -165,13 +165,13 @@ def test_the_field_is_mapped_before_any_document_is_stamped(monkeypatch):
     as a keyword BEFORE the first write: a write to an unmapped field maps it dynamically as
     text, and a field's type can never change afterwards, so step 4 could not repair it."""
     _targets(monkeypatch)
-    client = _RecordingClient(unmapped={"chunks_t", "speakers_t_v4"})
+    client = _RecordingClient(unmapped={"chunks_t_all", "speakers_t_v4"})
 
     availability_stamp.stamp_files([1], TRASHED, client=client)
 
     assert client.events == [
-        ("put_mapping", "chunks_t"),
-        ("update_by_query", "chunks_t"),
+        ("put_mapping", "chunks_t_all"),
+        ("update_by_query", "chunks_t_all"),
         ("update_by_query", "transcripts_t"),
         ("put_mapping", "speakers_t_v4"),
         ("update_by_query", "speakers_t_v4"),
@@ -183,7 +183,7 @@ def test_an_index_whose_mapping_cannot_be_ensured_is_never_written(monkeypatch):
 
     _targets(monkeypatch)
     client = _RecordingClient(
-        unmapped={"chunks_t"},
+        unmapped={"chunks_t_all"},
         put_mapping_error=OpenSearchConnectionError("N/A", "down", Exception()),
     )
 
@@ -208,12 +208,12 @@ def test_the_beat_reconcile_maps_the_field_before_it_stamps(monkeypatch):
     monkeypatch.setattr(
         "app.services.file_availability.index_availability_by_id", lambda _db, _ids: {}
     )
-    client = _RecordingClient(unmapped={"chunks_t"})
+    client = _RecordingClient(unmapped={"chunks_t_all"})
 
     availability_stamp.reconcile(client=client)
 
-    assert client.events.index(("put_mapping", "chunks_t")) < client.events.index(
-        ("update_by_query", "chunks_t")
+    assert client.events.index(("put_mapping", "chunks_t_all")) < client.events.index(
+        ("update_by_query", "chunks_t_all")
     )
 
 
@@ -226,12 +226,12 @@ def test_the_beat_reconcile_maps_the_field_before_it_stamps(monkeypatch):
 )
 def test_a_conflict_or_failure_marks_the_stamp_incomplete(monkeypatch, response):
     _targets(monkeypatch)
-    client = _RecordingClient(existing={"chunks_t"}, response=response)
+    client = _RecordingClient(existing={"chunks_t_all"}, response=response)
 
     outcome = availability_stamp.stamp_files([1], TRASHED, client=client)
 
     assert not outcome.complete
-    assert outcome.incomplete == ["chunks_t"]
+    assert outcome.incomplete == ["chunks_t_all"]
 
 
 def test_the_script_refuses_an_unknown_value():
@@ -287,7 +287,7 @@ def test_a_scoped_reconcile_stamps_each_file_from_its_current_row(
     _targets(monkeypatch)
     trashed = _file(bridged, normal_user, trashed=True)
     live = _file(bridged, normal_user, trashed=False)
-    client = _RecordingClient(existing={"chunks_t"})
+    client = _RecordingClient(existing={"chunks_t_all"})
 
     availability_stamp.reconcile([trashed.id, live.id, 987_654_321], client=client)
 
@@ -303,8 +303,8 @@ def test_the_beat_reconcile_stamps_the_trash_and_unstamps_restored_files(
     trashed = _file(bridged, normal_user, trashed=True)
     restored = _file(bridged, normal_user, trashed=False)
     client = _RecordingClient(
-        existing={"chunks_t", "speakers_t_v4"},
-        trashed_buckets={"chunks_t": [restored.id, 987_654_321], "speakers_t_v4": [trashed.id]},
+        existing={"chunks_t_all", "speakers_t_v4"},
+        trashed_buckets={"chunks_t_all": [restored.id, 987_654_321], "speakers_t_v4": [trashed.id]},
     )
 
     outcome = availability_stamp.reconcile(client=client)

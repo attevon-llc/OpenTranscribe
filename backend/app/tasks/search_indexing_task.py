@@ -13,7 +13,7 @@ from app.core.enums import PostProcessingTask
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
 from app.services.post_processing_status import tracks_post_processing
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
 from app.utils import benchmark_timing
 
@@ -454,7 +454,7 @@ def backfill_speaker_id_fields_task(limit: int = 200) -> dict[str, Any]:
 
         try:
             response = client.search(
-                index=read_alias(),
+                index=all_alias(),
                 body={
                     "size": 0,
                     "query": {

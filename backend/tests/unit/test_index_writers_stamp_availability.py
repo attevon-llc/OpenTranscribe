@@ -171,7 +171,9 @@ def captured(monkeypatch) -> dict[str, Any]:
         return _record
 
     monkeypatch.setattr(service, "_bulk_index_chunks", _bulk)
-    monkeypatch.setattr(service, "_prune_stale_chunks", lambda self, file_uuid, keep_count: 0)
+    monkeypatch.setattr(
+        service, "_prune_stale_chunks", lambda self, file_uuid, keep_count, organization_id: 0
+    )
     monkeypatch.setattr(service, "_index_digest_plane", _plane("digest"))
     monkeypatch.setattr(service, "_index_summary_plane", _plane("summary"))
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", lambda: None)

@@ -18,7 +18,7 @@ from app.core.queues import NLPPriority
 from app.core.queues import UtilityPriority
 from app.core.redis import get_redis
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.chunk_index_topology import all_alias
 from app.utils.task_lock import with_task_lock
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ def _get_indexed_uuids() -> set[str] | None:
     if not opensearch_client:
         return None
 
-    index_name = read_alias()
+    index_name = all_alias()
     try:
         if not opensearch_client.indices.exists(index=index_name):
             return set()

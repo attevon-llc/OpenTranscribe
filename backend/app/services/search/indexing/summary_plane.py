@@ -102,7 +102,11 @@ class SummaryPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
             # A file that LOST its summary (summary_data cleared, or shrank to
             # fewer leaves) must lose its documents too — same orphan hazard as
             # the digest tail (#400/#435).
-            self._prune_stale_summary_leaves(file_uuid, keep_count=len(documents))
+            self._prune_stale_summary_leaves(
+                file_uuid,
+                keep_count=len(documents),
+                organization_id=base_metadata.get("organization_id"),
+            )
 
             if written < len(documents):
                 logger.error(
@@ -116,7 +120,9 @@ class SummaryPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
             logger.exception(f"Could not index summary plane for file {file_uuid}: {exc}")
             return 0
 
-    def _prune_stale_summary_leaves(self, file_uuid: str, *, keep_count: int) -> int:
+    def _prune_stale_summary_leaves(
+        self, file_uuid: str, *, keep_count: int, organization_id: int | None
+    ) -> int:
         """Delete summary leaves left behind by a longer previous summary.
 
         The same realtime `mget` gate as :meth:`_prune_stale_digests`, for the
@@ -127,10 +133,10 @@ class SummaryPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
         if not _client.opensearch_client:
             return 0
 
-        index_name = self._write_index_name()
+        index_name = self._rewrite_index_name()
         try:
             stale_ids = self._orphaned_document_ids(
-                index_name=self._probe_index_name(),
+                index_name=self._probe_index_name(organization_id),
                 document_id=lambda n: digest_mapping.summary_document_id(file_uuid, n),
                 first_orphan=keep_count,
                 plane_query=summary_plane_query(file_uuid),

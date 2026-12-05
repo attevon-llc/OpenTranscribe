@@ -277,7 +277,7 @@ def test_the_stamp_rewrites_only_documents_not_already_quarantined(monkeypatch):
         return {"updated": 2, "version_conflicts": 0, "failures": []}
 
     recording = SimpleNamespace(
-        indices=_IndicesClient({"chunks_r"}),
+        indices=_IndicesClient({"chunks_r_all"}),
         update_by_query=_update_by_query,
     )
     monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_r")

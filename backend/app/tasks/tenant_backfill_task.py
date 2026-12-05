@@ -85,6 +85,7 @@ from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.search.chunk_index_topology import all_alias
 
 logger = logging.getLogger(__name__)
 
@@ -522,9 +523,7 @@ def run_tenant_backfill() -> dict[str, int]:
             scope.mixed_cluster_count,
         )
 
-    chunk_docs = _backfill_file_uuid_docs(
-        opensearch_client, settings.OPENSEARCH_CHUNKS_INDEX, org_to_file_uuids
-    )
+    chunk_docs = _backfill_file_uuid_docs(opensearch_client, all_alias(), org_to_file_uuids)
     transcript_docs = _backfill_file_uuid_docs(
         opensearch_client, settings.OPENSEARCH_TRANSCRIPT_INDEX, org_to_file_uuids
     )

@@ -176,6 +176,9 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     calls: list[tuple[str, int, str]] = []
 
     class FakeIndexer:
+        def embedding_mode(self, organization_id):
+            return False, None
+
         def _index_digest_plane(self, *, file_id, file_uuid, **_kw):
             calls.append(("digest", file_id, file_uuid))
 

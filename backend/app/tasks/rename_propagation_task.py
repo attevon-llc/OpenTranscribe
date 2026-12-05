@@ -80,6 +80,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.services.search.chunk_index_topology import all_alias
 from app.tasks.rename_digest_task import _DIGEST_REGEN_BATCH_SIZE
 from app.tasks.rename_digest_task import regenerate_rename_digests
 
@@ -359,7 +360,6 @@ def propagate_speaker_rename(
     Returns:
         Dict with update stats.
     """
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search.plane_queries import chunk_plane_query
 
@@ -410,7 +410,7 @@ def propagate_speaker_rename(
         logger.warning("OpenSearch client not available, skipping speaker rename propagation")
         return {"status": "skipped", "reason": "no_opensearch", "updated": 0}
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = all_alias()
     # Narrow to the docs that actually mention a stale name. ``speakers`` is
     # file-level, so a chunk spoken by somebody else still has to be rewritten —
     # hence the OR rather than a plain ``speaker`` term.
@@ -508,7 +508,6 @@ def propagate_title_rename(self: Any, file_uuid: str, new_title: str) -> dict[st
     Returns:
         Dict with update stats.
     """
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search.plane_queries import file_plane_query
 
@@ -530,7 +529,7 @@ def propagate_title_rename(self: Any, file_uuid: str, new_title: str) -> dict[st
         logger.warning("OpenSearch client not available, skipping title rename propagation")
         return {"status": "skipped", "reason": "no_opensearch", "updated": 0}
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = all_alias()
     try:
         response = client.update_by_query(
             index=index_name,

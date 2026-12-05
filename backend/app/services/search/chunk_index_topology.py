@@ -371,31 +371,33 @@ def bump_generation() -> int:
 
 _spec_lock = threading.Lock()
 _spec_cache: dict[int, EmbeddingSpec | None] = {}
-_write_index_cache: dict[int, str] = {}
+_write_index_cache: dict[tuple[int, str | None], str] = {}
 
 
-def cached_write_index() -> str:
-    """The concrete write index, cached per generation (a swap or migration bumps it).
+def cached_write_index(space_key: str | None = None) -> str:
+    """The concrete write index of one family, cached per generation (a swap or migration bumps it).
 
     Used on the per-file hot path (the orphan probe's ``mget``), where a topology read per
     file would double its round trips. Falls back to the write alias name when the topology
     cannot be read, which is exactly the pre-migration behaviour.
     """
     generation = current_generation()
-    if generation is not None:
+    key = (generation, space_key) if generation is not None else None
+    if key is not None:
         with _spec_lock:
-            cached = _write_index_cache.get(generation)
+            cached = _write_index_cache.get(key)
         if cached is not None:
             return cached
     try:
-        index = write_index() or write_alias()
+        index = write_index(space_key=space_key) or write_alias(space_key)
     except OpenSearchException as exc:
         logger.warning("Could not resolve the chunk write index: %s", exc)
-        return write_alias()
-    if generation is not None:
+        return write_alias(space_key)
+    if key is not None:
         with _spec_lock:
-            _write_index_cache.clear()
-            _write_index_cache[generation] = index
+            for stale in [k for k in _write_index_cache if k[0] != generation]:
+                del _write_index_cache[stale]
+            _write_index_cache[key] = index
     return index
 
 

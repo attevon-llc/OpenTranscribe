@@ -42,6 +42,7 @@ from app.services.search.availability_field import QUARANTINED
 from app.services.search.availability_field import TRASHED
 from app.services.search.availability_field import VALUES
 from app.services.search.availability_field import unavailable_term
+from app.services.search.chunk_index_topology import all_alias
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -73,7 +74,7 @@ def stamp_targets() -> list[StampTarget]:
     from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
 
     return [
-        StampTarget(settings.OPENSEARCH_CHUNKS_INDEX, "file_id"),
+        StampTarget(all_alias(), "file_id"),
         StampTarget(settings.OPENSEARCH_TRANSCRIPT_INDEX, "file_id"),
         *(StampTarget(name, "media_file_id") for name in speaker_embedding_indices()),
     ]

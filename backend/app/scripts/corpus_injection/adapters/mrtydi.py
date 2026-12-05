@@ -1,0 +1,31 @@
+"""Mr. TyDi as an injectable corpus: 11 typologically diverse languages (#1076 SQ-E).
+
+Apache-2.0 judgements over CC BY-SA Wikipedia passages: Tier A, publishable with
+attribution. See :mod:`.passage` for the one-passage-per-file design.
+"""
+
+from __future__ import annotations
+
+from app.scripts.corpus_injection.adapters.passage import PassageCorpusAdapter
+from app.scripts.corpus_injection.model import CorpusInfo
+
+
+class MrTydiAdapter(PassageCorpusAdapter):
+    """One Mr. TyDi language (spelled out: ``arabic``, ``swahili``, ...)."""
+
+    key = "mrtydi"
+    layout_name = "MRTYDI"
+    cache_env = "MRTYDI_SUBSET_CACHE"
+
+    def __init__(self, root, language: str = "arabic", **kwargs) -> None:
+        super().__init__(root, language, **kwargs)
+
+    def describe(self) -> CorpusInfo:
+        return CorpusInfo(
+            key="mrtydi",
+            name=f"Mr. TyDi v1.1 ({self.language})",
+            version="1.1",
+            license_tier="A",
+            root=str(self.root),
+            citation="Zhang et al., Mr. TyDi: A Multi-lingual Benchmark for Dense Retrieval (2021)",
+        )

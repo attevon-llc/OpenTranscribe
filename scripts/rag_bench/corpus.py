@@ -9,6 +9,13 @@ from typing import Any
 from rag_bench.baselines import resolve_baseline_metrics_path
 from rag_bench.config import logger
 
+#: Passage-judged corpora: one language per manifest; the loader lives in the harness.
+PASSAGE_LOADERS = {
+    'miracl': 'load_miracl_queries',
+    'mrtydi': 'load_mrtydi_queries',
+    'ciral': 'load_ciral_queries',
+}
+
 
 def resolve_user_id(email: str) -> int:
     from sqlalchemy import select
@@ -52,21 +59,21 @@ def load_corpus(key: str, manifest_root: Path, data_dir: Path):
                 f'The synthetic corpus must be readable to resolve its gold sets.'
             )
         queries = corpora_mod.load_synthetic_queries(corpus, source)
-    elif key == 'miracl':
+    elif key in PASSAGE_LOADERS:
         # The language is recorded per meeting at injection time; every passage in
         # one manifest shares it. Read it from the manifest rather than taking a
         # flag, so scoring cannot silently be pointed at a different language from
         # the one that was injected.
         languages = {
-            str(extra.get('miracl_language') or '') for extra in corpus.extra_by_meeting.values()
+            str(extra.get(f'{key}_language') or '') for extra in corpus.extra_by_meeting.values()
         } - {''}
         if len(languages) != 1:
             raise SystemExit(
-                f'Expected exactly one MIRACL language in {manifest_dir}, found '
+                f'Expected exactly one {key} language in {manifest_dir}, found '
                 f'{sorted(languages) or "none"}. Inject one language per manifest — '
                 'mixing them would average nDCG across languages that are not comparable.'
             )
-        queries = corpora_mod.load_miracl_queries(corpus, languages.pop())
+        queries = getattr(corpora_mod, PASSAGE_LOADERS[key])(corpus, languages.pop())
     else:
         raise SystemExit(f'No query loader for corpus {key!r} (it ships no relevance judgements).')
     return corpus, turns, queries

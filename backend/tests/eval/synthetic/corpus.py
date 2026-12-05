@@ -63,6 +63,22 @@ def default_config(**overrides: Any) -> dict:
     return config
 
 
+#: The latency-only scale profile (#1076 SQ-E): file count a 10k-file library has.
+SCALE_FILES = 10_000
+
+
+def scale_config(**overrides: Any) -> dict:
+    """Config for the latency-only scale corpus: ``SCALE_FILES`` meetings, same seed rules.
+
+    Quality is never scored on it (its realism is the risk ``rag-evaluation.md`` names);
+    it exists because latency on 500 files says nothing about a 10k-file library. It keeps
+    the default query mix so the generator's own validation still runs unchanged.
+    """
+    overrides.setdefault("meetings", SCALE_FILES)
+    overrides.setdefault("corpus_id", "otsynth-scale-v1")
+    return default_config(**overrides)
+
+
 def _dumps(obj: Any) -> str:
     """Canonical JSON: sorted keys, no incidental whitespace, UTF-8 text."""
     return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))

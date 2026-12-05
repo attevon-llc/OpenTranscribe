@@ -524,11 +524,48 @@ def load_miracl_queries(
     collection; none of its queries are summarisation or aggregation. Labelling them
     otherwise would put them in tables whose other rows mean something different.
     """
-    from tests.eval.harness import miracl
+    from tests.eval.harness import passage_sets
 
-    topics = miracl.load_topics(corpus.root, language, split)
-    qrels = miracl.load_qrels(corpus.root, language, split)
+    topics = passage_sets.load_topics(passage_sets.MIRACL, corpus.root, language, split)
+    qrels = passage_sets.load_qrels(passage_sets.MIRACL, corpus.root, language, split)
+    return load_passage_queries(corpus, language, topics, qrels)
 
+
+def load_mrtydi_queries(
+    corpus: InjectedCorpus, language: str, split: str = "dev"
+) -> list[EvalQuery]:
+    """Mr. TyDi queries, remapped onto the injected files (same gold shape as MIRACL)."""
+    from tests.eval.harness import passage_sets
+
+    return load_passage_queries(
+        corpus,
+        language,
+        passage_sets.load_topics(passage_sets.MRTYDI, corpus.root, language, split),
+        passage_sets.load_qrels(passage_sets.MRTYDI, corpus.root, language, split),
+    )
+
+
+def load_ciral_queries(
+    corpus: InjectedCorpus, language: str, split: str = "dev"
+) -> list[EvalQuery]:
+    """CIRAL queries, remapped onto the injected files (same gold shape as MIRACL)."""
+    from tests.eval.harness import passage_sets
+
+    return load_passage_queries(
+        corpus,
+        language,
+        passage_sets.load_topics(passage_sets.CIRAL, corpus.root, language, split),
+        passage_sets.load_qrels(passage_sets.CIRAL, corpus.root, language, split),
+    )
+
+
+def load_passage_queries(
+    corpus: InjectedCorpus,
+    language: str,
+    topics: dict[str, str],
+    qrels: dict[str, dict[str, int]],
+) -> list[EvalQuery]:
+    """Passage-judged topics as LOOKUP queries whose gold is one single-turn file each."""
     queries: list[EvalQuery] = []
     for qid in sorted(topics):
         judged = qrels.get(qid, {})

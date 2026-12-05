@@ -103,10 +103,10 @@ class TestLatencySampler:
 
         assert set(out["modes"]) == {"keyword", "hybrid"}
         for shapes in out["modes"].values():
-            assert set(shapes) == {"page1", "page5", "browse"}
+            assert set(shapes) == {"page1", "page5", "deep", "browse"}
             assert all(stats["samples"] == 4 for stats in shapes.values())
         assert sum(1 for q, _, _ in calls if q == "") == 4 * 2  # browse, per mode
-        assert {p for _, p, _ in calls} == {1, 5}
+        assert {p for _, p, _ in calls} == {1, 5, 20}
 
 
 def _metrics(per_query: dict[str, float], mode: str = "hybrid") -> dict:
@@ -165,7 +165,7 @@ class TestGate:
 def test_the_surface_flags_default_to_the_chat_benchmark() -> None:
     parser = _rag_bench().parser.build_parser()
     args = parser.parse_args([])
-    assert (args.surface, args.latency, args.gate_against) == ("chat", 0, None)
+    assert (args.surface, args.latency, args.gate_against, args.slo) == ("chat", 0, None, None)
     args = parser.parse_args(
         ["--surface", "search", "--latency", "30", "--gate-against", "search-surface-w0"]
     )

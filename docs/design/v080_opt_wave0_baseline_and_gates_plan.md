@@ -766,7 +766,7 @@ backend/venv/bin/python scripts/export_hypotheses.py --db-container otfresh-v080
   --run-metrics /mnt/nvm/repos/transcribe-app/benchmark/results/v080/runs/v070_ami_test16/metrics.json \
   --map docs/benchmark-corpus/parity_ami_test16.json --system v070-baseline \
   --out /mnt/nvm/repos/transcribe-app/benchmark/results/v080/hyp/v070/ami_test16
-backend/venv/bin/python scripts/parity/build_word_refs.py --corpus ami   # once; checks the committed sha256 manifest
+backend/venv/bin/python scripts/parity/build_word_refs.py --corpus ami   # once; verifies against the committed sha256 manifest (--write-manifest only to regenerate)
 backend/venv/bin/python scripts/score_asr_parity.py  --hyp …/hyp/v070/ami_test16 --ref …/parity_refs/ami \
   --out docs/benchmark-results/v080/baseline/asr_ami_test16.json
 backend/venv/bin/python scripts/score_diar_parity.py --hyp …/hyp/v070/ami_test16 --ref …/parity_refs/ami \

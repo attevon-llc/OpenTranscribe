@@ -41,7 +41,8 @@
 //     later), UNAVAILABLE (draining, CUDA fault: requeue on infrastructure), INVALID_ARGUMENT
 //     (bad request, undecodable media), FAILED_PRECONDITION (contract major, unknown required
 //     feature, model revision), DEADLINE_EXCEEDED, CANCELLED, INTERNAL; and NOT_FOUND from Get
-//     and Cancel for an unknown job. The status uses gRPC's richer error model
+//     for an unknown job (Cancel never fails on an unknown job: its reply says `found = false`).
+//     The status uses gRPC's richer error model
 //     (https://grpc.io/docs/guides/error/): google.rpc.ErrorInfo with domain "ot-engine.v1" and
 //     `reason` set to an ErrorReason name, and google.rpc.RetryInfo when a retry delay applies.
 //   - A job that fails after its Accepted event ends its stream with a JobError event that
@@ -61,7 +62,8 @@ service Jobs {
   // ResultChunk with `last` set), `error` or `cancelled`. The job keeps running when the stream
   // is dropped; re-submitting reattaches to it.
   rpc Submit(JobRequest) returns (stream JobEvent);
-  // Cancels a job. Idempotent; cancelling a finished job is not an error.
+  // Cancels a job. Idempotent; cancelling a finished job is not an error, and neither is an
+  // unknown job: the reply carries `found = false` (there is no NOT_FOUND status).
   rpc Cancel(CancelRequest) returns (CancelReply);
   // The events of a known job without starting one: the latest progress while it runs, or its
   // terminal event (chunked like Submit's) while it is kept (`server.result_ttl_s`). NOT_FOUND

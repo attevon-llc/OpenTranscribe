@@ -72,7 +72,8 @@ class JobsServicer:
         raise NotImplementedError('Method not implemented!')
 
     def Cancel(self, request, context):
-        """Cancels a job. Idempotent; cancelling a finished job is not an error.
+        """Cancels a job. Idempotent; cancelling a finished job is not an error, and neither is an
+        unknown job: the reply carries `found = false` (there is no NOT_FOUND status).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

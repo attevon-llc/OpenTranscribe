@@ -1,0 +1,168 @@
+"""``scripts/engine_metrics_snapshot.py``: two ``/metrics`` scrapes become ``eff.*`` values.
+
+Pure text in, JSON out: the fixtures are two Prometheus text expositions of the engine's metrics
+(plan section 2.5), one taken before a run and one after. Hand-computed expectations below.
+"""
+
+from __future__ import annotations
+
+import http.server
+import importlib.util
+import json
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+_REPO = Path(__file__).resolve().parents[3]
+_SCRIPT = _REPO / "scripts" / "engine_metrics_snapshot.py"
+_FIXTURES = _REPO / "backend" / "tests" / "fixtures" / "engine_metrics"
+_GATE = _REPO / "scripts" / "parity_gate.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("engine_metrics_snapshot", _SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+snapshot = _load()
+
+
+def _score(*extra: str, out: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"), *extra,
+         "--system", "v080-test", "--out", str(out)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )  # fmt: skip
+
+
+def _agg(path: Path) -> dict:
+    doc = json.loads(path.read_text())
+    assert doc["schema"] == "ot-parity-score/v1"
+    assert doc["kind"] == "eff"
+    aggregate: dict = doc["aggregate"]
+    return aggregate
+
+
+def test_two_scrapes_become_the_expected_eff_values(tmp_path):
+    out = tmp_path / "eff.json"
+    result = _score("--before", str(_FIXTURES / "before.prom"), out=out)
+    assert result.returncode == 0, result.stderr
+    agg = _agg(out)
+
+    # One audio hour between the scrapes: 7200 s - 3600 s.
+    assert agg["eff.h2d_bytes_per_audio_hour"]["value"] == 280_000_000  # (330+50) - 100 MB
+    assert agg["eff.h2d_pcm_bytes_per_audio_hour"]["value"] == 230_000_000
+    assert agg["eff.h2d_features_bytes_per_audio_hour"]["value"] == 50_000_000
+    assert agg["eff.d2h_bytes_per_audio_hour"]["value"] == 70_000_000
+    assert agg["eff.d2h_alignment_bytes_per_audio_hour"]["value"] == 70_000_000
+    assert agg["eff.pcie_copies_pinned"]["value"] == 20
+    assert agg["eff.pcie_copies_upstream"]["value"] == 10
+    assert agg["eff.pcie_copies_pageable"]["value"] == 0
+    # (0.9 + 0.3 - 0.5) seconds over (3 + 1 - 2) first-audio observations.
+    assert agg["eff.decode_first_audio_s_mean"]["value"] == pytest.approx(0.35)
+    assert agg["eff.decode_bytes_read_per_object_byte"]["value"] == pytest.approx(0.5)
+    assert agg["eff.stage_seconds_diarization"] == {"value": 60.0, "n": 2}
+
+
+def test_no_before_scrape_means_the_counters_began_at_zero(tmp_path):
+    out = tmp_path / "eff.json"
+    assert _score(out=out).returncode == 0
+    agg = _agg(out)
+
+    assert agg["eff.h2d_pcm_bytes_per_audio_hour"]["value"] == 165_000_000  # 330 MB over 2 h
+
+
+def test_the_output_is_byte_identical_on_a_second_run(tmp_path):
+    first, second = tmp_path / "a.json", tmp_path / "b.json"
+    args = ("--before", str(_FIXTURES / "before.prom"))
+    assert _score(*args, out=first).returncode == 0
+    assert _score(*args, out=second).returncode == 0
+
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_no_audio_between_scrapes_has_null_values_the_gate_refuses(tmp_path):
+    same = tmp_path / "same.prom"
+    same.write_text((_FIXTURES / "after.prom").read_text())
+    out = tmp_path / "eff.json"
+    result = subprocess.run(
+        [sys.executable, str(_SCRIPT), "score", "--before", str(same), "--after", str(same),
+         "--system", "idle", "--out", str(out)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert _agg(out)["eff.h2d_bytes_per_audio_hour"] == {"value": None, "n": 0}
+
+    thresholds = tmp_path / "thresholds.json"
+    thresholds.write_text(
+        json.dumps(
+            {
+                "schema": "ot-parity-thresholds/v1",
+                "metrics": {
+                    "eff.h2d": {
+                        "metric": "eff.h2d_bytes_per_audio_hour",
+                        "family": "eff",
+                        "direction": "lower_is_better",
+                        "bound": 121_000_000,
+                    }
+                },
+            }
+        )
+    )
+    gate = subprocess.run(
+        [sys.executable, str(_GATE), "--scores", str(out), "--thresholds", str(thresholds),
+         "--family", "eff"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert gate.returncode == 2, gate.stdout + gate.stderr
+
+
+def test_a_missing_input_is_exit_2(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(_SCRIPT), "score", "--after", str(tmp_path / "nope.prom"),
+         "--system", "x", "--out", str(tmp_path / "o.json")],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert result.returncode == 2
+    assert "cannot read" in result.stderr
+
+
+class _Metrics(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = (_FIXTURES / "after.prom").read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def test_scrape_reads_the_text_over_http(tmp_path):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Metrics)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/metrics"
+        assert snapshot.scrape(url, timeout=5) == (_FIXTURES / "after.prom").read_text()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_scrape_refuses_a_non_http_url():
+    with pytest.raises(snapshot.InputError):
+        snapshot.scrape("file:///etc/passwd")

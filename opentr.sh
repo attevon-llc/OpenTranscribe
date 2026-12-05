@@ -32,6 +32,8 @@ source ./scripts/lib/restart-services.sh
 source ./scripts/lib/gpu-device.sh
 # shellcheck source=scripts/lib/bench-stack.sh
 source ./scripts/lib/bench-stack.sh
+# shellcheck source=scripts/lib/bench-parity.sh
+source ./scripts/lib/bench-parity.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -320,6 +322,7 @@ show_help() {
   echo "  bench run [output.csv] [fixtures_dir]    - Run upload-speed benchmark on current branch"
   echo "  bench engine                             - Run engine split-stage benchmarks (Phase 2 gate)"
   echo "  bench rag --fresh <name> [args]          - Retrieval quality (nDCG/recall/MRR) over an injected eval corpus"
+  echo "  bench parity --set S --family F --system L --run DIR --db-container C - Export, score, gate a run"
   echo "  bench status                             - Show bench containers, GPU state, volumes"
   echo "  bench compare <master.csv> <branch.csv>  - Print side-by-side speedup table"
   # `bench all|phase|collate` existed for a while without appearing here, so the only way to
@@ -4334,19 +4337,8 @@ case "$1" in
         ;;
 
       compare)
-        MASTER_CSV="${3:-}"
-        BRANCH_CSV="${4:-}"
-        if [[ -z "$MASTER_CSV" || -z "$BRANCH_CSV" ]]; then
-          echo "❌ Usage: ./opentr.sh bench compare <master.csv> <branch.csv>"
-          exit 1
-        fi
-        if [[ ! -f "scripts/compare_baseline.py" ]]; then
-          echo "❌ scripts/compare_baseline.py not found — switch to the branch first."
-          exit 1
-        fi
-        # shellcheck disable=SC1091
-        source backend/venv/bin/activate
-        python3 scripts/compare_baseline.py "$MASTER_CSV" "$BRANCH_CSV"
+        bench_compare "${3:-}" "${4:-}"
+        exit $?
         ;;
 
       engine)
@@ -4500,6 +4492,12 @@ case "$1" in
         backend/venv/bin/python scripts/collate_benchmark.py "${@:3}"
         ;;
 
+      parity)
+        # Export, score, gate a finished run (#1171). Reads results, starts no stack.
+        bench_parity "${@:3}"
+        exit $?
+        ;;
+
       rag)
         # Retrieval-quality benchmark (#403 Stage 1) — a PEER of the GPU arms
         # above, not a mode of them. It measures nDCG/recall/MRR over an
@@ -4612,6 +4610,7 @@ case "$1" in
         echo "  bench run [output.csv] [fixtures_dir]    - Run upload-speed benchmark on current branch"
         echo "  bench engine                             - Run engine split-stage benchmarks (Phase 2 gate)"
         echo "  bench rag --fresh <name> [args]          - Retrieval quality (nDCG/recall/MRR) over an injected eval corpus"
+        echo "  bench parity --set S --family F --system L --run DIR --db-container C - Export, score, gate a run (--help)"
         echo "  bench status                             - Show bench containers, GPU state, volumes"
         echo "  bench compare <master.csv> <branch.csv>  - Print side-by-side speedup table"
         echo ""

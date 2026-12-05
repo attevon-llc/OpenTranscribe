@@ -35,6 +35,8 @@ _REQUIRED = {
     "oracle_real_transformers.py": {"torch", "transformers", "faster-whisper", "safetensors"},
     "oracle_real_faster_whisper.py": {"faster-whisper", "ctranslate2", "onnxruntime"},
     "make_windows_manifest.py": {"faster-whisper", "onnxruntime"},
+    "search_semantics_ct2.py": {"ctranslate2", "transformers", "torch", "numpy"},
+    "search_semantics_faster_whisper.py": {"faster-whisper", "numpy"},
 }
 _BLOCK = re.compile(r"(?m)^# /// script$\s(?P<body>(?:^#(?: .*)?$\s)+?)^# ///$")
 

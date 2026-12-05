@@ -34,7 +34,10 @@ retained index with ITS spec, so the previous model must still be servable.
   files ordinary writes touched meanwhile (dirty set, marked in `BulkIndexMixin`), verify per-file
   counts and access tuples, activate the model, swap, keep the previous index
   `SEARCH_INDEX_ROLLBACK_RETENTION_HOURS` (168) for rewrites and rollback. The run record is
-  Redis-only (owner D7's Postgres table is a follow-up). Only the corruption repair still
+  durable in Postgres (`search_index_run`, v475; its INSERT is the one-active claim; SQL in
+  `rebuild_run_queries.py`); Redis holds only the live lease (re-taken hourly by
+  `restore_lease`) and the dirty set. Reads that straddle a swap are answered again
+  (`chunk_index_topology.across_swap`, on the four read entry points). Only the corruption repair still
   replaces the live index destructively (`index_health._replace_live_index`, one alias call).
 
 ## Switching the embedding model (#437) — one implementation, and it fans out

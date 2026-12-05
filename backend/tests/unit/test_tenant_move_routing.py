@@ -18,15 +18,11 @@ from app.services.embeddings.space import identity_for
 from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import space_routing
 from app.services.search.space_queries import TenantSpace
+from tests.unit._tenant_move_world import MINILM
+from tests.unit._tenant_move_world import MPNET
 
 pytestmark = pytest.mark.unit
 
-MINILM = EmbeddingSpec(
-    "sentence-transformers/all-MiniLM-L6-v2", None, 384, 128, "cosinesimil", "remote"
-)
-MPNET = EmbeddingSpec(
-    "sentence-transformers/all-mpnet-base-v2", None, 768, 128, "cosinesimil", "remote"
-)
 MPNET_KEY = identity_for(MPNET).space_key()
 MINILM_KEY = identity_for(MINILM).space_key()
 

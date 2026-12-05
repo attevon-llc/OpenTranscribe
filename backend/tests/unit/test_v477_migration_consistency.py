@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import Table
 from sqlalchemy import inspect
 from sqlalchemy import text
@@ -62,9 +64,6 @@ def _insert(conn, **values) -> None:
 
 
 def _apply(conn, fn) -> None:
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-
     with Operations.context(MigrationContext.configure(conn)):
         fn()
 

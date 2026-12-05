@@ -222,31 +222,18 @@ DEFAULT_LEG_KIND = "main"
 
 
 def _embed_query(text: str) -> list[float] | None:
-    """Embed a question with the deployed ML Commons model (None on any failure)."""
+    """Embed a question with the active search-embedding provider (None on any failure).
+
+    The provider is the one search uses (``services/embeddings``, #1232): ML Commons
+    ``_predict`` by default, or the app-side model, so the cache compares vectors from the
+    same space the retrieval queried.
+    """
+    from app.services.embeddings import EmbeddingProviderError
+    from app.services.embeddings import get_embedding_provider
+
     try:
-        from app.services.opensearch_service import get_opensearch_client
-        from app.services.search.ml_model_service import get_ml_model_service
-
-        model_id = get_ml_model_service().get_active_model_id()
-        client = get_opensearch_client()
-        if not model_id or not client:
-            return None
-
-        response = client.transport.perform_request(
-            "POST",
-            f"/_plugins/_ml/models/{model_id}/_predict",
-            body={
-                "text_docs": [text],
-                "return_number": True,
-                "target_response": ["sentence_embedding"],
-            },
-        )
-        output = (response.get("inference_results") or [{}])[0].get("output") or []
-        for item in output:
-            data = item.get("data")
-            if isinstance(data, list) and data:
-                return [float(x) for x in data]
-    except (OpenSearchException, TypeError, ValueError):  # an enhancement, never a dependency
+        return get_embedding_provider().embed_query(text)
+    except (EmbeddingProviderError, OpenSearchException):  # an enhancement, never a dependency
         logger.debug("Chat semantic cache embedding failed", exc_info=True)
     return None
 

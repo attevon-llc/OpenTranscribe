@@ -23,8 +23,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.core.exceptions import SearchIndexError
+from app.services.embeddings.types import PROVIDER_OPENSEARCH
+from app.services.embeddings.types import PROVIDER_REMOTE
 from app.services.search.reindex_cancel import record_fanout
 
 logger = logging.getLogger(__name__)
@@ -196,6 +199,24 @@ def dispatch_reindex_for_every_owner(
     return {"reindex_task_ids": tasks, "reindex_users": len(tasks)}
 
 
+def _app_provider_cannot_embed(model_name: str) -> bool:
+    """The #1232 generalisation of the "undeployed model is refused" guard.
+
+    Under ``remote`` the model must be named by some configured server's ``GET /info``;
+    ``local`` loads whatever it is given, and ``opensearch`` keeps the ML Commons check.
+    """
+    if settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_REMOTE:
+        return False
+    from app.services.embeddings.factory import build_provider
+    from app.services.embeddings.factory import spec_for
+    from app.services.embeddings.remote_adapter import RemoteEmbeddingProvider
+
+    provider = build_provider(PROVIDER_REMOTE, spec_for(model_name, PROVIDER_REMOTE))
+    if not isinstance(provider, RemoteEmbeddingProvider):
+        return True
+    return provider.spec.model not in {s.model_id for s in provider.served_models()}
+
+
 def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str, Any]:
     """Switch the embedding model and re-embed everything that used the old one.
 
@@ -226,9 +247,22 @@ def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str
     model_info = OPENSEARCH_EMBEDDING_MODELS[model_name]
     dimension = model_info["dimension"]
 
+    from app.services.embeddings.factory import reset_embedding_provider
+    from app.services.search import semantic_clause
+
+    if _app_provider_cannot_embed(model_name):
+        raise EmbeddingModelNotDeployedError(
+            f"{model_name} is not served by the configured embedding provider "
+            f"(SEARCH_EMBEDDING_PROVIDER={settings.SEARCH_EMBEDDING_PROVIDER}). Start a server "
+            f"for it and add its URL to SEARCH_EMBEDDING_REMOTE_URLS, then switch."
+        )
+
     ml_service = get_ml_model_service()
     model_id = ml_service.find_model_by_name(model_name)
-    if not model_id or not ml_service.get_model_status(model_id, raise_on_error=True).get(
+    if settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_OPENSEARCH:
+        # The app provider embeds; ML Commons may keep serving the old model or none.
+        model_id = None
+    elif not model_id or not ml_service.get_model_status(model_id, raise_on_error=True).get(
         "deployed"
     ):
         raise EmbeddingModelNotDeployedError(
@@ -245,9 +279,12 @@ def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str
 
     # 2. The pipeline, which is what actually decides the vectors — and what the
     #    #437 provenance label is resolved from.
-    ml_service.set_active_model_id(model_id)
-    reset_neural_pipeline_state()
-    ensure_neural_ingest_pipeline(model_id)
+    if model_id is not None:
+        ml_service.set_active_model_id(model_id)
+        reset_neural_pipeline_state()
+        ensure_neural_ingest_pipeline(model_id)
+    reset_embedding_provider()
+    semantic_clause.clear_query_vector_cache()
 
     # 3. Cached infra-state flags, then the index mapping. There is no search
     #    response cache to clear (removed, concurrency audit L8).

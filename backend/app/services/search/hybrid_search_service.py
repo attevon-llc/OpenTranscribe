@@ -48,6 +48,7 @@ from app.services.search import filters as search_filters
 from app.services.search import highlighting
 from app.services.search import query_building
 from app.services.search import result_processing
+from app.services.search import semantic_clause
 from app.services.search import snippet_redaction
 from app.services.search import split_bm25
 from app.services.search import suggestions
@@ -249,6 +250,7 @@ class HybridSearchService:
         query_embedding, use_hybrid, use_neural = self._generate_query_embedding(
             search_query, search_mode
         )
+        provider_failed = self._semantic_provider_failed(query_embedding, use_neural, search_mode)
         has_speaker_filter = bool(speakers)
 
         # Issue #760, §5: a semantic (kNN) hit cannot be attributed to a
@@ -275,6 +277,9 @@ class HybridSearchService:
             search_pipeline=pipeline_id,
             sources=sources,
         )
+
+        if provider_failed:
+            result._fell_back_to_bm25 = True
 
         # Read-time content redaction of snippets, for whichever of PII / profanity /
         # custom words this user's policy masks. No response cache sits after this
@@ -322,6 +327,11 @@ class HybridSearchService:
                 _neural_search_available = False
                 return False
 
+            # An app-side provider (#1232) needs no ML Commons model; whether it can embed
+            # is decided per query, and a failure degrades that query to BM25.
+            if semantic_clause.app_provider_active():
+                return True
+
             try:
                 from .ml_model_service import get_ml_model_service
 
@@ -347,6 +357,10 @@ class HybridSearchService:
             Model ID string or None if not available.
         """
         try:
+            if semantic_clause.app_provider_active():
+                # No ML Commons id: the vector is computed app-side, and the spec's model is
+                # what identifies it (semantic_clause ignores this value for app providers).
+                return semantic_clause.get_embedding_provider().spec.model
             from .ml_model_service import get_ml_model_service
 
             ml_service = get_ml_model_service()
@@ -359,21 +373,32 @@ class HybridSearchService:
         self,
         query: str,
         search_mode: str,
-    ) -> tuple[None, bool, bool]:
+    ) -> tuple[list[float] | None, bool, bool]:
         """Check if hybrid/neural search should be used.
 
-        Neural search generates embeddings server-side in OpenSearch,
-        so no client-side embedding is needed.
+        With the ``opensearch`` provider OpenSearch embeds the query server-side and the
+        vector is ``None``. With an app provider (#1232) the query is embedded here, once
+        (the vector is cached for the clause builders); if that fails the search degrades
+        to BM25-only rather than raising.
 
         Args:
             query: Search query text.
             search_mode: Search mode - "keyword" skips semantic search.
 
         Returns:
-            Tuple of (None, whether hybrid mode is active, whether to use neural query).
+            Tuple of (query vector or None, whether hybrid mode is active, whether to use
+            the semantic leg).
         """
         if search_mode == "keyword":
             return None, False, False
+
+        if semantic_clause.semantic_search_enabled() and semantic_clause.app_provider_active():
+            if not query.strip():
+                return None, True, True  # a browse: no leg embeds an empty query
+            vector = semantic_clause.query_vector(query)
+            if vector is None:
+                return None, False, False
+            return vector, True, True
 
         # Check if neural search is available
         if self._check_neural_search_available():
@@ -383,6 +408,20 @@ class HybridSearchService:
         # Neural search not available, fall back to BM25-only
         logger.warning("Neural search not available, using BM25-only mode")
         return None, False, False
+
+    @staticmethod
+    def _semantic_provider_failed(
+        query_embedding: list[float] | None, use_neural: bool, search_mode: str
+    ) -> bool:
+        """Whether an app provider was asked for this query's vector and could not give one.
+
+        Pure: reads :meth:`_generate_query_embedding`'s answer and never calls the provider
+        again (a second 1.5 s timeout, and a second counted fallback). Drives the response's
+        BM25-fallback flag.
+        """
+        if search_mode == "keyword" or use_neural or query_embedding is not None:
+            return False
+        return semantic_clause.semantic_search_enabled() and semantic_clause.app_provider_active()
 
     def count_matches(
         self,

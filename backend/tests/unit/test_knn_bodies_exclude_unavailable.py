@@ -29,6 +29,11 @@ HELPER = "exclude_unavailable_clause"
 
 #: ``<path under app/>::<function>`` -> why its kNN body must not exclude the trash.
 ALLOWED: dict[str, str] = {
+    "services/search/semantic_clause.py::semantic_clause": (
+        "Builds only the transcript plane's semantic LEG, never a body: every caller wraps it "
+        "in bool.must beside its own filters, which carry the availability clause through "
+        "_build_filters (the same placement the neural leg it replaces always had, #1232)."
+    ),
     "services/opensearch_service/client.py::probe_knn_health": (
         "A k=1 health probe with size 0 and no _source: it asks whether the HNSW graph can be "
         "traversed at all and returns no document to anyone."

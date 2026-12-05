@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ot_engine_assemble::{Granularity, Segment, Turn, Word};
+use ot_engine_assemble::{Granularity, Segment, SmoothingConfig, Turn, Word};
 use serde::Deserialize;
 
 /// The directory of the goldens, from the crate's manifest directory.
@@ -50,9 +50,20 @@ struct Source {
     rawinfer: String,
 }
 
+/// The case's boundary-smoothing preset, as the generator wrote it.
+#[derive(Deserialize)]
+struct SmoothingSpec {
+    max_island_words: usize,
+    max_island_duration: f64,
+    min_flank_words: usize,
+    min_silent_gap: f64,
+    margin_threshold: f64,
+}
+
 #[derive(Deserialize)]
 struct InFile {
     granularity: String,
+    smoothing_on: SmoothingSpec,
     #[serde(default)]
     raw_segments: Vec<RawSegment>,
     #[serde(default)]
@@ -89,6 +100,7 @@ pub struct Case {
     pub raw: Vec<Segment>,
     pub turns: Vec<Turn>,
     pub granularity: Granularity,
+    pub smoothing_on: SmoothingConfig,
     stages: BTreeMap<String, Vec<GoldenSegment>>,
 }
 
@@ -159,6 +171,14 @@ pub fn load(name: &str) -> Case {
             Granularity::Segment
         } else {
             Granularity::Word
+        },
+        smoothing_on: SmoothingConfig {
+            enabled: true,
+            max_island_words: input.smoothing_on.max_island_words,
+            max_island_duration: input.smoothing_on.max_island_duration,
+            min_flank_words: input.smoothing_on.min_flank_words,
+            min_silent_gap: input.smoothing_on.min_silent_gap,
+            margin_threshold: input.smoothing_on.margin_threshold,
         },
         stages: out.stages,
     }

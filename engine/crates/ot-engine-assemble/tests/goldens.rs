@@ -10,7 +10,10 @@
 mod common;
 
 use common::{Case, assert_stage, case_names, load};
-use ot_engine_assemble::{assign_speakers, clamp_overlapping_timestamps, deduplicate_segments};
+use ot_engine_assemble::{
+    SmoothingConfig, assign_speakers, clamp_overlapping_timestamps, deduplicate_segments,
+    finalize_segments,
+};
 
 fn dedup_and_clamp(segments: Vec<ot_engine_assemble::Segment>) -> Vec<ot_engine_assemble::Segment> {
     let mut out = deduplicate_segments(segments);
@@ -71,4 +74,32 @@ fn assign_speakers_equals_python() {
         checked += 1;
     }
     assert!(checked >= 15, "only {checked} cases have turns");
+}
+
+/// Boundary smoothing, resegmentation and merging on Python's own assigned segments, with
+/// smoothing off and on; the transient margins must survive both.
+#[test]
+fn finalize_segments_equals_python_with_smoothing_off_and_on() {
+    let off = SmoothingConfig {
+        enabled: false,
+        ..SmoothingConfig::default()
+    };
+    for name in case_names() {
+        let case = load(&name);
+        let assigned = case
+            .stage("assigned")
+            .expect("every case records the assigned stage");
+        assert_stage(
+            &case,
+            "finalized_off",
+            &finalize_segments(assigned.clone(), Some(&off)),
+            true,
+        );
+        assert_stage(
+            &case,
+            "finalized_on",
+            &finalize_segments(assigned, Some(&case.smoothing_on)),
+            true,
+        );
+    }
 }

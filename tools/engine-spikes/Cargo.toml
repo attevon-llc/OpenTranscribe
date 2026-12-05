@@ -7,6 +7,7 @@ members = [
   "crates/spike-asr-common",
   "crates/spike-asr",
   "crates/spike-transfer",
+  "crates/spike-demux",
 ]
 
 [workspace.package]

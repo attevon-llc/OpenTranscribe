@@ -418,6 +418,25 @@ _ACTOR: dict[str, Disposition] = {
         DB_SET_NULL,
         "v432 (#1122). Who revoked; the revocation survives the revoker leaving.",
     ),
+    "voiceprint_upgrade_run.started_by_user_id": Disposition(
+        SET_NULL,
+        "VoiceprintUpgradeRun",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v479 (Wave E). The admin who started a voiceprint upgrade; NULL already means 'started "
+        "automatically at boot'. The run is the deployment's record of the upgrade (state, "
+        "totals, engine fingerprint), holds no personal content, and outlives its starter.",
+    ),
+    "speaker_identity_review.resolved_by_user_id": Disposition(
+        SET_NULL,
+        "SpeakerIdentityReview",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v479 (Wave E). Who answered a review. The review belongs to the speaker's owner "
+        "(owner_user_id CASCADE) and a resolver may be another account (an org admin), so "
+        "erasing the resolver keeps the resolved row and drops only the attribution; the "
+        "identity change itself is in speaker_identity_event, whose actor key is also SET NULL.",
+    ),
     "erasure_ledger.actor_user_id": Disposition(
         SET_NULL,
         "ErasureLedgerEntry",

@@ -471,6 +471,26 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
                 "after": json.dumps({"name": f"{DELRES_PREFIX}{tag}-{label}"}),
             },
         )
+    # The voiceprint upgrade's per-speaker item and a review of the first speaker (v479): both
+    # leave with the speaker and the file by ON DELETE CASCADE. The run is 'complete', so it never
+    # collides with the one-open-run index, and it is not personal data (it stays).
+    db.execute(
+        text(
+            "WITH r AS (INSERT INTO voiceprint_upgrade_run (uuid, state, phase, legacy_kind, "
+            "source_index) VALUES (gen_random_uuid(), 'complete', 'finish', 'v4', 'speakers_v4') "
+            "RETURNING id) "
+            "INSERT INTO voiceprint_upgrade_item (run_id, speaker_id, media_file_id, phase, "
+            "file_order, status) SELECT r.id, :s1, :fid, 1, -CAST(:fid AS bigint), 'done' FROM r"
+        ),
+        params,
+    )
+    db.execute(
+        text(
+            "INSERT INTO speaker_identity_review (uuid, speaker_id, media_file_id, owner_user_id, "
+            "reason, confidence) VALUES (gen_random_uuid(), :s1, :fid, :uid, 'low_confidence', 0.4)"
+        ),
+        params,
+    )
     seeded.usage_event_id = str(
         db.execute(
             text(

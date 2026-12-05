@@ -137,4 +137,8 @@ WHITELIST = (
     _.ResultAssembler,
     # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
+    # [extension-seam] Wave E's voiceprint upgrade (plan docs/design/v080_opt_waveE_plan.md sections 1.2, 1.5, 4.3): the schema lane (LE-A) lands the vocabularies and the repository before their callers. PauseReason is written by the migration worker's pause path (LE-B), VoiceState by profile_embedding_service.update_profile_embedding (LE-B), and Cursor.from_json reads the stored run cursor in the worker's claim step (LE-B). Delete each entry as its caller lands.
+    _.PauseReason,
+    _.VoiceState,
+    _.from_json,
 )

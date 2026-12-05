@@ -254,6 +254,20 @@ EXEMPT_TABLES: dict[str, str] = {
         _CASCADE_SPEAKER + "; the actor key is FK SET NULL, so a change the subject made on "
         "another account's file stays with that file, de-attributed"
     ),
+    "voiceprint_upgrade_item": (
+        "ids and a status only (speaker, file, phase, reason); removed by ON DELETE CASCADE "
+        "with the speaker and with the media file (pg.speaker, pg.media_file)"
+    ),
+    "speaker_identity_review": (
+        "ids, a reason and a raw-cosine number only, no name or text; removed by ON DELETE "
+        "CASCADE with the speaker, the media file, the owning user and the organization; the "
+        "resolver key is FK SET NULL, so a resolution made by the subject on another account's "
+        "review stays, de-attributed"
+    ),
+    "voiceprint_upgrade_run": (
+        "deployment-level record of the voiceprint upgrade (state, totals, engine "
+        "fingerprint), no personal content; the starter key is FK SET NULL"
+    ),
     "content_hold_file": _CASCADE_FILE,
     "watch_source_file": "FK SET NULL: the import record outlives the file, detached (no content)",
     "watch_source_email": "removed by ON DELETE CASCADE with the watch source (pg.watch_source)",

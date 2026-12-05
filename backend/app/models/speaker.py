@@ -79,6 +79,13 @@ class SpeakerProfile(OwnerSinceMixin, Base):
         String(30), nullable=True
     )  # "child", "teen", "young_adult", "adult", "senior"
 
+    # v479: ``needs_sample`` when no member speaker has a vector left (the upgrade could not
+    # re-embed any of them), so the UI asks for a recording instead of silently never matching.
+    # Written only by ``profile_embedding_service.update_profile_embedding``.
+    voice_state: Mapped[str] = mapped_column(
+        String, nullable=False, default="ok", server_default="ok"
+    )
+
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -94,6 +101,9 @@ class SpeakerProfile(OwnerSinceMixin, Base):
     # A name is unique per user per tenant (v430). COALESCE makes the personal
     # workspace one tenant, so two personal rows of one name still collide.
     __table_args__ = (
+        CheckConstraint(
+            "voice_state IN ('ok', 'needs_sample')", name="ck_speaker_profile_voice_state"
+        ),
         Index(
             "uq_speaker_profile_user_tenant_name",
             "user_id",

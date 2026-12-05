@@ -36,6 +36,21 @@ def _unit_tests_ignore_the_operators_stack_pointer(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _unit_search_bodies_use_no_optional_fields(monkeypatch):
+    """Search-body unit tests get the pre-SQ-L field list.
+
+    ``HybridSearchService._field_options`` asks OpenSearch for the corpus languages and the
+    database for the synonym switch. Those tests drive fake clients and have no database, and
+    none of them is about those fields; ``test_search_field_options.py`` covers the real
+    resolver and ``test_language_field_selection.py`` the field list it feeds.
+    """
+    from app.services.search.field_options import FieldOptions
+    from app.services.search.hybrid_search_service import HybridSearchService
+
+    monkeypatch.setattr(HybridSearchService, "_field_options", lambda self, filters: FieldOptions())
+
+
 @pytest.fixture
 def run_in_clean_process():
     """Run a Python snippet in a child process with a controlled environment.

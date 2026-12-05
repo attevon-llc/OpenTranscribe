@@ -56,6 +56,8 @@ from app.services.search import summary_plane_search
 from app.services.search import two_phase_search
 from app.services.search.chunk_index_topology import read_alias
 from app.services.search.chunk_index_topology import retried_across_swap
+from app.services.search.field_options import FieldOptions
+from app.services.search.field_options import resolve_field_options
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
 from app.services.search.search_infra import _ensure_infrastructure
@@ -135,6 +137,10 @@ class HybridSearchService:
         all the requests a single search makes.
         """
         return get_opensearch_client()
+
+    def _field_options(self, filters: list[dict[str, Any]]) -> FieldOptions:
+        """The optional BM25 fields (language, synonyms) for a search under ``filters``."""
+        return resolve_field_options(self._client(), filters)
 
     @staticmethod
     def _infrastructure(fusion: FusionConfig | None = None) -> str:

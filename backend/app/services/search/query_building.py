@@ -3,6 +3,8 @@
 import logging
 from typing import Any
 
+from app.services.search.field_options import FieldOptions
+from app.services.search.language_fields import content_field as content_field_name
 from app.services.search.query_syntax import SyntaxQuery
 from app.services.search.syntax_clause import build_syntax_text_query
 
@@ -244,6 +246,7 @@ def _get_search_fields(
     has_speaker_filter: bool,
     use_exact: bool = False,
     sources: frozenset[str] | None = None,
+    options: FieldOptions | None = None,
 ) -> list[str]:
     """Get search fields based on speaker filter, mode, and source selection.
 
@@ -256,6 +259,9 @@ def _get_search_fields(
             each field group; the `has_speaker_filter` rule is applied
             AFTER the gate, so a speaker filter still drops `speaker^3`
             even when `speaker` is a selected source.
+        options: #1076 SQ-L — the optional fields (``content_<lang>`` for the languages the
+            visible corpus holds, ``content.syn`` when synonyms are on). `None` adds
+            nothing, which is the field list as it was before SQ-L.
 
     Returns:
         List of boosted field names.
@@ -272,6 +278,10 @@ def _get_search_fields(
         fields.append(content_field)
         if content_exact:
             fields.append(content_exact)
+        if options is not None:
+            fields.extend(f"{content_field_name(lang)}^3" for lang in options.languages)
+            if options.synonyms:
+                fields.append("content.syn^2")
     if want_title:
         fields.append("title^2")
     if want_speaker and not has_speaker_filter:

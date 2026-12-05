@@ -23,6 +23,7 @@ from pathlib import Path
 
 from .corpus import build_corpus
 from .corpus import default_config
+from .corpus import scale_config
 from .manifest import load_config
 from .manifest import write_manifest
 from .manifest import write_readme
@@ -55,7 +56,10 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         "shard_size": args.shard_size,
         "meetings_per_team": args.meetings_per_team,
     }
-    config = default_config(**{k: v for k, v in overrides.items() if v is not None})
+    chosen = {k: v for k, v in overrides.items() if v is not None}
+    if args.files is not None:
+        chosen["meetings"] = args.files
+    config = (scale_config if args.scale else default_config)(**chosen)
     out = Path(args.out)
     started = time.time()
     stats = build_corpus(config, out)
@@ -113,6 +117,12 @@ def build_parser() -> argparse.ArgumentParser:
     gen = sub.add_parser("generate", help="generate a corpus")
     gen.add_argument("--out", required=True)
     gen.add_argument("--meetings", type=int)
+    gen.add_argument("--files", type=int, help="alias of --meetings (search-gate vocabulary)")
+    gen.add_argument(
+        "--scale",
+        action="store_true",
+        help="latency-only scale profile: 10,000 files, id otsynth-scale-v1 (not scored)",
+    )
     gen.add_argument("--seed", type=int)
     gen.add_argument("--corpus-id")
     gen.add_argument("--near-duplicate-rate", type=float)

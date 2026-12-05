@@ -20,7 +20,9 @@ from __future__ import annotations
 
 from .aggregation import plan_aggregation
 from .facts import ASPECTS
+from .known_item import plan_known_item
 from .model import PlannedQuery
+from .operators import plan_operator
 from .org import Org
 from .org import Session
 from .rng import Rng
@@ -61,6 +63,17 @@ def plan_queries(org: Org, config: dict) -> list[PlannedQuery]:
     out.extend(_plan_multi_file(org, rng, claims, counts))
     out.extend(plan_aggregation(org, rng, counts))
     out.extend(_plan_summarize(org, rng, counts))
+    # Search-surface classes are opt-in so the default corpus stays byte-identical.
+    if counts.get("known_item"):
+        out.extend(
+            plan_known_item(
+                org, Rng(derive_seed(config["seed"], "known_item")), counts["known_item"]
+            )
+        )
+    if counts.get("operator"):
+        out.extend(
+            plan_operator(org, Rng(derive_seed(config["seed"], "operator")), counts["operator"])
+        )
     out.sort(key=lambda q: q.query_id)
     return out
 

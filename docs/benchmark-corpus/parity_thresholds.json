@@ -1,6 +1,6 @@
 {
   "schema": "ot-parity-thresholds/v1",
-  "note": "Single home of gate tolerances. Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline.",
+  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline.",
   "metrics": {
     "whisper.wer": {
       "metric": "wer", "family": "whisper", "direction": "lower_is_better",
@@ -44,6 +44,194 @@
       "metric": "jer", "family": "diar", "direction": "lower_is_better",
       "max_delta_abs": 0.005,
       "baseline": "docs/benchmark-results/v080/baseline/scores_tierS.json#jer"
+    },
+    "wn.ami_test16.greedy.wer": {
+      "metric": "wer", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.003, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_greedy.json#wer"
+    },
+    "wn.ami_test16.greedy.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_greedy.json#word_start_median_abs_s"
+    },
+    "wn.ami_test16.greedy.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_greedy.json#word_start_p90_abs_s"
+    },
+    "wn.ami_test16.greedy.word_end_median_abs_s": {
+      "metric": "word_end_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_greedy.json#word_end_median_abs_s"
+    },
+    "wn.karpathy.greedy.wer": {
+      "metric": "wer", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.003, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_greedy.json#wer"
+    },
+    "wn.karpathy.greedy.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_greedy.json#word_start_median_abs_s"
+    },
+    "wn.karpathy.greedy.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_greedy.json#word_start_p90_abs_s"
+    },
+    "wn.karpathy_10m.greedy.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_greedy.json#word_start_median_abs_s"
+    },
+    "wn.karpathy_10m.greedy.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_greedy.json#word_start_p90_abs_s"
+    },
+    "wn.karpathy_10m.greedy.word_end_median_abs_s": {
+      "metric": "word_end_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_greedy.json#word_end_median_abs_s"
+    },
+    "wn.ami_test16.beam5.wer": {
+      "metric": "wer", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.003, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_beam5.json#wer"
+    },
+    "wn.ami_test16.beam5.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_beam5.json#word_start_median_abs_s"
+    },
+    "wn.ami_test16.beam5.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_beam5.json#word_start_p90_abs_s"
+    },
+    "wn.ami_test16.beam5.word_end_median_abs_s": {
+      "metric": "word_end_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_ami_test16_beam5.json#word_end_median_abs_s"
+    },
+    "wn.karpathy.beam5.wer": {
+      "metric": "wer", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.003, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_beam5.json#wer"
+    },
+    "wn.karpathy.beam5.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_beam5.json#word_start_median_abs_s"
+    },
+    "wn.karpathy.beam5.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_beam5.json#word_start_p90_abs_s"
+    },
+    "wn.karpathy_10m.beam5.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_beam5.json#word_start_median_abs_s"
+    },
+    "wn.karpathy_10m.beam5.word_start_p90_abs_s": {
+      "metric": "word_start_p90_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_beam5.json#word_start_p90_abs_s"
+    },
+    "wn.karpathy_10m.beam5.word_end_median_abs_s": {
+      "metric": "word_end_median_abs_s", "family": "whisper", "direction": "lower_is_better",
+      "max_delta_abs": 0.01, "baseline": "docs/benchmark-results/v080/wn/fw/scores_karpathy_10m_beam5.json#word_end_median_abs_s"
+    },
+    "wn.token_tf.o20.window_identity": {
+      "metric": "window_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.95
+    },
+    "wn.token_tf.o200.window_identity": {
+      "metric": "window_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.95
+    },
+    "wn.token_tf.o200.token_edit_rate": {
+      "metric": "token_edit_rate", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.005
+    },
+    "wn.token_fw.o200.greedy.window_identity": {
+      "metric": "window_identity", "family": "whisper", "direction": "higher_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/floors.json#fw_window_identity_n1"
+    },
+    "wn.token_fw.o200.beam5.window_identity": {
+      "metric": "window_identity", "family": "whisper", "direction": "higher_is_better",
+      "max_delta_abs": 0.02, "baseline": "docs/benchmark-results/v080/wn/floors.json#fw_window_identity_n1"
+    },
+    "wn.search.greedy.sequence_equal": {
+      "metric": "sequence_equal", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0
+    },
+    "wn.search.beam.sequence_equal": {
+      "metric": "sequence_equal", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.99
+    },
+    "wn.search.beam.score_max_abs": {
+      "metric": "score_max_abs", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0001
+    },
+    "wn.kernels.kernels_outside_tolerance": {
+      "metric": "kernels_outside_tolerance", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0
+    },
+    "wn.align_identical.pct_words_within_20ms": {
+      "metric": "pct_words_within_20ms", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.95
+    },
+    "wn.align_identical.median_abs_diff_s": {
+      "metric": "median_abs_diff_s", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0
+    },
+    "wn.sweep.turbo.greedy.rtf_ratio_vs_fw": {
+      "metric": "rtf_ratio_vs_fw", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0
+    },
+    "wn.sweep.turbo.beam5.rtf_ratio_vs_fw": {
+      "metric": "rtf_ratio_vs_fw", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0
+    },
+    "wn.sweep.large_v3.greedy.rtf_ratio_vs_fw": {
+      "metric": "rtf_ratio_vs_fw", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.9
+    },
+    "wn.sweep.large_v3.beam5.rtf_ratio_vs_fw": {
+      "metric": "rtf_ratio_vs_fw", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.9
+    },
+    "wn.vram.turbo.greedy.extra_gb": {
+      "metric": "extra_gb", "family": "whisper", "direction": "lower_is_better",
+      "bound": 1.0
+    },
+    "wn.vram.turbo.beam5.extra_gb": {
+      "metric": "extra_gb", "family": "whisper", "direction": "lower_is_better",
+      "bound": 1.2
+    },
+    "wn.vram.large_v3.beam5.process_gb": {
+      "metric": "process_gb", "family": "whisper", "direction": "lower_is_better",
+      "bound": 12.0
+    },
+    "wn.determinism.g1_vs_g8_identity": {
+      "metric": "g1_vs_g8_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 0.99
+    },
+    "wn.determinism.run_to_run_identity": {
+      "metric": "run_to_run_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0
+    },
+    "wn.transfers.h2d_mb_per_audio_hour": {
+      "metric": "h2d_mb_per_audio_hour", "family": "whisper", "direction": "lower_is_better",
+      "bound": 121.0
+    },
+    "wn.transfers.d2h_mb_per_audio_hour": {
+      "metric": "d2h_mb_per_audio_hour", "family": "whisper", "direction": "lower_is_better",
+      "bound": 80.0
+    },
+    "wn.transfers.pageable_copies": {
+      "metric": "pageable_copies", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0
+    },
+    "wn.fallback.wer_delta": {
+      "metric": "wer_delta", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0
+    },
+    "wn.fallback.quiet_set_words_delta": {
+      "metric": "quiet_set_words_delta", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0
+    },
+    "wn.live_cap.encoder_segment_ms": {
+      "metric": "encoder_segment_ms", "family": "whisper", "direction": "lower_is_better",
+      "bound": 40.0
+    },
+    "wn.live_cap.decode_group_ms": {
+      "metric": "decode_group_ms", "family": "whisper", "direction": "lower_is_better",
+      "bound": 40.0
     }
   }
 }

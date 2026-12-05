@@ -1,0 +1,15 @@
+{
+  "aggregate": {
+    "token_edit_rate": {
+      "n": 4780,
+      "value": 0.000209
+    },
+    "window_identity": {
+      "n": 40,
+      "value": 0.975
+    }
+  },
+  "kind": "whisper-bench",
+  "schema": "ot-parity-score/v1",
+  "system": "ot-whisper-turbo"
+}

@@ -431,3 +431,34 @@ fn a_hypothesis_refuses_what_the_scorer_would_reject_or_an_escaping_path() {
         );
     }
 }
+
+/// The report the Python gate tests read: `scripts/parity_gate.py --key-prefix wn.token_tf.o200.`
+/// accepts this exact file (backend/tests/unit/test_wn_oracle_scripts.py).
+fn gate_fixture_report() -> Result<String, ParityError> {
+    let reference: Vec<Vec<i32>> = (0..40).map(|w| (0..100 + w).collect()).collect();
+    let mut actual = reference.clone();
+    actual[3][10] = -1; // one window differs by one substitution
+    let mut report = ScoreReport::new("whisper-bench", "ot-whisper-turbo");
+    report.add_token_agreement(&compare_tokens(&reference, &actual)?)?;
+    report.to_json()
+}
+
+#[test]
+fn the_report_the_python_gate_reads_is_the_one_this_writer_produces() -> Result<(), ParityError> {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/score_tokens.json");
+    let produced = gate_fixture_report()?;
+    if std::env::var_os("OT_WHISPER_UPDATE_FIXTURES").is_some() {
+        std::fs::write(&path, &produced).map_err(|source| ParityError::Io {
+            path: path.clone(),
+            source,
+        })?;
+    }
+    let committed =
+        std::fs::read_to_string(&path).map_err(|source| ParityError::Io { path, source })?;
+    assert_eq!(
+        produced, committed,
+        "rerun with OT_WHISPER_UPDATE_FIXTURES=1 if the writer changed on purpose"
+    );
+    Ok(())
+}

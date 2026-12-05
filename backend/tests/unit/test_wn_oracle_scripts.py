@@ -204,3 +204,170 @@ def test_gpu_scripts_refuse_an_unset_selection_and_honour_the_forbidden_list() -
     assert run(base).returncode != 0
     assert run({**base, "CUDA_VISIBLE_DEVICES": "1"}).stdout.strip() == "ok"
     assert run({**base, "CUDA_VISIBLE_DEVICES": "1", "OT_FORBIDDEN_GPUS": "0,1"}).returncode != 0
+
+
+_KERNEL_LEG = _DIR / "run-kernel-leg.sh"
+_PIPELINE_LEG = _DIR / "run-pipeline-leg.sh"
+_NO_GPU_ENV = {
+    k: v for k, v in os.environ.items() if k not in {"OT_FORBIDDEN_GPUS", "CUDA_VISIBLE_DEVICES"}
+}
+
+
+def _leg(
+    script: Path, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(script), *args],
+        capture_output=True,
+        text=True,
+        env=env or _NO_GPU_ENV,
+        timeout=60,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("script", [_KERNEL_LEG, _PIPELINE_LEG])
+def test_leg_scripts_document_themselves(script: Path) -> None:
+    done = _leg(script, "--help")
+    assert done.returncode == 0 and "--gpu" in done.stdout and "--dry-run" in done.stdout
+
+
+@pytest.mark.parametrize("script", [_KERNEL_LEG, _PIPELINE_LEG])
+@pytest.mark.parametrize("gpu", ["0", "0,1", "1,0", "00", "x", ""])
+def test_leg_scripts_refuse_gpu_zero_and_junk(script: Path, gpu: str) -> None:
+    done = _leg(script, "--dry-run", "--gpu", gpu, "--out", "wn-leg-test-out")
+    assert done.returncode == 2, done.stdout
+    assert "+ " not in done.stdout, "nothing may be planned, let alone run, on a refused card"
+
+
+@pytest.mark.parametrize("script", [_KERNEL_LEG, _PIPELINE_LEG])
+def test_leg_scripts_need_an_explicit_gpu_and_honour_the_forbidden_list(script: Path) -> None:
+    assert _leg(script, "--dry-run", "--out", "wn-leg-test-out").returncode == 2
+    env = {**_NO_GPU_ENV, "OT_FORBIDDEN_GPUS": "0,1"}
+    assert (
+        _leg(script, "--dry-run", "--gpu", "1", "--out", "wn-leg-test-out", env=env).returncode == 2
+    )
+    assert (
+        _leg(script, "--dry-run", "--gpu", "2", "--out", "wn-leg-test-out", env=env).returncode == 0
+    )
+
+
+@pytest.mark.parametrize("script", [_KERNEL_LEG, _PIPELINE_LEG])
+@pytest.mark.parametrize("gpu", ["0", "x", "1;rm"])
+def test_the_ordinal_check_alone_refuses_gpu_zero_and_junk(script: Path, gpu: str) -> None:
+    """The forbidden list may be emptied by the environment; the ordinal check still holds."""
+    env = {**_NO_GPU_ENV, "OT_FORBIDDEN_GPUS": ""}
+    assert (
+        _leg(script, "--dry-run", "--gpu", gpu, "--out", "wn-leg-test-out", env=env).returncode == 2
+    )
+
+
+def test_the_kernel_leg_plans_build_check_kernels_then_stages_per_model() -> None:
+    done = _leg(
+        _KERNEL_LEG,
+        "--dry-run",
+        "--gpu",
+        "1",
+        "--out",
+        "K-9.json",
+        "--models",
+        "turbo,large-v3",
+    )
+    assert done.returncode == 0, done.stderr
+    steps = [line for line in done.stdout.splitlines() if line.startswith("+ ")]
+    kinds = [
+        "build"
+        if " kernels build " in s
+        else "check"
+        if " kernels check " in s
+        else "kernels"
+        if " kernels --all " in s
+        else "stages"
+        if " stages " in s
+        else "?"
+        for s in steps
+    ]
+    assert kinds == ["build", "check", "kernels", "stages", "stages"], steps
+    assert "--project whisper" in steps[0] and "K-9.json" in steps[2]
+    assert "--model <models-dir>/turbo" in steps[3] and "--model <models-dir>/large-v3" in steps[4]
+
+
+def _key_prefix(step: str) -> str:
+    match = re.search(r"--key-prefix (\S+)", step)
+    assert match, step
+    return match[1]
+
+
+def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> None:
+    done = _leg(_PIPELINE_LEG, "--dry-run", "--gpu", "1", "--out", "P-9", "--models", "turbo",
+                "--beam", "1,5", "--sets", "ami-test16,karpathy-10m,ladder")  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    steps = [line for line in done.stdout.splitlines() if line.startswith("+ ")]
+    gates = [s for s in steps if "parity_gate.py" in s]
+    assert [_key_prefix(g) for g in gates] == [
+        "wn.ami_test16.greedy.",
+        "wn.ami_test16.beam5.",
+        "wn.karpathy_10m.greedy.",
+        "wn.karpathy_10m.beam5.",
+    ], "the ladder is speed only and has no gate"
+    assert all("--family whisper" in g and "parity_thresholds.json" in g for g in gates)
+    assert sum("score_asr_parity.py" in s for s in steps) == 8
+    assert sum(" transcribe " in s for s in steps) == 6 and sum(" hyp " in s for s in steps) == 6
+    assert steps[-2].endswith("P-9/sweep.json") and steps[-1].endswith("P-9/determinism.json")
+    assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
+
+
+def test_a_leg_that_would_run_needs_its_inputs() -> None:
+    assert _leg(_KERNEL_LEG, "--gpu", "1", "--out", "K-9.json").returncode == 2
+    assert _leg(_PIPELINE_LEG, "--gpu", "1", "--out", "P-9").returncode == 2
+
+
+_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_GATE = _REPO / "scripts" / "parity_gate.py"
+_RUST_REPORT = (
+    _REPO / "engine" / "crates" / "ot-whisper" / "tests" / "fixtures" / "score_tokens.json"
+)
+
+
+def _gate(
+    scores: Path, prefix: str, thresholds: Path = _THRESHOLDS
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(_GATE), "--scores", str(scores), "--thresholds", str(thresholds),
+         "--family", "whisper", "--key-prefix", prefix],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+
+
+def test_the_gate_reads_the_wn_rows_on_the_report_the_rust_writer_produces() -> None:
+    done = _gate(_RUST_REPORT, "wn.token_tf.o200.")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "window_identity" in done.stdout and "token_edit_rate" in done.stdout
+
+
+def test_the_gate_fails_a_window_identity_below_the_floor(tmp_path: Path) -> None:
+    doc = json.loads(_RUST_REPORT.read_text())
+    doc["aggregate"]["window_identity"]["value"] = 0.90
+    low = tmp_path / "low.json"
+    low.write_text(json.dumps(doc))
+    done = _gate(low, "wn.token_tf.o200.")
+    assert done.returncode == 1 and "FAIL" in done.stdout
+
+
+def test_a_relative_wn_row_without_its_baseline_is_an_input_error_not_a_pass(
+    tmp_path: Path,
+) -> None:
+    done = _gate(_RUST_REPORT, "wn.ami_test16.greedy.")
+    assert done.returncode == 2, (
+        "the faster-whisper baseline file does not exist until a leg writes it"
+    )
+
+
+def test_the_whisper_family_without_a_prefix_still_means_the_baseline_rows(tmp_path: Path) -> None:
+    scores = tmp_path / "s.json"
+    scores.write_text(json.dumps({"schema": "ot-parity-score/v1", "aggregate": {}}))
+    done = subprocess.run(
+        [sys.executable, str(_GATE), "--scores", str(scores), "--thresholds", str(_THRESHOLDS), "--family", "whisper"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert done.returncode == 2 and "wn." not in done.stderr.split("no aggregate metric")[0]

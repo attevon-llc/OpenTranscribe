@@ -43,7 +43,14 @@ def _rules(baseline: Path, **rules: dict) -> dict:
     }
 
 
-def _run(tmp_path: Path, scores: dict, thresholds: dict, family: str, report: Path | None = None):
+def _run(
+    tmp_path: Path,
+    scores: dict,
+    thresholds: dict,
+    family: str,
+    report: Path | None = None,
+    prefix: str | None = None,
+):
     args = [
         sys.executable,
         str(_GATE),
@@ -56,6 +63,8 @@ def _run(tmp_path: Path, scores: dict, thresholds: dict, family: str, report: Pa
     ]
     if report:
         args += ["--report", str(report)]
+    if prefix:
+        args += ["--key-prefix", prefix]
     return subprocess.run(args, capture_output=True, text=True, timeout=60, check=False)
 
 
@@ -149,6 +158,51 @@ def test_family_without_rules_is_an_input_error(tmp_path, baseline):
         baseline, **{"whisper.wer": {"direction": "lower_is_better", "max_delta_abs": 0.003}}
     )
     assert _run(tmp_path, _scores(wer=0.1), rules, "diar").returncode == 2
+
+
+def _prefixed_rules() -> dict:
+    """Two native-Whisper groups and one plain whisper rule, all in the family ``whisper``."""
+
+    def rule(metric: str, bound: float) -> dict:
+        return {
+            "metric": metric,
+            "family": "whisper",
+            "direction": "lower_is_better",
+            "bound": bound,
+        }
+
+    return {
+        "schema": "ot-parity-thresholds/v1",
+        "metrics": {
+            "whisper.wer": rule("wer", 0.5),
+            "wn.set_a.wer": rule("wer", 0.1),
+            "wn.set_b.wer": rule("wer", 0.3),
+        },
+    }
+
+
+def test_key_prefix_gates_one_group_of_a_family(tmp_path):
+    scores = _scores(wer=0.2)  # inside set_b's 0.3, outside set_a's 0.1
+
+    def run(prefix: str):
+        return _run(tmp_path, scores, _prefixed_rules(), "whisper", prefix=prefix)
+
+    assert run("wn.set_a.").returncode == 1
+    assert run("wn.set_b.").returncode == 0
+    both = run("wn.")
+    assert both.returncode == 1 and "FAIL" in both.stdout
+
+
+def test_without_a_prefix_only_the_family_named_rules_are_gated(tmp_path):
+    """`--family whisper` keeps meaning the baseline rows; the `wn.` groups need their prefix."""
+    done = _run(tmp_path, _scores(wer=0.2), _prefixed_rules(), "whisper")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("| wer |") == 1
+
+
+def test_a_prefix_that_selects_nothing_is_an_input_error(tmp_path):
+    done = _run(tmp_path, _scores(wer=0.2), _prefixed_rules(), "whisper", prefix="wn.set_c.")
+    assert done.returncode == 2
 
 
 def test_missing_baseline_file_is_an_input_error(tmp_path):

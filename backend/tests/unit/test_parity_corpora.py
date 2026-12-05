@@ -84,6 +84,25 @@ def test_thresholds_file_is_well_formed():
     assert thresholds["schema"] == "ot-parity-thresholds/v1"
     for key, rule in thresholds["metrics"].items():
         assert rule["family"] in {"whisper", "parakeet", "diar", "light"}
-        assert key.startswith(rule["family"] + ".")
+        # The native Whisper groups are `wn.<set>.<mode>.<metric>`, family whisper (gated with
+        # parity_gate.py --key-prefix); every other rule is keyed `<family>.<metric>`.
+        assert key.startswith(rule["family"] + ".") or (
+            rule["family"] == "whisper" and key.startswith("wn.")
+        )
         assert rule["direction"] in {"lower_is_better", "higher_is_better"}
         assert ("max_delta_abs" in rule) or ("bound" in rule)
+
+
+def test_wn_rows_name_the_metrics_their_producers_write():
+    """A rule whose baseline file or metric cannot exist would turn a leg into an input error."""
+    rules = json.loads((_CORPUS_DIR / "parity_thresholds.json").read_text())["metrics"]
+    wn = {k: r for k, r in rules.items() if k.startswith("wn.")}
+    assert len(wn) >= 40
+    for key, rule in wn.items():
+        assert key.endswith("." + rule["metric"]), key
+        if "baseline" in rule:
+            path, _, name = rule["baseline"].partition("#")
+            assert path.startswith("docs/benchmark-results/v080/wn/"), key
+            assert name, key
+    groups = {k.rsplit(".", 1)[0] for k in wn}
+    assert {"wn.ami_test16.greedy", "wn.ami_test16.beam5", "wn.karpathy_10m.beam5"} <= groups

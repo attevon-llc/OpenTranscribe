@@ -12,6 +12,11 @@ Usage::
     python3 scripts/parity_gate.py --scores SCORES.json \\
         --thresholds docs/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
 
+Without ``--key-prefix`` the rules gated are those of the family whose key starts ``<family>.``.
+Groups of rules that share a family under another key prefix (the native Whisper rows are
+``wn.<set>.<mode>.<metric>``, family ``whisper``) are gated by naming that prefix:
+``--key-prefix wn.ami_test16.beam5.``. A prefix that selects nothing is an input error.
+
 Exit codes: 0 pass, 1 regression, 2 input or schema error.
 """
 
@@ -93,18 +98,18 @@ def _evaluate(key: str, rule: dict, scores: dict) -> Row:
     return Row(key, value, base, delta, ' and '.join(allowed), bool(ok))
 
 
-def _table(rows: list[Row], family: str) -> str:
+def _table(rows: list[Row], family: str, prefix: str | None) -> str:
     def fmt(x: float | None) -> str:
         return '-' if x is None else f'{x:.6g}'
 
     lines = [
-        f'Parity gate, family `{family}`',
+        f'Parity gate, family `{family}`' + (f', rules `{prefix}*`' if prefix else ''),
         '',
         '| metric | baseline | value | delta | allowed | result |',
         '|---|---|---|---|---|---|',
     ]
     for r in rows:
-        name = r.key.split('.', 1)[-1]
+        name = r.key.removeprefix(f'{family}.') if not prefix else r.key.removeprefix(prefix)
         lines.append(
             f'| {name} | {fmt(r.baseline)} | {fmt(r.value)} | {fmt(r.delta)} | {r.allowed} '
             f'| {"pass" if r.ok else "FAIL"} |'
@@ -112,15 +117,20 @@ def _table(rows: list[Row], family: str) -> str:
     return '\n'.join(lines) + '\n'
 
 
-def run(scores_path: Path, thresholds_path: Path, family: str) -> tuple[int, str]:
+def run(
+    scores_path: Path, thresholds_path: Path, family: str, prefix: str | None = None
+) -> tuple[int, str]:
     """Return ``(exit_code, markdown)``; raises InputError on bad input."""
     scores = _load(scores_path, SCORE_SCHEMA)
     rules = _load(thresholds_path, THRESHOLD_SCHEMA)['metrics']
-    selected = {k: v for k, v in rules.items() if v.get('family') == family}
+    wanted = prefix or f'{family}.'
+    selected = {
+        k: v for k, v in rules.items() if v.get('family') == family and k.startswith(wanted)
+    }
     if not selected:
-        raise InputError(f'no thresholds for family {family!r}')
+        raise InputError(f'no thresholds for family {family!r} with keys starting {wanted!r}')
     rows = [_evaluate(k, v, scores) for k, v in sorted(selected.items())]
-    return (0 if all(r.ok for r in rows) else 1), _table(rows, family)
+    return (0 if all(r.ok for r in rows) else 1), _table(rows, family, prefix)
 
 
 def main() -> int:
@@ -128,10 +138,11 @@ def main() -> int:
     parser.add_argument('--scores', type=Path, required=True)
     parser.add_argument('--thresholds', type=Path, required=True)
     parser.add_argument('--family', required=True)
+    parser.add_argument('--key-prefix', help='gate only the family rules whose key starts so')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     try:
-        code, table = run(args.scores, args.thresholds, args.family)
+        code, table = run(args.scores, args.thresholds, args.family, args.key_prefix)
     except InputError as exc:
         print(f'parity_gate: {exc}', file=sys.stderr)
         return 2

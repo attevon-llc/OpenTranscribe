@@ -144,7 +144,7 @@ minio_service.delete_file(object_name)
 
 ### OpenSearch (`opensearch_service/`, `search/`)
 - **Cosine score conversion**: OpenSearch `cosinesimil` returns `(1 + cosine) / 2`, not raw cosine. Every kNN score read converts with `raw_cosine = 2.0 * hit["_score"] - 1.0`, and thresholds sent *into* OpenSearch need the inverse. Both directions are named functions in `utils/cosine_space.py`; call them instead of inlining the arithmetic.
-- **Speaker index aliases**: speaker voiceprints live in versioned indices (`speakers_v3`, 512-dim; `speakers_v4`, 256-dim) behind a `speakers` alias. Use `get_write_index()` and `get_active_versioned_index()` from `opensearch_service/aliases.py`; do not reference the versioned names directly outside that package.
+- **Speaker index aliases**: speaker voiceprints live in `speakers_v5` (256-dim) behind a `speakers` alias, which `ensure_indices_exist` moves to v5 at boot; legacy `speakers_v3` / `speakers_v4` stay only for the voiceprint upgrade to read. Write through `opensearch_service/speaker_write.py` and read through `get_active_speaker_index()`; do not reference the versioned names directly outside that package.
 - **Transcript search** is `search/hybrid_search_service.py` over the `transcript_chunks` index (hybrid BM25 + neural with RRF). OpenSearch 3.4 has hybrid-query quirks documented in `search/CLAUDE.md`.
 
 ## 🔄 Service Integration Patterns

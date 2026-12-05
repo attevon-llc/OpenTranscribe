@@ -65,10 +65,8 @@ def store_cluster_embedding(
             _indices_verified = True
         active_index = get_active_speaker_index()
 
-        # get_active_speaker_index() is a READ resolver that can disagree with
-        # get_write_index() mid-migration (issue #657, defect 2) — it is used
-        # here anyway because a cluster centroid must live beside the speaker
-        # docs it clusters, which are read through the active index too. Guard
+        # A cluster centroid must live beside the speaker docs it clusters, which
+        # are read through the active index (issue #657, defect 2). Guard
         # the dimension explicitly rather than let a mismatched write succeed
         # silently and get caught only much later, on read.
         if query_embedding_dimension_mismatch(active_index, embedding):

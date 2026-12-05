@@ -47,6 +47,7 @@ impl DecodeMetrics for Counting {
     fn host_pcm_bytes(&self, _: PcmFormat, delta: i64) {
         *self.pcm_bytes.lock().unwrap() += delta;
     }
+    fn unreaped_children(&self, _: i64) {}
 }
 
 struct Job {

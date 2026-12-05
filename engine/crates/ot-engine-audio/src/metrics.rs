@@ -51,6 +51,9 @@ pub trait DecodeMetrics: Send + Sync {
     fn bytes(&self, read: u64, object: u64);
     /// `ot_engine_host_pcm_bytes{format}`; `delta` is negative when a spool is released.
     fn host_pcm_bytes(&self, format: PcmFormat, delta: i64);
+    /// `ot_engine_decode_unreaped_children`: +1 when a child outlives its session, -1 when it is
+    /// finally reaped.
+    fn unreaped_children(&self, delta: i64);
 }
 
 /// Discards everything. For tests and for callers that have no registry.
@@ -63,4 +66,5 @@ impl DecodeMetrics for NoMetrics {
     fn decoded(&self, _: Duration, _: Duration) {}
     fn bytes(&self, _: u64, _: u64) {}
     fn host_pcm_bytes(&self, _: PcmFormat, _: i64) {}
+    fn unreaped_children(&self, _: i64) {}
 }

@@ -10,6 +10,7 @@
 
 pub mod child;
 pub mod decoder;
+pub mod engine_metrics;
 pub mod errors;
 pub mod ingest;
 pub mod metrics;

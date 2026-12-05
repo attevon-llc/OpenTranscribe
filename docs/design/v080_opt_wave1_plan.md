@@ -446,6 +446,8 @@ queue_size = 256
 | `ot_engine_decode_first_audio_seconds` | histogram | `container` | L1-D |
 | `ot_engine_decode_bytes_read_total`, `ot_engine_decode_object_bytes_total` | counter | — | L1-D |
 | `ot_engine_decode_audio_seconds_total`, `ot_engine_decode_wall_seconds_total` | counter | — | L1-D |
+| `ot_engine_decode_failures_total` | counter | `reason` (`exit`, `cpu_limit`, `memory_limit`, `seccomp`, `timeout`, `protocol`) | L1-D |
+| `ot_engine_decode_unreaped_children` | gauge | — | L1-D (decoder children still running after their session; degraded while above 0) |
 | `ot_engine_model_queue_seconds` | histogram | `model`, `class` | L1-E |
 | `ot_engine_model_compute_seconds` | histogram | `model`, `op`, `phase` (`input`, `infer`, `output`) | L1-E |
 | `ot_engine_model_batch_size` | histogram | `model`, `op` | L1-E |

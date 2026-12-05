@@ -10,4 +10,5 @@
 
 pub mod range_cache;
 pub mod source;
+pub mod spool;
 pub mod ssrf;

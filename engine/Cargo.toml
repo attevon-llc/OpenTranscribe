@@ -18,6 +18,7 @@ members = [
   "crates/ot-ptx-sm75",
   "crates/ot-ptx-sm80",
   "crates/ot-ptx-sm120",
+  "crates/ot-whisper",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -38,6 +39,14 @@ repository = "https://github.com/attevon-llc/OpenTranscribe"
 # Exact pins only (`=x.y.z`); a lane adds a crate here when it first needs it, with the docs
 # page it read in its commit trailer.
 cargo_metadata = "=0.23.1"
+# zlib's own deflate (bundled, static): Python's `zlib.compress` is what faster-whisper's
+# compression ratio measures, and miniz_oxide and zlib-rs give different lengths (LN-C3).
+# Docs: https://docs.rs/flate2/1.1.11/flate2/#implementation
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib"] }
+half = { version = "=2.7.1", default-features = false }
+libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
 thiserror = "=2.0.21"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }

@@ -1,0 +1,22 @@
+//! The native Whisper runtime (`ot-whisper`, track WN of v0.8.0).
+//!
+//! Plan: `docs/design/v080_opt_wn_native_whisper_plan.md`. This crate takes **token ids**, never
+//! text: the prompt builder, tokenizer and window planner belong to `ot-engine-asr` (WN-10).
+//!
+//! What lives here so far (lane LN-C3, plan section 5.8):
+//!
+//! - [`search`]: the host side of decoding. Validated decode options, hypothesis selection,
+//!   the quality rules (compression ratio, log probability, no-speech), temperature fallback,
+//!   segment splitting by timestamp tokens and the hallucination-silence rule.
+//! - `reference::search` (next commit): the host reference of the logit rules, the beam step, the greedy
+//!   choice and the sampler, given logits. It is the specification the device search kernels
+//!   (LN-B4) are checked against, and it was checked against CTranslate2 4.8.4 itself.
+//!
+//! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
+//! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
+//! item's docs cite the upstream file and line.
+
+#![forbid(unsafe_code)]
+
+pub mod search;
+pub mod vocab;

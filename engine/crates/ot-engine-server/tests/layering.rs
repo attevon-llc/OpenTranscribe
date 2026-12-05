@@ -27,6 +27,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
         ("ot-ptx-sm120", Some(&[][..])),
+        // WN-10: the native Whisper runtime depends on no engine crate.
+        ("ot-whisper", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

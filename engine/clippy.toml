@@ -15,3 +15,12 @@ cognitive-complexity-threshold = 20
 too-many-arguments-threshold = 5
 # Nothing outside this workspace depends on its API, so exported items are linted like private.
 avoid-breaking-exported-api = false
+
+# The decoder child is ended by closing its channel and, at most, SIGTERM; never SIGKILL from the
+# parent (docs/design/v080_opt_wave1_plan.md section 6.4; root CLAUDE.md on killing processes).
+disallowed-methods = [
+  { path = "tokio::process::Child::kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
+  { path = "tokio::process::Child::start_kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
+  { path = "tokio::process::Command::kill_on_drop", reason = "kill_on_drop sends SIGKILL" },
+  { path = "std::process::Child::kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
+]

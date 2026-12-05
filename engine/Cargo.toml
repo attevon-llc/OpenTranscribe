@@ -89,6 +89,28 @@ tonic-types = "=0.14.9"
 tower = { version = "=0.5.3", default-features = false }
 tower-http = { version = "=0.7.1", default-features = false }
 tracing-subscriber = { version = "=0.3.23", default-features = false }
+# Media sources (L1-D). object_store: https://docs.rs/object_store/0.14.2 (`aws` builder, GetOptions,
+# RetryConfig, ClientOptions); reqwest: https://docs.rs/reqwest/0.13.5 (redirect::Policy,
+# dns::Resolve, retry::for_host, read_timeout); cap-std: https://docs.rs/cap-std/4.0.3.
+async-trait = "=0.1.92"
+bytes = "=1.12.2"
+cap-std = "=4.0.3"
+# PcmSpool: https://docs.rs/memmap2/0.9.12 (MmapOptions, Advice), https://docs.rs/bytemuck/1.25.2.
+bytemuck = "=1.25.2"
+memmap2 = "=0.9.12"
+cap-fs-ext = "=4.0.3"
+object_store = { version = "=0.14.2", default-features = false, features = ["aws"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
+# rustix: https://docs.rs/rustix/1.1.6 (safe wrappers over fadvise, setrlimit, prctl, kill).
+rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
+url = "=2.5.9"
+# WAV handoff: https://docs.rs/hound/3.5.1 (WavReader, WavSpec).
+hound = "=3.5.1"
+# Sandbox (L1-D): https://docs.rs/seccompiler/0.5.0, https://docs.rs/landlock/0.4.8,
+# https://docs.rs/libc/0.2.191 (syscall numbers only).
+seccompiler = { version = "=0.5.0", default-features = false }
+landlock = "=0.4.8"
+libc = "=0.2.191"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

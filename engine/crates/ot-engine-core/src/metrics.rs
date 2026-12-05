@@ -163,6 +163,24 @@ label_enum!(
 );
 
 label_enum!(
+    /// Why a decoder child failed (`ot_engine_decode_failures_total{reason}`).
+    DecodeFailure {
+        /// The child exited or died of an unclassified signal.
+        Exit => "exit",
+        /// The CPU limit killed it.
+        CpuLimit => "cpu_limit",
+        /// It ran out of address space.
+        MemoryLimit => "memory_limit",
+        /// The seccomp filter killed it.
+        Seccomp => "seccomp",
+        /// It was silent for too long.
+        Timeout => "timeout",
+        /// It sent a frame the parent refuses.
+        Protocol => "protocol",
+    }
+);
+
+label_enum!(
     /// What a VRAM figure measures (`ot_engine_vram_bytes{kind}`).
     VramKind {
         /// NVML: used on the card.
@@ -253,6 +271,9 @@ label_set!(CopyLabels {
 });
 label_set!(FormatLabels {
     format: PcmFormatLabel
+});
+label_set!(DecodeFailureLabels {
+    reason: DecodeFailure
 });
 label_set!(ContainerLabels {
     container: ContainerLabel
@@ -362,6 +383,11 @@ pub struct EngineMetrics {
     pub decode_bytes_read: Counter,
     /// `ot_engine_decode_object_bytes_total`.
     pub decode_object_bytes: Counter,
+    /// `ot_engine_decode_failures_total{reason}`.
+    pub decode_failures: Family<DecodeFailureLabels, Counter>,
+    /// `ot_engine_decode_unreaped_children`: decoder children that outlived their session and
+    /// are still running; above 0 the engine is degraded (their capacity stays held).
+    pub decode_unreaped_children: Gauge,
     /// `ot_engine_decode_audio_seconds_total`.
     pub decode_audio_seconds: FloatCounter,
     /// `ot_engine_decode_wall_seconds_total`.
@@ -423,6 +449,8 @@ impl EngineMetrics {
             decode_first_audio_seconds: Family::new_with_constructor(Buckets(first_audio_buckets)),
             decode_bytes_read: Counter::default(),
             decode_object_bytes: Counter::default(),
+            decode_failures: Family::default(),
+            decode_unreaped_children: Gauge::default(),
             decode_audio_seconds: FloatCounter::default(),
             decode_wall_seconds: FloatCounter::default(),
             model_queue_seconds: Family::new_with_constructor(Buckets(fast_seconds_buckets)),
@@ -538,6 +566,16 @@ impl EngineMetrics {
             self.decode_object_bytes.clone(),
         );
         r.register(
+            "decode_failures",
+            "Decoder children that failed, by reason",
+            self.decode_failures.clone(),
+        );
+        r.register(
+            "decode_unreaped_children",
+            "Decoder children still running after their session ended",
+            self.decode_unreaped_children.clone(),
+        );
+        r.register(
             "decode_audio_seconds",
             "Audio seconds decoded",
             self.decode_audio_seconds.clone(),
@@ -638,6 +676,12 @@ impl EngineMetrics {
         }
         for &format in PcmFormatLabel::ALL {
             drop(self.host_pcm_bytes.get_or_create(&FormatLabels { format }));
+        }
+        for &reason in DecodeFailure::ALL {
+            drop(
+                self.decode_failures
+                    .get_or_create(&DecodeFailureLabels { reason }),
+            );
         }
         for &kind in VramKind::ALL {
             drop(self.vram_bytes.get_or_create(&VramLabels { kind }));

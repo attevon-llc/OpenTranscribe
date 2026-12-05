@@ -1,0 +1,60 @@
+# cargo-deny gates for the engine spike workspace: licences, bans, sources, advisories.
+#
+# Starting point: /mnt/nvm/repos/diar-native/deny.toml (same house rules). Docs:
+# https://embarkstudios.github.io/cargo-deny/
+#
+# Run: `cargo deny check` from this directory. It reads `cargo metadata` and Cargo.lock, so it
+# needs no compiler. House rules: no blanket allows; every exception names ONE crate, says why,
+# and states what retires it.
+
+[graph]
+# Spikes only ever build and run on the Linux GPU host.
+targets = ["x86_64-unknown-linux-gnu"]
+# The cuda features are opt-in; check them all or their dependency trees stay unaudited.
+all-features = true
+
+[output]
+feature-depth = 1
+
+[advisories]
+# A yanked crate means the lockfile cannot be reproduced from crates.io.
+yanked = "deny"
+unmaintained = "all"
+# EMPTY. An entry silences a real advisory, so it needs the finding, why it does not apply, the
+# date, and what retires it.
+ignore = []
+
+[licenses]
+# Permissive only: nothing here may carry a source-disclosure obligation into our binaries.
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Workspace crates are `publish = false` (AGPL-3.0-only like the repo); they are not checked
+# against the permissive list above.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

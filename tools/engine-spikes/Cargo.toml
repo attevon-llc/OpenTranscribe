@@ -1,0 +1,49 @@
+# Standalone workspace for the v0.8.0 Wave 0 measurement spikes (S1-S14).
+#
+# Not part of any product build: `publish = false`, its own Cargo.lock, exact version pins.
+# If D1 = in-repo, Wave 1 moves the reusable parts to `engine/crates/ot-engine-bench/` and deletes
+# the rest. This workspace exists for measurement and must not grow into the engine.
+#
+# Members are globbed, so a lane adds a spike by adding a directory under `crates/`, never by
+# editing this list. Shared dependency pins live in [workspace.dependencies].
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+# Added by the spike that first needs them: spike-common (path), clap, speakrs, cudakit, half,
+# scriptrs, ct2rs. The avencera crates are pinned exactly (risk R1: single-maintainer crates).
+hound = "=3.5.1"
+nvml-wrapper = "=0.13.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+thiserror = "=2.0.21"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+too_many_lines = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+
+[profile.release]
+debug = "line-tables-only"

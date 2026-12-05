@@ -15,5 +15,5 @@
 [[area]]
 project = "ot-engine"
 name = "topk"
-state = "source-only"
+state = "built"
 entry_points = ["topk_chunks", "topk_merge"]

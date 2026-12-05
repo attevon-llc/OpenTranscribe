@@ -528,7 +528,7 @@ def search_did_you_mean(
             q,
             ctx.user.id,
             organization_id=ctx.org_id,
-            is_admin=unavailable_list_exempt(ctx.bypass),
+            include_quarantined=unavailable_list_exempt(ctx.bypass),
             exclude_file_uuids=hidden,
         )
     }

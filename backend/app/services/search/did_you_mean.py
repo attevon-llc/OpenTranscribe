@@ -72,7 +72,7 @@ def get_did_you_mean(
     query: str,
     user_id: int,
     organization_id: int | None = None,
-    is_admin: bool = False,
+    include_quarantined: bool = False,
     exclude_file_uuids: list[str] | None = None,
 ) -> dict[str, str] | None:
     """Return a spelling correction the caller could actually find, or None.
@@ -81,7 +81,7 @@ def get_did_you_mean(
         query: The search text; longer than ``SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS`` is cut.
         user_id: Current user ID.
         organization_id: Active org id (None = personal) - tenant gate.
-        is_admin: The quarantine review exemption.
+        include_quarantined: The quarantine review exemption.
         exclude_file_uuids: The caller's hidden files.
 
     Returns:
@@ -97,7 +97,10 @@ def get_did_you_mean(
         return None
 
     scope_filter = assistance_scope_filter(
-        user_id, organization_id, is_admin=is_admin, exclude_file_uuids=exclude_file_uuids
+        user_id,
+        organization_id,
+        include_quarantined=include_quarantined,
+        exclude_file_uuids=exclude_file_uuids,
     )
     try:
         response = _client.opensearch_client.search(

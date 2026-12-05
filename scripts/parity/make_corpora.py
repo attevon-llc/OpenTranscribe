@@ -10,7 +10,7 @@ AMI and ICSI are CC BY 4.0: any published number must carry the citation recorde
 
 Usage::
 
-    python3 scripts/parity/make_corpora.py [--manifest-tsv PATH] [--ladder-dir DIR] [--out DIR]
+    python3 scripts/parity/make_corpora.py [--manifest-tsv PATH] [--ladder-dir DIR] [--karpathy-dir DIR] [--out DIR]
 """
 
 from __future__ import annotations
@@ -24,9 +24,17 @@ import sys
 import uuid
 from pathlib import Path
 
+if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from parity import karpathy_ref
+
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_TSV = Path('/mnt/nas/datasets/speech/MANIFEST.tsv')
 DEFAULT_LADDER = Path('/mnt/nvm/repos/transcribe-app/benchmark/test_audio')
+DEFAULT_KARPATHY = Path(
+    '/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
+)
 DEFAULT_OUT = REPO / 'docs' / 'benchmark-corpus'
 _NAMESPACE = uuid.UUID('7a1f5c84-0c3e-4b1d-9a55-6f0b2e9d3a10')
 ICSI_RULE = 'sorted by meeting_id, every 9th starting at index 0 (first 8)'
@@ -116,20 +124,61 @@ def _ladder(ladder_dir: Path) -> dict:
     return _manifest('Duration ladder (speed only, no references)', 'ladder', files)
 
 
-def build(tsv: Path, ladder_dir: Path) -> dict[str, dict]:
+def _karpathy(directory: Path) -> dict[str, dict]:
+    """The Karpathy hand-labelled recording and its first-ten-minute cut, acceptance only."""
+    files = {}
+    for recording, audio in karpathy_ref.RECORDINGS.items():
+        path = directory / audio
+        digest = hashlib.sha256()
+        with path.open('rb') as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b''):
+                digest.update(chunk)
+        files[recording] = {
+            'uuid': str(uuid.uuid5(_NAMESPACE, f'karpathy/{recording}')),
+            'recording_id': recording,
+            'dataset': 'karpathy',
+            'split': '-',
+            'filename': audio,
+            'duration_s': round(karpathy_ref.wav_seconds(path), 3),
+            'size_mb': round(path.stat().st_size / (1024 * 1024)),
+            'sha256': digest.hexdigest(),
+            'reference_rttm': 'reference.rttm',
+            'reference_words': 'reference.words.json',
+            'tier': 1,
+        }
+    note = 'Acceptance fixture only: a gate reads it, nothing is tuned on it. Audio root is the Karpathy directory.'
+    return {
+        'parity_karpathy.json': _manifest(
+            'Karpathy hand-labelled recording (acceptance only)',
+            'A',
+            [files['karpathy_full']],
+            note=note,
+        ),
+        'parity_karpathy_10m.json': _manifest(
+            'Karpathy first ten minutes (acceptance only)', 'A', [files['karpathy_10m']], note=note
+        ),
+    }
+
+
+def build(tsv: Path, ladder_dir: Path, karpathy_dir: Path) -> dict[str, dict]:
     """Return ``{filename: manifest}`` for every parity corpus."""
     with tsv.open() as fh:
         rows = list(csv.DictReader(fh, delimiter='\t'))
-    return {**_meeting_corpus(rows), 'parity_ladder.json': _ladder(ladder_dir)}
+    return {
+        **_meeting_corpus(rows),
+        'parity_ladder.json': _ladder(ladder_dir),
+        **_karpathy(karpathy_dir),
+    }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--manifest-tsv', type=Path, default=DEFAULT_TSV)
     parser.add_argument('--ladder-dir', type=Path, default=DEFAULT_LADDER)
+    parser.add_argument('--karpathy-dir', type=Path, default=DEFAULT_KARPATHY)
     parser.add_argument('--out', type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
-    for name, manifest in build(args.manifest_tsv, args.ladder_dir).items():
+    for name, manifest in build(args.manifest_tsv, args.ladder_dir, args.karpathy_dir).items():
         (args.out / name).write_text(json.dumps(manifest, indent=2) + '\n')
         print(f'{name}: {len(manifest["files"])} files, {manifest["total_audio_h"]} h')
     return 0

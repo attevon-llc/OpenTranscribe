@@ -17,6 +17,8 @@ _EXPECTED_COUNTS = {
     "parity_icsi_s8.json": 8,
     "parity_full.json": 171 + 75,
     "parity_ladder.json": 5,
+    "parity_karpathy.json": 1,
+    "parity_karpathy_10m.json": 1,
 }
 
 
@@ -106,3 +108,14 @@ def test_wn_rows_name_the_metrics_their_producers_write():
             assert name, key
     groups = {k.rsplit(".", 1)[0] for k in wn}
     assert {"wn.ami_test16.greedy", "wn.ami_test16.beam5", "wn.karpathy_10m.beam5"} <= groups
+
+
+def test_karpathy_manifests_are_acceptance_only_and_name_their_labels():
+    for name in ("parity_karpathy.json", "parity_karpathy_10m.json"):
+        corpus = _load(name)
+        assert corpus["gate_tier"] == "A"
+        assert "never tuned" in corpus["note"] or "nothing is tuned" in corpus["note"]
+        (entry,) = corpus["files"]
+        assert entry["reference_rttm"] == "reference.rttm"
+        assert entry["reference_words"] == "reference.words.json"
+    assert _load("parity_karpathy_10m.json")["files"][0]["duration_s"] == 600.0

@@ -333,23 +333,24 @@ def search_match_count(
     quarantined files from the count itself instead.
 
     Raises:
-        HTTPException: 404/403 from the permission chokepoint when ``file_uuid``
-            names a file the caller cannot see; 503 when the count query failed.
+        HTTPException: 404 from the permission chokepoint when ``file_uuid``
+            names a file the caller cannot see (never 403); 503 when the count query failed.
     """
     from app.services.search.hybrid_search_service import HybridSearchService
     from app.services.search.search_types import SearchCountUnavailableError
     from app.services.uuid_helpers import get_file_by_uuid_with_permission
 
     if file_uuid:
-        # Raises 404/403 on its own — the same chokepoint every other
-        # single-file read surface uses, and it must run before any
-        # OpenSearch call this endpoint makes.
+        # Raises 404 on its own — the same chokepoint every other single-file read
+        # surface uses, and it must run before any OpenSearch call this endpoint makes.
+        # A file the caller cannot open answers like a missing one (#1213).
         get_file_by_uuid_with_permission(
             db,
             file_uuid,
             ctx.user.id,
             bypass=ctx.bypass,
             organization_id=ctx.org_id,
+            conceal_inaccessible=True,
         )
 
     # A whole-corpus count leaves out the caller's hidden files (issue #1102); a count

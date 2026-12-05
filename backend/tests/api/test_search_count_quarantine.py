@@ -114,6 +114,26 @@ def test_a_scoped_count_is_refused_for_a_quarantined_file(
     )
 
 
+def test_a_scoped_count_answers_another_users_file_as_missing(
+    client, user_token_headers, other_user, db_session, fake_count_engine
+):
+    """An unshared file of another user is a 404, never a 403 (#1213 existence oracle)."""
+    theirs = _make_file(db_session, other_user)
+    missing = uuid_pkg.uuid4()
+
+    refused = client.get(
+        COUNT, headers=user_token_headers, params={"q": "pricing", "file_uuid": str(theirs.uuid)}
+    )
+    absent = client.get(
+        COUNT, headers=user_token_headers, params={"q": "pricing", "file_uuid": str(missing)}
+    )
+
+    assert refused.status_code == 404, refused.text
+    assert refused.status_code == absent.status_code
+    assert refused.json() == absent.json()
+    assert fake_count_engine.bodies == []
+
+
 # ---------------------------------------------------------------------------
 # 2. Control: a non-quarantined scoped count still works
 # ---------------------------------------------------------------------------

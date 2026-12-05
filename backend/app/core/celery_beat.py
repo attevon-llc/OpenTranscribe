@@ -45,6 +45,13 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=17),
         "options": {"queue": "utility", "priority": 5},  # UtilityPriority.ROUTINE
     },
+    "tenant-move-maintain": {
+        "task": "search.tenant_move_maintain",
+        # #978 SM-C: re-drives a tenant move whose worker died, and deletes the retained copy of
+        # a move whose rollback window ended.
+        "schedule": crontab(minute=43),
+        "options": {"queue": "utility", "priority": 5},  # UtilityPriority.ROUTINE
+    },
     "search-index-sweep": {
         "task": "search_index_sweep",
         # Durable backstop for issue #1182: re-dispatches completed files whose search
@@ -267,6 +274,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "search-index-maintenance": BeatEffect.MUTATING,  # dispatches reindexing
     "search-index-sweep": BeatEffect.MUTATING,  # re-dispatches failed indexing
     "chunk-index-maintain": BeatEffect.MUTATING,  # migrates / retires chunk indices
+    "tenant-move-maintain": BeatEffect.MUTATING,  # re-drives a move, deletes retained copies
     "neural-search-bootstrap": BeatEffect.MUTATING,  # registers/deploys the OpenSearch model
     "opensearch-orphan-cleanup": BeatEffect.MUTATING,  # deletes index documents
     "embedding-consistency-check": BeatEffect.MUTATING,  # dispatches GPU repair batches

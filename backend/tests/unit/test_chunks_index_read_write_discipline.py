@@ -39,7 +39,13 @@ _REWRITES = {"delete_by_query", "update_by_query", "bulk", "index", "delete", "u
 _BY_ID = {"mget", "get"}
 
 #: ``<module>::<function>::<call>`` -> why it is right.
-_ALLOWED: dict[str, str] = {}
+_ALLOWED: dict[str, str] = {
+    "services/search/tenant_move.py::delete_tenant_documents::count": (
+        "proves the residual of a tenant's delete through the FAMILY's write alias, the alias "
+        "the delete used, so a retained or building index of that family is counted too; it is "
+        "one family's alias, never the original family's by accident (a tenant move names it)"
+    ),
+}
 # The erasure verifier (``indexing/chunk_plane.count_file_documents``) and the erasure
 # residual count (``erasure_receipt/stores_external.py``) count through the WRITE alias on
 # purpose, so a building or retained index is measured too; neither names the alias

@@ -159,6 +159,8 @@ integration/test_diarizer_lifecycle.py::test_model_manager_sequential_handoff::w
 # No deferred entries: every finding in this category is ACCEPTED above, each with the
 # narrowing that made it correct. The header carried a literal "(3)" over an empty section —
 # see the "(13)" note below for why no count is written here now.
+# ACCEPTED lines for failure-masking (listed in the section above) are permanent by owner ruling
+# 2026-12-04, reason on each line; a new entry needs a narrowing to a named exception.
 
 # --- error-swallowed
 # ⚠️ No count in this header, deliberately. It said "(13)" over 10 entries, which is the same

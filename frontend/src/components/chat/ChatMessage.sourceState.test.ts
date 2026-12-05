@@ -8,14 +8,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (run: (value: (key: string, opts?: Record<string, unknown>) => string) => void) => (
-      run((k, opts) => (opts ? `${k}:${JSON.stringify(opts)}` : k)), () => {}
-    ),
-  },
-  locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 import ChatMessage from './ChatMessage.svelte';
 import type { ChatMessage as ChatMessageType } from '$lib/types/chat';

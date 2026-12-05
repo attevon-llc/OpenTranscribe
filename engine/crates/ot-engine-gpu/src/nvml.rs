@@ -1,0 +1,346 @@
+//! Which card this is, and what NVML says about it while the engine runs.
+//!
+//! NVML is matched to the CUDA device by UUID and every query names that UUID, so no other
+//! card is ever asked for anything. The library is initialised with `NO_ATTACH`, so it
+//! attaches only the card it is asked about. [`NvmlSource`] is the seam: [`NvmlLib`] is the
+//! real library, the fake in `crate::fake` serves the tests.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use nvml_wrapper::Nvml;
+use nvml_wrapper::bitmasks::InitFlags;
+use nvml_wrapper::enums::device::UsedGpuMemory;
+use nvml_wrapper::error::NvmlError;
+use tokio_util::sync::CancellationToken;
+
+use crate::{Governor, GpuError};
+
+const MIB: u64 = 1024 * 1024;
+
+/// A card as NVML describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NvmlDeviceInfo {
+    /// Marketing name.
+    pub name: String,
+    /// `GPU-xxxxxxxx-...`.
+    pub uuid: String,
+    /// Installed device memory in bytes.
+    pub total_bytes: u64,
+    /// CUDA compute capability.
+    pub compute_capability: (u32, u32),
+}
+
+/// One NVML reading of the card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NvmlReading {
+    /// Device memory in use, by anyone.
+    pub used_bytes: u64,
+    /// Installed device memory.
+    pub total_bytes: u64,
+    /// Percent of the last sample period a kernel was running.
+    pub utilization_percent: u32,
+    /// What NVML attributes to this process. `None` when the process is not listed, which is
+    /// the normal case inside a container: NVML reports host PIDs.
+    pub own_bytes: Option<u64>,
+}
+
+/// The NVML calls the engine makes.
+pub trait NvmlSource: Send + Sync {
+    /// Devices NVML can see.
+    ///
+    /// # Errors
+    ///
+    /// The NVML call failed.
+    fn device_count(&self) -> Result<u32, GpuError>;
+
+    /// The driver version string.
+    ///
+    /// # Errors
+    ///
+    /// The NVML call failed.
+    fn driver_version(&self) -> Result<String, GpuError>;
+
+    /// The card with this UUID, or `None` if no visible card has it.
+    ///
+    /// # Errors
+    ///
+    /// The NVML call failed for a reason other than "not found".
+    fn device(&self, uuid: &str) -> Result<Option<NvmlDeviceInfo>, GpuError>;
+
+    /// Memory and utilisation of the card with this UUID; `pid` is looked up in its process
+    /// list.
+    ///
+    /// # Errors
+    ///
+    /// The NVML call failed.
+    fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError>;
+}
+
+/// The card the engine runs on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuIdentity {
+    /// Marketing name.
+    pub name: String,
+    /// `GPU-xxxxxxxx-...`, the key NVML and CUDA share.
+    pub uuid: String,
+    /// Installed device memory in MiB.
+    pub total_mb: u64,
+    /// CUDA compute capability.
+    pub compute_capability: (u32, u32),
+    /// NVIDIA driver version.
+    pub driver: String,
+}
+
+impl GpuIdentity {
+    /// Identify the CUDA device whose UUID is `cuda_uuid` through NVML.
+    ///
+    /// `None` on a CPU host, which has no NVML.
+    ///
+    /// # Errors
+    ///
+    /// [`GpuError::AmbiguousCard`] when no visible NVML device has the UUID: the engine
+    /// refuses to start rather than guess a card. Any failing NVML call.
+    pub fn query(nvml: Option<&dyn NvmlSource>, cuda_uuid: &str) -> Result<Option<Self>, GpuError> {
+        let Some(nvml) = nvml else {
+            return Ok(None);
+        };
+        let Some(info) = nvml.device(cuda_uuid)? else {
+            return Err(GpuError::AmbiguousCard {
+                uuid: cuda_uuid.to_owned(),
+                visible: nvml.device_count()?,
+            });
+        };
+        Ok(Some(Self {
+            name: info.name,
+            uuid: info.uuid,
+            total_mb: info.total_bytes / MIB,
+            compute_capability: info.compute_capability,
+            driver: nvml.driver_version()?,
+        }))
+    }
+}
+
+/// The CUDA driver's 16-byte device UUID in NVML's `GPU-8-4-4-4-12` form.
+pub fn format_cuda_uuid(bytes: [u8; 16]) -> String {
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "GPU-{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+
+/// The NVIDIA management library, loaded at run time.
+pub struct NvmlLib {
+    nvml: Nvml,
+}
+
+impl std::fmt::Debug for NvmlLib {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NvmlLib").finish_non_exhaustive()
+    }
+}
+
+fn nvml_err(call: &'static str) -> impl FnOnce(NvmlError) -> GpuError {
+    move |e| GpuError::Nvml {
+        call,
+        message: e.to_string(),
+    }
+}
+
+impl NvmlLib {
+    /// Load `libnvidia-ml.so.1` without attaching any card. `None` when the library or the
+    /// driver is absent: a CPU host.
+    ///
+    /// # Errors
+    ///
+    /// The library is present but failed to initialise.
+    pub fn load() -> Result<Option<Self>, GpuError> {
+        match Nvml::init_with_flags(InitFlags::NO_ATTACH) {
+            Ok(nvml) => Ok(Some(Self { nvml })),
+            Err(
+                NvmlError::LibloadingError(_)
+                | NvmlError::LibraryNotFound
+                | NvmlError::DriverNotLoaded,
+            ) => Ok(None),
+            Err(e) => Err(nvml_err("nvmlInitWithFlags")(e)),
+        }
+    }
+}
+
+impl NvmlSource for NvmlLib {
+    fn device_count(&self) -> Result<u32, GpuError> {
+        self.nvml
+            .device_count()
+            .map_err(nvml_err("nvmlDeviceGetCount"))
+    }
+
+    fn driver_version(&self) -> Result<String, GpuError> {
+        self.nvml
+            .sys_driver_version()
+            .map_err(nvml_err("nvmlSystemGetDriverVersion"))
+    }
+
+    fn device(&self, uuid: &str) -> Result<Option<NvmlDeviceInfo>, GpuError> {
+        let device = match self.nvml.device_by_uuid(uuid) {
+            Ok(d) => d,
+            Err(NvmlError::NotFound | NvmlError::InvalidArg) => return Ok(None),
+            Err(e) => return Err(nvml_err("nvmlDeviceGetHandleByUUID")(e)),
+        };
+        let cc = device
+            .cuda_compute_capability()
+            .map_err(nvml_err("nvmlDeviceGetCudaComputeCapability"))?;
+        Ok(Some(NvmlDeviceInfo {
+            name: device.name().map_err(nvml_err("nvmlDeviceGetName"))?,
+            uuid: device.uuid().map_err(nvml_err("nvmlDeviceGetUUID"))?,
+            total_bytes: device
+                .memory_info()
+                .map_err(nvml_err("nvmlDeviceGetMemoryInfo"))?
+                .total,
+            compute_capability: (
+                u32::try_from(cc.major).unwrap_or(0),
+                u32::try_from(cc.minor).unwrap_or(0),
+            ),
+        }))
+    }
+
+    fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError> {
+        let device = self
+            .nvml
+            .device_by_uuid(uuid)
+            .map_err(nvml_err("nvmlDeviceGetHandleByUUID"))?;
+        let memory = device
+            .memory_info()
+            .map_err(nvml_err("nvmlDeviceGetMemoryInfo"))?;
+        let utilization = device
+            .utilization_rates()
+            .map_err(nvml_err("nvmlDeviceGetUtilizationRates"))?;
+        let own_bytes = device
+            .running_compute_processes()
+            .map_err(nvml_err("nvmlDeviceGetComputeRunningProcesses"))?
+            .into_iter()
+            .find(|p| p.pid == pid)
+            .and_then(|p| match p.used_gpu_memory {
+                UsedGpuMemory::Used(bytes) => Some(bytes),
+                UsedGpuMemory::Unavailable => None,
+            });
+        Ok(NvmlReading {
+            used_bytes: memory.used,
+            total_bytes: memory.total,
+            utilization_percent: utilization.gpu,
+            own_bytes,
+        })
+    }
+}
+
+/// One sample, in the units of the `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization`
+/// and `ot_engine_gpu_memory_used_bytes` gauges (plan section 2.5).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GpuSample {
+    /// `kind="nvml_used"`, and `ot_engine_gpu_memory_used_bytes`.
+    pub nvml_used_bytes: u64,
+    /// `kind="nvml_total"`.
+    pub nvml_total_bytes: u64,
+    /// `kind="leased_weights"`.
+    pub leased_weights_bytes: u64,
+    /// `kind="leased_workspace"`.
+    pub leased_workspace_bytes: u64,
+    /// `kind="external"`: NVML used minus this process's own use.
+    pub external_bytes: u64,
+    /// `ot_engine_gpu_utilization`, 0.0 to 1.0.
+    pub utilization: f64,
+}
+
+/// Where samples go. The engine's metrics registry (L1-C) implements it by setting the gauges
+/// of plan section 2.5; it is never registered on a CPU host.
+pub trait GpuMetricsSink: Send + Sync {
+    /// Record one sample.
+    fn record(&self, sample: &GpuSample);
+}
+
+/// Samples NVML and the ledger every `observability.nvml_sample_ms`.
+pub struct NvmlSampler {
+    nvml: Arc<dyn NvmlSource>,
+    uuid: String,
+    governor: Arc<dyn Governor>,
+    sink: Arc<dyn GpuMetricsSink>,
+    period: Duration,
+    pid: u32,
+}
+
+impl std::fmt::Debug for NvmlSampler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NvmlSampler")
+            .field("uuid", &self.uuid)
+            .field("period", &self.period)
+            .finish_non_exhaustive()
+    }
+}
+
+impl NvmlSampler {
+    /// A sampler of the card `identity` names.
+    pub fn new(
+        nvml: Arc<dyn NvmlSource>,
+        identity: &GpuIdentity,
+        governor: Arc<dyn Governor>,
+        sink: Arc<dyn GpuMetricsSink>,
+        period: Duration,
+    ) -> Self {
+        Self {
+            nvml,
+            uuid: identity.uuid.clone(),
+            governor,
+            sink,
+            period,
+            pid: std::process::id(),
+        }
+    }
+
+    /// Take one sample and record it. Blocking: NVML calls go to the driver.
+    ///
+    /// When NVML does not list this process (inside a container it reports host PIDs), its
+    /// own use is taken to be what it has leased, so `external` also counts the CUDA context
+    /// and anything allocated without a lease.
+    ///
+    /// # Errors
+    ///
+    /// An NVML call failed; nothing is recorded.
+    pub fn sample_once(&self) -> Result<GpuSample, GpuError> {
+        let reading = self.nvml.reading(&self.uuid, self.pid)?;
+        let snapshot = self.governor.snapshot();
+        let own = reading.own_bytes.unwrap_or_else(|| snapshot.leased_bytes());
+        let sample = GpuSample {
+            nvml_used_bytes: reading.used_bytes,
+            nvml_total_bytes: reading.total_bytes,
+            leased_weights_bytes: snapshot.leased_weights_bytes,
+            leased_workspace_bytes: snapshot.leased_workspace_bytes,
+            external_bytes: reading.used_bytes.saturating_sub(own),
+            utilization: f64::from(reading.utilization_percent.min(100)) / 100.0,
+        };
+        self.sink.record(&sample);
+        Ok(sample)
+    }
+
+    /// Sample every period until `cancel` fires. Each sample runs on the blocking pool, and a
+    /// sample still running when the next tick comes delays it rather than piling up.
+    pub async fn run(self: Arc<Self>, cancel: CancellationToken) {
+        let mut ticks = tokio::time::interval(self.period);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                () = cancel.cancelled() => return,
+                _ = ticks.tick() => {}
+            }
+            let sampler = Arc::clone(&self);
+            match tokio::task::spawn_blocking(move || sampler.sample_once()).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => tracing::warn!(error = %e, "NVML sample failed"),
+                Err(e) => tracing::warn!(error = %e, "NVML sample task failed"),
+            }
+        }
+    }
+}

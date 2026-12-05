@@ -16,6 +16,7 @@ import pytest
 
 from app.services.erasure_receipt import stores_external
 from app.services.erasure_receipt.stores_external import _os_chunks
+from tests.fixtures.chunks_plane import point_chunks_plane
 
 pytestmark = pytest.mark.unit
 
@@ -51,9 +52,7 @@ def _captured(uuids: list[str]) -> Any:
 
 @pytest.fixture
 def cluster(monkeypatch: pytest.MonkeyPatch) -> _Cluster:
-    from app.core.config import settings
-
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "transcript_chunks")
+    point_chunks_plane(monkeypatch, "transcript_chunks")
     fake = _Cluster(
         {
             "transcript_chunks_v6_0001": ["a", "b"],

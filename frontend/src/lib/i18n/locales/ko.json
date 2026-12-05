@@ -6274,5 +6274,21 @@
   "settings.auditLog.events.serviceTokenCreate": "서비스 토큰 생성",
   "settings.auditLog.events.serviceTokenRotate": "서비스 토큰 교체",
   "settings.auditLog.events.serviceTokenRevoke": "서비스 토큰 폐기",
-  "settings.auditLog.events.serviceTokenRefused": "서비스 토큰 거부"
+  "settings.auditLog.events.serviceTokenRefused": "서비스 토큰 거부",
+  "searchSyntax.label": "검색 구문 도움말",
+  "searchSyntax.title": "검색 구문",
+  "searchSyntax.phrase": "정확한 구문",
+  "searchSyntax.exclude": "단어 또는 구문 제외",
+  "searchSyntax.or": "둘 중 하나의 단어(대문자 OR)",
+  "searchSyntax.speaker": "특정 화자의 발언",
+  "searchSyntax.tag": "태그가 있음",
+  "searchSyntax.collection": "컬렉션 안",
+  "searchSyntax.date": "녹음 날짜, 이후(>), 이전(<) 또는 사이(..)",
+  "searchSyntax.type": "오디오 또는 비디오",
+  "searchSyntax.lang": "언어 코드",
+  "search.syntax.invalid_date": "검색의 날짜가 올바르지 않습니다. 2026-11, 2026-11-03, >2026-01-01 또는 2026-01..2026-03 형식을 사용하세요.",
+  "search.syntax.invalid_type": "type: 에는 audio 또는 video만 사용할 수 있습니다.",
+  "search.syntax.invalid_language": "lang: 에는 en 또는 de 같은 언어 코드가 필요합니다.",
+  "search.syntax.too_many_values": "검색 연산자 하나에 값이 너무 많습니다.",
+  "search.syntax.single_value": "이 연산자는 한 번만 사용할 수 있습니다."
 }

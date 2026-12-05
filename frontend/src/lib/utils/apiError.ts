@@ -1,6 +1,11 @@
 import { get } from 'svelte/store';
 import { isRequestCancelled } from '$lib/axios';
-import { API_ERROR_CODE_KEYS, HOLD_REFUSAL_KEYS, holdAuthorityKey } from '$lib/i18n/keyMaps';
+import {
+  API_ERROR_CODE_KEYS,
+  HOLD_REFUSAL_KEYS,
+  SEARCH_SYNTAX_ERROR_KEYS,
+  holdAuthorityKey,
+} from '$lib/i18n/keyMaps';
 import { SUPPORT_ERROR_TOAST, supportGrantErrorCode } from '$lib/supportAccess/errors';
 import { readAccountLifecycle } from '$stores/auth';
 import { toastStore } from '$stores/toast';
@@ -33,6 +38,16 @@ interface AxiosLikeError {
 export function getErrorStatus(error: unknown): number | undefined {
   const status = (error as AxiosLikeError)?.response?.status;
   return typeof status === 'number' ? status : undefined;
+}
+
+/**
+ * The i18n key for a search request the server refused because an operator value was invalid
+ * (`detail.code` of a 400, issue #1076), or `undefined` for any other error.
+ */
+export function searchSyntaxErrorKey(error: unknown): string | undefined {
+  if (getErrorStatus(error) !== 400) return undefined;
+  const detail = (error as AxiosLikeError).response?.data?.detail as { code?: unknown } | undefined;
+  return typeof detail?.code === 'string' ? SEARCH_SYNTAX_ERROR_KEYS[detail.code] : undefined;
 }
 
 /**

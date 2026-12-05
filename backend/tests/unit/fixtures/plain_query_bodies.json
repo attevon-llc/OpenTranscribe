@@ -1,0 +1,8527 @@
+{
+ "5g network": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "5g network",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "5g network",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "5g network",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "5g network",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "5g network",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "5g network",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "5g network",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "5g network",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "AI": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "AI",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "AI",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "AI",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "AI",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "C++ templates": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "C++ templates",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "C++ templates",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "C++ templates",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "C++ templates",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "C++ templates",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "C++ templates",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "C++ templates",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "C++ templates",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "Joe Rogan china": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "Joe Rogan china",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "Joe Rogan china",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "Joe Rogan china",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "Joe Rogan china",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "Joe Rogan china",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "Joe Rogan china",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "Joe Rogan china",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "Joe Rogan china",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "OR": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "OR",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "OR",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "OR",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "OR",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "Q3 planning": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "Q3 planning",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "Q3 planning",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "Q3 planning",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "Q3 planning",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "Q3 planning",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "Q3 planning",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "Q3 planning",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "Q3 planning",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "S\u00e3o Paulo": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "S\u00e3o Paulo",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "S\u00e3o Paulo",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "S\u00e3o Paulo",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "S\u00e3o Paulo",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "S\u00e3o Paulo",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "S\u00e3o Paulo",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "S\u00e3o Paulo",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "S\u00e3o Paulo",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "a": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "a",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "a",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "a",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "a",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artificial intelligence": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "artificial intelligence",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "artificial intelligence",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "artificial intelligence",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "artificial intelligence",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "artificial intelligence",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "artificial intelligence",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "artificial intelligence",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "artificial intelligence",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "budget": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "budget",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "budget",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "budget",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "budget",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "budget 2026": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "budget 2026",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "budget 2026",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "budget 2026",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "budget 2026",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "budget 2026",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "budget 2026",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "budget 2026",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "budget 2026",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "climate change policy": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "climate change policy",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "climate change policy",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "climate change policy",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "climate change policy",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "climate change policy",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "climate change policy",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "climate change policy",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "climate change policy",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "covid-19": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "covid-19",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "covid-19",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "covid-19",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "covid-19",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "customer churn": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "customer churn",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "customer churn",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "customer churn",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "customer churn",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "customer churn",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "customer churn",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "customer churn",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "customer churn",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "don't stop": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "don't stop",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "don't stop",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "don't stop",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "don't stop",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "don't stop",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "don't stop",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "don't stop",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "don't stop",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "e x": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "e x",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "e x",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "e x",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "e x",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "e x",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "e x",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "e x",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "e x",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "hello, world": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "hello, world",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "hello, world",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "hello, world",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "hello, world",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "hello, world",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "hello, world",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "hello, world",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "hello, world",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "how to": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "how to",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "how to",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "how to",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "how to",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "how to",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "how to",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "how to",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "how to",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "interesting": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "interesting",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "interesting",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "interesting",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "interesting",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "interview with the CEO": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "interview with the CEO",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "interview with the CEO",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "interview with the CEO",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "interview with the CEO",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "interview with the CEO",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "interview with the CEO",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "interview with the CEO",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "interview with the CEO",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "kubernetes cluster upgrade": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "kubernetes cluster upgrade",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "kubernetes cluster upgrade",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "kubernetes cluster upgrade",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "kubernetes cluster upgrade",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "kubernetes cluster upgrade",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "kubernetes cluster upgrade",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "kubernetes cluster upgrade",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "kubernetes cluster upgrade",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "machine learning models": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "machine learning models",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "machine learning models",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "machine learning models",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "machine learning models",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "machine learning models",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "machine learning models",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "machine learning models",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "machine learning models",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "meeting notes from monday": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "meeting notes from monday",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "meeting notes from monday",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "meeting notes from monday",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "meeting notes from monday",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "meeting notes from monday",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "meeting notes from monday",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "meeting notes from monday",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "meeting notes from monday",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "okr": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "okr",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "okr",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "okr",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "okr",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "product launch timeline": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "product launch timeline",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "product launch timeline",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "product launch timeline",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "product launch timeline",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "product launch timeline",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "product launch timeline",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "product launch timeline",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "product launch timeline",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "quarterly revenue forecast": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "quarterly revenue forecast",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "quarterly revenue forecast",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "quarterly revenue forecast",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "quarterly revenue forecast",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "quarterly revenue forecast",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "quarterly revenue forecast",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "quarterly revenue forecast",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "quarterly revenue forecast",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "remote control": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "remote control",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "remote control",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "remote control",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "remote control",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "remote control",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "remote control",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "remote control",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "remote control",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "roadmap": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "roadmap",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "roadmap",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "roadmap",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "roadmap",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "sapce": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "sapce",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "sapce",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "sapce",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "sapce",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "space exploration": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "space exploration",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "space exploration",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "space exploration",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "space exploration",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "space exploration",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "space exploration",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "space exploration",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "space exploration",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "speaker diarization": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "speaker diarization",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "speaker diarization",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "speaker diarization",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "speaker diarization",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "speaker diarization",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "speaker diarization",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "speaker diarization",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "speaker diarization",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "state-of-the-art": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "state-of-the-art",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "state-of-the-art",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "state-of-the-art",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "state-of-the-art",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "the cat": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "the cat",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "the cat",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "the cat",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "the cat",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "the cat",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "the cat",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "the cat",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "the cat",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "the quick brown fox jumps over the lazy dog": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "the quick brown fox jumps over the lazy dog",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "the quick brown fox jumps over the lazy dog",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "the quick brown fox jumps over the lazy dog",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "the quick brown fox jumps over the lazy dog",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "the quick brown fox jumps over the lazy dog",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "the quick brown fox jumps over the lazy dog",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "the quick brown fox jumps over the lazy dog",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "the quick brown fox jumps over the lazy dog",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "transcript": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "transcript",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "transcript",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "transcript",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "transcript",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "user@example.com": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "user@example.com",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "user@example.com",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "user@example.com",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "user@example.com",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "what is the plan for next quarter": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "what is the plan for next quarter",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "what is the plan for next quarter",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "what is the plan for next quarter",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "what is the plan for next quarter",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "what is the plan for next quarter",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "what is the plan for next quarter",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "what is the plan for next quarter",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "what is the plan for next quarter",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "who said that?": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "who said that?",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "who said that?",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "who said that?",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "who said that?",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "who said that?",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "who said that?",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "who said that?",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "who said that?",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "x exploration": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "x exploration",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 0.8,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "operator": "or",
+           "query": "x exploration",
+           "type": "cross_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 2.0,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "x exploration",
+           "slop": 3,
+           "type": "phrase"
+          }
+         },
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "operator": "and",
+           "prefix_length": 1,
+           "query": "x exploration",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "x exploration",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 0.8,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "operator": "or",
+       "query": "x exploration",
+       "type": "cross_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 2.0,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "x exploration",
+       "slop": 3,
+       "type": "phrase"
+      }
+     },
+     {
+      "multi_match": {
+       "fields": [
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "operator": "and",
+       "prefix_length": 1,
+       "query": "x exploration",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "\u4e1c\u4eac": {
+  "bm25_body": {
+   "_source": {
+    "excludes": [
+     "embedding"
+    ]
+   },
+   "aggs": {
+    "total_files": {
+     "cardinality": {
+      "field": "file_uuid",
+      "precision_threshold": 10000
+     }
+    }
+   },
+   "collapse": {
+    "field": "file_uuid",
+    "inner_hits": {
+     "_source": {
+      "excludes": [
+       "embedding"
+      ]
+     },
+     "highlight": {
+      "fields": {
+       "content.exact": {
+        "fragment_size": 200,
+        "number_of_fragments": 3,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "speaker": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       },
+       "title": {
+        "number_of_fragments": 0,
+        "post_tags": [
+         "</mark>"
+        ],
+        "pre_tags": [
+         "<mark>"
+        ]
+       }
+      }
+     },
+     "name": "segments",
+     "size": 10,
+     "sort": [
+      {
+       "_score": {
+        "order": "desc"
+       }
+      }
+     ]
+    },
+    "max_concurrent_group_searches": 20
+   },
+   "highlight": {
+    "fields": {
+     "content.exact": {
+      "fragment_size": 200,
+      "number_of_fragments": 3,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "speaker": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     },
+     "title": {
+      "number_of_fragments": 0,
+      "post_tags": [
+       "</mark>"
+      ],
+      "pre_tags": [
+       "<mark>"
+      ]
+     }
+    }
+   },
+   "query": {
+    "bool": {
+     "filter": [],
+     "must": [
+      {
+       "bool": {
+        "minimum_should_match": 1,
+        "should": [
+         {
+          "multi_match": {
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "fuzziness": "AUTO",
+           "prefix_length": 2,
+           "query": "\u4e1c\u4eac",
+           "type": "best_fields"
+          }
+         },
+         {
+          "multi_match": {
+           "boost": 1.5,
+           "fields": [
+            "content.exact^3",
+            "title^2",
+            "speaker^3"
+           ],
+           "query": "\u4e1c\u4eac",
+           "type": "best_fields"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "size": 200,
+   "track_total_hits": false
+  },
+  "text": {
+   "bool": {
+    "minimum_should_match": 1,
+    "should": [
+     {
+      "multi_match": {
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "fuzziness": "AUTO",
+       "prefix_length": 2,
+       "query": "\u4e1c\u4eac",
+       "type": "best_fields"
+      }
+     },
+     {
+      "multi_match": {
+       "boost": 1.5,
+       "fields": [
+        "content^3",
+        "content.exact^2",
+        "title^2",
+        "speaker^3"
+       ],
+       "query": "\u4e1c\u4eac",
+       "type": "best_fields"
+      }
+     }
+    ]
+   }
+  }
+ }
+}

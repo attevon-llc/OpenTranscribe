@@ -6454,5 +6454,21 @@
   "settings.auditLog.events.serviceTokenCreate": "Jeton de service créé",
   "settings.auditLog.events.serviceTokenRotate": "Jeton de service renouvelé",
   "settings.auditLog.events.serviceTokenRevoke": "Jeton de service révoqué",
-  "settings.auditLog.events.serviceTokenRefused": "Jeton de service refusé"
+  "settings.auditLog.events.serviceTokenRefused": "Jeton de service refusé",
+  "searchSyntax.label": "Aide sur la syntaxe de recherche",
+  "searchSyntax.title": "Syntaxe de recherche",
+  "searchSyntax.phrase": "Expression exacte",
+  "searchSyntax.exclude": "Exclure un mot ou une expression",
+  "searchSyntax.or": "L'un ou l'autre mot (OR en majuscules)",
+  "searchSyntax.speaker": "Prononcé par un locuteur",
+  "searchSyntax.tag": "Possède une étiquette",
+  "searchSyntax.collection": "Dans une collection",
+  "searchSyntax.date": "Enregistré à une date, après (>), avant (<) ou entre (..)",
+  "searchSyntax.type": "Audio ou vidéo",
+  "searchSyntax.lang": "Code de langue",
+  "search.syntax.invalid_date": "Une date de la recherche n'est pas valide. Utilisez 2026-11, 2026-11-03, >2026-01-01 ou 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: accepte audio ou video.",
+  "search.syntax.invalid_language": "lang: attend un code de langue tel que en ou de.",
+  "search.syntax.too_many_values": "Trop de valeurs pour un opérateur de recherche.",
+  "search.syntax.single_value": "Cet opérateur ne peut être utilisé qu'une seule fois."
 }

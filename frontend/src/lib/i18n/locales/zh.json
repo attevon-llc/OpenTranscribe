@@ -6274,5 +6274,21 @@
   "settings.auditLog.events.serviceTokenCreate": "服务令牌已创建",
   "settings.auditLog.events.serviceTokenRotate": "服务令牌已轮换",
   "settings.auditLog.events.serviceTokenRevoke": "服务令牌已撤销",
-  "settings.auditLog.events.serviceTokenRefused": "服务令牌被拒绝"
+  "settings.auditLog.events.serviceTokenRefused": "服务令牌被拒绝",
+  "searchSyntax.label": "搜索语法帮助",
+  "searchSyntax.title": "搜索语法",
+  "searchSyntax.phrase": "精确短语",
+  "searchSyntax.exclude": "排除某个词或短语",
+  "searchSyntax.or": "任一词(大写 OR)",
+  "searchSyntax.speaker": "由某位发言人说出",
+  "searchSyntax.tag": "带有标签",
+  "searchSyntax.collection": "在某个合集中",
+  "searchSyntax.date": "录制于某日期、之后(>)、之前(<)或之间(..)",
+  "searchSyntax.type": "音频或视频",
+  "searchSyntax.lang": "语言代码",
+  "search.syntax.invalid_date": "搜索中的日期无效。请使用 2026-11、2026-11-03、>2026-01-01 或 2026-01..2026-03。",
+  "search.syntax.invalid_type": "type: 只接受 audio 或 video。",
+  "search.syntax.invalid_language": "lang: 需要语言代码,例如 en 或 de。",
+  "search.syntax.too_many_values": "单个搜索运算符的值过多。",
+  "search.syntax.single_value": "此运算符只能使用一次。"
 }

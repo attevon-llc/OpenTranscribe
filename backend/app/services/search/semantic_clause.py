@@ -30,6 +30,7 @@ from app.services.embeddings import factory
 from app.services.embeddings import telemetry
 from app.services.embeddings.base import EmbeddingProvider
 from app.services.embeddings.types import EmbeddingProviderError
+from app.services.search.query_syntax import SyntaxQuery
 
 logger = logging.getLogger(__name__)
 
@@ -71,12 +72,33 @@ def query_vector(text: str) -> list[float] | None:
     Exceptions are not cached by ``lru_cache``, so the next request retries the provider.
     """
     spec = get_embedding_provider().spec
+    if isinstance(text, SyntaxQuery):
+        text = text.parsed.semantic_text
     try:
         return list(_cached_vector(spec.model, spec.revision, text))
     except EmbeddingProviderError as exc:
         logger.warning("Query embedding failed (%s); answering BM25-only", exc.reason)
         telemetry.count_semantic_fallback(exc.reason)
         return None
+
+
+def _syntax_prefilter(query: str, filters: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """The kNN ``filter``: the caller's filters plus what the query's syntax rules out.
+
+    An excluded word or phrase is a ``must_not`` and a lone quoted phrase a ``must`` inside the
+    clause, so the nearest-neighbour walk skips those chunks; outside it they would only trim
+    the ``k`` neighbours already chosen. A plain query adds nothing.
+    """
+    clauses: dict[str, Any] = {"filter": filters} if filters else {}
+    parsed = query.parsed if isinstance(query, SyntaxQuery) else None
+    if parsed is not None:
+        if parsed.excluded:
+            clauses["must_not"] = [
+                {"match_phrase": {"content": item.text}} for item in parsed.excluded
+            ]
+        if parsed.semantic_phrase:
+            clauses["must"] = [{"match_phrase": {"content": parsed.semantic_phrase}}]
+    return {"filter": {"bool": clauses}} if clauses else {}
 
 
 def semantic_clause(
@@ -101,11 +123,12 @@ def semantic_clause(
         ``{"neural": ...}`` or ``{"knn": ...}``, or ``None`` (no model id, or the app provider
         failed: the caller answers BM25-only).
     """
-    prefilter = {"filter": {"bool": {"filter": filters}}} if filters else {}
+    prefilter = _syntax_prefilter(query, filters)
     if get_embedding_provider().server_side:
         if not model_id:
             return None
-        spec = {"query_text": query, "model_id": model_id, "k": k, **prefilter}
+        text = query.parsed.semantic_text if isinstance(query, SyntaxQuery) else query
+        spec = {"query_text": text, "model_id": model_id, "k": k, **prefilter}
         return {"neural": {"embedding": spec}}
     vector = query_vector(query)
     if vector is None:

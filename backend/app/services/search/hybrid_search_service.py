@@ -58,7 +58,6 @@ from app.services.search.chunk_index_topology import read_alias
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
-from app.services.search.query_building import _parse_query_operators
 from app.services.search.search_infra import _ensure_infrastructure
 from app.services.search.search_types import SearchCountUnavailableError
 from app.services.search.search_types import SearchResponse
@@ -207,16 +206,10 @@ class HybridSearchService:
 
         pipeline_id = _ensure_infrastructure(fusion)
 
-        # Parse inline query operators (e.g., speaker:"Joe Rogan" china)
-        clean_query, operators = _parse_query_operators(query)
-        if "speaker" in operators:
-            speakers = list(speakers or []) + [operators["speaker"]]
+        # `query` arrives already parsed by the endpoint (``query_syntax.parse_query``): operators
+        # are filters by now and a syntax-bearing query is a ``SyntaxQuery``.
+        clean_query = query
         search_query = clean_query.strip() if clean_query else ""
-
-        # Debug logging
-        logger.info(
-            f"SEARCH: original='{query}', clean='{clean_query}', search_query='{search_query}', speakers={speakers}"
-        )
 
         # Build filters
         filters = self._build_filters(

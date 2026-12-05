@@ -6364,5 +6364,21 @@
   "settings.auditLog.events.serviceTokenCreate": "Service token created",
   "settings.auditLog.events.serviceTokenRotate": "Service token rotated",
   "settings.auditLog.events.serviceTokenRevoke": "Service token revoked",
-  "settings.auditLog.events.serviceTokenRefused": "Service token refused"
+  "settings.auditLog.events.serviceTokenRefused": "Service token refused",
+  "searchSyntax.label": "Search syntax help",
+  "searchSyntax.title": "Search syntax",
+  "searchSyntax.phrase": "Exact phrase",
+  "searchSyntax.exclude": "Leave out a word or phrase",
+  "searchSyntax.or": "Either word (uppercase OR)",
+  "searchSyntax.speaker": "Spoken by a speaker",
+  "searchSyntax.tag": "Has a tag",
+  "searchSyntax.collection": "In a collection",
+  "searchSyntax.date": "Recorded on a date, after (>), before (<) or between (..)",
+  "searchSyntax.type": "Audio or video",
+  "searchSyntax.lang": "Language code",
+  "search.syntax.invalid_date": "A date in the search is not valid. Use 2026-11, 2026-11-03, >2026-01-01 or 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: accepts audio or video.",
+  "search.syntax.invalid_language": "lang: needs a language code such as en or de.",
+  "search.syntax.too_many_values": "Too many values for one search operator.",
+  "search.syntax.single_value": "This operator can be used only once."
 }

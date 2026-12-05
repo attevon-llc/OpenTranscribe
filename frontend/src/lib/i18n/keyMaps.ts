@@ -312,6 +312,15 @@ export const HOLD_REFUSAL_KEYS: Record<string, string> = {
   'organization,platform': 'holds.refusal.both',
 };
 
+/** What a rejected search operator value says, by the stable `detail.code` of the 400 (#1076). */
+export const SEARCH_SYNTAX_ERROR_KEYS: Record<string, string> = {
+  'search.syntax.invalid_date': 'search.syntax.invalid_date',
+  'search.syntax.invalid_type': 'search.syntax.invalid_type',
+  'search.syntax.invalid_language': 'search.syntax.invalid_language',
+  'search.syntax.too_many_values': 'search.syntax.too_many_values',
+  'search.syntax.single_value': 'search.syntax.single_value',
+};
+
 /** The hover text of the "Legal hold" badge, by who holds the item (issue #1276). */
 export const HOLD_BADGE_TITLE_KEYS: Record<string, string> = {
   organization: 'holds.badgeTitle.organization',

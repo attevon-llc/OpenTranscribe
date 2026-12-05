@@ -6364,5 +6364,21 @@
   "settings.auditLog.events.serviceTokenCreate": "Servicetoken aangemaakt",
   "settings.auditLog.events.serviceTokenRotate": "Servicetoken geroteerd",
   "settings.auditLog.events.serviceTokenRevoke": "Servicetoken ingetrokken",
-  "settings.auditLog.events.serviceTokenRefused": "Servicetoken geweigerd"
+  "settings.auditLog.events.serviceTokenRefused": "Servicetoken geweigerd",
+  "searchSyntax.label": "Hulp bij zoeksyntaxis",
+  "searchSyntax.title": "Zoeksyntaxis",
+  "searchSyntax.phrase": "Exacte zin",
+  "searchSyntax.exclude": "Een woord of zin uitsluiten",
+  "searchSyntax.or": "Een van beide woorden (OR in hoofdletters)",
+  "searchSyntax.speaker": "Gezegd door een spreker",
+  "searchSyntax.tag": "Heeft een label",
+  "searchSyntax.collection": "In een collectie",
+  "searchSyntax.date": "Opgenomen op een datum, na (>), voor (<) of tussen (..)",
+  "searchSyntax.type": "Audio of video",
+  "searchSyntax.lang": "Taalcode",
+  "search.syntax.invalid_date": "Een datum in de zoekopdracht is ongeldig. Gebruik 2026-11, 2026-11-03, >2026-01-01 of 2026-01..2026-03.",
+  "search.syntax.invalid_type": "type: accepteert audio of video.",
+  "search.syntax.invalid_language": "lang: heeft een taalcode nodig, zoals en of de.",
+  "search.syntax.too_many_values": "Te veel waarden voor één zoekoperator.",
+  "search.syntax.single_value": "Deze operator kan maar één keer worden gebruikt."
 }

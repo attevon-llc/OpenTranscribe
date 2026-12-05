@@ -36,10 +36,30 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.hidden_media_service import hidden_uuids
 from app.services.redaction.config import resolve_effective_config
 from app.services.request_context import RequestContext
+from app.services.search.query_syntax import QuerySyntaxError
+from app.services.search.query_syntax_apply import apply_query_syntax
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _apply_syntax(
+    db: Session, ctx: RequestContext, q: str, filter_kwargs: dict[str, Any]
+) -> tuple[str, dict[str, Any], list[str]]:
+    """Parse the query's operators into filters; an invalid operator value is a fixed-key 400."""
+    try:
+        return apply_query_syntax(
+            db,
+            user_id=ctx.user.id,
+            organization_id=ctx.org_id,
+            q=q,
+            filter_kwargs=filter_kwargs,
+        )
+    except QuerySyntaxError as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": exc.key, "operator": exc.operator}
+        ) from None
 
 
 @router.get("")
@@ -207,6 +227,7 @@ def search_transcripts(
         "file_uuid": file_uuid,
         "exclude_file_uuids": hidden,
     }
+    search_text, filter_kwargs, syntax_ignored = _apply_syntax(db, ctx, q, filter_kwargs)
     redaction_cfg = (
         resolve_effective_config(db, ctx.user.id, organization_id=ctx.org_id)
         if want_summaries
@@ -224,7 +245,7 @@ def search_transcripts(
 
         search_service = HybridSearchService()
         search_response = search_service.search(
-            query=q,
+            query=search_text,
             user_id=ctx.user.id,
             page=page,
             page_size=page_size,
@@ -249,7 +270,7 @@ def search_transcripts(
         # OpenSearch as raw strings.
         try:
             summary_payload = _summary_search_payload(
-                redaction_cfg, ctx, q, page, page_size, **filter_kwargs
+                redaction_cfg, ctx, search_text, page, page_size, **filter_kwargs
             )
         except (HTTPException, DomainError) as e:
             # Issue #760, §6: a masking outage must not blank the whole page
@@ -271,7 +292,7 @@ def search_transcripts(
     # Issue #760: the per-source pill counts are computed ONLY when the caller explicitly
     # asked via `sources` — a legacy `result_type` request stays byte-identical (no new
     # keys, no extra cost).
-    source_counts = _source_counts(ctx, q, **filter_kwargs) if explicit_sources else None
+    source_counts = _source_counts(ctx, search_text, **filter_kwargs) if explicit_sources else None
 
     if search_response is not None:
         # The query already excludes trashed and quarantined files through the index's
@@ -287,6 +308,12 @@ def search_transcripts(
         )
 
         payload = _search_response_to_schema(search_response)
+        payload["query"] = q
+        if syntax_ignored:
+            payload["filters_applied"] = {
+                **payload["filters_applied"],
+                "syntax_ignored": syntax_ignored,
+            }
         _attach_visible_collections(db, ctx, payload["results"])
     else:
         # Same shape a transcript-search response carries, with nothing found —
@@ -396,6 +423,7 @@ def search_match_count(
     # A whole-corpus count leaves out the caller's hidden files (issue #1102); a count
     # inside one file the caller opened does not.
     hidden = None if file_uuid else hidden_uuids(db, ctx.user.id)
+    count_text, count_filters, _ignored = _apply_syntax(db, ctx, q, {})
     # Per-keystroke: release the request transaction before the OpenSearch count
     # (concurrency audit F4).
     db.close()
@@ -403,12 +431,13 @@ def search_match_count(
     service = HybridSearchService()
     try:
         total = service.count_matches(
-            q,
+            count_text,
             user_id=ctx.user.id,
             file_uuid=file_uuid,
             organization_id=ctx.org_id,
             is_admin=unavailable_list_exempt(ctx.bypass),
             exclude_file_uuids=hidden,
+            **count_filters,
         )
     except SearchCountUnavailableError as e:
         # Literal 503; this module does not import `fastapi.status`.

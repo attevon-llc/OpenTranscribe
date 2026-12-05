@@ -1,38 +1,12 @@
 """The text side of a transcript search query: operators, fields, BM25 clauses, highlights."""
 
 import logging
-import re
 from typing import Any
 
+from app.services.search.query_syntax import SyntaxQuery
+from app.services.search.syntax_clause import build_syntax_text_query
+
 logger = logging.getLogger(__name__)
-
-
-def _parse_query_operators(raw_query: str) -> tuple[str, dict[str, str]]:
-    """Parse inline operators from query string.
-
-    Supports: speaker:"Name" or speaker:Name
-    Returns: (clean_query, operators_dict)
-
-    Examples:
-        'speaker:"Joe Rogan" china' -> ('china', {'speaker': 'Joe Rogan'})
-        'speaker:SPEAKER_00 warp' -> ('warp', {'speaker': 'SPEAKER_00'})
-        'just plain text' -> ('just plain text', {})
-    """
-    operators: dict[str, str] = {}
-    # Match speaker:"quoted name" or speaker:single_word
-    pattern = r'speaker:(?:"([^"]+)"|(\S+))'
-    match = re.search(pattern, raw_query, re.IGNORECASE)
-    if match:
-        speaker_name = match.group(1) or match.group(2)
-        operators["speaker"] = speaker_name
-        # Remove the operator from query text
-        clean = re.sub(pattern, "", raw_query, count=1, flags=re.IGNORECASE).strip()
-        # Collapse multiple spaces
-        clean = re.sub(r"\s+", " ", clean).strip()
-        logger.info(f"PARSE: raw='{raw_query}' -> clean='{clean}', speaker='{speaker_name}'")
-    else:
-        clean = raw_query
-    return clean, operators
 
 
 def _build_highlight_fields(
@@ -95,6 +69,24 @@ def _unshingled_fields(search_fields: list[str]) -> list[str]:
     return [f for f in search_fields if f.split("^")[0] != "content"]
 
 
+def _and_fuzzy_clause(query: str, search_fields: list[str]) -> dict[str, Any]:
+    """Typo tolerance for a multi-word query: every term must fuzzily match (issue #606).
+
+    ``prefix_length`` 1, not the single-word clause's 2: a same-length adjacent-letter
+    transposition near the start of a word changes BOTH of the first two characters.
+    """
+    return {
+        "multi_match": {
+            "query": query,
+            "fields": _unshingled_fields(search_fields),
+            "type": "best_fields",
+            "operator": "and",
+            "fuzziness": "AUTO",
+            "prefix_length": 1,
+        }
+    }
+
+
 def _build_text_query(
     query: str,
     search_fields: list[str],
@@ -144,6 +136,15 @@ def _build_text_query(
     """
     if not (query and query.strip()):
         return {"match_all": {}}
+
+    parsed = query.parsed if isinstance(query, SyntaxQuery) else None
+    if parsed is not None and parsed.has_syntax:
+        fuzzy_terms = parsed.fuzzy_terms
+        return build_syntax_text_query(
+            parsed,
+            search_fields,
+            _and_fuzzy_clause(fuzzy_terms, search_fields) if fuzzy_terms else None,
+        )
 
     # Word count for the multi-word decision must come from the RAW query
     # split, not a length-filtered one: filtering short tokens (e.g. "e",
@@ -234,18 +235,7 @@ def _build_text_query(
             # (first character only) still found real fuzzy candidates in
             # every case measured, and the `operator: "and"` requirement
             # above is what keeps false positives down here, not the prefix.
-            should_clauses.append(
-                {
-                    "multi_match": {
-                        "query": query,
-                        "fields": _unshingled_fields(search_fields),
-                        "type": "best_fields",
-                        "operator": "and",
-                        "fuzziness": "AUTO",
-                        "prefix_length": 1,
-                    }
-                }
-            )
+            should_clauses.append(_and_fuzzy_clause(query, search_fields))
 
     return {"bool": {"should": should_clauses, "minimum_should_match": 1}}
 

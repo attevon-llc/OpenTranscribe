@@ -4,6 +4,7 @@
 //! `scripts/wn_oracle/search_semantics_faster_whisper.py`, which calls faster-whisper's code with
 //! scripted inputs (no model). Numbers must agree to the bit: they are the same `f64` operations.
 
+use ot_whisper::search::hallucination::{self, SeekContext, Word, WordSegment};
 use ot_whisper::search::{
     Attempt, DecodeOptions, FallbackOptions, FallbackPlan, Next, Quality, WindowSpan, avg_logprob,
     compression_ratio, py_strip, split_by_timestamps,
@@ -19,6 +20,38 @@ struct Fixture {
     compression: Vec<CompressionCase>,
     fallback: Vec<FallbackCase>,
     segments: Vec<SegmentsCase>,
+    hallucination: Vec<HallucinationCase>,
+}
+
+#[derive(Deserialize, Debug)]
+struct HallucinationCase {
+    window_seek: i64,
+    split_seek: i64,
+    single_timestamp_ending: bool,
+    time_offset: f64,
+    segment_duration: f64,
+    window_end_time: f64,
+    content_duration: f64,
+    content_frames: i64,
+    threshold: f64,
+    segments: Vec<FwWordSegment>,
+    yielded: Vec<[f64; 2]>,
+    next_seek: Option<i64>,
+}
+
+#[derive(Deserialize, Debug)]
+struct FwWordSegment {
+    start: f64,
+    end: f64,
+    words: Vec<FwWord>,
+}
+
+#[derive(Deserialize, Debug)]
+struct FwWord {
+    word: String,
+    start: f64,
+    end: f64,
+    probability: f64,
 }
 
 #[derive(Deserialize, Debug)]
@@ -278,5 +311,59 @@ fn segment_splitting_matches_split_segments_by_timestamps() -> TestResult {
             assert_eq!(ours.tokens, theirs.tokens);
         }
     }
+    Ok(())
+}
+
+#[test]
+fn hallucination_rule_matches_generate_segments() -> TestResult {
+    let cases = fixture()?.hallucination;
+    assert_eq!(cases.len(), 400);
+    let (mut skipped, mut cut) = (0, 0);
+    for case in &cases {
+        let segments: Vec<WordSegment> = case
+            .segments
+            .iter()
+            .map(|s| WordSegment {
+                start: s.start,
+                end: s.end,
+                words: s
+                    .words
+                    .iter()
+                    .map(|w| Word {
+                        word: w.word.clone(),
+                        start: w.start,
+                        end: w.end,
+                        probability: w.probability,
+                    })
+                    .collect(),
+            })
+            .collect();
+        let ctx = SeekContext {
+            window_seek: case.window_seek,
+            split_seek: case.split_seek,
+            single_timestamp_ending: case.single_timestamp_ending,
+            time_offset: case.time_offset,
+            segment_duration: case.segment_duration,
+            window_end_time: case.window_end_time,
+            last_speech_timestamp: 0.0,
+            content_duration: case.content_duration,
+            content_frames: case.content_frames,
+        };
+        let outcome = hallucination::apply(&segments, &ctx, case.threshold);
+        // generate_segments yields the kept segments, minus empty ones (start == end).
+        let kept: Vec<[f64; 2]> = segments[..outcome.keep]
+            .iter()
+            .filter(|s| !same(s.start, s.end))
+            .map(|s| [s.start, s.end])
+            .collect();
+        assert_eq!(kept, case.yielded, "{case:?} {outcome:?}");
+        match case.next_seek {
+            Some(seek) => assert_eq!(outcome.seek, seek, "{case:?} {outcome:?}"),
+            None => assert!(outcome.seek >= case.content_frames, "{case:?} {outcome:?}"),
+        }
+        skipped += usize::from(outcome.skipped);
+        cut += usize::from(!outcome.skipped && outcome.keep < segments.len());
+    }
+    assert!(skipped >= 20 && cut >= 10, "skipped {skipped}, cut {cut}");
     Ok(())
 }

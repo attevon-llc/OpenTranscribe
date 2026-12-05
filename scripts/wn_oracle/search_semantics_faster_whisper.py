@@ -17,7 +17,10 @@ replays. Sections:
   ``BatchedInferencePipeline.transcribe``;
 - ``compression``: ``get_compression_ratio`` and ``str.strip`` on 200 texts;
 - ``fallback``: ``generate_with_fallback`` over 250 scripted sequences of attempt results;
-- ``segments``: ``_split_segments_by_timestamps`` on 300 token sequences.
+- ``segments``: ``_split_segments_by_timestamps`` on 300 token sequences;
+- ``hallucination``: ``generate_segments`` with ``hallucination_silence_threshold`` on 400
+  scripted windows (stubbed model, tokenizer and word timings; the real seek loop), recording
+  the segments it yields and the seek of the next window.
 
 CPU only, no network, about a second. Seeded, so the output is byte-identical run to run.
 
@@ -309,6 +312,144 @@ def segments(rng: random.Random) -> list[dict[str, Any]]:
     return cases
 
 
+class NextWindow(Exception):
+    """Raised when generate_segments starts its second window."""
+
+
+def scripted_words(rng: random.Random, start: float, end: float) -> list[dict[str, Any]]:
+    """Words inside [start, end]: some improbable, very short or very long; some punctuation."""
+    words, cursor = [], start
+    for _ in range(rng.choice([0, 1, 2, 3, 5, 9])):
+        duration = rng.choice([0.02, 0.1, 0.3, 0.6, 2.5, 4.0])
+        begin = round(cursor + rng.choice([0.0, 0.1, 1.5]), 2)
+        finish = round(min(end, begin + duration), 2)
+        if begin > end:
+            break
+        text = rng.choice([' so', ' we', ' Thank', ' you', '.', '?', ',', ' okay'])
+        words.append(
+            {
+                'word': text,
+                'start': begin,
+                'end': finish,
+                'probability': round(rng.choice([0.05, 0.1, 0.4, 0.9, 0.99]), 2),
+            }
+        )
+        cursor = finish
+    return words
+
+
+def window_tokens(rng: random.Random, size: int) -> list[int]:
+    """A timestamp-mode hypothesis whose timestamps fit a window of ``size`` frames."""
+    limit = max(1, size // 2)
+    cuts = sorted(rng.sample(range(0, limit + 1), k=min(limit + 1, rng.randint(2, 7))))
+    tokens = []
+    for index, position in enumerate(cuts):
+        tokens.append(TIMESTAMP_BEGIN + position)
+        if index and index < len(cuts) - 1:
+            tokens.append(TIMESTAMP_BEGIN + position)
+        if index < len(cuts) - 1:
+            tokens += [rng.randrange(0, 50257) for _ in range(rng.randint(1, 4))]
+    if rng.random() < 0.4:
+        tokens.append(rng.randrange(0, 50257))  # unfinished last segment
+    return tokens
+
+
+def hallucination_case(rng: random.Random) -> dict[str, Any]:
+    import numpy as np
+    from faster_whisper.transcribe import WhisperModel
+
+    content_frames = rng.choice([rng.randint(3500, 30000), rng.randint(600, 3000)])
+    window_seek = rng.choice([0, rng.randint(0, content_frames - 400)])
+    threshold = rng.choice([0.5, 1.0, 2.0, 3.0])
+    size = min(3000, content_frames - window_seek)
+    tokens = window_tokens(rng, size)
+
+    model = object.__new__(WhisperModel)
+    model.feature_extractor = SimpleNamespace(time_per_frame=0.01, nb_max_frames=3000)
+    model.frames_per_second = 100
+    model.time_precision = 0.02
+    model.input_stride = 2
+    model.logger = logging.getLogger('scripted')
+    tokenizer = SimpleNamespace(timestamp_begin=TIMESTAMP_BEGIN, decode=lambda _tokens: 'x')
+    time_offset = window_seek * 0.01
+    split, split_seek, single = model._split_segments_by_timestamps(
+        tokenizer=tokenizer,
+        tokens=tokens,
+        time_offset=time_offset,
+        segment_size=size,
+        segment_duration=size * 0.01,
+        seek=window_seek,
+    )
+    words = [scripted_words(rng, s['start'], s['end']) for s in split]
+
+    def add_word_timestamps(
+        segments: list[list[dict[str, Any]]], *_args: Any, **_kwargs: Any
+    ) -> float:
+        for segment, scripted in zip(segments[0], words, strict=True):
+            segment['words'] = [dict(w) for w in scripted]
+        return 0.0
+
+    real_split = model._split_segments_by_timestamps
+    seen: list[int] = []
+
+    def split_once(**kwargs: Any) -> Any:
+        seen.append(kwargs['seek'])
+        if len(seen) > 1:
+            raise NextWindow
+        return real_split(**kwargs)
+
+    result = SimpleNamespace(sequences_ids=[tokens], no_speech_prob=0.0)
+    model.encode = lambda _segment: None
+    model.get_prompt = lambda *_a, **_k: [1]
+    model.generate_with_fallback = lambda *_a, **_k: (result, -0.1, 0.0, 1.0)
+    model.add_word_timestamps = add_word_timestamps
+    model._split_segments_by_timestamps = split_once
+    options = SimpleNamespace(
+        clip_timestamps=[window_seek / 100],
+        initial_prompt=None,
+        multilingual=False,
+        without_timestamps=False,
+        prefix=None,
+        hotwords=None,
+        no_speech_threshold=None,
+        word_timestamps=True,
+        prepend_punctuations='',
+        append_punctuations='',
+        hallucination_silence_threshold=threshold,
+        condition_on_previous_text=True,
+        prompt_reset_on_temperature=0.5,
+    )
+    yielded = []
+    try:
+        for segment in model.generate_segments(
+            np.zeros((1, content_frames + 1), np.float32), tokenizer, options, False
+        ):
+            yielded.append([segment.start, segment.end])
+    except NextWindow:
+        pass
+    return {
+        'window_seek': window_seek,
+        'split_seek': split_seek,
+        'single_timestamp_ending': single,
+        'time_offset': time_offset,
+        'segment_duration': size * 0.01,
+        'window_end_time': float((window_seek + 3000) * 0.01),
+        'content_duration': float(content_frames * 0.01),
+        'content_frames': content_frames,
+        'threshold': threshold,
+        'segments': [
+            {'start': s['start'], 'end': s['end'], 'words': w}
+            for s, w in zip(split, words, strict=True)
+        ],
+        'yielded': yielded,
+        'next_seek': seen[1] if len(seen) > 1 else None,
+    }
+
+
+def hallucination(rng: random.Random) -> list[dict[str, Any]]:
+    return [hallucination_case(rng) for _ in range(400)]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -325,6 +466,7 @@ def main() -> int:
         'compression': compression(rng),
         'fallback': fallback(rng),
         'segments': segments(rng),
+        'hallucination': hallucination(rng),
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # NaN and infinities are written as JSON strings so a strict parser can read them.

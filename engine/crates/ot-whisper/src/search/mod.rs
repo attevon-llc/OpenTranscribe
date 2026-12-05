@@ -5,9 +5,11 @@
 //! - [`quality`]: compression ratio, log-probability and no-speech rules.
 //! - [`fallback`]: temperature fallback (off by default, plan F12).
 //! - [`segments`]: segments split at timestamp tokens.
+//! - [`hallucination`]: `hallucination_silence_threshold`, the silence-before-hallucination rule.
 
 pub mod fallback;
 pub mod finish;
+pub mod hallucination;
 pub mod options;
 pub mod quality;
 pub mod segments;

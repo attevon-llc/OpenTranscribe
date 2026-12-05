@@ -33,6 +33,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ports, which may belong to another stack); st_target also exports COMPOSE_PROJECT_NAME.
 # shellcheck source=lib/stack-target.sh
 source "${SCRIPT_DIR}/lib/stack-target.sh"
+# shellcheck source=lib/host-churn-guard.sh
+source "${SCRIPT_DIR}/lib/host-churn-guard.sh"
 # --fresh is read before the full parse below because the target decides every URL and port.
 FRESH_NAME=""
 _args=("$@")
@@ -848,6 +850,7 @@ main() {
     echo ""
 
     check_prerequisites
+    refuse_on_host_churn "$ST_PROJECT"
 
     # Phase 1
     if [ "$SKIP_AUTH_BUTTONS" = false ]; then
@@ -856,6 +859,8 @@ main() {
 
     # Phase 2
     if [ "$SKIP_LDAP" = false ]; then
+        # Again: phase 1 takes minutes, and churn that starts after the first check breaks phase 2.
+        refuse_on_host_churn "$ST_PROJECT"
         phase_2_ldap_keycloak
     fi
 

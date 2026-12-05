@@ -39,6 +39,10 @@ from timeouts import LOGIN_FORM_READY_MS
 
 from tests.env_gate import gate_enabled
 
+# Every local login here is the bootstrap super_admin, and on a fresh stack the first-run
+# wizard's modal opens over the gallery and intercepts every click (the user menu, a file card).
+pytestmark = pytest.mark.usefixtures("first_run_wizard_completed")
+
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
 # A module constant is evaluated at import time, so it could not see ``--base-url`` and
 # this file always drove whatever was on the default ports — even when the run was aimed

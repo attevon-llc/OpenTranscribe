@@ -871,22 +871,26 @@ One `backend/app/` batch at a time, outside measurement windows (root `CLAUDE.md
 
 ---
 
-### Owner answers, 2026-12-05
+### Owner answers, 2026-12-05 (final; supersedes an earlier same-day note)
 
-- **Milestone split (answers O-7):** v0.8.0 delivers a **full Rust pipeline** for every backend
-  model and ML stage: transcription, diarization, audio processing, gender, toxicity, GLiNER, the
-  PII pipeline, the reranker and the rest. `ort` for the small models is accepted for v0.8.0.
-  v0.9.0 moves every model onto the native Rust GPU kernels (LR-N), so all models share one runtime,
-  one speed profile and one setup.
-- **spaCy (answers O-1):** spaCy is **not** replaced. Where the app uses spaCy today and needs it,
-  the same spaCy model keeps producing the same entities. GLiNER-PII is **not** substituted for it.
-  Lane LR-E therefore becomes: port the Presidio pattern recognizers to Rust **and** run the
-  `en_core_web_sm` NER in Rust with **exact entity parity** against Python spaCy on Earnings-21
-  (same spans, same labels). If that parity cannot be reached, spaCy NER stays in Python for
-  v0.8.0 only, and the gap is recorded and carried to v0.9.0. Its behaviour never changes either way.
-- **GLiNER, gender and the other models:** Rust in v0.8.0, as planned (LR-B, LR-F and the rest).
-  The O-2 local `gline-rs` patch and the O-6 20 s gender crop follow the recommendations.
-- O-3, O-4, O-5 and O-8 to O-13: still open; the recommendations stand until the owner answers.
+- **Nothing is deferred to v0.9.0 (answers O-7).** v0.8.0 delivers the full Rust pipeline end to end:
+  all ML, all audio and media processing, and the backend's ML and GPU tasks, on the GPU at full use.
+  That **includes the native encoder track (LR-N)**: every GPU model (Whisper, diarization and
+  embeddings, gender, toxicity, GLiNER, the reranker, search embeddings) runs on our Rust GPU kernels in
+  v0.8.0, reusing `ot-whisper`'s kernels and cudakit. `ort` is allowed only as a stepping stone inside the
+  milestone, or for CPU-only small models where measurement shows no GPU gain; it is not the v0.8.0 end state
+  for any GPU model.
+- **spaCy (answers O-1):** spaCy is **not** replaced by GLiNER. The same `en_core_web_sm` NER runs in
+  Rust in v0.8.0 with **exact entity parity** against Python spaCy on Earnings-21 (same spans, same
+  labels). There is no Python fallback in the end state; parity failures are bugs to fix inside the
+  milestone.
+- **GLiNER, gender and the other models:** Rust in v0.8.0 (LR-B, LR-F and the rest). O-2 (local
+  `gline-rs` patch) and O-6 (20 s gender crop) follow the recommendations.
+- **Validation:** baseline-3 (three whole files, `v080_open_issues_and_m0_schedule.md` §4) through
+  v0.7.0 and through the Rust path, re-run after every improvement. No multi-hour soak runs.
+- O-3, O-4, O-5 and O-8 to O-13: still open; the recommendations stand until the owner answers,
+  read in the light of "full Rust in v0.8.0" (so O-8 NLTK and O-9 profanity move to Rust too unless
+  the owner says otherwise).
 
 ## 10. Standards applied and how each is checked
 

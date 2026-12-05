@@ -12,11 +12,10 @@ use std::sync::OnceLock;
 use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 use ot_whisper::parity::compare_f32;
-use ot_whisper::reference::model::{HostDecoder, HostModel, Stages};
-use ot_whisper::reference::search::{
-    Arithmetic, LogitRules, Strategy, WindowSearch, decode_window,
-};
+use ot_whisper::reference::model::{HostModel, Stages};
+use ot_whisper::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use ot_whisper::st::MappedSafetensors;
+use ot_whisper::step::{WindowDecoder, WindowInput};
 use ot_whisper::weights::ModelWeights;
 use serde::Deserialize;
 
@@ -183,13 +182,24 @@ fn greedy_tokens_of_all_eight_inputs_are_identical() -> TestResult {
     let eot = manifest.tokens.eot;
     let oracle = greedy_oracle()?;
     assert_eq!(oracle.sequences.len(), 8);
-    for sequence in &oracle.sequences {
-        let enc_out = model.encode(&features(sequence.input)?, None)?;
-        let mut decoder = HostDecoder::new(model, &enc_out);
-        let result = decode_window(&mut decoder, &sequence.prompt, &search)?;
-        if let Some(error) = decoder.take_error() {
-            return Err(error.into());
-        }
+    // All eight windows in one call through the step API, as the bench and the engine call it.
+    let feats = oracle
+        .sequences
+        .iter()
+        .map(|s| features(s.input))
+        .collect::<TestResult<Vec<_>>>()?;
+    let windows: Vec<WindowInput<'_>> = oracle
+        .sequences
+        .iter()
+        .zip(&feats)
+        .map(|(s, f)| WindowInput {
+            features: f,
+            prompt: &s.prompt,
+        })
+        .collect();
+    let results = (&*model).decode(&windows, &search)?;
+    assert_eq!(results.len(), oracle.sequences.len());
+    for (sequence, result) in oracle.sequences.iter().zip(&results) {
         let ours = &result.hypotheses.first().ok_or("no hypothesis")?.tokens;
         // The oracle keeps the end token; the search result does not. Without one, the oracle
         // hit its 40-step cap and only that prefix is defined.

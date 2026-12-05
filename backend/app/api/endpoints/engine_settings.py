@@ -18,6 +18,12 @@ from app import models
 # Deployment configuration is the super_admin tier: this router
 # changes the transcription engine and GPU topology.
 from app.api.endpoints.auth import get_current_active_superuser
+from app.core.constants import DEFAULT_ENGINE_FAMILIES
+from app.core.constants import DEFAULT_ENGINE_PIPELINE_BACKEND
+from app.core.constants import ENGINE_FAMILIES_KEY
+from app.core.constants import ENGINE_FAMILY_NAMES
+from app.core.constants import ENGINE_PIPELINE_BACKEND_ENGINE
+from app.core.constants import ENGINE_PIPELINE_BACKEND_KEY
 from app.core.env import env_raw
 from app.core.env import is_truthy
 from app.db.base import get_db
@@ -45,6 +51,8 @@ _KEYS = {
     "boundary_acoustic_recheck_enabled": "engine.boundary_acoustic_recheck_enabled",
     "boundary_acoustic_cosine_margin": "engine.boundary_acoustic_cosine_margin",
     "boundary_acoustic_max_word_dur": "engine.boundary_acoustic_max_word_dur",
+    "pipeline_backend": ENGINE_PIPELINE_BACKEND_KEY,
+    "engine_families": ENGINE_FAMILIES_KEY,
 }
 
 _ENV_DEFAULTS: dict[str, Any] = {
@@ -61,6 +69,10 @@ _ENV_DEFAULTS: dict[str, Any] = {
         "ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR",
         DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR,
     ),
+    # No environment variable: these two are switched in the admin API, and the engine path is
+    # opt-in (plan section 8), so a stray variable must not flip a deployment.
+    "pipeline_backend": (None, DEFAULT_ENGINE_PIPELINE_BACKEND),
+    "engine_families": (None, ",".join(DEFAULT_ENGINE_FAMILIES)),
 }
 
 _BOOL_KEYS = {
@@ -92,6 +104,14 @@ _DESCRIPTIONS = {
     "boundary_acoustic_max_word_dur": (
         "Only re-check words at or below this duration in seconds (backchannel length)"
     ),
+    "pipeline_backend": (
+        "Which pipeline serves a family: python (the Celery GPU task) or engine (ot-engine). "
+        "The engine path also needs the deployment started with --with-engine."
+    ),
+    "engine_families": (
+        "Families ot-engine serves when pipeline_backend is engine (parakeet, whisper, "
+        "external); a family not listed runs on the Python path."
+    ),
     "diarizer_require_sidecar": (
         "Fail (and retry, issue #656) instead of silently falling back to PyAnnote when the "
         "diar-native sidecar cannot serve. Default off reproduces today's silent fallback; "
@@ -101,7 +121,11 @@ _DESCRIPTIONS = {
 
 
 def _coerce(field: str, raw: str) -> Any:
-    """Coerce a stored string value to the field's typed value (bool / float / str)."""
+    """Coerce a stored string value to the field's typed value (bool / float / list / str)."""
+    if field == "engine_families":
+        from app.services.engine_switch import parse_families
+
+        return sorted(parse_families(raw))
     if field in _BOOL_KEYS:
         return is_truthy(raw)
     if field in _FLOAT_KEYS:
@@ -121,7 +145,7 @@ def _resolve_setting(db: Session, field: str) -> dict[str, Any]:
     if db_value is not None:
         return {"value": _coerce(field, db_value), "source": "db"}
 
-    env_value = env_raw(env_var)
+    env_value = env_raw(env_var) if env_var else None
     if env_value is not None:
         return {"value": _coerce(field, env_value), "source": "env"}
 
@@ -145,6 +169,8 @@ class EngineSettingsResponse(BaseModel):
     boundary_acoustic_recheck_enabled: EngineSettingValue
     boundary_acoustic_cosine_margin: EngineSettingValue
     boundary_acoustic_max_word_dur: EngineSettingValue
+    pipeline_backend: EngineSettingValue
+    engine_families: EngineSettingValue
     diarizer_sidecar_status: Literal["reachable", "unreachable", "unknown"] = Field(
         description=(
             "Whether the diar-native sidecar can serve right now, from the cached readiness "
@@ -186,6 +212,26 @@ class _EngineSettingsUpdate(BaseModel):
     boundary_acoustic_recheck_enabled: bool | None = None
     boundary_acoustic_cosine_margin: float | None = Field(default=None, ge=0.0, le=1.0)
     boundary_acoustic_max_word_dur: float | None = Field(default=None, ge=0.1, le=5.0)
+    pipeline_backend: Literal["python", "engine"] | None = None
+    #: A list of family names, or one comma separated string; an empty list turns all off.
+    engine_families: list[str] | str | None = None
+
+
+def _normalise_families(raw: list[str] | str) -> str:
+    """The stored form of ``engine_families``: sorted, lower case, comma separated.
+
+    Raises:
+        HTTPException: 422 for a name that is not an engine family.
+    """
+    parts = raw.split(",") if isinstance(raw, str) else raw
+    names = {p.strip().lower() for p in parts if p.strip()}
+    unknown = sorted(names - set(ENGINE_FAMILY_NAMES))
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown engine families {unknown}. Valid: {list(ENGINE_FAMILY_NAMES)}",
+        )
+    return ",".join(sorted(names))
 
 
 @router.post("/update")
@@ -207,6 +253,12 @@ def update_engine_settings(
         refuse_on_lite("local_asr_unavailable")
     if {"diarizer_backend", "diarizer_require_sidecar"} & updates.keys():
         refuse_on_lite("local_diarization_unavailable")
+    if updates.get("pipeline_backend") == ENGINE_PIPELINE_BACKEND_ENGINE or updates.get(
+        "engine_families"
+    ):
+        refuse_on_lite("local_asr_unavailable")
+    if "engine_families" in updates:
+        updates["engine_families"] = _normalise_families(updates["engine_families"])
 
     if "transcriber_backend" in updates:
         # Only the default is wired (the setting is logged, not routed, until #366), so a

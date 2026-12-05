@@ -6,6 +6,19 @@ from dataclasses import dataclass
 from dataclasses import field
 
 
+@dataclass(frozen=True)
+class EngineJobRef:
+    """What ``ot-engine`` needs to read and diarize one file (no database id, no owner id)."""
+
+    job_id: str
+    file_ref: str
+    owner_uuid: str
+    bucket: str
+    key: str
+    audio_stream_index: int | None = None
+    duration_s: float | None = None
+
+
 @dataclass
 class DiarizeConfig:
     """Configuration passed to each diarization provider."""
@@ -24,6 +37,9 @@ class DiarizeConfig:
     #: neither to give; the post stage sets them from the file's own policy.
     return_centroids: bool = True
     request_gender: bool = True
+    #: The file for the engine provider, which reads the original media by key instead of
+    #: ``audio_path``. Only ``EngineDiarizationProvider`` reads it.
+    engine_job: EngineJobRef | None = None
 
 
 @dataclass

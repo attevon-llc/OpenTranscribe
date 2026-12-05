@@ -95,6 +95,8 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ): "TRANSCRIBE",
     # Cloud providers report (progress, message) only; all of it is transcription.
     ("tasks/transcription/cloud_asr.py", "cloud_progress_callback", _FORWARDED): "TRANSCRIBE",
+    # the engine chain: ProgressThrottle files each engine frame under its own stage
+    ("tasks/transcription/engine_task.py", "notify", _FORWARDED): "stage",
     # gpu-split stage 2b
     (
         "tasks/transcription/diarize_task.py",

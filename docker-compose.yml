@@ -793,6 +793,8 @@ services:
     # them their own pool with higher concurrency avoids them blocking the
     # latency-sensitive postprocess / waveform / utility work on the main
     # CPU worker. Phase 2 of the timing audit plan — item 17.
+    # Also consumes ``engine``: ``transcription.engine_job`` holds a gRPC stream to ot-engine
+    # (--with-engine) and is network-bound like a vendor call. The queue is empty without it.
     container_name: opentranscribe-celery-cloud-asr-worker
     restart: always
     env_file:
@@ -800,7 +802,7 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
-    command: celery -A app.core.celery worker --loglevel=info -Q cloud-asr --concurrency=${CLOUD_ASR_CONCURRENCY:-16} --max-tasks-per-child=50 --hostname cloud-asr@%h -E
+    command: celery -A app.core.celery worker --loglevel=info -Q cloud-asr,engine --concurrency=${CLOUD_ASR_CONCURRENCY:-16} --max-tasks-per-child=50 --hostname cloud-asr@%h -E
     volumes:
       # Shared scratch — cloud-ASR speaker embedding reads the temp WAV
       - pipeline_scratch:/scratch/opentranscribe

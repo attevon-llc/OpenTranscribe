@@ -7009,6 +7009,12 @@
             "title": "Diarizer Sidecar Status",
             "type": "string"
           },
+          "engine_families": {
+            "$ref": "#/components/schemas/EngineSettingValue"
+          },
+          "pipeline_backend": {
+            "$ref": "#/components/schemas/EngineSettingValue"
+          },
           "transcriber_backend": {
             "$ref": "#/components/schemas/EngineSettingValue"
           }
@@ -7021,6 +7027,8 @@
           "boundary_acoustic_recheck_enabled",
           "boundary_acoustic_cosine_margin",
           "boundary_acoustic_max_word_dur",
+          "pipeline_backend",
+          "engine_families",
           "diarizer_sidecar_status"
         ],
         "title": "EngineSettingsResponse",
@@ -28374,6 +28382,38 @@
               }
             ],
             "title": "Diarizer Require Sidecar"
+          },
+          "engine_families": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Families"
+          },
+          "pipeline_backend": {
+            "anyOf": [
+              {
+                "enum": [
+                  "python",
+                  "engine"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Backend"
           },
           "transcriber_backend": {
             "anyOf": [
@@ -51173,7 +51213,7 @@
     },
     "/api/search/occurrences": {
       "get": {
-        "description": "Every chunk of one file that matches ``q``, in time order, one page at a time.\n\nRate-limited like ``/search``: every page masks its snippets under the caller's redaction\npolicy. The total is the same on every page.\n\nRaises:\n    HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for\n        a cursor this server did not issue for this query and file (or an invalid query\n        operator); 410 ``cursor_expired`` when the list sat idle past its point in time;\n        503 when search is unavailable.",
+        "description": "Every chunk of one file that matches ``q``, in time order, one page at a time.\n\nRate-limited like ``/search``: every page masks its snippets under the caller's redaction\npolicy. The total is the same on every page.\n\nRaises:\n    HTTPException: 404 when the caller cannot see the file (never 403); 400\n        ``invalid_cursor`` for a cursor this server did not issue for this query and file\n        (or an invalid query operator); 410 ``cursor_expired`` when the list sat idle past its point in time;\n        503 when search is unavailable.",
         "operationId": "list_file_matches_api_search_occurrences_get",
         "parameters": [
           {

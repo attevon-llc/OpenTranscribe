@@ -38,6 +38,9 @@ class CeleryQueues:
     GPU_TRANSCRIBE = "gpu-transcribe"
     GPU_DIARIZE = "gpu-diarize"  # Phase 4: diarization-only GPU worker
     REDACTION = "redaction"  # Content redaction detection (dedicated CPU service)
+    # I/O-bound: ``transcription.engine_job`` holds a gRPC stream open and uses no GPU slot.
+    # Consumed by the cloud-asr worker, which every deployment shape runs.
+    ENGINE = "engine"
     DEFAULT = "celery"  # Celery default queue (NLP worker consumes as fallback)
 
     ALL: list[str] = [
@@ -52,6 +55,7 @@ class CeleryQueues:
         GPU_TRANSCRIBE,
         GPU_DIARIZE,
         REDACTION,
+        ENGINE,
         DEFAULT,
     ]
 

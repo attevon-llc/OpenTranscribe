@@ -76,6 +76,7 @@ def engine_stage_records(
     *,
     started_at: float,
     engine_version: str | None = None,
+    provenance: Mapping[str, str] | None = None,
 ) -> list[StageRecord]:
     """Turn an engine job's ``stage_timings`` into records with ``source = "engine"``.
 
@@ -86,6 +87,10 @@ def engine_stage_records(
         started_at: Epoch seconds the job started. The engine reports durations only, and its
             stages overlap, so every record starts here; order in a waterfall is then by id.
         engine_version: Stored in ``extra`` when known.
+        provenance: What produced the result (``asr_provider``, ``kernel_tier``, the math
+            modes, the routing reason). Stored once, in ``extra["provenance"]`` of the ``asr``
+            record (the first one when there is no ASR stage), so a stage's own record says
+            which build and which math ran it.
 
     Returns:
         One record per reported stage, in the engine's stage order; an unknown stage name is
@@ -108,6 +113,7 @@ def engine_stage_records(
     owner = max(
         (n for n in _TRANSFER_STAGES if n in durations), key=durations.__getitem__, default=None
     )
+    provenance_owner = "asr" if "asr" in durations else (names[0] if names else None)
     records = []
     for name in names:
         extra: dict[str, Any] = {}
@@ -118,6 +124,8 @@ def engine_stage_records(
             extra["scope"] = "job"
         if engine_version:
             extra["engine_version"] = engine_version
+        if provenance and name == provenance_owner:
+            extra["provenance"] = dict(provenance)
         label = record_stage_label(name)
         rtf = audio_seconds if audio_seconds and name in RTF_STAGES else None
         records.append(
@@ -142,13 +150,18 @@ def record_engine_timings(
     *,
     started_at: float,
     engine_version: str | None = None,
+    provenance: Mapping[str, str] | None = None,
 ) -> None:
     """Buffer an engine job's stage records for the task's flush. Never raises."""
     if not task_id or not stage_timings:
         return
     try:
         records = engine_stage_records(
-            stage_timings, audio_seconds, started_at=started_at, engine_version=engine_version
+            stage_timings,
+            audio_seconds,
+            started_at=started_at,
+            engine_version=engine_version,
+            provenance=provenance,
         )
         stage_records.push(task_id, records)
     except (RedisError, OSError, ValueError, TypeError) as exc:

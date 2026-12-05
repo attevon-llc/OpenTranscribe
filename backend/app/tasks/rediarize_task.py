@@ -42,6 +42,9 @@ from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import TranscriptSegment
+from app.models.user import User
+from app.services.diarization.engine_provider import EngineDiarizationProvider
+from app.services.diarization.types import EngineJobRef
 from app.services.file_provenance import record_diarization
 from app.services.minio_service import cleanup_temp_audio
 from app.services.minio_service import download_file
@@ -238,11 +241,26 @@ def _start(file_uuid: str, task_id: str, engine: str) -> dict:
             "content_type": str(media_file.content_type),
             "filename": str(media_file.filename),
             "audio_stream_index": media_file.audio_stream_index,
+            "duration": float(media_file.duration) if media_file.duration else None,
+            "owner_uuid": str(db.query(User.uuid).filter(User.id == user_id).scalar()),
         }
         create_task_record(db, task_id, user_id, file_id, "rediarize")
         update_task_status(db, task_id, "in_progress", progress=0.05)
         update_media_file_status(db, file_id, FileStatus.PROCESSING)
     return meta
+
+
+def _engine_job_ref(meta: dict, file_uuid: str, task_id: str) -> EngineJobRef:
+    """What the engine provider needs to read this file; the post stage's task id is the job id."""
+    return EngineJobRef(
+        job_id=task_id,
+        file_ref=file_uuid,
+        owner_uuid=meta["owner_uuid"],
+        bucket=settings.MEDIA_BUCKET_NAME,
+        key=meta["storage_path"],
+        audio_stream_index=meta.get("audio_stream_index"),
+        duration_s=meta.get("duration"),
+    )
 
 
 def _build_detector(engine: str, user_id: int, config_uuid: str | None) -> DiarizationProvider:
@@ -269,6 +287,7 @@ def _detect(
     *,
     return_centroids: bool = True,
     request_gender: bool = True,
+    engine_job: EngineJobRef | None = None,
 ) -> _Detection:
     """Run the detector with NO session open.
 
@@ -289,6 +308,7 @@ def _detect(
         sidecar_wav_path=sidecar_wav_path,
         return_centroids=return_centroids,
         request_gender=request_gender,
+        engine_job=engine_job,
     )
     if engine == "local":
         result = detector.diarize(audio_file_path, config)
@@ -639,17 +659,21 @@ def rediarize_task(
         send_progress_notification(
             user_id, file_id, 0.15, "Preparing audio", stage=TranscriptionStage.DIARIZE
         )
-        audio_file_path, temp_dir = _prepare_audio(
-            meta["storage_path"],
-            meta["content_type"],
-            meta["filename"],
-            file_uuid=file_uuid,
-            audio_stream_index=meta.get("audio_stream_index"),
-        )
+        detector = _build_detector(engine, user_id, diarizer_config_uuid)
+        # The engine reads the original by key and decodes it once: no WAV is staged for it.
+        if isinstance(detector, EngineDiarizationProvider):
+            audio_file_path, temp_dir = "", None
+        else:
+            audio_file_path, temp_dir = _prepare_audio(
+                meta["storage_path"],
+                meta["content_type"],
+                meta["filename"],
+                file_uuid=file_uuid,
+                audio_stream_index=meta.get("audio_stream_index"),
+            )
         speaker_range = resolve_speaker_range_for_user(
             user_id, min_speakers, max_speakers, num_speakers
         )
-        detector = _build_detector(engine, user_id, diarizer_config_uuid)
 
         send_progress_notification(
             user_id, file_id, 0.30, "Running speaker detection", stage=TranscriptionStage.DIARIZE
@@ -663,10 +687,11 @@ def rediarize_task(
                     detector,
                     audio_file_path,
                     speaker_range,
-                    audio_file_path if temp_dir is None else None,
+                    audio_file_path if temp_dir is None and audio_file_path else None,
                     # Fresh policy reads for THIS file (owner + organization from its row).
                     return_centroids=voiceprints_allowed(file_id),
                     request_gender=gender_allowed(file_id),
+                    engine_job=_engine_job_ref(meta, file_uuid, task_id),
                 )
         except _CloudDetectionFailedError:
             # Non-fatal: the transcript stands, without speakers, with the reason recorded.

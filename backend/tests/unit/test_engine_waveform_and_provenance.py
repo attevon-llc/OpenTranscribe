@@ -1,0 +1,177 @@
+"""The engine's waveform and provenance reach the stores the Python path writes."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.core import stage_records
+from app.engine_client import mapping
+from app.engine_client._gen import engine_pb2 as pb
+from app.services import pipeline_stage_record_service as stage_service
+from app.services.file_provenance import transcription_facts
+from app.tasks.transcription import core
+from app.tasks.transcription import engine_save
+from app.tasks.transcription import engine_task
+from app.tasks.transcription import waveform_generator
+from app.transcription.engine.config import EngineConfig
+from tests.unit._plan_contexts import plan_context
+
+pytestmark = pytest.mark.unit
+
+
+def _peaks(small: int = 500, medium: int = 1000, large: int = 2000) -> dict:
+    return {
+        name: {
+            "data": [i % 256 for i in range(n)],
+            "samples": n,
+            "duration": 12.5,
+            "sample_rate": 22050,
+        }
+        for name, n in (("small", small), ("medium", medium), ("large", large))
+    }
+
+
+def test_the_engine_peaks_become_the_stored_waveform_shape():
+    stored = waveform_generator.stored_waveform_from_peaks(_peaks())
+    assert stored is not None
+    assert set(stored) == {"waveform_500", "waveform_1000", "waveform_2000"}
+    entry = stored["waveform_500"]
+    assert set(entry) == {"data", "samples", "duration", "sample_rate"}
+    assert entry["samples"] == len(entry["data"]) == 500
+    assert entry["duration"] == 12.5 and entry["sample_rate"] == 22050
+
+
+def test_a_resolution_of_the_wrong_length_is_not_stored_and_none_means_no_waveform():
+    stored = waveform_generator.stored_waveform_from_peaks(_peaks(small=499))
+    assert stored is not None and "waveform_500" not in stored
+    assert waveform_generator.stored_waveform_from_peaks({}) is None
+    assert waveform_generator.stored_waveform_from_peaks(_peaks(499, 999, 1999)) is None
+
+
+def _payload(waveform):
+    result = pb.JobResult(
+        language="en",
+        audio_duration_s=4.0,
+        segments=[
+            pb.Segment(
+                text=" hi",
+                start_s=0,
+                end_s=1,
+                words=[pb.Word(word=" hi", start_s=0, end_s=1, probability=0.9)],
+            )
+        ],
+        provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_model="whisper-large-v3-turbo"),
+    )
+    raw = mapping.job_result_to_raw_inference(
+        result, task_id="t1", config_snapshot=EngineConfig().to_snapshot()
+    )
+    return {
+        "task_id": "t1",
+        "file_id": 1,
+        "file_uuid": "f",
+        "pipeline_plan": plan_context("local_gpu"),
+        "engine_result": raw.serialize(),
+        "engine_provenance": {
+            "asr_provider": "ot-engine/ct2",
+            "asr_model": "whisper-large-v3-turbo",
+        },
+        "engine_waveform": waveform,
+    }
+
+
+@pytest.fixture
+def save_seams(monkeypatch):
+    seen: dict = {"waveforms": [], "fallbacks": []}
+    monkeypatch.setattr(
+        core, "_validate_and_save_stage_result", lambda *a, **k: {"status": "success"}
+    )
+    monkeypatch.setattr(
+        engine_save, "_save_waveform_data", lambda fid, data: seen["waveforms"].append((fid, data))
+    )
+    monkeypatch.setattr(
+        engine_save,
+        "_dispatch_waveform_fallback",
+        lambda ctx: seen["fallbacks"].append(ctx.file_id),
+    )
+    return seen
+
+
+def test_the_waveform_is_stored_once_through_the_existing_writer(save_seams):
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    engine_save._finalize_and_save(ctx, _payload(_peaks()))
+    assert [fid for fid, _ in save_seams["waveforms"]] == [1]
+    assert set(save_seams["waveforms"][0][1]) == {"waveform_500", "waveform_1000", "waveform_2000"}
+    assert save_seams["fallbacks"] == []
+
+
+def test_a_file_that_already_has_a_waveform_is_not_asked_for_one(save_seams):
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    engine_save._finalize_and_save(ctx, _payload(None))
+    assert save_seams["waveforms"] == [] and save_seams["fallbacks"] == []
+
+
+def test_peaks_the_engine_could_not_give_fall_back_to_the_python_waveform_task(save_seams):
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    engine_save._finalize_and_save(ctx, _payload({}))
+    assert save_seams["waveforms"] == [] and save_seams["fallbacks"] == [1]
+
+
+def test_a_failed_save_stores_no_waveform(save_seams, monkeypatch):
+    monkeypatch.setattr(
+        core, "_validate_and_save_stage_result", lambda *a, **k: {"status": "error"}
+    )
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    engine_save._finalize_and_save(ctx, _payload(_peaks()))
+    assert save_seams["waveforms"] == []
+
+
+def test_the_engine_result_carries_the_waveform_in_the_payload_only_when_asked():
+    result = pb.JobResult(
+        waveform={
+            "small": pb.WaveformResolution(
+                data=[1, 2, 3], samples=3, duration=1.5, sample_rate=22050
+            )
+        }
+    )
+    out = engine_task._waveform(result)
+    assert out == {
+        "small": {"data": [1, 2, 3], "samples": 3, "duration": 1.5, "sample_rate": 22050}
+    }
+
+
+def test_an_engine_run_is_recorded_as_a_local_word_timed_transcription():
+    facts = transcription_facts("ot-engine/ct2", "whisper-large-v3-turbo")
+    assert facts == {
+        "provider": "ot-engine/ct2",
+        "model": "whisper-large-v3-turbo",
+        "where": "server",
+        "engine": "local",
+        "timing": "word",
+    }
+
+
+def test_the_engine_build_and_math_ride_the_asr_stage_record(monkeypatch):
+    provenance = {
+        "asr_provider": "ot-engine/ct2",
+        "kernel_tier": "sm86",
+        "engine_version": "0.8.0",
+        "segmentation_math": "fp32",
+        "asr_routing_reason": "language_id:de",
+    }
+    timings = {
+        "seconds": {"decode": 1.0, "asr": 8.0, "diarization": 5.0},
+        "transfer": {},
+        "decode": {},
+    }
+    records = stage_service.engine_stage_records(
+        timings, 120.0, started_at=1.0, engine_version="0.8.0", provenance=provenance
+    )
+    by_stage = {r.stage: r for r in records}
+    assert (by_stage["asr"].extra or {})["provenance"] == provenance
+    assert all("provenance" not in (r.extra or {}) for s, r in by_stage.items() if s != "asr")
+    assert by_stage["decode"].source == "engine" and by_stage["asr"].audio_seconds == 120.0
+
+    pushed: list = []
+    monkeypatch.setattr(stage_records, "push", lambda task_id, recs: pushed.append((task_id, recs)))
+    stage_service.record_engine_timings("t1", timings, 120.0, started_at=1.0, provenance=provenance)
+    assert pushed and pushed[0][0] == "t1"

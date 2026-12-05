@@ -1082,6 +1082,8 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/transcription/core.py::transcribe_gpu_task",
             "tasks/transcription/cpu_task.py::transcribe_cpu_task",
             "tasks/transcription/diarize_task.py::diarize_gpu_task",
+            "tasks/transcription/engine_save.py::engine_save",
+            "tasks/transcription/engine_task.py::engine_job",
             "tasks/transcription/enrich.py::enrich_and_dispatch",
             "tasks/transcription/pipeline_error.py::on_pipeline_error",
             "tasks/transcription/postprocess.py::finalize_transcription",

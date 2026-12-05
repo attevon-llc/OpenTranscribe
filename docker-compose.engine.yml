@@ -107,6 +107,14 @@ services:
     secrets:
       - ot_engine_internal_secret
 
+  # Consumes the `engine` queue: transcription.engine_job holds the gRPC stream to the engine.
+  celery-cloud-asr-worker:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
   celery-worker-gpu-scaled:
     environment:
       - DIAR_NATIVE_URL=http://ot-engine:8710

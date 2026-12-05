@@ -11,10 +11,17 @@ The file is read from the node's ``config`` directory (``synonyms_path`` is rela
 ``config/analysis`` so the backend can write it. A managed domain (``OPENSEARCH_AUTH=sigv4``)
 has no node-local file to write, so it gets no file-backed filter and the synonym feature
 reports itself unavailable.
+
+The file is provisioned by the backend at startup (``main.py``), the one process that mounts
+it. A process without the mount (a Celery worker, a test runner) can still be the first to
+create the chunk index, so a create OpenSearch rejects because this analyzer cannot be built
+is retried :func:`without_synonym_analyzer`: the transcript index never fails over an optional
+recall boost, and the admin API then reports the index as needing its rebuild.
 """
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from app.core.config import settings
@@ -62,3 +69,30 @@ def content_syn_field() -> dict[str, Any]:
     if synonyms_supported():
         field["search_analyzer"] = SYNONYM_SEARCH_ANALYZER
     return field
+
+
+def is_synonym_build_failure(exc: Exception) -> bool:
+    """Whether an index create failed only because this analyzer's resource is unreadable.
+
+    OpenSearch answers ``400 illegal_argument_exception: Failed to build analyzers:
+    [syn_search]`` when ``synonyms_path`` names a file the node cannot read.
+    """
+    # ``str`` carries the root cause's reason; ``info`` the whole response body.
+    text = f"{exc} {getattr(exc, 'info', '')}"
+    return "Failed to build analyzers" in text and f"[{SYNONYM_SEARCH_ANALYZER}]" in text
+
+
+def without_synonym_analyzer(body: dict[str, Any]) -> dict[str, Any]:
+    """A deep copy of an index ``body`` with the synonym analyzer, filter and binding removed.
+
+    ``content.syn`` stays (standard analysis both ways), so a query naming it still runs.
+    """
+    stripped = copy.deepcopy(body)
+    analysis = stripped.get("settings", {}).get("analysis", {})
+    analysis.get("analyzer", {}).pop(SYNONYM_SEARCH_ANALYZER, None)
+    analysis.get("filter", {}).pop(SYNONYM_FILTER, None)
+    content = stripped.get("mappings", {}).get("properties", {}).get("content", {})
+    syn = content.get("fields", {}).get("syn")
+    if isinstance(syn, dict) and syn.get("search_analyzer") == SYNONYM_SEARCH_ANALYZER:
+        del syn["search_analyzer"]
+    return stripped

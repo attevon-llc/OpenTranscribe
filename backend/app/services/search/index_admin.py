@@ -26,6 +26,8 @@ from .index_schema import ADDITIVE_MAPPING_STEPS
 from .index_schema import _get_index_body_with_dimension as _get_index_body_with_dimension
 from .index_schema import build_versioned_index_body
 from .index_tuning import apply_index_tuning
+from .synonym_analysis import is_synonym_build_failure
+from .synonym_analysis import without_synonym_analyzer
 from .synonyms import ensure_synonym_file
 
 logger = logging.getLogger(__name__)
@@ -133,7 +135,19 @@ def create_versioned_index(
     client = _client.opensearch_client
     if client is None:
         raise OpenSearchUnavailableError("OpenSearch client unavailable")
-    client.indices.create(index=index, body=body)
+    try:
+        client.indices.create(index=index, body=body)
+    except RequestError as exc:
+        if not is_synonym_build_failure(exc):
+            raise
+        # The rule file is absent on the node (synonym_analysis.py): index without synonyms.
+        logger.warning(
+            "Creating %s without the synonym analyzer: OpenSearch cannot read its rule file "
+            "(%s). Synonyms stay unavailable on this index until its copy rebuild.",
+            index,
+            exc,
+        )
+        client.indices.create(index=index, body=without_synonym_analyzer(body))
 
 
 def finish_building_index(index: str) -> None:

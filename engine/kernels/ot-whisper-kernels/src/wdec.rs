@@ -129,10 +129,12 @@ pub fn wdec_embed(
 }
 
 /// The K and V of each live row's current position into the self-attention cache: words
-/// `[d, 3d)` and `[2d, 3d)` of `qkv[r]` to `kc`/`vc` slot `(layer, r, pos[r])`.
+/// `[d, 3d)` and `[2d, 3d)` of `qkv[r]` to `kc`/`vc` slot `(layer, r, pos[r])`; at layer 0 also
+/// `hist[r][pos[r]] = r`, the row holding its own newest position (WN-6).
 ///
-/// `qkv` `[rows][3d]`, `kc`/`vc` `[layers][lane_rows][positions][d]`, as words. One block per
-/// row, any multiple of 32 threads. M `kv_write` (`whisper.cu:312`).
+/// `qkv` `[rows][3d]`, `kc`/`vc` `[layers][lane_rows][positions][d]`, as words; `hist`
+/// `[lane_rows][positions]`. One block per row, any multiple of 32 threads. M `kv_write`
+/// (`whisper.cu:312`), with the slot written once, at the step that made it.
 #[kernel]
 #[expect(
     clippy::too_many_arguments,
@@ -144,6 +146,7 @@ pub fn wdec_kv_write(
     flags: &[u32],
     mut kc: DisjointSlice<u32>,
     mut vc: DisjointSlice<u32>,
+    mut hist: DisjointSlice<i32>,
     d: u32,
     positions: u32,
     lane_rows: u32,
@@ -154,6 +157,11 @@ pub fn wdec_kv_write(
     let Some(p) = live(flags, pos, row, positions) else {
         return;
     };
+    if layer == 0 && thread::threadIdx_x() == 0 {
+        // SAFETY: entry `(row, p)` is this block's row alone; the launcher checks `hist` holds
+        // `lane_rows · positions` entries.
+        unsafe { *hist.get_unchecked_mut(row * positions + p) = row as i32 };
+    }
     let dst = ((layer as usize * lane_rows as usize + row) * positions + p) * half_d;
     let src = row * 3 * half_d;
     let mut c = thread::threadIdx_x() as usize;
@@ -170,10 +178,11 @@ pub fn wdec_kv_write(
 
 /// Causal single-query self-attention of each live row over its positions `0..=pos[r]`, one
 /// head per block: `out[r][head] = round(Σ_j p_j v_j)` with `p = round(softmax(round(round(q /
-/// 8) · k_j)))`.
+/// 8) · k_j)))`, where position `j`'s key and value are read from the slot of row `hist[r][j]`
+/// (WN-6), so beams share prefixes without cache copies. An entry outside the lane gives NaNs.
 ///
-/// `qkv` `[rows][3d]` as FP16, `kc` `[layers][lane_rows][positions][d]` as words, `vc` the same
-/// as FP16, `out` `[rows][d]` FP16. Grid `(rows, d / 64)`, [`ATTN_THREADS`] threads;
+/// `qkv` `[rows][3d]` as FP16, `hist` `[lane_rows][positions]`, `kc`
+/// `[layers][lane_rows][positions][d]` as words, `vc` the same as FP16, `out` `[rows][d]` FP16. Grid `(rows, d / 64)`, [`ATTN_THREADS`] threads;
 /// `positions <= MAX_POSITIONS`. M `self_attn` (`whisper.cu:321`).
 #[kernel]
 #[expect(
@@ -184,6 +193,7 @@ pub fn wdec_self_attn(
     qkv: &[u16],
     pos: &[i32],
     flags: &[u32],
+    hist: &[i32],
     kc: &[u32],
     vc: &[u16],
     mut out: DisjointSlice<u16>,
@@ -220,7 +230,7 @@ pub fn wdec_self_attn(
     };
     // SAFETY: the launcher checks every buffer against the shape, `positions <= MAX_POSITIONS`
     // and a block of `ATTN_THREADS` threads; the whole block reaches this call.
-    unsafe { attn::self_attention(qkv, kc, vc, &mut out, &call, &shared) };
+    unsafe { attn::self_attention(qkv, (hist, kc, vc), &mut out, &call, &shared) };
 }
 
 /// Cross-attention scores of each live row against one 64-frame chunk of its window's keys,

@@ -55,6 +55,29 @@ pub fn fp16_uniform(len: usize, seed: u32, scale: f32) -> Vec<f32> {
         .collect()
 }
 
+/// The history table in which every row holds its own positions, `[lane_rows][positions]`.
+#[must_use]
+pub fn own_history(s: &StepShape) -> Vec<i32> {
+    (0..s.lane_rows * s.positions)
+        .map(|i| (i / s.positions) as i32)
+        .collect()
+}
+
+/// A history table in which every row's earlier positions are held by other rows of its group,
+/// the way beams share prefixes (WN-6): `hist[r][j]` for `j < pos[r]` picks a row of `r`'s group
+/// pseudo-randomly, and `hist[r][pos[r]] = r`.
+#[must_use]
+pub fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {
+    let mut hist = own_history(s);
+    for (r, p) in pos.iter().enumerate() {
+        let group = r / s.width * s.width;
+        for j in 0..usize::try_from(*p).unwrap_or(0) {
+            hist[r * s.positions + j] = (group + (r * 7 + j * 13 + 3) % s.width) as i32;
+        }
+    }
+    hist
+}
+
 /// Bit-equality of integer state as an agreement the *exact* class judges: zero FP16 steps when
 /// every element is equal, an unpassable distance otherwise.
 fn exact<T: PartialEq + Copy + Into<f64>>(actual: &[T], expected: &[T]) -> Agreement {
@@ -206,7 +229,10 @@ impl<'a> Case<'a> {
             fp16_uniform(cache_len, self.seed + 3, 2.0),
         );
         let qkv = fp16_uniform(s.rows * 3 * D, self.seed + 4, 2.0);
+        // Earlier positions held by other rows of the group, as beams share prefixes.
+        let mut hist = shared_history(&s, &self.pos);
         let (mut kc_dev, mut vc_dev) = (upload(self.stream, &kc)?, upload(self.stream, &vc)?);
+        let mut hist_dev = self.stream.clone_htod(&hist)?;
         let qkv_dev = upload(self.stream, &qkv)?;
         reference::kv_write(
             &self.host(),
@@ -214,6 +240,7 @@ impl<'a> Case<'a> {
             &mut reference::Cache {
                 kc: &mut kc,
                 vc: &mut vc,
+                hist: &mut hist,
             },
         );
         let (tok, pos, flags) = (
@@ -231,10 +258,15 @@ impl<'a> Case<'a> {
             layer: LAYER,
         };
         {
-            let (mut k, mut v) = (kc_dev.as_view_mut(), vc_dev.as_view_mut());
+            let (mut k, mut v, mut h) = (
+                kc_dev.as_view_mut(),
+                vc_dev.as_view_mut(),
+                hist_dev.as_view_mut(),
+            );
             let mut cache = CacheMut {
                 kc: &mut k,
                 vc: &mut v,
+                hist: &mut h,
             };
             self.step
                 .kv_write(self.stream, &call, &qkv_dev.as_view(), &mut cache)?;
@@ -248,12 +280,27 @@ impl<'a> Case<'a> {
                 self.tolerances,
             )?);
         }
+        out.push(judge(
+            "wdec_kv_write",
+            self.label("history"),
+            exact(&self.stream.clone_dtoh(&hist_dev)?, &hist),
+            self.tolerances,
+        )?);
 
         let mut want = vec![0.0; s.rows * D];
-        reference::self_attn(&self.host(), &qkv, &kc, &vc, &mut want);
+        let host_cache = reference::CacheRef {
+            kc: &kc,
+            vc: &vc,
+            hist: &hist,
+        };
+        reference::self_attn(&self.host(), &qkv, &host_cache, &mut want);
         let mut att = self.stream.alloc_zeros::<u16>(want.len())?;
-        let (k, v) = (kc_dev.as_view(), vc_dev.as_view());
-        let cache = Cache { kc: &k, vc: &v };
+        let (k, v, h) = (kc_dev.as_view(), vc_dev.as_view(), hist_dev.as_view());
+        let cache = Cache {
+            kc: &k,
+            vc: &v,
+            hist: &h,
+        };
         self.step.self_attn(
             self.stream,
             &call,
@@ -262,7 +309,7 @@ impl<'a> Case<'a> {
         )?;
         out.push(judge_f16(
             "wdec_self_attn",
-            self.label("positions 0 to 447"),
+            self.label("positions 0 to 447, shared history"),
             &self.stream.clone_dtoh(&att)?,
             &want,
             self.tolerances,

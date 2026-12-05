@@ -9,7 +9,7 @@
 //! (linear outputs, layer norms, GELU, residual sums, attention), which is the device's
 //! arithmetic.
 
-use super::dec::{self, Cache, Capture, Cross, Rounding, RowState, StepCall, StepShape};
+use super::dec::{self, Cache, CacheRef, Capture, Cross, Rounding, RowState, StepCall, StepShape};
 use super::model::{Block, HostModel};
 use super::ops::{gelu_erf, layer_norm, linear};
 use crate::xkv::XkvLayout;
@@ -29,6 +29,8 @@ pub struct LaneState {
     pub kc: Vec<f32>,
     /// `vc`, as `kc`.
     pub vc: Vec<f32>,
+    /// `hist`, `[lane_rows][positions]`.
+    pub hist: Vec<i32>,
     /// `xslot`, `[groups]`.
     pub xslot: Vec<i32>,
     /// The K/V slots, [`XkvLayout`].
@@ -63,6 +65,7 @@ impl LaneState {
             flags: vec![0; lane_rows],
             kc: vec![0.0; cache],
             vc: vec![0.0; cache],
+            hist: vec![-1; lane_rows * shape.positions],
             xslot: vec![-1; groups],
             xkv: vec![0.0; slots * layout.slot_elements()],
             layout,
@@ -125,10 +128,16 @@ impl LaneState {
             let mut cache = Cache {
                 kc: &mut self.kc,
                 vc: &mut self.vc,
+                hist: &mut self.hist,
             };
             dec::kv_write(&call, &qkv, &mut cache);
             let mut att = vec![0.0; shape.rows * d];
-            dec::self_attn(&call, &qkv, &self.kc, &self.vc, &mut att);
+            let cache = CacheRef {
+                kc: &self.kc,
+                vc: &self.vc,
+                hist: &self.hist,
+            };
+            dec::self_attn(&call, &qkv, &cache, &mut att);
             residual(&mut x, &lin(&att, d, &block.out), rounding);
 
             let q = lin(&ln(&x, &block.xattn_ln), d, &block.xq);

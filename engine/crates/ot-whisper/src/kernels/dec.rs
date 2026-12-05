@@ -73,23 +73,27 @@ pub struct StepCall<'a> {
     pub layer: usize,
 }
 
-/// The lane's self-attention caches `kc`, `vc` `[layers][lane_rows][positions][d]` FP16, for
-/// writing.
+/// The lane's self-attention caches `kc`, `vc` `[layers][lane_rows][positions][d]` FP16 and its
+/// history table, for writing.
 #[derive(Debug)]
 pub struct CacheMut<'a, 'b> {
     /// Keys.
     pub kc: &'b mut CudaViewMut<'a, u16>,
     /// Values.
     pub vc: &'b mut CudaViewMut<'a, u16>,
+    /// The history table `hist` `[lane_rows][positions]`.
+    pub hist: &'b mut CudaViewMut<'a, i32>,
 }
 
-/// The lane's self-attention caches, for reading.
+/// The lane's self-attention caches and history table, for reading.
 #[derive(Debug, Clone, Copy)]
 pub struct Cache<'a> {
     /// Keys.
     pub kc: &'a CudaView<'a, u16>,
     /// Values.
     pub vc: &'a CudaView<'a, u16>,
+    /// The history table `hist` `[lane_rows][positions]` (WN-6).
+    pub hist: &'a CudaView<'a, i32>,
 }
 
 /// What [`DecoderStep::advance`] moves: the lane's `pos` `[lane_rows]` and its step counter
@@ -269,7 +273,7 @@ impl DecoderStep {
         cache: &mut CacheMut<'_, '_>,
     ) -> Result<(), Error> {
         let (rows, shape, layer) = (&call.rows, &call.shape, call.layer);
-        let CacheMut { kc, vc } = cache;
+        let CacheMut { kc, vc, hist } = cache;
         check_rows(rows, shape)?;
         check_len(
             "wdec_kv_write qkv",
@@ -278,6 +282,7 @@ impl DecoderStep {
         )?;
         check_len("wdec_kv_write kc", cache_len(shape)?, kc.len())?;
         check_len("wdec_kv_write vc", cache_len(shape)?, vc.len())?;
+        check_len("wdec_kv_write hist", rows.tok.len(), hist.len())?;
         check_layer(layer, shape)?;
         let lens = [
             words("wdec_kv_write qkv", qkv.len())?,
@@ -285,6 +290,7 @@ impl DecoderStep {
             rows.flags.len() as u64,
             words("wdec_kv_write kc", kc.len())?,
             words("wdec_kv_write vc", vc.len())?,
+            hist.len() as u64,
         ];
         let dims = [
             u32_of("d", shape.d)?,
@@ -306,15 +312,17 @@ impl DecoderStep {
             .arg(&mut **kc)
             .arg(&lens[3])
             .arg(&mut **vc)
-            .arg(&lens[4]);
+            .arg(&lens[4])
+            .arg(&mut **hist)
+            .arg(&lens[5]);
         for dim in &dims {
             launch.arg(dim);
         }
         // SAFETY: `wdec_kv_write(qkv: &[u32], pos: &[i32], flags: &[u32], kc:
-        // DisjointSlice<u32>, vc: DisjointSlice<u32>, d, positions, lane_rows, layer: u32)`,
-        // each slice as pointer and u64 length (FP16 in words); the caches hold every slot of
-        // the shape and `layer < layers`; one block per stepped row, and a row writes only its
-        // own slot.
+        // DisjointSlice<u32>, vc: DisjointSlice<u32>, hist: DisjointSlice<i32>, d, positions,
+        // lane_rows, layer: u32)`, each slice as pointer and u64 length (FP16 in words); the
+        // caches hold every slot of the shape, `hist` every `(row, position)`, and
+        // `layer < layers`; one block per stepped row, and a row writes only its own slot.
         unsafe { launch.launch(per_row(shape, ROW_THREADS)?) }?;
         Ok(())
     }
@@ -335,7 +343,7 @@ impl DecoderStep {
         out: &mut CudaViewMut<'_, u16>,
     ) -> Result<(), Error> {
         let (rows, shape, layer) = (&call.rows, &call.shape, call.layer);
-        let (kc, vc) = (cache.kc, cache.vc);
+        let (kc, vc, hist) = (cache.kc, cache.vc, cache.hist);
         check_rows(rows, shape)?;
         if shape.positions > MAX_POSITIONS {
             return Err(Error::DimensionOverflow {
@@ -350,6 +358,7 @@ impl DecoderStep {
         )?;
         check_len("wdec_self_attn kc", cache_len(shape)?, kc.len())?;
         check_len("wdec_self_attn vc", cache_len(shape)?, vc.len())?;
+        check_len("wdec_self_attn hist", rows.tok.len(), hist.len())?;
         check_len(
             "wdec_self_attn out",
             element_count("wdec_self_attn", &[shape.rows, shape.d])?,
@@ -382,6 +391,7 @@ impl DecoderStep {
         if shape.rows == 0 {
             return Ok(());
         }
+        let hist_len = hist.len() as u64;
         let mut launch = stream.launch_builder(&self.self_attn);
         launch
             .arg(qkv)
@@ -390,6 +400,8 @@ impl DecoderStep {
             .arg(&lens[1])
             .arg(rows.flags)
             .arg(&lens[2])
+            .arg(hist)
+            .arg(&hist_len)
             .arg(kc)
             .arg(&lens[3])
             .arg(vc)
@@ -399,9 +411,10 @@ impl DecoderStep {
         for dim in &dims {
             launch.arg(dim);
         }
-        // SAFETY: `wdec_self_attn(qkv: &[u16], pos: &[i32], flags: &[u32], kc: &[u32], vc:
-        // &[u16], out: DisjointSlice<u16>, d, positions, lane_rows, layer: u32)`, each slice as
-        // pointer and u64 length (`kc` in words); lengths checked against the shape,
+        // SAFETY: `wdec_self_attn(qkv: &[u16], pos: &[i32], flags: &[u32], hist: &[i32], kc:
+        // &[u32], vc: &[u16], out: DisjointSlice<u16>, d, positions, lane_rows, layer: u32)`,
+        // each slice as pointer and u64 length (`kc` in words); lengths checked against the
+        // shape, a history entry outside the lane is read as NaN by the kernel,
         // `positions <= 448` (the kernel's static score buffer), grid (rows, heads) of 128
         // threads, and a block writes only its row's head.
         unsafe { launch.launch(grid) }?;

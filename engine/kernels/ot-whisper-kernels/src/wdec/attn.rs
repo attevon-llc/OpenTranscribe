@@ -3,8 +3,8 @@
 //! [`super::ATTN_THREADS`] threads.
 //!
 //! mimizuku `self_attn` (`whisper.cu:321-366` at `0a0aced`) line by line, with the keys and
-//! values read from the row's slots of the lane cache `[layers][lane_rows][positions][d]`
-//! instead of a per-sequence cache: each warp takes every `warps`-th position and reduces its
+//! values of position `j` read from the slot of row `hist[row][j]` of the lane cache
+//! `[layers][lane_rows][positions][d]` instead of a per-sequence cache: each warp takes every `warps`-th position and reduces its
 //! 64-wide product with a butterfly, the block takes the softmax, and two halves of the block
 //! each sum every other position before one adds the other's partial.
 
@@ -33,10 +33,16 @@ pub(super) struct SelfCall {
 }
 
 impl SelfCall {
-    /// Element offset of head `head`'s columns at position `j` of the cache row that holds it.
+    /// Element offset of head `head`'s columns at position `j` in the slot of the row the
+    /// history table names, or `None` when it names a row outside the lane.
     #[inline(always)]
-    fn slot(&self, j: usize, head: usize) -> usize {
-        ((self.layer * self.lane_rows + self.row) * self.positions + j) * self.d + head * HEAD_DIM
+    fn slot(&self, hist: &[i32], j: usize, head: usize) -> Option<usize> {
+        let src = hist[self.row * self.positions + j];
+        if src < 0 || src as usize >= self.lane_rows {
+            return None;
+        }
+        let row = src as usize;
+        Some(((self.layer * self.lane_rows + row) * self.positions + j) * self.d + head * HEAD_DIM)
     }
 }
 
@@ -48,14 +54,9 @@ impl SelfCall {
 /// the buffers hold the shapes of [`super::wdec_self_attn`]; `shared` points at the block's own
 /// arrays of the sizes [`Shared`] names.
 #[inline(always)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the kernel's buffers, passed through from its parameter list"
-)]
 pub(super) unsafe fn self_attention(
     qkv: &[u16],
-    kc: &[u32],
-    vc: &[u16],
+    (hist, kc, vc): (&[i32], &[u32], &[u16]),
     out: &mut DisjointSlice<u16>,
     call: &SelfCall,
     shared: &Shared,
@@ -74,7 +75,8 @@ pub(super) unsafe fn self_attention(
 
     let mut j = w;
     while j < len {
-        let (k0, k1) = pair_of(kc[call.slot(j, head) / 2 + lane]);
+        let slot = call.slot(hist, j, head);
+        let (k0, k1) = slot.map_or((f32::NAN, f32::NAN), |at| pair_of(kc[at / 2 + lane]));
         // SAFETY: `2 · lane + 1 < 64`; the query was written before the barrier.
         let mut a = unsafe { *shared.q.add(2 * lane) * k0 + *shared.q.add(2 * lane + 1) * k1 };
         let mut offset = 16u32;
@@ -124,8 +126,11 @@ pub(super) unsafe fn self_attention(
     let mut a = 0.0f32;
     let mut j = half;
     while j < len {
+        let v = call
+            .slot(hist, j, head)
+            .map_or(f32::NAN, |at| f32_of(vc[at + c]));
         // SAFETY: `j < len`, the probabilities were written before the barrier.
-        a += unsafe { *shared.scores.add(j) } * f32_of(vc[call.slot(j, head) + c]);
+        a += unsafe { *shared.scores.add(j) } * v;
         j += 2;
     }
     if half == 1 {

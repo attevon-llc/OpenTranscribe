@@ -139,10 +139,23 @@ pub struct Cache<'a> {
     pub kc: &'a mut [f32],
     /// Values.
     pub vc: &'a mut [f32],
+    /// The history table `hist`, `[lane_rows][positions]`.
+    pub hist: &'a mut [i32],
+}
+
+/// The self-attention cache and history table, for reading.
+#[derive(Debug, Clone, Copy)]
+pub struct CacheRef<'a> {
+    /// Keys, `[layers][lane_rows][positions][d]`.
+    pub kc: &'a [f32],
+    /// Values, as `kc`.
+    pub vc: &'a [f32],
+    /// `hist[r][j]`: the row whose slot holds position `j` of row `r`'s hypothesis (WN-6).
+    pub hist: &'a [i32],
 }
 
 /// `wdec_kv_write`: the K and V columns of `qkv[r]` (`[rows][3d]`) into slot `(layer, r, p)` of
-/// the cache, for live rows.
+/// the cache, for live rows, and `hist[r][p] = r`: the row holds its own newest position.
 pub fn kv_write(call: &StepCall<'_>, qkv: &[f32], cache: &mut Cache<'_>) {
     let (shape, layer) = (&call.shape, call.layer);
     let d = shape.d;
@@ -154,6 +167,7 @@ pub fn kv_write(call: &StepCall<'_>, qkv: &[f32], cache: &mut Cache<'_>) {
         let src = &qkv[r * 3 * d..(r + 1) * 3 * d];
         cache.kc[at..at + d].copy_from_slice(&src[d..2 * d]);
         cache.vc[at..at + d].copy_from_slice(&src[2 * d..]);
+        cache.hist[r * shape.positions + p] = r as i32;
     }
 }
 
@@ -186,21 +200,37 @@ fn attend<'k>(
     acc.into_iter().map(|a| rounding.apply(a as f32)).collect()
 }
 
-/// `wdec_self_attn`: each live row's causal attention over its positions `0..=p`, read from its
-/// own cache slots, into `out` `[rows][d]`.
-pub fn self_attn(call: &StepCall<'_>, qkv: &[f32], kc: &[f32], vc: &[f32], out: &mut [f32]) {
+/// `wdec_self_attn`: each live row's causal attention over its positions `0..=p`, position `j`
+/// read from the slot of row `hist[r][j]` (WN-6), into `out` `[rows][d]`; a history entry outside
+/// the lane gives NaNs.
+pub fn self_attn(call: &StepCall<'_>, qkv: &[f32], cache: &CacheRef<'_>, out: &mut [f32]) {
     let (shape, layer, rounding) = (&call.shape, call.layer, call.rounding);
     let d = shape.d;
     for r in 0..shape.rows {
         let Some(p) = live(&call.rows, shape, r) else {
             continue;
         };
+        // The row holding each position of this hypothesis, or `None` outside the lane.
+        let holders: Vec<Option<usize>> = (0..=p)
+            .map(|j| {
+                usize::try_from(cache.hist[r * shape.positions + j])
+                    .ok()
+                    .filter(|src| *src < shape.lane_rows)
+            })
+            .collect();
         for head in 0..shape.heads() {
             let cols = head * HEAD_DIM..(head + 1) * HEAD_DIM;
-            let slot = |j: usize| shape.cache_slot(layer, r, j) + cols.start;
+            if holders.iter().any(Option::is_none) {
+                out[r * d..][cols].fill(f32::NAN);
+                continue;
+            }
+            let slot = |j: usize| {
+                let src = holders[j].unwrap_or(r);
+                shape.cache_slot(layer, src, j) + cols.start
+            };
             let q = &qkv[r * 3 * d..][cols.clone()];
-            let keys = (0..=p).map(|j| &kc[slot(j)..slot(j) + HEAD_DIM]);
-            let values = (0..=p).map(|j| &vc[slot(j)..slot(j) + HEAD_DIM]);
+            let keys = (0..=p).map(|j| &cache.kc[slot(j)..slot(j) + HEAD_DIM]);
+            let values = (0..=p).map(|j| &cache.vc[slot(j)..slot(j) + HEAD_DIM]);
             let o = attend(q, keys, values, rounding, None);
             out[r * d..][cols].copy_from_slice(&o);
         }

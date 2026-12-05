@@ -1,7 +1,7 @@
 use super::*;
 use crate::reference::ops::Attention;
 
-pub(super) use crate::kernels::leg::dec::fp16_uniform as values;
+pub(super) use crate::kernels::leg::dec::{fp16_uniform as values, own_history, shared_history};
 
 /// A lane of `groups × width` rows of width 128 (two heads), 2 layers and 12 positions.
 pub(super) fn shape(groups: usize, width: usize) -> StepShape {
@@ -89,11 +89,15 @@ fn kv_write_fills_only_the_live_rows_current_slot() {
     let qkv = values(2 * 3 * s.d, 3, 1.0);
     let len = s.layers * s.lane_rows * s.positions * s.d;
     let (mut kc, mut vc) = (vec![0.0; len], vec![0.0; len]);
+    let mut hist = vec![-1; s.lane_rows * s.positions];
     let mut cache = Cache {
         kc: &mut kc,
         vc: &mut vc,
+        hist: &mut hist,
     };
     kv_write(&rows.call(s, Rounding::Fp16, 1), &qkv, &mut cache);
+    assert_eq!(hist[3], 0, "the row holds its own newest position");
+    assert_eq!(hist.iter().filter(|h| **h != -1).count(), 1);
     let at = s.cache_slot(1, 0, 3);
     assert_eq!(&kc[at..at + s.d], &qkv[s.d..2 * s.d]);
     assert_eq!(&vc[at..at + s.d], &qkv[2 * s.d..3 * s.d]);
@@ -116,8 +120,14 @@ fn fp32_self_attention_is_the_operation_reference_over_the_rows_own_cache() {
     let rows = Rows::active(&s, &[0, 5, 11, 7]);
     let qkv = values(s.rows * 3 * s.d, 6, 2.0);
     let (kc, vc) = filled_cache(&s);
+    let hist = own_history(&s);
+    let cache = CacheRef {
+        kc: &kc,
+        vc: &vc,
+        hist: &hist,
+    };
     let mut out = vec![0.0; s.rows * s.d];
-    self_attn(&rows.call(s, Rounding::Fp32, 1), &qkv, &kc, &vc, &mut out);
+    self_attn(&rows.call(s, Rounding::Fp32, 1), &qkv, &cache, &mut out);
     for (r, p) in [0usize, 5, 11, 7].into_iter().enumerate() {
         let at = |j| s.cache_slot(1, r, j);
         let k: Vec<f32> = (0..=p)
@@ -145,12 +155,17 @@ fn rows_at_different_positions_in_one_call_equal_separate_calls() {
     let rows = Rows::active(&s, &pos);
     let qkv = values(s.rows * 3 * s.d, 7, 2.0);
     let (kc, vc) = filled_cache(&s);
+    let hist = own_history(&s);
+    let cache = CacheRef {
+        kc: &kc,
+        vc: &vc,
+        hist: &hist,
+    };
     let mut together = vec![0.0; s.rows * s.d];
     self_attn(
         &rows.call(s, Rounding::Fp16, 0),
         &qkv,
-        &kc,
-        &vc,
+        &cache,
         &mut together,
     );
     for r in 0..s.rows {
@@ -161,12 +176,81 @@ fn rows_at_different_positions_in_one_call_equal_separate_calls() {
             }
         });
         let mut out = vec![0.0; s.rows * s.d];
-        self_attn(&alone.call(s, Rounding::Fp16, 0), &qkv, &kc, &vc, &mut out);
+        self_attn(&alone.call(s, Rounding::Fp16, 0), &qkv, &cache, &mut out);
         assert_eq!(
             out[r * s.d..(r + 1) * s.d],
             together[r * s.d..(r + 1) * s.d]
         );
     }
+}
+
+#[test]
+fn history_indexed_attention_equals_attention_over_a_reordered_cache() {
+    let s = shape(2, 4);
+    let pos = [9, 0, 4, 11, 6, 11, 2, 10];
+    let rows = Rows::active(&s, &pos);
+    let qkv = values(s.rows * 3 * s.d, 14, 2.0);
+    let (kc, vc) = filled_cache(&s);
+    let hist = shared_history(&s, &pos);
+    assert!(
+        (0..s.rows).any(|r| hist[r * s.positions] != r as i32),
+        "the table points some rows at others"
+    );
+    // The same hypotheses copied into each row's own slots: what a cache copy per reorder
+    // would hold, which the history table avoids.
+    let (mut kc2, mut vc2) = (kc.clone(), vc.clone());
+    for layer in 0..s.layers {
+        for r in 0..s.rows {
+            for j in 0..s.positions {
+                let src = usize::try_from(hist[r * s.positions + j]).unwrap_or(r);
+                let (from, to) = (s.cache_slot(layer, src, j), s.cache_slot(layer, r, j));
+                kc2[to..to + s.d].copy_from_slice(&kc[from..from + s.d]);
+                vc2[to..to + s.d].copy_from_slice(&vc[from..from + s.d]);
+            }
+        }
+    }
+    let own = own_history(&s);
+    let (mut indexed, mut copied) = (vec![0.0; s.rows * s.d], vec![0.0; s.rows * s.d]);
+    for (cache, out) in [
+        (
+            CacheRef {
+                kc: &kc,
+                vc: &vc,
+                hist: &hist,
+            },
+            &mut indexed,
+        ),
+        (
+            CacheRef {
+                kc: &kc2,
+                vc: &vc2,
+                hist: &own,
+            },
+            &mut copied,
+        ),
+    ] {
+        self_attn(&rows.call(s, Rounding::Fp16, 1), &qkv, &cache, out);
+    }
+    assert_eq!(indexed, copied);
+}
+
+#[test]
+fn a_history_entry_outside_the_lane_reads_nans() {
+    let s = shape(1, 2);
+    let rows = Rows::active(&s, &[3, 3]);
+    let qkv = values(s.rows * 3 * s.d, 15, 2.0);
+    let (kc, vc) = filled_cache(&s);
+    let mut hist = own_history(&s);
+    hist[s.positions + 1] = 9; // row 1, position 1
+    let cache = CacheRef {
+        kc: &kc,
+        vc: &vc,
+        hist: &hist,
+    };
+    let mut out = vec![0.0; s.rows * s.d];
+    self_attn(&rows.call(s, Rounding::Fp16, 0), &qkv, &cache, &mut out);
+    assert!(out[..s.d].iter().all(|v| v.is_finite()));
+    assert!(out[s.d..].iter().all(|v| v.is_nan()));
 }
 
 #[test]

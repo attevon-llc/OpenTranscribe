@@ -242,3 +242,50 @@ fn fp16_steps_choose_the_fp32_greedy_token_at_every_position() -> TestResult {
     assert!(worst < FP16_REL_L2, "FP16 step relative L2 {worst:.3e}");
     Ok(())
 }
+
+/// A beam that continues another's hypothesis reads the shared prefix through the history table
+/// (WN-6): row 1 of a group starts at position `K` with `hist[1][j] = 0` for `j < K`, no cache
+/// copied, and from there its logits equal the teacher-forced pass while row 0 retires.
+#[test]
+fn a_row_continuing_another_rows_prefix_through_the_history_table_equals_the_forward_pass()
+-> TestResult {
+    const K: usize = 6;
+    let model = model()?;
+    let (vocab, t) = (model.dims().vocab_size, model.dims().max_target_positions);
+    let mut lane = LaneState::new(model, 1, 2, 1);
+    let enc_out = model.encode(&features(1)?, None)?;
+    lane.load_window(model, &enc_out, 0, Rounding::Fp32);
+    lane.xslot[0] = 0;
+    let tokens = forced(1)?;
+    let host = model
+        .teacher_forced(&model.cross_kv(&enc_out), &tokens)?
+        .remove("logits")
+        .ok_or("no logits stage")?;
+    for (j, token) in tokens.iter().enumerate() {
+        lane.tok[j] = i32::try_from(*token)?;
+        lane.tok[t + j] = i32::try_from(*token)?;
+    }
+    lane.flags[0] = flag::ACTIVE;
+    let mut checked = 0;
+    for step in 0..tokens.len() {
+        if step == K {
+            lane.flags[1] = flag::ACTIVE;
+            lane.pos[1] = i32::try_from(K)?;
+            lane.hist[t..t + K].fill(0);
+        }
+        if step == K + 2 {
+            lane.flags[0] |= flag::DONE;
+        }
+        let logits = lane.step(model, Rounding::Fp32);
+        if lane.flags[1] & flag::ACTIVE != 0 {
+            let p = usize::try_from(lane.pos[1])?;
+            if logits[vocab..2 * vocab] != host[p * vocab..(p + 1) * vocab] {
+                return Err(format!("row 1 at position {p}: logits differ").into());
+            }
+            checked += 1;
+        }
+        dec::advance(&lane.flags, &mut lane.pos, t, &mut lane.step);
+    }
+    assert_eq!(checked, tokens.len() - K);
+    Ok(())
+}

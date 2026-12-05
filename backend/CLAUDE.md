@@ -122,7 +122,7 @@ One file per environment, all fully pinned:
 | `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
 | `requirements-ci.txt` | GitHub Actions (CPU-only) |
 | `requirements-test.txt` | `Dockerfile.test` (GPU test image) **and** `requirements-dev.txt` |
-| `requirements-dev.txt` | the venv only — `requirements-test.txt` plus linters, pre-commit |
+| `requirements-dev.txt` | the venv — `requirements-test.txt` plus linters, pre-commit; the gate image (`Dockerfile.test --target gate`) installs only its `pytest-cov`, `import-linter`, `identify` pins |
 
 `requirements.txt` is also a lock: it pins transitive packages on purpose (issue #492), so
 "declared but never imported" is expected for many lines. `guard-deptry` (push stage; config

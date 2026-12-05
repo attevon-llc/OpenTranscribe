@@ -20,8 +20,14 @@ fn tolerances_accepts_the_committed_file() -> Result<(), std::io::Error> {
     );
     let out = run(&["tolerances", file])?;
     assert!(out.status.success(), "{}", text(&out.stderr));
+    // Kernels are listed as they land, so count the file's own `[kernels.*]` tables.
+    let listed = std::fs::read_to_string(file)?
+        .lines()
+        .filter(|line| line.starts_with("[kernels."))
+        .count();
+    assert!(listed > 0, "the committed file lists no kernel");
     assert!(
-        text(&out.stdout).contains("kernels: 0"),
+        text(&out.stdout).contains(&format!("kernels: {listed}")),
         "{}",
         text(&out.stdout)
     );

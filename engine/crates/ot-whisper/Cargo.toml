@@ -47,6 +47,10 @@ kernels = ["kernels-sm75", "kernels-sm80"]
 kernels-sm75 = ["dep:ot-whisper-ptx-sm75"]
 kernels-sm80 = ["kernels-sm75", "dep:ot-whisper-ptx-sm80"]
 
+[[test]]
+name = "kernels_gpu"
+required-features = ["kernels"]
+
 [dev-dependencies]
 tempfile.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.

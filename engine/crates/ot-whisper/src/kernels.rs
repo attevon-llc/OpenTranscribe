@@ -22,7 +22,13 @@ use cudakit::{AreaPtx, ExtraSymbols, KernelArea, LibraryPolicy, Profile, PtxTier
 pub mod attn;
 pub mod dec;
 mod embedded;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod enc;
+pub mod launch;
+pub mod leg;
 pub mod mel;
 pub mod search;
 

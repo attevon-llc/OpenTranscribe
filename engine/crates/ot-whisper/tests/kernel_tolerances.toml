@@ -27,3 +27,11 @@ max_rel_l2 = 0.002
 # Log-mel against the FP64 reference, in the normalised domain.
 [classes.front_end]
 max_abs = 0.001
+
+# Kernels, with the class that fits (plan section 3.2). The first kernel leg records the measured
+# agreement; a limit tighter than the class may follow from it, a looser one needs a reason.
+
+# Judged against PyTorch's CUDA table of all 65,536 FP16 inputs (oracle_gelu_table.py); the
+# kernel calls the same libdevice erff in the same FP32 expression, so 0 differences are expected.
+[kernels.wgelu_erf]
+class = "one_rounding"

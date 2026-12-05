@@ -28,7 +28,7 @@ entry_points = []
 project = "whisper"
 name = "wgelu"
 state = "source-only"
-entry_points = []
+entry_points = ["wgelu_erf"]
 
 [[area]]
 project = "whisper"

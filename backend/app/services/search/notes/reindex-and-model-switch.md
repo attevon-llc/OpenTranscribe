@@ -2,6 +2,41 @@
 
 Moved intact from `backend/app/services/search/CLAUDE.md`. Read before touching `model_switch.py`, `tasks/reindex_*`, `search_maintenance_task.py` or anything that creates, deletes or repopulates the chunk index.
 
+## Since #1232 Lane A: a switch is a rebuild and an alias swap
+
+The history below describes the destructive model this replaced. Today
+`apply_embedding_model_switch` validates the model and queues `search.chunk_rebuild_start`;
+it persists nothing. The rebuild copies the corpus into a new versioned index in the new
+model's space, and the settings, the ML active model and the live ingest pipeline move only
+at the swap (`model_switch.activate_embedding_model`), so queries never meet an index built
+by another model. `recreate_index_for_dimension` and the coordinator's dimension
+reconciliation are deleted; a stale `_INDEX_VERSION` starts a rebuild instead of a delete.
+Rollback (`POST /search/rebuild/rollback`) re-copies what was written since the swap into the
+retained index with ITS spec, so the previous model must still be servable.
+
+### Topology (moved from `services/search/CLAUDE.md`)
+
+- **Versioned indices behind two aliases (#1232 Lane A, `chunk_index_topology.py`).** Storage is
+  `transcript_chunks_v6_0001`, `_0002`, ... each carrying its `EmbeddingSpec` in `_meta.embedding`.
+  `transcript_search` (`read_alias()`) names the ONE live index: every search, count,
+  aggregation and kNN read. `transcript_chunks` (`settings.OPENSEARCH_CHUNKS_INDEX`, the write
+  alias) names the live index as `is_write_index` plus any building or retained index: bulk
+  writes land only in the write index, `update_by_query`/`delete_by_query` reach every member,
+  so an ACL revoke or an erasure mid-rebuild is not lost. A by-id read (`mget`) names the
+  concrete write index (`indexing/target.py`). `tests/unit/test_chunks_index_read_write_discipline.py`
+  fails on a read through the write alias or a rewrite through the read alias. A legacy
+  concrete `transcript_chunks` is cloned behind the aliases once (`chunk_index_migration.py`,
+  hourly `search.chunk_index_maintain`). Every alias move is ONE atomic `_aliases` call through
+  `opensearch_service/alias_swap.py` (plane-agnostic: the speaker cutover adopts it).
+- **Nothing deletes the live index to change it.** A model switch, a schema bump or a window
+  change is a REBUILD into a new versioned index and an atomic swap (`chunk_rebuild.py`,
+  `tasks/chunk_rebuild_task.py`, `POST /search/rebuild*`): copy every owner's files, re-copy the
+  files ordinary writes touched meanwhile (dirty set, marked in `BulkIndexMixin`), verify per-file
+  counts and access tuples, activate the model, swap, keep the previous index
+  `SEARCH_INDEX_ROLLBACK_RETENTION_HOURS` (168) for rewrites and rollback. The run record is
+  Redis-only (owner D7's Postgres table is a follow-up). Only the corruption repair still
+  replaces the live index destructively (`index_health._replace_live_index`, one alias call).
+
 ## Switching the embedding model (#437) — one implementation, and it fans out
 
 **Clearing a cache re-embeds nothing.** Two vectors from two different models occupy the same

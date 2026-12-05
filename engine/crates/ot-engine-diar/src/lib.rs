@@ -3,7 +3,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod embed;
 pub mod error;
+pub mod h2d;
 pub mod result;
 pub mod types;
 

@@ -70,7 +70,7 @@ def test_the_overview_names_each_slot_with_its_replicas_and_tenants(
         w.db,
         space_key=f"s-{uuid.uuid4().hex[:8]}",
         spec={
-            "model": served.identity.model,
+            "model": served.space_identity.model,
             "revision": None,
             "dimension": 384,
             "window_tokens": 256,
@@ -85,8 +85,14 @@ def test_the_overview_names_each_slot_with_its_replicas_and_tenants(
     assert response.status_code == status.HTTP_200_OK, response.text
     body = response.json()
     (slot,) = body["slots"]
-    assert (slot["model"], slot["replicas"], slot["dimension"]) == (served.identity.model, 2, 384)
-    assert slot["catalog_name"] == MODEL and slot["fingerprint"] == served.identity.fingerprint()
+    assert (slot["model"], slot["replicas"], slot["dimension"]) == (
+        served.space_identity.model,
+        2,
+        384,
+    )
+    assert (
+        slot["catalog_name"] == MODEL and slot["fingerprint"] == served.space_identity.fingerprint()
+    )
     assert space.space_key in slot["space_keys"]
     row = next(s for s in body["spaces"] if s["space"]["uuid"] == str(space.uuid))
     assert row["health"] == "ok" and row["tenants"] == 0

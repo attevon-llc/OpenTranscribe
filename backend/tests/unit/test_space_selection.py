@@ -53,14 +53,14 @@ def test_a_served_allowed_model_is_accepted_and_names_a_new_space():
         live_space_keys=[],
         max_spaces=3,
     )
-    assert got.identity.model == "sentence-transformers/all-mpnet-base-v2"
+    assert got.space_identity.model == "sentence-transformers/all-mpnet-base-v2"
     assert got.space_key.startswith("all-mpnet-base-v2-768-w128-")
     assert got.needs_new_space
 
 
 def test_a_space_that_is_already_live_is_reused_even_at_the_bound():
     served = _served((MPNET, 768))
-    key = served.spaces[0].identity.space_key()
+    key = served.spaces[0].space_identity.space_key()
     got = sel.select_model(
         MPNET, allow_list=[MPNET], served=served, live_space_keys=[key, "b", "c"], max_spaces=3
     )

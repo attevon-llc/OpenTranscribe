@@ -71,12 +71,12 @@ def test_a_multi_model_server_and_a_tei_server_build_fingerprint_to_urls():
     reg = registry.discover(
         ["http://engine:8080", "http://tei-b:80"], probe=probe, tokenizer_sha=_sha
     )
-    models = {s.identity.model: s for s in reg.spaces}
+    models = {s.space_identity.model: s for s in reg.spaces}
     assert set(models) == {MINILM, MPNET, "sentence-transformers/all-distilroberta-v1"}
-    assert models[MPNET].identity.dimension == 768
+    assert models[MPNET].space_identity.dimension == 768
     assert models[MPNET].urls == ("http://engine:8080",)
     # TEI /info has no dimension: it comes from the catalog, not a probe.
-    assert models["sentence-transformers/all-distilroberta-v1"].identity.dimension == 768
+    assert models["sentence-transformers/all-distilroberta-v1"].space_identity.dimension == 768
     assert probe.dimension_calls == []
 
 
@@ -87,7 +87,7 @@ def test_two_urls_with_one_fingerprint_are_replicas_used_round_robin():
     reg = registry.discover(["http://a:80", "http://b:80"], probe=probe, tokenizer_sha=_sha)
     [served] = reg.spaces
     assert served.urls == ("http://a:80", "http://b:80")
-    fp = served.identity.fingerprint()
+    fp = served.space_identity.fingerprint()
     assert [reg.pick_url(fp) for _ in range(4)] == ["http://a:80", "http://b:80"] * 2
     assert reg.pick_url("unknown") is None
 
@@ -110,7 +110,7 @@ def test_an_unreachable_url_is_left_out_and_an_unknown_model_is_probed_for_its_d
     )
     reg = registry.discover(["http://down:80", "http://tei:80"], probe=probe, tokenizer_sha=_sha)
     [served] = reg.spaces
-    assert served.identity.dimension == 1024
+    assert served.space_identity.dimension == 1024
     assert probe.dimension_calls == [("http://tei:80", "acme/custom-embedder")]
     assert (
         registry.discover(

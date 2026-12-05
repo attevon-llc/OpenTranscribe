@@ -53,13 +53,13 @@ class Selection:
 
     Attributes:
         model_id: The catalog name picked.
-        identity: The served model's pinned identity (it names the target space).
+        space_identity: The served model's pinned identity (it names the target space).
         space_key: ``identity.space_key()``.
         needs_new_space: No live space carries this key yet.
     """
 
     model_id: str
-    identity: SpaceIdentity
+    space_identity: SpaceIdentity
     space_key: str
     needs_new_space: bool
 

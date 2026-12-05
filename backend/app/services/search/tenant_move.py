@@ -68,18 +68,18 @@ class MoveRequest:
     Attributes:
         organization_id: The tenant (``None`` = the personal scope).
         model_name: Catalog name of the target model.
-        identity: The served model's pinned identity (it names the target space).
+        space_identity: The served model's pinned identity (it names the target space).
         triggered_by: The admin's user id.
     """
 
     organization_id: int | None
     model_name: str
-    identity: SpaceIdentity
+    space_identity: SpaceIdentity
     triggered_by: int | None
 
     @property
     def space_key(self) -> str:
-        return self.identity.space_key()
+        return self.space_identity.space_key()
 
     @property
     def spec(self) -> EmbeddingSpec:
@@ -136,7 +136,7 @@ def _ensure_family(request: MoveRequest) -> tuple[db.SpaceRow, str, bool]:
     client = _os()
     spec = request.spec
     key = request.space_key
-    spec_dict = {**topology.spec_to_meta(spec), **request.identity.meta_keys()}
+    spec_dict = {**topology.spec_to_meta(spec), **request.space_identity.meta_keys()}
     row = db.open_space(key, spec_dict)
     family = target_family(request.organization_id, key, spec_dict)
     live = topology.describe(client, family).live_index
@@ -146,7 +146,7 @@ def _ensure_family(request: MoveRequest) -> tuple[db.SpaceRow, str, bool]:
         return row, live, False
     index = topology.next_index_name(topology.list_versioned_indices(client, key), space_key=key)
     # Nobody reads the new family yet, so it takes the bulk-load settings until the flip.
-    create_versioned_index(index, spec, building=True, identity=request.identity)
+    create_versioned_index(index, spec, building=True, identity=request.space_identity)
     apply_alias_actions(client, topology.create_actions(index, key))
     logger.info("Created vector space family %s (%s)", index, key)
     return row, index, True

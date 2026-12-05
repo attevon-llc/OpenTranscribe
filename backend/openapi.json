@@ -5346,6 +5346,15 @@
         "title": "CreateGrantBody",
         "type": "object"
       },
+      "CsvKind": {
+        "description": "``kind`` of the admin CSV export.",
+        "enum": [
+          "skipped",
+          "review"
+        ],
+        "title": "CsvKind",
+        "type": "string"
+      },
       "DecisionNoteBody": {
         "description": "Deny / revoke. The note goes to the audit event only, never to the grant row.",
         "properties": {
@@ -14617,6 +14626,35 @@
         "title": "PendingAccount",
         "type": "object"
       },
+      "PhaseProgressOut": {
+        "description": "Items finished and total for one item phase (1 = human-linked, 2 = machine, 3 = rest).",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase",
+          "done",
+          "total",
+          "percent"
+        ],
+        "title": "PhaseProgressOut",
+        "type": "object"
+      },
       "PipelineIssueOut": {
         "properties": {
           "code": {
@@ -17611,6 +17649,57 @@
         "title": "ReprocessRequest",
         "type": "object"
       },
+      "ResolveOutcome": {
+        "description": "What the answer did: closed the review, or queued a re-measure that may close it later.",
+        "enum": [
+          "resolved",
+          "reembed_queued"
+        ],
+        "title": "ResolveOutcome",
+        "type": "string"
+      },
+      "ResolveReviewRequest": {
+        "description": "``POST /speaker-reviews/{uuid}/resolve``.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ReviewAction"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ResolveReviewRequest",
+        "type": "object"
+      },
+      "ResolveReviewResponse": {
+        "description": "``resolved`` closed the review; ``reembed_queued`` leaves it open until a vector lands.",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ResolveOutcome"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_uuid": {
+            "title": "Review Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_uuid",
+          "outcome",
+          "resolution"
+        ],
+        "title": "ResolveReviewResponse",
+        "type": "object"
+      },
       "RetentionConfig": {
         "description": "Response schema for file retention configuration",
         "properties": {
@@ -17931,6 +18020,50 @@
         },
         "title": "RetryConfigUpdate",
         "type": "object"
+      },
+      "ReviewAction": {
+        "description": "What a person may answer to a review (API ``action``; i18n ``speakers.review.action.*``).\n\nNot stored: a resolution records the outcome (:class:`ReviewResolution`).\n``reembed`` re-measures a ``low_quality`` voice and leaves the review open until a vector\nlands; it is offered only when the run measured a quality figure, because a single-window\nvoice (no figure) comes back the same on every try.",
+        "enum": [
+          "keep",
+          "accept",
+          "unlink",
+          "reembed"
+        ],
+        "title": "ReviewAction",
+        "type": "string"
+      },
+      "ReviewNote": {
+        "description": "Why a review shows the actions it shows (API ``note``; i18n ``speakers.review.note.*``).",
+        "enum": [
+          "proposal",
+          "single_window",
+          "voiceprints_off"
+        ],
+        "title": "ReviewNote",
+        "type": "string"
+      },
+      "ReviewReason": {
+        "description": "``speaker_identity_review.reason``.",
+        "enum": [
+          "rematch_disagrees",
+          "low_confidence",
+          "outlier",
+          "low_quality",
+          "media_missing"
+        ],
+        "title": "ReviewReason",
+        "type": "string"
+      },
+      "ReviewResolution": {
+        "description": "``speaker_identity_review.resolution``.",
+        "enum": [
+          "kept",
+          "accepted",
+          "unlinked",
+          "gone"
+        ],
+        "title": "ReviewResolution",
+        "type": "string"
       },
       "S3ConnectionTestResponse": {
         "properties": {
@@ -21030,6 +21163,189 @@
         "title": "SpeakerMetadataHint",
         "type": "object"
       },
+      "SpeakerReviewItem": {
+        "description": "One open review, as the review queue shows it.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "candidate_profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Profile Name"
+          },
+          "candidate_profile_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Profile Uuid"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "confidence_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Display"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Profile Name"
+          },
+          "current_profile_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Profile Uuid"
+          },
+          "file_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Title"
+          },
+          "file_uuid": {
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReviewReason"
+          },
+          "speaker_label": {
+            "title": "Speaker Label",
+            "type": "string"
+          },
+          "speaker_uuid": {
+            "title": "Speaker Uuid",
+            "type": "string"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "reason",
+          "created_at",
+          "speaker_uuid",
+          "file_uuid",
+          "file_title",
+          "speaker_label",
+          "current_profile_uuid",
+          "current_profile_name",
+          "candidate_profile_uuid",
+          "candidate_profile_name",
+          "confidence",
+          "confidence_display",
+          "actions",
+          "note",
+          "preview_url"
+        ],
+        "title": "SpeakerReviewItem",
+        "type": "object"
+      },
+      "SpeakerReviewPage": {
+        "description": "``GET /speaker-reviews``: newest first; pass ``next_cursor`` back as ``cursor``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SpeakerReviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SpeakerReviewPage",
+        "type": "object"
+      },
       "SpeakerSuggestion": {
         "description": "Where the speaker's CURRENT recommendation in ``suggested_name`` came from (read-only).",
         "properties": {
@@ -23554,6 +23870,22 @@
           "recent_runs"
         ],
         "title": "TenantSearchModel",
+        "type": "object"
+      },
+      "ThrottleRequest": {
+        "description": "``PUT /admin/voiceprint-upgrade/throttle``: the run's duty cycle, in percent.",
+        "properties": {
+          "pct": {
+            "maximum": 100.0,
+            "minimum": 5.0,
+            "title": "Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pct"
+        ],
+        "title": "ThrottleRequest",
         "type": "object"
       },
       "Token": {
@@ -26759,6 +27091,221 @@
           "api_version"
         ],
         "title": "VersionResponse",
+        "type": "object"
+      },
+      "VoiceprintUpgradeBanner": {
+        "description": "``GET /voiceprint-upgrade/banner``: ``state = none`` hides the banner.",
+        "properties": {
+          "my_open_reviews": {
+            "title": "My Open Reviews",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "show": {
+            "title": "Show",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "running",
+              "paused",
+              "stopped",
+              "verifying",
+              "complete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "percent",
+          "my_open_reviews",
+          "show"
+        ],
+        "title": "VoiceprintUpgradeBanner",
+        "type": "object"
+      },
+      "VoiceprintUpgradeStatus": {
+        "description": "``GET /admin/voiceprint-upgrade``: the run, with its display fields.",
+        "properties": {
+          "available_actions": {
+            "items": {
+              "enum": [
+                "pause",
+                "resume",
+                "stop"
+              ],
+              "type": "string"
+            },
+            "title": "Available Actions",
+            "type": "array"
+          },
+          "can_operate": {
+            "default": false,
+            "title": "Can Operate",
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "engine_fingerprint": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Fingerprint"
+          },
+          "eta_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Display"
+          },
+          "eta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta S"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "legacy_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Kind"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
+          "percent": {
+            "default": 0,
+            "title": "Percent",
+            "type": "integer"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseProgressOut"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "rate_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Display"
+          },
+          "rate_per_min": {
+            "default": 0.0,
+            "title": "Rate Per Min",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "running",
+              "paused",
+              "stopped",
+              "verifying",
+              "complete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "throttle_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Throttle Pct"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "VoiceprintUpgradeStatus",
         "type": "object"
       },
       "WatchSourceCreate": {
@@ -35972,6 +36519,206 @@
           }
         ],
         "summary": "Admin Unlock Account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade": {
+      "get": {
+        "description": "The run's state, per-phase progress, rate and ETA (admins read, super_admins operate).",
+        "operationId": "get_upgrade_status_api_admin_voiceprint_upgrade_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Upgrade Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade/export.csv": {
+      "get": {
+        "description": "Stream the run's skipped items or reviews: uuids, status, reason, raw cosine, time.\n\nNo names, titles or transcript text. Cursor-paged, so the size of the run never matters.",
+        "operationId": "export_upgrade_csv_api_admin_voiceprint_upgrade_export_csv_get",
+        "parameters": [
+          {
+            "description": "skipped: skipped or failed items; review: reviews",
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CsvKind",
+              "description": "skipped: skipped or failed items; review: reviews"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export Upgrade Csv",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade/pause": {
+      "post": {
+        "description": "Finish the file in flight, then schedule nothing more. Idempotent.",
+        "operationId": "pause_upgrade_api_admin_voiceprint_upgrade_pause_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Pause Upgrade",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade/resume": {
+      "post": {
+        "description": "Continue from the cursor. Idempotent (a duplicate step stands down on the run's lease).",
+        "operationId": "resume_upgrade_api_admin_voiceprint_upgrade_resume_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resume Upgrade",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade/stop": {
+      "post": {
+        "description": "Stop now; the items in flight stay pending. Idempotent.",
+        "operationId": "stop_upgrade_api_admin_voiceprint_upgrade_stop_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Stop Upgrade",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/voiceprint-upgrade/throttle": {
+      "put": {
+        "description": "Set the run's duty cycle (5..100 %, 422 outside); it applies from the next step.",
+        "operationId": "set_upgrade_throttle_api_admin_voiceprint_upgrade_throttle_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThrottleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Upgrade Throttle",
         "tags": [
           "admin"
         ]
@@ -53722,6 +54469,133 @@
         ]
       }
     },
+    "/api/speaker-reviews": {
+      "get": {
+        "description": "Open reviews the caller may answer, newest first (own; an org admin's also the org's).",
+        "operationId": "list_speaker_reviews_api_speaker_reviews_get",
+        "parameters": [
+          {
+            "description": "next_cursor of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeakerReviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Speaker Reviews",
+        "tags": [
+          "speaker-reviews"
+        ]
+      }
+    },
+    "/api/speaker-reviews/{review_uuid}/resolve": {
+      "post": {
+        "description": "Answer one review: keep, accept, unlink or reembed (only the actions the list offered).\n\n404: no such review, or not the caller's to answer. 409: already answered, the candidate\nwas refused earlier or is gone, or the file is under a legal hold. 400: action not offered.",
+        "operationId": "resolve_speaker_review_api_speaker_reviews__review_uuid__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_uuid",
+            "required": true,
+            "schema": {
+              "title": "Review Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resolve Speaker Review",
+        "tags": [
+          "speaker-reviews"
+        ]
+      }
+    },
     "/api/speakers": {
       "get": {
         "description": "List all speakers for the current user with intelligent suggestions.\n\nThis endpoint provides comprehensive speaker data including:\n- Basic speaker information and verification status\n- Automatic profile assignments when speakers are labeled\n- Smart profile suggestions via embedding similarity\n- Pre-filtered, consolidated suggestions ready for frontend display\n\nAll business logic for speaker suggestions and filtering is handled server-side.\nThe frontend receives clean, ready-to-display data without needing additional processing.\n\nArgs:\n    verified_only (bool): If true, return only verified speakers.\n    file_uuid (Optional[str]): If provided, return only speakers associated with this file.\n    for_filter (bool): If true, return only speakers with distinct display names for filtering.\n    q, limit, profile_id, is_profile, include_unnamed: ``for_filter=True`` only —\n        server-side type-to-search (substring, case-insensitive), page size, profile\n        scoping, and whether to also offer unlabeled diarization labels (#743).\n        Ignored otherwise.\n\nReturns:\n    List[dict]: Speaker objects with embedded suggestion data and profile information.",
@@ -59251,6 +60125,33 @@
         "summary": "Running build identity",
         "tags": [
           "version"
+        ]
+      }
+    },
+    "/api/voiceprint-upgrade/banner": {
+      "get": {
+        "description": "Every user's banner: the run's state and percent, and how many reviews await them.",
+        "operationId": "get_upgrade_banner_api_voiceprint_upgrade_banner_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceprintUpgradeBanner"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Upgrade Banner",
+        "tags": [
+          "voiceprint-upgrade"
         ]
       }
     },

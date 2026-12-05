@@ -3153,6 +3153,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/voiceprint-upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upgrade Status
+         * @description The run's state, per-phase progress, rate and ETA (admins read, super_admins operate).
+         */
+        get: operations["get_upgrade_status_api_admin_voiceprint_upgrade_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/voiceprint-upgrade/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Upgrade Csv
+         * @description Stream the run's skipped items or reviews: uuids, status, reason, raw cosine, time.
+         *
+         *     No names, titles or transcript text. Cursor-paged, so the size of the run never matters.
+         */
+        get: operations["export_upgrade_csv_api_admin_voiceprint_upgrade_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/voiceprint-upgrade/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Upgrade
+         * @description Finish the file in flight, then schedule nothing more. Idempotent.
+         */
+        post: operations["pause_upgrade_api_admin_voiceprint_upgrade_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/voiceprint-upgrade/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Upgrade
+         * @description Continue from the cursor. Idempotent (a duplicate step stands down on the run's lease).
+         */
+        post: operations["resume_upgrade_api_admin_voiceprint_upgrade_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/voiceprint-upgrade/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Upgrade
+         * @description Stop now; the items in flight stay pending. Idempotent.
+         */
+        post: operations["stop_upgrade_api_admin_voiceprint_upgrade_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/voiceprint-upgrade/throttle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Upgrade Throttle
+         * @description Set the run's duty cycle (5..100 %, 422 outside); it applies from the next step.
+         */
+        put: operations["set_upgrade_throttle_api_admin_voiceprint_upgrade_throttle_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/youtube-settings": {
         parameters: {
             query?: never;
@@ -10442,6 +10564,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/speaker-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Speaker Reviews
+         * @description Open reviews the caller may answer, newest first (own; an org admin's also the org's).
+         */
+        get: operations["list_speaker_reviews_api_speaker_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speaker-reviews/{review_uuid}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Speaker Review
+         * @description Answer one review: keep, accept, unlink or reembed (only the actions the list offered).
+         *
+         *     404: no such review, or not the caller's to answer. 409: already answered, the candidate
+         *     was refused earlier or is gone, or the file is under a legal hold. 400: action not offered.
+         */
+        post: operations["resolve_speaker_review_api_speaker_reviews__review_uuid__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/speakers": {
         parameters: {
             query?: never;
@@ -12702,6 +12867,26 @@ export interface paths {
          *     both assert against it.
          */
         get: operations["get_version_api_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voiceprint-upgrade/banner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upgrade Banner
+         * @description Every user's banner: the run's state and percent, and how many reviews await them.
+         */
+        get: operations["get_upgrade_banner_api_voiceprint_upgrade_banner_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15911,6 +16096,12 @@ export interface components {
             /** Subject User Uuid */
             subject_user_uuid?: string | null;
         };
+        /**
+         * CsvKind
+         * @description ``kind`` of the admin CSV export.
+         * @enum {string}
+         */
+        CsvKind: "skipped" | "review";
         /**
          * DecisionNoteBody
          * @description Deny / revoke. The note goes to the audit event only, never to the grant row.
@@ -19718,6 +19909,20 @@ export interface components {
              */
             uuid: string;
         };
+        /**
+         * PhaseProgressOut
+         * @description Items finished and total for one item phase (1 = human-linked, 2 = machine, 3 = rest).
+         */
+        PhaseProgressOut: {
+            /** Done */
+            done: number;
+            /** Percent */
+            percent: number;
+            /** Phase */
+            phase: number;
+            /** Total */
+            total: number;
+        };
         /** PipelineIssueOut */
         PipelineIssueOut: {
             /**
@@ -21095,6 +21300,29 @@ export interface components {
             whisper_model?: string | null;
         };
         /**
+         * ResolveOutcome
+         * @description What the answer did: closed the review, or queued a re-measure that may close it later.
+         * @enum {string}
+         */
+        ResolveOutcome: "resolved" | "reembed_queued";
+        /**
+         * ResolveReviewRequest
+         * @description ``POST /speaker-reviews/{uuid}/resolve``.
+         */
+        ResolveReviewRequest: {
+            action: components["schemas"]["ReviewAction"];
+        };
+        /**
+         * ResolveReviewResponse
+         * @description ``resolved`` closed the review; ``reembed_queued`` leaves it open until a vector lands.
+         */
+        ResolveReviewResponse: {
+            outcome: components["schemas"]["ResolveOutcome"];
+            resolution: components["schemas"]["ReviewResolution"] | null;
+            /** Review Uuid */
+            review_uuid: string;
+        };
+        /**
          * RetentionConfig
          * @description Response schema for file retention configuration
          */
@@ -21219,6 +21447,35 @@ export interface components {
             /** Retry Limit Enabled */
             retry_limit_enabled?: boolean | null;
         };
+        /**
+         * ReviewAction
+         * @description What a person may answer to a review (API ``action``; i18n ``speakers.review.action.*``).
+         *
+         *     Not stored: a resolution records the outcome (:class:`ReviewResolution`).
+         *     ``reembed`` re-measures a ``low_quality`` voice and leaves the review open until a vector
+         *     lands; it is offered only when the run measured a quality figure, because a single-window
+         *     voice (no figure) comes back the same on every try.
+         * @enum {string}
+         */
+        ReviewAction: "keep" | "accept" | "unlink" | "reembed";
+        /**
+         * ReviewNote
+         * @description Why a review shows the actions it shows (API ``note``; i18n ``speakers.review.note.*``).
+         * @enum {string}
+         */
+        ReviewNote: "proposal" | "single_window" | "voiceprints_off";
+        /**
+         * ReviewReason
+         * @description ``speaker_identity_review.reason``.
+         * @enum {string}
+         */
+        ReviewReason: "rematch_disagrees" | "low_confidence" | "outlier" | "low_quality" | "media_missing";
+        /**
+         * ReviewResolution
+         * @description ``speaker_identity_review.resolution``.
+         * @enum {string}
+         */
+        ReviewResolution: "kept" | "accepted" | "unlinked" | "gone";
         /** S3ConnectionTestResponse */
         S3ConnectionTestResponse: {
             /** Bucket */
@@ -22463,6 +22720,55 @@ export interface components {
             source?: string | null;
         };
         /**
+         * SpeakerReviewItem
+         * @description One open review, as the review queue shows it.
+         */
+        SpeakerReviewItem: {
+            /** Actions */
+            actions: components["schemas"]["ReviewAction"][];
+            /** Candidate Profile Name */
+            candidate_profile_name: string | null;
+            /** Candidate Profile Uuid */
+            candidate_profile_uuid: string | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Confidence Display */
+            confidence_display: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Profile Name */
+            current_profile_name: string | null;
+            /** Current Profile Uuid */
+            current_profile_uuid: string | null;
+            /** File Title */
+            file_title: string | null;
+            /** File Uuid */
+            file_uuid: string;
+            note: components["schemas"]["ReviewNote"] | null;
+            /** Preview Url */
+            preview_url: string | null;
+            reason: components["schemas"]["ReviewReason"];
+            /** Speaker Label */
+            speaker_label: string;
+            /** Speaker Uuid */
+            speaker_uuid: string;
+            /** Uuid */
+            uuid: string;
+        };
+        /**
+         * SpeakerReviewPage
+         * @description ``GET /speaker-reviews``: newest first; pass ``next_cursor`` back as ``cursor``.
+         */
+        SpeakerReviewPage: {
+            /** Items */
+            items: components["schemas"]["SpeakerReviewItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
          * SpeakerSuggestion
          * @description Where the speaker's CURRENT recommendation in ``suggested_name`` came from (read-only).
          */
@@ -23650,6 +23956,14 @@ export interface components {
             open_run?: components["schemas"]["SpaceRun"] | null;
             /** Recent Runs */
             recent_runs: components["schemas"]["SpaceRun"][];
+        };
+        /**
+         * ThrottleRequest
+         * @description ``PUT /admin/voiceprint-upgrade/throttle``: the run's duty cycle, in percent.
+         */
+        ThrottleRequest: {
+            /** Pct */
+            pct: number;
         };
         /** Token */
         Token: {
@@ -25150,6 +25464,79 @@ export interface components {
             git_sha: string;
             /** Version */
             version: string;
+        };
+        /**
+         * VoiceprintUpgradeBanner
+         * @description ``GET /voiceprint-upgrade/banner``: ``state = none`` hides the banner.
+         */
+        VoiceprintUpgradeBanner: {
+            /** My Open Reviews */
+            my_open_reviews: number;
+            /** Percent */
+            percent: number;
+            /** Show */
+            show: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "running" | "paused" | "stopped" | "verifying" | "complete" | "failed";
+        };
+        /**
+         * VoiceprintUpgradeStatus
+         * @description ``GET /admin/voiceprint-upgrade``: the run, with its display fields.
+         */
+        VoiceprintUpgradeStatus: {
+            /** Available Actions */
+            available_actions?: ("pause" | "resume" | "stop")[];
+            /**
+             * Can Operate
+             * @default false
+             */
+            can_operate: boolean;
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Engine Fingerprint */
+            engine_fingerprint?: {
+                [key: string]: unknown;
+            } | null;
+            /** Eta Display */
+            eta_display?: string | null;
+            /** Eta S */
+            eta_s?: number | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Legacy Kind */
+            legacy_kind?: string | null;
+            /** Pause Reason */
+            pause_reason?: string | null;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            /** Phase */
+            phase?: string | null;
+            /** Phases */
+            phases?: components["schemas"]["PhaseProgressOut"][];
+            /** Rate Display */
+            rate_display?: string | null;
+            /**
+             * Rate Per Min
+             * @default 0
+             */
+            rate_per_min: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "running" | "paused" | "stopped" | "verifying" | "complete" | "failed";
+            /** Throttle Pct */
+            throttle_pct?: number | null;
         };
         /**
          * WatchSourceCreate
@@ -30330,6 +30717,151 @@ export interface operations {
                     "application/json": {
                         [key: string]: boolean;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upgrade_status_api_admin_voiceprint_upgrade_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeStatus"];
+                };
+            };
+        };
+    };
+    export_upgrade_csv_api_admin_voiceprint_upgrade_export_csv_get: {
+        parameters: {
+            query: {
+                /** @description skipped: skipped or failed items; review: reviews */
+                kind: components["schemas"]["CsvKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_upgrade_api_admin_voiceprint_upgrade_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeStatus"];
+                };
+            };
+        };
+    };
+    resume_upgrade_api_admin_voiceprint_upgrade_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeStatus"];
+                };
+            };
+        };
+    };
+    stop_upgrade_api_admin_voiceprint_upgrade_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeStatus"];
+                };
+            };
+        };
+    };
+    set_upgrade_throttle_api_admin_voiceprint_upgrade_throttle_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThrottleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeStatus"];
                 };
             };
             /** @description Validation Error */
@@ -40594,6 +41126,74 @@ export interface operations {
             };
         };
     };
+    list_speaker_reviews_api_speaker_reviews_get: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerReviewPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_speaker_review_api_speaker_reviews__review_uuid__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_speakers_api_speakers_get: {
         parameters: {
             query?: {
@@ -43999,6 +44599,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionResponse"];
+                };
+            };
+        };
+    };
+    get_upgrade_banner_api_voiceprint_upgrade_banner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceprintUpgradeBanner"];
                 };
             };
         };

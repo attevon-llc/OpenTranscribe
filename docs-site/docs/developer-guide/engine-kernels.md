@@ -40,7 +40,7 @@ cubin for the device, or the PTX for the driver to JIT, and never substitutes si
 
 The Whisper kernels (track WN) are their own project, `whisper` (`ot-whisper-kernels`, tier
 crates `ot-whisper-ptx-sm75` and `-sm80`, embedded by `ot-whisper`), in the same directory and
-built with the same image and pins. See [Whisper kernels](#whisper-kernels) below.
+built with the same image and pins. See [Whisper kernels](#whisper-kernels-whisper-project) below.
 
 ## The pins
 

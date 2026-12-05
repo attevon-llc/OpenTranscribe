@@ -152,16 +152,16 @@ def test_a_quarantined_files_voice_is_not_matched_and_comes_back_on_release(
     availability_indices,
     db_session,
 ):
-    from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
-    from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import SPEAKER_EMBEDDING_DIMENSION
+    from app.core.embedding_models import get_speaker_index_v5
     from app.services.opensearch_service.matching import find_matching_speaker
 
     user, admin = make_user(db_session), _admin(db_session)
     media_file = make_media_file(db_session, user)
-    vector = [((i % 5) + 1) / 10.0 for i in range(PYANNOTE_EMBEDDING_DIMENSION_V4)]
+    vector = [((i % 5) + 1) / 10.0 for i in range(SPEAKER_EMBEDDING_DIMENSION)]
     # Written without an availability value: a voiceprint from before the takedown field.
     availability_indices.index(
-        index=get_speaker_index_v4(),
+        index=get_speaker_index_v5(),
         id=str(uuid_pkg.uuid4()),
         refresh=True,
         body={

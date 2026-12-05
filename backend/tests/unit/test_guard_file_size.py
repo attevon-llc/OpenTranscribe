@@ -61,6 +61,8 @@ def _baseline(tmp_path: Path, *rows: tuple[str, int]) -> Path:
         ("frontend/scripts/a.mjs", 1001),
         ("scripts/a.sh", 1001),
         ("top.sh", 1001),
+        ("engine/crates/ot-engine-core/src/lib.rs", 1001),
+        ("engine/crates/ot-engine-server/tests/layering.rs", 1501),
         ("frontend/src/lib/a.svelte", 2001),
         ("docs-site/src/a.ts", 1001),
         ("backend/tests/unit/test_a.py", 1501),

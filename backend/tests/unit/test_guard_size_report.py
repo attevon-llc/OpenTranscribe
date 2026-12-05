@@ -33,6 +33,7 @@ _ONE_PER_GROUP = {
     "backend/app/a.py": ("Python (non-test)", 1100),
     "frontend/src/lib/a.ts": ("TypeScript/JS (non-test)", 1200),
     "scripts/a.sh": ("Shell (non-test)", 1300),
+    "engine/crates/a/src/lib.rs": ("Rust (non-test)", 1250),
     "backend/tests/unit/test_a.py": ("Tests (py/ts/js/sh)", 1600),
     "CLAUDE.md": ("CLAUDE.md", 450),
 }

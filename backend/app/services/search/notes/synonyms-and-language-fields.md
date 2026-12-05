@@ -26,8 +26,10 @@
   `search.synonyms.unsupported`, the UI says so. Multi-node clusters need the file on every node.
 - **Not offered:** per-tenant synonyms (an index analyzer is per index), a file upload, multi-word
   synonym highlighting (a synonym hit has no `<mark>`; SQ-H owns highlights).
-- **Known gap:** a `--fresh` stack must export its own `SEARCH_SYNONYMS_HOST_DIR`, or it edits the live
-  stack's rule file. `opentr.sh` is at its file-size cap, so that wiring needs a split first.
+- **`--fresh` isolation:** a fresh stack gets `.fresh/<name>/opensearch-synonyms`, created with
+  `$CONTAINER_UID_GID` before compose runs and removed by `fresh-destroy`
+  (`scripts/lib/fresh-synonyms.sh`; guarded by `test_fresh_synonyms_dir_isolation.py`). Only `start`
+  exports it, so other commands on a fresh stack resolve the default directory.
 
 ## Language fields
 

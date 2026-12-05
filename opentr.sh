@@ -2114,9 +2114,9 @@ fresh_destroy() {
     if [ -d "$diar_dir" ]; then
       diar_dir_left="$diar_dir"
     else
-      # Drop the now-empty per-deployment parent (.fresh/<name>/) too. `rmdir` refuses a
-      # non-empty directory, so this is a silent no-op if anything else still lives there.
-      rmdir "$(dirname "$diar_dir")" 2>/dev/null || true
+      # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
+      # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
+      fresh_synonyms_reclaim "$name"
     fi
   fi
 

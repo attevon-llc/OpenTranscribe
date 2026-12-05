@@ -613,6 +613,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search_models.py::deploy_neural_model",
             "search_models.py::undeploy_neural_model",
             "search_models.py::set_active_neural_model",
+            "search_synonyms.py::put_synonyms",
             "self_erasure.py::put_self_erasure_settings",
             "transcription_defaults.py::put_transcription_defaults",
             "user_settings_ai_features.py::update_auto_label_settings",

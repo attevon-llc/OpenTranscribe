@@ -26,6 +26,7 @@ that client and nothing above this module changes.
 from __future__ import annotations
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from collections.abc import Sequence
@@ -52,6 +53,8 @@ logger = logging.getLogger(__name__)
 
 #: How long a capacity answer is trusted before the next call checks the contract again.
 CAPACITY_TTL_S = 30.0
+#: How far a returned vector's length may be from 1 (float32 rounding is far below this).
+UNIT_NORM_TOLERANCE = 1e-3
 CAPACITY_TIMEOUT_S = 5.0
 
 
@@ -79,6 +82,7 @@ class EmbedResult:
 
     ref: str
     status: EmbedStatus
+    #: Unit length (checked here; an item whose vector is not is a ``decode_error``).
     vector: tuple[float, ...] | None
     quality: float | None
     windows_used: int
@@ -176,12 +180,23 @@ def _results(reply: pb.EmbedReply, refs: list[str]) -> list[EmbedResult]:
             out.append(EmbedResult(ref, "decode_error", None, None, 0))
         elif vector.skipped != pb.SKIP_REASON_UNSPECIFIED or not vector.vector:
             out.append(EmbedResult(ref, "insufficient_speech", None, None, vector.windows_used))
+        elif not _unit_norm(vector.vector):
+            # The contract promises L2-normalised vectors and every cosine downstream assumes
+            # it (numpy.dot read as raw cosine). Anything else is a fault, never written.
+            logger.error("Embed: item %s came back with a non-unit vector", ref)
+            out.append(EmbedResult(ref, "decode_error", None, None, int(vector.windows_used)))
         else:
             quality = float(vector.quality) if vector.HasField("quality") else None
             out.append(
                 EmbedResult(ref, "ok", tuple(vector.vector), quality, int(vector.windows_used))
             )
     return out
+
+
+def _unit_norm(values: Sequence[float]) -> bool:
+    """Finite and of length 1 within ``UNIT_NORM_TOLERANCE``."""
+    norm = math.sqrt(math.fsum(v * v for v in values))
+    return math.isfinite(norm) and abs(norm - 1.0) <= UNIT_NORM_TOLERANCE
 
 
 def _fingerprint(provenance: pb.Provenance) -> EmbedFingerprint:

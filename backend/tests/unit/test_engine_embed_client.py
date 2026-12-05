@@ -143,3 +143,18 @@ def test_a_refusal_carries_the_engines_retry_delay():
 def test_a_failure_without_details_still_names_its_status():
     err = embed_mod._call_error(_FailedCall(grpc.StatusCode.UNAVAILABLE, None))
     assert err.status == "UNAVAILABLE" and err.retry_after_s is None
+
+
+@pytest.mark.parametrize("values", [[1.0, 1.0], [0.0, 0.0], [float("nan"), 1.0]])
+def test_a_vector_that_is_not_unit_length_fails_its_item(values):
+    results, _ = embed_items(
+        bucket="m",
+        key="k",
+        audio_stream_index=None,
+        items=[EmbedItem("a", ((0.0, 2.0),))],
+        priority=Priority.BACKFILL,
+        job_id="j",
+        deadline_s=5.0,
+        transport=lambda r, d: _reply(pb.EmbedVector(item_id="a", vector=values, windows_used=1)),
+    )
+    assert results[0].status == "decode_error" and results[0].vector is None

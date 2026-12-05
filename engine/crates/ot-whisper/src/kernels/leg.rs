@@ -3,14 +3,17 @@
 //!
 //! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
 //! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
-//! cases live beside its launchers' lane: [`gelu_rows`] here for `wgelu`, more as areas land.
+//! cases are in their own file: [`enc`] for `wenc` and `wgelu`.
+
+pub mod enc;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use cudakit::cudarc::driver::{CudaSlice, CudaStream};
 use half::f16;
 
 use super::WhisperRuntime;
-use super::enc::Gelu;
 use crate::parity::{Agreement, ParityError, ToleranceFile, Verdict, compare_f16};
 
 /// One kernel case on the device against its oracle.
@@ -76,7 +79,9 @@ pub fn run(
     tolerances: &ToleranceFile,
     oracles: &LegOracles,
 ) -> Result<Vec<LegRow>, LegError> {
-    gelu_rows(runtime, tolerances, &oracles.gelu_table)
+    let mut rows = enc::gelu_rows(runtime, tolerances, &oracles.gelu_table)?;
+    rows.extend(enc::rows(runtime, tolerances)?);
+    Ok(rows)
 }
 
 /// Judges `agreement` with the tolerance of `kernel`.
@@ -95,68 +100,37 @@ pub(crate) fn judge(
     })
 }
 
-/// `wgelu_erf` over all 65,536 FP16 inputs against PyTorch's table (WN plan section 5.2, step 2).
-///
-/// NaN inputs must give NaN; they are compared by NaN-ness, not bits, since both sides only
-/// promise a NaN. Every other input is compared bit for bit under the kernel's tolerance.
-///
-/// # Errors
-///
-/// [`LegError::Oracle`] when the table is missing or not 128 KiB; a device error.
-pub fn gelu_rows(
-    runtime: &WhisperRuntime,
+/// Judges FP16 device output against an FP32 reference rounded to FP16.
+pub(crate) fn judge_f16(
+    kernel: &'static str,
+    case: String,
+    device: &[u16],
+    reference: &[f32],
     tolerances: &ToleranceFile,
-    table: &Path,
-) -> Result<Vec<LegRow>, LegError> {
-    let expected = read_table(table)?;
-    let gelu = Gelu::load(runtime)?;
-    let stream = runtime.stream();
-    let inputs: Vec<u16> = (0..=u16::MAX).collect();
-    let mut x = stream.clone_htod(&inputs)?;
-    gelu.launch(stream, &mut x.as_view_mut())?;
-    let got = stream.clone_dtoh(&x)?;
-    let (mut actual, mut oracle, mut nan_mismatches) = (Vec::new(), Vec::new(), 0usize);
-    for ((input, ours), theirs) in inputs.iter().zip(&got).zip(&expected) {
-        let (ours, theirs) = (f16::from_bits(*ours), f16::from_bits(*theirs));
-        if f16::from_bits(*input).is_nan() {
-            nan_mismatches += usize::from(!(ours.is_nan() && theirs.is_nan()));
-        } else {
-            actual.push(ours);
-            oracle.push(theirs);
-        }
-    }
-    let mut row = judge(
-        "wgelu_erf",
-        format!("all 65,536 FP16 inputs against {}", table.display()),
-        compare_f16(&actual, &oracle)?,
-        tolerances,
-    )?;
-    if nan_mismatches > 0 {
-        row.verdict.failures.push(format!(
-            "{nan_mismatches} NaN inputs without a NaN on both sides"
-        ));
-    }
-    Ok(vec![row])
+) -> Result<LegRow, LegError> {
+    let actual: Vec<f16> = device.iter().map(|bits| f16::from_bits(*bits)).collect();
+    let expected: Vec<f16> = reference.iter().map(|v| f16::from_f32(*v)).collect();
+    judge(kernel, case, compare_f16(&actual, &expected)?, tolerances)
 }
 
-/// The 65,536-entry FP16 table at `path`.
-fn read_table(path: &Path) -> Result<Vec<u16>, LegError> {
-    let oracle = |reason: String| LegError::Oracle {
-        path: path.to_owned(),
-        reason,
-    };
-    let bytes = std::fs::read(path).map_err(|error| {
-        oracle(format!(
-            "{error}; write it on a GPU with scripts/wn_oracle/oracle_gelu_table.py --out {}",
-            path.parent()
-                .map_or_else(String::new, |dir| dir.display().to_string())
-        ))
-    })?;
-    if bytes.len() != 2 * 65_536 {
-        return Err(oracle(format!("{} bytes, expected 131072", bytes.len())));
-    }
-    Ok(bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-        .collect())
+/// Deterministic FP16 values (held in `f32`) in about `[offset - scale, offset + scale)`:
+/// a low-discrepancy sequence through `sin`, so every case is reproducible run to run.
+pub fn fp16_values(len: usize, seed: u32, scale: f32, offset: f32) -> Vec<f32> {
+    let step = 0.618_034 * (seed as f32 + 1.0);
+    (0..len)
+        .map(|i| {
+            let t = (i % 65_521) as f32 * step + seed as f32;
+            f16::from_f32(offset + scale * (t.sin() * 1.7).sin()).to_f32()
+        })
+        .collect()
+}
+
+/// FP16 bits of FP32 values that are already FP16.
+pub(crate) fn bits(values: &[f32]) -> Vec<u16> {
+    values.iter().map(|v| f16::from_f32(*v).to_bits()).collect()
+}
+
+/// Uploads FP16 values as bits.
+pub(crate) fn upload(stream: &Arc<CudaStream>, values: &[f32]) -> Result<CudaSlice<u16>, LegError> {
+    Ok(stream.clone_htod(&bits(values))?)
 }

@@ -35,3 +35,27 @@ max_abs = 0.001
 # kernel calls the same libdevice erff in the same FP32 expression, so 0 differences are expected.
 [kernels.wgelu_erf]
 class = "one_rounding"
+
+# Copies: bit-exact.
+[kernels.wenc_im2col1]
+class = "exact"
+
+[kernels.wenc_im2col2]
+class = "exact"
+
+[kernels.wenc_fill_bias]
+class = "exact"
+
+[kernels.wenc_xkv_pack]
+class = "exact"
+
+# One FP32 add rounded once, as the reference computes it.
+[kernels.wenc_add_pos]
+class = "one_rounding"
+
+# FP32 statistics in another order than the reference's f64 ones.
+[kernels.wenc_layernorm]
+class = "accumulation_order"
+
+[kernels.wenc_add_layernorm]
+class = "accumulation_order"

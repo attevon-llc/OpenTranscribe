@@ -22,7 +22,15 @@ entry_points = ["topk_chunks", "topk_merge"]
 project = "whisper"
 name = "wenc"
 state = "source-only"
-entry_points = []
+entry_points = [
+  "wenc_im2col1",
+  "wenc_im2col2",
+  "wenc_add_pos",
+  "wenc_layernorm",
+  "wenc_add_layernorm",
+  "wenc_fill_bias",
+  "wenc_xkv_pack",
+]
 
 [[area]]
 project = "whisper"

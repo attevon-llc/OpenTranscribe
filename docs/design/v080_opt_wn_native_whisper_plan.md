@@ -448,11 +448,26 @@ Dates are targets from T0 = 2026-12-05. §9 gives the committed dates and what m
 | `kc`, `vc` | `[layers][R][T][d]` FP16 | `wdec_kv_write` | `wdec_self_attn` |
 | `xkv` | `[slots][layers][2][heads][1500][64]` FP16 | `wenc_xkv_pack` | cross-attention |
 | `score`, `len`, `nsp` | `[R]` f32, i32, f32 | search kernels, `wsearch_rules` | host check |
-| `fin_score`, `fin_len`, `fin_hist` | `[G][C]`, `[G][C]`, `[G][C][T]`, `C = round(W × patience)` | `wsearch_beam_apply` | host check |
-| `ctl` | `[G]`: width, temperature, repetition penalty, seed, max length | admission | `wsearch_*` |
+| `fin_score`, `fin_len`, `fin_hist` | `[G][F]`, `[G][F]`, `[G][F][T]`; `F = C + W − 1`, `C = round(W × patience)`; `fin_len = −1` marks an empty slot | `wsearch_beam_apply` | host check |
+| `ctl` | `[G]` × 16 u32: width, temperature, repetition penalty, seed (2 words), step limit, length penalty, `C`, `num_hypotheses`, sot index, max initial timestamp, window, mode (beam, greedy, sample) | admission | `wsearch_*` |
+| `gstate` | `[G]` × 8 u32: finished count, top-beam-finished, stored, status (running, done), phase (prompt, generating) | admission (zeroed), search kernels | search kernels, host check |
 | `align`, `tprob` | `[A][T][heads][1500]` FP16, `[A][T]` f32 | `wdec_cross_pv`, `wsearch_token_prob` | `walign_post`, host |
 
 Every buffer row starts on a 16-byte boundary (F7).
+
+LN-C2 fixed these details on 2026-12-05 (the words are `ot_whisper::lane::state::{ctl, gstate}`;
+the host reference of the search on these arrays is `ot-whisper/src/lane/host/search.rs`, built on
+LN-C3's `beam_step` and `RowRule::decide`):
+
+- A group's prompt is fed to its **first row only**; at the step that reads the prompt's last
+  token, every row the group uses takes its first choice from that row's logits, and the other
+  rows' `hist` point at the first row for the prompt positions.
+- Up to `W` hypotheses finish in the step whose count reaches `C`, so the store holds
+  `F = C + W − 1`. With a length penalty of 0 a window ends only on its top beam and more can
+  finish: the lowest raw score (the latest among equals) then gives way to a better one, which
+  keeps exactly what an unbounded list would return.
+- A finished hypothesis is a snapshot of its parent's history row; one that ends only at the step
+  limit also writes its last token at `(row0 + slot, pos + 1)`.
 
 **Lane overview:**
 

@@ -2032,8 +2032,10 @@ dependencies = [
  "libm",
  "libz-sys",
  "memmap2",
+ "ot-engine-core",
  "ot-whisper-ptx-sm75",
  "ot-whisper-ptx-sm80",
+ "proptest",
  "safetensors",
  "serde",
  "serde_json",
@@ -2042,6 +2044,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
+ "uuid",
 ]
 
 [[package]]
@@ -2050,6 +2053,9 @@ version = "0.8.0"
 dependencies = [
  "clap",
  "ot-whisper",
+ "safetensors",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]

@@ -150,6 +150,14 @@ impl LogitRules {
         }
     }
 
+    /// The processed log-softmax of one row: [`Self::apply`] to `logits`, then
+    /// [`Self::log_softmax`]. What the search decides from.
+    #[must_use]
+    pub fn log_probs(&self, generated: &[u32], mut logits: Vec<f32>) -> Vec<f32> {
+        self.apply(generated, &mut logits);
+        self.log_softmax(&logits)
+    }
+
     /// CTranslate2's CPU log-softmax, `x + (-max - ln(sum(exp(x - max))))`
     /// (`src/cpu/kernels.cc:431-451`), each output rounded to the arithmetic's type.
     #[must_use]

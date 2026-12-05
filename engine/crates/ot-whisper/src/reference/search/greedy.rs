@@ -34,10 +34,7 @@ pub struct Row {
     pub score: f32,
     /// Whether the row has emitted the end token or reached the step limit.
     pub finished: bool,
-    choice: Choice,
-    eot: u32,
-    step_limit: usize,
-    arithmetic: Arithmetic,
+    rule: RowRule,
 }
 
 impl Row {
@@ -48,10 +45,12 @@ impl Row {
             tokens: Vec::new(),
             score: 0.0,
             finished: false,
-            choice,
-            eot,
-            step_limit,
-            arithmetic,
+            rule: RowRule {
+                choice,
+                eot,
+                step_limit,
+                arithmetic,
+            },
         }
     }
 
@@ -64,6 +63,43 @@ impl Row {
             return;
         }
         let step = self.tokens.len();
+        let decision = self.rule.decide(log_probs, step);
+        self.score += decision.log_prob;
+        if decision.token != self.rule.eot {
+            self.tokens.push(decision.token);
+        }
+        self.finished = decision.finished;
+    }
+}
+
+/// One row's decision at one step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RowStep {
+    /// The chosen token (the end token included).
+    pub token: u32,
+    /// Its log probability, added to the row's score in `f32` (`:919-920`).
+    pub log_prob: f32,
+    /// Whether the row ends here: the end token, or the last step.
+    pub finished: bool,
+}
+
+/// What a row decides with. The host reference ([`Row`]) and the decode lane both apply it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RowRule {
+    /// How the token is chosen.
+    pub choice: Choice,
+    /// The end token.
+    pub eot: u32,
+    /// Decoding steps allowed (see [`crate::search::step_limit`]).
+    pub step_limit: usize,
+    /// Score arithmetic.
+    pub arithmetic: Arithmetic,
+}
+
+impl RowRule {
+    /// The decision at `step` from the row's processed log-softmax.
+    #[must_use]
+    pub fn decide(&self, log_probs: &[f32], step: usize) -> RowStep {
         let token = match self.choice {
             Choice::Best => argmax(log_probs),
             Choice::Sample { temperature, key } => {
@@ -74,14 +110,14 @@ impl Row {
                 })
             }
         };
-        self.score += log_probs
-            .get(token as usize)
-            .copied()
-            .unwrap_or(f32::NEG_INFINITY);
-        if token != self.eot {
-            self.tokens.push(token);
+        RowStep {
+            token,
+            log_prob: log_probs
+                .get(token as usize)
+                .copied()
+                .unwrap_or(f32::NEG_INFINITY),
+            finished: token == self.eot || step + 1 == self.step_limit,
         }
-        self.finished = token == self.eot || step + 1 == self.step_limit;
     }
 }
 

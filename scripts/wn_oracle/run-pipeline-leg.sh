@@ -11,6 +11,8 @@
 #                      faster-whisper model at <fw-models-dir>/<name>
 #   --models-dir DIR   exported native weights (default: $WN_MODELS_DIR)
 #   --fw-models-dir DIR   CTranslate2 models for the faster-whisper baseline (default: $WN_FW_MODELS_DIR)
+#   --oracle DIR       O-real-T outputs per model, <oracle>/<model>/{reference.json,reference.safetensors},
+#                      for the determinism step (default: $WN_ORACLE_DIR)
 #   --beam LIST        1,5 (default); 1 is the greedy mode, 5 the beam-5 mode
 #   --sets LIST        ami-test16,karpathy,karpathy-10m,ladder (default). The first three are
 #                      scored; ladder is speed only (the sweep reads it)
@@ -25,7 +27,7 @@
 #   <out>/<model>/fw/        faster-whisper hypotheses (once per leg) and their scores
 #   <out>/<model>/native/    ot-whisper-bench hypotheses and their scores
 #   <out>/<model>/gate-<set>-<mode>.md   parity_gate.py --family whisper --key-prefix wn.<set>.<mode>.
-# plus <out>/sweep.json and <out>/determinism.json. The faster-whisper scores are also copied to
+# plus <out>/sweep.json and <out>/<model>/determinism.json. The faster-whisper scores are also copied to
 # docs/benchmark-results/v080/wn/fw/scores_<set>_<mode>.json, where the gate rules read their baseline.
 set -euo pipefail
 
@@ -35,7 +37,7 @@ source "$here/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-gpu="" out="" models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}"
+gpu="" out="" models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}" oracle="${WN_ORACLE_DIR:-}"
 beams="1,5" sets="ami-test16,karpathy,karpathy-10m,ladder" refs="$LEG_REPO/benchmark/parity_refs" step_timeout=240
 while (( $# )); do
     case "$1" in
@@ -44,6 +46,7 @@ while (( $# )); do
         --models) models="${2:-}"; shift 2 ;;
         --models-dir) models_dir="${2:-}"; shift 2 ;;
         --fw-models-dir) fw_dir="${2:-}"; shift 2 ;;
+        --oracle) oracle="${2:-}"; shift 2 ;;
         --beam) beams="${2:-}"; shift 2 ;;
         --sets) sets="${2:-}"; shift 2 ;;
         --refs) refs="${2:-}"; shift 2 ;;
@@ -58,10 +61,11 @@ leg_check_gpu "$gpu"
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
 [[ "$beams" =~ ^[0-9]+(,[0-9]+)*$ ]] || leg_die "--beam must be a comma list of beam sizes"
 if (( LEG_DRY_RUN == 0 )); then
-    [[ -n "$models_dir" && -n "$fw_dir" ]] || leg_die "--models-dir and --fw-models-dir are required (or WN_MODELS_DIR, WN_FW_MODELS_DIR)"
+    [[ -n "$models_dir" && -n "$fw_dir" && -n "$oracle" ]] || leg_die "--models-dir, --fw-models-dir and --oracle are required (or WN_MODELS_DIR, WN_FW_MODELS_DIR, WN_ORACLE_DIR)"
 else
     models_dir="${models_dir:-<models-dir>}"
     fw_dir="${fw_dir:-<fw-models-dir>}"
+    oracle="${oracle:-<oracle-dir>}"
 fi
 # The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
 py="${WN_PYTHON:-/mnt/nvm/repos/transcribe-app/backend/venv/bin/python}"
@@ -121,6 +125,11 @@ for model in "${model_list[@]}"; do
 done
 leg_step "$step_timeout" "${bench[@]}" sweep --models-dir "$models_dir" --models "$models" --groups 1,2,4,8,16 \
     --beam "$beams" --report "$out/sweep.json"
-leg_step "$step_timeout" "${bench[@]}" determinism --models-dir "$models_dir" --models "$models" --groups 1,8 \
-    --set O200 --report "$out/determinism.json"
+# Determinism (LN-C2): the decode lane at G = 1 and 8 and in reverse refill order, on the O200 oracle
+# windows. It runs on the device the bench's lane is built for (host FP32 until the CUDA lane device lands).
+for model in "${model_list[@]}"; do
+    leg_step 1 mkdir -p "$out/$model"
+    leg_step "$step_timeout" "${bench[@]}" determinism --model "$models_dir/$model" --oracle "$oracle/$model" \
+        --groups 1,8 --beam "$beams" --report "$out/$model/determinism.json"
+done
 echo "pipeline leg done: $out"

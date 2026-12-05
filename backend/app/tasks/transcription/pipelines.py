@@ -29,6 +29,7 @@ from .user_settings import resolve_speaker_range
 if TYPE_CHECKING:
     from app.transcription import EngineConfig
     from app.transcription.engine.job import PreprocessResult
+    from app.transcription.engine.job import RawInferenceResult
 
 logger = logging.getLogger(__name__)
 
@@ -363,20 +364,34 @@ def _run_engine_pipeline(
     pre, _progress = _begin_transcribe_stage(ctx, local_wav_path, engine_config)
 
     raw = engine.run_gpu_stage(pre, progress_callback=_progress)
-    job_result = engine.run_cpu_finalize(raw)
+    return finalize_raw_inference(raw, ctx.file_id, default_asr_model=config.model_name)
 
-    # Both halves run on the GPU worker today. Log the split so the CPU-only tail is visible:
-    # that tail is what T4 would move off the GPU slot, and moving it is only worth the extra
-    # Redis hop if it is large next to the GPU stage it delays.
+
+def finalize_raw_inference(
+    raw: RawInferenceResult, file_id: int, *, default_asr_model: str | None
+) -> dict:
+    """The CPU finalize of an inference result, in the shape ``_process_and_save_critical`` reads.
+
+    The ONE implementation for both producers of a ``RawInferenceResult``: this process's GPU
+    stage (``_run_engine_pipeline``) and the engine's result (``engine_save``). Both run
+    ``Engine.run_cpu_finalize`` (dedup, speaker assignment) and neither reads audio from disk.
+    """
+    from app.transcription import Engine
+    from app.transcription.engine.config import EngineConfig
+
+    job_result = Engine(EngineConfig.from_snapshot(raw.config_snapshot)).run_cpu_finalize(raw)
+
+    # The CPU-only tail is logged apart from the GPU stage it follows: that is what the engine
+    # path moves off the GPU slot.
     logger.info(
         "TIMING: engine stages for file %s: %s",
-        ctx.file_id,
+        file_id,
         {k: round(v, 3) for k, v in sorted(job_result.stage_timings.items())},
     )
 
     raw_dict = job_result.to_pipeline_dict()
     raw_dict.setdefault("asr_provider", "local")
-    raw_dict.setdefault("asr_model", config.model_name)
+    raw_dict.setdefault("asr_model", default_asr_model)
     return raw_dict
 
 

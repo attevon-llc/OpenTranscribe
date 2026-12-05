@@ -153,6 +153,7 @@ def preprocess_for_transcription(
     source_language: str | None = None,
     translate_to_english: bool | None = None,
     whisper_model: str | None = None,
+    engine_route: dict | None = None,
 ) -> dict:
     """Download media, extract audio, upload to MinIO temp for GPU worker.
 
@@ -181,6 +182,7 @@ def preprocess_for_transcription(
             source_language,
             translate_to_english,
             whisper_model,
+            engine_route,
         )
 
 
@@ -195,6 +197,7 @@ def _run_preprocess(
     source_language: str | None,
     translate_to_english: bool | None,
     whisper_model: str | None,
+    engine_route: dict | None = None,
 ) -> dict:
     """The preprocess stage body (see ``preprocess_for_transcription``)."""
     from app.services.minio_service import upload_temp_audio
@@ -323,6 +326,7 @@ def _run_preprocess(
             "pipeline_plan": pipeline_plan,
             "whisper_model": whisper_model,
             "local_wav_path": local_wav_path,
+            "engine_route": engine_route,
         }
 
     except Exception as e:

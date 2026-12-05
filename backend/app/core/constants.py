@@ -878,3 +878,35 @@ SEARCH_SYNONYMS_FILE_NAME = "ot_synonyms.txt"
 SEARCH_SYNONYMS_MAX_RULES = 2000
 SEARCH_SYNONYMS_MAX_RULE_CHARS = 200
 SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
+
+
+# =============================================================================
+# Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
+# =============================================================================
+# Both keys are DB-backed ``SystemSettings`` read with ``get_setting``; no environment variable
+# and no restart. The engine path is opt-in: the deployment must also run the engine
+# (``./opentr.sh start dev --with-engine``), or every family below falls back to Python.
+ENGINE_PIPELINE_BACKEND_KEY = "engine.pipeline_backend"
+ENGINE_PIPELINE_BACKEND_PYTHON = "python"
+ENGINE_PIPELINE_BACKEND_ENGINE = "engine"
+DEFAULT_ENGINE_PIPELINE_BACKEND = ENGINE_PIPELINE_BACKEND_PYTHON  # flips only at gate G3
+
+# A comma separated list. A family not named here runs on the Python path. Each is added by
+# the coordinator when it passes its G2 rows.
+ENGINE_FAMILIES_KEY = "engine.engine_families"
+ENGINE_FAMILY_NAMES = ("parakeet", "whisper", "external")
+DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ()
+
+# Deadline of one job stream. The Celery visibility timeout is 6 h; a stream that outlives
+# the file's own duration ceiling is a stuck engine, not a long file.
+ENGINE_STREAM_TIMEOUT_S = 6 * 3600
+# How often the cancel flag and the worker-shutdown flag are read while a stream is open.
+ENGINE_CONTROL_POLL_S = 2.0
+# After a cancel was forwarded, how long the engine gets to end the stream before the task
+# drops the stream itself.
+ENGINE_CANCEL_GRACE_S = 10.0
+# ``RESOURCE_EXHAUSTED`` retries: not stage failures, so the bound is generous; the delay is
+# the engine's ``retry_after`` plus jitter, capped.
+ENGINE_BUSY_MAX_RETRIES = 120
+ENGINE_BUSY_RETRY_CAP_S = 120.0
+ENGINE_BUSY_JITTER_S = 5.0

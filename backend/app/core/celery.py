@@ -160,6 +160,8 @@ celery_app = DemoAwareCelery(
         "app.tasks.transcription.dispatch",
         "app.tasks.transcription.pipeline_error",
         "app.tasks.transcription.cancellation",
+        "app.tasks.transcription.engine_task",
+        "app.tasks.transcription.engine_save",
         "app.tasks.waveform",
         "app.tasks.waveform_generation",
         "app.tasks.playback_rendition",

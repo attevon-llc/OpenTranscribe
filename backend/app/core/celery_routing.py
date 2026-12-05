@@ -53,6 +53,9 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # so dispatch.py can route it to "cpu-transcribe" at call time.
     "transcription.preprocess": {"queue": CeleryQueues.CPU},
     "transcription.postprocess": {"queue": CeleryQueues.CPU},
+    # The engine chain (plan section 8): the gRPC stream holds no GPU slot, the save is CPU work.
+    "transcription.engine_job": {"queue": CeleryQueues.ENGINE},
+    "transcription.engine_save": {"queue": CeleryQueues.CPU},
     "transcription.enrich_and_dispatch": {"queue": CeleryQueues.CPU},
     "transcription.pipeline_error": {"queue": CeleryQueues.UTILITY},
     "transcription.reconcile_cancellation": {"queue": CeleryQueues.UTILITY},

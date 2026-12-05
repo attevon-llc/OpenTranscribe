@@ -40,6 +40,8 @@ from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
 from app.utils.task_utils import update_task_status
 
+from .engine_routing import EngineRoute
+from .engine_routing import resolve_engine_route
 from .hooks import DispatchBlockedError
 from .hooks import LegalAcceptanceRequiredError
 from .hooks import QuotaExceededError
@@ -337,6 +339,9 @@ def dispatch_transcription_pipeline(
             skip_diarization=options.skip_diarization,
         )
 
+        # Decided with the plan, before any task row exists: a refused model leaves no trace.
+        route = resolve_engine_route(db, plan, whisper_model=whisper_model)
+
         # Counted before this run's own row is written.
         backlogged = not retry and over_fair_share(db, user_id)
         create_task_record(db, task_id, user_id, file_id, "transcription")
@@ -344,7 +349,6 @@ def dispatch_transcription_pipeline(
         update_task_status(db, task_id, "in_progress", progress=0.0)
 
     cpu_priority, gpu_priority = stage_priorities(retry=retry, backlogged=backlogged)
-    transcribe_task = _transcribe_stage(plan, cpu_priority, gpu_priority)
 
     first_stage_options: dict = {"queue": CeleryQueues.CPU, "priority": cpu_priority}
     if countdown:
@@ -362,8 +366,9 @@ def dispatch_transcription_pipeline(
             source_language=source_language,
             translate_to_english=translate_to_english,
             whisper_model=whisper_model,
+            engine_route=route.to_context() if route else None,
         ).set(**first_stage_options),
-        transcribe_task,
+        *_transcribe_stages(plan, route, cpu_priority, gpu_priority),
         finalize_transcription.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
     )
 
@@ -393,14 +398,33 @@ def dispatch_transcription_pipeline(
 
     logger.info(
         f"Dispatched transcription pipeline for file {file_uuid} (task_id={task_id}, "
-        f"route={plan.transcription.queue}{', retry' if retry else ''})"
+        f"route={'engine' if route else plan.transcription.queue}{', retry' if retry else ''})"
     )
 
     return task_id
 
 
+def _transcribe_stages(
+    plan: PipelinePlan, route: EngineRoute | None, cpu_priority: int, gpu_priority: int
+) -> list[Signature]:
+    """The chain's transcription links: the engine's two, or the plan's one.
+
+    A run the engine serves is ``engine_job`` on the I/O-bound ``engine`` queue (it holds no
+    GPU slot) then ``engine_save`` on the CPU queue; every other run keeps today's single link.
+    """
+    if route is None:
+        return [_transcribe_stage(plan, cpu_priority, gpu_priority)]
+    from .engine_save import engine_save
+    from .engine_task import engine_job
+
+    return [
+        engine_job.s().set(queue=CeleryQueues.ENGINE, priority=cpu_priority),
+        engine_save.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
+    ]
+
+
 def _transcribe_stage(plan: PipelinePlan, cpu_priority: int, gpu_priority: int) -> Signature:
-    """The chain's transcription link, on the queue the plan names.
+    """The chain's single local or cloud transcription link, on the queue the plan names.
 
     A per-file lightweight model (``local_cpu``) runs ``transcription.cpu_transcribe`` on
     ``cpu-transcribe``; everything else runs ``transcription.gpu_transcribe`` on ``gpu``,
@@ -470,6 +494,9 @@ def dispatch_batch_transcription(
                     whisper_model=batch_kwargs.get("whisper_model"),
                     skip_diarization=skip_diarization,
                 )
+                route = resolve_engine_route(
+                    db, plan, whisper_model=batch_kwargs.get("whisper_model")
+                )
 
                 cpu_priority, gpu_priority = stage_priorities(
                     retry=False, backlogged=over_fair_share(db, owner_id)
@@ -483,9 +510,10 @@ def dispatch_batch_transcription(
                     file_uuid=file_uuid,
                     task_id=task_id,
                     pipeline_plan=plan.to_context(),
+                    engine_route=route.to_context() if route else None,
                     **batch_kwargs,
                 ).set(queue=CeleryQueues.CPU, priority=cpu_priority),
-                _transcribe_stage(plan, cpu_priority, gpu_priority),
+                *_transcribe_stages(plan, route, cpu_priority, gpu_priority),
                 finalize_transcription.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
             )
             pipeline.set(

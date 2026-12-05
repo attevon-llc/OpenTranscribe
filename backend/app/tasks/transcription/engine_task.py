@@ -1,0 +1,289 @@
+"""``transcription.engine_job``: the thin Celery client of the engine (plan section 8).
+
+Celery keeps the job layer (heartbeat, cancel, retry, recovery); the engine does the work. This
+task holds a ``Jobs.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
+database session per progress frame and writes nothing to the transcript. It returns the
+engine's result in the ``RawInferenceResult`` shape; ``transcription.engine_save`` (CPU queue)
+finalizes and saves it with the same functions the GPU task uses.
+
+Failure policy (``engine_client.errors.Outcome``, plan section 4.3):
+
+* ``RESOURCE_EXHAUSTED``: ``self.retry(countdown=retry_after + jitter)``, never a thread sleep
+  and not counted as a stage failure;
+* ``UNAVAILABLE``: an infrastructure requeue, with its own per-file budget;
+* ``INVALID_ARGUMENT``: the file fails with the existing user sentence;
+* ``INTERNAL``: through the one retry policy (``transcription_retry``);
+* ``DEADLINE_EXCEEDED``: one more attempt, then the one retry policy;
+* ``FAILED_PRECONDITION`` / a refused secret: an operator alert; the file is not marked and the
+  task tries again later.
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+import time
+from typing import Any
+
+from app.core import stage_timing
+from app.core.celery import celery_app
+from app.core.constants import ENGINE_BUSY_JITTER_S
+from app.core.constants import ENGINE_BUSY_MAX_RETRIES
+from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
+from app.core.constants import ENGINE_STREAM_TIMEOUT_S
+from app.core.enums import TranscriptionStage
+from app.core.queues import CPUPriority
+from app.core.task_cancellation import TranscriptionCancelledError
+from app.core.task_cancellation import cancellation_scope
+from app.core.task_cancellation import stand_down_if_requested
+from app.core.task_liveness import run_heartbeat
+from app.core.worker_shutdown import TranscriptionAbortedError
+from app.db.session_utils import session_scope
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.client import EngineClient
+from app.engine_client.client import get_client
+from app.engine_client.errors import EngineError
+from app.engine_client.errors import Outcome
+from app.engine_client.http_auth import engine_secret
+from app.engine_client.mapping import job_result_to_raw_inference
+from app.engine_client.progress import ProgressThrottle
+from app.engine_client.request_builder import EngineJobInputs
+from app.engine_client.request_builder import build_job_request
+from app.engine_client.stream import consume_job
+from app.models.media import MediaFile
+from app.models.user import User
+from app.utils.task_utils import update_task_status
+
+from .cancellation import finish_cancelled
+from .context import TranscriptionContext
+from .context import _handle_transcription_failure
+from .context import is_cancelled
+from .context import plan_of
+from .context import requeue_after_abort
+from .engine_routing import EngineRoute
+from .notifications import send_progress_notification
+from .pipelines import _build_engine_config
+from .pipelines import _build_stage_overrides
+from .run_ownership import superseded_or_none as _superseded_or_none
+
+logger = logging.getLogger(__name__)
+
+_JITTER = random.SystemRandom()
+#: Seconds before a retry that waits for an operator to fix the deployment.
+_PRECONDITION_RETRY_S = 60.0
+#: Seconds before the one extra attempt after DEADLINE_EXCEEDED.
+_DEADLINE_RETRY_S = 30.0
+
+
+def engine_model_id(family: str, model_name: str | None) -> str:
+    """The engine's model id for a catalog id (``large-v3-turbo`` -> ``whisper-large-v3-turbo``).
+
+    Empty means "the family's default". The ids are the descriptors' ``engine_id`` (plan
+    section 2.5): ``whisper-`` plus the catalog id, and a Parakeet id as it is.
+    """
+    if not model_name:
+        return ""
+    if family == "whisper" and not model_name.startswith("whisper-"):
+        return f"whisper-{model_name}"
+    return model_name
+
+
+def _job_inputs(
+    ctx: TranscriptionContext, preprocess_context: dict, route: EngineRoute
+) -> EngineJobInputs:
+    """Read what the request needs: the file, its owner and the frozen engine configuration."""
+    from app.core.config import settings
+
+    overrides = _build_stage_overrides(ctx, preprocess_context)
+    snapshot = _build_engine_config(overrides).to_snapshot()
+    with session_scope() as db:
+        media = db.query(MediaFile).filter(MediaFile.id == ctx.file_id).one()
+        owner_uuid = str(db.query(User.uuid).filter(User.id == ctx.user_id).scalar())
+        return EngineJobInputs(
+            job_id=ctx.task_id,
+            file_ref=ctx.file_uuid,
+            owner_uuid=owner_uuid,
+            bucket=settings.MEDIA_BUCKET_NAME,
+            key=str(media.storage_path),
+            snapshot=snapshot,
+            family=route.family,
+            model=engine_model_id(
+                route.family, preprocess_context.get("whisper_model") or snapshot.get("model_name")
+            ),
+            allow_reroute=not route.explicit_model,
+            audio_stream_index=media.audio_stream_index,
+            declared_duration_s=float(media.duration) if media.duration else None,
+        )
+
+
+def _stage_timings(result: pb.JobResult) -> dict[str, Any]:
+    timings = result.stage_timings
+    return {
+        "seconds": dict(timings.seconds),
+        "transfer": {
+            f.name: getattr(timings.transfer, f.name) for f in timings.transfer.DESCRIPTOR.fields
+        },
+        "decode": {
+            f.name: getattr(timings.decode, f.name) for f in timings.decode.DESCRIPTOR.fields
+        },
+    }
+
+
+def _provenance(result: pb.JobResult) -> dict[str, str]:
+    p = result.provenance
+    facts = {
+        "asr_provider": p.asr_provider,
+        "asr_model": p.asr_model,
+        "asr_routing_reason": p.asr_routing_reason,
+        "engine_version": p.engine_version,
+        "kernel_tier": p.kernel_tier,
+        "segmentation_math": p.segmentation_math,
+        "embedding_math": p.embedding_math,
+    }
+    return {k: v for k, v in facts.items() if v}
+
+
+def run_engine_job(
+    ctx: TranscriptionContext,
+    preprocess_context: dict,
+    route: EngineRoute,
+    client: EngineClient,
+) -> dict:
+    """Submit the job, follow it, and return the chain payload for ``engine_save``."""
+
+    def notify(progress: float, message: str, stage: TranscriptionStage) -> None:
+        send_progress_notification(ctx.user_id, ctx.file_id, progress, message, stage=stage)
+
+    secret = engine_secret() or ""
+    inputs = _job_inputs(ctx, preprocess_context, route)
+    request = build_job_request(
+        inputs,
+        secret=secret,
+        engine_features=client.capacity(),
+    )
+    started = time.time()
+    result = consume_job(
+        client,
+        request,
+        task_id=ctx.task_id,
+        throttle=ProgressThrottle(notify),
+        timeout_s=ENGINE_STREAM_TIMEOUT_S,
+    )
+    from app.services.pipeline_stage_record_service import record_engine_timings
+
+    record_engine_timings(
+        ctx.task_id,
+        _stage_timings(result),
+        result.audio_duration_s,
+        started_at=started,
+        engine_version=result.provenance.engine_version or None,
+    )
+    raw = job_result_to_raw_inference(
+        result, task_id=ctx.task_id, config_snapshot=dict(inputs.snapshot)
+    )
+    return {
+        **preprocess_context,
+        "engine_result": raw.serialize(),
+        "engine_provenance": _provenance(result),
+    }
+
+
+@celery_app.task(
+    bind=True,
+    name="transcription.engine_job",
+    priority=CPUPriority.PIPELINE_CRITICAL,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    max_retries=ENGINE_BUSY_MAX_RETRIES,
+)
+def engine_job(self: Any, preprocess_context: dict) -> dict:
+    """Run one transcription on the engine (stage 2 of the engine chain)."""
+    superseded = _superseded_or_none(preprocess_context, stage="Engine job")
+    if superseded is not None:
+        return superseded
+    task_id = preprocess_context["task_id"]
+    file_uuid = preprocess_context["file_uuid"]
+    ctx = TranscriptionContext(
+        task_id=task_id,
+        file_id=preprocess_context["file_id"],
+        file_uuid=file_uuid,
+        user_id=preprocess_context["user_id"],
+        file_path=preprocess_context["storage_path"],
+        file_name=preprocess_context["file_name"],
+        content_type=preprocess_context["content_type"],
+    )
+    route = EngineRoute.from_context(preprocess_context.get("engine_route"))
+    if route is None:
+        raise ValueError("engine_job was published without an engine route")
+    plan_of(preprocess_context)  # a malformed context fails here, before the engine is asked
+    with (
+        cancellation_scope(task_id, file_uuid),
+        run_heartbeat(task_id),
+        stage_timing.bind(task_id, ctx.file_id),
+    ):
+        try:
+            stand_down_if_requested("engine_job.entry")
+            with session_scope() as db:
+                update_task_status(db, task_id, "in_progress", progress=0.22)
+            return run_engine_job(ctx, preprocess_context, route, get_client())
+        except TranscriptionCancelledError as cancelled:
+            return finish_cancelled(ctx, task_id, file_uuid, cancelled, stage="engine job")
+        except TranscriptionAbortedError as abort:
+            requeue_after_abort(file_uuid, abort, stage="engine job")
+        except EngineError as exc:
+            return _on_engine_error(self, ctx, exc)
+        except Exception as exc:  # boundary: the task body records the failure, then re-raises
+            logger.exception("Engine job failed for file %s", file_uuid)
+            return _record_engine_failure(ctx, exc)
+
+
+def _record_engine_failure(ctx: TranscriptionContext, exc: Exception) -> dict:
+    outcome = _handle_transcription_failure(ctx, ctx.task_id, str(exc), "engine_error")
+    if is_cancelled(outcome):
+        return outcome
+    raise exc
+
+
+def _retry_engine_stage(task: Any, exc: EngineError, countdown: float) -> None:
+    """Re-queue this stage after ``countdown`` seconds; the worker thread is not held."""
+    raise task.retry(exc=exc, countdown=countdown, max_retries=ENGINE_BUSY_MAX_RETRIES)
+
+
+def _first_deadline(task_id: str) -> bool:
+    """True once per task: the one extra attempt after DEADLINE_EXCEEDED."""
+    from app.core.redis import get_redis
+
+    return bool(get_redis().set(f"engine_deadline_retry:{task_id}", 1, nx=True, ex=24 * 3600))
+
+
+def _on_engine_error(task: Any, ctx: TranscriptionContext, exc: EngineError) -> dict:
+    """Apply the plan's table to a typed engine failure."""
+    logger.warning("Engine %s (%s) for file %s: %s", exc.status, exc.reason, ctx.file_uuid, exc)
+    can_retry = task.request.retries < ENGINE_BUSY_MAX_RETRIES
+    if exc.outcome is Outcome.RETRY_LATER and can_retry:
+        delay = (exc.retry_after_s or 0.0) + _JITTER.uniform(0, ENGINE_BUSY_JITTER_S)
+        _retry_engine_stage(task, exc, min(delay, ENGINE_BUSY_RETRY_CAP_S))
+    if exc.outcome is Outcome.ALERT_OPERATOR and can_retry:
+        logger.error(
+            "OPERATOR ALERT: the engine refused file %s (%s). Contract, feature, model "
+            "revision or secret mismatch; the file is not marked failed.",
+            ctx.file_uuid,
+            exc.status,
+        )
+        _retry_engine_stage(task, exc, _PRECONDITION_RETRY_S)
+    if exc.outcome is Outcome.RETRY_ONCE and _first_deadline(ctx.task_id):
+        _retry_engine_stage(task, exc, _DEADLINE_RETRY_S)
+    if exc.outcome is Outcome.REQUEUE_INFRA:
+        from app.services.transcription_retry import allow_infra_requeue
+        from app.services.transcription_retry import fail_interrupted_run
+
+        allowed, _count = allow_infra_requeue(ctx.file_uuid)
+        if allowed:
+            requeue_after_abort(ctx.file_uuid, exc, stage="engine job (engine unavailable)")
+        fail_interrupted_run(ctx.task_id)
+        raise exc
+    message = getattr(exc, "user_message", None) or str(exc)
+    outcome = _handle_transcription_failure(ctx, ctx.task_id, message, "engine_error")
+    if is_cancelled(outcome):
+        return outcome
+    raise exc

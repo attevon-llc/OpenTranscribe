@@ -130,13 +130,6 @@ WHITELIST = (
     _.pick_cap,
     _.declared_component_license,
     _.UserRow,
-    # [extension-seam] The Python thin client of the ot-engine contract (plan: docs/design/v080_opt_wave2_plan.md section 8, L2-F): the request builder, the progress throttle and the engine secret are called by the engine_job task, which the next commit adds. Delete each entry as its caller lands.
-    _.build_job_request,
-    _.ProgressThrottle,
-    _.on_progress,
-    _.engine_secret,
-    # [extension-seam] The thin client of the ot-engine contract (backend/app/engine_client, plan: docs/design/v080_opt_wave1_plan.md section 4.5): job_result_to_raw_inference is called by the thin transcription task (transcription.engine_job, L2-F). Delete the entry when that caller lands.
-    _.job_result_to_raw_inference,
     # [extension-seam] The engine client's erasure call (plan docs/design/v080_opt_wave2_plan.md section 8, L2-F): purge_media_file calls it in a later commit. Delete the entry when that caller lands.
     _.erase_file_state,
     # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.

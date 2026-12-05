@@ -191,7 +191,8 @@ def _engine_failure(out: Outcome, exc: EmbedCallError, planned: list[SpeakerRow]
         out.discard = True  # refused at admission: not an attempt, nothing recorded
         return StepResult.wait(delay + secrets.SystemRandom().uniform(0, 1.0))
     if status == "FAILED_PRECONDITION":
-        logger.error("Voiceprint upgrade %s: engine precondition failed: %s", out.run.uuid, exc)
+        # The engine's text can quote the object key: log the status only.
+        logger.error("Voiceprint upgrade %s: engine precondition failed (%s)", out.run.uuid, status)
         return fp_check.pause(out.run, PauseReason.ENGINE_MODEL_CHANGED)
     if status == "INVALID_ARGUMENT":
         for speaker in planned:
@@ -302,7 +303,10 @@ def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
     try:
         present = minio_service.object_exists_and_size(read.file.storage_path)
     except minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:
-        logger.warning("Voiceprint upgrade %s: storage check failed: %s", out.run.uuid, exc)
+        # A storage error's text names the object key: log its class only.
+        logger.warning(
+            "Voiceprint upgrade %s: storage check failed (%s)", out.run.uuid, type(exc).__name__
+        )
         return StepResult.wait(out.retry(s.id for s in allowed)), None
     if present is None or not read.file.storage_path:
         _media_missing(out, allowed, ItemReason.MEDIA_MISSING)

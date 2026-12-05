@@ -15,6 +15,7 @@ use std::os::unix::net::UnixStream as StdUnixStream;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::{OnceLock, mpsc};
 use std::time::Duration;
 
 use rustix::process::{Pid, Signal, kill_process};
@@ -93,7 +94,8 @@ pub struct Spawned {
     pub child: Child,
 }
 
-/// Starts `command` with a socketpair as stdin and stdout.
+/// Starts `command` on the calling thread with a socketpair as stdin and stdout and
+/// `--parent-pid <pid>` appended to its arguments. Engine code uses [`spawn_child`] instead.
 ///
 /// # Errors
 /// I/O errors from the socketpair or the spawn.
@@ -104,6 +106,9 @@ pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
     let stdout = OwnedFd::from(child_end);
     let child = Command::new(&command.program)
         .args(&command.args)
+        // The child compares this with getppid() after PR_SET_PDEATHSIG (see `sandbox`).
+        .arg("--parent-pid")
+        .arg(std::process::id().to_string())
         .env_clear()
         .stdin(Stdio::from(stdin))
         .stdout(Stdio::from(stdout))
@@ -112,6 +117,56 @@ pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
     Ok(Spawned {
         channel: UnixStream::from_std(parent_end)?,
         child,
+    })
+}
+
+/// Starts `command` from the dedicated spawner thread (see [`spawn`] for what the child gets).
+///
+/// # Errors
+/// I/O errors from the socketpair or the spawn.
+pub async fn spawn_child(command: &ChildCommand) -> io::Result<Spawned> {
+    let (reply, answer) = tokio::sync::oneshot::channel();
+    let request = SpawnRequest {
+        command: command.clone(),
+        runtime: tokio::runtime::Handle::current(),
+        reply,
+    };
+    spawner()
+        .try_send(request)
+        .map_err(|e| io::Error::new(io::ErrorKind::WouldBlock, format!("child spawner: {e}")))?;
+    answer
+        .await
+        .map_err(|_| io::Error::other("the child spawner thread is gone"))?
+}
+
+/// Children queued for the spawner thread at most.
+const SPAWN_QUEUE: usize = 16;
+
+struct SpawnRequest {
+    command: ChildCommand,
+    runtime: tokio::runtime::Handle,
+    reply: tokio::sync::oneshot::Sender<io::Result<Spawned>>,
+}
+
+/// The one thread every child is spawned from. `PR_SET_PDEATHSIG` fires when the thread that
+/// created the child exits, and a runtime worker thread can exit while the process lives, so no
+/// child is created on one: this thread starts with the first spawn and lives until the process
+/// ends.
+fn spawner() -> &'static mpsc::SyncSender<SpawnRequest> {
+    static SPAWNER: OnceLock<mpsc::SyncSender<SpawnRequest>> = OnceLock::new();
+    SPAWNER.get_or_init(|| {
+        let (tx, rx) = mpsc::sync_channel::<SpawnRequest>(SPAWN_QUEUE);
+        // If the thread cannot start, `rx` is dropped and every send reports a closed channel.
+        let _ = std::thread::Builder::new()
+            .name("ot-child-spawner".into())
+            .spawn(move || {
+                for request in rx {
+                    // tokio registers the child with the runtime that asked for it.
+                    let _runtime = request.runtime.enter();
+                    let _ = request.reply.send(spawn(&request.command));
+                }
+            });
+        tx
     })
 }
 

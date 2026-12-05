@@ -11,10 +11,15 @@ use ot_engine_audio::sandbox::{
     SandboxError, SandboxPolicy, apply, landlock, limits, process_hardening,
 };
 
+fn parent_pid(arg: Option<&str>) -> Option<u32> {
+    arg.and_then(|a| a.parse().ok())
+}
+
 fn policy(cpu_seconds: u32, readable: Option<&str>) -> SandboxPolicy {
     SandboxPolicy {
         cpu_seconds,
         address_space_mib: 4096,
+        parent_pid: None,
         readable_files: readable.map(PathBuf::from).into_iter().collect(),
     }
 }
@@ -53,7 +58,7 @@ fn main() -> ExitCode {
         }
         "landlock" => {
             // Filesystem restriction alone, to see the Landlock verdict (seccomp would kill first).
-            let steps = process_hardening()
+            let steps = process_hardening(None)
                 .and(limits(&policy(30, path)))
                 .and(landlock(&policy(30, path).readable_files));
             if steps.is_err() {
@@ -73,6 +78,24 @@ fn main() -> ExitCode {
         }),
         "exec-map" | "exec-protect" | "sendto-addr" => {
             run(apply(&policy(30, None)), || misuse(mode))
+        }
+        "hold" => {
+            // Hardens itself, then waits for the parent to close the channel: if the parent
+            // thread's exit sent PDEATHSIG, the status shows SIGTERM instead of a clean exit.
+            if process_hardening(parent_pid(path)).is_err() {
+                return ExitCode::from(2);
+            }
+            let mut sink = Vec::new();
+            let _ = std::io::stdin().lock().read_to_end(&mut sink);
+            ExitCode::SUCCESS
+        }
+        "ppid" => {
+            // `path` carries the expected parent pid; the check refuses a mismatch.
+            if process_hardening(parent_pid(path)).is_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
         }
         "fork" => {
             if apply(&policy(30, None)).is_err() {

@@ -86,3 +86,17 @@ fn memory_can_not_become_executable_and_sockets_take_no_address() {
         assert_eq!(status.signal(), Some(SIGSYS), "{mode}: {status:?}");
     }
 }
+
+#[test]
+fn a_child_refuses_to_run_when_its_parent_is_not_the_expected_one() {
+    let me = std::process::id().to_string();
+    let wrong = (std::process::id() + 1).to_string();
+    let (status, _) = run(&["ppid", &me], b"");
+    assert!(status.success(), "the right parent passes: {status:?}");
+    let (status, _) = run(&["ppid", &wrong], b"");
+    assert_eq!(
+        status.code(),
+        Some(1),
+        "a wrong parent is refused: {status:?}"
+    );
+}

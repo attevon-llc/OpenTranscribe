@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
-use crate::child::{ChildCommand, OsSupervisor, Spawned, Supervisor, reap, spawn};
+use crate::child::{ChildCommand, OsSupervisor, Spawned, Supervisor, reap, spawn_child};
 use crate::decoder::{
     BLOCK_CHANNEL_CAPACITY, DecodeRequest, DecodeSession, Decoder, PcmBlock, StreamProbe,
 };
@@ -90,7 +90,6 @@ impl Decoder for ChildDecoder {
             self.settings.read_ahead_bytes,
             self.settings.read_chunk_bytes,
         )?;
-        let spawned = spawn(&self.command).map_err(|_| DecodeError::Child(FailureReason::Exit))?;
         let (probe_tx, probe) = oneshot::channel();
         let (blocks_tx, blocks) = mpsc::channel(BLOCK_CHANNEL_CAPACITY);
         let run = Run {
@@ -103,7 +102,13 @@ impl Decoder for ChildDecoder {
             probe_tx: Some(probe_tx),
             blocks_tx,
         };
-        tokio::spawn(run.drive(spawned));
+        let command = self.command.clone();
+        tokio::spawn(async move {
+            match spawn_child(&command).await {
+                Ok(spawned) => run.drive(spawned).await,
+                Err(_) => run.fail(DecodeError::Child(FailureReason::Exit)).await,
+            }
+        });
         Ok(DecodeSession { probe, blocks })
     }
 }
@@ -161,10 +166,15 @@ impl Run {
             }
             other => other,
         };
+        self.fail(error).await;
+    }
+
+    /// Reports a failure: counted, then delivered on the probe if it has not arrived (a failure
+    /// before the probe is the probe's), otherwise on the block stream.
+    async fn fail(mut self, error: DecodeError) {
         if let DecodeError::Child(reason) = &error {
             self.metrics.failure(*reason);
         }
-        // Before the probe, the error is the probe's; after it, it ends the block stream.
         match self.probe_tx.take() {
             Some(probe_tx) => {
                 let _ = probe_tx.send(Err(error));

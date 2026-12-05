@@ -57,6 +57,9 @@ pub enum SandboxError {
         /// The kernel's answer.
         source: std::io::Error,
     },
+    /// The process that spawned the child is no longer its parent.
+    #[error("the parent process is gone")]
+    ParentGone,
     /// A resource limit could not be set.
     #[error("rlimit {step}: {source}")]
     Rlimit {
@@ -86,6 +89,10 @@ pub struct SandboxPolicy {
     pub cpu_seconds: u32,
     /// `RLIMIT_AS` in MiB (`decode.address_space_mib`).
     pub address_space_mib: u32,
+    /// The pid of the process that spawned the child (`--parent-pid` on its command line). After
+    /// `PR_SET_PDEATHSIG` the child compares it with `getppid()` and refuses to run if the parent
+    /// already died (the signal only fires for deaths after it is set).
+    pub parent_pid: Option<u32>,
     /// Files the child may read (design (b)'s spool file); empty for design (a).
     pub readable_files: Vec<PathBuf>,
 }
@@ -98,7 +105,7 @@ const CPU_HARD_MARGIN: u64 = 5;
 /// # Errors
 /// [`SandboxError`] from the first step that fails; the caller must exit.
 pub fn apply(policy: &SandboxPolicy) -> Result<(), SandboxError> {
-    process_hardening()?;
+    process_hardening(policy.parent_pid)?;
     limits(policy)?;
     verify_descriptors()?;
     landlock(&policy.readable_files)?;
@@ -108,8 +115,8 @@ pub fn apply(policy: &SandboxPolicy) -> Result<(), SandboxError> {
 /// Step 1.
 ///
 /// # Errors
-/// [`SandboxError::Prctl`].
-pub fn process_hardening() -> Result<(), SandboxError> {
+/// [`SandboxError::Prctl`]; [`SandboxError::ParentGone`] when `expected_parent` is no longer the parent.
+pub fn process_hardening(expected_parent: Option<u32>) -> Result<(), SandboxError> {
     let prctl = |step| {
         move |source| SandboxError::Prctl {
             step,
@@ -119,7 +126,16 @@ pub fn process_hardening() -> Result<(), SandboxError> {
     rustix::thread::set_no_new_privs(true).map_err(prctl("no_new_privs"))?;
     rustix::process::set_dumpable_behavior(DumpableBehavior::NotDumpable)
         .map_err(prctl("dumpable"))?;
-    rustix::process::set_parent_process_death_signal(Some(Signal::TERM)).map_err(prctl("pdeathsig"))
+    rustix::process::set_parent_process_death_signal(Some(Signal::TERM))
+        .map_err(prctl("pdeathsig"))?;
+    // The signal covers deaths after this call; a parent that died before it left us re-parented.
+    if let Some(expected) = expected_parent {
+        let actual = rustix::process::getppid().map(|p| p.as_raw_nonzero().get());
+        if actual.and_then(|p| u32::try_from(p).ok()) != Some(expected) {
+            return Err(SandboxError::ParentGone);
+        }
+    }
+    Ok(())
 }
 
 fn source_io(errno: rustix::io::Errno) -> std::io::Error {

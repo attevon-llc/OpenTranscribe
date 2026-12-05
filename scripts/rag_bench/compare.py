@@ -1,4 +1,4 @@
-"""``--compare-only``: paired significance between two committed baselines."""
+"""``--compare-only``: paired significance between two committed baselines (chat or search)."""
 
 from __future__ import annotations
 
@@ -71,6 +71,20 @@ def render_significance_table(rows: list[dict[str, Any]]) -> str:
     return table
 
 
+def per_query_blocks(metrics: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The per-query rows to pair, by label: one block for chat, one per mode for search.
+
+    The search surface (#1076) scores per mode, and a keyword run and a hybrid run of the
+    same arm are different systems, so each mode is paired with its own counterpart.
+    """
+    if metrics.get('surface') == 'search':
+        return {
+            f'search/{mode}': block.get('per_query') or []
+            for mode, block in sorted(metrics.get('modes', {}).items())
+        }
+    return {'': metrics.get('retrieval_per_query') or []}
+
+
 def run_compare_only(args: argparse.Namespace) -> int:
     """``--compare-only A B``: paired significance between two COMMITTED baselines.
 
@@ -88,29 +102,46 @@ def run_compare_only(args: argparse.Namespace) -> int:
         logger.error('%s', refusal)
         return 3
 
-    rows_a = metrics_a.get('retrieval_per_query') or []
-    rows_b = metrics_b.get('retrieval_per_query') or []
-    if not rows_a or not rows_b:
-        empty = name_a if not rows_a else name_b
+    blocks_a = per_query_blocks(metrics_a)
+    blocks_b = per_query_blocks(metrics_b)
+    if blocks_a.keys() != blocks_b.keys():
         logger.error(
-            '--compare-only: %r has no retrieval_per_query rows — it predates '
-            'report.build_retrieval_per_query (8117e6f3) or was regenerated before it, '
-            'see rag-evaluation.md#paired-significance',
-            empty,
+            '--compare-only: %r and %r are not the same kind of run (%s vs %s); a search-surface '
+            'run compares only with another search-surface run.',
+            name_a,
+            name_b,
+            sorted(blocks_a),
+            sorted(blocks_b),
         )
         return 3
 
-    try:
-        paired = paired_join(rows_a, rows_b)
-    except PartialJoinError as exc:
-        logger.error('--compare-only: %s', exc)
-        return 3
+    for label in blocks_a:
+        rows_a, rows_b = blocks_a[label], blocks_b[label]
+        if not rows_a or not rows_b:
+            empty = name_a if not rows_a else name_b
+            logger.error(
+                '--compare-only: %r has no per-query rows%s — it predates '
+                'report.build_retrieval_per_query (8117e6f3) or was regenerated before it, '
+                'see rag-evaluation.md#paired-significance',
+                empty,
+                f' for {label}' if label else '',
+            )
+            return 3
 
-    # The baseline ARGUMENT identifies which file was read; metrics.json's own
-    # `control_name` is whatever --control-name the run was invoked with (often
-    # left at its default), so printing that instead would show 'stage1-baseline'
-    # for two baselines the caller explicitly told apart by name.
-    summary_rows = summarize(paired)
-    print(f'Paired significance: {name_a!r} (A) vs {name_b!r} (B), {len(paired)} queries')
-    print(render_significance_table(summary_rows))
+        try:
+            paired = paired_join(rows_a, rows_b)
+        except PartialJoinError as exc:
+            logger.error('--compare-only: %s', exc)
+            return 3
+
+        # The baseline ARGUMENT identifies which file was read; metrics.json's own
+        # `control_name` is whatever --control-name the run was invoked with (often
+        # left at its default), so printing that instead would show 'stage1-baseline'
+        # for two baselines the caller explicitly told apart by name.
+        summary_rows = summarize(paired)
+        scope = f' [{label}]' if label else ''
+        print(
+            f'Paired significance: {name_a!r} (A) vs {name_b!r} (B), {len(paired)} queries{scope}'
+        )
+        print(render_significance_table(summary_rows))
     return 0

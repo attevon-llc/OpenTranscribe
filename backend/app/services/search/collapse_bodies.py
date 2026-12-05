@@ -16,6 +16,8 @@ from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.query_building import _build_highlight_fields
 from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
+from app.services.search.relevance_arms import field_boosts
+from app.services.search.relevance_arms import recency_decayed
 from app.services.search.semantic_clause import semantic_clause
 from app.services.search.space_routing import SpaceHandle
 
@@ -117,9 +119,12 @@ def _build_collapsed_search_body(
         the starvation check below for why this is not simply ``use_neural``).
     """
     search_fields = service._get_search_fields(
-        has_speaker_filter, sources=sources, options=service._field_options(filters, space)
+        has_speaker_filter,
+        sources=sources,
+        options=service._field_options(filters, space),
+        boosts=field_boosts(),
     )
-    text_query_clause = service._build_text_query(query, search_fields)
+    text_query_clause = recency_decayed(service._build_text_query(query, search_fields))
     highlight_fields = service._build_highlight_fields(has_speaker_filter, sources=sources)
 
     # Inner hits: top segments per file group
@@ -317,8 +322,10 @@ def _build_collapsed_bm25_body(
     Returns:
         OpenSearch search body dict.
     """
-    search_fields = _get_search_fields(has_speaker_filter, use_exact=True, sources=sources)
-    text_query_clause = _build_text_query(query, search_fields)
+    search_fields = _get_search_fields(
+        has_speaker_filter, use_exact=True, sources=sources, boosts=field_boosts()
+    )
+    text_query_clause = recency_decayed(_build_text_query(query, search_fields))
 
     # Always rebuild highlight fields with use_exact=True to match BM25
     # search fields (content.exact). OpenSearch's unified highlighter uses

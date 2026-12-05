@@ -27,7 +27,9 @@ from pathlib import Path
 from typing import Any
 
 from rag_bench.config import DEFAULT_BASELINE_ROOT, logger
+from rag_bench.fusion import build_fusion
 from rag_bench.query_classes import operator_violations
+from rag_bench.relevance_arms import apply_relevance_arms
 from rag_bench.scoring import latency_summary
 from rag_bench.search_gate import latency_violations, quality_violations
 from rag_bench.slo import slo_violations
@@ -171,6 +173,38 @@ def tenant_record(value: str) -> dict[str, Any]:
     return {'tenant': value, 'organization_id': parse_tenant(value)}
 
 
+def make_search(service, user_id: int, organization_id: int | None, fusion):
+    """The one call the surface scores and times: ``HybridSearchService.search`` for this run.
+
+    ``fusion`` is the run's ``--fusion`` arm (None = the deployment's default). It is passed on
+    every call: a flag that was parsed and not forwarded would score the default pipeline under
+    the arm's name.
+    """
+
+    def search(query: str, *, page: int, page_size: int, search_mode: str):
+        return service.search(
+            query,
+            user_id,
+            page=page,
+            page_size=page_size,
+            search_mode=search_mode,
+            fusion=fusion,
+            organization_id=organization_id,
+        )
+
+    return search
+
+
+def arm_record(knobs: dict[str, Any], fusion) -> dict[str, Any]:
+    """Every relevance knob in force and the fusion pipeline's slug, for ``metrics.json``.
+
+    Recorded for the control too, so a baseline and an arm differ by a visible value.
+    """
+    from app.services.search.fusion import FusionConfig
+
+    return {**knobs, 'fusion': (fusion or FusionConfig.default()).slug()}
+
+
 def run_search_surface(  # a CLI stage, read top to bottom
     args, loaded, user_id: int, client, settings, index_state: dict[str, Any], target
 ) -> int:
@@ -181,19 +215,11 @@ def run_search_surface(  # a CLI stage, read top to bottom
 
     from app.services.search.hybrid_search_service import HybridSearchService
 
+    knobs = apply_relevance_arms(args, settings)
+    fusion = build_fusion(args)
     service = HybridSearchService()
     organization_id = parse_tenant(args.tenant)
-
-    def search(query: str, *, page: int, page_size: int, search_mode: str):
-        return service.search(
-            query,
-            user_id,
-            page=page,
-            page_size=page_size,
-            search_mode=search_mode,
-            fusion=None,
-            organization_id=organization_id,
-        )
+    search = make_search(service, user_id, organization_id, fusion)
 
     queries = []
     qrels: dict[str, dict[str, int]] = {}
@@ -240,7 +266,11 @@ def run_search_surface(  # a CLI stage, read top to bottom
         'unit': 'file',
         'measures': dict(FILE_MEASURES),
         'files_per_query': FILES_PER_QUERY,
-        'index': {**index_state, **tenant_record(args.tenant)},
+        'index': {
+            **index_state,
+            **tenant_record(args.tenant),
+            'relevance_arm': arm_record(knobs, fusion),
+        },
         'queries_scored': len(queries),
         'modes': modes,
     }

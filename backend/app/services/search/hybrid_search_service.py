@@ -45,6 +45,7 @@ from app.services.opensearch_service import get_opensearch_client
 from app.services.search import collapse_bodies
 from app.services.search import collapsed_search
 from app.services.search import facets
+from app.services.search import file_rerank
 from app.services.search import filters as search_filters
 from app.services.search import highlighting
 from app.services.search import hybrid_highlight
@@ -272,6 +273,33 @@ class HybridSearchService:
         if sources is not None and "content" not in sources:
             use_neural = False
 
+        # SQ-R: only a relevance order has file scores to adjust; a browse has no query.
+        rerank = (
+            file_rerank.build_file_rerank(
+                self,
+                search_query,
+                user_id,
+                organization_id=organization_id,
+                speakers=speakers,
+                tags=tags,
+                date_from=date_from,
+                date_to=date_to,
+                file_type=file_type,
+                collection_id=collection_id,
+                min_duration=min_duration,
+                max_duration=max_duration,
+                min_file_size=min_file_size,
+                max_file_size=max_file_size,
+                language=language,
+                title_filter=title_filter,
+                file_uuid=file_uuid,
+                include_quarantined=include_quarantined,
+                exclude_file_uuids=exclude_file_uuids,
+            )
+            if sort_by == "relevance" and use_neural
+            else None
+        )
+
         result = self._search_with_collapse(
             query=query,
             search_query=search_query,
@@ -288,6 +316,7 @@ class HybridSearchService:
             search_pipeline=pipeline_id,
             sources=sources,
             space=space,
+            file_rerank=rerank,
         )
 
         if provider_failed:

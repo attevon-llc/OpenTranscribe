@@ -17,6 +17,7 @@ from rag_bench.config import DEFAULT_BASELINE_ROOT, REPO_ROOT, logger
 from rag_bench.corpus import load_corpus, resolve_user_id, scan_injection_identity
 from rag_bench.fusion import build_budget, build_fusion
 from rag_bench.parser import build_parser
+from rag_bench.relevance_arms import refuse_off_surface
 from rag_bench.scoring import latency_summary, score_answers
 
 
@@ -95,6 +96,7 @@ def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[st
 
 def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     args = build_parser().parse_args(argv)
+    refuse_off_surface(args)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s'
     )

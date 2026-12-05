@@ -1221,6 +1221,14 @@
    "annotation": "<class 'bool'>",
    "default": "True"
   },
+  "SEARCH_BOOST_SPEAKER": {
+   "annotation": "<class 'float'>",
+   "default": "3.0"
+  },
+  "SEARCH_BOOST_TITLE": {
+   "annotation": "<class 'float'>",
+   "default": "2.0"
+  },
   "SEARCH_BULK_BATCH_SIZE": {
    "annotation": "<class 'int'>",
    "default": "100"
@@ -1268,6 +1276,10 @@
   "SEARCH_EMBEDDING_REMOTE_URLS": {
    "annotation": "<class 'str'>",
    "default": "''"
+  },
+  "SEARCH_FILE_SCORE_BETA": {
+   "annotation": "<class 'float'>",
+   "default": "0.0"
   },
   "SEARCH_FUSION_STRATEGY": {
    "annotation": "<class 'str'>",
@@ -1321,6 +1333,18 @@
    "annotation": "<class 'str'>",
    "default": "'min_max'"
   },
+  "SEARCH_RECENCY_DECAY": {
+   "annotation": "<class 'float'>",
+   "default": "0.5"
+  },
+  "SEARCH_RECENCY_ENABLED": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
+  "SEARCH_RECENCY_SCALE_DAYS": {
+   "annotation": "<class 'int'>",
+   "default": "180"
+  },
   "SEARCH_RRF_RANK_CONSTANT": {
    "annotation": "<class 'int'>",
    "default": "30"
@@ -1336,6 +1360,10 @@
   "SEARCH_SEMANTIC_SUPPRESS_RATIO": {
    "annotation": "<class 'float'>",
    "default": "0.2"
+  },
+  "SEARCH_SUMMARY_RRF_WEIGHT": {
+   "annotation": "<class 'float'>",
+   "default": "0.0"
   },
   "SESSION_ABSOLUTE_TIMEOUT_MINUTES": {
    "annotation": "<class 'int'>",

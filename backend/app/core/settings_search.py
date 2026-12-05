@@ -131,6 +131,22 @@ class SearchSettings(BaseSettings):
     SEARCH_COMBINATION_TECHNIQUE: str = os.getenv("SEARCH_COMBINATION_TECHNIQUE", "arithmetic_mean")
     # Comma-separated per-leg weights, e.g. "0.7,0.3" (BM25, neural). Empty = equal.
     SEARCH_COMBINATION_WEIGHTS: str = os.getenv("SEARCH_COMBINATION_WEIGHTS", "")
+    # Relevance arms (#1076 SQ-R, plan section 8.2). Env-only measurement knobs per #566, like
+    # the fusion knobs above, and every one defaults to "off" or to the historical value, so
+    # production ranking is unchanged until a measured winner flips a default. Read per request
+    # by services/search/relevance_arms.py; the benchmark sets them with --surface search flags.
+    # Boost on the ``title`` / ``speaker`` fields of the Search page's BM25 leg (historical 2 / 3).
+    SEARCH_BOOST_TITLE: float = Field(default=2.0, gt=0)
+    SEARCH_BOOST_SPEAKER: float = Field(default=3.0, gt=0)
+    # Gaussian recency decay on ``upload_time``, BM25 leg only. Off unless the owner asks (Q11).
+    SEARCH_RECENCY_ENABLED: bool = False
+    SEARCH_RECENCY_SCALE_DAYS: int = Field(default=180, ge=1)
+    SEARCH_RECENCY_DECAY: float = Field(default=0.5, gt=0, lt=1)
+    # Weight of the summary plane's file rank as a third RRF list, fused at file level (0 = off).
+    SEARCH_SUMMARY_RRF_WEIGHT: float = Field(default=0.0, ge=0)
+    # File score = best chunk's fused score + beta * ln(1 + matching chunks) (0 = off). In RRF
+    # units: a rank-1 hit on one leg scores 1 / (SEARCH_RRF_RANK_CONSTANT + 1).
+    SEARCH_FILE_SCORE_BETA: float = Field(default=0.0, ge=0)
     SEARCH_BULK_BATCH_SIZE: int = 100
     SEARCH_NEURAL_BATCH_SIZE: int = 5
     REINDEX_PARALLEL_WORKERS: int = 4

@@ -23,6 +23,7 @@ import argparse
 
 from rag_bench.config import DEFAULT_DATA_DIR, DEFAULT_MANIFEST_ROOT
 from rag_bench.fusion import add_fusion_arguments
+from rag_bench.relevance_arms import add_relevance_arguments
 
 
 def _tenant_arg(value: str) -> str:
@@ -85,7 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
         help='chat = the retrieve_chunks path the RAG benchmark has always scored. '
         'search = HybridSearchService.search, the collapsed per-file path the Search page '
         'uses (#1076 S1): file-level nDCG@10 / R@50 / MRR for keyword and hybrid, Tier A '
-        'rows only in metrics.md. Ignores --stage, --scope and --search-mode.',
+        'rows only in metrics.md. Ignores --stage, --scope and --search-mode; honours the fusion '
+        'flags (#363 arms at file level) and the relevance-arm flags (#1076 SQ-R).',
     )
     parser.add_argument(
         '--latency',
@@ -121,6 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
         'tenant.',
     )
     add_fusion_arguments(parser)
+    add_relevance_arguments(parser)
     parser.add_argument('--size', type=int, default=48, help='Candidate pool per query')
     parser.add_argument(
         '--final-chunks',

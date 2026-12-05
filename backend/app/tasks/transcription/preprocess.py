@@ -232,61 +232,58 @@ def _run_preprocess(
         file_ext = get_audio_file_extension(content_type, file_name)
         is_video = content_type.startswith("video/")
 
+        # The engine decodes the original itself (it reads the object by key), so a run it
+        # serves skips the ffmpeg WAV, its staging and the waveform task: preprocess-lite.
+        # Metadata extraction and the playback rendition are not the engine's and stay.
+        decode_here = engine_route is None
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
-            if is_video:
-                media_source = _preprocess_video(
-                    storage_path,
-                    file_ext,
-                    temp_dir,
-                    temp_audio_path,
-                    file_id,
-                    user_id,
-                    content_type,
-                    task_id,
-                    audio_stream_index,
-                )
-            else:
-                media_source = _preprocess_audio(
-                    storage_path,
-                    file_ext,
-                    temp_dir,
-                    temp_audio_path,
-                    file_id,
-                    user_id,
-                    content_type,
-                    task_id,
-                    audio_stream_index,
-                )
+            prepare = _preprocess_video if is_video else _preprocess_audio
+            media_source = prepare(
+                storage_path,
+                file_ext,
+                temp_dir,
+                temp_audio_path,
+                file_id,
+                user_id,
+                content_type,
+                task_id,
+                audio_stream_index,
+                extract_audio=decode_here,
+            )
 
             _dispatch_playback_rendition_if_needed(file_id, file_uuid, media_source)
 
-            # Upload preprocessed audio to MinIO temp for GPU worker
-            send_progress_notification(
-                user_id,
-                file_id,
-                0.18,
-                "Staging audio for transcription",
-                stage=TranscriptionStage.PREPARE,
-            )
-            audio_size_mb = os.path.getsize(temp_audio_path) / (1024 * 1024)
-            with benchmark_timing.stage(task_id, "temp_upload"):
-                audio_temp_path = upload_temp_audio(file_uuid, temp_audio_path)
+            audio_temp_path = ""
+            local_wav_path = ""
+            audio_size_mb = 0.0
+            if decode_here:
+                # Upload preprocessed audio to MinIO temp for GPU worker
+                send_progress_notification(
+                    user_id,
+                    file_id,
+                    0.18,
+                    "Staging audio for transcription",
+                    stage=TranscriptionStage.PREPARE,
+                )
+                audio_size_mb = os.path.getsize(temp_audio_path) / (1024 * 1024)
+                with benchmark_timing.stage(task_id, "temp_upload"):
+                    audio_temp_path = upload_temp_audio(file_uuid, temp_audio_path)
 
-            # See stage_engine_shared_volume_wav's docstring for the link-vs-copy decision and
-            # the two-names-one-inode lifetime contract (issue #661 E2).
-            local_wav_path = stage_engine_shared_volume_wav(file_uuid, task_id, temp_audio_path)
+                # See stage_engine_shared_volume_wav's docstring for the link-vs-copy decision
+                # and the two-names-one-inode lifetime contract (issue #661 E2).
+                local_wav_path = stage_engine_shared_volume_wav(file_uuid, task_id, temp_audio_path)
 
-            # Dispatch waveform generation in parallel with the GPU task.
-            # Previously fired from upload.py, which forced a full re-download
-            # of the original media (Phase 2 PR #3 fix). Now it consumes the
-            # preprocessed 16 kHz WAV we've just staged — ~10x less I/O.
-            # Only runs for files that don't already have waveform_data
-            # (skips reprocess runs).
-            _dispatch_waveform_if_missing(
-                file_id, file_uuid, task_id, local_wav_path=local_wav_path
-            )
+                # Dispatch waveform generation in parallel with the GPU task.
+                # Previously fired from upload.py, which forced a full re-download
+                # of the original media (Phase 2 PR #3 fix). Now it consumes the
+                # preprocessed 16 kHz WAV we've just staged — ~10x less I/O.
+                # Only runs for files that don't already have waveform_data
+                # (skips reprocess runs).
+                _dispatch_waveform_if_missing(
+                    file_id, file_uuid, task_id, local_wav_path=local_wav_path
+                )
 
         with session_scope() as db:
             update_task_status(db, task_id, "in_progress", progress=0.20)
@@ -294,7 +291,7 @@ def _run_preprocess(
         elapsed = time.perf_counter() - step_start
         logger.info(
             f"TIMING: preprocess completed in {elapsed:.3f}s for file {file_id} "
-            f"(audio: {audio_size_mb:.1f}MB)"
+            + (f"(audio: {audio_size_mb:.1f}MB)" if decode_here else "(engine decodes: lite)")
         )
 
         # Record preprocess end timestamp for inter-stage gap measurement
@@ -349,8 +346,12 @@ def _preprocess_video(
     content_type: str,
     task_id: str,
     audio_stream_index: int | None = None,
+    *,
+    extract_audio: bool = True,
 ) -> str:
     """Extract audio + metadata from a video in parallel, with presigned-URL fallback.
+
+    With ``extract_audio=False`` (the engine decodes the original) only the metadata is read.
 
     Returns the source that was read (the presigned URL, or the downloaded copy), so the
     caller can probe it for browser playability without fetching it again.
@@ -404,6 +405,16 @@ def _preprocess_video(
             task_id=task_id,
         )
 
+    if not extract_audio:
+        if presigned_url is not None:
+            _run_metadata_against(presigned_url, True)
+            return presigned_url
+        temp_video_path = os.path.join(temp_dir, f"input{file_ext}")
+        with benchmark_timing.stage(task_id, "media_download"):
+            download_file_to_path(storage_path, temp_video_path)
+        _run_metadata_against(temp_video_path, False)
+        return temp_video_path
+
     # Fast path: both stages run in parallel against the presigned URL.
     if presigned_url is not None:
         try:
@@ -448,8 +459,13 @@ def _preprocess_audio(
     content_type: str,
     task_id: str,
     audio_stream_index: int | None = None,
+    *,
+    extract_audio: bool = True,
 ) -> str:
-    """Download audio file and convert to WAV. Returns the downloaded original's path."""
+    """Download audio file and convert to WAV. Returns the downloaded original's path.
+
+    With ``extract_audio=False`` (the engine decodes the original) there is no conversion.
+    """
     from app.services.minio_service import download_file_to_path
 
     send_progress_notification(
@@ -469,6 +485,9 @@ def _preprocess_audio(
         existing_local_path=temp_input_path,
         task_id=task_id,
     )
+
+    if not extract_audio:
+        return temp_input_path
 
     # Convert to WAV (modifies temp_audio_path in-place via prepare_audio_for_transcription)
     with benchmark_timing.stage(task_id, "ffmpeg"):

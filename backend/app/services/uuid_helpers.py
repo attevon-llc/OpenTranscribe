@@ -17,6 +17,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.auth.service_accounts import is_service_account_id
 from app.core.exceptions import AccessDeniedError
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import ResourceNotFoundError
@@ -325,6 +326,12 @@ def get_file_by_uuid_with_permission(
         raise ResourceNotFoundError("File not found")
     if platform_reached:
         return file
+
+    # Issue #1393, defense in depth: a service account reads only the files it owns. A share
+    # row or a public flag reached some other way still grants it nothing (404). One
+    # primary-key read, and only on the non-owner path.
+    if file.user_id != user_id and is_service_account_id(db, user_id):
+        raise ResourceNotFoundError("File not found")
 
     # Public files are accessible regardless of tenant scope (intentional).
     if allow_public and file.is_public:

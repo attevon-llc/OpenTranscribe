@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST1000.B.words" xmlns:nite="http://nite.sourceforge.net/">
+   <w nite:id="TST1000.B.words0" starttime="1.00" endtime="1.30">Right</w>
+   <w nite:id="TST1000.B.words1" starttime="1.30" endtime="1.50">I&#39;ve</w>
+   <w nite:id="TST1000.B.words2" starttime="1.50" endtime="1.70">got</w>
+   <w nite:id="TST1000.B.words3" starttime="1.70" endtime="1.90">it</w>
+   <w nite:id="TST1000.B.words4" starttime="1.90" endtime="1.90" punc="true">.</w>
+</nite:root>

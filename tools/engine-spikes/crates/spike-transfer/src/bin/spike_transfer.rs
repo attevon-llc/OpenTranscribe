@@ -70,6 +70,8 @@ fn frontend_cpu(cli: &Cli) -> Result<Value> {
         current_thread_cpu_seconds() - cpu0,
         wall0.elapsed().as_secs_f64(),
     );
+    // Only the optional scriptrs leg adds keys, so the binding is mutable in that build alone.
+    #[cfg_attr(not(feature = "scriptrs"), expect(unused_mut))]
     let mut out = json!({
         "audio_hours": hours,
         "ct2_proxy_mel": {"cpu_s": cpu, "wall_s": wall, "cpu_s_per_audio_hour": cpu / hours,

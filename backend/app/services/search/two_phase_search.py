@@ -12,6 +12,7 @@ from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.search.result_processing import _process_inner_hits
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
+from app.services.search.semantic_clause import semantic_clause
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -245,8 +246,14 @@ def _search_with_two_phase(
         return service._empty_response(query, page, page_size)
 
     model_id = service._get_neural_model_id()
-    if not model_id:
-        # Fall back to single-phase BM25
+    semantic = semantic_clause(
+        search_query or query,
+        settings.SEARCH_RRF_WINDOW_SIZE,
+        model_id=model_id,
+        filters=filters,
+    )
+    if semantic is None:
+        # Fall back to single-phase BM25 (no model, or the embedding provider failed)
         return service._search_with_collapse(
             query=query,
             search_query=search_query,
@@ -283,22 +290,7 @@ def _search_with_two_phase(
                             "filter": filters,
                         }
                     },
-                    {
-                        "bool": {
-                            "must": [
-                                {
-                                    "neural": {
-                                        "embedding": {
-                                            "query_text": search_query or query,
-                                            "model_id": model_id,
-                                            "k": settings.SEARCH_RRF_WINDOW_SIZE,
-                                        }
-                                    }
-                                }
-                            ],
-                            "filter": filters,
-                        }
-                    },
+                    {"bool": {"must": [semantic], "filter": filters}},
                 ]
             }
         },

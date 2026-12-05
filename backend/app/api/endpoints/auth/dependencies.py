@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from fastapi import Request
 from fastapi import status
 from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import SecurityScopes
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
@@ -32,14 +33,18 @@ from app.api.endpoints.auth.lifecycle_gates import _enforce_approval
 from app.api.endpoints.auth.lifecycle_gates import _enforce_banner_acknowledgment
 from app.api.endpoints.auth.lifecycle_gates import _enforce_password_change
 from app.api.endpoints.auth.lifecycle_gates import admitted_on_optional_auth
+from app.api.endpoints.auth.service_token_auth import authenticate_service_token
 from app.auth.roles import ROLE_SUPER_ADMIN
+from app.auth.service_token_format import looks_like_service_token
 from app.auth.token_service import token_service
+from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode
 from app.core.exceptions import DomainError
 from app.core.security import accepted_algorithms
+from app.core.service_scopes import SERVICE_TOKEN_SCOPES
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
@@ -49,7 +54,17 @@ from app.services.user_lookup import get_user_by_uuid
 logger = logging.getLogger(__name__)
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_PREFIX}/auth/token", auto_error=False)
+# ``scopes`` only documents the service-token scopes in the OpenAPI document (FastAPI "OAuth2
+# scopes"); the password flow ignores them and service tokens are issued by an administrator.
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl=f"{settings.API_PREFIX}/auth/token",
+    auto_error=False,
+    scopes=SERVICE_TOKEN_SCOPES,
+)
+
+#: Default for ``get_current_user``'s ``security_scopes`` so direct callers need not pass one.
+#: FastAPI still injects the real value when the dependency runs inside a route.
+_NO_SCOPES = SecurityScopes()
 
 
 def _load_token_user(
@@ -68,6 +83,10 @@ def _load_token_user(
             raise credentials_exception
         if not user.is_active:
             raise HTTPException(status_code=400, detail="Inactive user")
+        # A session JWT never authenticates a service account (issue #1393), even if some
+        # mint path is missed: the account authenticates only with its service tokens.
+        if user.auth_type == AUTH_TYPE_SERVICE:
+            raise credentials_exception
 
         # Database is the source of truth for roles - do NOT update DB from token
         # If role mismatch, the token may be stale (user should re-login)
@@ -124,6 +143,7 @@ def get_current_user(
     request: Request,
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
+    security_scopes: SecurityScopes = _NO_SCOPES,
 ) -> User:
     """Get the current user from JWT token (Bearer header or httpOnly cookie).
 
@@ -132,12 +152,25 @@ def get_current_user(
 
     When TOKEN_REVOCATION_ENABLED is true, also checks if the token's JTI
     is on the revocation blacklist (FedRAMP AC-12 compliance).
+
+    A header value starting ``otst_`` is a service token (issue #1393) and is resolved by
+    ``authenticate_service_token`` with the scopes the route declared through
+    ``Security(..., scopes=[...])``; it never reaches the external-verifier seam or the JWT
+    decoder. A route that declares no scope refuses every service token.
     """
     from app.api.cookies import get_access_token_from_cookie
+
+    if token is not None and looks_like_service_token(token):
+        user = authenticate_service_token(request, db, token, list(security_scopes.scopes))
+        end_read_transaction(db, user)
+        return user
 
     # Try Bearer header first, then fall back to httpOnly cookie
     if not token:
         token = get_access_token_from_cookie(request)
+        # A service token is accepted only from the Authorization header, never a cookie.
+        if looks_like_service_token(token):
+            token = None
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -262,6 +295,26 @@ def get_current_active_user(
     return current_user
 
 
+def _optional_session_token(request: Request) -> str | None:
+    """The session token of an optional-auth request: header first, then the cookie.
+
+    A service token is never a principal on an optional-auth route (issue #1393): it reads as
+    no token, so the caller is anonymous and the token is never offered to an external
+    verifier.
+    """
+    from app.api.cookies import get_access_token_from_cookie
+
+    authorization = request.headers.get("Authorization")
+    token: str | None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.replace("Bearer ", "")
+    else:
+        token = get_access_token_from_cookie(request)
+    if token is None or looks_like_service_token(token):
+        return None
+    return token
+
+
 def get_optional_current_user(
     request: Request,
     db: Session = Depends(get_db),
@@ -280,17 +333,7 @@ def get_optional_current_user(
     Returns:
         User object if valid token provided, None otherwise
     """
-    from app.api.cookies import get_access_token_from_cookie
-
-    # Check for Authorization header first
-    authorization = request.headers.get("Authorization")
-    token: str | None
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.replace("Bearer ", "")
-    else:
-        # Fall back to httpOnly cookie
-        token = get_access_token_from_cookie(request)
-
+    token = _optional_session_token(request)
     if not token:
         return None
 
@@ -363,7 +406,9 @@ def get_optional_current_user(
 
         # Look up user by UUID
         user = get_user_by_uuid(db, user_uuid)
-        if user is None or not user.is_active or not admitted_on_optional_auth(user, request, db):
+        if user is None or not user.is_active or user.auth_type == AUTH_TYPE_SERVICE:
+            return None
+        if not admitted_on_optional_auth(user, request, db):
             return None
 
         end_read_transaction(db, user)

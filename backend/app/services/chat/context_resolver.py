@@ -31,6 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import chat_defaults
+from app.core.exceptions import ConflictError
 from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
 from app.models.collection import CollectionMember
@@ -38,6 +39,7 @@ from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.chat import ChatScope
+from app.services.chat.conversation_queries import existing_file_count
 from app.services.file_availability import exclude_unavailable
 from app.services.hidden_media_service import exclude_hidden_for
 from app.services.hidden_media_service import hidden_uuids
@@ -48,6 +50,41 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Query
 
 logger = logging.getLogger(__name__)
+
+
+#: ``detail.code`` of the 409 a turn gets when its whole scope was destroyed (issue #1213).
+SCOPE_UNAVAILABLE_CODE = "chat_scope_unavailable"
+
+
+class ChatScopeUnavailableError(ConflictError):
+    """Every recording the scope names was destroyed, and nothing else keeps it alive (409).
+
+    Raised instead of answering from an empty scope: the scope keeps its dead UUIDs on purpose
+    (removing them would widen it to "everything"), so the user has to re-choose.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            {
+                "code": SCOPE_UNAVAILABLE_CODE,
+                "message": "Every recording this conversation searches has been deleted.",
+            }
+        )
+
+
+def _only_explicit_files(scope: ChatScope) -> bool:
+    """The scope names recordings by uuid and nothing that could still gain files."""
+    return bool(scope.file_uuids) and not scope.collection_uuids and not scope.tag_names
+
+
+def scope_is_unavailable(db: Session, scope: ChatScope) -> bool:
+    """Whether every recording ``scope`` names explicitly has been destroyed.
+
+    Only a DESTROYED pick counts: one that still exists but is unfinished, unshared or
+    quarantined keeps today's fail-closed empty scope, so this never says more than "these
+    uuids name no row". Speakers narrow within recordings and do not keep a scope alive.
+    """
+    return _only_explicit_files(scope) and existing_file_count(db, scope.file_uuids) == 0
 
 
 def _visible_files_query(db: Session, ctx: RequestContext) -> Query[Any]:
@@ -239,6 +276,8 @@ def resolve_scope_file_uuids(
     Raises:
         InvalidInputError: 400 when the scope resolves to more files than
             :data:`app.core.chat_defaults.CHAT_MAX_SCOPE_FILES`.
+        ChatScopeUnavailableError: 409 when every explicit pick was destroyed and the scope
+            has no collection or tag (:func:`scope_is_unavailable`).
     """
     if scope.is_empty:
         return None
@@ -248,6 +287,9 @@ def resolve_scope_file_uuids(
         dropped = len(set(scope.file_uuids)) - len(explicit_resolved)
         if dropped > 0:
             diagnostics["files_dropped"] = dropped
+
+    if not explicit_resolved and scope_is_unavailable(db, scope):
+        raise ChatScopeUnavailableError()
 
     resolved = set(explicit_resolved)
     resolved |= _resolve_collections(db, ctx, scope.collection_uuids)
@@ -318,6 +360,8 @@ def count_scope_files(db: Session, ctx: RequestContext, scope: ChatScope) -> int
     # it is most useful.
     try:
         resolved = resolve_scope_file_uuids(db, ctx, scope)
+    except ChatScopeUnavailableError:
+        return 0
     except DomainError as exc:
         if exc.status_code != 400:
             raise

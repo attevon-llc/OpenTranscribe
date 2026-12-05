@@ -35,6 +35,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.revocation_error import RevocationError
+from app.auth.service_accounts import is_service_account_id
 from app.auth.session_ceiling import _session_lifetime_minutes
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
@@ -42,6 +43,7 @@ from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
 from app.core.constants import SESSION_CAP_EVICTION_BATCH_LIMIT
 from app.core.db_overload import reraise_db_overload
+from app.core.exceptions import AuthenticationError
 from app.core.security import signing_algorithm
 from app.models.refresh_token import RefreshToken
 from app.utils.time_format import as_utc
@@ -160,6 +162,11 @@ class RefreshTokenOps:
         # enforce_concurrent_limit=False alongside its carried-forward ceiling).
         max_concurrent_sessions = 0
         if absolute_expires_at is None:
+            # A NEW session. Every mint path ends here, so this is the backstop that no
+            # session can ever exist for a service account (issue #1393); a rotation
+            # carries a ceiling forward and so belongs to a session that passed it.
+            if is_service_account_id(db, user_id):
+                raise AuthenticationError("Could not validate credentials")
             _idle_minutes, absolute_minutes, max_concurrent_sessions = _session_lifetime_minutes(db)
             absolute_expires_at = now + timedelta(minutes=absolute_minutes)
 

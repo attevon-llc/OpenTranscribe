@@ -23,7 +23,7 @@ path = "src/bin/spike_transfer.rs"
 [dependencies]
 spike-asr-common = { path = "../spike-asr-common" }
 spike-asr = { path = "../spike-asr", optional = true }
-scriptrs = { workspace = true, optional = true }
+scriptrs = { workspace = true, features = ["cuda", "vad", "low-precision"], optional = true }
 anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true

@@ -162,6 +162,8 @@ def _new_summary(subject: str, subject_id: int) -> dict[str, Any]:
         "tasks_deleted": 0,
         "hidden_media_deleted": 0,
         "chat_conversations_deleted": 0,
+        # Assistant answers in ANY account's chat emptied because they drew on an erased file.
+        "chat_messages_withdrawn": 0,
         # Only the org-member path fills these: the account-wide path reaches the same
         # rows through the `user` row's FK CASCADE, so they legitimately stay 0 there.
         "prompts_deleted": 0,

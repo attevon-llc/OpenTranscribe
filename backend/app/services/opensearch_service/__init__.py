@@ -37,7 +37,6 @@ from app.services.opensearch_service.aliases import swap_speaker_alias
 from app.services.opensearch_service.client import KnnProbeResult
 from app.services.opensearch_service.client import _get_alias_target
 from app.services.opensearch_service.client import _get_index_embedding_dimension
-from app.services.opensearch_service.client import _get_sentence_transformer
 from app.services.opensearch_service.client import _is_alias
 from app.services.opensearch_service.client import _is_index_corruption_error
 from app.services.opensearch_service.client import _safe_index_exists
@@ -119,7 +118,6 @@ __all__ = [
     "_extract_speaker_match",
     "_get_alias_target",
     "_get_index_embedding_dimension",
-    "_get_sentence_transformer",
     "_is_alias",
     "_is_index_corruption_error",
     "_reindex_and_alias",

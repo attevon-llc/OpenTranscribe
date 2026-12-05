@@ -115,9 +115,4 @@ WHITELIST = (
     _.pick_cap,
     _.declared_component_license,
     _.UserRow,
-    # [extension-seam] Embedding metrics interface (v0.8.0 plan section 2.8) landed ahead of its only caller, the pluggable embedding provider lane; remove this entry when that lane merges.
-    _.observe_embedding,
-    _.count_embedding_error,
-    _.count_semantic_fallback,
-    _.set_parity,
 )

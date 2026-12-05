@@ -20,7 +20,6 @@ construction — as ``models/invitation.py``.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import secrets
 from datetime import UTC
@@ -28,6 +27,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.auth.bearer_secret import sha256_hex
 from app.models.scim_token import SCIMToken
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ TOKEN_ENTROPY_BYTES = 32
 
 def hash_token(raw_token: str) -> str:
     """Return the stored digest of a presented token."""
-    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    return sha256_hex(raw_token)
 
 
 def generate_token() -> str:

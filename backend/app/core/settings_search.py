@@ -191,3 +191,44 @@ class SearchSettings(BaseSettings):
                 f"Accepted values: {', '.join(sorted(cls._OPENSEARCH_EMBEDDING_MODES))}."
             )
         return normalized
+
+    # Where search embeddings are computed (issue #1232). Deployment topology, so env-only.
+    # Orthogonal to OPENSEARCH_EMBEDDING_MODE, which only says who registers the ML Commons
+    # model. "opensearch" (default) keeps today's ingest pipeline + `neural` query; "remote"
+    # calls an OpenAI-compatible /v1/embeddings server (HF text-embeddings-inference is the
+    # reference), on this host or compose network or, with the egress flag, elsewhere. There
+    # is no in-process provider: PyTorch is not in the images (owner ruling D21).
+    # The model CHOICE stays DB-backed (`search.embedding_model`). See
+    # app/services/embeddings/CLAUDE.md.
+    SEARCH_EMBEDDING_PROVIDER: str = "opensearch"
+    # Comma-separated base URLs of the remote embedding servers. More than one only during a
+    # model switch: each URL's GET /info names the model it serves.
+    SEARCH_EMBEDDING_REMOTE_URLS: str = ""
+    # Optional bearer token (TEI --api-key).
+    SEARCH_EMBEDDING_REMOTE_API_KEY: str = ""
+    # Embedding runs on UNREDACTED transcript text, so a remote URL outside loopback /
+    # RFC1918 / link-local / a compose service name is refused unless this is true.
+    SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS: bool = False
+    # In-flight embedding calls per process (back-pressure on the embedding server).
+    SEARCH_EMBEDDING_INFLIGHT: int = 2
+
+    #: The only values SEARCH_EMBEDDING_PROVIDER may take; the factory dispatches on them.
+    _SEARCH_EMBEDDING_PROVIDERS: ClassVar[frozenset[str]] = frozenset({"opensearch", "remote"})
+
+    @field_validator("SEARCH_EMBEDDING_PROVIDER", mode="after")
+    @classmethod
+    def _validate_embedding_provider(cls, v: str) -> str:
+        """Refuse an unknown provider instead of silently running the default one."""
+        normalized = v.strip().lower()
+        if normalized not in cls._SEARCH_EMBEDDING_PROVIDERS:
+            raise ValueError(
+                f"SEARCH_EMBEDDING_PROVIDER={v!r} is not a valid provider. "
+                f"Accepted values: {', '.join(sorted(cls._SEARCH_EMBEDDING_PROVIDERS))}."
+            )
+        return normalized
+
+    @field_validator("SEARCH_EMBEDDING_INFLIGHT")
+    @classmethod
+    def _floor_embedding_inflight(cls, v: int) -> int:
+        """At least one call must be allowed, or indexing would block forever."""
+        return max(v, 1)

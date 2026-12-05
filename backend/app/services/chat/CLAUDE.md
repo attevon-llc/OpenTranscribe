@@ -37,6 +37,7 @@ Each stage is its own module so the two security-critical ones (`redactor.py`,
 | `output_redactor.py` | **Re-masks what the MODEL WRITES, sentence by sentence** (the *display* control) |
 | `prompting.py` + siblings | Layered system prompt, concatenation only; `prompt_blocks` = delimited excerpts and counted/recurrence/synthesis blocks; `prompt_sanitize` = the injection boundary (`_sanitize_body_text`/`_sanitize_attribute`) |
 | `citations.py` | Structured citations; `[n]` markers only SELECT, never construct |
+| `derived_message_policy.py` + `message_source_queries.py` | **What a destroyed recording does to the answers derived from it** (#1213), below |
 | `service.py` | The SSE generator: keepalive/trace, the answer stream and teardown |
 | `context_prep.py` | `_prepare_context`'s phase wiring (rewrite, route, count, retrieve, mask) and the ONE masking call site, `_mask_evidence`; the phases live in the siblings its docstring maps: `turn.py`, `prompt_budget.py`, `planning_steps.py`, `fanout.py`, **`masking.py` (whether excerpts are masked before the LLM)**, `evidence.py` (quarantine drop, fail-closed filter, one source id per file span), `summary_tier.py`, `streaming.py`, `persistence.py` |
 | `frames.py` | The SSE encoder (`sse`), the failure texts and the frame builders (context warnings, the `sources` frame via `_grounding_frames`, delta/reasoning, error, usage/done) |
@@ -322,6 +323,16 @@ measurement separately.
 ## The excerpt budget is a hard ceiling, and citations follow it
 
 `format_excerpts` returns the excerpt IDS it emitted, and `frames._grounding_frames` builds the `sources` frame from them **after** the prompt is assembled (assemble first, then emit `sources`). A citation snippet is a PREFIX SAMPLE, not a quote-aware window (#832), and the chunk-plane cap was raised by #913 (the "REMOTE provider" framing that gated it was wrong). The budget rules, the `context_dropped` / `no_context` / `retrieval_failed` branches and the cap derivations: `backend/app/services/chat/notes/excerpt-budget-and-citations.md`.
+## When a recording is destroyed: the answers derived from it (issue #1213)
+
+`chat_message_source` (v474) links each answer to every recording it drew on, cited or only
+offered (`persistence._persist_reply`, same transaction; `citations.provenance_pairs`). The
+written policy is `derived_message_policy.py`'s docstring: ordinary delete marks
+`source_deleted` (text kept), GDPR erasure withdraws (text emptied, `purge_media_file(trigger=
+ERASURE)`), takedown hides at read time only, a scope whose every pick was destroyed answers 409
+`chat_scope_unavailable`. It runs per file BEFORE the row delete (the FK NULLs the link), and
+the daily sweep marks what bypassed it. Citations are still scrubbed separately.
+
 ## Concurrency slots leak if you release them in the wrong place
 
 `limits.acquire_stream_slot` returns a **slot id** (or `None` when refused), and

@@ -61,7 +61,7 @@ Group allow/block lists decide admission: an empty allow-list admits everyone, b
 The header is read at sign-in only; per-request consistency revokes on mismatch; absent groups header is not empty groups. Rules: `backend/app/auth/proxy/CLAUDE.md`.
 ## SCIM 2.0 provisioning (`/scim/v2`, RFC 7643/7644)
 
-No SCIM call writes a role or touches a `super_admin`; the endpoint is deliberately not rate limited; the filter and PATCH surfaces are closed. Rules: `backend/app/api/endpoints/scim/CLAUDE.md`.
+No SCIM call writes a role or touches a `super_admin`; the endpoint is deliberately not rate limited; the filter and PATCH surfaces are closed. Rules: `backend/app/api/endpoints/scim/CLAUDE.md`. Service tokens (#1393, scoped API credentials of non-person service accounts, closed by default): `backend/app/auth/notes/service-tokens.md`.
 ## Privilege tiers
 
 `role` ∈ {`user`, `admin`, `super_admin`}. The dividing rule:

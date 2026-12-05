@@ -1,19 +1,38 @@
-# cargo-deny for the spike workspace. Starting point: diar-native's deny.toml (same house rules:
-# permissive licences only, every exception names one crate and a reason, no wildcard allows).
-# Run: cargo deny --all-features check
+# cargo-deny gates for the engine spike workspace: licences, bans, sources, advisories.
+#
+# Starting point: /mnt/nvm/repos/diar-native/deny.toml (same house rules). Docs:
+# https://embarkstudios.github.io/cargo-deny/
+#
+# Run: `cargo deny check` from this directory. It reads `cargo metadata` and Cargo.lock, so it
+# needs no compiler. House rules: no blanket allows; every exception names ONE crate, says why,
+# and states what retires it.
+
 [graph]
+# Spikes only ever build and run on the Linux GPU host.
 targets = ["x86_64-unknown-linux-gnu"]
+# The cuda features are opt-in; check them all or their dependency trees stay unaudited.
 all-features = true
 
 [output]
 feature-depth = 1
 
 [advisories]
+# A yanked crate means the lockfile cannot be reproduced from crates.io.
 yanked = "deny"
-unmaintained = "workspace"
-ignore = []
+unmaintained = "all"
+# Every entry silences a real advisory, so it states the finding, why it does not apply, the date
+# and what retires it.
+ignore = [
+  # 2026-12-05. `paste` is archived (unmaintained, not vulnerable): a proc-macro that only runs at
+  # compile time, reached through ct2rs 0.11.5 -> tokenizers 0.23.2, i.e. only by the opt-in
+  # CTranslate2 leg of the co-residency spike. Nothing of it ships: this workspace is never
+  # built into a product image. Retire when tokenizers moves to `pastey`, or when the engine
+  # drops the CTranslate2 bridge (the plan removes it once native Whisper passes its gate).
+  { id = "RUSTSEC-2024-0436", reason = "build-time proc-macro behind the opt-in CTranslate2 spike; retires with tokenizers or the bridge" },
+]
 
 [licenses]
+# Permissive only: nothing here may carry a source-disclosure obligation into our binaries.
 allow = [
   "0BSD",
   "Apache-2.0",
@@ -45,6 +64,8 @@ crate = "ffmpeg-sys-next"
 allow = ["WTFPL"]
 
 [licenses.private]
+# Workspace crates are `publish = false` (AGPL-3.0-only like the repo); they are not checked
+# against the permissive list above.
 ignore = true
 
 [bans]

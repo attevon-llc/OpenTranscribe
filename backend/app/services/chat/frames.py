@@ -99,13 +99,14 @@ def _grounding_frames(
     # Offering ids for a budget-dropped block is exactly the
     # sourced-but-not-grounded failure issue #384 closed.
     if (
-        settings.overview_citable
-        and overview is not None
-        and overview.citation_payloads
+        overview is not None
         and overview_block
         and "overview" not in (prompt_diagnostics.get("evidence_blocks_dropped") or ())
     ):
-        turn.offered_citations = turn.offered_citations + list(overview.citation_payloads)
+        if settings.overview_citable and overview.citation_payloads:
+            turn.offered_citations = turn.offered_citations + list(overview.citation_payloads)
+        # The block shaped the answer whether or not it carried ids (issue #1213).
+        turn.overview_file_uuids = overview.source_file_uuids
     frames.append(sse("sources", {"citations": turn.offered_citations}))
 
     if not masked:

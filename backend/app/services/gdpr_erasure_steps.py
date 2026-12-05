@@ -22,6 +22,7 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.services.chat.derived_message_policy import DestroyTrigger
 from app.services.erasure_receipt.capture import profile_keeps_held_voice
 from app.services.file_cleanup_service import purge_media_file
 from app.services.file_cleanup_service import scrub_chat_citations
@@ -147,8 +148,14 @@ def _purge_files_loop(
                 }
             )
             continue
-        result = purge_media_file(db, media_file, defer_citation_scrub=destroyed)
+        # ERASURE withdraws every chat answer derived from the file (issue #1213, Art. 17(2)).
+        result = purge_media_file(
+            db, media_file, defer_citation_scrub=destroyed, trigger=DestroyTrigger.ERASURE
+        )
         summary["errors"].extend(result.get("residual_errors") or [])
+        summary["chat_messages_withdrawn"] = summary.get("chat_messages_withdrawn", 0) + int(
+            result.get("chat_messages_withdrawn") or 0
+        )
         if result.get("refused_legal_hold"):
             # Held after the check above (purge_media_file re-checks under a row lock): the
             # erasure defers like any held file, so the sweep finishes it once released.

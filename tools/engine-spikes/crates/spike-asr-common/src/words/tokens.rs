@@ -1,7 +1,7 @@
 //! Subword tokens to words by the dialogrs rule, used for Parakeet and the Nemotron streaming
 //! model (spike S2 and S6).
 //!
-//! Ported from `dialogrs` 0.1.1 `src/words.rs` (Apache-2.0, https://github.com/avencera/dialogrs)
+//! Ported from `dialogrs` 0.1.1 `src/words.rs` (Apache-2.0, <https://github.com/avencera/dialogrs>)
 //! rather than depended on: dialogrs pulls in speakrs, which the ASR-only spikes must not link.
 //! The rule is eight lines; the test below is the dialogrs fixture, so a drift from upstream is a
 //! test failure.

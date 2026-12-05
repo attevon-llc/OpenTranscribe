@@ -18,6 +18,7 @@ from .indexing.bulk import _suspended_refresh_for_large_index
 from .indexing.chunk_plane import ChunkPlaneMixin
 from .indexing.digest_plane import DigestPlaneMixin
 from .indexing.summary_plane import SummaryPlaneMixin
+from .indexing.vectors import app_index_embedding
 from .pipelines import ensure_search_pipeline_exists
 from .pipelines import is_neural_pipeline_available
 
@@ -164,17 +165,21 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         # 3. Choose embedding mode and index
         t_index_start = time.time()
         try:
-            use_neural = is_neural_pipeline_available()
             # The model that will actually produce these vectors, not the mode
-            # they were produced in (#437). ``is_neural_pipeline_available`` is
-            # what verifies the pipeline, so the label is resolved by the time we
-            # read it; when it could not be named this is the same ``"neural"``
-            # every pre-#437 document carries, so unknown stays one bucket.
-            provenance = active_embedding_model()
+            # they were produced in (#437). With the ingest pipeline the label is
+            # resolved by the pipeline check; when it could not be named this is the
+            # same ``"neural"`` every pre-#437 document carries, so unknown stays one
+            # bucket. An app embedding provider (#1232) stamps its own model.
+            app_embedding = app_index_embedding()
+            if app_embedding is not None:
+                use_neural, provenance = app_embedding
+            else:
+                use_neural = is_neural_pipeline_available()
+                provenance = active_embedding_model()
             if use_neural:
                 for chunk in chunks:
                     chunk["embedding_model"] = provenance
-                logger.debug(f"Using neural ingest pipeline for file {file_uuid} ({provenance})")
+                logger.debug(f"Indexing file {file_uuid} with vectors ({provenance})")
             else:
                 for chunk in chunks:
                     chunk["embedding_model"] = None

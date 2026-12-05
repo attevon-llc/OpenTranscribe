@@ -1,0 +1,26 @@
+# Kernels the host loads from whisper.sm80.ptx (src/gpu/kernels.rs KERNELS), one per line, sorted.
+# build-ptx.sh fails when the PTX's `.visible .entry` set differs from this list.
+add_layernorm
+add_pos
+advance
+argmax_tok
+cross_combine
+cross_pv
+cross_scores
+embed
+enc_flash
+gelu_inplace
+gemv_1
+gemv_2
+gemv_4
+gemv_8
+im2col1
+im2col2
+kv_write
+layernorm
+logmel_frames
+logmel_log
+logmel_out
+logmel_power
+self_attn
+xkv_relayout

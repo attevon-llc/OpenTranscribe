@@ -117,6 +117,41 @@ describe('reduceStreamEvent', () => {
   });
 });
 
+describe('chat_scope_unavailable (#1213)', () => {
+  it('flags the active conversation so the banner shows without a reload', () => {
+    const state = streaming(
+      {},
+      {
+        activeConversation: {
+          uuid: 'c1',
+          scope_unavailable: false,
+        } as ChatState['activeConversation'],
+      }
+    );
+    const next = reduce(state, {
+      type: 'error',
+      code: 'chat_scope_unavailable',
+      message: 'gone',
+    })!;
+    expect(next.activeConversation?.scope_unavailable).toBe(true);
+    expect(next.error).toBe('chat_scope_unavailable');
+  });
+
+  it('leaves the flag alone for any other error', () => {
+    const state = streaming(
+      {},
+      {
+        activeConversation: {
+          uuid: 'c1',
+          scope_unavailable: false,
+        } as ChatState['activeConversation'],
+      }
+    );
+    const next = reduce(state, { type: 'error', code: 'provider_error', message: 'x' })!;
+    expect(next.activeConversation?.scope_unavailable).toBe(false);
+  });
+});
+
 describe('terminal marks', () => {
   it('markCancelled keeps the partial answer and clears pending', () => {
     const next = markCancelled(streaming({ content: 'partial' }));

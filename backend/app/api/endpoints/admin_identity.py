@@ -19,6 +19,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.refusal_audit import audit_user_update_refusal
 from app.auth.roles import ROLE_SUPER_ADMIN
+from app.auth.service_accounts import refuse_service_account_target
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.db.base import get_db
 from app.models.user import User
@@ -111,6 +112,7 @@ def admin_link_external_identity(
     user = get_user_by_uuid(db, user_uuid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    refuse_service_account_target(user)
 
     if str(user.role) == ROLE_SUPER_ADMIN:
         audit_user_update_refusal(
@@ -241,6 +243,7 @@ def admin_update_external_email(
     user = get_user_by_uuid(db, user_uuid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    refuse_service_account_target(user)
 
     if str(user.role) == ROLE_SUPER_ADMIN:
         audit_user_update_refusal(
@@ -376,6 +379,7 @@ def admin_reset_user_mfa(
     user = get_user_by_uuid(db, user_uuid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    refuse_service_account_target(user)
 
     mfa_settings = get_user_mfa(db, user.id)
     # A row that exists with `totp_enabled` already false is the same non-event as

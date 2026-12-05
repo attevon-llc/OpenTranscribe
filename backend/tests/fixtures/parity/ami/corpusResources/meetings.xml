@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="meetings" xmlns:nite="http://nite.sourceforge.net/">
+   <meeting nite:id="meet_1" type="scenario" observation="TST1000" duration="10">
+      <speaker nite:id="TST1000_1" channel="0" nxt_agent="A" global_name="FEE001" role="PM"/>
+      <speaker nite:id="TST1000_2" channel="1" nxt_agent="B" global_name="MEE002" role="ID"/>
+   </meeting>
+</nite:root>

@@ -9,6 +9,7 @@ from .auth_config import AuthConfig
 from .auth_config import AuthConfigAudit
 from .chat import ChatConversation
 from .chat import ChatMessage
+from .chat import ChatMessageSource
 from .chat import ChatProject
 from .collection import Collection
 from .collection import CollectionMember
@@ -45,6 +46,7 @@ from .prompt import SummaryPrompt
 from .prompt import UserSetting
 from .refresh_token import RefreshToken
 from .scim_token import SCIMToken
+from .service_token import ServiceToken
 from .sharing import CollectionShare
 from .sharing import TagShare
 from .speaker import Speaker
@@ -105,6 +107,7 @@ __all__ = [
     "CustomVocabulary",
     "TopicSuggestion",
     "SCIMToken",
+    "ServiceToken",
     "SystemSettings",
     "TakedownNotice",
     "TakedownNoticeFile",
@@ -140,6 +143,7 @@ __all__ = [
     "PrivacyPurgePending",
     "ChatConversation",
     "ChatMessage",
+    "ChatMessageSource",
     "ChatProject",
     "ErasureLedgerEntry",
     "ErasureReceipt",

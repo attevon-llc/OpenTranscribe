@@ -77,6 +77,9 @@
   $: hasError = message.status === 'error';
   $: wasCancelled = message.status === 'cancelled';
   $: sources = message.citations ?? [];
+  // #1213: a recording this answer drew on was destroyed. `withdrawn` has no text to show.
+  $: sourceDeleted = !isUser && message.source_state === 'source_deleted';
+  $: sourceWithdrawn = !isUser && message.source_state === 'withdrawn';
   // Retrieval found excerpts but none fit the context window, so this answer is
   // not grounded in the user's recordings (issue #384). Shown above the sources
   // block because it changes how the answer should be read.
@@ -137,6 +140,11 @@
         <p class="user-text" dir="auto">{message.content}</p>
       {/if}
     {:else}
+      {#if sourceWithdrawn}
+        <p class="source-note" data-testid="chat-source-withdrawn">
+          {$t('chat.message.sourceWithdrawn')}
+        </p>
+      {:else}
       {#if message.reasoning_content}
         <ChatReasoning
           content={message.reasoning_content}
@@ -182,14 +190,21 @@
         </p>
       {/if}
 
+      {#if sourceDeleted}
+        <p class="source-note" data-testid="chat-source-deleted">
+          {$t('chat.message.sourceDeleted')}
+        </p>
+      {/if}
+
       <ChatSources {sources} />
       <ChatMessageMeta {message} on:disambiguate={(e) => dispatch('disambiguate', e.detail)} />
+      {/if}
     {/if}
   </div>
 
   {#if !streaming}
     <div class="actions" class:always-visible={hasError}>
-      {#if message.content}
+      {#if message.content && !sourceWithdrawn}
         <CopyButton
           text={message.content}
           iconOnly
@@ -325,6 +340,18 @@
     background-color: var(--warning-bg);
     border: 1px solid var(--warning-border);
     color: var(--text-color);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-snug);
+  }
+
+  /* Deleted or withdrawn source (#1213): informational, not an error, so it uses the muted
+     text colour and a neutral border that both themes already define. */
+  .source-note {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-lg);
+    color: var(--text-secondary);
     font-size: var(--font-size-sm);
     line-height: var(--line-height-snug);
   }

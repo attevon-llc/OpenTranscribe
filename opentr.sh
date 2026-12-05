@@ -30,6 +30,8 @@ source ./scripts/lib/model-cache-dir.sh
 source ./scripts/lib/restart-services.sh
 # shellcheck source=scripts/lib/gpu-device.sh
 source ./scripts/lib/gpu-device.sh
+# shellcheck source=scripts/lib/bench-stack.sh
+source ./scripts/lib/bench-stack.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -309,7 +311,7 @@ show_help() {
   echo "Benchmark Commands (isolated from NAS data):"
   echo "  bench all [--smoke|--quick|--full] [--phases a,b]"
   echo "                                           - Full end-to-end run (all phases, all metrics)"
-  echo "  bench phase <name> [--smoke|--quick|--full]"
+  echo "  bench phase <name> [--smoke|--quick|--full] [--gpu N]"
   echo "                                           - Run a single phase end-to-end"
   echo "  bench collate                            - Aggregate metrics into master + whitepaper tables"
   echo "  bench start [master|branch|current|<name>]- Wipe bench volumes, switch branch, start bench stack (default: current)"
@@ -324,7 +326,7 @@ show_help() {
   # find them was to read the case block (issue #399). `bench help` already listed them,
   # which is exactly how a top-level help goes stale unnoticed.
   echo "  bench all [--smoke|--quick|--full]       - Full end-to-end run (stands up otbench, all phases)"
-  echo "  bench phase <name> [--smoke|--quick]     - Run a single phase end-to-end"
+  echo "  bench phase <name> [--smoke|--quick] [--gpu N] - Run a single phase end-to-end"
   echo "  bench collate                            - Aggregate per-level metrics into the master tables"
   echo ""
   echo "HTTPS/SSL Setup (for microphone recording from other devices):"
@@ -4166,10 +4168,7 @@ case "$1" in
     # Uses docker-compose.bench.yml which mounts fresh named volumes for
     # postgres, minio, and opensearch, completely separate from the NAS dataset.
     BENCH_SUBCOMMAND="${2:-help}"
-    # NOTE: docker-compose.override.yml is intentionally excluded — it mounts ./backend:/app
-    # which makes the running code track the current git branch instead of the built image.
-    # docker-compose.bench.yml provides its own build/image definitions without source mounts.
-    BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml"
+    bench_stack_env
     # Named volumes are <compose project>_<volume>; the project is the one compose resolves for
     # this checkout, not a literal (a differently named directory has different volumes).
     BENCH_VOLUME_PREFIX="$(ot_compose_project)"
@@ -4487,7 +4486,7 @@ case "$1" in
         if [[ "$BENCH_SUBCOMMAND" == "phase" ]]; then
           PHASE_NAME="${3:-}"
           if [[ -z "$PHASE_NAME" || "$PHASE_NAME" == --* ]]; then
-            echo "❌ Usage: ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N]"
+            echo "❌ Usage: ./opentr.sh bench phase <name> [--smoke|--quick|--full] [--conc N] [--gpu N]"
             exit 1
           fi
           ORCH_ARGS=(--phases "$PHASE_NAME" "${@:4}")
@@ -4605,7 +4604,7 @@ case "$1" in
       help|*)
         echo "🧪 Benchmark subcommands (isolated from NAS data):"
         echo "  bench all [--smoke|--quick|--full] [--phases a,b]  - Full end-to-end run (all phases, all metrics)"
-        echo "  bench phase <name> [--smoke|--quick|--full]        - Run a single phase end-to-end"
+        echo "  bench phase <name> [--smoke|--quick|--full] [--gpu N]     - Run a single phase end-to-end"
         echo "  bench collate                            - Aggregate metrics into master + whitepaper tables"
         echo "  bench start [master|branch|current|<name>]- Wipe bench volumes, switch branch, start bench stack (default: current)"
         echo "  bench stop                               - Stop bench stack (keep volumes)"

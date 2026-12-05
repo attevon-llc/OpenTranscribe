@@ -152,18 +152,18 @@ def test_the_sweep_classifies_a_local_bound_to_the_write_alias():
     assert _classify(ret.value.keywords[0].value, local) == "write"
 
 
-#: The modules whose chunk-plane reads are one tenant's: their alias comes from a SpaceHandle.
-_TENANT_READERS = (
-    "services/search/hybrid_search_service.py",
-    "services/search/collapse_bodies.py",
-    "services/search/collapsed_search.py",
-    "services/search/two_phase_search.py",
-    "services/search/split_bm25.py",
-    "services/search/suggestions.py",
-    "services/search/summary_plane_search.py",
-    "services/search/chunk_retrieval.py",
-    "services/search/semantic_clause.py",
-)
+#: Modules that may still call ``read_alias()`` (the ORIGINAL family's alias) and why. Every other
+#: module takes a tenant's alias from ``space_routing.resolve(...).read_alias``.
+_ORIGINAL_FAMILY_ONLY: dict[str, str] = {
+    "services/search/space_routing.py": "builds the original family's handle",
+    "services/search/index_admin.py": "creates and maintains the original family's index and log text",
+    "services/search/neural_bootstrap.py": (
+        "degraded-vector survey of the original family; named spaces are repaired by their own run"
+    ),
+    "services/search/embedding_provenance.py": (
+        "the per-space provenance survey: names a space explicitly or surveys the original family"
+    ),
+}
 
 
 def _calls_named(tree: ast.AST, name: str) -> list[ast.Call]:
@@ -174,20 +174,24 @@ def _calls_named(tree: ast.AST, name: str) -> list[ast.Call]:
     ]
 
 
-def _tenant_reader_files() -> list[Path]:
-    return [APP / rel for rel in _TENANT_READERS] + sorted((APP / "services/chat").rglob("*.py"))
+def _bare_read_alias_calls(tree: ast.AST) -> list[ast.Call]:
+    return [c for c in _calls_named(tree, "read_alias") if not c.args and not c.keywords]
 
 
-def test_tenant_readers_never_call_the_original_familys_read_alias():
-    offenders = [
+def test_no_search_chat_or_api_module_reads_the_original_familys_alias_by_accident():
+    """A tenant's alias comes from its SpaceHandle (also catches facets, did-you-mean,
+    highlights, field options and every reader added later)."""
+    found = {
         path.relative_to(APP).as_posix()
-        for path in _tenant_reader_files()
-        if _calls_named(ast.parse(path.read_text()), "read_alias")
-    ]
-    assert offenders == [], (
-        "These readers are one tenant's: take the alias from space_routing.resolve(...)"
-        f".read_alias, not chunk_index_topology.read_alias(): {offenders}"
+        for path in sorted(APP.rglob("*.py"))
+        if path.name != "chunk_index_topology.py"
+        and _bare_read_alias_calls(ast.parse(path.read_text()))
+    }
+    assert sorted(found - set(_ORIGINAL_FAMILY_ONLY)) == [], (
+        "These take the original family's alias for a tenant's read; use "
+        "space_routing.resolve(organization_id).read_alias"
     )
+    assert sorted(set(_ORIGINAL_FAMILY_ONLY) - found) == [], "Stale entry: delete it"
 
 
 def test_a_module_that_uses_the_rewrite_alias_builds_no_semantic_leg():

@@ -45,6 +45,11 @@ class SearchSettings(BaseSettings):
     OPENSEARCH_SUMMARY_INDEX: str = "transcript_summaries"
 
     # Search & RAG settings
+    # The chunk plane's WRITE alias only, and not an operator setting (it is absent from
+    # .env.example). Reads use the separate read alias ``index_schema.CHUNKS_ALIAS_NAME``
+    # ("transcript_search") and rewrites use ``<this>_all``, so changing this value moves
+    # writes and leaves reads where they were. Tests move all three together through
+    # ``tests/fixtures/chunks_plane.point_chunks_plane``.
     OPENSEARCH_CHUNKS_INDEX: str = "transcript_chunks"
     # Index topology, applied ONLY at index CREATION (deployment-tier plan, AWS profile).
     # Defaults are the historical single-node values and MUST NOT change here — a changed

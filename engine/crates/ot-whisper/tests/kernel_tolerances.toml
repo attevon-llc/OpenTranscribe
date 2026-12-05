@@ -16,9 +16,16 @@ max_ulp = 0
 max_ulp = 1
 max_differing_fraction = 0.0001
 
-# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax.
+# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax. At most 2 FP16
+# steps *at scale* (plan section 3.2): an element smaller than the RMS of its group (a layer
+# norm's or GEMV's row, an attention head's 64 columns) is counted in FP16 steps at that RMS.
+# A sum is accurate relative to the terms it adds, not to its own value, so a value that cancels
+# to near zero carries the absolute error of its neighbours; the plain `max_ulp = 2` of the first
+# leg read that as up to 222 "ulp" of values below 1e-4 (K-1). The kernels' arithmetic, emulated
+# on the host in tests/kernel_numerics, reproduces every K-1 figure and is at most 1 step at
+# scale; the planted defects there fail.
 [classes.accumulation_order]
-max_ulp = 2
+max_ulp_at_scale = 2
 
 # Fused encoder attention against the FP32 reference.
 [classes.fused]
@@ -69,7 +76,9 @@ class = "exact"
 [kernels.wenc_add_pos]
 class = "one_rounding"
 
-# FP32 statistics in another order than the reference's f64 ones.
+# FP32 statistics in another order than the reference's f64 ones. On rows with a large mean the
+# mean held in one FP32 word is what limits near-zero outputs (K-1: 8 ulp plain, 1 at scale); any
+# FP32 statistic, PyTorch's Welford included, does the same (tests/kernel_numerics).
 [kernels.wenc_layernorm]
 class = "accumulation_order"
 

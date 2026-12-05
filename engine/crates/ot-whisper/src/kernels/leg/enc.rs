@@ -7,7 +7,7 @@ use cudakit::cudarc::driver::CudaStream;
 
 use half::f16;
 
-use super::{LegError, LegRow, fp16_values, judge, judge_f16, upload};
+use super::{LegError, LegRow, fp16_values, judge, judge_f16, judge_f16_grouped, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, Im2col, Norm, Positions, XkvPack};
 use crate::parity::{ToleranceFile, compare_f16};
@@ -238,11 +238,11 @@ fn norm_rows(
         let mut out = stream.alloc_zeros::<u16>(x.len())?;
         glue.layernorm(stream, &x_dev.as_view(), norm, &mut out.as_view_mut())?;
         let want = reference::layernorm(&x, D, &w, &b);
-        rows.push(judge_f16(
+        rows.push(judge_f16_grouped(
             "wenc_layernorm",
             format!("[1500, 1280] {case}"),
-            &stream.clone_dtoh(&out)?,
-            &want,
+            (&stream.clone_dtoh(&out)?, &want),
+            D,
             tolerances,
         )?);
 
@@ -262,11 +262,11 @@ fn norm_rows(
             &xh,
             tolerances,
         )?);
-        rows.push(judge_f16(
+        rows.push(judge_f16_grouped(
             "wenc_add_layernorm",
             format!("[1500, 1280] {case}, norm"),
-            &stream.clone_dtoh(&d_dev)?,
-            &dh,
+            (&stream.clone_dtoh(&d_dev)?, &dh),
+            D,
             tolerances,
         )?);
     }

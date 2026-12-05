@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use cudakit::cudarc::driver::{CudaSlice, CudaStream};
 
-use super::{LegError, LegRow, judge, judge_f16, upload};
+use super::{LegError, LegRow, judge, judge_f16, judge_f16_grouped, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::dec::{
     Cache, CacheMut, Capture, Counters, Cross, CrossScratch, DecoderStep, Embedding, Rows,
@@ -17,7 +17,7 @@ use crate::kernels::dec::{
 };
 use crate::lane::state::flag;
 use crate::parity::{Agreement, ToleranceFile};
-use crate::reference::dec as reference;
+use crate::reference::dec::{self as reference, HEAD_DIM};
 use crate::reference::enc::round_f16;
 use crate::xkv::XkvLayout;
 
@@ -166,6 +166,7 @@ fn exact<T: PartialEq + Copy + Into<f64>>(actual: &[T], expected: &[T]) -> Agree
     Agreement {
         n: expected.len(),
         max_ulp: Some(if differing == 0 { 0 } else { u32::MAX }),
+        max_ulp_at_scale: Some(if differing == 0 { 0 } else { u32::MAX }),
         differing,
         rel_l2: if differing == 0 { 0.0 } else { f64::INFINITY },
         max_abs,
@@ -361,11 +362,11 @@ impl<'a> Case<'a> {
             (&qkv_dev.as_view(), &cache),
             &mut att.as_view_mut(),
         )?;
-        out.push(judge_f16(
+        out.push(judge_f16_grouped(
             "wdec_self_attn",
             self.label("positions 0 to 447, shared history"),
-            &self.stream.clone_dtoh(&att)?,
-            &want,
+            (&self.stream.clone_dtoh(&att)?, &want),
+            HEAD_DIM,
             self.tolerances,
         )?);
         Ok(())
@@ -455,11 +456,11 @@ impl<'a> Case<'a> {
             &align,
             self.tolerances,
         )?);
-        out.push(judge_f16(
+        out.push(judge_f16_grouped(
             "wdec_cross_combine",
             self.label("output, one K/V read per group, slots [2, 0, 1]"),
-            &self.stream.clone_dtoh(&att)?,
-            &want,
+            (&self.stream.clone_dtoh(&att)?, &want),
+            HEAD_DIM,
             self.tolerances,
         )?);
         Ok(())

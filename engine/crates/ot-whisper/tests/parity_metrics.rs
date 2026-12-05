@@ -158,7 +158,11 @@ fn the_committed_classes_are_the_plans_provisional_ones() -> Result<(), ParityEr
         (rounding.max_ulp, rounding.max_differing_fraction),
         (Some(1), Some(0.0001))
     );
-    assert_eq!(file.class("accumulation_order")?.max_ulp, Some(2));
+    let accumulation = file.class("accumulation_order")?;
+    assert_eq!(
+        (accumulation.max_ulp, accumulation.max_ulp_at_scale),
+        (None, Some(2))
+    );
     assert_eq!(file.class("fused")?.max_rel_l2, Some(0.002));
     assert_eq!(file.class("front_end")?.max_abs, Some(0.001));
     Ok(())
@@ -176,23 +180,31 @@ fn an_unlisted_kernel_has_no_tolerance() -> Result<(), ParityError> {
 
 #[test]
 fn loosening_a_class_needs_a_reason_and_tightening_does_not() -> Result<(), ParityError> {
-    let loose = format!("{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 4\n");
+    let loose = format!(
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp_at_scale = 4\n"
+    );
     assert!(matches!(
         ToleranceFile::parse(&loose),
         Err(ParityError::LooseWithoutReason(_))
     ));
 
     let reasoned = format!(
-        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 4\nreason = \"measured 2 ulp on large-v3 rows, times two\"\n"
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp_at_scale = 4\nreason = \"measured 2 ulp on large-v3 rows, times two\"\n"
     );
     assert_eq!(
-        ToleranceFile::parse(&reasoned)?.tolerance_for("k")?.max_ulp,
+        ToleranceFile::parse(&reasoned)?
+            .tolerance_for("k")?
+            .max_ulp_at_scale,
         Some(4)
     );
 
-    let tight = format!("{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp = 1\n");
+    let tight = format!(
+        "{TOLERANCES}\n[kernels.k]\nclass = \"accumulation_order\"\nmax_ulp_at_scale = 1\n"
+    );
     assert_eq!(
-        ToleranceFile::parse(&tight)?.tolerance_for("k")?.max_ulp,
+        ToleranceFile::parse(&tight)?
+            .tolerance_for("k")?
+            .max_ulp_at_scale,
         Some(1)
     );
 
@@ -332,6 +344,7 @@ fn agreements_become_gateable_metrics() -> Result<(), ParityError> {
     let agreement = Agreement {
         n: 1000,
         max_ulp: Some(2),
+        max_ulp_at_scale: Some(2),
         differing: 10,
         rel_l2: 1e-3,
         max_abs: 0.5,

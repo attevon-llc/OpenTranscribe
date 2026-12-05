@@ -58,7 +58,7 @@ impl ScoreReport {
         Ok(())
     }
 
-    /// Adds `max_ulp` (when FP16), `differing_fraction`, `rel_l2` and `max_abs` of a comparison
+    /// Adds `max_ulp` and `max_ulp_at_scale` (when FP16), `differing_fraction`, `rel_l2` and `max_abs` of a comparison
     ///
     /// # Errors
     ///
@@ -67,6 +67,9 @@ impl ScoreReport {
         let n = agreement.n as u64;
         if let Some(ulp) = agreement.max_ulp {
             self.metric("max_ulp", Some(f64::from(ulp)), n)?;
+        }
+        if let Some(ulp) = agreement.max_ulp_at_scale {
+            self.metric("max_ulp_at_scale", Some(f64::from(ulp)), n)?;
         }
         self.metric(
             "differing_fraction",

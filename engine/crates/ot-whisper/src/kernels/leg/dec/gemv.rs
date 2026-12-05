@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cudakit::cudarc::driver::CudaStream;
 
-use super::super::{LegError, LegRow, judge_f16, upload};
+use super::super::{LegError, LegRow, judge_f16_grouped, upload};
 use super::fp16_uniform;
 use crate::kernels::dec::{DecoderStep, Linear};
 use crate::parity::ToleranceFile;
@@ -103,14 +103,14 @@ pub(super) fn rows(
         };
         let mut y = stream.alloc_zeros::<u16>(rows * outputs)?;
         step.gemv(stream, &x_dev.as_view(), &linear, &mut y.as_view_mut())?;
-        out.push(judge_f16(
+        out.push(judge_f16_grouped(
             entry(rows),
             format!(
                 "{rows} rows, [{outputs}, {inputs}], {}",
                 if has_bias { "bias" } else { "no bias" }
             ),
-            &stream.clone_dtoh(&y)?,
-            &want,
+            (&stream.clone_dtoh(&y)?, &want),
+            outputs,
             tolerances,
         )?);
     }

@@ -13,6 +13,9 @@ use super::{Agreement, ParityError};
 pub struct Tolerance {
     /// Largest distance in FP16 steps (needs FP16 data)
     pub max_ulp: Option<u32>,
+    /// Largest distance in FP16 steps at the scale of the element's group (needs FP16 data;
+    /// [`super::ulp_distance_at_scale`])
+    pub max_ulp_at_scale: Option<u32>,
     /// Largest share of elements that may differ at all
     pub max_differing_fraction: Option<f64>,
     /// Largest relative L2 error
@@ -39,12 +42,21 @@ impl Tolerance {
     /// Checks every set limit; a NaN measurement fails every limit it is compared with
     pub fn check(&self, agreement: &Agreement) -> Verdict {
         let mut failures = Vec::new();
-        match (self.max_ulp, agreement.max_ulp) {
-            (Some(limit), Some(got)) if got > limit => {
-                failures.push(format!("max_ulp: {got} > {limit}"));
+        for (name, limit, got) in [
+            ("max_ulp", self.max_ulp, agreement.max_ulp),
+            (
+                "max_ulp_at_scale",
+                self.max_ulp_at_scale,
+                agreement.max_ulp_at_scale,
+            ),
+        ] {
+            match (limit, got) {
+                (Some(limit), Some(got)) if got > limit => {
+                    failures.push(format!("{name}: {got} > {limit}"));
+                }
+                (Some(_), None) => failures.push(format!("{name}: the data is not FP16")),
+                _ => {}
             }
-            (Some(_), None) => failures.push("max_ulp: the data is not FP16".to_owned()),
-            _ => {}
         }
         for (name, limit, got) in [
             (
@@ -70,6 +82,7 @@ impl Tolerance {
             matches!((over, base), (Some(o), Some(b)) if o > b)
         }
         looser(self.max_ulp, class.max_ulp)
+            || looser(self.max_ulp_at_scale, class.max_ulp_at_scale)
             || looser(self.max_differing_fraction, class.max_differing_fraction)
             || looser(self.max_rel_l2, class.max_rel_l2)
             || looser(self.max_abs, class.max_abs)
@@ -79,6 +92,7 @@ impl Tolerance {
     fn overridden_by(&self, over: &Self) -> Self {
         Self {
             max_ulp: over.max_ulp.or(self.max_ulp),
+            max_ulp_at_scale: over.max_ulp_at_scale.or(self.max_ulp_at_scale),
             max_differing_fraction: over.max_differing_fraction.or(self.max_differing_fraction),
             max_rel_l2: over.max_rel_l2.or(self.max_rel_l2),
             max_abs: over.max_abs.or(self.max_abs),
@@ -92,6 +106,7 @@ struct RawKernel {
     class: String,
     reason: Option<String>,
     max_ulp: Option<u32>,
+    max_ulp_at_scale: Option<u32>,
     max_differing_fraction: Option<f64>,
     max_rel_l2: Option<f64>,
     max_abs: Option<f64>,
@@ -131,6 +146,7 @@ impl ToleranceFile {
                 .ok_or_else(|| ParityError::UnknownClass(kernel.class.clone()))?;
             let over = Tolerance {
                 max_ulp: kernel.max_ulp,
+                max_ulp_at_scale: kernel.max_ulp_at_scale,
                 max_differing_fraction: kernel.max_differing_fraction,
                 max_rel_l2: kernel.max_rel_l2,
                 max_abs: kernel.max_abs,

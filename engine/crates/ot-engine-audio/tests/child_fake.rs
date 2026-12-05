@@ -1,0 +1,234 @@
+//! The parent side of a decode, against a child that speaks the protocol (no libav, no sandbox).
+
+mod common;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use ot_engine_audio::child::{ChildCommand, ExitKind};
+use ot_engine_audio::decoder::Decoder as _;
+use ot_engine_audio::errors::DecodeError;
+use ot_engine_audio::metrics::FailureReason;
+use ot_engine_audio::session::{ChildDecoder, ChildSettings};
+use ot_engine_audio::source::FetchError;
+
+use common::*;
+
+type Check = fn(&DecodeError) -> bool;
+
+fn pattern(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i % 251) as u8).collect()
+}
+
+#[tokio::test]
+async fn a_decode_runs_end_to_end_through_the_protocol() {
+    let object = pattern(300_000);
+    let recorder = Arc::new(Recorder::default());
+    let mut session = decoder(&["ok"], &recorder)
+        .start(request(1, u64::MAX), Arc::new(MemorySource(object.clone())))
+        .unwrap();
+    let probe = (&mut session.probe).await.unwrap().unwrap();
+    assert_eq!(probe.selected, 1);
+    let (blocks, error) = drain(&mut session).await;
+    assert!(error.is_none(), "{error:?}");
+    let samples: Vec<i16> = blocks
+        .iter()
+        .flat_map(|b| b.samples.iter().copied())
+        .collect();
+    let expected: Vec<i16> = object.iter().map(|&b| i16::from(b) * 100).collect();
+    assert_eq!(samples, expected);
+    assert!(blocks.iter().enumerate().all(|(i, b)| b.index == i as u64));
+}
+
+#[tokio::test]
+async fn failures_of_the_media_map_to_decode_errors() {
+    let recorder = Arc::new(Recorder::default());
+    let source = || Arc::new(MemorySource(pattern(1000)));
+    let cases: [(&[&str], u32, Check); 5] = [
+        (&["ok"], 5, |e| {
+            matches!(e, DecodeError::TrackOutOfRange { requested: 5 })
+        }),
+        (&["fail", "no-audio"], 0, |e| {
+            matches!(e, DecodeError::NoAudioStream)
+        }),
+        (&["fail", "corrupt"], 0, |e| {
+            matches!(e, DecodeError::Corrupt)
+        }),
+        (&["fail", "drm"], 0, |e| matches!(e, DecodeError::Drm)),
+        (&["fail", "oom"], 0, |e| {
+            matches!(e, DecodeError::Child(FailureReason::MemoryLimit))
+        }),
+    ];
+    for (args, track, check) in cases {
+        let session = decoder(args, &recorder)
+            .start(request(track, u64::MAX), source())
+            .unwrap();
+        let error = session.probe.await.unwrap().unwrap_err();
+        assert!(check(&error), "{args:?}: {error:?}");
+    }
+}
+
+#[tokio::test]
+async fn child_crash_fails_only_its_job() {
+    let recorder = Arc::new(Recorder::default());
+    let mut crashing = decoder(&["crash-after", "2"], &recorder)
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    let mut healthy = decoder(&["ok"], &recorder)
+        .start(
+            request(0, u64::MAX),
+            Arc::new(MemorySource(pattern(200_000))),
+        )
+        .unwrap();
+    let (blocks, error) = drain(&mut crashing).await;
+    assert_eq!(blocks.len(), 2);
+    assert!(
+        matches!(error, Some(DecodeError::Child(FailureReason::Exit))),
+        "{error:?}"
+    );
+    let (blocks, error) = drain(&mut healthy).await;
+    assert!(error.is_none(), "{error:?}");
+    assert_eq!(
+        blocks.iter().map(|b| b.samples.len()).sum::<usize>(),
+        200_000
+    );
+}
+
+#[tokio::test]
+async fn a_child_that_breaks_the_protocol_ends_its_job_with_a_protocol_failure() {
+    let recorder = Arc::new(Recorder::default());
+    for mode in ["garbage", "bad-index"] {
+        let mut session = decoder(&[mode], &recorder)
+            .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+            .unwrap();
+        assert!(
+            (&mut session.probe).await.unwrap().is_ok(),
+            "{mode}: the probe was fine"
+        );
+        let (blocks, error) = drain(&mut session).await;
+        assert!(blocks.is_empty(), "{mode}");
+        assert!(
+            matches!(error, Some(DecodeError::Child(FailureReason::Protocol))),
+            "{mode}: {error:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_protocol_failure_before_the_probe_arrives_on_the_probe() {
+    let recorder = Arc::new(Recorder::default());
+    let session = decoder(&["oversize-read"], &recorder)
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    let error = session.probe.await.unwrap().unwrap_err();
+    assert!(
+        matches!(error, DecodeError::Child(FailureReason::Protocol)),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn limits_and_empty_streams_are_enforced_by_the_parent() {
+    let recorder = Arc::new(Recorder::default());
+    let mut capped = decoder(&["synthetic", "3"], &recorder)
+        .start(request(0, 20_000), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    let (_, error) = drain(&mut capped).await;
+    assert!(matches!(error, Some(DecodeError::TooLong)), "{error:?}");
+    let mut empty = decoder(&["empty-done"], &recorder)
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    let (_, error) = drain(&mut empty).await;
+    assert!(
+        matches!(error, Some(DecodeError::ZeroDuration)),
+        "{error:?}"
+    );
+    let refused =
+        decoder(&["ok"], &recorder).start(request(0, u64::MAX), Arc::new(MemorySource(Vec::new())));
+    assert!(matches!(refused.err(), Some(DecodeError::EmptyInput)));
+}
+
+#[tokio::test]
+async fn a_source_that_cannot_be_read_is_the_cause_not_the_child() {
+    let recorder = Arc::new(Recorder::default());
+    let mut session = decoder(&["ok"], &recorder)
+        .start(request(0, u64::MAX), Arc::new(BrokenSource(5000)))
+        .unwrap();
+    let (blocks, error) = drain(&mut session).await;
+    assert!(blocks.is_empty());
+    assert!(
+        matches!(error, Some(DecodeError::Source(FetchError::Timeout))),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn closing_the_channel_ends_the_child() {
+    let recorder = Arc::new(Recorder::default());
+    let mut session = decoder(&["stream-forever"], &recorder)
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+    assert!(session.blocks.recv().await.unwrap().is_ok());
+    drop(session);
+    for _ in 0..200 {
+        if !recorder.reaped.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let reaped = recorder.reaped.lock().unwrap().clone();
+    assert_eq!(reaped.len(), 1);
+    assert!(
+        !reaped[0].sent_term,
+        "the child left on EOF, no signal needed"
+    );
+    assert!(
+        matches!(reaped[0].exit, Some(ExitKind::Code(_))),
+        "{:?}",
+        reaped[0]
+    );
+    assert!(recorder.terminated.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn silence_times_out_and_an_unresponsive_child_gets_sigterm_and_nothing_else() {
+    let recorder = Arc::new(Recorder::default());
+    // A child that ignores EOF and SIGTERM and never speaks: sh with TERM ignored.
+    let command = ChildCommand {
+        program: "/bin/sh".into(),
+        args: vec!["-c".into(), "trap '' TERM; sleep 2".into()],
+    };
+    let settings = ChildSettings {
+        first_audio_timeout: Duration::from_millis(200),
+        reap_grace: Duration::from_millis(150),
+        ..settings()
+    };
+    let session = ChildDecoder::with(
+        command,
+        settings,
+        recorder.clone(),
+        Arc::new(ot_engine_audio::metrics::NoMetrics),
+    )
+    .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+    .unwrap();
+    let error = session.probe.await.unwrap().unwrap_err();
+    assert!(
+        matches!(error, DecodeError::Child(FailureReason::Timeout)),
+        "{error:?}"
+    );
+    for _ in 0..100 {
+        if !recorder.reaped.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let reaped = recorder.reaped.lock().unwrap().clone();
+    assert_eq!(reaped.len(), 1);
+    assert!(reaped[0].sent_term);
+    assert_eq!(
+        reaped[0].exit, None,
+        "the child ignored SIGTERM and was left to the kernel"
+    );
+    // `Supervisor` has one signal method, so SIGTERM (once) is every signal that can be sent.
+    assert_eq!(recorder.terminated.lock().unwrap().len(), 1);
+}

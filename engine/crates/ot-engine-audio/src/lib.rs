@@ -8,7 +8,13 @@
 // opts in with `#[expect(unsafe_code, reason = "...")]` and keeps its one block behind a safe API.
 #![deny(unsafe_code)]
 
+pub mod child;
+pub mod decoder;
+pub mod errors;
+pub mod metrics;
+pub mod protocol;
 pub mod range_cache;
+pub mod session;
 pub mod source;
 pub mod spool;
 pub mod ssrf;

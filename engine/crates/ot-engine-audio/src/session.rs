@@ -1,0 +1,292 @@
+//! The parent's side of one decode: serve the child's reads, validate what it sends, hand the
+//! blocks on, and end the child cleanly.
+//!
+//! The child is treated as hostile: a `Read` is bounded by the configured chunk and the object
+//! size, a `Pcm` frame must carry the next index and at most one second, the running total is
+//! capped, and a frame that breaks any rule ends the job with a protocol failure. A crash, a
+//! limit or a filter kill fails only this session.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt as _, StreamExt as _};
+use tokio::net::UnixStream;
+use tokio::sync::{mpsc, oneshot};
+use tokio::time::Instant;
+use tokio_util::codec::{Framed, LengthDelimitedCodec};
+
+use crate::child::{ChildCommand, OsSupervisor, Spawned, Supervisor, reap, spawn};
+use crate::decoder::{
+    BLOCK_CHANNEL_CAPACITY, DecodeRequest, DecodeSession, Decoder, PcmBlock, StreamProbe,
+};
+use crate::errors::DecodeError;
+use crate::metrics::{DecodeMetrics, FailureReason, NoMetrics};
+use crate::protocol::{ChildFailure, ChildFrame, ParentFrame, Start, codec};
+use crate::range_cache::RangeCache;
+use crate::source::{FetchError, MediaSource};
+
+/// Settings of the child decoder that are not per request.
+#[derive(Debug, Clone, Copy)]
+pub struct ChildSettings {
+    /// Size of the read-ahead window (`decode.read_ahead_mib`).
+    pub read_ahead_bytes: usize,
+    /// Size of one read (`decode.read_chunk_mib`).
+    pub read_chunk_bytes: usize,
+    /// Wait before SIGTERM and after it when ending a child.
+    pub reap_grace: Duration,
+    /// Time the child has to produce its first block (`decode.first_audio_timeout_s`).
+    pub first_audio_timeout: Duration,
+}
+
+/// Decodes in a child process speaking [`crate::protocol`].
+pub struct ChildDecoder {
+    command: ChildCommand,
+    settings: ChildSettings,
+    supervisor: Arc<dyn Supervisor>,
+    metrics: Arc<dyn DecodeMetrics>,
+}
+
+impl ChildDecoder {
+    /// A decoder that signals through the kernel and discards metrics.
+    pub fn new(command: ChildCommand, settings: ChildSettings) -> Self {
+        Self::with(
+            command,
+            settings,
+            Arc::new(OsSupervisor),
+            Arc::new(NoMetrics),
+        )
+    }
+
+    /// A decoder with explicit supervision and metrics.
+    pub fn with(
+        command: ChildCommand,
+        settings: ChildSettings,
+        supervisor: Arc<dyn Supervisor>,
+        metrics: Arc<dyn DecodeMetrics>,
+    ) -> Self {
+        Self {
+            command,
+            settings,
+            supervisor,
+            metrics,
+        }
+    }
+}
+
+impl Decoder for ChildDecoder {
+    fn start(
+        &self,
+        req: DecodeRequest,
+        source: Arc<dyn MediaSource>,
+    ) -> Result<DecodeSession, DecodeError> {
+        let size = source
+            .len()
+            .ok_or_else(|| FetchError::Transport("the source has no known size".into()))?;
+        if size == 0 {
+            return Err(DecodeError::EmptyInput);
+        }
+        let cache = RangeCache::new(
+            source,
+            self.settings.read_ahead_bytes,
+            self.settings.read_chunk_bytes,
+        )?;
+        let spawned = spawn(&self.command).map_err(|_| DecodeError::Child(FailureReason::Exit))?;
+        let (probe_tx, probe) = oneshot::channel();
+        let (blocks_tx, blocks) = mpsc::channel(BLOCK_CHANNEL_CAPACITY);
+        let run = Run {
+            req,
+            cache,
+            size,
+            settings: self.settings,
+            supervisor: Arc::clone(&self.supervisor),
+            metrics: Arc::clone(&self.metrics),
+            probe_tx: Some(probe_tx),
+            blocks_tx,
+        };
+        tokio::spawn(run.drive(spawned));
+        Ok(DecodeSession { probe, blocks })
+    }
+}
+
+type Channel = Framed<UnixStream, LengthDelimitedCodec>;
+
+struct Run {
+    req: DecodeRequest,
+    cache: RangeCache,
+    size: u64,
+    settings: ChildSettings,
+    supervisor: Arc<dyn Supervisor>,
+    metrics: Arc<dyn DecodeMetrics>,
+    probe_tx: Option<oneshot::Sender<Result<StreamProbe, DecodeError>>>,
+    blocks_tx: mpsc::Sender<Result<PcmBlock, DecodeError>>,
+}
+
+/// Counters of one conversation.
+#[derive(Default)]
+struct Tally {
+    next_index: u64,
+    samples: u64,
+    source_error: Option<FetchError>,
+}
+
+impl Run {
+    async fn drive(mut self, spawned: Spawned) {
+        let Spawned { channel, mut child } = spawned;
+        let mut framed = Framed::new(channel, codec(self.cache.max_read()));
+        let mut tally = Tally::default();
+        let result = self.converse(&mut framed, &mut tally).await;
+        // Closing the channel is how a child is told to stop.
+        drop(framed);
+        let reaped = reap(&mut child, self.settings.reap_grace, &*self.supervisor).await;
+        self.supervisor.reaped(&reaped);
+        let Err(error) = result else { return };
+        let error = match error {
+            DecodeError::Child(FailureReason::Exit) => {
+                match (tally.source_error.take(), reaped.exit) {
+                    (Some(fetch), _) => DecodeError::Source(fetch),
+                    (None, Some(exit)) => DecodeError::Child(exit.failure_reason()),
+                    (None, None) => DecodeError::Child(FailureReason::Exit),
+                }
+            }
+            other => other,
+        };
+        if let DecodeError::Child(reason) = &error {
+            self.metrics.failure(*reason);
+        }
+        // Before the probe, the error is the probe's; after it, it ends the block stream.
+        match self.probe_tx.take() {
+            Some(probe_tx) => {
+                let _ = probe_tx.send(Err(error));
+            }
+            None => {
+                let _ = self.blocks_tx.send(Err(error)).await;
+            }
+        }
+    }
+
+    async fn converse(
+        &mut self,
+        framed: &mut Channel,
+        tally: &mut Tally,
+    ) -> Result<(), DecodeError> {
+        let started = Instant::now();
+        let wall_deadline = started + self.req.limits.wall_clock;
+        let first_deadline = started + self.settings.first_audio_timeout;
+        let start = Start {
+            audio_stream_index: self.req.audio_stream_index,
+            object_size: self.size,
+            max_samples: self.req.limits.max_samples,
+            cpu_seconds: self.req.limits.cpu_seconds,
+            address_space_mib: self.req.limits.address_space_mib,
+            max_read: u32::try_from(self.cache.max_read()).unwrap_or(u32::MAX),
+        };
+        send(framed, ParentFrame::Start(start)).await?;
+        loop {
+            let deadline = if tally.next_index == 0 {
+                first_deadline.min(wall_deadline)
+            } else {
+                wall_deadline
+            };
+            let item = tokio::select! {
+                biased;
+                () = self.blocks_tx.closed() => return Err(DecodeError::Cancelled),
+                () = tokio::time::sleep_until(deadline) => return Err(DecodeError::Child(FailureReason::Timeout)),
+                item = framed.next() => item,
+            };
+            let body = match item {
+                None => return Err(DecodeError::Child(FailureReason::Exit)),
+                Some(Err(_)) => return Err(DecodeError::Child(FailureReason::Protocol)),
+                Some(Ok(body)) => body,
+            };
+            let frame = ChildFrame::decode(&body)
+                .map_err(|_| DecodeError::Child(FailureReason::Protocol))?;
+            if self.handle(frame, framed, tally).await? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Handles one frame; `true` when the stream is complete.
+    async fn handle(
+        &mut self,
+        frame: ChildFrame,
+        framed: &mut Channel,
+        tally: &mut Tally,
+    ) -> Result<bool, DecodeError> {
+        let protocol = || DecodeError::Child(FailureReason::Protocol);
+        match frame {
+            ChildFrame::Read { offset, len } => {
+                if len == 0 || len as usize > self.cache.max_read() {
+                    return Err(protocol());
+                }
+                let reply = match self.cache.read_at(offset, len).await {
+                    Ok(bytes) => ParentFrame::Data(bytes),
+                    Err(error) => {
+                        tally.source_error = Some(error);
+                        ParentFrame::ReadFailed
+                    }
+                };
+                send(framed, reply).await?;
+            }
+            ChildFrame::Probe(probe) => {
+                let tx = self.probe_tx.take().ok_or_else(protocol)?;
+                if probe.selected >= probe.audio_streams {
+                    return Err(protocol());
+                }
+                if tx.send(Ok(probe)).is_err() {
+                    return Err(DecodeError::Cancelled);
+                }
+            }
+            ChildFrame::Pcm { index, samples } => {
+                if self.probe_tx.is_some() || index != tally.next_index || samples.is_empty() {
+                    return Err(protocol());
+                }
+                tally.samples += samples.len() as u64;
+                if tally.samples > self.req.limits.max_samples {
+                    return Err(DecodeError::TooLong);
+                }
+                tally.next_index += 1;
+                let block = PcmBlock { index, samples };
+                if self.blocks_tx.send(Ok(block)).await.is_err() {
+                    return Err(DecodeError::Cancelled);
+                }
+            }
+            ChildFrame::Done { total_samples } => {
+                if self.probe_tx.is_some() || total_samples != tally.samples {
+                    return Err(protocol());
+                }
+                if tally.samples == 0 {
+                    return Err(DecodeError::ZeroDuration);
+                }
+                return Ok(true);
+            }
+            ChildFrame::Failed(kind) => return Err(self.media_error(kind, tally)),
+        }
+        Ok(false)
+    }
+
+    fn media_error(&self, kind: ChildFailure, tally: &mut Tally) -> DecodeError {
+        if let Some(fetch) = tally.source_error.take() {
+            // The child failed because we could not give it bytes: the source is the cause.
+            return DecodeError::Source(fetch);
+        }
+        match kind {
+            ChildFailure::NoAudioStream => DecodeError::NoAudioStream,
+            ChildFailure::TrackOutOfRange => DecodeError::TrackOutOfRange {
+                requested: self.req.audio_stream_index,
+            },
+            ChildFailure::Corrupt => DecodeError::Corrupt,
+            ChildFailure::Unsupported => DecodeError::Unsupported,
+            ChildFailure::Drm => DecodeError::Drm,
+            ChildFailure::OutOfMemory => DecodeError::Child(FailureReason::MemoryLimit),
+            ChildFailure::Internal => DecodeError::Child(FailureReason::Exit),
+        }
+    }
+}
+
+async fn send(framed: &mut Channel, frame: ParentFrame) -> Result<(), DecodeError> {
+    framed
+        .send(frame.encode())
+        .await
+        .map_err(|_| DecodeError::Child(FailureReason::Exit))
+}

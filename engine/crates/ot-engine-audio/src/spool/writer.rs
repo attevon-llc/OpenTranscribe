@@ -1,8 +1,8 @@
 //! Writing a spool: the directory budget, the writer and the following reader.
 
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::io;
-use std::os::unix::fs::FileExt as _;
+use std::os::unix::fs::{FileExt as _, PermissionsExt as _};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -61,6 +61,8 @@ impl SpoolDir {
     /// [`SpoolError::Io`] when the file cannot be created.
     pub fn writer(&self, format: PcmFormat) -> Result<SpoolWriter, SpoolError> {
         let file = tempfile::tempfile_in(&self.dir)?;
+        // Set explicitly: the mode the O_TMPFILE path gives follows the umask (0664 measured).
+        file.set_permissions(Permissions::from_mode(0o600))?;
         let (mark, _) = watch::channel(Mark::Open(0));
         let shared = Arc::new(Shared {
             file,

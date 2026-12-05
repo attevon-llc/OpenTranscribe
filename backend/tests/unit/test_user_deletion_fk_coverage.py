@@ -468,6 +468,24 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
         "v473: a revoked token stays revoked when the revoking admin leaves; revoked_at is "
         "the state, revoked_by only its attribution.",
     ),
+    "search_index_run.triggered_by": Disposition(
+        SET_NULL,
+        "SearchIndexRun",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v475 (#1232). The admin who started a chunk-index rebuild. The run record is the "
+        "deployment's history of which index was live when (rollback reads it), so it "
+        "outlives its trigger; triggered_by is attribution only.",
+    ),
+    "search_tenant_space.updated_by_user_id": Disposition(
+        SET_NULL,
+        "SearchTenantSpace",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v476 (#978). The admin who last changed a tenant's vector space. The assignment is "
+        "what every search of that tenant reads, so it must survive the admin leaving; the "
+        "column is attribution only.",
+    ),
     "email_notification_config.created_by": Disposition(
         SET_NULL,
         "EmailNotificationConfig",

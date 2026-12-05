@@ -37,6 +37,21 @@ logger = logging.getLogger(__name__)
 FACET_BUCKET_LIMIT = 50
 #: Exact up to this many distinct files per bucket (as ``collapse_bodies.py`` does).
 _FILES_PRECISION = 10000
+#: Filters that become facet selections (`filters.facet_selection_clauses`) ...
+_SELECTION_KEYS = frozenset(
+    {"speakers", "tags", "file_type", "collection_id", "language", "date_from", "date_to"}
+)
+#: ... and filters that narrow every facet alike.
+_SCOPE_KEYS = frozenset(
+    {
+        "min_duration",
+        "max_duration",
+        "min_file_size",
+        "max_file_size",
+        "title_filter",
+        "file_uuid",
+    }
+)
 _TEXT_FIELDS = ["content", "content.exact"]
 _FILES_AGG = {
     "files": {"cardinality": {"field": "file_uuid", "precision_threshold": _FILES_PRECISION}}
@@ -141,21 +156,13 @@ def get_facets(
     organization_id: int | None = None,
     is_admin: bool = False,
     exclude_file_uuids: list[str] | None = None,
-    speakers: list[str] | None = None,
-    tags: list[str] | None = None,
-    date_from: str | None = None,
-    date_to: str | None = None,
-    file_type: list[str] | None = None,
-    collection_id: int | None = None,
-    min_duration: float | None = None,
-    max_duration: float | None = None,
-    min_file_size: int | None = None,
-    max_file_size: int | None = None,
-    language: str | None = None,
-    title_filter: str | None = None,
-    file_uuid: str | None = None,
+    **filters: Any,
 ) -> dict[str, list[dict[str, Any]]]:
     """File counts per facet for ``query``, within the caller's scope and current selections.
+
+    ``filters`` are the keyword filters of ``GET /search``: the faceted ones
+    (``_SELECTION_KEYS``) become selections, the rest (``_SCOPE_KEYS``) narrow every facet.
+    Anything else is a ``TypeError``.
 
     Returns:
         ``{"speakers": [{"key", "count"}], "tags", "languages", "collections" (key = integer
@@ -173,30 +180,22 @@ def get_facets(
     if not _chunks_index_verified(client, index_name):
         return empty
 
+    unknown = set(filters) - _SELECTION_KEYS - _SCOPE_KEYS
+    if unknown:
+        raise TypeError(f"get_facets: unknown filter(s) {sorted(unknown)}")
     scope_filters = _build_filters(
         user_id,
         None,
         None,
         None,
         None,
-        min_duration=min_duration,
-        max_duration=max_duration,
-        min_file_size=min_file_size,
-        max_file_size=max_file_size,
-        title_filter=title_filter,
         organization_id=organization_id,
-        file_uuid=file_uuid,
         exclude_file_uuids=exclude_file_uuids,
         include_quarantined=is_admin,
+        **{k: v for k, v in filters.items() if k in _SCOPE_KEYS},
     )
     selections = facet_selection_clauses(
-        speakers=speakers,
-        tags=tags,
-        file_type=file_type,
-        collection_id=collection_id,
-        language=language,
-        date_from=date_from,
-        date_to=date_to,
+        **{k: v for k, v in filters.items() if k in _SELECTION_KEYS}
     )
     body = build_facet_body(query, scope_filters, selections)
     try:

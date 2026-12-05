@@ -17,7 +17,6 @@ cluster obeying the body would return. The live twin is
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -27,6 +26,7 @@ from app.models.user import User
 from app.services.file_availability import index_availability
 from app.services.search import facets
 from app.services.search import search_infra
+from tests.fixtures.chunks_plane import ConcreteChunkIndices
 from tests.fixtures.opensearch_filter_eval import matches_all
 
 FILTERS = "/api/search/facets"
@@ -42,7 +42,7 @@ class _FacetCluster:
     """Builds speaker/tag buckets from the documents the body's ``filter`` list admits."""
 
     def __init__(self) -> None:
-        self.indices = SimpleNamespace(exists=lambda index: True)
+        self.indices = ConcreteChunkIndices()
         self.docs: list[dict[str, Any]] = []
         self.bodies: list[dict[str, Any]] = []
 

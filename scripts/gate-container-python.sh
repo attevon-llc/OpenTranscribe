@@ -110,6 +110,14 @@ if [[ -L "$root/.env" ]] && _gc_env_target="$(realpath -e -- "$root/.env" 2>/dev
     && [[ "$_gc_env_target" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$_gc_env_target,dst=$_gc_env_target,readonly")
 fi
+# backend/venv in a worktree is the same kind of symlink to the main checkout's venv. Nothing in
+# the container runs it (LANE_CHECK_PYTHON / RERUN_PYTHON point the host scripts at the image's
+# interpreter, Dockerfile.test), but tests read paths under it: the doc-reference guard checks
+# that `backend/venv/bin/activate` exists, and found 25 "stale" references to a dangling link.
+if [[ -L "$root/backend/venv" ]] && _gc_venv_target="$(realpath -e -- "$root/backend/venv" 2>/dev/null)" \
+    && [[ "$_gc_venv_target" != "$root"/* ]]; then
+    args+=(--mount "type=bind,src=$_gc_venv_target,dst=$_gc_venv_target,readonly")
+fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
     for d in "${_gc_extra[@]}"; do

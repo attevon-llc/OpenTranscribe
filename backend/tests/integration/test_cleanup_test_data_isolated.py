@@ -59,6 +59,7 @@ _DB_USER = "postgres"
 _SEED_STATEMENTS = (
     (
         'CREATE TABLE "user" (id serial PRIMARY KEY, email text UNIQUE NOT NULL, '
+        "full_name text, auth_type text NOT NULL DEFAULT 'local', "
         "uuid uuid NOT NULL DEFAULT gen_random_uuid(), "
         "created_at timestamptz NOT NULL DEFAULT now())"
     ),

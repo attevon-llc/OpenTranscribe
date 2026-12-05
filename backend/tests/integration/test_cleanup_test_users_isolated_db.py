@@ -74,7 +74,12 @@ _LLM_OWNER_EMAIL = "real.person@example.com"
 _NEAR_MISS_EMAIL = "testuserX@example.com"  # no literal '_' after 'testuser' — must survive
 
 _SEED_STATEMENTS = (
-    'CREATE TABLE "user" (id serial PRIMARY KEY, email text UNIQUE NOT NULL)',
+    # full_name and auth_type: the service-account tier matches full_name where auth_type is
+    # 'service' (scripts/cleanup-test-users.py), so a table without them fails every query.
+    (
+        'CREATE TABLE "user" (id serial PRIMARY KEY, email text UNIQUE NOT NULL, '
+        "full_name text, auth_type text NOT NULL DEFAULT 'local')"
+    ),
     'CREATE TABLE media_file (id serial PRIMARY KEY, user_id int NOT NULL REFERENCES "user"(id))',
     'CREATE TABLE tag (id serial PRIMARY KEY, user_id int REFERENCES "user"(id))',
     (

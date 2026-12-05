@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata as md
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -76,5 +77,20 @@ def test_local_version_label_satisfies_unlabelled_pin(tmp_path: Path) -> None:
 
 
 def test_real_requirements_have_no_drift() -> None:
-    result = _run()
+    """The interpreter running the suite matches the pins of the environment it is.
+
+    The venv installs all three files. The gate runs this suite in the backend image, which
+    ships ``requirements.txt`` and ``requirements-nodeps.txt`` and, by design, only a handful
+    of ``requirements-dev.txt`` pins (Dockerfile.test's ``gate`` stage): there the check is that
+    the SHIPPED packages match their pins, not that the image carries a developer's linters.
+    """
+    if os.environ.get("OPENTRANSCRIBE_GATE_IMAGE") == "1":
+        backend = SCRIPT.parents[1] / "backend"
+        result = _run(
+            "--requirements",
+            str(backend / "requirements.txt"),
+            str(backend / "requirements-nodeps.txt"),
+        )
+    else:
+        result = _run()
     assert result.returncode == 0, result.stdout

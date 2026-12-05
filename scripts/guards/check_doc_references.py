@@ -71,8 +71,11 @@ def _resolves(ref: str) -> bool:
     ref = ref.rstrip('/.')
     if any(c in ref for c in '*<>{}') or '...' in ref:
         return True
+    # follow_symlinks=False: a reference to a symlink is resolved by the link being there.
+    # backend/venv/bin/python IS a link (to the host's interpreter), and where that target is
+    # absent (the gate's backend image) following it called every venv reference stale.
     if any(
-        (ROOT / base / (ref + ext)).exists()
+        (ROOT / base / (ref + ext)).exists(follow_symlinks=False)
         for base in ('', 'frontend', 'docs-site', 'backend')
         for ext in ('', '.py')
     ):

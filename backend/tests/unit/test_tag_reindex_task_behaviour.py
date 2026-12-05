@@ -17,7 +17,7 @@ from fixtures.tag_world import make_tag
 from fixtures.tag_world import word
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
-from app.core.config import settings
+from app.services.search.chunk_index_topology import all_alias
 from app.tasks.search_file_field_tasks import update_file_tags_index
 
 
@@ -102,7 +102,9 @@ def test_each_file_gets_one_update_by_query_with_its_tag_names(
         {"term": {"file_id": first.id}},
         {"term": {"file_id": second.id}},
     ]
-    assert {c["index"] for c in client.calls} == {settings.OPENSEARCH_CHUNKS_INDEX}
+    # Through the rewrite alias over every vector space, so a file is retagged in whichever
+    # space it lives (f10f5f190), never only the original family's write alias.
+    assert {c["index"] for c in client.calls} == {all_alias()}
     assert {c["conflicts"] for c in client.calls} == {"proceed"}
     for call in client.calls:
         assert call["body"]["script"]["source"] == "ctx._source.tags = params.tags"
@@ -132,7 +134,7 @@ def test_the_index_is_refreshed_once_and_only_when_something_was_updated(
     _use_client(monkeypatch, updated_client)
 
     update_file_tags_index([f.id for f in files])
-    assert updated_client.indices.refreshes == [settings.OPENSEARCH_CHUNKS_INDEX]
+    assert updated_client.indices.refreshes == [all_alias()]
 
     idle_client = _Client(updated=0)
     _use_client(monkeypatch, idle_client)

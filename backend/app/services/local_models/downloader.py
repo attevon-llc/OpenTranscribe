@@ -59,6 +59,17 @@ class DownloadPlan(NamedTuple):
     bytes_total: int
 
 
+def _hub_token(token: str | None) -> str | bool:
+    """The ``token`` argument for ``huggingface_hub``: the given token, or ``False``.
+
+    ``huggingface_hub`` reads ``None`` as "use the stored token" (``HF_TOKEN`` or the
+    ``<HF_HOME>/token`` file in the shared model cache) and only ``False`` as anonymous. With
+    ``None`` a download nobody gave a token to still sent one, and ``supervisor._scrub`` could
+    not redact it because it only knows the token it was handed.
+    """
+    return token or False
+
+
 def resolve_plan(
     entry: LocalWhisperModel,
     token: str | None,
@@ -80,7 +91,7 @@ def resolve_plan(
     from huggingface_hub import HfApi
 
     info = HfApi(endpoint=endpoint).model_info(
-        entry.repo_id, files_metadata=True, token=token or None, timeout=timeout
+        entry.repo_id, files_metadata=True, token=_hub_token(token), timeout=timeout
     )
     if not info.sha:
         raise ValueError("the hub returned no commit sha")
@@ -134,7 +145,7 @@ def download_blocking(
         entry.repo_id,
         revision=revision,
         allow_patterns=list(ALLOW_PATTERNS),
-        token=token or None,
+        token=_hub_token(token),
         endpoint=endpoint,
     )
     if revision and revision != "main":

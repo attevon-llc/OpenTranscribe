@@ -36,9 +36,19 @@ def test_unset_uses_the_coded_default(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_configured_path_that_exists_is_honoured(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
-    """An operator who deliberately relocates the handoff keeps their value."""
+    """An operator who deliberately relocates the handoff keeps their value.
+
+    The coded default is pinned beside it, on the same filesystem as a real shared mount would
+    be: the image pre-creates ``/scratch/opentranscribe/engine``, so in the backend image the
+    real default existed on another device and the custom path was (correctly) judged stale.
+    """
     custom = tmp_path / "custom-handoff"
     custom.mkdir()
+    default = tmp_path / "scratch" / "engine"
+    default.mkdir(parents=True)
+    monkeypatch.setattr(
+        "app.core.scratch_paths.ENGINE_SHARED_VOLUME_DEFAULT", str(default), raising=True
+    )
     monkeypatch.setenv("ENGINE_SHARED_VOLUME_PATH", str(custom))
     assert resolve_engine_shared_volume_path() == str(custom)
 

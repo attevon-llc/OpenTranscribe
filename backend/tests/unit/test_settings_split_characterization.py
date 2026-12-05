@@ -65,8 +65,11 @@ def snapshot(tmp_dir: Path) -> dict[str, Any]:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    # TEMP_DIR's default embeds the per-run directory; normalise it.
-    parsed: dict[str, Any] = json.loads(proc.stdout.replace(str(tmp_dir), "<TEMP_DIR>"))
+    # TEMP_DIR's default embeds the per-run directory; normalise it. Python 3.13 moved Path to
+    # pathlib._local, so the same annotation reprs differently in the image (3.13) and the venv
+    # (3.12); the snapshot records the public name.
+    out = proc.stdout.replace(str(tmp_dir), "<TEMP_DIR>").replace("pathlib._local.", "pathlib.")
+    parsed: dict[str, Any] = json.loads(out)
     return parsed
 
 

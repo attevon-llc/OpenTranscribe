@@ -46,9 +46,14 @@ def _lint_imports_binary() -> str:
 
 
 def _run(cwd: Path) -> subprocess.CompletedProcess[str]:
+    # import-linter finds `app` on sys.path, where an ambient PYTHONPATH comes before the cwd.
+    # The backend image sets PYTHONPATH=/app (the checkout's real backend in the gate), so the
+    # throwaway copy was never the tree analysed and a planted violation stayed "KEPT".
+    env = {**os.environ, "PYTHONPATH": str(cwd)}
     return subprocess.run(
         [_lint_imports_binary(), "--config", "pyproject.toml", "--no-cache"],
         cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
         timeout=300,

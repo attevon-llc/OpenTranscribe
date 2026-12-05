@@ -133,11 +133,28 @@ def _make_fake_model_script_root(root: Path, *, model_cache_dir_value: str) -> N
     (root / ".env").write_text(f"MODEL_CACHE_DIR={model_cache_dir_value}\n", encoding="utf-8")
 
 
+def _off_target_gid() -> int:
+    """A group this process may give its files that is NOT the chown target's.
+
+    The gate runs this suite in the backend image as appuser, whose primary group IS the
+    target (999), so a freshly written file already "had the target GID" and the test could
+    not tell a chown from no chown. The gate adds the docker socket's group, so another one
+    is always available there; on a host the primary group already differs.
+    """
+    for gid in (os.getgid(), *os.getgroups()):
+        if gid != _EXPECTED_GID:
+            return gid
+    pytest.fail(f"every group of this process is the target gid {_EXPECTED_GID}")
+
+
 def _seed_tree(base: Path) -> None:
     (base / "a.bin").write_bytes(b"a")
     (base / "sub" / "deep").mkdir(parents=True)
     (base / "sub" / "b.bin").write_bytes(b"b")
     (base / "sub" / "deep" / "c.bin").write_bytes(b"c")
+    gid = _off_target_gid()
+    for path in (base, *base.rglob("*")):
+        os.chown(path, -1, gid)
 
 
 def test_model_permission_script_chowns_a_throwaway_tree_and_nothing_else(tmp_path: Path) -> None:

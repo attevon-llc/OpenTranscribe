@@ -210,7 +210,14 @@ def _do_not_track_readers() -> set[str]:
     """Top-level installed packages with ``DO_NOT_TRACK`` anywhere in their Python source."""
     import site
 
-    roots = {Path(p) for p in site.getsitepackages() if Path(p).is_dir()}
+    # The backend image installs every package into appuser's USER site (Dockerfile.prod's
+    # `pip install --user`), which site.getsitepackages() does not list: there the scan read
+    # only pip's own tree and found nothing. A venv disables the user site (ENABLE_USER_SITE
+    # is False), so a developer's unrelated ~/.local packages never join the scan there.
+    found = [*site.getsitepackages()]
+    if site.ENABLE_USER_SITE:
+        found.append(site.getusersitepackages())
+    roots = {Path(p) for p in found if Path(p).is_dir()}
     readers: set[str] = set()
     for root in roots:
         for path in root.rglob("*.py"):

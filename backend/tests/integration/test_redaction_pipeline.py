@@ -137,11 +137,23 @@ def test_detect_and_mask(seeded_file):
 
         # PII only where Presidio is installed; once it is, any failure must surface.
         if importlib.util.find_spec("presidio_analyzer") is not None:
+            from app.core import redaction_defaults
             from app.services.redaction.detectors import pii_presidio
 
             assert pii_presidio.preload(), "presidio is installed but its model failed to load"
             seg2 = segs[2]
-            masked2, _ = RedactionService.mask_segment(seg2.text, seg2.redactions, seg2.words, cfg)
+            # PII spans are detected and cached either way, but `pii` is deliberately not a
+            # default MASKING category (core/redaction_defaults.DEFAULT_REDACTION_CATEGORIES):
+            # under the default config they must stay in clear, and masking is the opt-in.
+            clear2, _ = RedactionService.mask_segment(seg2.text, seg2.redactions, seg2.words, cfg)
+            assert clear2 == seg2.text
+            categories = [*redaction_defaults.DEFAULT_REDACTION_CATEGORIES, "pii"]
+            upsert_user_setting(db, user_id, "redaction_categories", json.dumps(categories))
+            db.commit()
+            pii_cfg = resolve_effective_config(db, user_id)
+            masked2, _ = RedactionService.mask_segment(
+                seg2.text, seg2.redactions, seg2.words, pii_cfg
+            )
             assert "[PHONE]" in masked2 or "[SSN]" in masked2
 
 

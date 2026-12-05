@@ -40,6 +40,7 @@ from app.tasks.transcription.metadata_extractor import get_important_metadata
 from app.tasks.transcription.postprocess import _fire_completion_metering
 from app.tasks.transcription.preprocess import _extract_metadata_best_effort
 from app.tasks.transcription.storage import update_media_file_transcription_status
+from tests.fixtures import ffmpeg_encoders as enc
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "media"
 SOURCE_WAV = FIXTURES / "sample_short.wav"  # 10.0 s of speech-bearing audio
@@ -77,7 +78,7 @@ def padded(tmp_path_factory) -> dict[str, Path]:
     _ffmpeg("-i", str(SOURCE_WAV), "-af", f"apad=pad_dur={PAD_S}", str(wav))
     files = {"wav": wav}
     for ext, codec in (
-        ("ogg", ["-c:a", "libopus", "-b:a", "24k"]),
+        ("ogg", [*enc.OPUS, "-b:a", "24k"]),
         ("mp3", ["-c:a", "libmp3lame", "-b:a", "32k"]),
         ("flac", ["-c:a", "flac"]),
     ):

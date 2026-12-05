@@ -75,8 +75,10 @@ _NAMESPACE_TOPLEVELS = {"google", "azure"}
 #: GitHub Actions' ``backend-tests`` job installs ``requirements-ci.txt`` (CPU-only, no eval,
 #: e2e or Playwright extras), so a module imported only by those suites is genuinely absent
 #: there and cannot be shown untyped. Locally the venv is the full install, where an absent
-#: module is a real gap and fails closed. ``CI`` is set by GitHub Actions.
-_PARTIAL_INSTALL = bool(os.environ.get("CI"))
+#: module is a real gap and fails closed. ``CI`` is set by GitHub Actions. The gate's backend
+#: image (``OPENTRANSCRIBE_GATE_IMAGE``, Dockerfile.test) is partial the same way: the shipped
+#: packages plus a few ``requirements-dev.txt`` pins, and deliberately no Playwright.
+_PARTIAL_INSTALL = bool(os.environ.get("CI")) or os.environ.get("OPENTRANSCRIBE_GATE_IMAGE") == "1"
 
 # "mutants" is mutmut's generated copy of the package (gitignored), not first-party code.
 _SKIPPED_DIRS = {
@@ -229,9 +231,16 @@ def _first_party_names() -> frozenset[str]:
 
     ``backend/``, every directory under ``backend/tests`` (the root conftest and pytest's
     rootdir handling put them on ``sys.path``) and the ``scripts/`` directories tests import
-    helpers from (``backend/scripts``, ``scripts`` and ``scripts/lib``).
+    helpers from (``backend/scripts``, ``scripts``, ``scripts/lib`` and ``scripts/wn_oracle``).
     """
-    roots = [BACKEND, BACKEND / "scripts", REPO_ROOT / "scripts", REPO_ROOT / "scripts" / "lib"] + [
+    roots = [
+        BACKEND,
+        BACKEND / "scripts",
+        REPO_ROOT / "scripts",
+        REPO_ROOT / "scripts" / "lib",
+        # unit/test_wn_oracle_scripts.py puts it on sys.path to import wn_common / wn_windows.
+        REPO_ROOT / "scripts" / "wn_oracle",
+    ] + [
         p for p in (BACKEND / "tests").rglob("*") if p.is_dir() and not set(p.parts) & _SKIPPED_DIRS
     ]
     names: set[str] = {"tests"}

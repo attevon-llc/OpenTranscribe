@@ -66,3 +66,26 @@ def remove_chunks_plane(client: Any, write: str) -> None:
             delete_test_index(client, index)
     else:
         delete_test_index(client, write)
+
+
+class ConcreteChunkIndices:
+    """``client.indices`` of a stub cluster whose chunk plane is one concrete index.
+
+    ``chunk_index_topology`` asks ``exists``, ``exists_alias``, ``get_alias`` and (for the
+    embedding spec) ``get_mapping`` before any reader may query; a stub answering only
+    ``exists`` raised ``AttributeError`` on every search surface once readers were routed
+    through the topology. This answers the pre-#1232 layout: a concrete index named by the
+    write setting, no aliases, no ``_meta``.
+    """
+
+    def exists(self, index: str) -> bool:
+        return True
+
+    def exists_alias(self, name: str) -> bool:
+        return False
+
+    def get_alias(self, **_: Any) -> dict[str, Any]:
+        return {}
+
+    def get_mapping(self, index: str) -> dict[str, Any]:
+        return {index: {"mappings": {}}}

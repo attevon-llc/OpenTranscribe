@@ -1673,6 +1673,7 @@ dependencies = [
  "reqwest",
  "rustix",
  "seccompiler",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

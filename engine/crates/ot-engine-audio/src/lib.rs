@@ -20,3 +20,4 @@ pub mod source;
 pub mod spool;
 pub mod ssrf;
 pub mod wav;
+pub mod waveform;

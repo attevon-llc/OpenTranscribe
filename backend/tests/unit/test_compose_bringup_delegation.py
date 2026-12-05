@@ -76,6 +76,13 @@ HAND_BUILT_EXEMPTIONS = {
         "The shipped side selects the same overlay from DEMO_MODE in opentranscribe.sh's "
         "get_compose_files(), pinned by test_demo_overlay.py."
     ),
+    "lib/bench-stack.sh": (
+        "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
+        "sourced by it alone, and bench_stack_env is the single home of the `opentr.sh bench` "
+        "(otbench) compose chain the bench arm consumes. The chain lived inline in opentr.sh, "
+        "which this scan does not cover, until it moved here; the otbench-* container names are "
+        "pinned by test_opentr_bench_container_names.py."
+    ),
 }
 
 _CODE_ONLY = re.compile(r"^\s*#")

@@ -14,13 +14,16 @@ from typing import Any
 import pytest
 import yaml
 
+from app.core import local_asr_catalog
 from app.core.celery import celery_app
 from app.core.queues import CeleryQueues
 from app.services import engine_switch
 from app.tasks.transcription import dispatch
+from app.tasks.transcription import engine_routing
 from app.tasks.transcription.engine_routing import ASR_FAMILY_UNAVAILABLE
 from app.tasks.transcription.engine_routing import EngineRoute
-from app.tasks.transcription.engine_routing import resolve_engine_route
+from app.tasks.transcription.engine_routing import resolve_engine_route as _resolve
+from app.tasks.transcription.engine_task import engine_model_id
 from app.tasks.transcription.hooks import DispatchBlockedError
 from tests.unit._plan_contexts import make_plan
 
@@ -38,6 +41,20 @@ def settings_map(monkeypatch):
     monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", "/run/secrets/ot_engine_internal_secret")
     monkeypatch.setattr(engine_switch, "get_settings_map", lambda db, keys: dict(values))
     return values
+
+
+@pytest.fixture(autouse=True)
+def user_family(monkeypatch):
+    """The user's ``asr_family`` (``auto`` unless a test sets it), as ``_get_user_transcription_settings`` returns it."""
+    chosen = {"asr_family": "auto"}
+    monkeypatch.setattr(
+        engine_routing, "_get_user_transcription_settings", lambda db, user_id: dict(chosen)
+    )
+    return chosen
+
+
+def resolve_engine_route(db, plan, *, whisper_model, user_id=1):
+    return _resolve(db, plan, whisper_model=whisper_model, user_id=user_id)
 
 
 def _names(stages) -> list[str]:
@@ -148,3 +165,69 @@ def test_the_engine_overlay_gives_that_worker_the_engine_address_and_secret():
     service = overlay["services"]["celery-cloud-asr-worker"]
     assert "DIAR_NATIVE_URL=http://ot-engine:8710" in service["environment"]
     assert "ot_engine_internal_secret" in service["secrets"]
+
+
+def test_the_users_parakeet_family_routes_a_file_with_no_named_model_to_parakeet(
+    settings_map, user_family
+):
+    settings_map.update(
+        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
+    )
+    user_family["asr_family"] = "parakeet"
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert route == EngineRoute(family="parakeet", explicit_model=False)
+
+
+def test_the_users_parakeet_family_is_refused_when_parakeet_is_not_enabled(
+    settings_map, user_family
+):
+    settings_map.update({"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"})
+    user_family["asr_family"] = "parakeet"
+    with pytest.raises(DispatchBlockedError) as err:
+        resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert err.value.status_code == 409
+
+
+@pytest.mark.parametrize("family", ["auto", "whisper"])
+def test_auto_and_whisper_families_route_to_whisper(settings_map, user_family, family):
+    settings_map.update(
+        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
+    )
+    user_family["asr_family"] = family
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert route == EngineRoute(family="whisper", explicit_model=False)
+
+
+def test_a_model_named_for_the_file_wins_over_the_users_family(settings_map, user_family):
+    settings_map.update(
+        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
+    )
+    user_family["asr_family"] = "parakeet"
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="large-v3")
+    assert route == EngineRoute(family="whisper", explicit_model=True)
+
+
+def test_the_family_of_a_named_model_is_its_catalog_family_not_its_spelling(
+    settings_map, user_family
+):
+    """The catalog id is ``parakeet-tdt-0.6b-v3``; the old prefix test also passed that, but a
+    catalog entry whose id does not start with its family would have been read as Whisper."""
+    settings_map.update(
+        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
+    )
+    parakeet = next(m for m in local_asr_catalog.LOCAL_ASR_MODELS if m.family == "parakeet")
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=parakeet.id)
+    assert route == EngineRoute(family="parakeet", explicit_model=True)
+
+
+@pytest.mark.parametrize("model", local_asr_catalog.LOCAL_ASR_MODELS, ids=lambda m: m.id)
+def test_the_engine_model_id_is_the_catalog_engine_id(model):
+    assert engine_model_id(model.family, model.id) == model.engine_id
+
+
+def test_crisperwhisper_goes_by_its_catalog_engine_id_not_a_whisper_prefix():
+    assert engine_model_id("whisper", "crisperwhisper") == "whisper-crisperwhisper"
+
+
+def test_a_whisper_model_under_a_parakeet_route_means_the_family_default():
+    assert engine_model_id("parakeet", "large-v3-turbo") == ""

@@ -411,6 +411,14 @@ def canonical_id(name: str) -> str | None:
     return resolved if resolved in _BY_ID else None
 
 
+def find(name: str) -> LocalAsrModel | None:
+    """Return the entry a name designates: a catalog id, an alias or an engine id, else ``None``."""
+    canonical = canonical_id(name)
+    if canonical is not None:
+        return _BY_ID[canonical]
+    return next((m for m in LOCAL_ASR_MODELS if m.engine_id == name), None)
+
+
 def provider_model_dicts() -> list[dict]:
     """Return the entries the ASR provider catalog serves as ``local.models``.
 

@@ -111,7 +111,10 @@ def _extract(page: Page, filename: str, mime: str, data_b64: str) -> dict:
                 const result = await mod.audioExtractionService.extractAudio(file);
                 return { ok: true, size: result.blob.size, filename: result.filename };
             } catch (err) {
-                return { ok: false, error: err instanceof Error ? err.message : String(err) };
+                // The service throws a plain ExtractionError object ({code, message, stage}),
+                // not an Error: String() of it is "[object Object]", which hid every cause.
+                const detail = err && typeof err === 'object' ? err : { message: String(err) };
+                return { ok: false, error: detail.message || JSON.stringify(detail) };
             }
         }""",
         {"filename": filename, "mime": mime, "dataB64": data_b64},

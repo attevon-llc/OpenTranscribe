@@ -67,16 +67,22 @@ def test_a_fresh_cluster_gets_v5_and_the_alias_only(world):
 
 def test_a_populated_v4_stays_readable_while_the_alias_moves_to_an_empty_v5(world):
     v4, v5, alias = get_speaker_index_v4(), get_speaker_index_v5(), get_speaker_index()
-    _ensure_versioned_speaker_index(v4, 256)
-    world.indices.put_alias(index=v4, name=alias)
-    world.index(
-        index=v4, id="s1", body={"document_type": "speaker", "embedding": [0.1] * 256}, refresh=True
-    )
+    try:
+        _ensure_versioned_speaker_index(v4, 256)
+        world.indices.put_alias(index=v4, name=alias)
+        world.index(
+            index=v4,
+            id="s1",
+            body={"document_type": "speaker", "embedding": [0.1] * 256},
+            refresh=True,
+        )
 
-    indices.ensure_indices_exist()
-    indices.ensure_indices_exist()  # a second boot changes nothing
+        indices.ensure_indices_exist()
+        indices.ensure_indices_exist()  # a second boot changes nothing
 
-    assert list(world.indices.get_alias(name=alias)) == [v5]
-    assert world.indices.get_mapping(index=v5)[v5]["mappings"]["_meta"]["migrated_from"] == v4
-    assert world.count(index=v4)["count"] == 1
-    assert world.count(index=v5)["count"] == 0
+        assert list(world.indices.get_alias(name=alias)) == [v5]
+        assert world.indices.get_mapping(index=v5)[v5]["mappings"]["_meta"]["migrated_from"] == v4
+        assert world.count(index=v4)["count"] == 1
+        assert world.count(index=v5)["count"] == 0
+    finally:
+        delete_test_index(world, v4)

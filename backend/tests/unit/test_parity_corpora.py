@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import csv
+import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,19 @@ _EXPECTED_COUNTS = {
     "parity_karpathy.json": 1,
     "parity_karpathy_10m.json": 1,
 }
+
+
+def _gate_families() -> tuple[str, ...]:
+    """The families ``scripts/parity_gate.py`` accepts: the one list, so the two cannot drift."""
+    spec = importlib.util.spec_from_file_location(
+        "parity_gate", _ROOT / "scripts" / "parity_gate.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # @dataclass resolves its module through sys.modules
+    spec.loader.exec_module(module)
+    families: tuple[str, ...] = module.FAMILIES
+    return families
 
 
 def _load(name: str) -> dict:
@@ -85,7 +100,7 @@ def test_thresholds_file_is_well_formed():
     thresholds = json.loads((_CORPUS_DIR / "parity_thresholds.json").read_text())
     assert thresholds["schema"] == "ot-parity-thresholds/v1"
     for key, rule in thresholds["metrics"].items():
-        assert rule["family"] in {"whisper", "parakeet", "diar", "light"}
+        assert rule["family"] in _gate_families()
         # The native Whisper groups are `wn.<set>.<mode>.<metric>`, family whisper (gated with
         # parity_gate.py --key-prefix); every other rule is keyed `<family>.<metric>`.
         assert key.startswith(rule["family"] + ".") or (
@@ -93,6 +108,13 @@ def test_thresholds_file_is_well_formed():
         )
         assert rule["direction"] in {"lower_is_better", "higher_is_better"}
         assert ("max_delta_abs" in rule) or ("bound" in rule)
+
+
+def test_every_gate_family_has_a_rule():
+    """A family the gate accepts but no rule names would exit 2 (input error) on every use."""
+    thresholds = json.loads((_CORPUS_DIR / "parity_thresholds.json").read_text())
+    used = {rule["family"] for rule in thresholds["metrics"].values()}
+    assert used == set(_gate_families())
 
 
 def test_wn_rows_name_the_metrics_their_producers_write():

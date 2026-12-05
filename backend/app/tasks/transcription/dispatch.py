@@ -340,7 +340,7 @@ def dispatch_transcription_pipeline(
         )
 
         # Decided with the plan, before any task row exists: a refused model leaves no trace.
-        route = resolve_engine_route(db, plan, whisper_model=whisper_model)
+        route = resolve_engine_route(db, plan, whisper_model=whisper_model, user_id=user_id)
 
         # Counted before this run's own row is written.
         backlogged = not retry and over_fair_share(db, user_id)
@@ -495,7 +495,10 @@ def dispatch_batch_transcription(
                     skip_diarization=skip_diarization,
                 )
                 route = resolve_engine_route(
-                    db, plan, whisper_model=batch_kwargs.get("whisper_model")
+                    db,
+                    plan,
+                    whisper_model=batch_kwargs.get("whisper_model"),
+                    user_id=owner_id,
                 )
 
                 cpu_priority, gpu_priority = stage_priorities(

@@ -530,8 +530,15 @@ class TestPostLoginGallery:
         # No image requests should have 4xx/5xx errors
         assert len(failed_requests) == 0, f"Failed image requests: {failed_requests}"
 
-    def test_navigation_works_after_login(self, page: Page, base_url: str):
-        """Can navigate to file detail page after login."""
+    def test_navigation_works_after_login(
+        self, page: Page, base_url: str, owned_transcribed_file: dict
+    ):
+        """Can navigate to file detail page after login.
+
+        Needs a file to navigate to, so it owns one (``owned_transcribed_file`` deletes it at
+        session end) instead of relying on whatever the stack's library holds: a fresh stack
+        has none.
+        """
         page.goto(f"{base_url}/login")
         page.wait_for_selector("#email", timeout=LOGIN_FORM_READY_MS)
 
@@ -545,7 +552,7 @@ class TestPostLoginGallery:
         # assert unconditionally.
         page.wait_for_selector(".file-card", state="visible", timeout=30000)
         cards = page.locator(".file-card")
-        assert cards.count() > 0, "the dev stack must have at least one file to navigate to"
+        assert cards.count() > 0, "the owned file must show in the gallery"
 
         # Click the anchor, not its wrapper: `.file-card` is a DIV containing the
         # `/files/{uuid}` link, and the old union selector could resolve to the wrapper.

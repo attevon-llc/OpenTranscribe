@@ -60,6 +60,7 @@ hard-coded UUID, because nothing else can upload to it between two runs.
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import socket
@@ -725,6 +726,41 @@ def _skip_unless_isolated_stack(surface: str, base_url: str, backend_url: str) -
         )
 
 
+_SEED_CORPUS = Path(__file__).resolve().parents[3] / "scripts" / "e2e" / "visual-seed-corpus.json"
+
+
+def _skip_unless_library_is_seeded(surface: str, backend_url: str, token: str) -> None:
+    """Skip a library-photographing surface when the stack does not hold the seed corpus.
+
+    ``--fresh`` is isolated, not seeded: a stack that has just run the other e2e phases holds
+    only their leftovers (or the one ``e2e-owned-`` file), while these baselines photograph the
+    neutral seed corpus. Comparing them is a 11-16% diff that reads as a UI regression and
+    measures the library. A library that is not seed corpus + the test's own owned file is NOT
+    MEASURED (the skip ceiling turns it into that), never a red.
+    """
+    if surface not in _NEEDS_ISOLATED_STACK:
+        return
+    expected = len(json.loads(_SEED_CORPUS.read_text())["items"])
+    response = requests.get(
+        f"{backend_url}/api/files",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"page_size": 100},
+        timeout=30,
+    )
+    response.raise_for_status()
+    held = [
+        f
+        for f in response.json()["items"]
+        if not str(f.get("filename", "")).startswith("e2e-owned-")
+    ]
+    if len(held) != expected:
+        pytest.skip(
+            f"'{surface}' photographs the seed corpus ({expected} files) and this stack's "
+            f"library holds {len(held)} other file(s). Capture or compare on a stack seeded by "
+            f"./scripts/e2e/update-visual-baselines.sh (--keep), not on the shared e2e stack."
+        )
+
+
 def _run_traced_turn(page: Page, base_url: str, conversation_uuid: str) -> None:
     """Ask one question and leave the finished trace panel on screen.
 
@@ -815,6 +851,8 @@ def test_visual_regression(
     """Capture and compare a full-page screenshot for each surface and theme."""
     backend_url = request.getfixturevalue("backend_url")
     _skip_unless_isolated_stack(surface, base_url, backend_url)
+    if surface in _NEEDS_ISOLATED_STACK:
+        _skip_unless_library_is_seeded(surface, backend_url, request.getfixturevalue("api_token"))
     # Dismiss the FirstRunWizard before ANY surface is captured. `api_token` is what
     # calls the completion endpoint (see its docstring), but its only other consumer is
     # `trace_conversation_uuid` — i.e. the `chat_trace` surface. So a subset run that

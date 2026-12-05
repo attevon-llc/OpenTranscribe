@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.config import settings
 from app.services.search import chunk_index_topology as topology
+from tests.fixtures.chunks_plane import point_chunks_plane
 
 pytestmark = [pytest.mark.unit]
 
@@ -33,15 +33,15 @@ def resolver(monkeypatch):
 
 
 def test_a_repointed_plane_resolves_its_own_index_at_the_same_generation(resolver, monkeypatch):
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "plane_a")
+    point_chunks_plane(monkeypatch, "plane_a")
     assert topology.cached_write_index() == "plane_a_v6_0001"
 
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "plane_b")
+    point_chunks_plane(monkeypatch, "plane_b")
     assert topology.cached_write_index() == "plane_b_v6_0001"
 
 
 def test_one_plane_is_resolved_once_per_generation(resolver, monkeypatch):
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "plane_a")
+    point_chunks_plane(monkeypatch, "plane_a")
 
     first = topology.cached_write_index("space1")
     second = topology.cached_write_index("space1")

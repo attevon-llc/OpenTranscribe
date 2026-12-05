@@ -136,6 +136,19 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   - The phase's `nice` carried over as `--cpu-shares`.
 
   `--dry-run` prints the exact argv and exits 4, so it can never read as a pass.
+- ⚠️ **The gate container must never claim to be a stack member.** Compose stamps
+  `com.docker.compose.project`/`service`/`version` on every image it builds, and `FROM` inherits
+  labels, so the first real container run (2026-12-05) started each phase in a container labelled
+  `project=otfresh-v080w2, service=backend`. conftest's stack preflight then failed every phase
+  with `WRONG_PROJECT(21) ... container 'tender_kowalevski' is not named otfresh-v080w2-*`. That
+  check was right: the run really did contain a foreign container claiming the project, and
+  `st_container backend`, `compose-project.sh` and the artifact sweep would all have counted it
+  too. Docker cannot delete an inherited label, so `gc_build` overrides every non-empty
+  `com.docker.compose.*` label of the base with an empty value. Every reader treats an empty
+  project as "not a compose container". `gc_assert_not_a_stack_member` refuses an image that
+  still carries one. Containers are named `otgate-<project>-<phase>-<pid>`, which no anchored
+  `^<project>-` lookup matches. `scripts/lib/gate-container.sh` is part of the build-inputs
+  hash, so a recipe change rebuilds the image.
 - **GPUs.** Only the two phases that can select `gpu` tests (the live integration lane and
   GPU-marked) get `env OT_GC_GPU=<GATE_GPU_DEVICE>`, which becomes `--gpus "device=N"` (Docker
   docs, "Resource constraints: GPUs"). Every other phase gets no `--gpus` and

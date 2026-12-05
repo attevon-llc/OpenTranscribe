@@ -1,11 +1,9 @@
 <script lang="ts">
-  import FormField from '$components/ui/FormField.svelte';
   import { formatDateTime } from '$lib/utils/formatting';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, onDestroy } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { t, locale } from '$stores/locale';
-  import { embeddingModelText } from '$lib/i18n/backendLabels';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
   import { toastStore } from '$stores/toast';
@@ -16,6 +14,7 @@
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import Banner from '$components/ui/Banner.svelte';
+  import SearchSpacesSection from './searchSpaces/SearchSpacesSection.svelte';
   import SearchSynonymsSettings from './SearchSynonymsSettings.svelte';
 
   const confirmDialog = createConfirmDialog();
@@ -26,23 +25,6 @@
     confirmText: confirmLabel,
     variant: confirmVariant,
   } = confirmDialog;
-
-  interface EmbeddingModel {
-    model_id: string;
-    name: string;
-    dimension: number;
-    description: string;
-    size_mb: number;
-    // The ops endpoint has always returned these; the settings UI — where the model is
-    // actually chosen — did not, so a multilingual model was identifiable only by
-    // reading its display name.
-    languages: string[];
-    language_type: string;
-    // Whether OpenSearch can currently embed with this model. Without it the picker
-    // offered every model identically and choosing an undownloaded one answered 409
-    // with instructions to call two API endpoints by hand.
-    ready: boolean;
-  }
 
   interface IndexStatus {
     total_files: number;
@@ -94,14 +76,9 @@
     files: Array<{ file_uuid: string; title: string; user_id: number }>;
   }
 
-  let models: EmbeddingModel[] = [];
-  let selectedModelId = '';
-  let currentModelId = '';
   let indexStatus: IndexStatus | null = null;
   let isLoading = true;
   let isReindexing = false;
-  let isSwitchingModel = false;
-  let isPreparingModel = false;
   let isStopping = false;
   let indexHealth: Record<string, IndexHealthEntry> | null = null;
   let bootstrapStatus: BootstrapStatus | null = null;
@@ -148,7 +125,6 @@
 
   onMount(async () => {
     await Promise.all([
-      loadModels(),
       loadStatus(),
       loadIndexHealth(),
       loadBootstrapStatus(),
@@ -247,17 +223,6 @@
     }
   }
 
-  async function loadModels() {
-    try {
-      const res = await axiosInstance.get('/search/models');
-      models = res.data.models;
-      currentModelId = res.data.current_model_id;
-      selectedModelId = currentModelId;
-    } catch (e) {
-      console.error('Failed to load models:', e);
-    }
-  }
-
   async function loadStatus() {
     try {
       const res = await axiosInstance.get('/search/reindex/status');
@@ -275,65 +240,6 @@
       statusPoller.start();
     } else {
       statusPoller.stop();
-    }
-  }
-
-  function handleModelChange() {
-    if (selectedModelId === currentModelId) return;
-    confirmDialog.request(
-      $t('settings.search.modelChangeTitle'),
-      $t('search.modelChangeWarning'),
-      switchModel,
-      {
-        confirmText: $t('settings.search.applyAndReindex'),
-        onCancel: () => (selectedModelId = currentModelId),
-      }
-    );
-  }
-
-  // Downloading weights takes minutes, so this reports progress rather than blocking
-  // on one long request. The backend calls are idempotent (already_registered /
-  // already_deployed), so a retry after a timeout is safe.
-  async function prepareModel() {
-    if (!selectedModel || selectedModel.ready) return;
-    isPreparingModel = true;
-    const target = selectedModel.model_id;
-    try {
-      await axiosInstance.post(`/search/models/neural/${target}/register`);
-      await axiosInstance.post(`/search/models/neural/${target}/deploy`);
-      await loadModels();
-      selectedModelId = target;
-      if (models.find(m => m.model_id === target)?.ready) {
-        toastStore.success($t('settings.search.modelReady'));
-      } else {
-        // Deploy returned without error but the model still cannot embed. Reporting
-        // success here is what "DEPLOY: COMPLETED then fails to embed" looks like to
-        // a user, so say what is actually true.
-        toastStore.error($t('settings.search.modelNotReady'));
-      }
-    } catch (e: unknown) {
-      const detail = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toastStore.error(detail || $t('settings.search.modelPrepareFailed'));
-    } finally {
-      isPreparingModel = false;
-    }
-  }
-
-  async function switchModel() {
-    isSwitchingModel = true;
-    try {
-      const res = await axiosInstance.post('/search/models', {
-        model_id: selectedModelId,
-      });
-      currentModelId = selectedModelId;
-      toastStore.success(res.data.message);
-      isReindexing = true;
-      await loadStatus();
-    } catch (e: unknown) {
-      toastStore.error(getErrorMessage(e, $t('search.switchModelFailed')));
-      selectedModelId = currentModelId;
-    } finally {
-      isSwitchingModel = false;
     }
   }
 
@@ -395,13 +301,6 @@
   $: progressPercent = indexStatus
     ? Math.round((indexStatus.indexed_files / Math.max(indexStatus.total_files, 1)) * 100)
     : 0;
-
-  $: modelChanged = selectedModelId !== currentModelId;
-  // The switch endpoint refuses an undeployed model (#437), so offering
-  // Apply for one produces a 409 the admin can do nothing about.
-  $: selectedModelReady = selectedModel?.ready !== false;
-
-  $: selectedModel = models.find(m => m.model_id === selectedModelId);
 
   // Derive overall health status for the chip
   $: hasRedIndices = indexHealth
@@ -563,88 +462,7 @@
     </div>
   </div>
 
-  <FormField class="embedding-model-field" id="embedding-model-select" label={$t('settings.search.modelLabel')}>
-    <select
-      id="embedding-model-select"
-      class="form-control"
-      bind:value={selectedModelId}
-      disabled={isSwitchingModel || isReindexing || models.length === 0}
-    >
-      {#if models.length === 0}
-        <option value="">{$t('settings.search.loadingModels')}</option>
-      {:else}
-        {#each models as model (model.model_id)}
-          <option value={model.model_id}>
-            {$t(
-              model.model_id === currentModelId
-                ? 'settings.search.modelOptionCurrent'
-                : 'settings.search.modelOption',
-              {
-                name: embeddingModelText($t, model.model_id, 'name', model.name),
-                dimension: model.dimension,
-                size: model.size_mb
-              }
-            )}
-          </option>
-        {/each}
-      {/if}
-    </select>
-    {#if selectedModel}
-      <div class="model-language">
-        <span
-          class="lang-badge"
-          class:multilingual={selectedModel.language_type === 'multilingual'}
-        >
-          {selectedModel.language_type === 'multilingual'
-            ? $t('settings.search.multilingualBadge')
-            : $t('settings.search.englishOnlyBadge')}
-        </span>
-        {#if !selectedModel.ready}
-          <span class="lang-badge not-ready">{$t('settings.search.notDownloadedBadge')}</span>
-        {/if}
-      </div>
-      <small class="form-text">{embeddingModelText($t, selectedModel.model_id, 'description', selectedModel.description)}</small>
-      {#if !selectedModel.ready}
-        <!-- Without this the only route to a non-default model was two API calls by
-             hand: the switch endpoint refuses a model OpenSearch cannot embed with. -->
-        <div class="model-prepare">
-          <small class="form-text">{$t('settings.search.modelNotDownloaded')}</small>
-          <button
-            class="btn btn-secondary prepare-btn"
-            on:click={prepareModel}
-            disabled={isPreparingModel || isSwitchingModel || isReindexing}
-          >
-            <!-- Indeterminate on purpose: ML Commons reports task STATE, not a
-                 download percentage, and a fake percent would be a lie. The spinner
-                 says "working"; the toast says how it ended. -->
-            {#if isPreparingModel}<Spinner size="small" />{/if}
-            {isPreparingModel
-              ? $t('settings.search.preparingModel')
-              : $t('settings.search.downloadAndDeploy')}
-          </button>
-        </div>
-      {/if}
-    {/if}
-  </FormField>
-
-  {#if modelChanged}
-    <div class="form-actions">
-      <button
-        class="btn btn-secondary"
-        on:click={() => (selectedModelId = currentModelId)}
-      >
-        {$t('settings.search.cancel')}
-      </button>
-      <button
-        class="btn btn-primary"
-        on:click={handleModelChange}
-        disabled={isSwitchingModel || !selectedModelReady}
-        title={selectedModelReady ? '' : $t('settings.search.modelNotDownloaded')}
-      >
-        {isSwitchingModel ? $t('settings.search.applying') : $t('settings.search.applyAndReindex')}
-      </button>
-    </div>
-  {/if}
+  <SearchSpacesSection />
 
   <SearchSynonymsSettings />
 
@@ -709,88 +527,13 @@
     white-space: nowrap;
   }
 
-  :global(.form-field.embedding-model-field) {
-    margin-bottom: var(--space-3);
-  }
-
-  .form-control {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
-  }
-
-  .form-control:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .form-text {
-    font-size: var(--font-size-xs);
-    color: var(--text-secondary);
-    margin-top: var(--space-0-5);
-  }
-
-  .model-language {
-    margin-top: var(--space-1-5);
-  }
-
-  /* Colours come from theme vars so light/dark parity is automatic. */
-  .lang-badge {
-    display: inline-block;
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-xl);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    border: 1px solid var(--border-color);
-    color: var(--text-secondary);
-    background-color: var(--background-color);
-  }
-
-  .lang-badge.multilingual {
-    border-color: var(--primary-color);
-    color: var(--primary-on-surface);
-  }
-
-  .lang-badge.not-ready {
-    border-color: var(--warning-color);
-    color: var(--warning-text);
-  }
-
-  .model-prepare {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
-    flex-wrap: wrap;
-  }
-
-  .model-prepare .form-text {
-    flex: 1 1 20rem;
-  }
-
-  .prepare-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .form-actions {
-    display: flex;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-    justify-content: flex-end;
-  }
-
-  .form-actions .btn-secondary {
-    margin-inline-end: auto;
-  }
-
   .section-divider {
     margin: var(--space-5) 0;
     border-top: 1px solid var(--border-color);
   }
 
   /* Neural search bootstrap warning banner (#625). Colours come from theme vars so
-     light/dark parity is automatic, matching the .lang-badge pattern above. */
+     light/dark parity is automatic, matching the banners above. */
   .banner-detail {
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
@@ -885,19 +628,6 @@
     }
 
     .subsection-actions .btn {
-      flex: 1;
-      min-height: 44px;
-    }
-
-    .form-actions {
-      flex-wrap: wrap;
-    }
-
-    .form-actions .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .form-actions .btn {
       flex: 1;
       min-height: 44px;
     }

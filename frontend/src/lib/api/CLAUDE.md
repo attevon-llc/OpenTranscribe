@@ -41,6 +41,9 @@ call these functions, not `axios` directly.
   voiceprint switch, instance switches, the three purges and the purge status); the organization routes
   (`/org-admin/policy`) are `OrgAdminApi.getPolicy/updatePolicy/purgePolicyData`. Every purge sends the
   literal `confirm: 'PURGE'` (`PURGE_CONFIRM_WORD`); the UI makes the person type it.
+  `searchSpaces.ts` covers the embedding-space screens (#978): `SearchSpacesApi` (`/search/spaces`,
+  `/search/allowed-models`, `/search/space-runs`, `/search/personal-model`) and `OrgSearchModelApi`
+  (`/org-admin/search-model`, `/language-mix`); `refusalReason` reads the typed 409.
   `trash.ts` covers the trash (#1101): `GET /files/trash`, restore, purge, empty, and the bulk `delete`/`restore`
   actions the gallery uses; `getTrashRetentionDays` reads the window for the delete confirmation.
   `fileSearch.ts` (`searchAdminFiles(scope, q)`) is the hold/takedown pickers' search:

@@ -1,0 +1,859 @@
+// OpenTranscribe engine contract, version 1.
+//
+// This one file is the whole contract between the Python backend (FastAPI and the Celery tasks,
+// which stay the API and job layer, owner ruling D8) and `ot-engine`, the Rust ML and media
+// layer. Specification: docs/design/v080_optimization_plan.md section 4, as refined by
+// docs/design/v080_opt_wave1_plan.md (section 4.4, and the deviations of section 21).
+//
+// Generated code:
+//   - Rust: engine/crates/ot-engine-proto/build.rs, at build time (protox + tonic-prost-build,
+//     no protoc binary). Nothing generated is committed on the Rust side.
+//   - Python: scripts/gen-engine-proto.sh writes backend/app/engine_client/_gen/. Those files
+//     are committed, and the `engine-proto-drift` pre-commit hook fails when they differ from
+//     what this file generates.
+//
+// RULES FOR CHANGING THIS FILE:
+//
+//   1. Field numbers and enum values are never reused. A removed field or value is listed
+//      with `reserved` (its number and its name).
+//   2. proto3 drops fields it does not know without telling anyone. That is the diar-native
+//      `device` incident (backend/app/transcription/CLAUDE.md): an old server ignored a new
+//      field and answered as if it had obeyed it. So every request carries
+//      `required_features`, the feature names its populated fields need, and the engine answers
+//      FAILED_PRECONDITION when it does not know one of them. An old engine cannot see a new
+//      field, but it can see a feature name it does not know.
+//   3. The table that maps each request field to its feature is
+//      backend/app/engine_client/contract.py. A unit test walks this file's descriptor and fails
+//      when a request field has no entry, so a new field cannot ship without a decision.
+//   4. The client calls Admin.Capacity before its first dispatch and after every reconnect,
+//      refuses a different contract major, and never populates a field whose feature the engine
+//      does not list. A change an old client cannot read safely is a new major: a new package
+//      (ot_engine.v2) in a new file.
+//   5. Message size is set explicitly on both sides from the engine's
+//      `server.max_message_bytes`. A JobResult whose encoding is larger than
+//      `server.result_chunk_bytes` is sent as ordered ResultChunk events instead.
+//
+// ERROR MODEL:
+//
+//   - A call that fails before it produces an event (any unary RPC, or Submit refused at
+//     admission) ends with a gRPC status. The engine's error type maps one to one onto the
+//     status codes: RESOURCE_EXHAUSTED (refused by admission; retry
+//     later), UNAVAILABLE (draining, CUDA fault: requeue on infrastructure), INVALID_ARGUMENT
+//     (bad request, undecodable media), FAILED_PRECONDITION (contract major, unknown required
+//     feature, model revision), DEADLINE_EXCEEDED, CANCELLED, INTERNAL; and NOT_FOUND from Get
+//     and Cancel for an unknown job. The status uses gRPC's richer error model
+//     (https://grpc.io/docs/guides/error/): google.rpc.ErrorInfo with domain "ot-engine.v1" and
+//     `reason` set to an ErrorReason name, and google.rpc.RetryInfo when a retry delay applies.
+//   - A job that fails after its Accepted event ends its stream with a JobError event that
+//     carries the same code, reason and retry delay as fields.
+//
+// Times are seconds from the start of the decoded audio, as doubles. Audio handed over as raw
+// samples is 16 kHz mono.
+
+syntax = "proto3";
+
+package ot_engine.v1;
+
+// Batch jobs: transcription, diarization and assembly of one recording.
+service Jobs {
+  // Starts a job, or reattaches to the running or finished job with the same `job_id` (the
+  // call is idempotent on `job_id`). The stream ends after one terminal event: `result` (or the
+  // ResultChunk with `last` set), `error` or `cancelled`. The job keeps running when the stream
+  // is dropped; re-submitting reattaches to it.
+  rpc Submit(JobRequest) returns (stream JobEvent);
+  // Cancels a job. Idempotent; cancelling a finished job is not an error.
+  rpc Cancel(CancelRequest) returns (CancelReply);
+  // The events of a known job without starting one: the latest progress while it runs, or its
+  // terminal event (chunked like Submit's) while it is kept (`server.result_ttl_s`). NOT_FOUND
+  // for an unknown job. Server streaming so that a large result arrives in chunks here too.
+  rpc Get(GetRequest) returns (stream JobEvent);
+  // Erasure: drops the cached results, journal entries and spool files of one file. Called by
+  // `purge_media_file` on every registered engine.
+  rpc Forget(ForgetRequest) returns (ForgetReply);
+}
+
+// Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
+service Embed {
+  // One vector per item, in request order.
+  rpc Embed(EmbedRequest) returns (EmbedReply);
+}
+
+// Media rewriting (#1196 phase 2).
+service Media {
+  // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+  rpc Redact(RedactRequest) returns (stream JobEvent);
+}
+
+// Registry and dispatch information.
+service Admin {
+  // Contract version, features, identity and free capacity of this engine.
+  rpc Capacity(CapacityRequest) returns (CapacityReply);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared types
+// ---------------------------------------------------------------------------------------------
+
+// Admission class. `Live` is never a job priority: live sessions do not use this contract.
+enum Priority {
+  // Refused with INVALID_ARGUMENT: a caller must choose a class.
+  PRIORITY_UNSPECIFIED = 0;
+  // A user is waiting on the result.
+  PRIORITY_INTERACTIVE = 1;
+  // Ordinary uploads and imports.
+  PRIORITY_BULK = 2;
+  // Re-embeds and migrations; runs on spare capacity with a minimum share.
+  PRIORITY_BACKFILL = 3;
+}
+
+// An object in the deployment's object store.
+message S3Object {
+  // Bucket name.
+  string bucket = 1;
+  // Object key.
+  string key = 2;
+  // Object version, when the bucket is versioned.
+  optional string version_id = 3;
+}
+
+// Where the engine reads the media from. The engine owns decoding; it never receives a file
+// path outside its scratch root.
+message Source {
+  // Exactly one location.
+  oneof location {
+    // An object the engine reads with its own read-only storage credentials.
+    S3Object s3 = 1;
+    // A file under the engine's `scratch.root` (the read-only handoff from the Python workers
+    // during the transition). Anything outside that root is refused.
+    string scratch_path = 2;
+    // A presigned GET URL; its host must be in `decode.allowed_hosts`.
+    string presigned_url = 3;
+  }
+}
+
+// A time interval of the recording.
+message TimeSpan {
+  // Start, in seconds.
+  double start_s = 1;
+  // End, in seconds; greater than `start_s`.
+  double end_s = 2;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Jobs.Submit request
+// ---------------------------------------------------------------------------------------------
+
+// One batch job over one recording.
+message JobRequest {
+  // The Celery task UUID, canonical text form. The idempotency key of Submit.
+  string job_id = 1;
+  // The media file's public UUID. Opaque to the engine; used in logs and by Forget. No database
+  // id crosses this boundary.
+  string file_ref = 2;
+  // Where to read the media.
+  Source source = 3;
+  // The audio stream to decode (#1263). Unset: the container's default audio stream.
+  optional uint32 audio_stream_index = 4;
+  // Duration the caller already knows (from preprocessing). Admission charges it before decode
+  // reports the real one; unset, it charges `admission.unknown_duration_s`.
+  optional double declared_duration_s = 5;
+  // Speech recognition.
+  AsrOptions asr = 6;
+  // Speaker diarization.
+  DiarizationOptions diarization = 7;
+  // A transcript from a cloud or BYO provider, used when `asr.family` is EXTERNAL.
+  ExternalTranscript external_transcript = 8;
+  // How the result is assembled.
+  AssemblyOptions assembly = 9;
+  // Admission class.
+  Priority priority = 10;
+  // Opaque round-robin key inside a class (an HMAC of the owner); 16 bytes.
+  bytes fairness_key = 11;
+  // Hard stop in seconds from acceptance. 0: the engine's default for the duration.
+  uint32 deadline_s = 12;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 13;
+  // Compute the waveform peaks during decode and return them in `JobResult.waveform`.
+  bool return_waveform = 14;
+}
+
+// Which recogniser runs.
+enum AsrFamily {
+  // Refused with INVALID_ARGUMENT.
+  ASR_FAMILY_UNSPECIFIED = 0;
+  // The engine picks Parakeet or Whisper from the language and the installed models.
+  ASR_FAMILY_AUTO = 1;
+  // NVIDIA Parakeet.
+  ASR_FAMILY_PARAKEET = 2;
+  // Whisper (CTranslate2 bridge, later native).
+  ASR_FAMILY_WHISPER = 3;
+  // No recognition: the words come from `external_transcript`. With an empty transcript this
+  // is a diarization-only job, which needs only `jobs.diarize`; every other family needs
+  // `jobs.asr`.
+  ASR_FAMILY_EXTERNAL = 4;
+}
+
+// What happens when the requested family cannot serve the language or task.
+enum OnUnsupported {
+  // Refused with INVALID_ARGUMENT.
+  ON_UNSUPPORTED_UNSPECIFIED = 0;
+  // Run another family and record why in `Provenance.asr_routing_reason`.
+  ON_UNSUPPORTED_REROUTE = 1;
+  // Fail the job with INVALID_ARGUMENT.
+  ON_UNSUPPORTED_FAIL = 2;
+}
+
+// Whether the recogniser transcribes or translates.
+enum AsrTask {
+  // Treated as TRANSCRIBE.
+  ASR_TASK_UNSPECIFIED = 0;
+  // Text in the spoken language.
+  ASR_TASK_TRANSCRIBE = 1;
+  // English text.
+  ASR_TASK_TRANSLATE = 2;
+}
+
+// Speech recognition settings, from the frozen `config_snapshot`.
+message AsrOptions {
+  // Which recogniser runs.
+  AsrFamily family = 1;
+  // Model id inside the family; empty: the family's default.
+  string model = 2;
+  // What happens when the family cannot serve the request.
+  OnUnsupported on_unsupported = 3;
+  // ISO 639-1 language code; empty: detect.
+  string language = 4;
+  // Transcribe or translate.
+  AsrTask task = 5;
+  // Beam width; 0: the model's default.
+  uint32 beam = 6;
+  // Upper bound on the batch class this job may join; 0: no cap.
+  uint32 batch_class_cap = 7;
+  // Voice activity detection.
+  Vad vad = 8;
+  // Words to bias recognition towards.
+  repeated string hotwords = 9;
+  // Text the decoder is primed with (Whisper).
+  string initial_prompt = 10;
+  // Whisper's hallucination silence threshold, in seconds.
+  optional double hallucination_silence_threshold = 11;
+  // Repetition penalty; unset: the model's default.
+  optional double repetition_penalty = 12;
+  // Return word timings. Callers set it; the field exists so a lighter tier can be asked for.
+  bool word_timestamps = 13;
+}
+
+// Voice activity detection settings. Unset optional fields take the engine's defaults.
+message Vad {
+  // Run VAD before recognition.
+  bool enabled = 1;
+  // Speech onset threshold.
+  optional double onset = 2;
+  // Speech offset threshold.
+  optional double offset = 3;
+  // Minimum silence that splits speech, in milliseconds.
+  optional uint32 min_silence_ms = 4;
+  // Minimum speech run kept, in milliseconds.
+  optional uint32 min_speech_ms = 5;
+  // Padding added around speech, in milliseconds.
+  optional uint32 speech_pad_ms = 6;
+}
+
+// Speaker diarization settings. Privacy flags are per call: one engine serves many users.
+message DiarizationOptions {
+  // Run diarization.
+  bool enabled = 1;
+  // Return one centroid per speaker (biometric data; set only after the caller's consent gates).
+  bool return_centroids = 2;
+  // Classify each speaker's gender (biometric data; same gates).
+  bool request_gender = 3;
+  // Speaker-count hints. Logged and ignored, as on today's native path.
+  optional uint32 min_speakers = 4;
+  // See `min_speakers`.
+  optional uint32 max_speakers = 5;
+  // See `min_speakers`.
+  optional uint32 num_speakers = 6;
+  // Return overlapping-speech regions in `JobResult.overlap`.
+  bool detect_overlap = 7;
+  // Shortest overlap region returned, in seconds; unset: the engine's default.
+  optional double overlap_min_duration_s = 8;
+}
+
+// A transcript produced outside the engine.
+message ExternalTranscript {
+  // Language of the transcript.
+  string language = 1;
+  // Segments with their words.
+  repeated Segment segments = 2;
+}
+
+// How the result is put together.
+enum AssemblyMode {
+  // Treated as RAW.
+  ASSEMBLY_MODE_UNSPECIFIED = 0;
+  // Recognition and diarization returned side by side; Python assigns speakers.
+  ASSEMBLY_MODE_RAW = 1;
+  // The engine assigns speakers and returns `assigned_segments`.
+  ASSEMBLY_MODE_ASSIGNED = 2;
+}
+
+// Assembly settings (the `engine.*` system settings).
+message AssemblyOptions {
+  // Raw or assigned output.
+  AssemblyMode mode = 1;
+  // Word-boundary resolution.
+  BoundaryOptions boundary = 2;
+}
+
+// Word-boundary resolution settings (`engine.boundary_acoustic_*`).
+message BoundaryOptions {
+  // Re-check speaker changes inside a word acoustically.
+  bool acoustic_recheck_enabled = 1;
+  // Cosine margin the re-check needs to move a word.
+  double acoustic_cosine_margin = 2;
+  // Longest word the re-check considers, in seconds.
+  double acoustic_max_word_dur_s = 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Job events
+// ---------------------------------------------------------------------------------------------
+
+// One event of a job's stream.
+message JobEvent {
+  // Exactly one kind.
+  oneof kind {
+    // The job was admitted (or reattached).
+    Accepted accepted = 1;
+    // Progress inside a stage; rate-limited and lossy (the latest wins).
+    Progress progress = 2;
+    // The whole result, when its encoding fits in `server.result_chunk_bytes`.
+    JobResult result = 3;
+    // One part of an encoded JobResult that did not fit; see ResultChunk.
+    ResultChunk result_chunk = 4;
+    // The job failed after Accepted.
+    JobError error = 5;
+    // The job was cancelled.
+    Cancelled cancelled = 6;
+    // Media.Redact's result.
+    RedactResult redact_result = 7;
+  }
+}
+
+// The job is in the engine.
+message Accepted {
+  // Position in its class queue at admission; 0 when it started at once.
+  uint32 queue_position = 1;
+  // True when this Submit reattached to an existing job.
+  bool reattached = 2;
+}
+
+// The coarse stages progress is reported in. The thin Celery task maps them onto
+// `app.core.enums.TranscriptionStage` (fetch and decode: prepare; assemble: finalize).
+enum ProgressStage {
+  // Never sent.
+  PROGRESS_STAGE_UNSPECIFIED = 0;
+  // Reading the media.
+  PROGRESS_STAGE_FETCH = 1;
+  // Decoding the audio.
+  PROGRESS_STAGE_DECODE = 2;
+  // Speech recognition.
+  PROGRESS_STAGE_TRANSCRIBE = 3;
+  // Speaker diarization.
+  PROGRESS_STAGE_DIARIZE = 4;
+  // Assembling the result.
+  PROGRESS_STAGE_ASSEMBLE = 5;
+}
+
+// Progress of a job.
+message Progress {
+  // The stage running.
+  ProgressStage stage = 1;
+  // Fraction of the stage done, 0 to 1.
+  double fraction = 2;
+}
+
+// One part of a JobResult that was too large for one message. The parts are sent in order,
+// `seq` from 0 without gaps; the concatenated `data` of every part is one encoded JobResult.
+message ResultChunk {
+  // Part number, from 0.
+  uint32 seq = 1;
+  // Set on the final part.
+  bool last = 2;
+  // Bytes of the encoded JobResult.
+  bytes data = 3;
+}
+
+// Status codes of a failed job. The numbers are the gRPC status codes of the same name, so a
+// JobError and a gRPC status carry the same value. Cancellation is the Cancelled event.
+enum ErrorCode {
+  // Never sent.
+  ERROR_CODE_UNSPECIFIED = 0;
+  // Bad request or undecodable media: the file is marked ERROR.
+  ERROR_CODE_INVALID_ARGUMENT = 3;
+  // The job ran past its deadline: retryable once.
+  ERROR_CODE_DEADLINE_EXCEEDED = 4;
+  // Refused for capacity: retry after `retry_after_ms`, not a stage failure.
+  ERROR_CODE_RESOURCE_EXHAUSTED = 8;
+  // Contract, feature or model revision mismatch: retry on another engine; never marks the file.
+  ERROR_CODE_FAILED_PRECONDITION = 9;
+  // A bug: counted against the task's retry budget.
+  ERROR_CODE_INTERNAL = 13;
+  // Draining or a device fault: requeue on infrastructure.
+  ERROR_CODE_UNAVAILABLE = 14;
+}
+
+// Machine-readable reason of a failure. The names are also the `reason` of the
+// google.rpc.ErrorInfo attached to a failed call's status. The Python side keys user-facing
+// messages and retry policy off this value, never off `message`.
+enum ErrorReason {
+  // No finer reason.
+  ERROR_REASON_UNSPECIFIED = 0;
+  // Admission: the class queue is full.
+  ERROR_REASON_QUEUE_FULL = 1;
+  // Admission: the audio-seconds budget in flight is spent.
+  ERROR_REASON_AUDIO_BUDGET = 2;
+  // Admission: the device memory budget is spent.
+  ERROR_REASON_DEVICE_BYTES = 3;
+  // The engine's models are not loaded yet.
+  ERROR_REASON_NOT_READY = 4;
+  // The engine is shutting down.
+  ERROR_REASON_DRAINING = 5;
+  // A required feature is unknown to this engine.
+  ERROR_REASON_UNKNOWN_FEATURE = 6;
+  // The loaded model revision differs from the requested one.
+  ERROR_REASON_MODEL_REVISION = 7;
+  // The media could not be read or decoded.
+  ERROR_REASON_MEDIA_UNREADABLE = 8;
+  // The media has no audio stream (or not the requested one).
+  ERROR_REASON_NO_AUDIO_TRACK = 9;
+  // The audio is longer than the engine accepts.
+  ERROR_REASON_DURATION_LIMIT = 10;
+  // A GPU fault; the device is being reset.
+  ERROR_REASON_GPU_FAULT = 11;
+}
+
+// Why a job failed after it was accepted.
+message JobError {
+  // The status code.
+  ErrorCode code = 1;
+  // Whether the same request may succeed later.
+  bool retryable = 2;
+  // Human-readable detail for logs. Never shown to users as is.
+  string message = 3;
+  // Wait before retrying, in milliseconds; 0 when no delay applies.
+  uint64 retry_after_ms = 4;
+  // The machine-readable reason.
+  ErrorReason reason = 5;
+}
+
+// The job was cancelled.
+message Cancelled {}
+
+// ---------------------------------------------------------------------------------------------
+// Job result (maps onto backend RawInferenceResult, app/transcription/engine/job.py)
+// ---------------------------------------------------------------------------------------------
+
+// The result of a job.
+message JobResult {
+  // The resolved language.
+  string language = 1;
+  // Recognised segments with calibrated word times (RawInferenceResult.raw_segments).
+  repeated Segment segments = 2;
+  // Exclusive diarization segments with SPEAKER_XX labels (RawInferenceResult.diarize_records).
+  repeated DiarizeRecord diarize_records = 3;
+  // Overlapping-speech regions (RawInferenceResult.overlap_info).
+  Overlap overlap = 4;
+  // One centroid per speaker, keyed by label. A speaker may have none (speakrs 0.8.1
+  // `speaker_centroids()` can omit a label), so a client never derives a label from a position.
+  // Empty unless `return_centroids` was set.
+  repeated Centroid centroids = 5;
+  // True when every centroid vector is L2-normalised.
+  bool centroids_normalised = 6;
+  // Gender per speaker label, when requested and the gender model is enabled.
+  map<string, Gender> speaker_gender = 7;
+  // What produced this result.
+  Provenance provenance = 8;
+  // Per-stage time, transfers and decode figures of this job.
+  StageTimings stage_timings = 9;
+  // Waveform peaks keyed `small`, `medium`, `large`, when `return_waveform` was set.
+  map<string, WaveformResolution> waveform = 10;
+  // Segments with speakers assigned, in ASSIGNED assembly mode.
+  repeated AssignedSegment assigned_segments = 11;
+  // Duration of the decoded audio, in seconds.
+  double audio_duration_s = 12;
+}
+
+// A recognised word.
+message Word {
+  // The word's text, with the recogniser's spacing.
+  string word = 1;
+  // Start, in seconds.
+  double start_s = 2;
+  // End, in seconds.
+  double end_s = 3;
+  // Whisper word probability, or the Parakeet token-confidence aggregate.
+  double probability = 4;
+}
+
+// A recognised segment.
+message Segment {
+  // The segment's text.
+  string text = 1;
+  // Start, in seconds.
+  double start_s = 2;
+  // End, in seconds.
+  double end_s = 3;
+  // Its words.
+  repeated Word words = 4;
+}
+
+// One exclusive diarization segment.
+message DiarizeRecord {
+  // Start, in seconds.
+  double start_s = 1;
+  // End, in seconds.
+  double end_s = 2;
+  // Speaker label, `SPEAKER_XX`.
+  string speaker = 3;
+}
+
+// Overlapping speech.
+message Overlap {
+  // Number of regions.
+  uint32 count = 1;
+  // Total overlapping duration, in seconds.
+  double duration_s = 2;
+  // The regions.
+  repeated TimeSpan regions = 3;
+}
+
+// A speaker's centroid embedding.
+message Centroid {
+  // Speaker label, `SPEAKER_XX`.
+  string label = 1;
+  // The 256-dimensional embedding.
+  repeated float vector = 2;
+  // Number of embedding chunks averaged into it.
+  uint32 chunk_count = 3;
+  // Speech of this speaker it was computed from, in seconds.
+  double speech_seconds = 4;
+}
+
+// A speaker's gender classification.
+message Gender {
+  // `male` or `female`.
+  string label = 1;
+  // Classifier confidence, 0 to 1.
+  double confidence = 2;
+  // Number of windows classified.
+  uint32 windows = 3;
+}
+
+// What produced a result; recorded by `record_transcription_run`.
+message Provenance {
+  // `ot-engine/speakrs`.
+  string diarization_provider = 1;
+  // Diarization model revision.
+  string diarization_model = 2;
+  // ASR provider.
+  string asr_provider = 3;
+  // ASR model id and revision.
+  string asr_model = 4;
+  // Why the family or model differs from the request, when it does.
+  string asr_routing_reason = 5;
+  // Engine version.
+  string engine_version = 6;
+  // Kernel tier of the build, e.g. `sm86`.
+  string kernel_tier = 7;
+  // Segmentation math mode, `fp32` or `tf32`.
+  string segmentation_math = 8;
+  // Embedding math mode, `fp32` or `tf32` (fixed when the model is loaded).
+  string embedding_math = 9;
+  // Embedding window rule, `tile_to_10s` or `native_length`.
+  string embed_window_rule = 10;
+}
+
+// Per-job measurements (the per-job home of the efficiency budgets).
+message StageTimings {
+  // Seconds per engine stage, keyed by stage name (`queue`, `fetch`, `decode`, `vad`, `asr`,
+  // `diarization`, `embed`, `assemble`, `redact`).
+  map<string, double> seconds = 1;
+  // Host-device transfers.
+  Transfer transfer = 2;
+  // Decoder figures.
+  Decode decode = 3;
+}
+
+// Host-device transfers of one job.
+message Transfer {
+  // Bytes copied host to device by the engine.
+  uint64 h2d_bytes = 1;
+  // Bytes copied device to host by the engine.
+  uint64 d2h_bytes = 2;
+  // Number of copies issued.
+  uint64 pcie_copies = 3;
+  // Bytes uploaded inside upstream crates, estimated from window geometry.
+  uint64 upstream_h2d_bytes = 4;
+}
+
+// Decoder figures of one job.
+message Decode {
+  // Seconds from start to the first decoded audio.
+  double first_audio_s = 1;
+  // Bytes the decoder read.
+  uint64 bytes_read = 2;
+  // Size of the source object.
+  uint64 object_bytes = 3;
+}
+
+// One waveform resolution, in the shape the backend stores (waveform_generator.py).
+message WaveformResolution {
+  // Peaks, 0 to 255.
+  repeated uint32 data = 1;
+  // Number of peaks.
+  uint32 samples = 2;
+  // Audio duration, in seconds.
+  double duration = 3;
+  // Sample rate the peaks were computed at.
+  uint32 sample_rate = 4;
+}
+
+// A word with its speaker.
+message AssignedWord {
+  // The word's text.
+  string word = 1;
+  // Start, in seconds.
+  double start_s = 2;
+  // End, in seconds.
+  double end_s = 3;
+  // Word probability.
+  double probability = 4;
+  // Speaker label.
+  string speaker = 5;
+}
+
+// A segment with its speaker.
+message AssignedSegment {
+  // The segment's text.
+  string text = 1;
+  // Start, in seconds.
+  double start_s = 2;
+  // End, in seconds.
+  double end_s = 3;
+  // Speaker label.
+  string speaker = 4;
+  // Its words.
+  repeated AssignedWord words = 5;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Jobs: Cancel, Get, Forget
+// ---------------------------------------------------------------------------------------------
+
+// Cancel a job.
+message CancelRequest {
+  // The job's id.
+  string job_id = 1;
+}
+
+// Result of a cancel.
+message CancelReply {
+  // False when the engine did not know the job.
+  bool found = 1;
+}
+
+// Read a job's events.
+message GetRequest {
+  // The job's id.
+  string job_id = 1;
+}
+
+// Erase everything the engine holds for one file.
+message ForgetRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+}
+
+// What Forget removed, for the erasure receipt.
+message ForgetReply {
+  // Cached results dropped.
+  uint32 results_dropped = 1;
+  // Journal entries dropped.
+  uint32 journal_entries_dropped = 2;
+  // Spool files removed.
+  uint32 spool_files_removed = 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Embed
+// ---------------------------------------------------------------------------------------------
+
+// Embeddings for windows of one recording. The math mode is the engine's configuration
+// (`embedding_math`), reported in the reply's provenance: it is fixed when the model loads.
+message EmbedRequest {
+  // The audio.
+  oneof input {
+    // A recording the engine decodes.
+    Source source = 1;
+    // Raw audio, 16 kHz mono, little-endian f32; for small payloads.
+    bytes samples_f32le = 2;
+  }
+  // The audio stream to decode when `source` is set; unset: the default stream.
+  optional uint32 audio_stream_index = 3;
+  // The items to embed, each from one or more windows.
+  repeated EmbedItem items = 4;
+  // Admission class.
+  Priority priority = 5;
+  // Opaque round-robin key inside a class.
+  bytes fairness_key = 6;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 7;
+}
+
+// One vector to compute.
+message EmbedItem {
+  // The caller's id for the item, echoed in the reply.
+  string item_id = 1;
+  // The windows averaged into the vector.
+  repeated TimeSpan windows = 2;
+}
+
+// Why an item has no vector.
+enum SkipReason {
+  // Not skipped.
+  SKIP_REASON_UNSPECIFIED = 0;
+  // The item has no windows.
+  SKIP_REASON_NO_WINDOWS = 1;
+  // Every window is shorter than the model's minimum.
+  SKIP_REASON_TOO_SHORT = 2;
+  // Every window lies outside the audio.
+  SKIP_REASON_OUT_OF_RANGE = 3;
+}
+
+// Embeddings, in request order.
+message EmbedReply {
+  // One entry per requested item.
+  repeated EmbedVector vectors = 1;
+  // Model, math mode and window rule used.
+  Provenance provenance = 2;
+}
+
+// One item's embedding.
+message EmbedVector {
+  // The request's item id.
+  string item_id = 1;
+  // The L2-normalised 256-dimensional vector; empty when skipped.
+  repeated float vector = 2;
+  // Mean pairwise cosine of the windows used; unset when one window was used.
+  optional float quality = 3;
+  // Number of windows that contributed.
+  uint32 windows_used = 4;
+  // Why there is no vector; UNSPECIFIED when there is one.
+  SkipReason skipped = 5;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Media.Redact (#1196 phase 2)
+// ---------------------------------------------------------------------------------------------
+
+// How redacted intervals sound.
+enum RedactStyle {
+  // Refused with INVALID_ARGUMENT.
+  REDACT_STYLE_UNSPECIFIED = 0;
+  // Silence.
+  REDACT_STYLE_MUTE = 1;
+  // A tone.
+  REDACT_STYLE_TONE = 2;
+}
+
+// Write a redacted copy of a recording.
+message RedactRequest {
+  // The Celery task UUID; the idempotency key.
+  string job_id = 1;
+  // The media file's public UUID.
+  string file_ref = 2;
+  // Where to read the media.
+  Source source = 3;
+  // The audio stream to decode; unset: the default stream.
+  optional uint32 audio_stream_index = 4;
+  // Intervals to redact, already padded and merged by Python.
+  repeated TimeSpan intervals = 5;
+  // Mute or tone.
+  RedactStyle style = 6;
+  // Fade at each interval edge, in milliseconds.
+  uint32 fade_ms = 7;
+  // Container of the output, e.g. `mp4`; empty: the input's.
+  string container_hint = 8;
+  // Where to write the output (a `derived/` key).
+  S3Object output = 9;
+  // Admission class.
+  Priority priority = 10;
+  // Opaque round-robin key inside a class.
+  bytes fairness_key = 11;
+  // Hard stop in seconds from acceptance; 0: the engine's default.
+  uint32 deadline_s = 12;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 13;
+}
+
+// The redacted copy.
+message RedactResult {
+  // Key the output was written to.
+  string object_key = 1;
+  // Its size.
+  uint64 bytes = 2;
+  // Its duration, in seconds.
+  double duration_s = 3;
+  // Hex SHA-256 of the output.
+  string sha256 = 4;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------------------------
+
+// Ask for the engine's capacity.
+message CapacityRequest {}
+
+// A contract version.
+message ContractVersion {
+  // Incompatible changes; clients refuse a different major.
+  uint32 major = 1;
+  // Additive changes.
+  uint32 minor = 2;
+}
+
+// The card an engine runs on.
+message Gpu {
+  // Device name.
+  string name = 1;
+  // Total memory, MiB.
+  uint32 total_mb = 2;
+  // The GPU profile in use.
+  string profile = 3;
+}
+
+// Contract version, features, identity and free capacity of an engine.
+message CapacityReply {
+  // The contract version this build speaks.
+  ContractVersion contract_version = 1;
+  // The features this build serves (versioning rule 2).
+  repeated string features = 2;
+  // Stable id of this engine instance.
+  string engine_id = 3;
+  // Engine version.
+  string engine_version = 4;
+  // The card; unset on a CPU-only engine.
+  Gpu gpu = 5;
+  // SHA-256 of the effective configuration.
+  string config_sha256 = 6;
+  // Audio-seconds admission would still accept.
+  double free_audio_seconds = 7;
+  // Queue depth per admission class (`interactive`, `bulk`, `backfill`).
+  map<string, uint32> queue_depth = 8;
+  // Models loaded and ready.
+  repeated string loaded_models = 9;
+  // Free live-session slots.
+  uint32 live_slots_free = 10;
+}

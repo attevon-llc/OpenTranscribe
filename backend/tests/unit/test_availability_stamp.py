@@ -26,6 +26,7 @@ from app.models.media import MediaFile
 from app.services.search import availability_stamp
 from app.services.search.availability_field import AVAILABLE
 from app.services.search.availability_field import TRASHED
+from tests.fixtures.chunks_plane import point_chunks_plane
 
 
 class _RecordingClient:
@@ -96,7 +97,7 @@ def _fresh_mapping_memo(monkeypatch):
 
 
 def _targets(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_t")
+    point_chunks_plane(monkeypatch, "chunks_t")
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", "transcripts_t")
     monkeypatch.setattr(
         "app.services.opensearch_service.speaker_maintenance.speaker_embedding_indices",

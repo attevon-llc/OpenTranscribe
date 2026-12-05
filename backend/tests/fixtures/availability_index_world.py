@@ -21,6 +21,7 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
 from app.services.ingest_artifacts import index_mapping as digest_mapping
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.run_identity import RUN_TOKEN
@@ -63,7 +64,6 @@ def availability_indices(monkeypatch, db_session):
 
     base = f"test_trash_lifecycle_{uuid_pkg.uuid4().hex[:10]}"
     chunks, transcripts = f"{base}_chunks", f"{base}_transcripts"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", chunks)
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", transcripts)
     monkeypatch.setattr(settings, "OPENSEARCH_SPEAKER_INDEX", f"{base}_speakers")
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
@@ -73,6 +73,7 @@ def availability_indices(monkeypatch, db_session):
     created = [chunks, transcripts, v3, v4]
     try:
         create_test_index(client, chunks, index_admin._get_index_body_with_dimension(384))
+        point_chunks_plane(monkeypatch, chunks, client=client)
         create_test_index(client, transcripts, os_indices.transcript_index_body())
         os_indices._ensure_versioned_speaker_index(v3, PYANNOTE_EMBEDDING_DIMENSION_V3)
         os_indices._ensure_versioned_speaker_index(v4, PYANNOTE_EMBEDDING_DIMENSION_V4)

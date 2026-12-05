@@ -27,6 +27,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
+from tests.fixtures.chunks_plane import remove_chunks_plane
 from tests.fixtures.opensearch_test_index import delete_test_index
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
@@ -64,14 +66,16 @@ def throwaway_indices(monkeypatch):
 
     chunks_name = f"test_reindex666_chunks_{uuid.uuid4().hex[:12]}"
     transcripts_name = f"test_reindex666_transcripts_{uuid.uuid4().hex[:12]}"
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", chunks_name)
+    # The app creates this plane (a versioned index behind both aliases), so it gets a read
+    # alias of its own and is removed through whatever indices sit behind the write alias.
+    point_chunks_plane(monkeypatch, chunks_name, read=f"{chunks_name}-read")
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", transcripts_name)
     pipelines.reset_neural_pipeline_state()
     reset_search_infrastructure_state()
     try:
         yield client
     finally:
-        delete_test_index(client, chunks_name)
+        remove_chunks_plane(client, chunks_name)
         delete_test_index(client, transcripts_name)
         pipelines.reset_neural_pipeline_state()
         reset_search_infrastructure_state()

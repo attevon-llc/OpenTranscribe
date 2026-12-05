@@ -57,7 +57,10 @@ SCOPE_UNAVAILABLE_CODE = "chat_scope_unavailable"
 
 
 class ChatScopeUnavailableError(ConflictError):
-    """Every recording the scope names was destroyed, and nothing else keeps it alive (409).
+    """No recording the scope names is reachable any more, and nothing else keeps it alive (409).
+
+    Destroyed and no longer shared read the same here (:func:`scope_is_unavailable`), so the
+    message says "not available", never "deleted".
 
     Raised instead of answering from an empty scope: the scope keeps its dead UUIDs on purpose
     (removing them would widen it to "everything"), so the user has to re-choose.
@@ -67,7 +70,9 @@ class ChatScopeUnavailableError(ConflictError):
         super().__init__(
             {
                 "code": SCOPE_UNAVAILABLE_CODE,
-                "message": "Every recording this conversation searches has been deleted.",
+                "message": (
+                    "None of the recordings this conversation searches is available any more."
+                ),
             }
         )
 

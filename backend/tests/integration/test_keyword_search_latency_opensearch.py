@@ -40,6 +40,7 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -141,7 +142,7 @@ def wired(keyword_index, monkeypatch):
     from app.core.config import settings
 
     client, name = keyword_index
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+    point_chunks_plane(monkeypatch, name, client=client)
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
     return client, name
 

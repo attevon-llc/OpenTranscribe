@@ -36,6 +36,7 @@ from app.models.user import User
 from app.services.takedown_service import TakedownActor
 from app.services.takedown_service import quarantine_file
 from app.services.takedown_service import release_file
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_filter_eval import matches
 
 SPEAKERS = "speakers_q_v4"
@@ -172,7 +173,7 @@ def cluster(monkeypatch) -> InMemoryCluster:
     from app.services.opensearch_service import matching
 
     fake = InMemoryCluster({SPEAKERS: []})
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_q_absent")
+    point_chunks_plane(monkeypatch, "chunks_q_absent")
     monkeypatch.setattr(settings, "OPENSEARCH_TRANSCRIPT_INDEX", "transcripts_q_absent")
     monkeypatch.setattr(os_client, "opensearch_client", fake)
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: fake)
@@ -280,7 +281,7 @@ def test_the_stamp_rewrites_only_documents_not_already_quarantined(monkeypatch):
         indices=_IndicesClient({"chunks_r_all"}),
         update_by_query=_update_by_query,
     )
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", "chunks_r")
+    point_chunks_plane(monkeypatch, "chunks_r")
     monkeypatch.setattr(
         "app.services.opensearch_service.speaker_maintenance.speaker_embedding_indices",
         list,

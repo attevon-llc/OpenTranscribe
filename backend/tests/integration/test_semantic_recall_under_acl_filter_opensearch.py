@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
@@ -121,7 +122,7 @@ def _semantic_files(user_id: int, client: Any, name: str, monkeypatch) -> list[s
     from app.services.search import hybrid_search_service as hss
     from app.services.search.search_infra import ensure_fusion_pipeline
 
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+    point_chunks_plane(monkeypatch, name, client=client)
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
     monkeypatch.setattr(hss.HybridSearchService, "_get_neural_model_id", lambda self: _MODEL_ID)
     svc = hss.HybridSearchService()

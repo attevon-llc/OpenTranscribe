@@ -17,7 +17,10 @@ describe('streamChatMessage: chat_scope_unavailable', () => {
         ok: false,
         status: 409,
         json: async () => ({
-          detail: { code: 'chat_scope_unavailable', message: 'Every recording was deleted.' },
+          detail: {
+            code: 'chat_scope_unavailable',
+            message: 'No recording is available any more.',
+          },
         }),
       })
     );
@@ -32,7 +35,7 @@ describe('streamChatMessage: chat_scope_unavailable', () => {
     expect(events[0]).toEqual({
       type: 'error',
       code: 'chat_scope_unavailable',
-      message: 'Every recording was deleted.',
+      message: 'No recording is available any more.',
     });
   });
 

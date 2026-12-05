@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -83,7 +84,6 @@ def chunk_index(monkeypatch):
     The real mapping matters: ``speaker`` is a ``keyword`` with eager global
     ordinals, and the whole bug is an exact ``terms`` match against it.
     """
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import index_admin
 
@@ -93,7 +93,7 @@ def chunk_index(monkeypatch):
     name = f"test_rename_chunks_{uuid.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         yield client
     finally:
         delete_test_index(client, name)

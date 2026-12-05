@@ -34,6 +34,7 @@ from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import org_stamp_clause
 from app.services.privacy.purge_voiceprints import purge_voiceprint_docs
 from app.services.search.reindex_dispatch import ReindexDispatch
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.fixtures.privacy_switches import set_instance_switch
@@ -67,13 +68,12 @@ def client():
 @pytest.fixture
 def chunk_index(client, monkeypatch) -> Iterator[str]:
     """A throwaway chunks index with the REAL mapping (``speaker`` is a keyword)."""
-    from app.core.config import settings
     from app.services.search import index_admin as svc
 
     name = f"test_priv_chunks_{uuid.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, svc._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         yield name
     finally:
         delete_test_index(client, name)

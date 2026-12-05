@@ -21,6 +21,7 @@ import uuid as uuid_pkg
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -58,7 +59,7 @@ def chunk_index(monkeypatch, gov):
     name = f"test_org_collection_retrieval_{uuid_pkg.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
         pipelines.reset_neural_pipeline_state()
         yield client, name

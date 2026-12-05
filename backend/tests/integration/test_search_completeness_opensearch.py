@@ -40,6 +40,7 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
@@ -280,7 +281,7 @@ def wired(corpus, monkeypatch):
     from app.services.search import hybrid_search_service as hss
 
     client, name, rng = corpus
-    monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+    point_chunks_plane(monkeypatch, name, client=client)
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", bool(_MODEL_ID))
     monkeypatch.setattr(hss.HybridSearchService, "_get_neural_model_id", lambda self: _MODEL_ID)
     # The collection filter resolves membership in Postgres (`_collection_filter_clause`);

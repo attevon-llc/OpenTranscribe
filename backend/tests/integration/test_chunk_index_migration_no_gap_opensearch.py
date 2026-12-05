@@ -18,6 +18,7 @@ import uuid
 
 import pytest
 
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -36,7 +37,6 @@ SEEDED = 20
 
 @pytest.fixture
 def legacy_plane(monkeypatch: pytest.MonkeyPatch):
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import chunk_index_topology as topology
     from app.services.search import index_admin
@@ -51,8 +51,7 @@ def legacy_plane(monkeypatch: pytest.MonkeyPatch):
         for n in range(SEEDED):
             client.index(index=prefix, id=f"seed_{n}", body={"file_uuid": "seed", "chunk_index": n})
         client.indices.refresh(index=prefix)
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", prefix)
-        monkeypatch.setattr(topology, "CHUNKS_ALIAS_NAME", read)
+        point_chunks_plane(monkeypatch, prefix, read=read)
         monkeypatch.setattr(topology, "bump_generation", lambda: 0)
         yield client, prefix, read
     finally:

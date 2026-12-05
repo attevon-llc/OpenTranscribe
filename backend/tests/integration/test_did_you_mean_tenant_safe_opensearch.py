@@ -13,6 +13,7 @@ import pytest
 
 from app.services.search.did_you_mean import get_did_you_mean
 from app.services.search.suggestions import get_suggestions
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -24,6 +25,7 @@ def chunks_index(monkeypatch):
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import did_you_mean as dym
     from app.services.search import index_admin
+    from app.services.search import space_routing
     from app.services.search import suggestions as sug
 
     client = get_opensearch_client()
@@ -31,8 +33,10 @@ def chunks_index(monkeypatch):
     name = f"test_dym_{uuid_pkg.uuid4().hex[:10]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        for module in (dym, sug):
-            monkeypatch.setattr(module, "read_alias", lambda: name)
+        point_chunks_plane(monkeypatch, name, client=client)
+        # Both tenants read the original family (no tenant row), so the handle's read alias
+        # is the throwaway whatever spaces the stack's Postgres holds for orgs 1 and 2.
+        monkeypatch.setattr(space_routing, "resolve_tenant_space", lambda _org: None)
         monkeypatch.setattr(dym, "_chunks_index_verified", lambda *_: True)
         monkeypatch.setattr(sug, "_chunks_index_verified", lambda *_: True)
         yield client, name

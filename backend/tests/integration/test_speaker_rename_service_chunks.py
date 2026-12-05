@@ -32,6 +32,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -76,7 +77,6 @@ def _doc(file_uuid: str, chunk_index: int, speaker: str, speakers: list[str], co
 @pytest.fixture
 def chunk_index(monkeypatch):
     """A throwaway chunks index with the REAL mapping, wired in via settings."""
-    from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import index_admin
 
@@ -86,7 +86,7 @@ def chunk_index(monkeypatch):
     name = f"test_rename_sites_{uuid_mod.uuid4().hex[:12]}"
     try:
         create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        monkeypatch.setattr(settings, "OPENSEARCH_CHUNKS_INDEX", name)
+        point_chunks_plane(monkeypatch, name, client=client)
         yield client
     finally:
         delete_test_index(client, name)

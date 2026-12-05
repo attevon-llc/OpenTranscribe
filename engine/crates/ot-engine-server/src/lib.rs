@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod gpu_glue;
 pub mod grpc;
 pub mod healthcheck;
 pub mod http;

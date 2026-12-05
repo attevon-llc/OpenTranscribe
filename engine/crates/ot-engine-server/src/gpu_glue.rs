@@ -1,0 +1,150 @@
+//! The GPU host layer's seams (L1-G2a's `GpuMetricsSink`, `TransferSink`, `Governor`) bound to
+//! the core's metrics, transfer meter and admission. `ot-engine-gpu` codes against its own
+//! traits so it does not need the core's types; the binary joins them here.
+
+use std::sync::Arc;
+
+use ot_engine_core::StageName;
+use ot_engine_core::admission::DeviceCapacity;
+use ot_engine_core::job::JobMeter;
+use ot_engine_core::metrics::{EngineMetrics, VramKind, VramLabels};
+use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
+use ot_engine_gpu::{Direction, Governor, GpuMetricsSink, GpuSample, TransferSink};
+
+fn gauge_value(bytes: u64) -> i64 {
+    i64::try_from(bytes).unwrap_or(i64::MAX)
+}
+
+/// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization` and
+/// `ot_engine_gpu_memory_used_bytes`.
+#[derive(Debug, Clone)]
+pub struct MetricsSink(pub Arc<EngineMetrics>);
+
+impl GpuMetricsSink for MetricsSink {
+    fn record(&self, s: &GpuSample) {
+        let m = &self.0;
+        for (kind, bytes) in [
+            (VramKind::NvmlUsed, s.nvml_used_bytes),
+            (VramKind::NvmlTotal, s.nvml_total_bytes),
+            (VramKind::LeasedWeights, s.leased_weights_bytes),
+            (VramKind::LeasedWorkspace, s.leased_workspace_bytes),
+            (VramKind::External, s.external_bytes),
+        ] {
+            m.vram_bytes
+                .get_or_create(&VramLabels { kind })
+                .set(gauge_value(bytes));
+        }
+        m.gpu_utilization.set(s.utilization);
+        m.gpu_memory_used_bytes.set(gauge_value(s.nvml_used_bytes));
+    }
+}
+
+/// Pinned copies of one call site (a job, a kind, a stage) into the transfer meter.
+#[derive(Debug, Clone)]
+pub struct PinnedTransfers {
+    /// The engine's meter.
+    pub meter: TransferMeter,
+    /// The job the copies belong to, if any.
+    pub job: Option<Arc<JobMeter>>,
+    /// What is copied.
+    pub kind: TransferKind,
+    /// The stage that copies.
+    pub stage: StageName,
+}
+
+impl TransferSink for PinnedTransfers {
+    fn pinned_copy(&self, direction: Direction, bytes: u64) {
+        let job = self.job.as_deref();
+        match direction {
+            Direction::Upload => {
+                self.meter
+                    .h2d(job, self.kind, bytes, HostMemory::Pinned, self.stage);
+            }
+            Direction::Download => {
+                self.meter
+                    .d2h(job, self.kind, bytes, HostMemory::Pinned, self.stage);
+            }
+        }
+    }
+}
+
+/// Admission's device-bytes check over the VRAM governor: what leases may still take.
+#[derive(Clone)]
+pub struct GovernorCapacity(pub Arc<dyn Governor>);
+
+impl DeviceCapacity for GovernorCapacity {
+    fn available_bytes(&self) -> Option<u64> {
+        let s = self.0.snapshot();
+        Some(s.usable_bytes.saturating_sub(s.leased_bytes()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ot_engine_gpu::{GpuError, ModelId, Residency, StaticLedger, VramBudget, VramProbe};
+
+    struct Probe;
+    impl VramProbe for Probe {
+        fn mem_info(&self) -> Result<(u64, u64), GpuError> {
+            Ok((10 << 30, 12 << 30))
+        }
+    }
+
+    #[test]
+    fn samples_set_the_vram_gauges() {
+        let metrics = Arc::new(EngineMetrics::default());
+        MetricsSink(Arc::clone(&metrics)).record(&GpuSample {
+            nvml_used_bytes: 3000,
+            nvml_total_bytes: 12000,
+            leased_weights_bytes: 1000,
+            leased_workspace_bytes: 500,
+            external_bytes: 700,
+            utilization: 0.5,
+        });
+        let text = metrics.render().unwrap();
+        assert!(text.contains("ot_engine_vram_bytes{kind=\"nvml_used\"} 3000"));
+        assert!(text.contains("ot_engine_vram_bytes{kind=\"external\"} 700"));
+        assert!(text.contains("ot_engine_gpu_utilization 0.5"));
+        assert!(text.contains("ot_engine_gpu_memory_used_bytes 3000"));
+    }
+
+    #[test]
+    fn pinned_copies_reach_the_metrics_and_the_job() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let job = Arc::new(JobMeter::default());
+        let sink = PinnedTransfers {
+            meter: TransferMeter::new(Arc::clone(&metrics)),
+            job: Some(Arc::clone(&job)),
+            kind: TransferKind::Pcm,
+            stage: StageName::Diarization,
+        };
+        sink.pinned_copy(Direction::Upload, 4096);
+        sink.pinned_copy(Direction::Download, 1024);
+        let t = job.snapshot().transfer;
+        assert_eq!((t.h2d_bytes, t.d2h_bytes, t.pcie_copies), (4096, 1024, 2));
+        let text = metrics.render().unwrap();
+        assert!(text.contains("ot_engine_h2d_bytes_total{kind=\"pcm\"} 4096"));
+        assert!(text.contains(
+            "ot_engine_pcie_copies_total{direction=\"h2d\",stage=\"diarization\",memory=\"pinned\"} 1"
+        ));
+    }
+
+    #[test]
+    fn capacity_is_the_unleased_part_of_the_budget() {
+        let budget = VramBudget {
+            vram_budget_mb: 10_000,
+            headroom_mb: 1000,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let ledger: Arc<dyn Governor> =
+            Arc::new(StaticLedger::new(budget, Arc::new(Probe)).unwrap());
+        let cap = GovernorCapacity(Arc::clone(&ledger));
+        let before = cap.available_bytes().unwrap();
+        let _lease = ledger
+            .lease_weights(&ModelId::new("m"), 1 << 20, Residency::Pinned)
+            .unwrap();
+        assert_eq!(cap.available_bytes().unwrap(), before - (1 << 20));
+    }
+}

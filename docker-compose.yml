@@ -608,7 +608,7 @@ services:
     # Compute-bound queues only. cloud-asr runs on its own container
     # (celery-cloud-asr-worker) so long-running network-bound cloud
     # transcription tasks cannot head-of-line-block postprocess.
-    command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,cpu-transcribe --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
+    command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,cpu-transcribe,voiceprint-upgrade --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
     volumes:
       # Hugging Face + torch caches. THIS WORKER RUNS `detect_speaker_attributes` (cpu
       # queue), which loads the wav2vec2 gender model. Without this mount the model can

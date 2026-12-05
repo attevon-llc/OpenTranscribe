@@ -18,6 +18,7 @@ from sqlalchemy import event
 from sqlalchemy import text
 
 from app.services.voiceprint_upgrade import repository as repo
+from app.services.voiceprint_upgrade.repository import worker_reads as reads
 from app.services.voiceprint_upgrade.vocab import CsvKind
 from app.services.voiceprint_upgrade.vocab import LegacyKind
 
@@ -325,3 +326,66 @@ def test_insert_items_page_is_one_statement_whatever_the_page_size(db_session, s
         text("SELECT count(*) FROM voiceprint_upgrade_item WHERE run_id = :r"), {"r": second.id}
     ).scalar_one()
     assert counts == 5000
+
+
+# --- the migration worker's own reads (LE-B) ------------------------------------------------
+
+_WORKER_TABLES = (
+    "voiceprint_upgrade_item",
+    "speaker",
+    "media_file",
+    "transcript_segment",
+    "speaker_profile",
+)
+
+
+def _worker_indexed(db, call) -> list[str]:
+    plans = [plan for _, plan in _plans(db, call)]
+    for plan in plans:
+        for table in _WORKER_TABLES:
+            assert f"Seq Scan on {table}" not in plan, plan
+    return plans
+
+
+def _some_speakers(db, seeded, n: int = 20) -> tuple[int, list[int]]:
+    rows = db.execute(
+        text("SELECT media_file_id, id FROM speaker WHERE media_file_id = :f ORDER BY id LIMIT :n"),
+        {"f": seeded["first_file"], "n": n},
+    ).all()
+    return int(rows[0][0]), [int(r[1]) for r in rows]
+
+
+def test_the_file_step_reads_are_index_lookups(db_session, seeded):
+    file_id, speakers = _some_speakers(db_session, seeded)
+    db_session.execute(text("ANALYZE transcript_segment"))
+    calls = {
+        "file_snapshot": lambda: reads.file_snapshot(db_session, file_id),
+        "speaker_rows": lambda: reads.speaker_rows(db_session, speakers),
+        "speaker_segments": lambda: reads.speaker_segments(db_session, file_id, speakers),
+        "linked_profiles": lambda: reads.linked_profiles(db_session, speakers),
+        "unidentified_speakers": lambda: reads.unidentified_speakers(db_session, [file_id]),
+    }
+    plans = {name: _worker_indexed(db_session, call) for name, call in calls.items()}
+    assert all(len(p) == 1 for p in plans.values()), "each read is ONE statement"
+    assert all("Index" in p[0] for p in plans.values()), plans
+
+
+def test_the_keyset_walks_are_index_scans(db_session, seeded):
+    (plan,) = _worker_indexed(
+        db_session, lambda: reads.done_speakers(db_session, seeded["run"].id, 0, 500)
+    )
+    assert "Index Scan using" in plan and "on voiceprint_upgrade_item" in plan, plan
+    (plan,) = _worker_indexed(db_session, lambda: reads.profiles_page(db_session, 0, 500))
+    assert "Index Scan" in plan, plan
+    since = datetime(2000, 1, 1, tzinfo=UTC)
+    (plan,) = _worker_indexed(db_session, lambda: reads.catchup_files(db_session, since, 0, 10))
+    assert "media_file_pkey" in plan, plan
+
+
+def test_the_uuid_lookups_use_their_unique_indexes(db_session, seeded):
+    speaker_uuid = db_session.execute(text("SELECT uuid FROM speaker LIMIT 1")).scalar_one()
+    (by_uuid,) = _worker_indexed(
+        db_session, lambda: reads.speaker_by_uuid(db_session, str(speaker_uuid))
+    )
+    (profiles,) = _worker_indexed(db_session, lambda: reads.profile_uuids(db_session, [1, 2, 3]))
+    assert "Index" in by_uuid and "Index" in profiles, (by_uuid, profiles)

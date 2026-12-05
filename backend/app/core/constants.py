@@ -919,3 +919,12 @@ ENGINE_CANCEL_GRACE_S = 10.0
 ENGINE_BUSY_MAX_RETRIES = 120
 ENGINE_BUSY_RETRY_CAP_S = 120.0
 ENGINE_BUSY_JITTER_S = 5.0
+
+# Voiceprint upgrade (v0.8.0 Wave E, plan docs/design/v080_opt_waveE_plan.md section 1.7).
+# DB-backed SystemSettings with these coded defaults; both are RAW cosine, never an OpenSearch
+# score. Provisional until L0-G measures them (S4b same-speaker intra_cosine p1; S10's tau at
+# FAR 1% for 5 s windows).
+VOICEPRINT_UPGRADE_QUALITY_FLOOR_KEY = "voiceprint_upgrade.quality_floor"
+VOICEPRINT_UPGRADE_QUALITY_FLOOR = 0.35
+VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY = "voiceprint_upgrade.outlier_threshold"
+VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD = 0.45

@@ -1013,7 +1013,26 @@ _T_STATUS = (
     "reset_file_for_retry, which refuses a held file"
 )
 
+#: Wave E open question O-2, applied as its recommendation: a voiceprint vector is DERIVED,
+#: re-computable index data (like the search index), not frozen content. The upgrade re-embeds a
+#: held file's speakers from the unchanged audio and stored timestamps, never alters the
+#: transcript, names or links, and the legacy vectors it deletes at finish are preserved by the
+#: pre-upgrade OpenSearch snapshot the upgrade guide mandates.
+_T_VOICEPRINT_UPGRADE = (
+    "re-derives voiceprint vectors (derived, re-computable index data, plan O-2) from a held "
+    "file's unchanged audio and timestamps; changes no transcript, name or link, and the legacy "
+    "vectors it retires are kept by the mandated pre-upgrade OpenSearch snapshot"
+)
+
 TASK_EXEMPT: dict[str, str] = {
+    **{
+        k: _T_VOICEPRINT_UPGRADE
+        for k in (
+            "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_step",
+            "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_reembed_speaker",
+            "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_watchdog",
+        )
+    },
     **{
         k: _T_DERIVED
         for k in (

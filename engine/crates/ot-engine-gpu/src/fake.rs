@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::card::{CudaCard, CudaIdentity, NvmlCard, PciAddress};
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
 use crate::{GpuError, VramProbe};
@@ -36,10 +37,39 @@ impl VramProbe for FakeProbe {
     }
 }
 
-/// An [`NvmlSource`] over a fixed list of cards, logging every UUID it is asked about.
+/// A [`CudaIdentity`] whose ordinals are the cards given, in that order: the CUDA numbering
+/// the test sets up, `FASTEST_FIRST` or PCI order.
+#[derive(Debug, Default)]
+pub struct FakeCuda {
+    cards: Vec<CudaCard>,
+}
+
+impl FakeCuda {
+    /// Ordinal `i` is `cards[i]`.
+    pub fn new(cards: Vec<CudaCard>) -> Self {
+        Self { cards }
+    }
+}
+
+impl CudaIdentity for FakeCuda {
+    fn card(&self, ordinal: u32) -> Result<CudaCard, GpuError> {
+        usize::try_from(ordinal)
+            .ok()
+            .and_then(|i| self.cards.get(i))
+            .cloned()
+            .ok_or(GpuError::NoDevice {
+                ordinal,
+                visible: u32::try_from(self.cards.len()).unwrap_or(u32::MAX),
+            })
+    }
+}
+
+/// An [`NvmlSource`] over a fixed list of cards, logging every UUID and PCI address it is
+/// asked about.
 #[derive(Debug, Default)]
 pub struct FakeNvml {
     devices: Vec<NvmlDeviceInfo>,
+    cards: Vec<NvmlCard>,
     reading: Mutex<Option<NvmlReading>>,
     asked: Mutex<Vec<String>>,
 }
@@ -53,12 +83,20 @@ impl FakeNvml {
         }
     }
 
+    /// NVML listing `cards` by PCI address, for [`NvmlSource::card_by_pci`].
+    pub fn with_cards(cards: Vec<NvmlCard>) -> Self {
+        Self {
+            cards,
+            ..Self::default()
+        }
+    }
+
     /// What [`NvmlSource::reading`] returns from now on.
     pub fn set_reading(&self, reading: NvmlReading) {
         *self.reading.lock().unwrap_or_else(PoisonError::into_inner) = Some(reading);
     }
 
-    /// Every UUID a query named, in order.
+    /// Every UUID or PCI address a query named, in order.
     pub fn asked(&self) -> Vec<String> {
         self.asked
             .lock()
@@ -86,6 +124,11 @@ impl NvmlSource for FakeNvml {
     fn device(&self, uuid: &str) -> Result<Option<NvmlDeviceInfo>, GpuError> {
         self.ask(uuid);
         Ok(self.devices.iter().find(|d| d.uuid == uuid).cloned())
+    }
+
+    fn card_by_pci(&self, pci: PciAddress) -> Result<Option<NvmlCard>, GpuError> {
+        self.ask(&pci.to_string());
+        Ok(self.cards.iter().find(|c| c.pci == pci).cloned())
     }
 
     fn reading(&self, uuid: &str, _pid: u32) -> Result<NvmlReading, GpuError> {

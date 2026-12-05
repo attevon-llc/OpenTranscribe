@@ -1,18 +1,24 @@
 //! Real-card checks, pending the wave sweep: ignored in every lane and in CI.
 //!
 //! The sweep runs them with `--include-ignored` and sets `OT_ENGINE_TEST_GPU_ORDINAL` (the CUDA
-//! ordinal in the test process) and, when the runtime remaps devices without a variable,
-//! `OT_ENGINE_TEST_GPU_HOST_INDEX`. Selection refuses host card 0 exactly as the engine does,
-//! so a mistaken variable fails here instead of touching that card. A missing variable fails
-//! the test: a skip is never silent.
+//! ordinal in the test process), optionally `OT_ENGINE_TEST_GPU_HOST_INDEX` (the nvidia-smi
+//! index the card must be), and on the host `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside any
+//! `CUDA_VISIBLE_DEVICES`: CUDA's default order is `FASTEST_FIRST`, not nvidia-smi's.
+//!
+//!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENGINE_TEST_GPU_ORDINAL=0 \
+//!     cargo test -p ot-engine-gpu --test real_device -- --include-ignored --test-threads=1
+//!
+//! Selection proves the card by PCI bus id and UUID and refuses host card 0 exactly as the
+//! engine does, so a mistaken variable fails here instead of touching that card. A missing
+//! variable fails the test: a skip is never silent.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use ot_engine_gpu::{
-    CudaDevice, DeviceBackend, DeviceSelection, Direction, Download, Governor, GpuIdentity,
-    GpuMetricsSink, GpuSample, ModelId, NvmlLib, NvmlSampler, NvmlSource, PinnedPool, Residency,
-    StaticLedger, TransferSink, Upload, VisibleDevices, VramBudget,
+    CardRef, CudaDevice, DeviceBackend, DeviceSelection, Direction, Download, Governor,
+    GpuIdentity, GpuMetricsSink, GpuSample, ModelId, NvmlLib, NvmlSampler, NvmlSource, PinnedPool,
+    Residency, SelectedDevice, StaticLedger, TransferSink, Upload, VramBudget,
 };
 
 const PENDING: &str = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)";
@@ -27,15 +33,32 @@ fn env_u32(name: &str) -> Result<Option<u32>, String> {
 fn open() -> Result<CudaDevice, String> {
     let ordinal = env_u32("OT_ENGINE_TEST_GPU_ORDINAL")?
         .ok_or("set OT_ENGINE_TEST_GPU_ORDINAL to the CUDA ordinal of the test card")?;
-    let selection = DeviceSelection {
-        ordinal,
-        declared_host_index: env_u32("OT_ENGINE_TEST_GPU_HOST_INDEX")?,
-        refuse_host_zero: true,
-    };
-    let selected = selection
-        .resolve(&VisibleDevices::from_env())
-        .map_err(|e| e.to_string())?;
+    let selected = select(ordinal)?;
+    eprintln!("selected ordinal {ordinal}: {}", selected.card());
     CudaDevice::open(&selected).map_err(|e| e.to_string())
+}
+
+fn select(ordinal: u32) -> Result<SelectedDevice, String> {
+    let selection = DeviceSelection {
+        declared: env_u32("OT_ENGINE_TEST_GPU_HOST_INDEX")?.map(CardRef::HostIndex),
+        ..DeviceSelection::new(ordinal)
+    };
+    selection.resolve_system().map_err(|e| e.to_string())
+}
+
+/// Selection alone: reads the card's identity from the driver and NVML, creates no context.
+/// Run it with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1` (accepted, the 3080 Ti)
+/// and with the order unset (refused on this host: CUDA's ordinal 0 is the A6000 at 84:00).
+#[test]
+#[ignore = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
+fn selection_proves_the_card_by_identity() {
+    let ordinal = env_u32("OT_ENGINE_TEST_GPU_ORDINAL")
+        .and_then(|o| o.ok_or_else(|| PENDING.to_owned()))
+        .unwrap();
+    match select(ordinal) {
+        Ok(selected) => eprintln!("accepted ordinal {ordinal}: {}", selected.card()),
+        Err(e) => panic!("refused ordinal {ordinal}: {e}"),
+    }
 }
 
 #[derive(Default)]

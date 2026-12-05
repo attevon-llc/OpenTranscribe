@@ -9,12 +9,13 @@
 
 use std::sync::Arc;
 
-use cudakit::cudarc::driver::sys::CU_MEMHOSTALLOC_WRITECOMBINED;
+use cudakit::cudarc::driver::sys::{CU_MEMHOSTALLOC_WRITECOMBINED, CUdevice_attribute};
 use cudakit::cudarc::driver::{
     CudaContext, CudaEvent, CudaSlice, CudaStream, DevicePtr, DevicePtrMut, DriverError, HostSlice,
     PinnedHostSlice, result,
 };
 
+use crate::card::{CudaCard, CudaIdentity, PciAddress};
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::format_cuda_uuid;
 use crate::select::SelectedDevice;
@@ -26,6 +27,62 @@ pub(crate) fn driver(call: &'static str) -> impl FnOnce(DriverError) -> GpuError
         call,
         message: e.to_string(),
     }
+}
+
+/// Reads an ordinal's PCI address, UUID and name from the CUDA driver. It initialises the
+/// driver (`cuInit`) and creates no context, so reading a card is not using it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DriverIdentity;
+
+impl CudaIdentity for DriverIdentity {
+    fn card(&self, ordinal: u32) -> Result<CudaCard, GpuError> {
+        result::init().map_err(driver("cuInit"))?;
+        let visible = result::device::get_count().map_err(driver("cuDeviceGetCount"))?;
+        let visible = u32::try_from(visible).unwrap_or(0);
+        let index = i32::try_from(ordinal)
+            .ok()
+            .filter(|_| ordinal < visible)
+            .ok_or(GpuError::NoDevice { ordinal, visible })?;
+        let dev = result::device::get(index).map_err(driver("cuDeviceGet"))?;
+        let attribute = |attribute: CUdevice_attribute| -> Result<u32, GpuError> {
+            // SAFETY: `dev` was returned by `cuDeviceGet` above.
+            let value = unsafe { result::device::get_attribute(dev, attribute) }
+                .map_err(driver("cuDeviceGetAttribute"))?;
+            u32::try_from(value).map_err(|_| GpuError::Driver {
+                call: "cuDeviceGetAttribute",
+                message: format!("{attribute:?} is {value}"),
+            })
+        };
+        let pci = PciAddress {
+            domain: attribute(CUdevice_attribute::CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID)?,
+            bus: attribute(CUdevice_attribute::CU_DEVICE_ATTRIBUTE_PCI_BUS_ID)?,
+            device: attribute(CUdevice_attribute::CU_DEVICE_ATTRIBUTE_PCI_DEVICE_ID)?,
+        };
+        let uuid = result::device::get_uuid(dev).map_err(driver("cuDeviceGetUuid"))?;
+        Ok(CudaCard {
+            pci,
+            uuid: format_cuda_uuid(uuid.bytes.map(|b| b.to_ne_bytes()[0])),
+            name: result::device::get_name(dev).map_err(driver("cuDeviceGetName"))?,
+        })
+    }
+}
+
+/// Fails unless the context's device has the UUID selection proved.
+pub(crate) fn check_opened(
+    context: &CudaContext,
+    selected: &SelectedDevice,
+) -> Result<(), GpuError> {
+    let uuid = context.uuid().map_err(driver("cuDeviceGetUuid"))?;
+    let uuid = format_cuda_uuid(uuid.bytes.map(|b| b.to_ne_bytes()[0]));
+    if uuid.eq_ignore_ascii_case(&selected.card().uuid) {
+        return Ok(());
+    }
+    Err(GpuError::CardMismatch {
+        ordinal: selected.ordinal(),
+        expected: selected.card().to_string(),
+        actual: format!("the card {uuid}"),
+        hint: "; the device numbering changed between selection and open".to_owned(),
+    })
 }
 
 /// One CUDA device and the stream the engine's own copies run on.
@@ -56,7 +113,8 @@ impl CudaDevice {
     ///
     /// # Errors
     ///
-    /// [`GpuError::NoDevice`] when the ordinal is not visible; a failed driver call.
+    /// [`GpuError::NoDevice`] when the ordinal is not visible; [`GpuError::CardMismatch`] when
+    /// the device opened is not the card selection proved; a failed driver call.
     pub fn open(selected: &SelectedDevice) -> Result<Self, GpuError> {
         let ordinal = selected.ordinal();
         let visible = CudaContext::device_count().map_err(driver("cuDeviceGetCount"))?;
@@ -67,6 +125,7 @@ impl CudaDevice {
         let index =
             usize::try_from(ordinal).map_err(|_| GpuError::NoDevice { ordinal, visible })?;
         let context = CudaContext::new(index).map_err(driver("cuDevicePrimaryCtxRetain"))?;
+        check_opened(&context, selected)?;
         let stream = context.new_stream().map_err(driver("cuStreamCreate"))?;
         Ok(Self { context, stream })
     }

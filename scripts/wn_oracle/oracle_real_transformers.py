@@ -12,7 +12,7 @@
 # ///
 """O-real-T: `transformers` on a real Whisper checkpoint, per oracle window (WN plan 3.1). GPU leg.
 
-    CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_transformers.py \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_transformers.py \\
         --snapshot HF_SNAPSHOT_DIR --manifest docs/benchmark-corpus/wn_oracle_windows.json \\
         --set O20 --dumps DUMPS_DIR --language en --out OUT_DIR
 

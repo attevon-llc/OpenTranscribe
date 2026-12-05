@@ -84,7 +84,9 @@ set_key() { echo "${1//-/_}"; }
 mode_name() { if [[ "$1" == 1 ]]; then echo greedy; else echo "beam$1"; fi; }
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
-export CUDA_VISIBLE_DEVICES="$gpu"
+# --gpu is an nvidia-smi index; CUDA only numbers devices that way under PCI_BUS_ID (its
+# default is FASTEST_FIRST, which on this host makes "1" the A6000 at 84:00).
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --)
 fw=("$here/oracle_real_faster_whisper.py")
 baseline_dir="$LEG_REPO/docs/benchmark-results/v080/wn/fw"

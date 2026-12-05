@@ -1,14 +1,18 @@
 //! `ot-engine client topk-bench` (feature `kernels`): times the top-k kernels (M1 row E9) and writes JSON.
 //!
 //! ```text
-//! CUDA_VISIBLE_DEVICES=1 ot-engine client topk-bench \
-//!     [--q 1,8,32] [--n 1000,10000,100000] [--k 1,2,8] [--warmup 20] [--rounds 200] [--out FILE]
+//! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 ot-engine client topk-bench \
+//!     [--q 1,8,32] [--n 1000,10000,100000] [--k 1,2,8] [--warmup 20] [--rounds 200] \
+//!     [--card CARD] [--forbid-card CARD] [--out FILE]
 //! ```
 //!
 //! The defaults are the S10 grid. The card is chosen through the GPU host layer's
-//! `DeviceSelection` with host card 0 refused (root CLAUDE.md), so the command fails unless
-//! the visibility variables prove the ordinal is another card. The JSON goes to `--out` or
-//! stdout; the coordinator stores it as `docs/benchmark-results/v080/wave1/topk.json`.
+//! `DeviceSelection`, which proves it by PCI bus id and UUID and refuses host card 0 (root
+//! CLAUDE.md). `CUDA_DEVICE_ORDER=PCI_BUS_ID` is required with a numeric
+//! `CUDA_VISIBLE_DEVICES`: CUDA's default order is `FASTEST_FIRST`, and on the development host
+//! `CUDA_VISIBLE_DEVICES=1` without it is nvidia-smi's card 2. The JSON records the card's name,
+//! PCI bus id and UUID, and goes to `--out` or stdout; the coordinator stores it as
+//! `docs/benchmark-results/v080/wave1/topk.json`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,7 +22,7 @@ use clap::Args;
 
 use ot_engine_gpu::runtime;
 use ot_engine_gpu::topk::bench::{self, BenchConfig, BenchPoint};
-use ot_engine_gpu::{CudaDevice, DeviceSelection, VisibleDevices};
+use ot_engine_gpu::{CardRef, CudaDevice, DeviceSelection};
 use serde_json::json;
 
 /// Arguments of `client topk-bench`; the defaults are the S10 grid.
@@ -42,6 +46,12 @@ pub struct TopkBenchArgs {
     /// The CUDA ordinal among the visible devices.
     #[arg(long, default_value_t = 0)]
     ordinal: u32,
+    /// The card the ordinal must be: a host index, a PCI bus id or a GPU- UUID.
+    #[arg(long)]
+    card: Option<CardRef>,
+    /// The card to refuse, in the same forms.
+    #[arg(long, default_value = "0")]
+    forbid_card: CardRef,
     /// Write the JSON here instead of stdout.
     #[arg(long)]
     out: Option<PathBuf>,
@@ -76,12 +86,11 @@ fn point_json(point: &BenchPoint) -> serde_json::Value {
 fn topk_bench(args: &TopkBenchArgs) -> Result<String, String> {
     let selection = DeviceSelection {
         ordinal: args.ordinal,
-        declared_host_index: None,
-        refuse_host_zero: true,
+        declared: args.card.clone(),
+        forbidden: Some(args.forbid_card.clone()),
     };
-    let selected = selection
-        .resolve(&VisibleDevices::from_env())
-        .map_err(|e| e.to_string())?;
+    let selected = selection.resolve_system().map_err(|e| e.to_string())?;
+    let card = selected.card();
     let runtime = Arc::new(
         runtime::open(&selected, runtime::Options::default())
             .map_err(|error| format!("opening the GPU: {error}"))?,
@@ -97,6 +106,11 @@ fn topk_bench(args: &TopkBenchArgs) -> Result<String, String> {
     let report = json!({
         "schema": "ot-topk-bench/v1",
         "device": runtime.device().name(),
+        "pci_bus_id": card.pci.to_string(),
+        "uuid": card.uuid,
+        "host_index": card.host_index,
+        "cuda_device_order": std::env::var("CUDA_DEVICE_ORDER").ok(),
+        "cuda_visible_devices": std::env::var("CUDA_VISIBLE_DEVICES").ok(),
         "capability": runtime.compute_capability().to_string(),
         "ptx_tier": runtime.ptx_tier().to_string(),
         "warmup": config.warmup,
@@ -131,6 +145,8 @@ pub fn run(args: &TopkBenchArgs) -> ExitCode {
 mod tests {
     use clap::Parser;
 
+    use ot_engine_gpu::CardRef;
+
     use super::TopkBenchArgs;
 
     #[derive(Debug, Parser)]
@@ -156,5 +172,9 @@ mod tests {
         assert!(parse(&["--k"]).is_err());
         assert!(parse(&["other"]).is_err());
         assert_eq!(parse(&[]).unwrap().ordinal, 0);
+        assert_eq!(parse(&[]).unwrap().forbid_card, CardRef::HostIndex(0));
+        let pinned = parse(&["--card", "00000000:04:00.0"]).unwrap();
+        assert!(matches!(pinned.card, Some(CardRef::Pci(_))));
+        assert!(parse(&["--card", "fastest"]).is_err());
     }
 }

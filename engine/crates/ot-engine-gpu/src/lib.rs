@@ -4,14 +4,15 @@
 //! Every call into NVML or the CUDA driver sits behind a trait ([`VramProbe`],
 //! [`NvmlSource`], [`DeviceBackend`]), so the logic is unit-tested on fakes and no test
 //! touches a real card unless it is an ignored "pending wave" test that reads its device
-//! from the environment. Which card is used is decided by [`DeviceSelection::resolve`] from
-//! config alone, before any driver call.
+//! from the environment. Which card is used is decided by [`DeviceSelection::resolve`]: config
+//! and environment first, then the card's PCI address and UUID, read without a context.
 //!
 //! L1-G adds the engine's own kernels: the runtime and top-k. Code that launches kernels is
 //! behind the `kernels-*` features; `topk_reference` is always compiled.
 
 #![deny(unsafe_code)]
 
+pub mod card;
 #[expect(
     unsafe_code,
     reason = "pinned allocation and asynchronous copies are driver FFI"
@@ -35,7 +36,8 @@ mod embedded;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 
-pub use cuda::{CudaDevice, CudaPinned};
+pub use card::{CardRef, CudaCard, CudaIdentity, NvmlCard, PciAddress, VerifiedCard};
+pub use cuda::{CudaDevice, CudaPinned, DriverIdentity};
 pub use device::{CopySpan, CopyToken, DeviceBackend, Direction};
 pub use error::GpuError;
 pub use governor::{

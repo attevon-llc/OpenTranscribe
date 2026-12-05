@@ -174,7 +174,7 @@ def test_windows_manifest_says_what_it_is_missing() -> None:
 @pytest.mark.parametrize("visible", ["0", "0,1", "1,0", "x"])
 def test_gpu_scripts_refuse_a_forbidden_gpu(visible: str) -> None:
     code = f"import sys; sys.path.insert(0, {str(_DIR)!r}); import wn_common; wn_common.require_gpu_selection()"
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": visible}
+    env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": visible}
     out = subprocess.run(
         [sys.executable, "-I", "-c", code],
         capture_output=True,
@@ -191,8 +191,9 @@ def test_gpu_scripts_refuse_an_unset_selection_and_honour_the_forbidden_list() -
     base = {
         k: v
         for k, v in os.environ.items()
-        if k not in {"CUDA_VISIBLE_DEVICES", "OT_FORBIDDEN_GPUS"}
+        if k not in {"CUDA_VISIBLE_DEVICES", "OT_FORBIDDEN_GPUS", "CUDA_DEVICE_ORDER"}
     }
+    pci = {**base, "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
 
     def run(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -205,8 +206,15 @@ def test_gpu_scripts_refuse_an_unset_selection_and_honour_the_forbidden_list() -
         )
 
     assert run(base).returncode != 0
-    assert run({**base, "CUDA_VISIBLE_DEVICES": "1"}).stdout.strip() == "ok"
-    assert run({**base, "CUDA_VISIBLE_DEVICES": "1", "OT_FORBIDDEN_GPUS": "0,1"}).returncode != 0
+    assert run({**pci, "CUDA_VISIBLE_DEVICES": "1"}).stdout.strip() == "ok"
+    assert run({**pci, "CUDA_VISIBLE_DEVICES": "1", "OT_FORBIDDEN_GPUS": "0,1"}).returncode != 0
+    # An nvidia-smi index under CUDA's default FASTEST_FIRST order names a different card.
+    for order in (None, "FASTEST_FIRST"):
+        env = {**base, "CUDA_VISIBLE_DEVICES": "1"} | (
+            {"CUDA_DEVICE_ORDER": order} if order else {}
+        )
+        refused = run(env)
+        assert refused.returncode != 0 and "CUDA_DEVICE_ORDER=PCI_BUS_ID" in refused.stderr
 
 
 _KERNEL_LEG = _DIR / "run-kernel-leg.sh"

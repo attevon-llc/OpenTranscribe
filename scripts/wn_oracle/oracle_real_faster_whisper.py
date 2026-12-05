@@ -19,11 +19,11 @@ Three steps; ``dump`` is CPU, the others are GPU legs (CUDA_VISIBLE_DEVICES, nev
         [--lid-clips L] --out DUMPS_DIR
 
     # 2. per-window tokens, average log-probability and no-speech probability of one oracle set
-    CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py windows \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py windows \\
         --manifest M --dumps DUMPS_DIR --set O200 --model MODEL_DIR --beam 1,5 [--hotwords TEXT] --out OUT
 
     # 3. whole-file hypotheses (`ot-parity-hyp/v1`) and timing, through BatchedInferencePipeline
-    CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py hyp \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py hyp \\
         --files FILES.json --audio-root D --model MODEL_DIR --beam 1,5 --out OUT
 
 ``windows`` calls ``BatchedInferencePipeline.generate_segment_batched``, the pipeline's own batch

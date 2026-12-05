@@ -156,6 +156,12 @@ what it appears to. A green one from the wrong schema is worse.
   (`=1` sets it and bypasses the marker check, `=all` leaves the ambient value alone, `=""` is an
   explicit blind). An ambient `CUDA_VISIBLE_DEVICES` in the shell does **not** release the guard —
   the block deliberately does not use `os.environ.setdefault`. Tests: `unit/test_cuda_device_guard.py`.
+- **CUDA order is not nvidia-smi order on this host.** CUDA defaults to `FASTEST_FIRST`, so
+  `CUDA_VISIBLE_DEVICES=1` without `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the A6000 at 84:00
+  (nvidia-smi 2), not the 3080 Ti (incident 2026-12-05). `conftest.py` forces `PCI_BUS_ID` on
+  every path, the escape hatch's included; every host-side script that sets
+  `CUDA_VISIBLE_DEVICES` must set it too (`unit/test_cuda_device_order_guard.py`). The engine's
+  own guard rests on the card's PCI bus id and UUID, not on the index: `engine/README.md`.
 - `@pytest.mark.models` = needs Presidio/GLiNER/toxicity weights; those modules also
   `importorskip` + `preload()`-skip, so fast CI passes without weights.
 - Module-level `skipif` env gates → suite. ⚠️ **The seven security-suite gates that used to

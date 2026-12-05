@@ -1,19 +1,22 @@
 //! Which card this is, and what NVML says about it while the engine runs.
 //!
-//! NVML is matched to the CUDA device by UUID and every query names that UUID, so no other
-//! card is ever asked for anything. The library is initialised with `NO_ATTACH`, so it
-//! attaches only the card it is asked about. [`NvmlSource`] is the seam: [`NvmlLib`] is the
-//! real library, the fake in `crate::fake` serves the tests.
+//! NVML is matched to the CUDA device by PCI bus id or UUID and every query names that card,
+//! so no other card is ever asked for anything. The library is initialised with no flags, as
+//! nvidia-smi does: under `NVML_INIT_FLAG_NO_ATTACH` the lookups by UUID and by PCI bus id
+//! return `NOT_FOUND` for every card (measured on driver 620.70 on 2026-12-05), which left the
+//! identity check nothing to match. Attaching is NVML's read-only device state, not a CUDA
+//! context. [`NvmlSource`] is the seam: [`NvmlLib`] is the real library, the fake in
+//! `crate::fake` serves the tests.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use nvml_wrapper::Nvml;
-use nvml_wrapper::bitmasks::InitFlags;
 use nvml_wrapper::enums::device::UsedGpuMemory;
 use nvml_wrapper::error::NvmlError;
 use tokio_util::sync::CancellationToken;
 
+use crate::card::{NvmlCard, PciAddress};
 use crate::{Governor, GpuError};
 
 const MIB: u64 = 1024 * 1024;
@@ -75,6 +78,14 @@ pub trait NvmlSource: Send + Sync {
     ///
     /// The NVML call failed.
     fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError>;
+
+    /// The card at this PCI address and its NVML index, or `None` if NVML lists none there.
+    /// Only that card is asked about.
+    ///
+    /// # Errors
+    ///
+    /// The NVML call failed for a reason other than "not found".
+    fn card_by_pci(&self, pci: PciAddress) -> Result<Option<NvmlCard>, GpuError>;
 }
 
 /// The card the engine runs on.
@@ -153,21 +164,21 @@ fn nvml_err(call: &'static str) -> impl FnOnce(NvmlError) -> GpuError {
 }
 
 impl NvmlLib {
-    /// Load `libnvidia-ml.so.1` without attaching any card. `None` when the library or the
-    /// driver is absent: a CPU host.
+    /// Load `libnvidia-ml.so.1` (`nvmlInit_v2`). `None` when the library or the driver is
+    /// absent: a CPU host.
     ///
     /// # Errors
     ///
     /// The library is present but failed to initialise.
     pub fn load() -> Result<Option<Self>, GpuError> {
-        match Nvml::init_with_flags(InitFlags::NO_ATTACH) {
+        match Nvml::init() {
             Ok(nvml) => Ok(Some(Self { nvml })),
             Err(
                 NvmlError::LibloadingError(_)
                 | NvmlError::LibraryNotFound
                 | NvmlError::DriverNotLoaded,
             ) => Ok(None),
-            Err(e) => Err(nvml_err("nvmlInitWithFlags")(e)),
+            Err(e) => Err(nvml_err("nvmlInit_v2")(e)),
         }
     }
 }
@@ -205,6 +216,27 @@ impl NvmlSource for NvmlLib {
                 u32::try_from(cc.major).unwrap_or(0),
                 u32::try_from(cc.minor).unwrap_or(0),
             ),
+        }))
+    }
+
+    fn card_by_pci(&self, pci: PciAddress) -> Result<Option<NvmlCard>, GpuError> {
+        let device = match self.nvml.device_by_pci_bus_id(pci.to_string()) {
+            Ok(d) => d,
+            Err(NvmlError::NotFound | NvmlError::InvalidArg) => return Ok(None),
+            Err(e) => return Err(nvml_err("nvmlDeviceGetHandleByPciBusId_v2")(e)),
+        };
+        let info = device
+            .pci_info()
+            .map_err(nvml_err("nvmlDeviceGetPciInfo_v3"))?;
+        Ok(Some(NvmlCard {
+            index: device.index().map_err(nvml_err("nvmlDeviceGetIndex"))?,
+            pci: PciAddress {
+                domain: info.domain,
+                bus: info.bus,
+                device: info.device,
+            },
+            uuid: device.uuid().map_err(nvml_err("nvmlDeviceGetUUID"))?,
+            name: device.name().map_err(nvml_err("nvmlDeviceGetName"))?,
         }))
     }
 

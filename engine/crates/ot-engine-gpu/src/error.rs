@@ -4,13 +4,27 @@
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum GpuError {
-    /// The configured device maps to a host card the configuration refuses.
-    #[error("device ordinal {ordinal} maps to host card {host_index}, which gpu config refuses")]
+    /// The configured device is the card the configuration refuses.
+    #[error("device ordinal {ordinal} is {card}, which gpu config refuses ({rule})")]
     RefusedHostCard {
         /// The CUDA ordinal inside this process.
         ordinal: u32,
-        /// The host card it maps to.
-        host_index: u32,
+        /// The card it is: its identity, or what the visibility variables name.
+        card: String,
+        /// The refusal rule it matched.
+        rule: String,
+    },
+    /// The configured device is a different card from the one the deployment expects.
+    #[error("device ordinal {ordinal} is {actual}, not {expected}{hint}")]
+    CardMismatch {
+        /// The CUDA ordinal inside this process.
+        ordinal: u32,
+        /// The card the configuration or the environment names.
+        expected: String,
+        /// The card the driver reports at the ordinal.
+        actual: String,
+        /// What to change, or empty.
+        hint: String,
     },
     /// The host card behind the ordinal cannot be proven without probing a device.
     #[error("cannot prove which host card device ordinal {ordinal} is: {reason}")]

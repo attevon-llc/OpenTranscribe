@@ -70,14 +70,17 @@ pub type OtRuntime = cudakit::Runtime<OtKernels>;
 /// # Errors
 ///
 /// [`GpuError::Cudakit`] when the driver or device is missing, or the device's tier is not
-/// compiled in.
+/// compiled in; [`GpuError::CardMismatch`] when the device opened is not the card selection
+/// proved.
 pub fn open(selected: &SelectedDevice, options: Options) -> Result<OtRuntime, GpuError> {
     let ordinal = usize::try_from(selected.ordinal()).map_err(|_| GpuError::NoDevice {
         ordinal: selected.ordinal(),
         visible: 0,
     })?;
-    OtRuntime::open(ordinal, options).map_err(|e| GpuError::Cudakit {
+    let runtime = OtRuntime::open(ordinal, options).map_err(|e| GpuError::Cudakit {
         call: "Runtime::open",
         message: e.to_string(),
-    })
+    })?;
+    crate::cuda::check_opened(runtime.context(), selected)?;
+    Ok(runtime)
 }

@@ -2,12 +2,17 @@
 //! bit-identical for every case.
 //!
 //! Runs only with `OT_ENGINE_REQUIRE_GPU=1`, and then fails rather than skips without a GPU
-//! (the convention cudakit and speakrs use for their GPU tests). It refuses to run unless
-//! `CUDA_VISIBLE_DEVICES` is set and does not expose GPU 0 (root CLAUDE.md: GPU 0 is never
-//! touched); ordinal 0 of the visible set is used. Needs a build with the kernels built:
+//! (the convention cudakit and speakrs use for their GPU tests). Ordinal 0 of the visible set
+//! is used, and selection proves it by PCI bus id and UUID: it refuses host card 0 (root
+//! CLAUDE.md: GPU 0 is never touched) and any card that is not the one `CUDA_VISIBLE_DEVICES`
+//! names in nvidia-smi's numbering. CUDA's default order is `FASTEST_FIRST`, so set
+//! `CUDA_DEVICE_ORDER=PCI_BUS_ID`; without it, `CUDA_VISIBLE_DEVICES=1` on the development host
+//! is the A6000 at 84:00 and selection refuses. Each test prints the card it ran on. Needs a
+//! build with the kernels built:
 //!
-//!   CUDA_VISIBLE_DEVICES=1 OT_ENGINE_REQUIRE_GPU=1 \
-//!     cargo test -p ot-engine-gpu --features kernels --test topk_gpu -- --test-threads=1
+//!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENGINE_REQUIRE_GPU=1 \
+//!     cargo test -p ot-engine-gpu --features kernels --test topk_gpu -- --test-threads=1 \
+//!     --nocapture
 
 #![expect(
     clippy::unwrap_used,
@@ -19,9 +24,7 @@ use std::sync::Arc;
 use cudakit::{DeviceTensor, Options};
 use ot_engine_gpu::runtime::{self, OtRuntime};
 use ot_engine_gpu::topk::{TopK, TopKShape, topk_reference};
-use ot_engine_gpu::{
-    CudaDevice, DeviceSelection, Direction, Download, PinnedPool, TransferSink, VisibleDevices,
-};
+use ot_engine_gpu::{CudaDevice, DeviceSelection, Direction, Download, PinnedPool, TransferSink};
 
 /// The runtime, its card's copy device and a download pool big enough for every case here.
 struct Gpu {
@@ -35,12 +38,10 @@ fn gpu() -> Option<Gpu> {
         eprintln!("skipped: set OT_ENGINE_REQUIRE_GPU=1 to run the GPU parity tests");
         return None;
     }
-    let selection = DeviceSelection {
-        ordinal: 0,
-        declared_host_index: None,
-        refuse_host_zero: true,
-    };
-    let selected = selection.resolve(&VisibleDevices::from_env()).unwrap();
+    let selected = DeviceSelection::new(0).resolve_system().unwrap();
+    eprintln!("topk_gpu runs on {}", selected.card());
+    // `CUDA_VISIBLE_DEVICES` named this card; selection has proved it is that card.
+    assert!(selected.host_index().is_some_and(|h| h != 0));
     let runtime = Arc::new(runtime::open(&selected, Options::default()).unwrap());
     let device = Arc::new(CudaDevice::open(&selected).unwrap());
     let results = Arc::new(PinnedPool::new(Arc::clone(&device), 8 * 32 * 8, 1).unwrap());

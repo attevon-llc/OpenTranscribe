@@ -90,6 +90,10 @@ class _FakeExecuteResult:
     def fetchall(self):
         return []
 
+    def scalar(self):
+        # ``is_service_account_id``'s one-row read: no such row, so not a service account.
+        return None
+
 
 class _FakeSession:
     """The narrowest stand-in that ``create_refresh_token`` actually uses.

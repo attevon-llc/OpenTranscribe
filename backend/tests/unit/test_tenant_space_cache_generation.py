@@ -41,7 +41,6 @@ def _key_of(found: TenantSpace | None) -> str:
 def redis_and_loader(monkeypatch):
     fake = FakeRedis()
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: fake)
-    monkeypatch.setattr("app.core.redis.get_redis", lambda: fake)
     cache.reset_cache()
     calls: list[int | None] = []
     rows = {"current": _space("space-a")}

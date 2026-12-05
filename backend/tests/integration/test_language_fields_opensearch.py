@@ -1,8 +1,14 @@
 """``content_<lang>`` against a REAL OpenSearch (#1076 SQ-L).
 
-Pending the wave run. A Spanish morphological variant ("canciones" for "canción") is found
-through ``content_es`` and NOT through the English-analysed ``content`` alone: red before the
-language field is added to the query's field list.
+A Spanish morphological variant ("luces" for "luz") is found through ``content_es`` and NOT
+through the English-analysed ``content`` alone: red before the language field is added to the
+query's field list.
+
+The pair must be one the English field cannot bridge. An earlier version used "canciones" for
+"canción" and failed: the English analyser stems the query to ``cancion``, one edit from the
+document's ``canción``, and a single-word query is fuzzy (``fuzziness: AUTO``), so ``content``
+alone already matched. "luces" stems to ``luce`` in English, two edits from ``luz`` (AUTO allows
+one at that length), while ``light_spanish`` folds it to ``luz`` (``_analyze``, measured).
 """
 
 from __future__ import annotations
@@ -42,7 +48,7 @@ def index():
                 "file_uuid": "es",
                 "chunk_index": 0,
                 "language": "es",
-                "content": "una canción bonita",
+                "content": "una luz bonita",
             },
         )
         client.index(
@@ -73,8 +79,8 @@ def test_a_spanish_variant_needs_the_spanish_field(index):
     from app.services.search.field_options import FieldOptions
 
     client, name = index
-    assert _count(client, name, "canciones", FieldOptions()) == 0
-    assert _count(client, name, "canciones", FieldOptions(languages=("es",))) == 1
+    assert _count(client, name, "luces", FieldOptions()) == 0
+    assert _count(client, name, "luces", FieldOptions(languages=("es",))) == 1
 
 
 def test_the_language_field_does_not_touch_other_languages(index):

@@ -169,6 +169,18 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         TIER_A,
         'integration/test_did_you_mean_tenant_safe_opensearch.py',
     ),
+    _spec(
+        'infile-paging',
+        rf'test_infile_paging_{_H12}',
+        TIER_A,
+        'integration/test_infile_paging_opensearch.py',
+    ),
+    _spec(
+        'total-stable',
+        rf'test_total_stable_{_H12}',
+        TIER_A,
+        'integration/test_total_stable_across_pages_opensearch.py',
+    ),
 ]
 
 #: Ingest pipelines a test registers (listed with the index plane, same tiering rules
@@ -191,6 +203,12 @@ TEST_PIPELINE_SPECS: list[ArtifactSpec] = [
         rf'test-semantic-acl-ingest-{_H8}',
         TIER_A,
         'integration/test_semantic_recall_under_acl_filter_opensearch.py',
+    ),
+    _spec(
+        'total-stable-ingest',
+        rf'test-total-ingest-{_H8}',
+        TIER_A,
+        'integration/test_total_stable_across_pages_opensearch.py',
     ),
 ]
 

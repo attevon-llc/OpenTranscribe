@@ -37,6 +37,14 @@ def _files(n: int) -> list[str]:
     return [f"f{i:03d}" for i in range(n)]
 
 
+def _needs_pytrec_eval() -> None:
+    """``evaluate`` scores through pytrec_eval, which is eval-only, as in ``test_eval_metrics``."""
+    pytest.importorskip(
+        "pytrec_eval",
+        reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
+    )
+
+
 class TestFileQrels:
     def test_gold_files_are_the_distinct_span_files_present_in_the_index(self) -> None:
         judged = gold_file_qrels(["a", "b", "a", "gone"], {"a", "b", "c"})
@@ -50,6 +58,7 @@ class TestFileQrels:
         assert [doc.doc_id for doc in sorted(run, key=lambda d: -d.score)] == ["x", "y", "z"]
 
     def test_scores_use_the_file_measure_set_with_known_values(self) -> None:
+        _needs_pytrec_eval()
         ranked = _files(60)
         gold_rank_3 = {ranked[2]: 1}  # third file: MRR 1/3, nDCG@10 1/log2(4) = 0.5
         gold_rank_55 = {ranked[54]: 1}  # beyond rank 50: R@50 = 0, nDCG@10 = 0
@@ -66,6 +75,7 @@ class TestFileQrels:
         assert set(result.aggregate) == set(FILE_MEASURES)
 
     def test_an_unanswered_query_scores_zero_not_missing(self) -> None:
+        _needs_pytrec_eval()
         result = evaluate({"q": {"a": 1}}, {}, measures=FILE_MEASURES)
         assert result.per_query["q"] == {"nDCG@10": 0.0, "R@50": 0.0, "MRR": 0.0}
         assert result.unanswered == ["q"]

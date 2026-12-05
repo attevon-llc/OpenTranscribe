@@ -33,6 +33,8 @@ import datetime
 from dataclasses import dataclass
 from dataclasses import field
 
+from app.core.exceptions import InvalidInputError
+
 MAX_QUERY_CHARS = 1024
 MAX_TOKENS = 64
 MAX_VALUES_PER_OPERATOR = 8
@@ -48,11 +50,16 @@ KEY_TOO_MANY_VALUES = "search.syntax.too_many_values"
 KEY_SINGLE_VALUE = "search.syntax.single_value"
 
 
-class QuerySyntaxError(ValueError):
-    """An operator was given a value it cannot take; the endpoint answers 400 with ``key``."""
+class QuerySyntaxError(InvalidInputError):
+    """An operator was given a value it cannot take: a 400 ``{"code": key, "operator": name}``.
+
+    A :class:`DomainError`, so ``main.py`` renders the detail built here and no endpoint has to
+    rebuild a response from the caught exception. ``key`` is one of the fixed ``KEY_*`` i18n
+    codes above and ``operator`` one of :data:`OPERATORS`: nothing in it is caller text.
+    """
 
     def __init__(self, key: str, operator: str) -> None:
-        super().__init__(key)
+        super().__init__({"code": key, "operator": operator})
         self.key = key
         self.operator = operator
 

@@ -166,6 +166,14 @@ def _refresh_one(client: Any, target: str) -> None:
     }
     if SYNONYM_SEARCH_ANALYZER not in refreshed:
         raise SynonymsUnavailableError(KEY_NEEDS_REBUILD, target)
+    # The shard request cache keys on the index reader, which an analyzer reload does not
+    # change, so a cached `size: 0` request (a count, the facets) kept answering with the old
+    # rules until the next write refreshed the index. Measured on OpenSearch: a count for a
+    # new synonym read 0 after the reload and 1 once this cache was cleared.
+    try:
+        client.indices.clear_cache(index=target, request=True)
+    except OpenSearchException as exc:
+        raise SynonymsUnavailableError(KEY_REFRESH_FAILED, str(exc)) from exc
 
 
 def apply_state(

@@ -17,6 +17,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.auth.roles import ROLE_SUPER_ADMIN
+from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.models.organization import OrganizationMembership
 from app.models.user import User
 from app.utils.pagination import paginate
@@ -141,6 +142,8 @@ def search_directory(
         .filter(
             User.id != caller_user_id,
             User.is_active.is_(True),
+            # Issue #1393: a service account is never offered as a share or group target.
+            User.auth_type != AUTH_TYPE_SERVICE,
             tenant_gate,
             or_(User.email.ilike(pattern), User.full_name.ilike(pattern)),
         )

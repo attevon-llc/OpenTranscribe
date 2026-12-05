@@ -35,6 +35,7 @@ import ssl
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from app.auth.service_accounts import is_undeliverable_address
 from app.auth.utils import mask_identifier as _mask_email
 from app.core.config import settings
 from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
@@ -416,6 +417,11 @@ class EmailService:
             EmailDeliveryError: No transport, an unusable link, or a send that
                 the transport rejected.
         """
+        # RFC 6761 section 6.4: ``.invalid`` never resolves and must not be delivered to.
+        # Service accounts (issue #1393) carry such an address; one chokepoint skips them all.
+        if is_undeliverable_address(to):
+            logger.debug("Skipping mail to a reserved .invalid address: %r", subject)
+            return
         config = self._designated_config()
 
         if config is None and not settings.SMTP_HOST:

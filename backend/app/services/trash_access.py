@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
+from app.auth.service_accounts import is_service_account
 from app.core.exceptions import AccessDeniedError
 from app.core.exceptions import ResourceNotFoundError
 from app.models.media import MediaFile
@@ -74,6 +75,9 @@ def get_trashed_file(db: Session, file_uuid: Any, ctx: RequestContext) -> MediaF
     parsed = parse_uuid_or_none(file_uuid)
     file = db.query(MediaFile).filter(MediaFile.uuid == parsed).first() if parsed else None
     if file is None or file.deleted_at is None:
+        raise ResourceNotFoundError(_NOT_FOUND)
+    # Issue #1393: a service account reaches only its own trash.
+    if is_service_account(ctx.user) and file.user_id != ctx.user.id:
         raise ResourceNotFoundError(_NOT_FOUND)
     if _platform_reaches(ctx, file, "read"):
         return file

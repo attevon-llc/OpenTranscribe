@@ -324,6 +324,57 @@ fn fp32_cross_attention_is_the_operation_reference_over_the_groups_window() {
     }
 }
 
+/// The cross-attention of every row of one window's group, with the given rows live and capture
+/// on: `(outputs, captured probabilities)`.
+fn group_cross(s: StepShape, slots: &[i32], rows: &Rows) -> (Vec<f32>, Vec<f32>) {
+    let q = values(s.rows * s.d, 16, 2.0);
+    let (xkv, layout) = cross_slots(&s, 2, 17);
+    let cross = Cross {
+        xkv: &xkv,
+        layout,
+        xslot: slots,
+    };
+    let aslot = [0, -1, -1, 1];
+    let pitch = 1504;
+    let mut align = vec![-1.0; s.lane_rows * s.positions * 2 * pitch];
+    let mut capture = Capture {
+        aslot: &aslot,
+        replay_rows: s.lane_rows,
+        heads: 2,
+        pitch,
+        align: &mut align,
+    };
+    let mut out = vec![0.0; s.rows * s.d];
+    cross_attn(
+        &rows.call(s, Rounding::Fp16, 1),
+        &q,
+        &cross,
+        Some(&mut capture),
+        &mut out,
+    );
+    (out, align)
+}
+
+#[test]
+fn w_queries_of_one_group_equal_w_single_query_calls() {
+    // Five beams of one window at different positions (one done), against the same five rows
+    // as five groups of one row on the same slot.
+    let pos = [3, 7, 0, 11, 5];
+    let grouped = shape(1, 5);
+    let mut rows = Rows::active(&grouped, &pos);
+    rows.flags[3] |= flag::DONE;
+    rows.flags.iter_mut().for_each(|f| *f |= flag::CAPTURE);
+    let together = group_cross(grouped, &[1], &rows);
+    let alone = group_cross(shape(5, 1), &[1; 5], &rows);
+    assert_eq!(together.0, alone.0);
+    assert_eq!(together.1, alone.1);
+    assert!(
+        together.0[3 * grouped.d..4 * grouped.d]
+            .iter()
+            .all(|v| *v == 0.0)
+    );
+}
+
 #[test]
 fn capture_writes_the_alignment_heads_of_flagged_replay_rows_only() {
     let s = shape(3, 1);

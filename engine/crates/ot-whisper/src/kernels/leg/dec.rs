@@ -411,7 +411,7 @@ impl<'a> Case<'a> {
         )?);
         out.push(judge_f16(
             "wdec_cross_combine",
-            self.label("output, slots [2, 0, 1]"),
+            self.label("output, one K/V read per group, slots [2, 0, 1]"),
             &self.stream.clone_dtoh(&att)?,
             &want,
             self.tolerances,

@@ -16,7 +16,7 @@ use cudakit::cudarc::driver::{
 };
 use cudakit::{Error, check_len, element_count};
 
-pub use self::cross::{Capture, Cross, CrossScratch};
+pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH};
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};
 pub use crate::reference::dec::StepShape;

@@ -20,6 +20,9 @@ pub(super) const COMBINE: &str = "wdec_cross_combine";
 /// Encoder frames per chunk (the kernels' `CHUNK`).
 const CHUNK: usize = 64;
 
+/// Most rows per group the cross-attention kernels hold (the kernels' `MAX_WIDTH`).
+pub const MAX_WIDTH: usize = 8;
+
 /// The windows' cross K/V: the lane's slots and each group's slot.
 #[derive(Debug, Clone, Copy)]
 pub struct Cross<'a> {
@@ -144,7 +147,8 @@ fn check_capture(capture: &Capture<'_, '_>, shape: &StepShape, frames: usize) ->
 
 impl DecoderStep {
     /// Cross-attention of every live stepped row over its group's window (`xslot[r / width]`)
-    /// for decoder layer `layer`: `q` `[rows][d]` to `out` `[rows][d]` FP16, with the
+    /// for decoder layer `layer`, each 64-frame chunk of the window's K and V read once per group
+    /// of `width <= MAX_WIDTH` rows (WN-4): `q` `[rows][d]` to `out` `[rows][d]` FP16, with the
     /// probabilities of the alignment heads written to `capture` for rows that ask. Three
     /// launches: scores, probabilities times values per chunk, and the sum of the chunks.
     ///
@@ -172,6 +176,12 @@ impl DecoderStep {
         let (rows, shape, layer) = (&call.rows, &call.shape, call.layer);
         check_rows(rows, shape)?;
         check_layer(layer, shape)?;
+        if shape.width > MAX_WIDTH {
+            return Err(Error::DimensionOverflow {
+                context: "wdec cross-attention rows per group (at most 8)",
+                value: shape.width,
+            });
+        }
         let chunks = check_cross(cross, shape)?;
         let (heads, frames) = (shape.heads(), cross.layout.frames);
         let activations = element_count("wdec cross", &[shape.rows, shape.d])?;
@@ -214,7 +224,7 @@ impl DecoderStep {
             grid_dim: (
                 u32_of("chunks", chunks)?,
                 u32_of("heads", heads)?,
-                u32_of("wdec rows", shape.rows)?,
+                u32_of("wdec groups", shape.rows / shape.width)?,
             ),
             block_dim: (ATTN_THREADS, 1, 1),
             shared_mem_bytes: 0,
@@ -245,7 +255,8 @@ impl DecoderStep {
         // &[u32], scores: DisjointSlice<f32>, stat: DisjointSlice<f32>, d, frames, width, slots,
         // layers, layer, positions: u32)`, each slice as pointer and u64 length (`xkv` in words);
         // the slots match the step's model and the scratch holds the stepped rows; grid
-        // (chunks, heads, rows) of 128 threads, each block writing its own chunk.
+        // (chunks, heads, groups) of 128 threads with `width <= 8` rows per group, each block
+        // writing its own chunk of its group's rows.
         unsafe { launch.launch(grid) }?;
 
         let (null, empty) = (0u64, 0u64);

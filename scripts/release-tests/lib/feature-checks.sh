@@ -21,6 +21,9 @@ set -euo pipefail
 
 FC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FC_PY="$FC_DIR/feature-checks.py"
+# Phase 11c of test-upgrade.sh (the v0.8.0 voiceprint upgrade) builds on these helpers.
+# shellcheck source=lib/voiceprint-upgrade.sh
+source "$FC_DIR/voiceprint-upgrade.sh"
 : "${FC_PG_CONTAINER:=opentranscribe-postgres}"
 : "${FC_PP_TIMEOUT_S:=300}"
 #: Per-request cap inside a polling loop. A poll is bounded by its OWN deadline (the *_TIMEOUT_S

@@ -68,6 +68,29 @@ def test_clippy_denies_warnings() -> None:
     assert "--all-targets" in clippy_arm.group(1)
 
 
+def _arm(name: str) -> str:
+    arm = re.search(rf"run_{name}\(\)\s*\{{(.*?)\n\}}", HOOK_SCRIPT.read_text(), re.S)
+    assert arm, f"scripts/engine-cargo-hook.sh has no run_{name} function"
+    return arm.group(1)
+
+
+@pytest.mark.parametrize("arm", ["clippy", "test", "doc"])
+def test_the_kernels_feature_is_linted_tested_and_documented(arm: str) -> None:
+    """`kernels` is off by default, so a default run never compiles TopK or the topk-bench client.
+
+    The arm must run a second leg with the feature on, scoped to the two crates that own
+    feature-gated code (so nothing else builds twice), and CI reaches it through the same arm.
+    """
+    body = _arm(arm)
+    assert re.search(r"KERNEL_PKGS\[@\]\}\"\s+\"\$\{KERNEL_FEATURES\[@\]\}\"", body), arm
+    script = HOOK_SCRIPT.read_text()
+    assert re.search(r"^KERNEL_PKGS=\(-p ot-engine-gpu -p ot-engine-server\)$", script, re.M)
+    assert re.search(r"^KERNEL_FEATURES=\(--features ot-engine-server/kernels\)$", script, re.M)
+    if arm == "clippy":
+        assert body.count("-D warnings") == 2
+        assert body.count("--all-targets") == 2
+
+
 def test_toolchain_pins_agree() -> None:
     engine = _toolchain_channel(ENGINE / "rust-toolchain.toml")
     builder = re.search(r"^FROM rust:(\d+\.\d+\.\d+)", DOCKERFILE.read_text(), re.M)

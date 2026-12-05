@@ -11,10 +11,35 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# Placeholders for the backend features of the server (plan section 2.1); the lane that owns this
-# crate makes each one enable its real dependency.
+[dependencies]
+ot-engine-core.workspace = true
+ot-engine-gpu.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
+tokio-util.workspace = true
+tracing.workspace = true
+# The model code. Optional: without a backend feature the crate is the runner, the stages and
+# the result mapping only, which is what the tests of everything above it use.
+speakrs = { workspace = true, optional = true }
+cudakit = { workspace = true, optional = true }
+futures-util = { workspace = true, features = ["alloc"] }
+
+[dev-dependencies]
+ot-engine-diar = { path = ".", features = ["test-support"] }
+hound.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
+
+# The backend features of the server (plan section 2.1) each select speakrs' matching backend.
 [features]
-cpu = []
-cuda-rtx30 = []
-cuda = []
+cpu = ["backend", "speakrs/cpu"]
+cuda-rtx30 = ["backend", "dep:cudakit", "speakrs/cuda-rtx30"]
+cuda = ["backend", "dep:cudakit", "speakrs/cuda"]
+# Internal: the real model code (`load`, `speakrs_backend`); every backend feature enables it.
+backend = ["dep:speakrs"]
+# Placeholder until the gender classifier lands in a follow-up lane (D9; not needed by G1).
 gender = []
+# The scripted backend of `fake`, for the tests of this crate and of the server.
+test-support = []

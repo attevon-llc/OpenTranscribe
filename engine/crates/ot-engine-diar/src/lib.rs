@@ -1,5 +1,11 @@
-//! The speakrs adapter: runner, Embed and result mapping.
-//!
-//! Owned by L1-E (docs/design/v080_opt_wave1_plan.md section 2.1). Empty until that lane lands.
+//! The speakrs adapter: the model runner, `Embed`, and the mapping of speakrs results onto the
+//! engine's types (L1-E, docs/design/v080_opt_wave1_plan.md section 7).
 
 #![forbid(unsafe_code)]
+
+pub mod error;
+pub mod result;
+pub mod types;
+
+pub use error::DiarError;
+pub use types::{DiarOptions, Diarization, SpeakerLabel};

@@ -13,7 +13,8 @@
 #   deny    cargo deny check (licences, bans, sources, advisories)
 #
 # Runs from engine/. CARGO_TARGET_DIR defaults to <repo>/.claude/tmp/cargo-target/hooks (never
-# into the tree); a lane exports its own. No gate needs a GPU, CUDA or a container.
+# into the tree); a lane exports its own. Incremental builds are off (engine/.cargo/config.toml) so the
+# target dir stays small. No gate needs a GPU, CUDA or a container.
 set -euo pipefail
 
 usage() {

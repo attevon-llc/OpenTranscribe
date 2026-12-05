@@ -1,3 +1,8 @@
+[build]
+# Incremental caches are the largest part of a target dir and are of no use to a gate run or a
+# lane that builds once (owner rule, 2026-12-05).
+incremental = false
+
 [alias]
 # `cargo xtask licences` etc.; the subcommands live in engine/xtask.
 xtask = "run --package xtask --"

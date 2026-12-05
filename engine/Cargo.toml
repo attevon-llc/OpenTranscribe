@@ -68,6 +68,18 @@ missing_errors_doc = "warn"
 missing_panics_doc = "warn"
 too_many_lines = "warn"
 
+# Build caches grow by gigabytes and the disk is shared (owner rule, 2026-12-05): the dev and
+# test profiles carry line tables only for our crates and no debug info for dependencies or
+# build scripts. Incremental compilation is off in .cargo/config.toml.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.dev.build-override]
+debug = false
+
 [profile.release]
 # Line tables keep profiles and panics readable at no runtime cost.
 debug = "line-tables-only"

@@ -9056,7 +9056,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/filters": {
+    "/api/search/facets": {
         parameters: {
             query?: never;
             header?: never;
@@ -9064,19 +9064,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Available Filters
-         * @description Return available filter options (speakers, tags, date range).
+         * Get Search Facets
+         * @description File counts per facet for the current query and selections (multi-select).
          *
-         *     Quarantined (DMCA/abuse takedown) files are excluded from every facet for
-         *     callers the review exemption does not reach, including the file's own owner —
-         *     same exemption as the results page's ``_drop_quarantined_search_hits``. The
-         *     exclusion is the ``availability`` field on the documents, inside the
-         *     aggregation query, so it holds at any number of taken-down files.
+         *     Takes the filter parameters of ``GET /api/search``; a facet's counts ignore its own
+         *     selection and apply every other. The counts come from the same scope the results use
+         *     (tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a
+         *     file the caller cannot see. Collection buckets the caller cannot see are dropped.
          *
          *     Returns:
-         *         Dict with speakers, tags, and date_range filter options.
+         *         Speakers, tags, languages, file types, collections and a monthly date histogram,
+         *         each bucket carrying a distinct-file count.
          */
-        get: operations["get_available_filters_api_search_filters_get"];
+        get: operations["get_search_facets_api_search_facets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9135,7 +9135,7 @@ export interface paths {
         put?: never;
         /**
          * Set Embedding Model
-         * @description Set the embedding model and reindex every user's transcripts.
+         * @description Set the embedding model: rebuild every user's transcripts into a new index, then swap.
          *
          *     The settings-UI entry point. It delegates to
          *     ``services/search/model_switch`` — it used to write the settings row and
@@ -9188,11 +9188,10 @@ export interface paths {
          *
          *     The model must be registered and deployed first. This will:
          *
-         *     1. Persist the model **and its dimension** to settings
-         *     2. Update the neural ingest pipeline with the new model
-         *     3. Recreate the index if the dimension changed
-         *     4. Dispatch a reindex for **every** user that owns transcripts
-         *     5. Reset search caches
+         *     1. Rebuild every user's transcripts into a new versioned index with the new
+         *        model (``chunk_rebuild.py``, #1232 Lane A)
+         *     2. At the swap: persist the model **and its dimension**, repoint the live
+         *        ingest pipeline, and move the aliases in one atomic call
          *
          *     Step 1 used to be missing (issue #437), so the reindex coordinator then read
          *     the *previous* dimension and recreated the index a second time at the wrong
@@ -9336,6 +9335,95 @@ export interface paths {
          *         Dict with undeploy status.
          */
         post: operations["undeploy_neural_model_api_search_models_neural__model_name__undeploy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rebuild Status
+         * @description The chunk-plane topology as the cluster reports it, and the active run if any.
+         */
+        get: operations["rebuild_status_api_search_rebuild_get"];
+        put?: never;
+        /**
+         * Start Rebuild
+         * @description Rebuild every transcript into a new index (optionally with another model), then swap.
+         *
+         *     Search keeps answering from the current index until the swap; the previous index stays
+         *     for ``SEARCH_INDEX_ROLLBACK_RETENTION_HOURS``. ``strategy="copy"`` applies a mapping change
+         *     to the current index and the current model without re-embedding (vectors are kept); it
+         *     takes no ``model_name``.
+         */
+        post: operations["start_rebuild_api_search_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Rebuild
+         * @description Stop a rebuild that is still building; its half-built index is deleted.
+         */
+        post: operations["cancel_rebuild_api_search_rebuild_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Rebuild
+         * @description End the rollback window now: delete the previous index (audited).
+         */
+        post: operations["finish_rebuild_api_search_rebuild_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/rebuild/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollback Rebuild
+         * @description Queue a swap back to the previous index (inside the rollback window only).
+         */
+        post: operations["rollback_rebuild_api_search_rebuild_rollback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14229,6 +14317,17 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Body_start_rebuild_api_search_rebuild_post */
+        Body_start_rebuild_api_search_rebuild_post: {
+            /** Model Name */
+            model_name?: string | null;
+            /**
+             * Strategy
+             * @default rebuild
+             * @enum {string}
+             */
+            strategy: "rebuild" | "copy";
+        };
         /** Body_update_ai_summary_setting_api_user_settings_ai_summary_put */
         Body_update_ai_summary_setting_api_user_settings_ai_summary_put: {
             /** Enabled */
@@ -14905,6 +15004,21 @@ export interface components {
              * @enum {string}
              */
             visibility: "organization" | "restricted";
+        };
+        /** CollectionFacetBucket */
+        CollectionFacetBucket: {
+            /**
+             * Count
+             * @description Distinct matching files
+             */
+            count: number;
+            /** Name */
+            name: string;
+            /**
+             * Uuid
+             * @description Collection public UUID, what `collection_uuid` takes
+             */
+            uuid: string;
         };
         /** CollectionMemberAdd */
         CollectionMemberAdd: {
@@ -16422,6 +16536,22 @@ export interface components {
              * @default false
              */
             force_regenerate: boolean;
+        };
+        /**
+         * FacetBucket
+         * @description One facet value and the number of distinct FILES (not chunks) that carry it.
+         */
+        FacetBucket: {
+            /**
+             * Count
+             * @description Distinct matching files
+             */
+            count: number;
+            /**
+             * Key
+             * @description Facet value (speaker, tag, language, file type or month)
+             */
+            key: string;
         };
         /**
          * FileStatus
@@ -20924,6 +21054,30 @@ export interface components {
             subject_type: "org_member" | "organization";
             /** Subject User Uuid */
             subject_user_uuid?: string | null;
+        };
+        /**
+         * SearchFacets
+         * @description File counts per facet for the current query, within the caller's own scope.
+         *
+         *     Counts are over the keyword matches of the query (an empty query counts every visible
+         *     file); semantic-only matches are not counted.
+         */
+        SearchFacets: {
+            /** Collections */
+            collections: components["schemas"]["CollectionFacetBucket"][];
+            /**
+             * Dates
+             * @description Monthly histogram; key is ISO month start
+             */
+            dates: components["schemas"]["FacetBucket"][];
+            /** File Types */
+            file_types: components["schemas"]["FacetBucket"][];
+            /** Languages */
+            languages: components["schemas"]["FacetBucket"][];
+            /** Speakers */
+            speakers: components["schemas"]["FacetBucket"][];
+            /** Tags */
+            tags: components["schemas"]["FacetBucket"][];
         };
         /**
          * SegmentSpeakerUpdate
@@ -37782,9 +37936,40 @@ export interface operations {
             };
         };
     };
-    get_available_filters_api_search_filters_get: {
+    get_search_facets_api_search_facets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Search query; empty counts every visible file */
+                q?: string;
+                /** @description Selected speaker names */
+                speakers?: string[];
+                /** @description Selected tags */
+                tags?: string[];
+                /** @description Selected from date (ISO format) */
+                date_from?: string | null;
+                /** @description Selected to date (ISO format) */
+                date_to?: string | null;
+                /** @description Selected file type: audio, video */
+                file_type?: string[] | null;
+                /** @description Selected collection integer ID */
+                collection_id?: number | null;
+                /** @description Selected collection UUID */
+                collection_uuid?: string | null;
+                /** @description Minimum duration in seconds */
+                min_duration?: number | null;
+                /** @description Maximum duration in seconds */
+                max_duration?: number | null;
+                /** @description Minimum file size in bytes */
+                min_file_size?: number | null;
+                /** @description Maximum file size in bytes */
+                max_file_size?: number | null;
+                /** @description Selected language code */
+                language?: string | null;
+                /** @description Filter by filename/title (substring) */
+                title_filter?: string | null;
+                /** @description Scope to a single file (its UUID) */
+                file_uuid?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37797,9 +37982,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SearchFacets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -38056,6 +38248,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebuild_status_api_search_rebuild_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    start_rebuild_api_search_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Body_start_rebuild_api_search_rebuild_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_rebuild_api_search_rebuild_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    finish_rebuild_api_search_rebuild_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    rollback_rebuild_api_search_rebuild_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

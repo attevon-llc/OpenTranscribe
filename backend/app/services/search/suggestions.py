@@ -1,4 +1,4 @@
-"""Autocomplete suggestions and the filter-options facets.
+"""Autocomplete suggestions.
 
 Both exclude trashed and quarantined files inside the query, through the ACL clause
 (``access_filter_clause``) and the ``availability`` field the takedown and trash actions stamp;
@@ -10,7 +10,6 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.exceptions import ServiceUnavailableError
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.opensearch_service import client as _client
 from app.services.search.access_filter import access_filter_clause
@@ -131,87 +130,3 @@ def get_suggestions(
         logger.exception(f"Error getting suggestions: {e}")
 
     return suggestions[:limit]
-
-
-def get_available_filters(
-    user_id: int,
-    organization_id: int | None = None,
-    is_admin: bool = False,
-    exclude_file_uuids: list[str] | None = None,
-) -> dict[str, Any]:
-    """Return available filter options for the current user.
-
-    Args:
-        user_id: Current user ID.
-        organization_id: Active org id (None = personal) — tenant gate.
-        is_admin: The quarantine review exemption, as on the results page
-            (``search.py``'s ``_drop_quarantined_search_hits``). Trashed files are
-            never in a facet.
-        exclude_file_uuids: The caller's hidden files (issue #1102), left out of
-            every facet.
-
-    Returns:
-        Dict with speakers, tags, and date_range.
-
-    Raises:
-        ServiceUnavailableError: The aggregation query failed.
-    """
-    if not _client.opensearch_client:
-        return {"speakers": [], "tags": [], "date_range": {}}
-
-    index_name = read_alias()
-
-    if not _chunks_index_verified(_client.opensearch_client, index_name):
-        return {"speakers": [], "tags": [], "date_range": {}}
-
-    from app.services.search.tenant_scope import org_filter_clauses
-
-    # A facet is an aggregation with no hit list a post-filter could correct, so the takedown
-    # and the trash are excluded inside the query (the ACL clause's `availability` term).
-    query_filter: list[dict[str, Any]] = [
-        access_filter_clause(user_id, organization_id, include_quarantined=is_admin),
-        *org_filter_clauses(organization_id),
-        # Addendum G3: facet counts are per-document, so
-        # digest sections would inflate every speaker and
-        # tag bucket by a file-shaped amount.
-        chunk_plane_clause(),
-        *exclude_files_clauses(exclude_file_uuids),
-    ]
-
-    try:
-        response = _client.opensearch_client.search(
-            index=index_name,
-            body={
-                "size": 0,
-                "query": {"bool": {"filter": query_filter}},
-                "aggs": {
-                    "speakers": {"terms": {"field": "speaker", "size": 100}},
-                    "tags": {"terms": {"field": "tags", "size": 100}},
-                    "date_range": {"stats": {"field": "upload_time"}},
-                },
-            },
-        )
-
-        aggs = response.get("aggregations", {})
-        speakers = [
-            {"name": b["key"], "count": b["doc_count"]}
-            for b in aggs.get("speakers", {}).get("buckets", [])
-        ]
-        tags = [
-            {"name": b["key"], "count": b["doc_count"]}
-            for b in aggs.get("tags", {}).get("buckets", [])
-        ]
-        date_stats = aggs.get("date_range", {})
-
-        return {
-            "speakers": speakers,
-            "tags": tags,
-            "date_range": {
-                "min": date_stats.get("min_as_string"),
-                "max": date_stats.get("max_as_string"),
-            },
-        }
-    except Exception as e:
-        # Empty facets are a legitimate answer; an unreachable cluster is not.
-        logger.error("Error getting filters: %s", e, exc_info=True)
-        raise ServiceUnavailableError("Search filters are temporarily unavailable.") from e

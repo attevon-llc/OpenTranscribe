@@ -124,7 +124,7 @@ def _extra_shapes(
     from app.services.search.suggestions import get_suggestions
 
     def facets(_index: int) -> Any:
-        return service.get_available_filters(user_id=user_id, organization_id=organization_id)
+        return service.get_facets('', user_id=user_id, organization_id=organization_id)
 
     def suggest(index: int) -> Any:
         return get_suggestions(

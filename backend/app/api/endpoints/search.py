@@ -31,6 +31,7 @@ from app.core.constants import SEARCH_MAX_PAGE_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.search_facets import SearchFacets
 from app.services.collection_visibility import resolve_collection_filter
 from app.services.file_availability import unavailable_list_exempt
 from app.services.hidden_media_service import hidden_uuids
@@ -463,35 +464,79 @@ def search_suggestions(
     )
 
 
-@router.get("/filters")
-def get_available_filters(
+@router.get("/facets", response_model=SearchFacets)
+def get_search_facets(
+    q: str = Query("", description="Search query; empty counts every visible file"),
+    speakers: list[str] = Query(None, description="Selected speaker names"),
+    tags: list[str] = Query(None, description="Selected tags"),
+    date_from: str | None = Query(None, description="Selected from date (ISO format)"),
+    date_to: str | None = Query(None, description="Selected to date (ISO format)"),
+    file_type: list[str] | None = Query(None, description="Selected file type: audio, video"),
+    collection_id: int | None = Query(None, description="Selected collection integer ID"),
+    collection_uuid: UUID | None = Query(None, description="Selected collection UUID"),
+    min_duration: float | None = Query(None, description="Minimum duration in seconds"),
+    max_duration: float | None = Query(None, description="Maximum duration in seconds"),
+    min_file_size: int | None = Query(None, description="Minimum file size in bytes"),
+    max_file_size: int | None = Query(None, description="Maximum file size in bytes"),
+    language: str | None = Query(None, description="Selected language code"),
+    title_filter: str | None = Query(None, description="Filter by filename/title (substring)"),
+    file_uuid: str | None = Query(None, description="Scope to a single file (its UUID)"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> dict[str, Any]:
-    """
-    Return available filter options (speakers, tags, date range).
+    """File counts per facet for the current query and selections (multi-select).
 
-    Quarantined (DMCA/abuse takedown) files are excluded from every facet for
-    callers the review exemption does not reach, including the file's own owner —
-    same exemption as the results page's ``_drop_quarantined_search_hits``. The
-    exclusion is the ``availability`` field on the documents, inside the
-    aggregation query, so it holds at any number of taken-down files.
+    Takes the filter parameters of ``GET /api/search``; a facet's counts ignore its own
+    selection and apply every other. The counts come from the same scope the results use
+    (tenant, ACL, trashed and quarantined files, hidden files), so a facet never counts a
+    file the caller cannot see. Collection buckets the caller cannot see are dropped.
 
     Returns:
-        Dict with speakers, tags, and date_range filter options.
+        Speakers, tags, languages, file types, collections and a monthly date histogram,
+        each bucket carrying a distinct-file count.
     """
+    from app.services.search.facet_collections import label_collection_buckets
     from app.services.search.hybrid_search_service import HybridSearchService
 
-    hidden = hidden_uuids(db, ctx.user.id)
+    _require_iso_date_bounds(date_from=date_from, date_to=date_to)
+    if collection_uuid is not None and collection_id is not None:
+        raise HTTPException(
+            status_code=400, detail="Pass collection_uuid or collection_id, not both"
+        )
+    collection_id = resolve_collection_filter(
+        db,
+        user_id=ctx.user.id,
+        organization_id=ctx.org_id,
+        collection_uuid=collection_uuid,
+        collection_id=collection_id,
+    )
+    hidden = [] if file_uuid else hidden_uuids(db, ctx.user.id)
     # The facet aggregation is an OpenSearch round trip: release the request transaction
-    # first (concurrency audit F4).
+    # first (concurrency audit F4); the collection names reopen a short one afterwards.
     db.close()
 
-    search_service = HybridSearchService()
-    return search_service.get_available_filters(
+    facets = HybridSearchService().get_facets(
+        q,
         user_id=ctx.user.id,
         organization_id=ctx.org_id,
         is_admin=unavailable_list_exempt(ctx.bypass),
         exclude_file_uuids=hidden,
+        speakers=speakers,
+        tags=tags,
+        date_from=date_from,
+        date_to=date_to,
+        file_type=file_type,
+        collection_id=collection_id,
+        min_duration=min_duration,
+        max_duration=max_duration,
+        min_file_size=min_file_size,
+        max_file_size=max_file_size,
+        language=language,
+        title_filter=title_filter,
+        file_uuid=file_uuid,
     )
+    facets["collections"] = label_collection_buckets(
+        db, ctx.user.id, ctx.org_id, facets["collections"]
+    )
+    return facets

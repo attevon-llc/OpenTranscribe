@@ -290,6 +290,19 @@ repos:
         additional_dependencies: ["bandit[toml]"]
         stages: [pre-push]
 
+  # engine/config/models.gen.json (the engine's model descriptors) is generated from
+  # backend/app/core/local_asr_catalog.py, and the catalog's repo_id / revision must equal the
+  # manifest set of the same engine_id. Standard library only, so it runs
+  # in the bare pre-commit CI job at the commit stage like every other fast guard.
+  - repo: local
+    hooks:
+      - id: engine-model-catalog-drift
+        name: engine model descriptors match the local ASR catalog
+        entry: python3 scripts/generate-engine-model-catalog.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/core/local_asr_catalog\.py|engine/(config/models\.gen\.json|models/manifest\.toml)|scripts/generate-engine-model-catalog\.py)$
+
   # backend/openapi.json is generated from the app's routes and schemas, so any docstring or
   # model change can leave it stale. CI checks it in the backend-tests job (it needs torch,
   # which the bare pre-commit job lacks), so this is the local mirror: the check imports the

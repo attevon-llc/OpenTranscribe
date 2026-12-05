@@ -1,1 +1,410 @@
-{"schema": "ot-engine-models/v1", "models": []}
+{
+  "models": [
+    {
+      "catalog_id": "large-v3-turbo",
+      "engine_id": "whisper-large-v3-turbo",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-large-v3-turbo"
+      },
+      "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "large-v3",
+      "engine_id": "whisper-large-v3",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-large-v3"
+      },
+      "repo_id": "Systran/faster-whisper-large-v3",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "large-v2",
+      "engine_id": "whisper-large-v2",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-large-v2"
+      },
+      "repo_id": "Systran/faster-whisper-large-v2",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "large-v1",
+      "engine_id": "whisper-large-v1",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-large-v1"
+      },
+      "repo_id": "Systran/faster-whisper-large-v1",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "medium",
+      "engine_id": "whisper-medium",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-medium"
+      },
+      "repo_id": "Systran/faster-whisper-medium",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "medium.en",
+      "engine_id": "whisper-medium.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-medium.en"
+      },
+      "repo_id": "Systran/faster-whisper-medium.en",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "small",
+      "engine_id": "whisper-small",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-small"
+      },
+      "repo_id": "Systran/faster-whisper-small",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "small.en",
+      "engine_id": "whisper-small.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-small.en"
+      },
+      "repo_id": "Systran/faster-whisper-small.en",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "base",
+      "engine_id": "whisper-base",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-base"
+      },
+      "repo_id": "Systran/faster-whisper-base",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "base.en",
+      "engine_id": "whisper-base.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-base.en"
+      },
+      "repo_id": "Systran/faster-whisper-base.en",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "tiny",
+      "engine_id": "whisper-tiny",
+      "english_only": false,
+      "family": "whisper",
+      "languages": "whisper-99",
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-tiny"
+      },
+      "repo_id": "Systran/faster-whisper-tiny",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe",
+        "translate"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "tiny.en",
+      "engine_id": "whisper-tiny.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/openai/whisper-tiny.en"
+      },
+      "repo_id": "Systran/faster-whisper-tiny.en",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "nyrahealth/faster_CrisperWhisper",
+      "engine_id": "whisper-crisperwhisper",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": false,
+        "id": "CC-BY-NC-4.0",
+        "url": "https://huggingface.co/nyrahealth/CrisperWhisper"
+      },
+      "repo_id": "nyrahealth/faster_CrisperWhisper",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "restricted",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "crisperwhisper"
+    },
+    {
+      "catalog_id": "parakeet-tdt-0.6b-v3",
+      "engine_id": "parakeet-tdt-0_6b-v3",
+      "english_only": false,
+      "family": "parakeet",
+      "languages": [
+        "bg",
+        "cs",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "fi",
+        "fr",
+        "hr",
+        "hu",
+        "it",
+        "lt",
+        "lv",
+        "mt",
+        "nl",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "sk",
+        "sl",
+        "sv",
+        "uk"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "CC-BY-4.0",
+        "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+      },
+      "repo_id": "avencera/parakeet-tdt-0.6b-v3-cuda",
+      "runtimes": [
+        "scriptrs"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 80,
+      "timing_offset_ms": -40,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "parakeet-tdt-0.6b-v2",
+      "engine_id": "parakeet-tdt-0_6b-v2",
+      "english_only": true,
+      "family": "parakeet",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "CC-BY-4.0",
+        "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2"
+      },
+      "repo_id": "avencera/parakeet-tdt-0.6b-v2-cuda",
+      "runtimes": [
+        "scriptrs"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 80,
+      "timing_offset_ms": -40,
+      "word_normaliser": "none"
+    }
+  ],
+  "schema": "ot-engine-models/v1"
+}

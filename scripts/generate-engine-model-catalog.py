@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors.
+
+The descriptors (schema ``ot-engine-models/v1``, read by ``ot-engine-asr/src/descriptors.rs``)
+are generated from the one Python catalog, ``backend/app/core/local_asr_catalog.py``, so the
+engine and the app never keep two lists of models.
+
+    python3 scripts/generate-engine-model-catalog.py --write   # regenerate the file
+    python3 scripts/generate-engine-model-catalog.py --check   # verify it (pre-commit and CI)
+
+``--check`` fails when the file differs from what the catalog generates, when a catalog entry's
+``repo_id`` or ``revision`` differs from the ``engine/models/manifest.toml`` set of the same
+``engine_id``, or when an entry the engine serves (``engine_served``) has no set. The file
+hashes are the manifest's job and are not read here.
+
+The output is the standard-library ``json`` module with sorted keys and a fixed indent, so it is
+byte-stable and no serialiser is hand-written. Needs no running stack and no installed packages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tomllib
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+REPO = Path(__file__).resolve().parents[1]
+SCHEMA = 'ot-engine-models/v1'
+GENERATED = REPO / 'engine' / 'config' / 'models.gen.json'
+MANIFEST = REPO / 'engine' / 'models' / 'manifest.toml'
+
+
+def _catalog() -> ModuleType:
+    """The catalog module, imported from the repository (it is stdlib only, so no venv)."""
+    sys.path.insert(0, str(REPO / 'backend'))
+    from app.core import local_asr_catalog
+
+    return local_asr_catalog
+
+
+def descriptor(model: Any) -> dict[str, Any]:
+    """The ``ot-engine-models/v1`` object of one catalog entry."""
+    return {
+        'engine_id': model.engine_id,
+        'catalog_id': model.id,
+        'repo_id': model.repo_id,
+        'family': model.family,
+        'runtimes': list(model.runtimes),
+        'tier': model.tier,
+        'languages': model.languages if isinstance(model.languages, str) else list(model.languages),
+        'tasks': list(model.tasks),
+        'english_only': model.english_only,
+        'timestamp_grid_ms': model.timestamp_grid_ms,
+        'timing_offset_ms': model.timing_offset_ms,
+        'word_normaliser': model.word_normaliser,
+        'licence': {
+            'id': model.licence_id,
+            'commercial_use': model.commercial_use,
+            'acceptance_required': model.acceptance_required,
+            'url': model.licence_url,
+        },
+    }
+
+
+def render(models: tuple[Any, ...]) -> str:
+    """The file text for ``models``: catalog order, sorted keys, trailing newline."""
+    document = {'schema': SCHEMA, 'models': [descriptor(m) for m in models]}
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + '\n'
+
+
+def manifest_problems(models: tuple[Any, ...], manifest: dict) -> list[str]:
+    """Disagreements between the catalog's pins and the manifest's sets of the same engine id."""
+    sets = manifest.get('sets', {})
+    found: list[str] = []
+    for model in models:
+        section = sets.get(model.engine_id)
+        if section is None:
+            if model.engine_served:
+                found.append(
+                    f'{model.engine_id}: served by the engine but has no manifest set '
+                    f'in {MANIFEST.relative_to(REPO)}'
+                )
+            continue
+        for field, wanted in (('repository', model.repo_id), ('revision', model.revision)):
+            if section.get(field) != wanted:
+                found.append(
+                    f'{model.engine_id}: manifest {field} {section.get(field)!r} differs '
+                    f"from the catalog's {wanted!r}"
+                )
+    return found
+
+
+def problems(models: tuple[Any, ...] | None = None) -> list[str]:
+    """Everything ``--check`` reports; empty when the tree is consistent."""
+    models = _catalog().LOCAL_ASR_MODELS if models is None else models
+    found: list[str] = []
+    current = GENERATED.read_text(encoding='utf-8') if GENERATED.exists() else ''
+    if current != render(models):
+        found.append(
+            f'{GENERATED.relative_to(REPO)} is out of date: '
+            'run python3 scripts/generate-engine-model-catalog.py --write'
+        )
+    manifest = tomllib.loads(MANIFEST.read_text(encoding='utf-8'))
+    return found + manifest_problems(models, manifest)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--write', action='store_true', help='regenerate the descriptor file')
+    mode.add_argument('--check', action='store_true', help='verify it; exit 1 on any problem')
+    args = parser.parse_args(argv)
+    if args.write:
+        GENERATED.write_text(render(_catalog().LOCAL_ASR_MODELS), encoding='utf-8')
+        print(f'wrote {GENERATED.relative_to(REPO)}')
+        return 0
+    found = problems()
+    for line in found:
+        print(f'ERROR: {line}', file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

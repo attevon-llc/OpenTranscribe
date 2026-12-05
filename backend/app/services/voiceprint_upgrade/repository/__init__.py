@@ -46,6 +46,7 @@ from app.services.voiceprint_upgrade.repository.reviews import count_open_review
 from app.services.voiceprint_upgrade.repository.reviews import get_review
 from app.services.voiceprint_upgrade.repository.reviews import insert_reviews
 from app.services.voiceprint_upgrade.repository.reviews import list_reviews
+from app.services.voiceprint_upgrade.repository.reviews import reown_reviews
 from app.services.voiceprint_upgrade.repository.reviews import resolve_review
 from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews_of_owner
 from app.services.voiceprint_upgrade.repository.reviews import void_open_reviews_of_speakers
@@ -105,6 +106,7 @@ __all__ = [
     "open_run",
     "profiles_to_rebuild",
     "replace_totals",
+    "reown_reviews",
     "resolve_review",
     "review_csv_page",
     "scopes_of_speakers",

@@ -390,3 +390,62 @@ def test_a_held_files_speakers_stay_with_their_owner_even_when_tenant_stamped(go
 
     assert result.counts["speakers"] == 0
     assert _owner_of(gov.db, Speaker, speaker.id) == gov.alice.id
+
+
+def _open_review(db, file: MediaFile, owner_id: int) -> int:
+    from app.services.voiceprint_upgrade import repository as upgrade_repo
+    from app.services.voiceprint_upgrade.repository.reviews import NewReview
+    from app.services.voiceprint_upgrade.vocab import ReviewReason
+
+    speaker, _ = _pipeline_speaker(db, file)
+    upgrade_repo.insert_reviews(
+        db,
+        [
+            NewReview(
+                speaker_id=speaker.id,
+                media_file_id=file.id,
+                owner_user_id=owner_id,
+                organization_id=file.organization_id,
+                reason=ReviewReason.LOW_CONFIDENCE,
+            )
+        ],
+    )
+    db.commit()
+    return int(speaker.id)
+
+
+def _review_owner(db, speaker_id: int) -> int | None:
+    from sqlalchemy import text
+
+    row = db.execute(
+        text("SELECT owner_user_id FROM speaker_identity_review WHERE speaker_id = :s"),
+        {"s": speaker_id},
+    ).first()
+    return int(row[0]) if row else None
+
+
+def test_voiceprint_upgrade_reviews_follow_their_file(gov, search):
+    from app.services.voiceprint_upgrade import repository as upgrade_repo
+    from app.services.voiceprint_upgrade.repository.reviews import ReviewScope
+
+    _world(gov)
+    speaker_id = _open_review(gov.db, gov.file(gov.alice), gov.alice.id)
+
+    result = oct_.transfer_org_content(
+        gov.db, organization_id=gov.org.id, from_user_id=gov.alice.id, actor=gov.admin
+    )
+
+    assert result.counts["speaker_identity_reviews"] == 1
+    assert _review_owner(gov.db, speaker_id) == gov.admin.id
+    assert upgrade_repo.list_reviews(gov.db, ReviewScope(owner_user_id=gov.alice.id)) == []
+    assert len(upgrade_repo.list_reviews(gov.db, ReviewScope(owner_user_id=gov.admin.id))) == 1
+
+
+def test_deleting_an_account_keeps_the_handed_over_files_reviews(gov, search, _no_external):
+    _world(gov)
+    speaker_id = _open_review(gov.db, gov.file(gov.alice), gov.alice.id)
+
+    user_deletion_service.delete_user_account(gov.db, gov.alice)
+
+    gov.db.expire_all()
+    assert _review_owner(gov.db, speaker_id) == gov.admin.id, "the review was cascade-dropped"

@@ -284,3 +284,25 @@ def void_open_reviews_of_owner(
         .execution_options(synchronize_session=False)
     )
     return rows_changed(result)
+
+
+def reown_reviews(
+    db: Session, media_file_ids: Sequence[int], *, from_user_id: int, to_user_id: int
+) -> int:
+    """Hand a departing member's reviews of these files to the new owner; return rows moved.
+
+    Reviews follow their file in an organization content transfer, like its speakers do
+    (``org_content_transfer._FILE_TABLES``): the old owner stops seeing them, and deleting the
+    old account (``owner_user_id`` ON DELETE CASCADE) no longer drops them.
+    """
+    ids = sorted({int(i) for i in media_file_ids})
+    if not ids:
+        return 0
+    review = SpeakerIdentityReview
+    result = db.execute(
+        update(review)
+        .where(review.media_file_id.in_(ids), review.owner_user_id == from_user_id)
+        .values(owner_user_id=to_user_id)
+        .execution_options(synchronize_session=False)
+    )
+    return rows_changed(result)

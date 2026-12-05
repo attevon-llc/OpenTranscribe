@@ -216,8 +216,8 @@ services:
       # through the same host directory and reloads it with the Refresh Search Analyzer API
       # (https://docs.opensearch.org/latest/im-plugin/refresh-analyzer/). Read-only here.
       # A host bind is not namespaced by the compose project and the backend WRITES this one, so
-      # `opentr.sh start --fresh` exports its own SEARCH_SYNONYMS_HOST_DIR (.fresh/<name>/, made
-      # before compose runs: scripts/lib/fresh-synonyms.sh).
+      # a --fresh stack replaces both mounts with its own `.fresh/<name>/` directory through an
+      # overlay in its compose chain (scripts/lib/fresh-synonyms.sh).
       - ${SEARCH_SYNONYMS_HOST_DIR:-${MODEL_CACHE_DIR:-./models}/opensearch-synonyms}:/usr/share/opensearch/config/analysis:ro
     ports:
       # Loopback-only (reached internally as opensearch:9200).

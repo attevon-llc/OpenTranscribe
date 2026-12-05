@@ -27,9 +27,11 @@
 - **Not offered:** per-tenant synonyms (an index analyzer is per index), a file upload, multi-word
   synonym highlighting (a synonym hit has no `<mark>`; SQ-H owns highlights).
 - **`--fresh` isolation:** a fresh stack gets `.fresh/<name>/opensearch-synonyms`, created with
-  `$CONTAINER_UID_GID` before compose runs and removed by `fresh-destroy`
-  (`scripts/lib/fresh-synonyms.sh`; guarded by `test_fresh_synonyms_dir_isolation.py`). Only `start`
-  exports it, so other commands on a fresh stack resolve the default directory.
+  `$CONTAINER_UID_GID` before compose runs, plus an overlay `.fresh/<name>/synonyms.yml` that replaces
+  both mounts. The overlay joins `start`'s chain and `fresh_compose_chain`, which every other fresh
+  command (stop, status, restart-*, restart-db, logs, shell) builds its chain from, so none can reach
+  compose with the default directory. `fresh-destroy` removes both (`scripts/lib/fresh-synonyms.sh`,
+  `test_fresh_synonyms_dir_isolation.py`). `reset`/`rebuild-*` do not act on `--fresh` at all.
 
 ## Language fields
 

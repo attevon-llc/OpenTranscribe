@@ -167,22 +167,24 @@ def _irregular_cuts(length: int, step: int) -> list[int]:
 
 @pytest.mark.parametrize("size", [7, 100, 4096, 65536, 1 << 30])
 def test_result_chunks_reassemble_at_fixed_sizes(size: int) -> None:
-    data = _job_result_from_raw(_raw()).SerializeToString()
+    expected = _job_result_from_raw(_raw())
+    data = expected.SerializeToString()
 
     out = _assemble(_chunks(data, list(range(size, len(data), size))), max_bytes=len(data))
 
-    assert out is not None
-    assert out.SerializeToString() == data
+    # Message equality, not byte equality: protobuf leaves map-field order unspecified on
+    # serialisation (JobResult has map fields), so re-serialised bytes can legitimately differ.
+    assert out == expected
 
 
 @pytest.mark.parametrize("step", [1, 13, 997])
 def test_result_chunks_reassemble_at_uneven_sizes(step: int) -> None:
-    data = _job_result_from_raw(_raw()).SerializeToString()
+    expected = _job_result_from_raw(_raw())
+    data = expected.SerializeToString()
 
     out = _assemble(_chunks(data, _irregular_cuts(len(data), step)), max_bytes=len(data))
 
-    assert out is not None
-    assert out.SerializeToString() == data
+    assert out == expected
 
 
 def test_single_byte_chunks_reassemble() -> None:

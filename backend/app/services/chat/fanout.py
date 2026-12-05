@@ -25,6 +25,7 @@ from app.services.chat.trace import emit as emit_trace
 from app.services.chat.turn import _check_cancelled
 from app.services.llm_budget import LLMBudgetExceededError
 from app.services.llm_service import LLMEndpointBlockedError
+from app.services.search.chunk_index_topology import read_alias
 
 if TYPE_CHECKING:
     from app.services.chat.aggregation import AggregationResult
@@ -166,7 +167,6 @@ def _run_plan_fanout(
 
     wants_counted = decision.wants_aggregate or "counted" in plan.wants
     if wants_counted:
-        from app.core.config import settings as settings_config
         from app.services.chat.aggregation_service import answer_aggregation
         from app.services.opensearch_service import get_opensearch_client
 
@@ -179,7 +179,7 @@ def _run_plan_fanout(
                     decision,
                     session_factory=session_scope,
                     client=get_opensearch_client(),
-                    index=settings_config.OPENSEARCH_CHUNKS_INDEX,
+                    index=read_alias(),
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,

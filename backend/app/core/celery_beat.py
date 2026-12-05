@@ -38,6 +38,13 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=0, hour="*/6"),  # Every 6 hours
         "options": {"queue": "cpu", "priority": 8},  # CPUPriority.MAINTENANCE
     },
+    "chunk-index-maintain": {
+        "task": "search.chunk_index_maintain",
+        # #1232 Lane A: migrates a legacy concrete chunk index behind the aliases once, ends
+        # an expired rollback window, and re-drives a rebuild whose swap message was lost.
+        "schedule": crontab(minute=17),
+        "options": {"queue": "utility", "priority": 5},  # UtilityPriority.ROUTINE
+    },
     "search-index-sweep": {
         "task": "search_index_sweep",
         # Durable backstop for issue #1182: re-dispatches completed files whose search
@@ -259,6 +266,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "reclaim-lost-tasks": BeatEffect.MUTATING,  # replays tasks a dead worker lost
     "search-index-maintenance": BeatEffect.MUTATING,  # dispatches reindexing
     "search-index-sweep": BeatEffect.MUTATING,  # re-dispatches failed indexing
+    "chunk-index-maintain": BeatEffect.MUTATING,  # migrates / retires chunk indices
     "neural-search-bootstrap": BeatEffect.MUTATING,  # registers/deploys the OpenSearch model
     "opensearch-orphan-cleanup": BeatEffect.MUTATING,  # deletes index documents
     "embedding-consistency-check": BeatEffect.MUTATING,  # dispatches GPU repair batches

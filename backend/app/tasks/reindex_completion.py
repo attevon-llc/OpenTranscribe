@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.constants import NOTIFICATION_TYPE_REINDEX_COMPLETE
 from app.core.constants import NOTIFICATION_TYPE_REINDEX_PROGRESS
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.reindex_cancel import clear_cancel
 from app.tasks.reindex_index_ops import _force_merge_after_reindex
 from app.tasks.reindex_index_ops import _refresh_index_and_clear_cache
@@ -194,8 +195,9 @@ def _cleanup_orphaned_chunks(user_id: int, indexed_file_uuids: set[str]) -> int 
             return 0
 
         # Get all file_uuids in the chunks index for this user
+        # Read through the READ alias: the write alias can span a building index.
         agg_resp = os_client.search(
-            index=index_name,
+            index=read_alias(),
             body={
                 "size": 0,
                 # G4 on the detection side: a file is "present in the index" when

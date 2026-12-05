@@ -154,6 +154,17 @@ class FakeRedis:
         bucket -= removed
         return len(removed)
 
+    def scard(self, name: str) -> int:
+        return len(self.sets.get(name, ()))
+
+    def spop(self, name: str, count: int | None = None) -> list[str] | str | None:
+        bucket = self.sets.get(name, builtins.set())
+        taken = sorted(bucket)[: 1 if count is None else count]
+        bucket -= builtins.set(taken)
+        if count is None:
+            return taken[0] if taken else None
+        return taken
+
     # --- sorted sets (the per-file infrastructure-requeue counter) ---------------------------
     def zincrby(self, name: str, amount: float, value: str) -> float:
         bucket = self.zsets.setdefault(name, {})

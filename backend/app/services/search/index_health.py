@@ -35,8 +35,8 @@ from app.core.config import settings
 from app.services.opensearch_service import probe_knn_health
 from app.services.opensearch_service import reopen_index
 from app.services.opensearch_service import reset_knn_health_cache
+from app.services.search import chunk_index_topology as topology
 from app.services.search.index_admin import ensure_chunks_index_exists
-from app.services.search.index_schema import CHUNKS_ALIAS_NAME
 
 if TYPE_CHECKING:
     from app.services.opensearch_service.client import KnnProbeResult
@@ -157,14 +157,52 @@ def clear_corruption_notice(index_name: str) -> None:
         logger.exception(f"Could not clear the corruption notice for {index_name}: {e}")
 
 
+def _replace_live_index(client: object) -> bool:
+    """Swap an empty versioned index in for the corrupt live one, in ONE ``_aliases`` call.
+
+    ``remove_index`` deletes the corrupt index inside the same atomic request that points both
+    aliases at the new one (``chunk_index_topology.migration_actions``), so no writer can
+    auto-create a concrete ``transcript_chunks`` in between. A build in progress is abandoned:
+    it was being verified against the index now known to be corrupt. A retained index (a
+    rollback window) is left in the write alias untouched.
+    """
+    from app.services.opensearch_service.alias_swap import apply_alias_actions
+    from app.services.search import chunk_index_topology as topology
+    from app.services.search import chunk_rebuild
+    from app.services.search import chunk_rebuild_run as runs
+    from app.services.search.index_admin import create_versioned_index
+    from app.services.search.index_admin import current_target_spec
+
+    current = topology.describe(client)
+    live = current.live_index
+    if live is None:
+        # Nothing to replace: create the plane from scratch.
+        return ensure_chunks_index_exists()
+    run = runs.active_run()
+    if run is not None and run.state == runs.RebuildState.BUILDING.value:
+        chunk_rebuild.fail(run, "The rebuild was abandoned: the live index was corrupt.")
+    replacement = topology.next_index_name(topology.list_versioned_indices(client))
+    try:
+        create_versioned_index(replacement, current_target_spec())
+        apply_alias_actions(client, topology.migration_actions(live, replacement))
+    except OpenSearchException:
+        logger.exception(f"Could not replace the corrupt chunk index {live}")
+        return False
+    topology.bump_generation()
+    logger.warning(f"Replaced corrupt chunk index {live} with empty {replacement}; re-embedding")
+    return True
+
+
 def rebuild_chunks_index() -> bool:
     """Delete and recreate ``transcript_chunks``, then re-embed every owner's corpus.
 
     The chunk plane has no per-chunk mirror in Postgres to copy back the way
     ``rebuild_speaker_index`` does — its source of truth is ``transcript_segment``,
     re-chunked and re-embedded through the neural ingest pipeline. That is exactly
-    what the reindex coordinator does, so repair here is delete + recreate + fan
-    the coordinator out.
+    what the reindex coordinator does, so repair here is replace the corrupt live
+    index with an empty versioned one (one atomic alias call) + fan the coordinator
+    out. A non-destructive rebuild (``chunk_rebuild.py``) cannot help here: it
+    verifies the new index against the live one, which is the corrupt one.
 
     Returns:
         True if the index was recreated and reindexing was dispatched.
@@ -194,23 +232,7 @@ def rebuild_chunks_index() -> bool:
             )
             return False
 
-        try:
-            if opensearch_client.indices.exists_alias(name=CHUNKS_ALIAS_NAME):
-                opensearch_client.indices.delete_alias(index=index_name, name=CHUNKS_ALIAS_NAME)
-                logger.info(f"Removed alias '{CHUNKS_ALIAS_NAME}' ahead of rebuild")
-        except OpenSearchException as e:  # a missing alias must not block the rebuild
-            logger.info(
-                f"No alias '{CHUNKS_ALIAS_NAME}' to remove before rebuild ({e})", exc_info=True
-            )
-
-        opensearch_client.indices.delete(index=index_name, ignore=[404])
-        logger.warning(f"Deleted corrupted index {index_name}; recreating from mapping")
-
-        # ensure_chunks_index_exists, NOT recreate_index_for_dimension: the latter
-        # short-circuits when the declared dimension already matches, which is
-        # exactly the corrupt-but-correctly-sized case being repaired.
-        if not ensure_chunks_index_exists():
-            logger.error(f"Failed to recreate {index_name} after deletion")
+        if not _replace_live_index(opensearch_client):
             return False
 
         with SessionLocal() as db:
@@ -262,7 +284,10 @@ def check_and_repair_chunks_index() -> list[str]:
         ``[index_name]`` if it was repaired, else ``[]``.
     """
     index_name = settings.OPENSEARCH_CHUNKS_INDEX
-    probe = probe_knn_health(index_name)
+    # Probe the one index reads hit: the write alias can span a building index, and the
+    # probe needs a concrete name.
+    live = topology.live_index() or index_name
+    probe = probe_knn_health(live)
 
     if probe.is_serviceable:
         logger.info(f"kNN health check passed: {index_name} ({probe.status})")
@@ -280,7 +305,7 @@ def check_and_repair_chunks_index() -> list[str]:
     # A closed index (or a shard holding a closed file handle) is cured by reopening it, which
     # keeps every document; deleting and re-embedding the corpus is for real corruption only.
     if _looks_closed(probe.detail):
-        if _reopened(index_name):
+        if _reopened(live):
             clear_corruption_notice(index_name)
             return [index_name]
         logger.warning(f"Reopen of {index_name} not confirmed healthy; not rebuilding")

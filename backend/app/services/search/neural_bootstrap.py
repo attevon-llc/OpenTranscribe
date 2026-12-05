@@ -41,6 +41,7 @@ from app.core.config import settings
 from app.core.constants import NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS
 from app.core.constants import NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS
 from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
+from app.services.search.chunk_index_topology import read_alias
 
 logger = logging.getLogger(__name__)
 
@@ -314,7 +315,7 @@ def _text_only_chunk_files_count() -> int | None:
         if not opensearch_client:
             return None
 
-        index = settings.OPENSEARCH_CHUNKS_INDEX
+        index = read_alias()
         if not opensearch_client.indices.exists(index=index):
             return 0
 

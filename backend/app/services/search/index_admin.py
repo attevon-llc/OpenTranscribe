@@ -1,148 +1,138 @@
-"""Chunks-index lifecycle: create, recreate for a new vector dimension, additive mapping
-steps, version check and the ``speaker_id`` coverage survey."""
+"""Chunks-index lifecycle: create (versioned, behind both aliases), additive mapping steps,
+version check and the ``speaker_id`` coverage survey. Replacing an index is a rebuild and an
+alias swap (``chunk_rebuild.py``), never a delete."""
 
 import logging
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
+from opensearchpy.exceptions import RequestError
 
 from app.core.config import settings
+from app.services.embeddings.types import PROVIDER_OPENSEARCH
+from app.services.embeddings.types import EmbeddingSpec
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.opensearch_service import client as _client
+from app.services.opensearch_service.alias_swap import apply_alias_actions
+from app.services.opensearch_service.client import OpenSearchUnavailableError
 
+from . import chunk_index_topology as topology
 from .index_schema import _INDEX_VERSION
 from .index_schema import ADDITIVE_MAPPING_STEPS
-from .index_schema import CHUNKS_ALIAS_NAME
-from .index_schema import TRANSCRIPT_CHUNKS_INDEX_BODY
+
+# Re-exported: test fixtures build their throwaway indices through index_admin.
+from .index_schema import _get_index_body_with_dimension as _get_index_body_with_dimension
+from .index_schema import build_versioned_index_body
 
 logger = logging.getLogger(__name__)
 
 
 def ensure_chunks_index_exists() -> bool:
-    """Ensure the transcript chunks index exists with proper kNN config.
+    """Ensure the chunk plane exists: a versioned index behind both aliases.
+
+    An existing plane (legacy concrete index or versioned) gets its version check and pending
+    additive steps on EVERY index behind the write alias, so a building or retained index never
+    lacks a field the live one has. A fresh install creates ``transcript_chunks_v6_0001`` and
+    points both aliases at it in one atomic ``_aliases`` call.
 
     Returns:
-        True if index exists or was created, False on error.
+        True if the plane exists or was created, False on error.
     """
-    if not _client.opensearch_client:
+    client = _client.opensearch_client
+    if not client:
         logger.warning("OpenSearch client not initialized")
         return False
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
     try:
-        if _client.opensearch_client.indices.exists(index=index_name):
-            # Check MAJOR index version from _meta (log-only; a real upgrade
-            # needs a full reindex, never done here).
-            _check_index_version(index_name)
-            # Apply any pending MINOR (additive) mapping steps. Idempotent and
-            # non-destructive — see _apply_pending_additive_steps. This is the
-            # ONLY thing standing between "add a field" and "bump _INDEX_VERSION
-            # and cost every deployment a full reindex" for a change that does
-            # not actually need one.
-            _apply_pending_additive_steps(index_name)
+        current = topology.describe(client)
+        if current.exists:
+            for index in current.rewrite_indices:
+                # MAJOR version: log-only; a real upgrade is a rebuild (chunk_rebuild.py).
+                _check_index_version(index)
+                # MINOR (additive) steps: idempotent and non-destructive.
+                _apply_pending_additive_steps(index)
             return True
 
-        # Get dimension from settings service (reads from DB with default fallback)
-        from app.services.search.settings_service import get_search_embedding_dimension
-
-        dimension = get_search_embedding_dimension()
-        index_body = _get_index_body_with_dimension(dimension)
-
-        _client.opensearch_client.indices.create(index=index_name, body=index_body)
-        logger.info(f"Created transcript chunks index: {index_name} (version={_INDEX_VERSION})")
-
-        # Create alias
-        alias_name = CHUNKS_ALIAS_NAME
-        if not _client.opensearch_client.indices.exists_alias(name=alias_name):
-            _client.opensearch_client.indices.put_alias(index=index_name, name=alias_name)
-            logger.info(f"Created alias {alias_name} -> {index_name}")
-
+        index = topology.next_index_name(topology.list_versioned_indices(client))
+        try:
+            create_versioned_index(index, current_target_spec())
+        except RequestError as e:
+            if "resource_already_exists" not in str(e):
+                raise
+            # Another worker created it first; its alias call follows.
+            logger.info(f"Chunk index {index} was created concurrently")
+            return True
+        apply_alias_actions(client, topology.create_actions(index))
+        logger.info(
+            f"Created chunk index {index} (version={_INDEX_VERSION}) behind "
+            f"{topology.write_alias()} and {topology.read_alias()}"
+        )
         return True
     except OpenSearchException as e:
         logger.exception(f"Error creating chunks index: {e}")
         return False
 
 
-def recreate_index_for_dimension(dimension: int) -> bool:
-    """Recreate the chunks index if the embedding dimension has changed.
+def current_target_spec() -> EmbeddingSpec:
+    """The spec the configured provider and model produce now (what a fresh index holds)."""
+    from app.services.embeddings.factory import active_catalog_model
+    from app.services.embeddings.factory import spec_for
 
-    This is called during model switch to ensure the index mapping matches
-    the new model's vector dimension. The old index is deleted and a new
-    one is created with the correct dimension.
+    return spec_for(active_catalog_model(), settings.SEARCH_EMBEDDING_PROVIDER)
 
-    Args:
-        dimension: The new embedding vector dimension.
 
-    Returns:
-        True if index was recreated or already correct, False on error.
+def create_versioned_index(
+    index: str,
+    spec: EmbeddingSpec,
+    *,
+    ml_model_id: str | None = None,
+    ingest_pipeline: str | None = None,
+    building: bool = False,
+) -> None:
+    """Create one versioned chunk index, in no alias yet.
+
+    ``building`` creates it for a bulk rebuild: ``refresh_interval -1`` and no replicas, the
+    settings OpenSearch recommends for a bulk load
+    (https://docs.opensearch.org/latest/tuning-your-cluster/performance/), restored by
+    :func:`finish_building_index` before the swap.
+
+    Raises:
+        OpenSearchException: the create failed.
     """
-    if not _client.opensearch_client:
-        return False
+    import datetime
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
-    try:
-        if _client.opensearch_client.indices.exists(index=index_name):
-            # Check current dimension from mapping
-            mapping = _client.opensearch_client.indices.get_mapping(index=index_name)
-            current_dim = (
-                mapping.get(index_name, {})
-                .get("mappings", {})
-                .get("properties", {})
-                .get("embedding", {})
-                .get("dimension", 0)
-            )
-
-            if current_dim == dimension:
-                logger.info(
-                    f"Index {index_name} already has dimension {dimension}, no recreation needed"
-                )
-                return True
-
-            logger.info(
-                f"Dimension mismatch: index has {current_dim}, need {dimension}. Recreating index."
-            )
-
-            # Remove alias first if it exists
-            alias_name = CHUNKS_ALIAS_NAME
-            try:
-                if _client.opensearch_client.indices.exists_alias(name=alias_name):
-                    _client.opensearch_client.indices.delete_alias(
-                        index=index_name, name=alias_name
-                    )
-            except OpenSearchException as e:
-                # Soft on purpose: deleting the index below drops its aliases too.
-                logger.warning(
-                    f"Could not remove alias {alias_name} before index recreation: {e}",
-                    exc_info=True,
-                )
-
-            # Delete the old index
-            _client.opensearch_client.indices.delete(index=index_name)
-            logger.info(f"Deleted old index {index_name}")
-
-        # Create with new dimension
-        index_body = _get_index_body_with_dimension(dimension)
-        _client.opensearch_client.indices.create(index=index_name, body=index_body)
-        logger.info(f"Created index {index_name} with dimension {dimension}")
-
-        # Recreate alias
-        alias_name = CHUNKS_ALIAS_NAME
-        _client.opensearch_client.indices.put_alias(index=index_name, name=alias_name)
-        logger.info(f"Created alias {alias_name} -> {index_name}")
-
-        return True
-    except OpenSearchException as e:
-        logger.exception(f"Error recreating index for dimension {dimension}: {e}")
-        return False
+    if spec.provider == PROVIDER_OPENSEARCH and ingest_pipeline is None:
+        ingest_pipeline = settings.OPENSEARCH_NEURAL_PIPELINE
+    body = build_versioned_index_body(
+        spec,
+        created_at=datetime.datetime.now(datetime.UTC).isoformat(),
+        ml_model_id=ml_model_id,
+        ingest_pipeline=ingest_pipeline,
+    )
+    if building:
+        body["settings"]["index"]["refresh_interval"] = "-1"
+        body["settings"]["index"]["number_of_replicas"] = 0
+    client = _client.opensearch_client
+    if client is None:
+        raise OpenSearchUnavailableError("OpenSearch client unavailable")
+    client.indices.create(index=index, body=body)
 
 
-def _get_index_body_with_dimension(dimension: int) -> dict[str, Any]:
-    """Get index body with the correct embedding dimension."""
-    import copy
-
-    body: dict[str, Any] = copy.deepcopy(TRANSCRIPT_CHUNKS_INDEX_BODY)
-    body["mappings"]["properties"]["embedding"]["dimension"] = dimension
-    return body
+def finish_building_index(index: str) -> None:
+    """Restore the steady-state settings of a built index and make its documents visible."""
+    client = _client.opensearch_client
+    if client is None:
+        raise OpenSearchUnavailableError("OpenSearch client unavailable")
+    client.indices.put_settings(
+        index=index,
+        body={
+            "index": {
+                "refresh_interval": "1s",
+                "number_of_replicas": settings.OPENSEARCH_CHUNKS_INDEX_REPLICAS,
+            }
+        },
+    )
+    client.indices.refresh(index=index)
 
 
 def _check_index_version(index_name: str) -> None:
@@ -176,8 +166,8 @@ def _apply_pending_additive_steps(index_name: str) -> None:
 
     This is the machinery that makes "add a field" not cost a reindex.
     ``_check_index_version`` above only *logs* a MAJOR-version drift — nothing
-    upgrades a live index's analyzer or vector dimension without a full
-    ``recreate_index_for_dimension`` (which deletes it). An additive field is a
+    upgrades a live index's analyzer or vector dimension without a rebuild into
+    a new versioned index and an alias swap (``chunk_rebuild.py``). An additive field is a
     different kind of change: no existing document has an opinion about a field
     it has never seen, so OpenSearch's ``indices.put_mapping`` can add one to a
     live index with no downtime, no delete, and no reindex.
@@ -192,11 +182,9 @@ def _apply_pending_additive_steps(index_name: str) -> None:
     is precisely a case this mechanism is not for (bump ``_INDEX_VERSION``
     instead).
 
-    **Deliberately never calls ``recreate_index_for_dimension``.** That
-    function deletes and recreates the index; nothing an additive step needs
-    to do requires that, and reaching for it here would turn a live,
-    zero-downtime field addition into the exact destructive operation this
-    machinery exists to avoid. See
+    **Deliberately never starts a rebuild.** Nothing an additive step needs to do
+    requires a second index, and reaching for one here would turn a live,
+    zero-downtime field addition into a full re-embed. See
     ``tests/unit/test_index_additive_version.py`` for the structural guard.
 
     Args:
@@ -233,8 +221,11 @@ def _apply_pending_additive_steps(index_name: str) -> None:
         new_additive_version = max(step.version for step in pending)
         _client.opensearch_client.indices.put_mapping(
             index=index_name,
+            # Every other _meta key is sent back unchanged: a versioned index's
+            # ``embedding`` spec lives here too, and the docs do not promise a merge.
             body={
                 "_meta": {
+                    **meta,
                     "version": meta.get("version", 0),
                     "additive_version": new_additive_version,
                 }
@@ -278,7 +269,7 @@ def survey_speaker_id_coverage() -> dict[str, Any]:
     if not _client.opensearch_client:
         return empty_result
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = topology.read_alias()
     try:
         if not _client.opensearch_client.indices.exists(index=index_name):
             return empty_result

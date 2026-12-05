@@ -14,8 +14,11 @@ endpoints, and neither half was a switch:
   **old** dimension and recreated the index a second time at the wrong size. A
   dimension-changing switch was broken outright, not merely mixed.
 
-Ordering is load-bearing — settings, pipeline, caches, index, reindex — and the
-reindex reaches **every owner**, not the caller. See each function's docstring.
+Since #1232 Lane A the switch is a rebuild into a new versioned index followed by an
+atomic alias swap (``chunk_rebuild.py``): search never sees an empty or mixed index, and
+the settings and pipeline move only at the swap (:func:`activate_embedding_model`). The
+reindex fan-out below still serves ``POST /search/reindex``, and it reaches **every
+owner**, not the caller. See each function's docstring.
 """
 
 from __future__ import annotations
@@ -82,15 +85,10 @@ def dispatch_reindex_for_every_owner(
     already names this hazard for the index-*version* case; this is the same
     hazard on the model axis.
 
-    **The dimension must be persisted BEFORE this is called.** Each coordinator
-    reconciles the index against ``get_search_embedding_dimension()``, and
-    ``recreate_index_for_dimension`` *deletes the index* when they disagree. With
-    the setting already correct every coordinator sees a match and no-ops, which
-    is what makes fanning out safe; with a stale setting, N coordinators would
-    race to delete the index out from under each other's workers. Concurrent
-    coordinators are not a new shape either —
-    ``tasks/search_maintenance_task._dispatch_reindex_tasks`` already loops one
-    per user with unindexed files.
+    Concurrent coordinators are safe: they re-embed into the live index with the live
+    model and change no index structure (a model or schema change is a rebuild,
+    ``chunk_rebuild.py``). ``tasks/search_maintenance_task._dispatch_reindex_tasks``
+    already loops one per user with unindexed files.
 
     **A failed dispatch is not caught per user, and that is deliberate.** The
     obvious shape here is a ``try``/``except`` around each ``.delay()`` so one
@@ -217,108 +215,125 @@ def _app_provider_cannot_embed(model_name: str) -> bool:
     return provider.spec.model not in {s.model_id for s in provider.served_models()}
 
 
-def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str, Any]:
-    """Switch the embedding model and re-embed everything that used the old one.
-
-    Args:
-        model_name: A key of ``OPENSEARCH_EMBEDDING_MODELS``.
-        triggered_by: User id performing the switch.
+def validate_switch(model_name: str) -> str | None:
+    """Refuse a model nothing can embed with, BEFORE anything is persisted or built.
 
     Returns:
-        Dict describing what was applied, including the post-switch provenance
-        survey.
+        The ML Commons model id under the ``opensearch`` provider, else ``None``.
 
     Raises:
         UnknownEmbeddingModelError: ``model_name`` is not in the registry.
-        EmbeddingModelNotDeployedError: it is, but OpenSearch cannot embed with it.
+        EmbeddingModelNotDeployedError: it is, but the provider cannot embed with it.
     """
     if model_name not in OPENSEARCH_EMBEDDING_MODELS:
         raise UnknownEmbeddingModelError(f"Unknown model: {model_name}")
-
-    from app.services.search.embedding_provenance import reset_search_provenance_advisory
-    from app.services.search.embedding_provenance import survey_embedding_models
-    from app.services.search.hybrid_search_service import reset_neural_search_state
-    from app.services.search.index_admin import recreate_index_for_dimension
-    from app.services.search.ml_model_service import get_ml_model_service
-    from app.services.search.pipelines import ensure_neural_ingest_pipeline
-    from app.services.search.pipelines import reset_neural_pipeline_state
-    from app.services.search.settings_service import save_search_embedding_model
-
-    model_info = OPENSEARCH_EMBEDDING_MODELS[model_name]
-    dimension = model_info["dimension"]
-
-    from app.services.embeddings.factory import reset_embedding_provider
-    from app.services.search import semantic_clause
-
     if _app_provider_cannot_embed(model_name):
         raise EmbeddingModelNotDeployedError(
             f"{model_name} is not served by the configured embedding provider "
             f"(SEARCH_EMBEDDING_PROVIDER={settings.SEARCH_EMBEDDING_PROVIDER}). Start a server "
             f"for it and add its URL to SEARCH_EMBEDDING_REMOTE_URLS, then switch."
         )
+    if settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_OPENSEARCH:
+        # The app provider embeds; ML Commons may keep serving the old model or none.
+        return None
+    from app.services.search.ml_model_service import get_ml_model_service
 
     ml_service = get_ml_model_service()
     model_id = ml_service.find_model_by_name(model_name)
-    if settings.SEARCH_EMBEDDING_PROVIDER != PROVIDER_OPENSEARCH:
-        # The app provider embeds; ML Commons may keep serving the old model or none.
-        model_id = None
-    elif not model_id or not ml_service.get_model_status(model_id, raise_on_error=True).get(
+    if not model_id or not ml_service.get_model_status(model_id, raise_on_error=True).get(
         "deployed"
     ):
         raise EmbeddingModelNotDeployedError(
             f"{model_name} is not registered and deployed in OpenSearch, so it "
             f"cannot embed anything. Register and deploy it first "
             f"(POST /search/models/neural/{model_name}/register then /deploy), then "
-            f"switch. Recording the selection without it would change the index "
-            f"dimension while the pipeline kept emitting the old model's vectors."
+            f"switch. The rebuild embeds the whole corpus with it before search moves over."
         )
+    return str(model_id)
 
-    # 1. Settings. Both keys, together — `dispatch_reindex_for_every_owner`
-    #    explains why the dimension has to be right before any coordinator runs.
-    save_search_embedding_model(model_name, dimension)
 
-    # 2. The pipeline, which is what actually decides the vectors — and what the
-    #    #437 provenance label is resolved from.
-    if model_id is not None:
-        ml_service.set_active_model_id(model_id)
+def activate_embedding_model(model_name: str, ml_model_id: str | None) -> None:
+    """Make ``model_name`` the model new writes and queries use. Called at the swap.
+
+    Order is load-bearing: settings, then the live ingest pipeline (which decides the vectors
+    of every ordinary write and names the #437 provenance label), then the caches. The index
+    side is the alias swap that follows; this function never touches an index.
+    """
+    from app.services.embeddings.factory import reset_embedding_provider
+    from app.services.search import semantic_clause
+    from app.services.search.embedding_provenance import reset_search_provenance_advisory
+    from app.services.search.hybrid_search_service import reset_neural_search_state
+    from app.services.search.ml_model_service import get_ml_model_service
+    from app.services.search.pipelines import ensure_neural_ingest_pipeline
+    from app.services.search.pipelines import reset_neural_pipeline_state
+    from app.services.search.settings_service import save_search_embedding_model
+
+    save_search_embedding_model(model_name, OPENSEARCH_EMBEDDING_MODELS[model_name]["dimension"])
+    if ml_model_id is not None:
+        get_ml_model_service().set_active_model_id(ml_model_id)
         reset_neural_pipeline_state()
-        ensure_neural_ingest_pipeline(model_id)
+        ensure_neural_ingest_pipeline(ml_model_id)
     reset_embedding_provider()
     semantic_clause.clear_query_vector_cache()
-
-    # 3. Cached infra-state flags, then the index mapping. There is no search
-    #    response cache to clear (removed, concurrency audit L8).
     reset_neural_search_state()
-    # The search response's provenance advisory is TTL-cached (#437); a model
-    # switch is exactly the event that invalidates it, so drop it here rather than
-    # letting a stale "all comparable" survive the switch for another minute.
     reset_search_provenance_advisory()
-    recreate_index_for_dimension(dimension)
 
-    # 4. Everyone's documents, not just the caller's. The dispatcher's own
-    #    failure message is scope-generic, so the switch-specific consequence —
-    #    a half-applied switch leaves a MIXED vector space — is stated here,
-    #    where it is true, rather than in a helper two other callers share.
+
+def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str, Any]:
+    """Switch the embedding model by rebuilding into a new index, then swapping (#1232 Lane A).
+
+    Search keeps answering from the current index, in the current model's space, for the
+    whole rebuild; the alias swap moves it over at once (``chunk_rebuild.swap``), and the
+    previous index stays for the rollback window. Nothing is recorded or repointed here: the
+    settings and the pipeline move at the swap (:func:`activate_embedding_model`), because a
+    query embedded by the new model against the old index is the mixed space #437 forbids.
+
+    Args:
+        model_name: A key of ``OPENSEARCH_EMBEDDING_MODELS``.
+        triggered_by: User id performing the switch.
+
+    Returns:
+        What was queued, and the current provenance survey.
+
+    Raises:
+        UnknownEmbeddingModelError: ``model_name`` is not in the registry.
+        EmbeddingModelNotDeployedError: the provider cannot embed with it.
+        RebuildConflictError: a rebuild is already running or inside its rollback window.
+        ReindexDispatchError: the rebuild could not be queued. Nothing was changed.
+    """
+    from app.services.search.chunk_rebuild_run import RebuildConflictError
+    from app.services.search.chunk_rebuild_run import active_run_id
+    from app.services.search.embedding_provenance import survey_embedding_models
+    from app.tasks.chunk_rebuild_task import start_chunk_rebuild_task
+
+    ml_model_id = validate_switch(model_name)
+    if active_run_id() is not None:
+        raise RebuildConflictError(
+            "A search index rebuild is in progress or inside its rollback window. "
+            "Finish or roll it back first."
+        )
     try:
-        dispatch = dispatch_reindex_for_every_owner(triggered_by)
-    except ReindexDispatchError as e:
+        task_id = start_chunk_rebuild_task.delay(
+            model_name=model_name, ml_model_id=ml_model_id, triggered_by=triggered_by
+        ).id
+    except Exception as e:
+        # Same contract as the reindex dispatch above: the broker exception can quote a
+        # credential-bearing URL (#891), so it is logged, never returned.
+        logger.exception("Could not queue the chunk index rebuild")
         raise ReindexDispatchError(
-            f"The embedding model was switched, but the re-embed could not be queued: "
-            f"{e} New documents will be embedded by the new model and existing ones "
-            f"still hold the old model's vectors — the index is a mixed vector space "
-            f"until a full reindex runs."
+            "The search index rebuild could not be queued. Restore the message broker and "
+            "switch again. Nothing was changed."
         ) from e
-
-    logger.info(f"Embedding model switched to {model_name} ({model_id}, {dimension}d)")
+    logger.info(f"Queued a chunk index rebuild to {model_name} ({ml_model_id})")
     return {
         "model_name": model_name,
         # The ML Commons id is deliberately NOT called `model_id` here: the older
         # `POST /search/models` contract used that name for the HuggingFace model
         # name, and the two are different strings for the same switch.
-        "ml_model_id": model_id,
-        "dimension": dimension,
+        "ml_model_id": ml_model_id,
+        "dimension": OPENSEARCH_EMBEDDING_MODELS[model_name]["dimension"],
+        "rebuild_task_id": task_id,
         "provenance": provenance_payload(survey_embedding_models()),
-        **dispatch,
     }
 
 

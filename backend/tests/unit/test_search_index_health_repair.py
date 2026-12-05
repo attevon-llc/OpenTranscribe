@@ -51,6 +51,10 @@ class _RecordingIndices:
     def exists_alias(self, name: str) -> bool:
         return False
 
+    def get_alias(self, **kwargs: Any) -> dict[str, Any]:
+        """No aliases: ``transcript_chunks`` is the legacy concrete index (#1232 Lane A)."""
+        return {}
+
     def get_mapping(self, index: str) -> dict[str, Any]:
         return {index: {"mappings": {"properties": self._parent.mappings.get(index, {})}}}
 
@@ -531,7 +535,6 @@ def test_the_structural_index_calls_are_taken_under_a_lock():
                 guarded.add(name)
 
     assert "_check_and_recreate_stale_index" in guarded
-    assert "recreate_index_for_dimension" in guarded
 
 
 def test_the_structure_lock_is_scoped_to_the_index_name():

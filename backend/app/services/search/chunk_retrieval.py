@@ -22,6 +22,7 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
 from app.services.opensearch_service import get_opensearch_client
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.fusion import FusionConfig
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_infra import ensure_fusion_pipeline
@@ -441,9 +442,7 @@ def retrieve_chunks(
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:
-        response = client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX, body=body, params=params or None
-        )
+        response = client.search(index=read_alias(), body=body, params=params or None)
     except OpenSearchException as exc:  # retrieval failure must not break chat
         logger.warning(f"Chat chunk retrieval failed: {exc}", exc_info=True)
         if diagnostics is not None:
@@ -601,9 +600,7 @@ def retrieve_digests(
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:
-        response = client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX, body=body, params=params or None
-        )
+        response = client.search(index=read_alias(), body=body, params=params or None)
     except OpenSearchException as exc:  # a failed digest leg must not break chat
         logger.warning(f"Chat digest retrieval failed: {exc}", exc_info=True)
         if diagnostics is not None:

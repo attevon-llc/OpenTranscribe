@@ -576,42 +576,7 @@ def test_a_second_run_after_a_zero_file_run_proceeds(monkeypatch, redis, dispatc
     assert dispatched, "the second run dispatched no batches, so nothing re-embeds"
 
 
-def test_a_failed_model_switch_releases_the_user_lock(monkeypatch, redis, dispatched) -> None:
-    """Same leak, other early exit: every return between lock and dispatch releases."""
-    from app.tasks import reindex_task
-
-    monkeypatch.setattr(
-        reindex_task, "_handle_model_switch", lambda model_id: {"error": "unknown model"}
-    )
-
-    result = _run_coordinator_with_model(monkeypatch, "some/model")
-
-    assert result == {"error": "unknown model"}
-    lock_key = reindex_task_module().REINDEX_LOCK_KEY.format(user_id=USER_ID)
-    assert redis.get(lock_key) is None, "the model-switch error return kept the user lock"
-
-
 def reindex_task_module():
     from app.tasks import reindex_task
 
     return reindex_task
-
-
-def _run_coordinator_with_model(monkeypatch, model_id: str) -> dict[str, Any]:
-    """Drive the real coordinator with a model_id, as a switch's dispatch does."""
-    from app.tasks import reindex_task
-    from app.tasks.reindex_task import reindex_transcripts_task
-
-    @contextlib.contextmanager
-    def _scope():
-        yield _FakeSession([1])
-
-    monkeypatch.setattr(reindex_task, "session_scope", _scope)
-    monkeypatch.setattr("app.db.session_utils.session_scope", _scope)
-
-    reindex_transcripts_task.push_request(id="switch-error-run")
-    try:
-        result: dict[str, Any] = reindex_transcripts_task.run(user_id=USER_ID, model_id=model_id)
-        return result
-    finally:
-        reindex_transcripts_task.pop_request()

@@ -54,6 +54,7 @@ from app.services.search import split_bm25
 from app.services.search import suggestions
 from app.services.search import summary_plane_search
 from app.services.search import two_phase_search
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
 from app.services.search.query_building import _parse_query_operators
@@ -553,7 +554,7 @@ class HybridSearchService:
                 "total_files": {"cardinality": {"field": "file_uuid", "precision_threshold": 10000}}
             }
         try:
-            resp = client.search(index=settings.OPENSEARCH_CHUNKS_INDEX, body=body)
+            resp = client.search(index=read_alias(), body=body)
         except Exception as exc:
             logger.warning(f"count_matches failed: {exc}")
             raise SearchCountUnavailableError(

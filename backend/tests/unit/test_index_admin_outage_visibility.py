@@ -13,6 +13,16 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 import app.services.search.index_admin as svc
+from app.services.embeddings.types import EmbeddingSpec
+
+SPEC = EmbeddingSpec(
+    model="sentence-transformers/all-MiniLM-L6-v2",
+    revision=None,
+    dimension=384,
+    window_tokens=128,
+    space_type="cosinesimil",
+    provider="opensearch",
+)
 
 LOGGER = "app.services.search.index_admin"
 
@@ -38,10 +48,7 @@ def test_ensure_chunks_index_reports_outage_with_traceback(caplog):
     )
     with (
         patch.object(svc._client, "opensearch_client", client),
-        patch(
-            "app.services.search.settings_service.get_search_embedding_dimension",
-            return_value=384,
-        ),
+        patch.object(svc, "current_target_spec", return_value=SPEC),
         caplog.at_level(logging.DEBUG, logger=LOGGER),
     ):
         assert svc.ensure_chunks_index_exists() is False
@@ -52,25 +59,10 @@ def test_ensure_chunks_index_does_not_swallow_a_programming_error():
     client = _failing_client("indices.create", KeyError("bug"))
     with (
         patch.object(svc._client, "opensearch_client", client),
-        patch(
-            "app.services.search.settings_service.get_search_embedding_dimension",
-            return_value=384,
-        ),
+        patch.object(svc, "current_target_spec", return_value=SPEC),
         pytest.raises(KeyError),
     ):
         svc.ensure_chunks_index_exists()
-
-
-def test_recreate_index_reports_outage_with_traceback(caplog):
-    client = _failing_client(
-        "indices.create", OpenSearchConnectionError("N/A", "down", Exception())
-    )
-    with (
-        patch.object(svc._client, "opensearch_client", client),
-        caplog.at_level(logging.DEBUG, logger=LOGGER),
-    ):
-        assert svc.recreate_index_for_dimension(384) is False
-    assert _tracebacks(caplog)
 
 
 def test_version_check_logs_outage_with_traceback(caplog):

@@ -12,12 +12,12 @@ from redis.exceptions import RedisError
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
-from app.core.config import settings
 from app.core.exceptions import DomainError
 from app.models.user import User
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.platform_access import TenancyMode
 from app.services.request_context import RequestContext
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.reindex_cancel import LEGACY_CANCEL_VALUE
 from app.services.search.reindex_cancel import cancel_requested
 from app.services.search.reindex_cancel import clear_fanout
@@ -370,7 +370,7 @@ def reindex_status(
     if opensearch_client:
         try:
             count_response = opensearch_client.search(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
+                index=read_alias(),
                 body={
                     "size": 0,
                     "query": {

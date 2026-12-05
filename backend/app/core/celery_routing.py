@@ -87,6 +87,13 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "backfill_missing_thumbnails": {"queue": CeleryQueues.CPU},
     "reindex_transcripts": {"queue": CeleryQueues.CPU},
     "reindex_batch": {"queue": CeleryQueues.CPU},
+    # Versioned chunk-index rebuild (#1232 Lane A): copy batches embed, so they run where the
+    # embedding work runs; start, swap, rollback and the hourly maintenance are cluster calls.
+    "search.chunk_rebuild_start": {"queue": CeleryQueues.UTILITY},
+    "search.chunk_rebuild_batch": {"queue": CeleryQueues.EMBEDDING},
+    "search.chunk_rebuild_finalize": {"queue": CeleryQueues.UTILITY},
+    "search.chunk_rebuild_rollback": {"queue": CeleryQueues.UTILITY},
+    "search.chunk_index_maintain": {"queue": CeleryQueues.UTILITY},
     "search_index_maintenance": {"queue": CeleryQueues.CPU},
     "search_index_selfheal": {"queue": CeleryQueues.CPU},
     "index_file_summary": {"queue": CeleryQueues.CPU},

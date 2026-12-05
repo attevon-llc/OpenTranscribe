@@ -361,6 +361,38 @@ def test_apply_embedding_model_switch_rejects_when_model_is_registered_but_not_d
     save_setting.assert_not_called()
 
 
+def test_activating_a_model_writes_the_setting_before_repointing_the_live_pipeline():
+    """The swap's activation (#1232 Lane A): settings, then the pipeline, then the caches.
+
+    The pipeline is what decides every ordinary write's vectors; the setting is what every
+    other process reads to embed queries. Writing the setting first means no process can
+    embed queries with a model the pipeline has not reached yet.
+    """
+    from app.services.search import model_switch
+
+    order: list[str] = []
+    fake_ml_service = MagicMock()
+    fake_ml_service.set_active_model_id.side_effect = lambda _id: order.append("active")
+    with (
+        patch(
+            "app.services.search.ml_model_service.get_ml_model_service",
+            return_value=fake_ml_service,
+        ),
+        patch(
+            "app.services.search.settings_service.save_search_embedding_model",
+            side_effect=lambda name, dim: order.append(f"setting:{name}:{dim}"),
+        ),
+        patch(
+            "app.services.search.pipelines.ensure_neural_ingest_pipeline",
+            side_effect=lambda model_id: order.append(f"pipeline:{model_id}"),
+        ),
+    ):
+        model_switch.activate_embedding_model(_KNOWN_MODEL, "ml-1")
+
+    dimension = OPENSEARCH_EMBEDDING_MODELS[_KNOWN_MODEL]["dimension"]
+    assert order == [f"setting:{_KNOWN_MODEL}:{dimension}", "active", "pipeline:ml-1"]
+
+
 # =============================================================================
 # provenance_payload
 # =============================================================================

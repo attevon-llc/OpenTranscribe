@@ -4,6 +4,7 @@ import contextlib
 import logging
 import secrets
 import time
+from collections.abc import Iterable
 from collections.abc import Iterator
 from typing import Any
 
@@ -13,6 +14,7 @@ from app.core.config import settings
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import call_idempotent_write
 from app.services.search.indexing import vectors
+from app.services.search.indexing.target import IndexTargetMixin
 
 logger = logging.getLogger(__name__)
 
@@ -122,8 +124,22 @@ def _suspended_refresh_for_large_index(
             )
 
 
-class BulkIndexMixin:
+class BulkIndexMixin(IndexTargetMixin):
     """Bulk write paths: chunk batches, id-addressed documents, and per-item retry."""
+
+    def _before_bulk_write(self, documents: Iterable[dict[str, Any]]) -> None:
+        """Record the files about to be written while a rebuild is copying the corpus.
+
+        Ordinary writes land only in the live write index, so a rebuild must re-copy these
+        files before it swaps (``chunk_rebuild_run.mark_dirty``). Marked BEFORE the write, so a
+        write that lands just before the swap's freeze is never missed. A rebuild's own writes
+        (an explicit target) are the copy and mark nothing.
+        """
+        if self.target_index is not None:
+            return
+        from app.services.search import chunk_rebuild_run
+
+        chunk_rebuild_run.mark_dirty({str(d["file_uuid"]) for d in documents if d.get("file_uuid")})
 
     def _bulk_index_documents(
         self, documents: list[tuple[str, dict[str, Any]]], use_neural_pipeline: bool
@@ -137,9 +153,12 @@ class BulkIndexMixin:
         if not _client.opensearch_client or not documents:
             return 0
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
-        vectors.attach_vectors([document for _, document in documents], use_neural_pipeline)
-        pipeline = vectors.ingest_pipeline(use_neural_pipeline)
+        index_name = self._write_index_name()
+        self._before_bulk_write(document for _, document in documents)
+        vectors.attach_vectors(
+            [document for _, document in documents], use_neural_pipeline, self.target_index
+        )
+        pipeline = vectors.ingest_pipeline(use_neural_pipeline, self.target_index)
         bulk_body: list[Any] = []
         for doc_id, document in documents:
             action: dict[str, Any] = {"index": {"_index": index_name, "_id": doc_id}}
@@ -181,14 +200,15 @@ class BulkIndexMixin:
         if not _client.opensearch_client:
             raise RuntimeError("OpenSearch client not initialized")
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = self._write_index_name()
         batch_size = settings.SEARCH_BULK_BATCH_SIZE
         total_indexed = 0
+        self._before_bulk_write(chunks)
 
         for batch_start in range(0, len(chunks), batch_size):
             batch = chunks[batch_start : batch_start + batch_size]
-            vectors.attach_vectors(batch, use_neural_pipeline)
-            pipeline = vectors.ingest_pipeline(use_neural_pipeline)
+            vectors.attach_vectors(batch, use_neural_pipeline, self.target_index)
+            pipeline = vectors.ingest_pipeline(use_neural_pipeline, self.target_index)
             bulk_body: list[Any] = []
 
             for chunk in batch:
@@ -304,7 +324,7 @@ class BulkIndexMixin:
         retried_count = 0
         remaining = list(failed_docs)
         # The documents already carry their vectors when an app provider embedded them.
-        pipeline = vectors.ingest_pipeline(use_neural)
+        pipeline = vectors.ingest_pipeline(use_neural, self.target_index)
 
         for attempt in range(1, max_retries + 1):
             if not remaining:

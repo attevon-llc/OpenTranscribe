@@ -11,6 +11,7 @@ from app.services.opensearch_service import get_opensearch_client
 
 from .availability_field import AVAILABILITY_FIELD
 from .availability_field import AVAILABLE
+from .chunk_index_topology import ChunkIndexTarget
 from .chunking_service import chunk_transcript_by_speaker_turns
 from .embedding_provenance import active_embedding_model
 from .index_admin import ensure_chunks_index_exists
@@ -34,7 +35,15 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
 
     If neural search is not available, documents are indexed without embeddings
     and search falls back to BM25-only (keyword search).
+
+    ``target_index`` (#1232 Lane A): ``None`` (every ordinary caller) writes through the write
+    alias into the live index. A rebuild passes the concrete index it is building, and every
+    write, delete and orphan probe of this instance then names that index, with vectors made
+    in ITS spec (``indexing/target.py``).
     """
+
+    def __init__(self, target_index: ChunkIndexTarget | None = None) -> None:
+        self.target_index = target_index
 
     def index_transcript_chunks(
         self,
@@ -170,9 +179,13 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # resolved by the pipeline check; when it could not be named this is the
             # same ``"neural"`` every pre-#437 document carries, so unknown stays one
             # bucket. An app embedding provider (#1232) stamps its own model.
-            app_embedding = app_index_embedding()
+            app_embedding = app_index_embedding(self.target_index)
             if app_embedding is not None:
                 use_neural, provenance = app_embedding
+            elif self.target_index is not None:
+                # A rebuild embeds through its own pipeline, never the live one.
+                use_neural = self.target_index.ingest_pipeline is not None
+                provenance = self.target_index.provenance
             else:
                 use_neural = is_neural_pipeline_available()
                 provenance = active_embedding_model()
@@ -190,7 +203,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             # per-batch refresh cost. The context manager restores the prior
             # refresh_interval on exit.
             with _suspended_refresh_for_large_index(
-                settings.OPENSEARCH_CHUNKS_INDEX,
+                self._probe_index_name(),
                 chunk_count=len(chunks),
                 threshold=settings.SEARCH_LARGE_TRANSCRIPT_CHUNKS,
             ):

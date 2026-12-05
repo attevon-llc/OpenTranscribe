@@ -9,6 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import summary_plane_clause
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.semantic_clause import semantic_clause
 
 if TYPE_CHECKING:
@@ -160,7 +161,7 @@ def search_summary_plane(
 
     try:
         response = client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX,
+            index=read_alias(),
             body=body,
             params={"search_pipeline": pipeline_id} if needs_pipeline else {},
         )

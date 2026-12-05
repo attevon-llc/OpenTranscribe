@@ -47,8 +47,9 @@ def _switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
 
     Raises:
         HTTPException: 400 unknown model, 409 model not registered *and*
-            deployed, 503 the re-embed could not be queued.
+            deployed or a rebuild already running, 503 the rebuild could not be queued.
     """
+    from app.services.search.chunk_rebuild_run import RebuildConflictError
     from app.services.search.model_switch import EmbeddingModelNotDeployedError
     from app.services.search.model_switch import ReindexDispatchError
     from app.services.search.model_switch import UnknownEmbeddingModelError
@@ -58,10 +59,10 @@ def _switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
         return apply_embedding_model_switch(model_name, triggered_by)
     except UnknownEmbeddingModelError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-    except EmbeddingModelNotDeployedError as e:
+    except (EmbeddingModelNotDeployedError, RebuildConflictError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except ReindexDispatchError as e:
-        logger.error(f"Model switch left half-applied: {e}")
+        logger.error(f"Model switch rebuild could not be queued: {e}")
         raise HTTPException(status_code=503, detail=str(e)) from e
 
 
@@ -140,7 +141,7 @@ def set_embedding_model(
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """Set the embedding model and reindex every user's transcripts.
+    """Set the embedding model: rebuild every user's transcripts into a new index, then swap.
 
     The settings-UI entry point. It delegates to
     ``services/search/model_switch`` — it used to write the settings row and
@@ -155,8 +156,8 @@ def set_embedding_model(
         "status": "model_changed",
         "model_id": applied["model_name"],
         "message": (
-            f"Switched to {model_info['name']}. Re-indexing the transcripts of "
-            f"{applied['reindex_users']} user(s)."
+            f"Rebuilding the search index with {model_info['name']}. Search keeps using "
+            "the current model until the rebuild swaps over."
         ),
     }
 
@@ -395,11 +396,10 @@ def set_active_neural_model(
 
     The model must be registered and deployed first. This will:
 
-    1. Persist the model **and its dimension** to settings
-    2. Update the neural ingest pipeline with the new model
-    3. Recreate the index if the dimension changed
-    4. Dispatch a reindex for **every** user that owns transcripts
-    5. Reset search caches
+    1. Rebuild every user's transcripts into a new versioned index with the new
+       model (``chunk_rebuild.py``, #1232 Lane A)
+    2. At the swap: persist the model **and its dimension**, repoint the live
+       ingest pipeline, and move the aliases in one atomic call
 
     Step 1 used to be missing (issue #437), so the reindex coordinator then read
     the *previous* dimension and recreated the index a second time at the wrong
@@ -422,8 +422,8 @@ def set_active_neural_model(
         **applied,
         "status": "active_model_set",
         "message": (
-            f"Switched to {model_info['name']}. Re-indexing the transcripts of "
-            f"{applied['reindex_users']} user(s) with the neural pipeline."
+            f"Rebuilding the search index with {model_info['name']}. Search keeps using "
+            "the current model until the rebuild swaps over."
         ),
     }
 

@@ -36,8 +36,8 @@ from unittest.mock import patch
 import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
-from app.core.config import settings
 from app.services.search import embedding_provenance as prov
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.embedding_provenance import EMBEDDING_MODEL_ABSENT
 from app.services.search.embedding_provenance import EMBEDDING_MODEL_UNKNOWN
 from app.services.search.embedding_provenance import active_embedding_model
@@ -272,7 +272,7 @@ def test_a_missing_index_reports_empty_without_searching_it():
     survey, client = _survey_with({MODEL_A: 3}, exists=False)
     assert survey.verdict == "empty"
     assert client.bodies == []
-    assert client.indices.probed == [settings.OPENSEARCH_CHUNKS_INDEX]
+    assert client.indices.probed == [read_alias()]
 
 
 def test_a_failed_query_reports_unavailable_and_never_reads_as_all_clear():
@@ -320,7 +320,7 @@ def test_the_survey_costs_one_aggregation_and_returns_no_documents():
     assert len(client.bodies) == 1
     # The configured chunks index, not the alias and not a default: a clean
     # verdict about the wrong index is worse than no verdict.
-    assert client.searched == [settings.OPENSEARCH_CHUNKS_INDEX]
+    assert client.searched == [read_alias()]
     body = client.bodies[0]
     assert body["size"] == 0
     assert list(body["aggs"]) == ["models"]

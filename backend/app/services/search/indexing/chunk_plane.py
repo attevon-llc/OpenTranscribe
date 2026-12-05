@@ -52,7 +52,7 @@ class ChunkPlaneMixin(OrphanProbeMixin):
                 return 0
             raise OpenSearchUnavailableError("OpenSearch client unavailable")
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = self._write_index_name()
         try:
             if not _client.opensearch_client.indices.exists(index=index_name):
                 return 0
@@ -127,7 +127,7 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         if not _client.opensearch_client:
             raise RuntimeError("OpenSearch client unavailable")
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = self._write_index_name()
         try:
             if not _client.opensearch_client.indices.exists(index=index_name):
                 return 0
@@ -211,10 +211,10 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         if not _client.opensearch_client:
             return 0
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = self._write_index_name()
         try:
             stale_ids = self._orphaned_document_ids(
-                index_name=index_name,
+                index_name=self._probe_index_name(),
                 document_id=lambda n: f"{file_uuid}_{n}",
                 first_orphan=keep_count,
                 plane_query=chunk_plane_query(file_uuid),

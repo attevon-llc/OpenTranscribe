@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from types import SimpleNamespace
+from unittest.mock import ANY
 from unittest.mock import patch
 
 import pytest
@@ -212,32 +213,20 @@ class _StandInMLService:
 def deployed_model():
     """Every model in the registry answers as registered and deployed.
 
-    Also records the two side effects a switch must have beyond the settings row:
-    which model the ingest pipeline was pointed at, and which dimension the index
-    was reconciled to. Both are stand-ins — the real calls talk to OpenSearch and
-    ``recreate_index_for_dimension`` **deletes the chunks index**.
+    The switch is a rebuild (#1232 Lane A): it queues ``search.chunk_rebuild_start`` and
+    records nothing until the swap. The start task and the run slot are stand-ins; the real
+    ones build an index and write Redis.
     """
     service = _StandInMLService()
-    recorder = SimpleNamespace(
-        activated=service.activated,
-        pipelines=[],
-        dimensions=[],
-    )
+    rebuild = _RecordingTask(task_id="stand-in-rebuild-id")
+    recorder = SimpleNamespace(activated=service.activated, rebuilds=rebuild.dispatches)
     with (
         patch(
             "app.services.search.ml_model_service.get_ml_model_service",
             return_value=service,
         ),
-        patch(
-            "app.services.search.pipelines.ensure_neural_ingest_pipeline",
-            side_effect=lambda model_id: recorder.pipelines.append(model_id) or True,
-        ),
-        patch("app.services.search.pipelines.reset_neural_pipeline_state"),
-        patch(
-            "app.services.search.index_admin.recreate_index_for_dimension",
-            side_effect=lambda dim: recorder.dimensions.append(dim) or True,
-        ),
-        patch("app.services.search.hybrid_search_service.reset_neural_search_state"),
+        patch("app.services.search.chunk_rebuild_run.active_run_id", return_value=None),
+        patch("app.tasks.chunk_rebuild_task.start_chunk_rebuild_task", rebuild),
     ):
         yield recorder
 
@@ -421,17 +410,16 @@ def test_models_requires_authentication(client):
 # ---------------------------------------------------------------------------
 # POST /models — admin only, and it must store the model's own dimension
 # ---------------------------------------------------------------------------
-def test_setting_a_model_stores_its_dimension_and_reports_the_reindex(
-    client, admin_token_headers, admin_user, reindex_task, deployed_model
+def test_switching_a_model_queues_a_rebuild_and_records_nothing_yet(
+    client, admin_token_headers, deployed_model
 ):
-    """The dimension is derived from the registry, never from the request.
+    """A switch is a rebuild into a new index, then an alias swap (#1232 Lane A).
 
-    A wrong dimension writes vectors the index cannot hold, so the whole corpus
-    silently stops being searchable. The persistence and dispatch seams are
-    stand-ins here (see the module docstring) — a real call rewrites a
-    deployment-wide setting and re-embeds every transcript.
+    Nothing is persisted or repointed at request time: a query embedded by the new model
+    against the old index is the mixed space #437 forbids, so the settings and the pipeline
+    move only at the swap (``model_switch.activate_embedding_model``).
     """
-    model_id, info = next(iter(OPENSEARCH_EMBEDDING_MODELS.items()))
+    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
     setter = _RecordingSetter()
 
     with patch("app.services.search.settings_service.save_search_embedding_model", setter):
@@ -441,125 +429,43 @@ def test_setting_a_model_stores_its_dimension_and_reports_the_reindex(
     body = response.json()
     assert body["status"] == "model_changed"
     assert body["model_id"] == model_id
-    assert setter.saved == [(model_id, info["dimension"])]
-    assert str(admin_user.id) in body["reindex_task_ids"]
+    assert body["rebuild_task_id"] == "stand-in-rebuild-id"
+    assert deployed_model.rebuilds == [
+        {"model_name": model_id, "ml_model_id": f"ml-id-for-{model_id}", "triggered_by": ANY}
+    ]
+    assert setter.saved == []
+    assert deployed_model.activated == []
 
 
-def test_the_dimension_is_persisted_before_any_reindex_is_dispatched(
-    client, admin_token_headers, reindex_task, deployed_model
-):
-    """Ordering is what makes fanning the reindex out over every user safe (#437).
-
-    Each coordinator reconciles the index against
-    ``get_search_embedding_dimension()``, and ``recreate_index_for_dimension``
-    **deletes the index** when that disagrees with the mapping. With the setting
-    already written every coordinator sees a match and no-ops; with a stale one,
-    N coordinators race to delete the index out from under each other's workers.
-    ``PUT /models/neural/active`` never wrote it at all, so a dimension-changing
-    switch recreated the index a second time at the *old* size.
-    """
+def test_a_switch_during_a_rebuild_is_refused(client, admin_token_headers, deployed_model):
+    """One rebuild at a time: a second one would copy into a second target index."""
     model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-    order: list[str] = []
-    setter = _RecordingSetter(order=order)
-    dispatcher = _RecordingTask(order=order)
+
+    with patch("app.services.search.chunk_rebuild_run.active_run_id", return_value="run-1"):
+        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert deployed_model.rebuilds == []
+
+
+def test_a_switch_whose_rebuild_cannot_be_queued_fails_loudly(
+    client, admin_token_headers, deployed_model
+):
+    """A dead broker answers 503, and says nothing was changed: the switch is atomic now."""
+    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
+    dead_broker = _UnreachableBrokerTask()
+    setter = _RecordingSetter()
 
     with (
         patch("app.services.search.settings_service.save_search_embedding_model", setter),
-        patch("app.tasks.reindex_task.reindex_transcripts_task", dispatcher),
-    ):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_200_OK
-    assert order, "neither the setting nor the dispatch was reached"
-    assert order[0] == "save_dimension"
-    assert "dispatch" in order
-
-
-def test_switching_the_model_repoints_the_ingest_pipeline_not_only_the_setting(
-    client, admin_token_headers, reindex_task, deployed_model
-):
-    """Writing the setting alone changes nothing about the vectors (issue #437).
-
-    ``POST /search/models`` used to save ``search.embedding_model`` and dispatch a
-    reindex while never touching the ML active model or the ingest pipeline — so
-    the reindex re-embedded everything with the **previous** model and the setting
-    simply lied. Worse, the coordinator reads the new dimension from that setting
-    and ``recreate_index_for_dimension`` *deletes* the index when it disagrees
-    with the mapping, so the lie was destructive rather than inert.
-    """
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-
-    with patch(
-        "app.services.search.settings_service.save_search_embedding_model", _RecordingSetter()
-    ):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_200_OK
-    assert deployed_model.activated == ["ml-id-for-" + model_id]
-    assert deployed_model.pipelines == ["ml-id-for-" + model_id]
-    assert deployed_model.dimensions == [OPENSEARCH_EMBEDDING_MODELS[model_id]["dimension"]]
-
-
-def test_switching_the_model_reindexes_every_owner_not_only_the_caller(
-    client, admin_token_headers, admin_user, reindex_task, deployed_model, two_owner_corpus
-):
-    """A per-caller reindex leaves every other user in the OLD vector space (#437).
-
-    ``reindex_transcripts_task`` filters ``MediaFile.user_id == user_id``, so the
-    "full reindex" the endpoint advertised covered only the admin who pressed the
-    button. On a multi-user deployment that is not a race — it is what the
-    documented happy path does, permanently and silently, and the resulting index
-    ranks two models' vectors against each other.
-    """
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-
-    with patch(
-        "app.services.search.settings_service.save_search_embedding_model", _RecordingSetter()
-    ):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_200_OK
-    dispatched_for = {d["user_id"] for d in reindex_task.dispatches}
-    assert two_owner_corpus.owner_id in dispatched_for
-    assert admin_user.id in dispatched_for
-    assert all(d["file_uuids"] is None for d in reindex_task.dispatches)
-    assert response.json()["reindex_users"] == len(dispatched_for)
-
-
-def test_a_switch_whose_reindex_cannot_be_queued_fails_loudly(
-    client, admin_token_headers, deployed_model
-):
-    """A half-applied switch must never answer 200 (issue #437).
-
-    By the time the dispatch runs, the settings, the ingest pipeline and the index
-    mapping have all changed. If the re-embed cannot be queued, new documents get
-    the new model and every existing document keeps the old one — the exact mixed
-    vector space this issue exists to prevent. Catching the dispatch failure would
-    report that as success with "Re-indexing the transcripts of 0 user(s)": a
-    swallowed signal indistinguishable from a working switch.
-
-    There is deliberately no per-user catch either. Only ``user_id`` differs
-    between the calls, so no failure can be partial, and a per-call catch would
-    buy nothing while converting the global failure into a 200.
-    """
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-    dead_broker = _UnreachableBrokerTask()
-
-    with (
-        patch(
-            "app.services.search.settings_service.save_search_embedding_model", _RecordingSetter()
-        ),
-        patch("app.tasks.reindex_task.reindex_transcripts_task", dead_broker),
+        patch("app.tasks.chunk_rebuild_task.start_chunk_rebuild_task", dead_broker),
     ):
         response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert dead_broker.attempts, "the dispatch was never attempted"
-    detail = response.json()["detail"]
-    # The operator has to learn that the switch WAS applied — otherwise they retry
-    # against a deployment they believe is untouched.
-    assert "was switched" in detail
-    assert "mixed vector space" in detail
+    assert "Nothing was changed" in response.json()["detail"]
+    assert setter.saved == []
 
 
 def test_switching_to_an_undeployed_model_is_refused_and_dispatches_nothing(

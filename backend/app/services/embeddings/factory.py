@@ -33,7 +33,9 @@ _CATALOG_PREFIX = "huggingface/"
 
 _lock = threading.Lock()
 _configured: EmbeddingProvider | None = None
+_configured_generation: int | None = None
 _fallback: EmbeddingProvider | None = None
+_by_spec: dict[EmbeddingSpec, EmbeddingProvider] = {}
 
 
 def hf_repo_id(catalog_name: str) -> str:
@@ -92,16 +94,51 @@ def opensearch_provider() -> EmbeddingProvider:
         return _fallback
 
 
+def _chunk_index_generation() -> int | None:
+    """The chunk-index swap counter (#1232 Lane A); a change means the active model moved."""
+    from app.services.search.chunk_index_topology import current_generation
+
+    return current_generation()
+
+
 def configured_provider() -> EmbeddingProvider:
-    """The provider ``SEARCH_EMBEDDING_PROVIDER`` names, for the active model."""
-    global _configured
+    """The provider ``SEARCH_EMBEDDING_PROVIDER`` names, for the active model.
+
+    Rebuilt when the chunk-index generation moves: a swap in another process changes the
+    active model, and this process must embed queries in the space the live index holds.
+    """
+    global _configured, _configured_generation
     name = settings.SEARCH_EMBEDDING_PROVIDER
     if name == PROVIDER_OPENSEARCH:
         return opensearch_provider()
+    generation = _chunk_index_generation()
     with _lock:
-        if _configured is None:
+        if _configured is None or generation != _configured_generation:
             _configured = build_provider(name, spec_for(active_catalog_model(), name))
+            _configured_generation = generation
         return _configured
+
+
+def provider_for_spec(spec: EmbeddingSpec) -> EmbeddingProvider:
+    """A provider that embeds in ``spec``'s space: the active one when they agree.
+
+    A rebuild writes a new index in a space the live provider does not produce; this builds
+    (and caches per spec) the provider for it. Under ``opensearch`` the vectors come from the
+    target's own ingest pipeline, so the provider is only used for ``server_side``.
+    """
+    active = get_embedding_provider()
+    if active.spec == spec:
+        return active
+    with _lock:
+        provider = _by_spec.get(spec)
+        if provider is None:
+            provider = (
+                OpenSearchEmbeddingProvider(spec)
+                if spec.provider == PROVIDER_OPENSEARCH
+                else build_provider(spec.provider, spec)
+            )
+            _by_spec[spec] = provider
+        return provider
 
 
 def get_embedding_provider() -> EmbeddingProvider:
@@ -120,4 +157,5 @@ def reset_embedding_provider() -> None:
     with _lock:
         _configured = None
         _fallback = None
+        _by_spec.clear()
     parity_state.reset_cache()

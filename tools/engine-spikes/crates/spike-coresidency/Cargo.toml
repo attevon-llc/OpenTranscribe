@@ -10,7 +10,7 @@ publish.workspace = true
 [features]
 default = []
 # Internal: the engine-backed code. Never selected alone; use a CUDA feature.
-gpu = ["dep:scriptrs", "dep:cudakit"]
+gpu = ["dep:clap", "dep:scriptrs", "dep:cudakit", "dep:spike-diar"]
 # Driver-only speakrs kernels for Ampere plus scriptrs' native CUDA backend.
 cuda-rtx30 = ["gpu", "spike-diar/cuda-rtx30", "scriptrs/cuda"]
 # Every speakrs kernel tier plus the cuDNN/cuBLAS fallback.
@@ -21,14 +21,14 @@ ct2 = ["gpu", "dep:ct2rs"]
 ct2-cuda = ["ct2", "ct2rs/cuda"]
 
 [dependencies]
-clap.workspace = true
+clap = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
 ct2rs = { workspace = true, optional = true }
 scriptrs = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 spike-common.workspace = true
-spike-diar.workspace = true
+spike-diar = { workspace = true, optional = true }
 
 [[bin]]
 name = "spike-coresidency"

@@ -10,7 +10,7 @@ publish.workspace = true
 [features]
 default = []
 # Internal: the speakrs-backed code. Never selected alone; use a CUDA feature.
-gpu = ["dep:speakrs", "dep:sha2"]
+gpu = ["dep:speakrs", "dep:sha2", "dep:cudakit", "dep:rand", "dep:rand_chacha", "dep:rand_distr"]
 # Driver-only kernels for Ampere (RTX 30 series, A10, A6000): the card these spikes target.
 cuda-rtx30 = ["gpu", "speakrs/cuda-rtx30"]
 # Every kernel tier plus the cuDNN/cuBLAS fallback; the second build the plan asks for.
@@ -21,6 +21,11 @@ stage-timings = ["speakrs?/_metrics"]
 
 [dependencies]
 clap.workspace = true
+cudakit = { workspace = true, optional = true }
+half.workspace = true
+rand = { workspace = true, optional = true }
+rand_chacha = { workspace = true, optional = true }
+rand_distr = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, optional = true }
@@ -36,6 +41,11 @@ required-features = ["gpu"]
 [[bin]]
 name = "spike-embed-drift"
 path = "src/bin/spike-embed-drift/main.rs"
+required-features = ["gpu"]
+
+[[bin]]
+name = "spike-voiceprint-calib"
+path = "src/bin/spike-voiceprint-calib/main.rs"
 required-features = ["gpu"]
 
 [[bin]]

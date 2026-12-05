@@ -1,10 +1,12 @@
 //! Pure scoring maths of the voiceprint calibration spike: score distributions, equal error
-//! rate, the threshold at a false-accept rate, top-2 lookup and band decisions.
+//! rate, the threshold at a false-accept rate, top-2 lookup, FP16 index effects and band
+//! decisions.
 //!
 //! Acceptance rule used throughout: a pair is accepted when its cosine **exceeds** the
 //! threshold. A false accept is a different-speaker pair accepted; a false reject is a
 //! same-speaker pair not accepted.
 
+use half::f16;
 use serde::Serialize;
 use spike_common::stats::cosine;
 
@@ -92,7 +94,13 @@ pub fn equal_error_rate(same: &[f64], diff: &[f64]) -> Option<Eer> {
         .into_iter()
         .map(|t| {
             let (far, frr) = error_rates(same, diff, t);
-            ((far - frr).abs(), Eer { eer: (far + frr) / 2.0, threshold: t })
+            (
+                (far - frr).abs(),
+                Eer {
+                    eer: (far + frr) / 2.0,
+                    threshold: t,
+                },
+            )
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, eer)| eer)
@@ -123,7 +131,12 @@ pub fn tau_at_far(same: &[f64], diff: &[f64], far_target: f64) -> Option<TauAtFa
     let allowed = (far_target * diff.len() as f64).floor() as usize;
     let tau = descending[allowed.min(descending.len() - 1)];
     let (far, frr) = error_rates(same, diff, tau);
-    Some(TauAtFar { far_target, tau, far, frr })
+    Some(TauAtFar {
+        far_target,
+        tau,
+        far,
+        frr,
+    })
 }
 
 /// Index and score of the best two profiles for one query row of a score matrix.
@@ -187,6 +200,50 @@ pub fn band(score: f64, [tau_low, tau_medium, tau_high]: [f64; 3]) -> Band {
     }
 }
 
+/// Round-trip a vector through FP16, as an FP16 index stores it.
+#[must_use]
+pub fn through_f16(vector: &[f32]) -> Vec<f32> {
+    vector.iter().map(|v| f16::from_f32(*v).to_f32()).collect()
+}
+
+/// What storing the index (and the query) in FP16 does to the scores of every pair.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Fp16Effect {
+    /// Pairs compared.
+    pub pairs: usize,
+    /// Largest absolute cosine difference between the FP32 and FP16 scores.
+    pub max_abs_diff: f64,
+    /// Pairs whose band differs between FP32 and FP16.
+    pub band_changes: usize,
+}
+
+/// Compare FP32 and FP16-stored scores over every unordered pair, with band edges `taus`.
+#[must_use]
+pub fn fp16_effect(vectors: &[Vec<f32>], taus: [f64; 3]) -> Fp16Effect {
+    let quantised: Vec<Vec<f32>> = vectors.iter().map(|v| through_f16(v)).collect();
+    let mut effect = Fp16Effect {
+        pairs: 0,
+        max_abs_diff: 0.0,
+        band_changes: 0,
+    };
+    for i in 0..vectors.len() {
+        for j in i + 1..vectors.len() {
+            let (Some(exact), Some(stored)) = (
+                cosine(&vectors[i], &vectors[j]),
+                cosine(&quantised[i], &quantised[j]),
+            ) else {
+                continue;
+            };
+            effect.pairs += 1;
+            effect.max_abs_diff = effect.max_abs_diff.max((exact - stored).abs());
+            if band(exact, taus) != band(stored, taus) {
+                effect.band_changes += 1;
+            }
+        }
+    }
+    effect
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,7 +251,7 @@ mod tests {
     #[test]
     fn eer_of_a_hand_checked_fixture() {
         // same: 0.9 0.8 0.7 0.4 ; diff: 0.6 0.3 0.2 0.1
-        // threshold 0.6: FAR = 0/4, FRR = 1/4; threshold 0.4: FAR = 1/4, FRR = 1/4 -> EER 0.25
+        // threshold 0.4: FAR = 1/4 (0.6), FRR = 1/4 (0.4) -> EER 0.25
         let same = [0.9, 0.8, 0.7, 0.4];
         let diff = [0.6, 0.3, 0.2, 0.1];
         let eer = equal_error_rate(&same, &diff).unwrap();
@@ -254,5 +311,22 @@ mod tests {
         assert_eq!(band(0.65, taus), Band::Medium);
         assert_eq!(band(0.55, taus), Band::Low);
         assert_eq!(band(0.4, taus), Band::None);
+    }
+
+    #[test]
+    fn fp16_storage_moves_scores_a_little_and_flips_a_band_at_the_edge() {
+        let a = vec![0.6_f32, 0.8];
+        let b = vec![0.8_f32, 0.6];
+        let exact = cosine(&a, &b).unwrap(); // 0.96
+        // FP16 rounds 0.6 up and 0.8 down, which lifts this pair's score by about 1e-4; a band
+        // edge between the two scores makes the pair change band
+        let taus = [exact + 5e-5, 2.0, 3.0];
+        let effect = fp16_effect(&[a, b], taus);
+        assert_eq!(effect.pairs, 1);
+        assert!(
+            effect.max_abs_diff > 0.0 && effect.max_abs_diff < 1e-3,
+            "{effect:?}"
+        );
+        assert_eq!(effect.band_changes, 1, "{effect:?}");
     }
 }

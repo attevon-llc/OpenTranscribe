@@ -23,6 +23,9 @@ pub struct Recording {
     /// Reference RTTM relative to the audio directory, when the corpus has one.
     #[serde(default)]
     pub reference_rttm: Option<String>,
+    /// Corpus the recording belongs to (`ami`, `icsi`, `ladder`), when the manifest says.
+    #[serde(default)]
+    pub dataset: Option<String>,
 }
 
 /// A parity manifest.
@@ -75,7 +78,8 @@ mod tests {
     fn reads_the_corpus_shape_and_ignores_extra_fields() {
         let json = r#"{"version":"x","files":[
             {"uuid":"u","recording_id":"EN2002a","filename":"ami/audio/EN2002a.wav",
-             "duration_s":2142.709,"sha256":"ab","reference_rttm":"ami/references/EN2002a.rttm"},
+             "duration_s":2142.709,"sha256":"ab","dataset":"ami",
+             "reference_rttm":"ami/references/EN2002a.rttm"},
             {"recording_id":"0.5h","filename":"0.5h_1899s.wav","duration_s":1899.0,"sha256":"cd"}]}"#;
         let manifest: Manifest = serde_json::from_str(json).unwrap();
         let dir = Path::new("/data");
@@ -88,5 +92,7 @@ mod tests {
             Path::new("/data/ami/references/EN2002a.rttm")
         );
         assert!(manifest.files[1].rttm_path(dir).is_none());
+        assert_eq!(manifest.files[0].dataset.as_deref(), Some("ami"));
+        assert_eq!(manifest.files[1].dataset, None);
     }
 }

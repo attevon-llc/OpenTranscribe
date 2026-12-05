@@ -30,12 +30,16 @@ speakrs = { version = "=0.8.1", default-features = false, features = ["online"] 
 # "CUDA", "Many inputs and concurrent requests"). `cuda` is chosen per spike.
 scriptrs = { version = "=0.5.1", default-features = false, features = ["online", "long-form"] }
 # cudakit 0.3.0: https://docs.rs/cudakit/0.3.0, https://github.com/avencera/cudakit (docs/guide.md).
-cudakit = "=0.3.0"
+cudakit = { version = "=0.3.0", features = ["libraries"] }
 # ct2rs 0.11.5 (CTranslate2 bindings): https://docs.rs/ct2rs/0.11.5. Default features build the
 # CPU backend; a spike adds `cuda` for the GPU build.
 ct2rs = { version = "=0.11.5", features = ["whisper"] }
+half = "=2.7.1"
 hound = "=3.5.1"
 nvml-wrapper = "=0.13.0"
+rand = "=0.9.5"
+rand_chacha = "=0.9.0"
+rand_distr = "=0.5.1"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 # Already in the tree through speakrs 0.8.1 (hf-fetch); same version, so no duplicate.

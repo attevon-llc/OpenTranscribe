@@ -92,6 +92,42 @@ pub fn even_stride<T: Clone>(items: &[T], count: usize) -> Vec<T> {
         .collect()
 }
 
+/// A calibration window: a speaker and its time span.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeakerWindow {
+    /// Speaker label.
+    pub speaker: String,
+    /// Window start in seconds.
+    pub start: f64,
+    /// Window end in seconds.
+    pub end: f64,
+}
+
+/// Up to `per_speaker` windows of exactly `len_s` seconds per speaker, each centred in a clean
+/// turn of at least `len_s` seconds, taken at an even stride through the speaker's turns in time
+/// order. Speakers come out in label order.
+#[must_use]
+pub fn speaker_windows(turns: &[Turn], len_s: f64, per_speaker: usize) -> Vec<SpeakerWindow> {
+    let clean = clean_turns(turns, len_s);
+    let mut speakers: Vec<&str> = clean.iter().map(|t| t.speaker.as_str()).collect();
+    speakers.sort_unstable();
+    speakers.dedup();
+    speakers
+        .into_iter()
+        .flat_map(|speaker| {
+            let own: Vec<&&Turn> = clean.iter().filter(|t| t.speaker == speaker).collect();
+            even_stride(&own, per_speaker).into_iter().map(move |turn| {
+                let start = turn.start + (turn.duration() - len_s) / 2.0;
+                SpeakerWindow {
+                    speaker: speaker.to_owned(),
+                    start,
+                    end: start + len_s,
+                }
+            })
+        })
+        .collect()
+}
+
 /// Build the list from every recording's reference turns.
 #[must_use]
 pub fn build(recordings: &[RecordingTurns<'_>], count: usize) -> WindowList {
@@ -189,5 +225,26 @@ mod tests {
         assert_eq!(list.windows[1].id, "R1_002");
         assert_eq!(list.windows[2].id, "R2_001");
         assert_eq!(list, build(&recordings, 10));
+    }
+
+    #[test]
+    fn calibration_windows_are_centred_strided_and_per_speaker() {
+        let turns = [
+            turn(0.0, 10.0, "B"),
+            turn(20.0, 26.0, "A"),
+            turn(30.0, 34.0, "A"),
+            turn(40.0, 48.0, "A"),
+            turn(50.0, 52.0, "A"), // too short for 3 s
+        ];
+        let windows = speaker_windows(&turns, 3.0, 2);
+        let a: Vec<(f64, f64)> = windows
+            .iter()
+            .filter(|w| w.speaker == "A")
+            .map(|w| (w.start, w.end))
+            .collect();
+        // A's clean turns >= 3 s: 20-26, 30-34, 40-48; stride 2 of 3 picks index 0 and 1
+        assert_eq!(a, vec![(21.5, 24.5), (30.5, 33.5)]);
+        assert_eq!(windows.iter().filter(|w| w.speaker == "B").count(), 1);
+        assert_eq!(windows[0].speaker, "A");
     }
 }

@@ -259,6 +259,30 @@ describe('setResults', () => {
     expect(state.filtersApplied).toEqual({ query: 'hello' });
   });
 
+  it('keeps the total exact or "about" as the server says, and the cap it states', () => {
+    searchStore.setResults({
+      ...response,
+      total_files: 3400,
+      total_files_estimated: false,
+      reachable_files: 1000,
+      results_capped: true,
+    });
+
+    const state = get(searchStore);
+    expect(state.totalFilesEstimated).toBe(false);
+    expect(state.reachableFiles).toBe(1000);
+    expect(state.resultsCapped).toBe(true);
+  });
+
+  it('reads a response without the limit fields as an uncapped estimate', () => {
+    searchStore.setResults(response);
+
+    const state = get(searchStore);
+    expect(state.totalFilesEstimated).toBe(true);
+    expect(state.reachableFiles).toBe(1);
+    expect(state.resultsCapped).toBe(false);
+  });
+
   it('clears loading and error state', () => {
     searchStore.setLoading(true);
     searchStore.setError('previous failure');

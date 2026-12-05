@@ -657,7 +657,7 @@
         {#if showTranscriptSection && $searchStore.query && !$searchStore.isLoading && $searchStore.totalResults >= 0 && $searchStore.results.length > 0}
           <div class="results-info">
             <span class="result-summary">
-              {$t('search.results', { count: $searchStore.totalFiles, time: formatSearchTime($searchStore.searchTimeMs) })}
+              {$t($searchStore.totalFilesEstimated ? 'search.results' : 'search.resultsExact', { count: $searchStore.totalFiles, time: formatSearchTime($searchStore.searchTimeMs) })}
             </span>
             <div class="results-controls">
               <!-- Neural search status indicator -->
@@ -696,6 +696,12 @@
               />
             </div>
           </div>
+          {#if $searchStore.resultsCapped}
+            <!-- No silent cap (#1076 Q12): the pages walk the top N of a longer list. -->
+            <p class="results-cap-notice" role="status">
+              {$t('search.resultsCapped', { count: $searchStore.reachableFiles })}
+            </p>
+          {/if}
         {/if}
         {#if $searchStore.query}
           <DidYouMean
@@ -946,6 +952,12 @@
     margin-top: var(--space-4);
     padding-bottom: var(--space-3);
     border-bottom: 1px solid var(--border-color);
+  }
+
+  .results-cap-notice {
+    margin: var(--space-1) 0 var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
   }
 
   .result-summary {

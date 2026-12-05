@@ -764,6 +764,7 @@
           {hasMoreSegments}
           {loadingMoreSegments}
           initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
+          on:seekTo={handleSeekTo}
           on:segmentClick={handleSegmentClick}
           on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
           on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}

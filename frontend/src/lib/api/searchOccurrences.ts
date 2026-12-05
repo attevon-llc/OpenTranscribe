@@ -31,6 +31,7 @@ export async function listFileMatches(
     params,
     signal,
   });
+  if (!Array.isArray(data?.occurrences)) throw new Error('Malformed match list response');
   return data;
 }
 

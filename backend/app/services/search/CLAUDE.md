@@ -81,7 +81,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
 - `fusion.py` — **what a fusion strategy IS**: `FusionConfig`, the derived pipeline id, the
   pipeline body, and drift detection. See "Fusion is selectable per request" below.
 - `hybrid_search_service.py` — `HybridSearchService.search`, the only query path; the planes and
-  request pieces it binds are sibling modules (its module docstring lists them). Query syntax (phrases, `-x`, `OR`, `speaker:` ...): `notes/query-syntax.md`. Synonyms and `content_<lang>` fields: `notes/synonyms-and-language-fields.md`. Relevance-arm knobs (`relevance_arms.py`, `file_rerank.py`; boosts, recency, file score; default off): `notes/relevance-arms.md`.
+  request pieces it binds are sibling modules (its module docstring lists them). Query syntax (phrases, `-x`, `OR`, `speaker:` ...): `notes/query-syntax.md`. Synonyms and `content_<lang>` fields: `notes/synonyms-and-language-fields.md`. Relevance-arm knobs (`relevance_arms.py`, `file_rerank.py`; boosts, recency, file score; default off): `notes/relevance-arms.md`. Files total, over-fetch cap, `pagination_depth`, speed arms and the in-file PIT cursor list (#1076 SQ-P): `notes/speed-and-limits.md`.
 - `snippet_redaction.py` — read-time masking of the snippets on a search page. See
   "Snippets are masked, and the tags make that non-obvious" below.
 - `ml_model_service.py` — `OpenSearchMLModelService` (client, settings, status/listing) composed from three mixins over `ml_model_host.py`: `ml_model_registration.py` (register, local artifacts), `ml_model_deployment.py` (deploy, verify, ensure-deployed), `ml_ingest_pipelines.py` (ingest pipeline, active model). The client is owned only by `ml_model_service` (`__init__`/`_ensure_client`): mixins must never import `get_opensearch_client`, or tests patching it stop taking effect. `model_downloader.py`,
@@ -172,7 +172,7 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
 
 - **Do NOT add `aggs` to the collapsed hybrid body** (grep "Do NOT add" in `collapse_bodies.py`):
   OpenSearch 3.4 throws `ArrayIndexOutOfBoundsException` in `score-ranker-processor` when
-  cardinality aggs meet hybrid + collapse + RRF. `total_files` is derived from collapsed results.
+  cardinality aggs meet hybrid + collapse + RRF. `total_files` comes from the backfill's BM25 request instead (`search_totals.py`).
 - RRF + collapse **strips inner-hit highlights**: keep `_detect_keyword_match_fallback` and
   `_generate_synthetic_snippet`; `hybrid_highlight.py` re-highlights the page (#1076 SQ-H, its docstring).
 - **Keyword (BM25-only) search does NOT send `collapse.inner_hits` (#1064).** OpenSearch runs

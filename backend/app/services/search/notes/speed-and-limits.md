@@ -70,3 +70,20 @@ https://docs.opensearch.org/latest/api-reference/search-apis/profile/
 - **Open PITs are bounded by the cluster** (`search.max_open_pit_context`, 300 per node): at one
   minute each that caps concurrently paging lists; the route is rate-limited like `/search`.
 - A new list endpoint reuses `search_cursor` with its own binding; never a `from` offset.
+
+## Measuring (coordinator, on a fresh stack; never in a lane)
+
+The query-side knobs have `--surface search` flags (`scripts/rag_bench/relevance_arms.py`):
+`--max-overfetch N`, `--pagination-depth N`, `--[no-]request-cache`, `--[no-]bm25-exact-only`,
+`--[no-]search-profile`. Each run records every knob under `metrics.json` ->
+`index.relevance_arm`. The index-level knobs are `.env` settings applied at backend startup.
+
+- **The cap (9.1, Q12):** on the 10k-file scale corpus (`python3 -m tests.eval.synthetic
+  generate --scale`, injected on the fresh stack), run `--latency 200 --slo
+  backend/tests/eval/slo/search.json` once per `--max-overfetch 1000|2000|5000`, and set
+  `SEARCH_MAX_OVERFETCH` to the largest value whose hybrid page-1/page-5 and keyword page-1 p95
+  stay within the SLO.
+- **The window (9.1):** `--pagination-depth 0` (control) against `400`, `1000`, and the same with
+  `SEARCH_HYBRID_DISTINCT_GROUPS=true`; gate on R@50 of the semantic-only gold and on p95.
+- **Speed arms (9.2):** one run per arm against the control, compared with `--compare-only`;
+  the query-vector cache hit rate is `search_query_vector_cache_total` over a paged run.

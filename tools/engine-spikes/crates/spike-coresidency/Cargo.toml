@@ -1,0 +1,39 @@
+[package]
+name = "spike-coresidency"
+description = "One process, several CUDA engines: do speakrs, scriptrs and CTranslate2 share a context, libraries and the card without hurting each other"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Internal: the engine-backed code. Never selected alone; use a CUDA feature.
+gpu = ["dep:scriptrs", "dep:cudakit"]
+# Driver-only speakrs kernels for Ampere plus scriptrs' native CUDA backend.
+cuda-rtx30 = ["gpu", "spike-diar/cuda-rtx30", "scriptrs/cuda"]
+# Every speakrs kernel tier plus the cuDNN/cuBLAS fallback.
+cuda = ["gpu", "spike-diar/cuda", "scriptrs/cuda"]
+# CTranslate2 leg, CPU backend: compiles the leg's code to check it against ct2rs' API.
+ct2 = ["gpu", "dep:ct2rs"]
+# CTranslate2 leg on the GPU: needs a CUDA toolkit CTranslate2 supports at build time.
+ct2-cuda = ["ct2", "ct2rs/cuda"]
+
+[dependencies]
+clap.workspace = true
+cudakit = { workspace = true, optional = true }
+ct2rs = { workspace = true, optional = true }
+scriptrs = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+spike-common.workspace = true
+spike-diar.workspace = true
+
+[[bin]]
+name = "spike-coresidency"
+path = "src/main.rs"
+required-features = ["gpu"]
+
+[lints]
+workspace = true

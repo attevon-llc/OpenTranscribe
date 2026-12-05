@@ -21,10 +21,19 @@ publish = false
 # A dependency is added by the spike that first needs it. The avencera crates are pinned exactly
 # (risk R1: single-maintainer crates with moving APIs).
 spike-common = { path = "crates/spike-common" }
+spike-diar = { path = "crates/spike-diar" }
 clap = { version = "=4.6.10", features = ["derive"] }
 # speakrs 0.8.1: https://docs.rs/speakrs/0.8.1, https://github.com/avencera/speakrs (README,
 # docs/cuda.md). No backend is on by default; a spike enables `cuda-rtx30` or `cuda` itself.
 speakrs = { version = "=0.8.1", default-features = false, features = ["online"] }
+# scriptrs 0.5.1: https://docs.rs/scriptrs/0.5.1, https://github.com/avencera/scriptrs (README
+# "CUDA", "Many inputs and concurrent requests"). `cuda` is chosen per spike.
+scriptrs = { version = "=0.5.1", default-features = false, features = ["online", "long-form"] }
+# cudakit 0.3.0: https://docs.rs/cudakit/0.3.0, https://github.com/avencera/cudakit (docs/guide.md).
+cudakit = "=0.3.0"
+# ct2rs 0.11.5 (CTranslate2 bindings): https://docs.rs/ct2rs/0.11.5. Default features build the
+# CPU backend; a spike adds `cuda` for the GPU build.
+ct2rs = { version = "=0.11.5", features = ["whisper"] }
 hound = "=3.5.1"
 nvml-wrapper = "=0.13.0"
 serde = { version = "=1.0.229", features = ["derive"] }

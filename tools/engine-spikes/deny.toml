@@ -20,9 +20,16 @@ feature-depth = 1
 # A yanked crate means the lockfile cannot be reproduced from crates.io.
 yanked = "deny"
 unmaintained = "all"
-# EMPTY. An entry silences a real advisory, so it needs the finding, why it does not apply, the
-# date, and what retires it.
-ignore = []
+# Every entry silences a real advisory, so it states the finding, why it does not apply, the date
+# and what retires it.
+ignore = [
+  # 2026-12-05. `paste` is archived (unmaintained, not vulnerable): a proc-macro that only runs at
+  # compile time, reached through ct2rs 0.11.5 -> tokenizers 0.23.2, i.e. only by the opt-in
+  # CTranslate2 leg of the co-residency spike. Nothing of it ships: this workspace is never
+  # built into a product image. Retire when tokenizers moves to `pastey`, or when the engine
+  # drops the CTranslate2 bridge (the plan removes it once native Whisper passes its gate).
+  { id = "RUSTSEC-2024-0436", reason = "build-time proc-macro behind the opt-in CTranslate2 spike; retires with tokenizers or the bridge" },
+]
 
 [licenses]
 # Permissive only: nothing here may carry a source-disclosure obligation into our binaries.

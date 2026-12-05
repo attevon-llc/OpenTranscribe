@@ -11,6 +11,9 @@ use speakrs::inference::CudaMath;
 use speakrs::{
     DiarizationResult, ExecutionMode, OwnedDiarizationPipeline, PipelineBuilder, RuntimeConfig,
 };
+
+/// The loaded diarization pipeline type, re-exported so other spikes need not depend on speakrs.
+pub use speakrs::OwnedDiarizationPipeline as Diarizer;
 use spike_common::{Result, SpikeError};
 
 use crate::cli::{MathArg, ModeArg};

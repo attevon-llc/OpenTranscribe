@@ -3,8 +3,8 @@
  * erasure surface. Cleared on logout and on a tenant switch through `purgeTenantDataCaches`,
  * and the user can switch the feature off.
  */
-export const RECENT_SEARCHES_KEY = 'recentSearches';
-export const RECENT_SEARCHES_OPT_OUT_KEY = 'recentSearchesDisabled';
+const RECENT_SEARCHES_KEY = 'recentSearches';
+const RECENT_SEARCHES_OPT_OUT_KEY = 'recentSearchesDisabled';
 export const MAX_RECENT_SEARCHES = 10;
 
 function storage(): Storage | null {
@@ -15,7 +15,7 @@ function storage(): Storage | null {
   }
 }
 
-export function recentSearchesEnabled(): boolean {
+function recentSearchesEnabled(): boolean {
   return storage()?.getItem(RECENT_SEARCHES_OPT_OUT_KEY) !== '1';
 }
 

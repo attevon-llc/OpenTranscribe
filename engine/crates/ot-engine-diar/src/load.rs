@@ -162,7 +162,8 @@ fn runtime(_spec: &LoadSpec) -> RuntimeConfig {
 }
 
 /// Loads the models, leasing their VRAM first when a ledger is given (a CUDA mode), and runs
-/// the smoke clip. A refused lease or a missing file fails the load and the engine stays
+/// the smoke clip. The lease comes before anything is read from disk, so a card that cannot hold
+/// the model says so before a file is touched. A refused lease or a missing file fails the load and the engine stays
 /// not-ready with the reason.
 ///
 /// # Errors
@@ -174,6 +175,10 @@ pub fn load(
     governor: Option<&dyn Governor>,
     probe: Option<&dyn VramProbe>,
 ) -> Result<(SpeakrsBackend, LoadReport), DiarError> {
+    let leases = match (spec.mode.is_cuda(), governor) {
+        (true, Some(g)) => Some(lease_error(g, spec)?),
+        _ => None,
+    };
     let missing = missing_files(&spec.dir, spec.mode);
     if !missing.is_empty() {
         return Err(DiarError::Load(format!(
@@ -182,10 +187,6 @@ pub fn load(
             missing.join(", ")
         )));
     }
-    let leases = match (spec.mode.is_cuda(), governor) {
-        (true, Some(g)) => Some(lease_error(g, spec)?),
-        _ => None,
-    };
     let free_before = probe.and_then(|p| p.mem_info().ok()).map(|(free, _)| free);
 
     let mode = spec.mode.speakrs();

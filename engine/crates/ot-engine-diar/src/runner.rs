@@ -328,7 +328,14 @@ impl RunnerHandle {
 /// The running thread; keep it to stop the runner.
 pub struct Runner {
     handle: RunnerHandle,
-    thread: JoinHandle<()>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Runner {
+    /// A runner that is dropped stops taking work; the thread ends after its unit in flight.
+    fn drop(&mut self) {
+        self.handle.inner.stop.cancel();
+    }
 }
 
 impl Runner {
@@ -374,7 +381,7 @@ impl Runner {
             .map_err(|e| DiarError::Load(format!("cannot start the model runner thread: {e}")))?;
         Ok(Self {
             handle: RunnerHandle { inner },
-            thread,
+            thread: Some(thread),
         })
     }
 
@@ -386,9 +393,11 @@ impl Runner {
 
     /// Stops taking work, fails what is queued, waits for the unit in flight and the clustering
     /// in progress, and joins the thread.
-    pub async fn shutdown(self) {
+    pub async fn shutdown(mut self) {
         self.handle.inner.stop.cancel();
-        let thread = self.thread;
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
         if !matches!(
             tokio::task::spawn_blocking(move || thread.join()).await,
             Ok(Ok(()))

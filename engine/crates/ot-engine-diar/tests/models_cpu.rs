@@ -69,6 +69,31 @@ fn an_empty_directory_fails_the_load_and_names_what_is_missing() {
 }
 
 #[test]
+fn a_refused_lease_fails_the_load_before_any_file_is_read() {
+    use std::sync::Arc;
+
+    use ot_engine_gpu::fake::FakeProbe;
+    use ot_engine_gpu::{StaticLedger, VramBudget};
+
+    let probe = Arc::new(FakeProbe::new(12 << 30, 12 << 30));
+    let budget = VramBudget {
+        vram_budget_mb: 2_000,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let ledger = StaticLedger::new(budget, probe).unwrap();
+    let empty = tempfile::tempdir().unwrap();
+    let mut s = spec(empty.path());
+    s.mode = Mode::Cuda;
+    s.weights_bytes = 3_000 << 20;
+    let err = load(&s, Some(&ledger), None).err().expect("a load error");
+    let text = err.to_string();
+    assert!(text.contains("ledger refused"), "{text}");
+    assert!(!text.contains("lacks"), "no file was looked at: {text}");
+}
+
+#[test]
 #[ignore = "needs OT_ENGINE_TEST_MODELS (speakrs model files)"]
 fn diarize_fixture_cpu() {
     let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");

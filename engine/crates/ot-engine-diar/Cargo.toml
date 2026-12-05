@@ -27,6 +27,7 @@ futures-util = { workspace = true, features = ["alloc"] }
 [dev-dependencies]
 ot-engine-diar = { path = ".", features = ["test-support"] }
 hound.workspace = true
+ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 proptest.workspace = true
 tempfile.workspace = true
 uuid = { workspace = true, features = ["v4"] }

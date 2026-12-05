@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST001.A.words" xmlns:nite="http://nite.sourceforge.net/">
+   <vocalsound nite:id="TST001.vocalsound.1" starttime="" endtime="" description="breath"/>
+   <w nite:id="TST001.w.1" starttime="1.000" endtime="1.200" c="W">We</w>
+   <w nite:id="TST001.w.2" starttime="1.200" endtime="1.400" c="W">'re</w>
+   <w nite:id="TST001.w.3" starttime="1.400" endtime="1.800" c="W">going</w>
+   <w nite:id="TST001.w.4" starttime="1.800" endtime="1.800" c="CM">,</w>
+   <w nite:id="TST001.w.5" starttime="" endtime="" c="W">um</w>
+   <w nite:id="TST001.w.6" starttime="4.000" endtime="4.500" c="W">fine</w>
+</nite:root>

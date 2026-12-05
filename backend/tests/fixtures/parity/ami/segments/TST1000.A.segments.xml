@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST1000.A.segs" xmlns:nite="http://nite.sourceforge.net/">
+   <segment nite:id="TST1000.sync.1" channel="0" transcriber_start="0.0" transcriber_end="0.95">
+      <nite:child href="TST1000.A.words.xml#id(TST1000.A.words0)..id(TST1000.A.words3)"/>
+   </segment>
+   <segment nite:id="TST1000.sync.2" channel="0" transcriber_start="2.9" transcriber_end="4.0">
+      <nite:child href="TST1000.A.words.xml#id(TST1000.A.words4)..id(TST1000.A.words7)"/>
+   </segment>
+   <segment nite:id="TST1000.sync.3" channel="0" transcriber_start="4.9" transcriber_end="5.3">
+      <nite:child href="TST1000.A.words.xml#id(TST1000.A.words8)..id(TST1000.A.words9)"/>
+   </segment>
+</nite:root>

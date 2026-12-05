@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST1000.A.words" xmlns:nite="http://nite.sourceforge.net/">
+   <w nite:id="TST1000.A.words0" starttime="0.10" endtime="0.40">Hello</w>
+   <w nite:id="TST1000.A.words1" starttime="0.40" endtime="0.70">there</w>
+   <w nite:id="TST1000.A.words2" starttime="0.70" endtime="0.70" punc="true">.</w>
+   <vocalsound nite:id="TST1000.A.words3" starttime="0.80" endtime="0.90" type="cough"/>
+   <w nite:id="TST1000.A.words4" starttime="3.00" endtime="3.30">Okay</w>
+   <w nite:id="TST1000.A.words5" starttime="3.30" endtime="3.30" punc="true">,</w>
+   <w nite:id="TST1000.A.words6" starttime="3.30" endtime="3.60">so</w>
+   <w nite:id="TST1000.A.words7" starttime="3.60" endtime="3.90" trunc="true">wha</w>
+   <w nite:id="TST1000.A.words8" starttime="5.00" endtime="5.20">Yes</w>
+   <w nite:id="TST1000.A.words9" starttime="5.20" endtime="5.20" punc="true">.</w>
+</nite:root>

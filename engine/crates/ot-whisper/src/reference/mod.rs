@@ -6,7 +6,14 @@
 //! - [`search`]: the decoding reference (LN-C3).
 //! - [`ops`]: the operations of the encoder and decoder kernels (LN-C1).
 //! - [`model`]: the whole model built from [`ops`], checked against `transformers` (LN-C1).
+//! - One file per kernel area, built on [`ops`] with the kernels' FP16 rounding points:
+//!   [`enc`] and [`attn`] (LN-B1), [`dec`] (LN-B2), [`mel`] (LN-B3), [`align`] (LN-B4).
 
+pub mod align;
+pub mod attn;
+pub mod dec;
+pub mod enc;
+pub mod mel;
 pub mod model;
 pub mod ops;
 pub mod search;

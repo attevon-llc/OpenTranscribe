@@ -37,6 +37,7 @@ _REQUIRED = {
     "make_windows_manifest.py": {"faster-whisper", "onnxruntime"},
     "search_semantics_ct2.py": {"ctranslate2", "transformers", "torch", "numpy"},
     "search_semantics_faster_whisper.py": {"faster-whisper", "numpy"},
+    "oracle_gelu_table.py": {"torch", "numpy"},
 }
 _BLOCK = re.compile(r"(?m)^# /// script$\s(?P<body>(?:^#(?: .*)?$\s)+?)^# ///$")
 

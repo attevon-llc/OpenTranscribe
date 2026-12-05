@@ -2026,11 +2026,14 @@ version = "0.8.0"
 name = "ot-whisper"
 version = "0.8.0"
 dependencies = [
+ "cudakit",
  "flate2",
  "half",
  "libm",
  "libz-sys",
  "memmap2",
+ "ot-whisper-ptx-sm75",
+ "ot-whisper-ptx-sm80",
  "safetensors",
  "serde",
  "serde_json",
@@ -2050,6 +2053,14 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "ot-whisper-ptx-sm75"
+version = "0.8.0"
+
+[[package]]
+name = "ot-whisper-ptx-sm80"
+version = "0.8.0"
 
 [[package]]
 name = "parking_lot"

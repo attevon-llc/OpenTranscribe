@@ -17,3 +17,53 @@ project = "ot-engine"
 name = "topk"
 state = "built"
 entry_points = ["topk_chunks", "topk_merge"]
+
+[[area]]
+project = "whisper"
+name = "wenc"
+state = "source-only"
+entry_points = [
+  "wenc_im2col1",
+  "wenc_im2col2",
+  "wenc_add_pos",
+  "wenc_layernorm",
+  "wenc_add_layernorm",
+  "wenc_fill_bias",
+  "wenc_xkv_pack",
+]
+
+[[area]]
+project = "whisper"
+name = "wgelu"
+state = "source-only"
+entry_points = ["wgelu_erf"]
+
+[[area]]
+project = "whisper"
+name = "wattn"
+state = "source-only"
+entry_points = ["wattn_enc_flash_f16"]
+
+[[area]]
+project = "whisper"
+name = "wdec"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wsearch"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "walign"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "whisper"
+name = "wmel"
+state = "source-only"
+entry_points = []

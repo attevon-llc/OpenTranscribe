@@ -15,6 +15,10 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# The CUDA driver through cudakit: the kernel areas, their runtime and the launchers
+# (src/kernels/). Loaded at run time, so the crate builds and its CPU tests run without a
+# toolkit or GPU. Docs: https://docs.rs/cudakit/0.3.0 (guide sections 2-4)
+cudakit.workspace = true
 flate2.workspace = true
 half.workspace = true
 libm.workspace = true
@@ -29,6 +33,23 @@ sha2.workspace = true
 strsim.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+
+ot-whisper-ptx-sm75 = { workspace = true, optional = true }
+ot-whisper-ptx-sm80 = { workspace = true, optional = true }
+
+# The Whisper kernels (WN-11). `kernels-<tier>` embeds the artifacts each GPU tier selects, as
+# cudakit's guide lays out; a higher tier needs the lower tier's crate because an area's best
+# variant may be an older one. `kernels` is every tier. Off by default: `cargo xtask kernels
+# check` fails if a default build turns them on while an area is still source-only
+# (engine/kernels/manifest.toml).
+[features]
+kernels = ["kernels-sm75", "kernels-sm80"]
+kernels-sm75 = ["dep:ot-whisper-ptx-sm75"]
+kernels-sm80 = ["kernels-sm75", "dep:ot-whisper-ptx-sm80"]
+
+[[test]]
+name = "kernels_gpu"
+required-features = ["kernels"]
 
 [dev-dependencies]
 tempfile.workspace = true

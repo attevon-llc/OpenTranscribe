@@ -55,7 +55,7 @@ pub const CUBIN_ARCHES: &[CubinArch] = &[
 
 /// The engine's own kernels: `ot-engine-kernels`, tier crates `ot-ptx-sm75|sm80|sm120`,
 /// embedded by `ot-engine-gpu`. L2-M's `dsp` area joins this project; the Whisper kernels are
-/// their own project (WN-11).
+/// their own project, [`WHISPER`] (WN-11).
 pub const ENGINE: KernelProject = KernelProject {
     build: Project {
         name: "ot-engine",
@@ -88,10 +88,122 @@ like engine/kernels/",
     }),
 };
 
+/// The native Whisper kernels (WN-11, `docs/design/v080_opt_wn_native_whisper_plan.md`):
+/// `ot-whisper-kernels`, tier crates `ot-whisper-ptx-sm75|sm80`, embedded by `ot-whisper`. Its
+/// own project, so it is the hand-over unit for avencera (plan section 8) and its files stay
+/// disjoint from the engine's kernels. Same pins and cubin architectures as [`ENGINE`]: one
+/// builder image serves both.
+///
+/// Every area ships the sm75 baseline (cudakit-build requires it). `wattn` also ships sm80, the
+/// tier its `mma.sync` and `cp.async` need; its sm75 variant only traps, and the host never
+/// loads it (`ot_whisper::kernels::WhisperKernels::variants`).
+pub const WHISPER: KernelProject = KernelProject {
+    build: Project {
+        name: "whisper",
+        command: "cargo xtask kernels",
+        kernel_crate: "kernels/ot-whisper-kernels",
+        kernel_package: "ot-whisper-kernels",
+        manifest_dir: "kernels/manifests/whisper",
+        host_kernels: "crates/ot-whisper/src/kernels/embedded.rs",
+        host_feature: "kernels-{tier}",
+        targets: &[Tier::Sm75, Tier::Sm80],
+        tier_crate: TierCrate {
+            path: "crates/ot-whisper-ptx-{tier}",
+            description: "Prebuilt {tier} tier CUDA kernels (PTX and cubins) of OpenTranscribe's native Whisper
+
+ot-whisper embeds these files through its `kernels-*` features. Licence: Apache-2.0,
+like engine/kernels/",
+            example_area: "wenc",
+        },
+        areas: &[
+            Area::new("wenc", &[Tier::Sm75]),
+            Area::new("wgelu", &[Tier::Sm75]),
+            Area::new("wattn", &[Tier::Sm75, Tier::Sm80]),
+            Area::new("wdec", &[Tier::Sm75]),
+            Area::new("wsearch", &[Tier::Sm75]),
+            Area::new("walign", &[Tier::Sm75]),
+            Area::new("wmel", &[Tier::Sm75]),
+        ],
+        pins: PINS,
+        cubin_arches: CUBIN_ARCHES,
+    },
+    host_crate: "ot-whisper",
+    feature_prefix: "kernels",
+    // No image builds ot-whisper until LN-D wires it into the engine.
+    image_features: None,
+};
+
 /// Every kernel project, in the order `check` reports them.
-pub const PROJECTS: &[KernelProject] = &[ENGINE];
+pub const PROJECTS: &[KernelProject] = &[ENGINE, WHISPER];
 
 /// The project called `name`.
 pub fn find(name: &str) -> Option<&'static KernelProject> {
     PROJECTS.iter().find(|project| project.build.name == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use cudakit_build::Tier;
+
+    use super::{ENGINE, PROJECTS, WHISPER, find};
+
+    #[test]
+    fn projects_are_found_by_name_and_their_names_are_unique() {
+        for project in PROJECTS {
+            let found = find(project.build.name).map(|found| found.build.kernel_crate);
+            assert_eq!(found, Some(project.build.kernel_crate));
+        }
+        assert!(
+            find("whisper").is_some(),
+            "the kernel leg builds `--project whisper`"
+        );
+    }
+
+    #[test]
+    fn the_whisper_project_shares_the_engine_toolchain() {
+        // One builder image serves both projects, so their pins and cubin matrix are equal.
+        let (whisper, engine) = (WHISPER.build.pins, ENGINE.build.pins);
+        assert_eq!(whisper.cuda_oxide_rev, engine.cuda_oxide_rev);
+        assert_eq!(whisper.cuda_oxide_nightly, engine.cuda_oxide_nightly);
+        assert_eq!(whisper.max_ptx_isa, engine.max_ptx_isa);
+        assert_eq!(whisper.ptxas, engine.ptxas);
+        assert_eq!(WHISPER.build.cubin_arches, ENGINE.build.cubin_arches);
+    }
+
+    #[test]
+    fn the_whisper_areas_ship_the_tiers_of_the_plan() {
+        // WN plan section 2.4: every area is sm75 except the fused attention, which needs sm80.
+        let tiers: Vec<(&str, &[Tier])> = WHISPER
+            .build
+            .areas
+            .iter()
+            .map(|area| (area.name(), area.tiers()))
+            .collect();
+        for (name, shipped) in &tiers {
+            let expected: &[Tier] = if *name == "wattn" {
+                &[Tier::Sm75, Tier::Sm80]
+            } else {
+                &[Tier::Sm75]
+            };
+            assert_eq!(*shipped, expected, "area {name}");
+            assert!(
+                name.starts_with('w'),
+                "area {name} lacks the Whisper prefix"
+            );
+            for tier in *shipped {
+                assert!(
+                    WHISPER.build.targets.contains(tier),
+                    "{name} ships {tier:?}"
+                );
+            }
+        }
+        let names: Vec<&str> = tiers.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            [
+                "wenc", "wgelu", "wattn", "wdec", "wsearch", "walign", "wmel"
+            ]
+        );
+        assert!(names.contains(&WHISPER.build.tier_crate.example_area));
+    }
 }

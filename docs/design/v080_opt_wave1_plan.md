@@ -192,6 +192,7 @@ engine/
     ot-whisper          native Whisper runtime; depends on no engine crate (WN-10;
                         docs/design/v080_opt_wn_native_whisper_plan.md)    (LN-A, LN-C*)
     ot-whisper-bench    its kernel, stage and pipeline leg binary            (WN LN-A, LN-C1)
+    ot-whisper-ptx-sm75 / -sm80   generated Whisper kernel artifact crates   (WN LN-B1, WN-11)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -207,7 +208,8 @@ engine/
   `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
   the ledger).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
-- `ot-whisper` depends on no internal crate; the engine adapter lives in `ot-engine-asr` (WN-10).
+- `ot-whisper` depends on no internal crate except its own kernel artifact crates
+  `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).
   `ot-whisper-bench` depends on `ot-whisper`.
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):

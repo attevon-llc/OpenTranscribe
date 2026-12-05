@@ -32,15 +32,24 @@
 //!   host reference now and by the device model when the kernels land), [`encoder`] (batch
 //!   classes and GEMM shapes), [`xkv`] (cross K/V slots) and [`lane`] (the lane's device state).
 //!
+//! From the kernel lanes (LN-B1..B4, plan sections 5.2-5.5):
+//!
+//! - [`kernels`]: the kernel areas of `engine/kernels/ot-whisper-kernels`, their cudakit
+//!   runtime and one launcher file per area;
+//! - [`mod@reference`]: the host reference of every kernel, which its kernel-leg parity test is
+//!   judged against.
+//!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
 //! item's docs cite the upstream file and line.
 
-// `deny`, not `forbid`: the one memory map in [`st`] carries its own `expect` and SAFETY note.
+// `deny`, not `forbid`: the one memory map in [`st`] and the kernel launchers in [`kernels`] opt
+// in, module by module, each with a reason and SAFETY notes.
 #![deny(unsafe_code)]
 
 pub mod encoder;
 pub mod export;
+pub mod kernels;
 pub mod lane;
 pub mod layout;
 pub mod manifest;

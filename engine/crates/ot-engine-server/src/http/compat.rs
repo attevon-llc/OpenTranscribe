@@ -413,3 +413,40 @@ async fn run_embed(
         )),
     }
 }
+
+/// Parses a request body exactly as the handler of `route` would, without running anything:
+/// the JSON, the unknown-field rule, the path aliases and the `samples_b64` decoding. The fuzz
+/// target `compat_requests` calls it with arbitrary bytes, which must never panic.
+///
+/// # Errors
+///
+/// The message of the 400 the handler would send.
+pub fn parse_body(route: &str, body: &[u8]) -> Result<(), String> {
+    match route {
+        "/diarize" => serde_json::from_slice::<DiarizeBody>(body)
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        "/embed_window" => {
+            let parsed =
+                serde_json::from_slice::<EmbedWindowBody>(body).map_err(|e| e.to_string())?;
+            audio_of(parsed).map(|_| ()).map_err(|f| f.message)
+        }
+        other => Err(format!("{other} is not a compatible route")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bodies_parse_as_the_handlers_do() {
+        assert!(parse_body("/diarize", br#"{"audio_path":"/a.wav"}"#).is_ok());
+        assert!(parse_body("/diarize", br#"{"wav_path":"/a.wav","extra":1}"#).is_err());
+        assert!(parse_body("/diarize", b"\xff\xfe").is_err());
+        assert!(parse_body("/embed_window", br#"{"samples_b64":"AAAAAA=="}"#).is_ok());
+        assert!(parse_body("/embed_window", br#"{"samples_b64":"AAA"}"#).is_err());
+        assert!(parse_body("/embed_window", b"{}").is_err());
+        assert!(parse_body("/other", b"{}").is_err());
+    }
+}

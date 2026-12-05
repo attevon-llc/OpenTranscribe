@@ -1,0 +1,33 @@
+# CUDA variant of the TEI sidecar -- ADDITIVE, load only next to docker-compose.embeddings.yml.
+# `./opentr.sh start dev --with-embeddings=gpu` appends it. Same split as
+# docker-compose.diar-native-gpu.yml and for the same reason (#660): compose has no `if`, so a
+# device reservation inside docker-compose.embeddings.yml would be demanded of CPU-only hosts too.
+#
+# Image `86-*` is built for compute capability 8.6 (RTX 3080 Ti, RTX A6000). The image pin is the
+# digest of tag 86-1.10.1; bump it together with the CPU digest (see docker-compose.embeddings.yml).
+# CUDA runtime in the image is 12.9 (TEI Dockerfile-cuda, v1.10.1); the host driver must be recent
+# enough for it.
+#
+# GPU choice: EMBEDDINGS_GPU_DEVICE_ID, default 1, never a bare 0 (GPU 0 runs unrelated work on
+# this host). The reservation below pins ONE physical card, which then appears as device 0 inside
+# the container, so CUDA_VISIBLE_DEVICES is deliberately not set (it would name a device that does
+# not exist in the restricted container -- see docker-compose.llm-test.yml). It is not moved by
+# `--gpu-device`, like LLM_TEST_GPU_DEVICE_ID: a model server should not follow the transcription
+# card by accident. A 12 GB card is tight beside Whisper; CPU TEI is the steady-state default.
+#
+# USE_FLASH_ATTENTION=false: flash attention needs fp16, and the parity mode runs fp32.
+x-tei-gpu: &tei-gpu
+  image: ${EMBEDDINGS_GPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:86-1.10.1@sha256:097109eeac801e1ddc330d555261715a504517b2b8a9f3c7e30c0a5262d0c0c6}
+  environment:
+    USE_FLASH_ATTENTION: "false"
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            capabilities: [gpu]
+            device_ids: ['${EMBEDDINGS_GPU_DEVICE_ID:-1}']
+
+services:
+  text-embeddings: *tei-gpu
+  text-embeddings-next: *tei-gpu

@@ -1,0 +1,61 @@
+//! The one place where pipelines, services and routes are registered.
+//!
+//! A lane that adds a model or a service adds **one line** to [`register`] (L1-E: diarization
+//! jobs, `Embed`, the diar-native compatible routes; L1-K and later lanes likewise). Everything
+//! a registration needs is in [`RouteCtx`]; everything it contributes goes into [`Components`].
+
+use std::sync::Arc;
+
+use ot_engine_core::dag::Pipeline;
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::registry::Forgettable;
+use ot_engine_core::transfer::TransferMeter;
+use ot_engine_core::{Admission, Readiness};
+use ot_engine_proto::v1 as pb;
+
+use crate::settings::Settings;
+
+/// A registration that failed (a model that did not load, a bad value).
+pub type RouteError = Box<dyn std::error::Error + Send + Sync>;
+
+/// What a registration may use.
+pub struct RouteCtx<'a> {
+    /// The server's settings, with the whole effective configuration.
+    pub settings: &'a Settings,
+    /// The metrics registry (pipelines and model runners report into it).
+    pub metrics: &'a Arc<EngineMetrics>,
+    /// The admission controller (the `Embed` RPC admits its requests here).
+    pub admission: &'a Admission,
+    /// Readiness; a model runner trips its fault latch on a sticky device error.
+    pub readiness: &'a Readiness,
+    /// The transfer meter for every copy site.
+    pub transfer: TransferMeter,
+}
+
+/// What the registrations contribute.
+#[derive(Default)]
+pub struct Components {
+    /// The pipeline `Jobs.Submit` runs. At most one; `None` serves no jobs.
+    pub job_pipeline: Option<Pipeline<pb::JobRequest, pb::JobResult>>,
+    /// Features advertised beyond the server's own (`admin.capacity`, `jobs.forget`, and
+    /// `result.chunked` with a job pipeline).
+    pub features: Vec<&'static str>,
+    /// Holders of per-file data that `Jobs.Forget` must clear.
+    pub forgetters: Vec<Arc<dyn Forgettable>>,
+    /// Additional gRPC services (`Embed`, later `Media`), behind the internal secret.
+    pub grpc: tonic::service::Routes,
+    /// Additional HTTP routes (the compatible routes), behind the secret when
+    /// `auth.compat_routes_require_secret` is set.
+    pub http: axum::Router,
+    /// Models loaded and ready, for `/healthz` and `Admin.Capacity`.
+    pub loaded_models: Vec<String>,
+}
+
+/// The engine's registrations. Wave 1 starts with none; L1-E adds the speakrs line here.
+///
+/// # Errors
+///
+/// The first registration that fails.
+pub fn register(_ctx: &RouteCtx<'_>, _components: &mut Components) -> Result<(), RouteError> {
+    Ok(())
+}

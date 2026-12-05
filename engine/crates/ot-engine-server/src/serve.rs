@@ -1,0 +1,336 @@
+//! `ot-engine serve`: bind, register, serve, drain [MP §3.8].
+//!
+//! 1. Bind both listeners, build the core (metrics, readiness, admission), run the
+//!    registrations of `routes.rs`, start the job registry, the HTTP and gRPC servers and the
+//!    task that mirrors readiness into `grpc.health.v1`; then `Ready`.
+//! 2. Wait for the shutdown signal (SIGTERM or Ctrl-C) or a tripped fault latch.
+//! 3. `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
+//!    `shutdown.drain_s`; the rest end with `UNAVAILABLE`. On a fault, every job has already
+//!    ended with `UNAVAILABLE`.
+//! 4. The servers stop accepting and finish what is in flight (bounded), the registry stops.
+//! 5. Exit 0, or [`FAULT_EXIT_CODE`] after a fault so the restart policy starts a fresh process.
+//!
+//! The engine never sends a signal to anything (root `CLAUDE.md`, GPU-wedge rule).
+//!
+//! Docs: <https://tokio.rs/tokio/topics/shutdown>,
+//! <https://docs.rs/tokio/1.54.1/tokio/signal/unix/fn.signal.html>.
+
+use std::future::Future;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ot_engine_core::admission::NoDeviceArena;
+use ot_engine_core::metrics::{ConfigInfo, EngineMetrics};
+use ot_engine_core::readiness::FAULT_EXIT_CODE;
+use ot_engine_core::registry::{JobRegistry, RegistryDeps};
+use ot_engine_core::transfer::TransferMeter;
+use ot_engine_core::{Admission, Readiness, ReadyState};
+use tokio::net::TcpListener;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+use tonic_health::ServingStatus;
+use tonic_health::server::HealthReporter;
+
+use crate::routes::{Components, RouteCtx, RouteError};
+use crate::secret::Secret;
+use crate::settings::Settings;
+use crate::state::{EngineInfo, Features, Shared, UnknownFeature};
+use crate::{grpc, http};
+
+/// How long the servers get to finish in-flight calls after the drain, and the registry to stop.
+pub const CLOSE_GRACE: Duration = Duration::from_millis(500);
+
+/// Why the engine could not start.
+#[derive(Debug, thiserror::Error)]
+pub enum ServeError {
+    /// A listener could not be bound.
+    #[error("cannot listen on {addr}: {source}")]
+    Bind {
+        /// The address.
+        addr: SocketAddr,
+        /// The I/O error.
+        source: std::io::Error,
+    },
+    /// A registration in `routes.rs` failed.
+    #[error("registration failed: {0}")]
+    Register(RouteError),
+    /// A registration advertised a feature contract v1 does not define.
+    #[error(transparent)]
+    Feature(#[from] UnknownFeature),
+}
+
+/// How the process should exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// Drained after a shutdown signal.
+    Clean,
+    /// Stopped after the fault latch tripped.
+    Faulted,
+}
+
+impl Exit {
+    /// The process exit code.
+    #[must_use]
+    pub const fn code(self) -> i32 {
+        match self {
+            Self::Clean => 0,
+            Self::Faulted => FAULT_EXIT_CODE,
+        }
+    }
+}
+
+/// A bound, registered engine, ready to [`Bound::run`].
+pub struct Bound {
+    settings: Settings,
+    shared: Arc<Shared>,
+    http: TcpListener,
+    grpc: TcpListener,
+    http_router: axum::Router,
+    grpc_extra: tonic::service::Routes,
+    secret: Secret,
+}
+
+async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
+    TcpListener::bind(addr)
+        .await
+        .map_err(|source| ServeError::Bind { addr, source })
+}
+
+/// Binds both listeners and runs the registrations.
+///
+/// # Errors
+///
+/// [`ServeError`] when a listener cannot be bound or a registration fails.
+pub async fn bind(
+    settings: Settings,
+    secret: Secret,
+    register: impl FnOnce(&RouteCtx<'_>, &mut Components) -> Result<(), RouteError>,
+) -> Result<Bound, ServeError> {
+    let http_listener = listen(settings.http_bind).await?;
+    let grpc_listener = listen(settings.grpc_bind).await?;
+    let metrics = Arc::new(EngineMetrics::new(ConfigInfo {
+        profile: settings.profile.clone(),
+        config_sha256: settings.config_sha256.clone(),
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+    }));
+    let readiness = Readiness::new();
+    let admission = Admission::new(
+        settings.admission,
+        readiness.clone(),
+        Arc::new(NoDeviceArena),
+        Arc::clone(&metrics),
+    );
+    let mut components = Components::default();
+    register(
+        &RouteCtx {
+            settings: &settings,
+            metrics: &metrics,
+            admission: &admission,
+            readiness: &readiness,
+            transfer: TransferMeter::new(Arc::clone(&metrics)),
+        },
+        &mut components,
+    )
+    .map_err(ServeError::Register)?;
+    let Components {
+        job_pipeline,
+        features,
+        forgetters,
+        grpc: grpc_extra,
+        http: http_routes,
+        loaded_models,
+    } = components;
+    let mut served = vec!["admin.capacity", "jobs.forget"];
+    if job_pipeline.is_some() {
+        served.push("result.chunked");
+    }
+    served.extend(features);
+    let jobs = job_pipeline.map(|pipeline| {
+        JobRegistry::start(
+            settings.registry.clone(),
+            RegistryDeps {
+                admission: admission.clone(),
+                readiness: readiness.clone(),
+                metrics: Arc::clone(&metrics),
+                forgetters,
+            },
+            pipeline,
+        )
+    });
+    let shared = Arc::new(Shared {
+        readiness,
+        metrics,
+        admission,
+        jobs,
+        features: Features::new(served)?,
+        info: EngineInfo {
+            engine_id: uuid::Uuid::new_v4().to_string(),
+            engine_version: env!("CARGO_PKG_VERSION"),
+            profile: settings.profile.clone(),
+            config_sha256: settings.config_sha256.clone(),
+        },
+        result_chunk_bytes: settings.result_chunk_bytes,
+        loaded_models,
+    });
+    let http_router = http::router(
+        Arc::clone(&shared),
+        http_routes,
+        secret.clone(),
+        settings.compat_routes_require_secret,
+    );
+    Ok(Bound {
+        settings,
+        shared,
+        http: http_listener,
+        grpc: grpc_listener,
+        http_router,
+        grpc_extra,
+        secret,
+    })
+}
+
+/// Mirrors readiness into `grpc.health.v1` (the overall `""` service and each named one).
+async fn mirror_health(reporter: HealthReporter, readiness: Readiness, stop: CancellationToken) {
+    let mut rx = readiness.subscribe();
+    loop {
+        let status = if *rx.borrow_and_update() == ReadyState::Ready {
+            ServingStatus::Serving
+        } else {
+            ServingStatus::NotServing
+        };
+        for name in ["", "ot_engine.v1.Jobs", "ot_engine.v1.Admin"] {
+            reporter.set_service_status(name, status).await;
+        }
+        tokio::select! {
+            () = stop.cancelled() => return,
+            r = rx.changed() => if r.is_err() { return },
+        }
+    }
+}
+
+impl Bound {
+    /// The HTTP listener's address (useful with port 0).
+    ///
+    /// # Errors
+    ///
+    /// The listener's I/O error.
+    pub fn http_addr(&self) -> std::io::Result<SocketAddr> {
+        self.http.local_addr()
+    }
+
+    /// The gRPC listener's address.
+    ///
+    /// # Errors
+    ///
+    /// The listener's I/O error.
+    pub fn grpc_addr(&self) -> std::io::Result<SocketAddr> {
+        self.grpc.local_addr()
+    }
+
+    /// The engine's readiness (to trip its fault latch from a model runner, or in tests).
+    #[must_use]
+    pub fn readiness(&self) -> Readiness {
+        self.shared.readiness.clone()
+    }
+
+    /// Serves until `shutdown` resolves or the fault latch trips, then drains (module docs).
+    pub async fn run(self, shutdown: impl Future<Output = ()> + Send) -> Exit {
+        let Self {
+            settings,
+            shared,
+            http,
+            grpc,
+            http_router,
+            grpc_extra,
+            secret,
+        } = self;
+        let stop = CancellationToken::new();
+        let tasks = TaskTracker::new();
+        let (reporter, health) = grpc::health();
+        tasks.spawn(mirror_health(
+            reporter,
+            shared.readiness.clone(),
+            stop.clone(),
+        ));
+        tasks.spawn(log_errors(
+            "http",
+            http::serve(http, http_router, stop.clone().cancelled_owned()),
+        ));
+        let parts = grpc::GrpcParts {
+            shared: Arc::clone(&shared),
+            secret,
+            health,
+            extra: grpc_extra,
+            max_message_bytes: settings.max_message_bytes,
+        };
+        tasks.spawn(log_errors(
+            "grpc",
+            grpc::serve(grpc, parts, stop.clone().cancelled_owned()),
+        ));
+        tasks.close();
+
+        shared.readiness.set_ready();
+        tracing::info!(profile = %settings.profile, "ready");
+        let faulted = tokio::select! {
+            () = shutdown => false,
+            reason = shared.readiness.faulted() => {
+                tracing::error!(%reason, "fault latch tripped; stopping");
+                true
+            }
+        };
+        shared.readiness.start_draining();
+        if let Some(jobs) = &shared.jobs {
+            let report = jobs.drain(settings.drain).await;
+            tracing::info!(aborted = report.aborted, "drained");
+        }
+        stop.cancel();
+        if tokio::time::timeout(CLOSE_GRACE, tasks.wait())
+            .await
+            .is_err()
+        {
+            tracing::warn!("servers still had calls in flight after the close grace");
+        }
+        if let Some(jobs) = &shared.jobs
+            && tokio::time::timeout(CLOSE_GRACE, jobs.shutdown())
+                .await
+                .is_err()
+        {
+            tracing::warn!("the job registry did not stop within the close grace");
+        }
+        if faulted { Exit::Faulted } else { Exit::Clean }
+    }
+}
+
+async fn log_errors<E: std::fmt::Display>(
+    what: &'static str,
+    f: impl Future<Output = Result<(), E>>,
+) {
+    if let Err(e) = f.await {
+        tracing::error!(server = what, error = %e, "server failed");
+    }
+}
+
+/// Resolves on SIGTERM or Ctrl-C.
+pub async fn shutdown_signal() {
+    let ctrl_c = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        () = ctrl_c => tracing::info!("ctrl-c: draining"),
+        () = term => tracing::info!("SIGTERM: draining"),
+    }
+}

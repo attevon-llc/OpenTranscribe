@@ -1,0 +1,17 @@
+//! The engine server: tonic services, axum routes, the internal secret, health, drain, and the
+//! wiring of the core to the contract (wave-1 plan §5.3). The `ot-engine` binary is a thin CLI
+//! over this library, so the in-process gRPC tests drive exactly what ships.
+
+#![forbid(unsafe_code)]
+
+pub mod gpu_glue;
+pub mod grpc;
+pub mod healthcheck;
+pub mod http;
+pub mod logging;
+pub mod routes;
+pub mod secret;
+pub mod selftest;
+pub mod serve;
+pub mod settings;
+pub mod state;

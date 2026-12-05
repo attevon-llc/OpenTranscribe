@@ -1,0 +1,142 @@
+//! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other lanes register
+//! (the diar-native compatible routes of L1-E).
+//!
+//! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
+//!   [A §5.1]); its JSON is the version oracle [MP §3.9].
+//! - `/readyz` is 200 only in `Ready`, 503 otherwise.
+//! - `/metrics` is the Prometheus text format.
+//!
+//! Those three are open (no content worth protecting, internal network only). Registered routes
+//! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
+//! Every request has a timeout (tower-http `TimeoutLayer`, answering 408) and the router a
+//! concurrency limit (tower `ConcurrencyLimitLayer`); axum's default 2 MiB body limit applies
+//! unless a registered route sets its own.
+//!
+//! Docs: <https://docs.rs/axum/0.8.9/axum/serve/struct.Serve.html#method.with_graceful_shutdown>,
+//! <https://docs.rs/axum/0.8.9/axum/middleware/fn.from_fn_with_state.html>,
+//! <https://docs.rs/tower-http/0.7.1/tower_http/timeout/struct.TimeoutLayer.html>.
+
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::extract::{Request, State};
+use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Json, Response};
+use axum::routing::get;
+use ot_engine_core::ReadyState;
+use tokio::net::TcpListener;
+use tower::limit::ConcurrencyLimitLayer;
+use tower_http::timeout::TimeoutLayer;
+
+use crate::secret::{AUTHORIZATION, Secret};
+use crate::state::Shared;
+
+/// Longest an HTTP request may take.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// HTTP requests in flight before new ones wait.
+pub const CONCURRENCY: usize = 256;
+
+fn state_name(s: &ReadyState) -> &'static str {
+    match s {
+        ReadyState::Starting => "starting",
+        ReadyState::Ready => "ready",
+        ReadyState::Draining => "draining",
+        ReadyState::Faulted(_) => "faulted",
+    }
+}
+
+async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
+    let state = s.readiness.state();
+    let (major, minor) = ot_engine_proto::CONTRACT_VERSION;
+    Json(serde_json::json!({
+        "status": "ok",
+        "state": state_name(&state),
+        "engine_id": s.info.engine_id,
+        "engine_version": s.info.engine_version,
+        "contract_version": format!("{major}.{minor}"),
+        "profile": s.info.profile,
+        "config_sha256": s.info.config_sha256,
+        "features": s.features.names(),
+        "loaded_models": s.loaded_models,
+    }))
+}
+
+async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, &'static str) {
+    let state = s.readiness.state();
+    let code = if state == ReadyState::Ready {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    (code, state_name(&state))
+}
+
+async fn metrics(State(s): State<Arc<Shared>>) -> Response {
+    match s.metrics.render() {
+        Ok(text) => (
+            [(
+                header::CONTENT_TYPE,
+                ot_engine_core::metrics::EngineMetrics::CONTENT_TYPE,
+            )],
+            text,
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "rendering metrics failed");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// Refuses a request whose `authorization` header is not `Bearer <secret>` (401).
+async fn require_secret(State(secret): State<Secret>, request: Request, next: Next) -> Response {
+    let header = request.headers().get(AUTHORIZATION).map(|v| v.as_bytes());
+    if secret.accepts(header) {
+        next.run(request).await
+    } else {
+        tracing::warn!(
+            present = header.is_some(),
+            "refused an HTTP call without the internal secret"
+        );
+        StatusCode::UNAUTHORIZED.into_response()
+    }
+}
+
+/// The router: the open health and metrics routes, plus `extra` behind the secret when
+/// `protect_extra` is set.
+pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra: bool) -> Router {
+    let extra = if protect_extra {
+        extra.layer(middleware::from_fn_with_state(secret, require_secret))
+    } else {
+        extra
+    };
+    Router::new()
+        .route("/healthz", get(healthz))
+        .route("/readyz", get(readyz))
+        .route("/metrics", get(metrics))
+        .with_state(shared)
+        .merge(extra)
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            REQUEST_TIMEOUT,
+        ))
+        .layer(ConcurrencyLimitLayer::new(CONCURRENCY))
+}
+
+/// Serves `router` until `stop` resolves, then finishes the requests in flight.
+///
+/// # Errors
+///
+/// An I/O error from the listener.
+pub async fn serve(
+    listener: TcpListener,
+    router: Router,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    axum::serve(listener, router)
+        .with_graceful_shutdown(stop)
+        .await
+}

@@ -176,7 +176,7 @@ def test_a_384_to_768_switch_never_leaves_search_empty(plane):
                 progress.notify_all()
             stop.wait(0.2)
 
-    thread = threading.Thread(target=reader)
+    thread = threading.Thread(target=reader, daemon=True)
     thread.start()
     try:
         with progress:

@@ -34,6 +34,26 @@ minimum cosine of **0.9999** over `parity_probe.json` (64 in-house texts, 5-400 
   loopback / RFC1918 / link-local / a compose name (the chat rule's classifier,
   `redaction/llm_guard.is_local_provider`) unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true`.
 
+## Spaces, fingerprints and the served-model registry (#978 phase 2)
+
+A vector space is one model fingerprint; vectors from two spaces are never compared. `space.py`
+(`SpaceIdentity`: model, revision, dimension, window, space type, tokenizer sha256, dtype class;
+NOT the provider, because the parity gate makes `opensearch` and `remote` one space) gives the
+`space_key` (`<slug>-<dim>-w<window>-<sha8>`, names the index family and aliases) and the
+`fingerprint` (full sha256, what a server is checked against). Each index's
+`_meta.embedding` carries both. An index that does not know its revision or tokenizer hash is
+the unpinned side of `SpaceIdentity.matches`; a pinned one is never matched by a server that
+cannot say. fp16 is a different space unless M-SM0 shows the 0.9999 parity floor holds.
+
+`registry.py` asks every `SEARCH_EMBEDDING_REMOTE_URLS` entry what it serves (`GET /v1/models`
+else TEI `GET /info`) and builds `fingerprint -> [urls]`; URLs with one fingerprint are replicas,
+used round-robin. `check_space` + `publish_check` turn a mismatch into
+`search_embedding_space_mismatch{space}` and `semantic_enabled(space_key) == False`: that space
+answers BM25 only and is never queried with the wrong model. Which tenant uses which space is
+DB-backed (`../search/space_queries.py`, `../search/space_registry.py` for the allow-list rules).
+`tests/unit/test_local_adapter_absent.py` fails on any torch / sentence-transformers import
+under `services/embeddings/` or `services/search/` (D21).
+
 ## Gotchas
 
 - Metrics go through `telemetry.py`, which resolves `app.core.metrics` functions at call time

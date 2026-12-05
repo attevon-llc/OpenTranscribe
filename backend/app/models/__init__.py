@@ -46,6 +46,8 @@ from .prompt import SummaryPrompt
 from .prompt import UserSetting
 from .refresh_token import RefreshToken
 from .scim_token import SCIMToken
+from .search_embedding_space import SearchEmbeddingSpace
+from .search_embedding_space import SearchTenantSpace
 from .search_index_run import SearchIndexRun
 from .service_token import ServiceToken
 from .sharing import CollectionShare
@@ -108,7 +110,9 @@ __all__ = [
     "CustomVocabulary",
     "TopicSuggestion",
     "SCIMToken",
+    "SearchEmbeddingSpace",
     "SearchIndexRun",
+    "SearchTenantSpace",
     "ServiceToken",
     "SystemSettings",
     "TakedownNotice",

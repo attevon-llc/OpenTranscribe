@@ -9,6 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 from opensearchpy.exceptions import RequestError
 
 from app.core.config import settings
+from app.services.embeddings.space import SpaceIdentity
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import EmbeddingSpec
 from app.services.ingest_artifacts import index_mapping as digest_mapping
@@ -50,6 +51,8 @@ def ensure_chunks_index_exists() -> bool:
         ensure_derived_fields_pipeline()
         current = topology.describe(client)
         if current.exists:
+            # Planes made before #978 are not in the all alias yet (idempotent add).
+            apply_alias_actions(client, topology.all_alias_actions(current.rewrite_indices))
             for index in current.rewrite_indices:
                 # MAJOR version: log-only; a real upgrade is a rebuild (chunk_rebuild.py).
                 _check_index_version(index)
@@ -92,6 +95,7 @@ def create_versioned_index(
     ml_model_id: str | None = None,
     ingest_pipeline: str | None = None,
     building: bool = False,
+    identity: SpaceIdentity | None = None,
 ) -> None:
     """Create one versioned chunk index, in no alias yet.
 
@@ -113,6 +117,7 @@ def create_versioned_index(
         created_at=datetime.datetime.now(datetime.UTC).isoformat(),
         ml_model_id=ml_model_id,
         ingest_pipeline=ingest_pipeline,
+        identity=identity,
     )
     if building:
         body["settings"]["index"]["refresh_interval"] = "-1"

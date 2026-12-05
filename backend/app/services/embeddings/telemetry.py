@@ -10,6 +10,7 @@ from app.core.metrics import count_embedding_error as _count_embedding_error
 from app.core.metrics import count_semantic_fallback as _count_semantic_fallback
 from app.core.metrics import observe_embedding as _observe_embedding
 from app.core.metrics import set_parity as _set_parity
+from app.core.metrics import set_space_mismatch as _set_space_mismatch
 
 logger = logging.getLogger(__name__)
 
@@ -39,3 +40,8 @@ def count_semantic_fallback(reason: str) -> None:
 def set_parity(ok: bool, min_cosine: float | None) -> None:
     """Publish the startup parity verdict."""
     _call("set_parity", _set_parity, ok, min_cosine)
+
+
+def set_space_mismatch(space: str, mismatched: bool) -> None:
+    """Publish whether ``space``'s served model disagrees with its index (1 = mismatch)."""
+    _call("set_space_mismatch", _set_space_mismatch, space, mismatched)

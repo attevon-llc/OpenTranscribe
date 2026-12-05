@@ -15,6 +15,7 @@ from app.services.search.embedding_space import EMBEDDING_SPACE_FIELD
 from app.services.search.language_fields import language_field_properties
 
 if TYPE_CHECKING:
+    from app.services.embeddings.space import SpaceIdentity
     from app.services.embeddings.types import EmbeddingSpec
 
 # Index version -- bump when mappings or analysis settings change.
@@ -354,6 +355,7 @@ def build_versioned_index_body(
     created_at: str,
     ml_model_id: str | None = None,
     ingest_pipeline: str | None = None,
+    identity: "SpaceIdentity | None" = None,
 ) -> dict[str, Any]:
     """The body of one versioned chunk index: its vectors' identity travels in ``_meta``.
 
@@ -371,17 +373,21 @@ def build_versioned_index_body(
         created_at: ISO timestamp.
         ml_model_id: The ML Commons model id (``opensearch`` provider only).
         ingest_pipeline: The ingest pipeline id (``opensearch`` provider only).
+        identity: The space identity (#978): adds ``space_key``, ``fingerprint``,
+            ``tokenizer_sha256`` and ``dtype_class`` to ``_meta.embedding``. Defaults to the
+            unpinned ``fp32`` identity of ``spec``.
 
     Returns:
         A fresh dict, safe to mutate.
     """
+    from app.services.embeddings.space import identity_for
     from app.services.search.chunk_index_topology import spec_to_meta
 
     body = _get_index_body_with_dimension(spec.dimension)
     meta = body["mappings"]["_meta"]
     meta["schema_version"] = _INDEX_VERSION
     meta["created_at"] = created_at
-    meta["embedding"] = spec_to_meta(spec)
+    meta["embedding"] = {**spec_to_meta(spec), **(identity or identity_for(spec)).meta_keys()}
     if ml_model_id:
         meta["ml_model_id"] = ml_model_id
     if ingest_pipeline:

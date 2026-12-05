@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance and v475's search-index run record.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record and v476's embedding spaces.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -39,6 +39,7 @@ class DataSafetyFacts:
     has_service_token: bool
     has_chat_message_source: bool
     has_search_index_run: bool
+    has_search_embedding_spaces: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -80,6 +81,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v475: the durable search-index rebuild record (issue #1232). Keyed on the state
         # CHECK, the last constraint the CREATE TABLE names.
         has_search_index_run=cat.has_constraint("ck_search_index_run_state"),
+        # v476: vector spaces and per-tenant assignment (issue #978). Keyed on the last
+        # constraint the revision creates, the run table's target-space FK.
+        has_search_embedding_spaces=cat.has_constraint("fk_search_index_run_target_space"),
     )
 
 
@@ -131,7 +135,12 @@ def matches_v475(f: SchemaFacts) -> bool:
     return matches_v474(f) and f.data_safety.has_search_index_run
 
 
+def matches_v476(f: SchemaFacts) -> bool:
+    return matches_v475(f) and f.data_safety.has_search_embedding_spaces
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v476, "v476_add_search_embedding_spaces"),
     (matches_v475, "v475_add_search_index_run"),
     (matches_v474, "v474_add_chat_message_source"),
     (matches_v473, "v473_add_service_tokens"),

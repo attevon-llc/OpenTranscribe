@@ -76,15 +76,6 @@ _EXTERNAL_INTEGRATION_PREFIXES = (
 #: ``KNOWN_PUBLIC`` in ``test_route_privilege_tiers.py`` — an entry here is a
 #: decision, not an omission, and must name who the real caller is.
 NO_FRONTEND_CALLER: dict[str, str] = {
-    # Versioned chunk-index rebuild (#1232 Lane A). Backend-first: the admin rebuild/rollback
-    # panel is owned by the same lane in a follow-up frontend change
-    # (docs/design/v080_search_embeddings_plan.md section 9, "UI ownership"). Until then an
-    # operator drives them by curl, and POST /search/models (the settings UI) already
-    # starts a rebuild through the same service.
-    "/api/search/rebuild": "Operator API until the admin rebuild panel lands (#1232 Lane A UI follow-up)",
-    "/api/search/rebuild/cancel": "Operator API until the admin rebuild panel lands (#1232 Lane A UI follow-up)",
-    "/api/search/rebuild/finish": "Operator API until the admin rebuild panel lands (#1232 Lane A UI follow-up)",
-    "/api/search/rebuild/rollback": "Operator API until the admin rebuild panel lands (#1232 Lane A UI follow-up)",
     # The WebSocket handshake path itself — matched via `new WebSocket(...)`,
     # whose URL this scanner does not parse the same way as an HTTP call.
     "/api/ws": "Real caller: frontend/src/stores/websocket.ts (WebSocket, not axios/fetch)",
@@ -171,7 +162,18 @@ _SUPPORT_ACCESS_REASON = (
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
+_SEARCH_REBUILD_REASON = (
+    "Issue #1232 Lane A: the rebuild status/start/cancel/rollback/finish API ships before its "
+    "admin panel, which is phase-2 lane SM-E's (docs/design/v080_search_phase2_plan.md §10.10). "
+    "Strict xfail so the entry is deleted the moment the SPA calls the route."
+)
+
 _NOT_YET_VERIFIED: dict[str, str] = {
+    # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
+    "/api/search/rebuild": _SEARCH_REBUILD_REASON,
+    "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,
+    "/api/search/rebuild/finish": _SEARCH_REBUILD_REASON,
+    "/api/search/rebuild/rollback": _SEARCH_REBUILD_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,

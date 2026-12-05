@@ -4,10 +4,9 @@ Tenant A owns a few files that answer the question in other words; tenant B owns
 more chunks than the kNN window (``SEARCH_RRF_WINDOW_SIZE``) that repeat the question
 nearly verbatim. A semantic query as A must still return A's files.
 
-The ACL filter currently wraps the ``neural`` clause (``bool.filter``), which
-OpenSearch applies AFTER the ANN step: the window of ``k`` nearest chunks is all B's,
-the filter empties it, and A's files vanish with no error. Strict xfail until S2 moves
-the filter into the clause (``neural.<field>.filter``); the cluster-free shape check is
+A ``bool.filter`` around the ``neural`` clause is applied AFTER the ANN step: the window of ``k`` nearest chunks is all B's,
+the filter empties it, and A's files vanish with no error. The fix
+(#1076 S2) nests the filter in the clause (``neural.<field>.filter``); the cluster-free shape check is
 ``tests/unit/test_semantic_clause_carries_acl_filter_1076.py``.
 
 Needs a deployed text-embedding model: export its id as ``OPENSEARCH_TEST_MODEL_ID``
@@ -149,11 +148,6 @@ def test_the_other_tenant_never_appears(two_tenant_index, monkeypatch):
     assert [f for f in files if f.startswith("acl-b-")] == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#1076 S2: the ACL filter is a post-filter on the top-k kNN window, so "
-    "tenant B's near-duplicates crowd tenant A's files out of it",
-)
 def test_semantic_query_returns_all_of_the_callers_files(two_tenant_index, monkeypatch):
     client, name = two_tenant_index
     files = _semantic_files(TENANT_A, client, name, monkeypatch)

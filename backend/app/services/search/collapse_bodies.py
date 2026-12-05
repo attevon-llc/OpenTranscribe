@@ -140,7 +140,9 @@ def _build_collapsed_search_body(
                 "falling through to BM25-only for query='%s'",
                 query,
             )
-        semantic = semantic_clause(query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id)
+        semantic = semantic_clause(
+            query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id, filters=filters
+        )
         if semantic is not None:
             neural_clause = {"bool": {"must": [semantic], "filter": filters}}
 

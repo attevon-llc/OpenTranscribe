@@ -4,9 +4,15 @@
 Commons model (needs that model's id). The ``remote`` provider: the query is
 embedded here and sent as a plain ``knn`` clause on the same ``embedding`` field, the shape the
 speaker plane already uses (``opensearch_service/matching.py``) and
-https://docs.opensearch.org/latest/vector-search/ documents. Filter placement is unchanged
-(callers wrap the clause in ``bool.must`` with their filters), so the parity measurement
-compares like with like.
+https://docs.opensearch.org/latest/vector-search/ documents.
+
+The caller's filters (access, availability, plane, user filters) are passed INTO the clause as
+its ``filter``, so the Lucene engine applies them while it walks the HNSW graph (efficient
+k-NN filtering, https://docs.opensearch.org/latest/vector-search/filter-search-knn/efficient-knn-filtering/;
+neural query ``filter``, https://docs.opensearch.org/latest/query-dsl/specialized/neural/).
+A ``bool.filter`` around the clause alone is a post-filter on the ``k`` nearest chunks of the
+WHOLE index, which another tenant's near-duplicates can fill, silently emptying the leg for
+the caller (#1076 S2). Callers still wrap the clause in ``bool.must`` beside the same filters.
 
 A provider failure returns ``None`` and counts a fallback; callers then build their BM25-only
 body, exactly as when neural search is unavailable. It never raises into a handler.
@@ -73,7 +79,13 @@ def query_vector(text: str) -> list[float] | None:
         return None
 
 
-def semantic_clause(query: str, k: int, *, model_id: str | None) -> dict[str, Any] | None:
+def semantic_clause(
+    query: str,
+    k: int,
+    *,
+    model_id: str | None,
+    filters: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
     """Build the semantic leg for ``query``, or ``None`` when it cannot be built.
 
     Args:
@@ -81,16 +93,21 @@ def semantic_clause(query: str, k: int, *, model_id: str | None) -> dict[str, An
         k: Nearest neighbours to retrieve.
         model_id: The ML Commons model id; required by the ``opensearch`` provider, ignored
             by app providers.
+        filters: Filter clauses every returned chunk must satisfy; pre-filtered inside the
+            vector search. Omitted (``None`` or empty) means no restriction, as in
+            ``bool.filter``.
 
     Returns:
         ``{"neural": ...}`` or ``{"knn": ...}``, or ``None`` (no model id, or the app provider
         failed: the caller answers BM25-only).
     """
+    prefilter = {"filter": {"bool": {"filter": filters}}} if filters else {}
     if get_embedding_provider().server_side:
         if not model_id:
             return None
-        return {"neural": {"embedding": {"query_text": query, "model_id": model_id, "k": k}}}
+        spec = {"query_text": query, "model_id": model_id, "k": k, **prefilter}
+        return {"neural": {"embedding": spec}}
     vector = query_vector(query)
     if vector is None:
         return None
-    return {"knn": {"embedding": {"vector": vector, "k": k}}}
+    return {"knn": {"embedding": {"vector": vector, "k": k, **prefilter}}}

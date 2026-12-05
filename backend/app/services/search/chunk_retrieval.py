@@ -307,7 +307,9 @@ def _build_body(
     ]
 
     neural_clause = (
-        semantic_clause(query, dynamic_rrf_window(size), model_id=model_id) if use_neural else None
+        semantic_clause(query, dynamic_rrf_window(size), model_id=model_id, filters=filters)
+        if use_neural
+        else None
     )
     if neural_clause is not None:
         if search_mode == "semantic":

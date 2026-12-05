@@ -128,7 +128,9 @@ def search_summary_plane(
 
     needs_pipeline = False
     semantic = (
-        semantic_clause(clean_query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id)
+        semantic_clause(
+            clean_query, settings.SEARCH_RRF_WINDOW_SIZE, model_id=model_id, filters=filters
+        )
         if model_id and clean_query
         else None
     )

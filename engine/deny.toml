@@ -21,8 +21,15 @@ yanked = "deny"
 # Report unmaintained crates anywhere in the graph, not only in the workspace.
 unmaintained = "all"
 # Every entry silences a real advisory, so it states the finding, why it does not apply, the
-# date and what retires it. Empty on purpose.
-ignore = []
+# date and what retires it.
+ignore = [
+  # 2026-12-05, L1-D. Informational "unmaintained" notices, not vulnerabilities: object_store
+  # 0.14.2 (the S3 reader of ot-engine-audio) uses chrono for object timestamps and humantime
+  # for retry-config durations; the engine passes no untrusted date strings to either. Retires
+  # when object_store drops chrono or the engine moves to aws-sdk-s3.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; only via object_store, informational" },
+  { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; only via object_store (chrono wrapper), informational" },
+]
 
 [licenses]
 # Permissive licences, plus MPL-2.0 (file-scoped copyleft; fine for unmodified crates).

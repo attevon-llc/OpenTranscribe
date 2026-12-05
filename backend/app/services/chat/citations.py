@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid as uuid_pkg
 
 from app.core.config import settings
 from app.services.chat.redactor import MaskedChunk
@@ -344,3 +345,28 @@ def extract_used_citations(answer: str, offered: list[dict]) -> list[dict]:
         seen.add(cid)
         used.append(citation)
     return used
+
+
+def provenance_pairs(
+    offered: list[dict],
+    used: list[dict],
+    extra_file_uuids: tuple[str, ...] = (),
+) -> list[tuple[str, bool]]:
+    """One ``(file_uuid, cited)`` pair per recording the answer drew on (issue #1213).
+
+    Every offered citation's file counts, cited or not: an excerpt the model saw shaped the
+    prose whether or not it was cited. ``extra_file_uuids`` are recordings that reached the
+    prompt without a citation id of their own (a non-citable collection overview). A malformed
+    or missing ``file_uuid`` is left out. Sorted, so the write is deterministic.
+    """
+    cited = {str(c.get("file_uuid")) for c in used if c.get("file_uuid")}
+    files = [str(c.get("file_uuid")) for c in offered if c.get("file_uuid")]
+    files.extend(str(u) for u in extra_file_uuids if u)
+    pairs: dict[str, bool] = {}
+    for file_uuid in files:
+        try:
+            uuid_pkg.UUID(file_uuid)
+        except ValueError:
+            continue
+        pairs[file_uuid] = pairs.get(file_uuid, False) or file_uuid in cited
+    return sorted(pairs.items())

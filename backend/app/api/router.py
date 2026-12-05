@@ -20,6 +20,7 @@ from .endpoints import admin_maintenance
 from .endpoints import admin_quarantine
 from .endpoints import admin_removed_members
 from .endpoints import admin_scim_tokens
+from .endpoints import admin_service_accounts
 from .endpoints import admin_settings
 from .endpoints import admin_storage_integrity
 from .endpoints import admin_takedown_notices
@@ -395,6 +396,14 @@ include_router_with_consistency(
     admin_scim_tokens.router,
     prefix="/admin/scim-tokens",
     tags=["scim-tokens"],
+    capability="auth.config_ui",
+)
+# Issue #1393: service accounts and their scoped tokens are integration credentials, the
+# same tier and capability as SCIM tokens; super_admin is enforced per route.
+include_router_with_consistency(
+    admin_service_accounts.router,
+    prefix="/admin/service-accounts",
+    tags=["service-accounts"],
     capability="auth.config_ui",
 )
 include_router_with_consistency(system.router, prefix="/system", tags=["system"])

@@ -28,6 +28,7 @@ from app.api.endpoints.scim.errors import not_found
 from app.api.endpoints.scim.filters import parse_eq_filter
 from app.api.endpoints.scim.filters import parse_pagination
 from app.api.endpoints.scim.patch_ops import build_user_update
+from app.auth.service_accounts import is_service_account
 from app.db.base import get_db
 from app.models.scim_token import SCIMToken
 from app.models.user import User
@@ -63,7 +64,8 @@ def _group_refs(db: Session, user: User) -> list[dict[str, str]]:
 def _load_user(db: Session, user_id: str) -> User:
     """Resolve a SCIM ``id`` (our account UUID) or raise 404."""
     user = get_user_by_uuid(db, user_id) if _is_uuid(user_id) else None
-    if user is None:
+    # A service account (issue #1393) is invisible to SCIM: GET, PATCH and DELETE are 404.
+    if user is None or is_service_account(user):
         raise not_found("User", user_id)
     return user
 

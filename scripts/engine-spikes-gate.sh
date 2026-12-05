@@ -1,0 +1,82 @@
+#!/bin/bash
+# Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny.
+#
+# The pre-commit hooks `engine-spikes-*` call this, one gate per hook, so a failure names its
+# gate. Run it by hand the same way:
+#
+#     scripts/engine-spikes-gate.sh fmt|clippy|test|doc|deny|all
+#
+# Each gate is the one in ~/.claude/rules/rust.md: `cargo fmt --check`, `cargo clippy
+# --all-targets -D warnings`, `cargo test --locked`, `cargo doc` with warnings (broken links)
+# denied, `cargo deny check`. `clippy` and `test` also build every GPU feature set listed in
+# GPU_FEATURE_SETS: the driver-only CUDA builds need no toolkit, so they compile on any host.
+# No GPU is touched by any gate.
+#
+# The target dir defaults to <repo>/.claude/tmp/cargo-target/engine-spikes; export
+# CARGO_TARGET_DIR to put a lane's build elsewhere.
+set -euo pipefail
+
+usage() {
+  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+case "${1:-}" in
+  -h | --help | help) usage; exit 0 ;;
+  fmt | clippy | test | doc | deny | all) gate="$1" ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORKSPACE="$REPO_ROOT/tools/engine-spikes"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/engine-spikes}"
+cd "$WORKSPACE"
+
+# "<package>:<comma separated features>" pairs, one per GPU build the gates must compile.
+GPU_FEATURE_SETS=(
+  "spike-diar:cuda-rtx30,stage-timings"
+  "spike-diar:cuda"
+  "spike-coresidency:cuda-rtx30"
+  "spike-coresidency:cuda"
+)
+# The CTranslate2 leg compiles CTranslate2 from source (cmake, C++): minutes cold, so it is opt-in.
+# Set ENGINE_SPIKES_WITH_CT2=1 to include it in clippy and test.
+if [[ "${ENGINE_SPIKES_WITH_CT2:-0}" == "1" ]]; then
+  GPU_FEATURE_SETS+=("spike-coresidency:cuda-rtx30,ct2")
+fi
+
+run_fmt() { cargo fmt --all -- --check; }
+
+run_clippy() {
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+  local set
+  for set in "${GPU_FEATURE_SETS[@]}"; do
+    cargo clippy -p "${set%%:*}" --features "${set#*:}" --all-targets --locked -- -D warnings
+  done
+}
+
+run_test() {
+  cargo test --workspace --locked
+  local set
+  for set in "${GPU_FEATURE_SETS[@]}"; do
+    cargo test -p "${set%%:*}" --features "${set#*:}" --locked
+  done
+}
+
+run_doc() { RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked; }
+
+run_deny() {
+  command -v cargo-deny >/dev/null || {
+    echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
+    exit 1
+  }
+  cargo deny check
+}
+
+case "$gate" in
+  fmt) run_fmt ;;
+  clippy) run_clippy ;;
+  test) run_test ;;
+  doc) run_doc ;;
+  deny) run_deny ;;
+  all) run_fmt; run_clippy; run_test; run_doc; run_deny ;;
+esac

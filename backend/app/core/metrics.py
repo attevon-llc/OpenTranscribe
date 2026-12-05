@@ -116,6 +116,7 @@ celery_queue_oldest_message_age_seconds: Gauge
 transcription_runs_without_lease: Gauge
 transcription_files_infra_requeued: Gauge
 user_signups_total: Counter
+service_token_requests_total: Counter
 files_uploaded_total: Counter
 backup_runs_total: Counter
 backup_last_success_timestamp_seconds: Gauge
@@ -165,6 +166,7 @@ def _register() -> None:
     global transcription_runs_without_lease
     global transcription_files_infra_requeued
     global user_signups_total
+    global service_token_requests_total
     global files_uploaded_total
     global backup_runs_total
     global backup_last_success_timestamp_seconds
@@ -336,6 +338,15 @@ def _register() -> None:
         "user_signups_total",
         "User account creations by authentication method (API process only).",
         ["method"],
+    )
+    # Issue #1393. Closed label set (``SERVICE_TOKEN_OUTCOMES``), never a token label:
+    # one series per token would be unbounded cardinality.
+    service_token_requests_total = Counter(
+        "service_token_requests_total",
+        "Requests authenticated with a service token, by outcome (ok, invalid, expired, "
+        "revoked, owner_inactive, rate_limited, scope_refused, route_refused, "
+        "concurrency_limited).",
+        ["outcome"],
     )
     files_uploaded_total = Counter(
         "files_uploaded_total",

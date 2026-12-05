@@ -16,6 +16,7 @@ from app.api.deps_context import get_current_context
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.service_accounts import refuse_service_account_target
 from app.core.constants import NOTIFICATION_TYPE_GROUP_MEMBER_ADDED
 from app.core.constants import NOTIFICATION_TYPE_GROUP_MEMBER_REMOVED
 from app.db.base import get_db
@@ -379,6 +380,7 @@ def add_member(
 
     # Resolve target user
     target_user = get_by_uuid(db, User, str(member_add.user_uuid), "User not found")
+    refuse_service_account_target(target_user)  # issue #1393: never a group member
 
     # The tenant boundary this route never had (v388). Without it a group admin in tenant A
     # could add a member of tenant B by UUID, and because collections are shared with

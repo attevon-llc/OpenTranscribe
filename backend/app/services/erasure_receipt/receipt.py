@@ -45,6 +45,7 @@ RETAINED_REASONS: dict[str, str] = {
     "until_rotation": "kept until the backup or snapshot rotates",
     "tenant_vocabulary": "the organization's own vocabulary, kept with the subject removed",
     "legal_acceptance_retention": "Art. 17(3)(e): pseudonymised, kept to the retention date",
+    "chat_provenance": "that a chat answer drew on a recording, kept with the recording removed",
 }
 
 

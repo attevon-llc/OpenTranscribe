@@ -19,6 +19,7 @@ from starlette.requests import HTTPConnection
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.core.config import settings
 from app.core.exceptions import DomainError
 from app.models.user import User
@@ -291,6 +292,9 @@ def _enforce_approval(user: User, request: Request | None, db: Session) -> None:
 
 def _password_change_owed(user: User, request: HTTPConnection | None) -> bool:
     """Whether *user* owes a password change that bars the route *request* matched."""
+    # A service account has no password to rotate (issue #1393).
+    if getattr(user, "auth_type", None) == AUTH_TYPE_SERVICE:
+        return False
     if not getattr(user, "must_change_password", False):
         return False
     return _route_path(request) not in PASSWORD_CHANGE_EXEMPT_PATHS
@@ -417,6 +421,9 @@ def _banner_refusal_reason(user: User, request: HTTPConnection | None, db: Sessi
     ``"never_acknowledged"`` or ``"banner_text_changed"``; see
     :func:`_enforce_banner_acknowledgment` for why a text change re-asks.
     """
+    # AC-8 consent is a human control; a service account has no person to consent (#1393).
+    if getattr(user, "auth_type", None) == AUTH_TYPE_SERVICE:
+        return None
     enabled, text_changed_at = _banner_requirement(db)
     if not enabled or _route_path(request) in BANNER_EXEMPT_PATHS:
         return None

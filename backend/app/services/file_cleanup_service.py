@@ -25,6 +25,7 @@ from app.services.opensearch_erasure import _cleanup_opensearch_for_file
 from app.services.storage_versions import UNVERIFIED_VERSIONS_ERROR
 
 if TYPE_CHECKING:
+    from app.services.chat.derived_message_policy import DestroyTrigger
     from app.services.speaker_cleanup import SpeakerImpact
 
 logger = logging.getLogger(__name__)
@@ -165,9 +166,10 @@ def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
     link still name the recording. ``message.content`` (the assistant's own prose) is
     left alone for the reason recorded there too; its ``[n]`` marker dangles.
 
-    Conversation SCOPES (``chat_conversation.context`` / ``chat_project.scope``) are
-    deliberately NOT touched: they hold UUIDs, not content, and an emptied scope means
-    "every transcript I can access" — removing the last UUID would widen retrieval.
+    What happens to the PROSE derived from the file (keep and mark, withdraw on erasure, hide
+    on takedown) and to a conversation whose scope died is the written policy in
+    ``chat/derived_message_policy.py`` (issue #1213), applied by :func:`purge_media_file`.
+    Scopes keep the dead UUIDs: an emptied scope means "every transcript I can access".
 
     Args:
         db: The caller's session; the UPDATE joins its transaction.
@@ -437,6 +439,7 @@ def purge_media_file(
     *,
     defer_citation_scrub: list[str] | None = None,
     eligible: ColumnElement[bool] | None = None,
+    trigger: "DestroyTrigger | None" = None,
 ) -> dict:
     """Canonical destroy for a MediaFile and ALL associated data.
 
@@ -454,6 +457,12 @@ def purge_media_file(
        (``speaker_cleanup``): a cluster the CASCADE emptied is deleted with its centroid,
        any other cluster and every such profile has its embedding recomputed from the
        remaining members, and an aggregate that cannot be rebuilt is erased.
+
+    ``trigger``: why the file is destroyed, for the chat answers derived from it
+    (``chat/derived_message_policy``). ``None`` is an ordinary delete (answers kept, marked);
+    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` (answers withdrawn). The policy runs
+    in the row delete's own transaction, per file even for a batch caller: the delete NULLs the
+    link it reads. ``chat_messages_marked`` / ``chat_messages_withdrawn`` report the counts.
 
     ``defer_citation_scrub``: a batch caller passes a shared list; the file's UUID is
     appended after the row delete instead of scrubbing per file, and the caller makes
@@ -549,6 +558,7 @@ def purge_media_file(
             return _stopped(file_uuid, stop, residual, after_destroy=True)
         if defer_citation_scrub is None:
             scrub_chat_citations(db, [file_uuid])
+        derived = _apply_chat_policy(db, file_id, trigger)
         db.delete(file)
         db.commit()
         logger.info(f"purge_media_file: deleted file {file_uuid} from database")
@@ -571,6 +581,8 @@ def purge_media_file(
             "file_uuid": file_uuid,
             "error": None,
             "residual_errors": residual,
+            "chat_messages_marked": derived.marked,
+            "chat_messages_withdrawn": derived.withdrawn,
         }
 
     except Exception as e:
@@ -585,6 +597,14 @@ def purge_media_file(
             "error": f"Delete failed ({type(e).__name__})",
             "residual_errors": residual,
         }
+
+
+def _apply_chat_policy(db: Session, file_id: int, trigger: "DestroyTrigger | None") -> Any:
+    """Mark or withdraw the chat answers derived from the file, before its row goes."""
+    from app.services.chat.derived_message_policy import DestroyTrigger
+    from app.services.chat.derived_message_policy import apply_on_destroy
+
+    return apply_on_destroy(db, [file_id], trigger=trigger or DestroyTrigger.ORDINARY)
 
 
 def _stopped(

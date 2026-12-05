@@ -95,6 +95,14 @@ membership it creates is tagged `source='scim'`, kept separate from LDAP/OIDC di
 reconciliation. Deactivating a user (`active: false` or `DELETE`) disables the account and
 revokes its sessions without deleting it or its transcripts.
 
+### Service tokens
+
+Programs that call the API without a person signing in use a **service token** issued to a
+**service account** (super_admin only). A service account cannot sign in, never becomes a
+person, and shows in Settings → Users, where it can be deactivated or deleted. Scopes, limits,
+rotation, revocation and every error code are on
+[Service tokens for API clients](../authentication/service-tokens.md).
+
 ## Security Settings
 
 The **Security** section in the user settings area manages per-user MFA. Deployment-wide

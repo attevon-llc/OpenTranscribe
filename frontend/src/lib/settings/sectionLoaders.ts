@@ -84,6 +84,7 @@ export const authTabLoaders = {
   saml: () => import('$components/settings/SAMLSettings.svelte'),
   mappings: () => import('$components/settings/GroupMappingSettings.svelte'),
   scim: () => import('$components/settings/SCIMTokenSettings.svelte'),
+  serviceTokens: () => import('$components/settings/ServiceTokenSettings.svelte'),
   directorySync: () => import('$components/settings/DirectorySyncSettings.svelte'),
   session: () => import('$components/settings/SessionSettings.svelte'),
   mail: () => import('$components/settings/AuthMailDesignation.svelte'),

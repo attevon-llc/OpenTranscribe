@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<nite:root nite:id="TST001.B.segs" xmlns:nite="http://nite.sourceforge.net/">
+   <segment nite:id="TST001.segment.3" starttime="1.950" endtime="2.800" participant="fe002" timing-provenance="segment">
+      <nite:child href="TST001.B.words.xml#id(TST001.w.20)..id(TST001.w.22)"/>
+   </segment>
+</nite:root>

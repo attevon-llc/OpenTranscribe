@@ -7,6 +7,7 @@ from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.auth_types import AUTH_TYPE_PROXY
 from app.core.auth_types import AUTH_TYPE_SAML
 from app.core.auth_types import DB_ADMITTED_AUTH_TYPES
+from app.core.auth_types import EXTERNAL_AUTH_NO_PASSWORD
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.auth_types import TOKEN_TYPE_REFRESH
@@ -215,9 +216,5 @@ AUTH_TYPES_SUPPORT_LOCAL_FALLBACK = [AUTH_TYPE_PKI, AUTH_TYPE_OIDC]
 # allow_local_fallback flag to opt into.
 AUTH_TYPES_NO_LOCAL_FALLBACK = [AUTH_TYPE_LDAP, AUTH_TYPE_SAML]
 
-# Placeholder for external auth users who authenticate via external provider
-# These users don't have local passwords. Using a distinctive value that:
-# 1. Cannot be a valid bcrypt hash (starts with $2b$)
-# 2. Clearly indicates intentional external authentication
-# 3. Will fail any password verification attempt
-EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential  # nosec B105
+# EXTERNAL_AUTH_NO_PASSWORD (re-exported above) lives in app.core.auth_types: the
+# service-account shape CHECK is rendered from it.

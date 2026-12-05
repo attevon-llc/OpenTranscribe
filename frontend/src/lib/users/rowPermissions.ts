@@ -15,10 +15,15 @@
  * - A local password exists only where `auth.utils.local_password_allowed` allows it.
  * - Unlock and file recovery are admin-tier with no target restriction, so the table
  *   offers them on every row but the viewer's own; they have no flag here.
+ * - A service account (#1393) has no password, MFA, role or external identity: the server
+ *   refuses those, so the table does not offer them. Lock, delete and expiration stay.
  * - Identity linking refuses a super_admin target unconditionally (local-only by design).
  */
 
 export const ROLE_SUPER_ADMIN = 'super_admin';
+
+/** `auth_type` of a non-person service account (#1393): it holds tokens, never signs in. */
+export const AUTH_TYPE_SERVICE = 'service';
 
 /** `AUTH_TYPES_SUPPORT_LOCAL_FALLBACK` in `backend/app/auth/constants.py`. */
 const LOCAL_FALLBACK_AUTH_TYPES: readonly string[] = ['pki', 'oidc'];
@@ -90,18 +95,19 @@ export function permittedRowActions(
 
   const superAdmin = isSuperAdmin(viewer);
   const targetOutranksViewer = target.role === ROLE_SUPER_ADMIN && !superAdmin;
+  const service = target.auth_type === AUTH_TYPE_SERVICE;
   const fallbackCapable = LOCAL_FALLBACK_AUTH_TYPES.includes(target.auth_type ?? '');
 
   return {
-    changeRole: superAdmin,
+    changeRole: superAdmin && !service,
     // Enabling is accepted only for pki/oidc (`assert_local_fallback_settable`);
     // disabling is always accepted.
     toggleLocalFallback: superAdmin && (fallbackCapable || Boolean(target.allow_local_fallback)),
     resetPassword: localPasswordAllowed(target) && !targetOutranksViewer,
     lock: target.is_active !== false && !targetOutranksViewer,
     forceLogout: !targetOutranksViewer,
-    resetMfa: superAdmin,
-    linkIdentity: superAdmin && target.role !== ROLE_SUPER_ADMIN,
+    resetMfa: superAdmin && !service,
+    linkIdentity: superAdmin && !service && target.role !== ROLE_SUPER_ADMIN,
     editExpiration: !targetOutranksViewer,
     delete: !targetOutranksViewer,
   };

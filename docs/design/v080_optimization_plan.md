@@ -1749,7 +1749,12 @@ phase 2 (§7), and live diarization plus live voiceprint lookup inside the engin
     - GLiNER PII and the toxicity classifier: ONNX exports run through ONNX Runtime. Prefer `ort` inside `ot-engine` behind CPU features, or Python `onnxruntime` where the redaction worker must stay in Python. Cite the export docs and verify output parity on fixtures.
     - The gender classifier is already ORT in the engine (D9).
     - Add these lanes to Wave 3, with an image-size gate: no `torch` in any image, checked by a test.
-- **Still open:** D5, D7–D13 (recommendations stand unless overridden).
+  - **D8, the split of responsibilities (owner, 2026-12-05):** Python keeps the APIs and routing
+    (FastAPI), the Svelte frontend stays, and **Celery stays the job management and queueing
+    layer**. Its existing recovery, cancel, progress and retry rules stay as well. Celery tasks become thin
+    I/O-bound clients of `ot-engine`. Rust is the speed layer for all ML and media processing.
+    Pull mode or a Rust-native queue is not built in v0.8.0.
+- **Still open:** D5, D7, D9–D13 (recommendations stand unless overridden).
 
 | # | Question | Recommendation | Trade-offs |
 |---|---|---|---|

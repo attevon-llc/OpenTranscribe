@@ -253,6 +253,17 @@ def write_reports(
         'corpus_name': corpus_name,
         'corpus_total_audio_h': corpus_total_audio_h,
         'batches': summary_rows,
+        # Corpus filename per uploaded uuid: scripts/export_hypotheses.py maps back to recordings.
+        'files': [
+            {
+                'uuid': fr.uuid,
+                'filename': fr.filename,
+                'status': fr.status,
+                'batch_size': batch.batch_size,
+            }
+            for batch in all_batches
+            for fr in batch.file_results
+        ],
     }
     metrics_path = output_dir / 'metrics.json'
     with open(metrics_path, 'w') as f:

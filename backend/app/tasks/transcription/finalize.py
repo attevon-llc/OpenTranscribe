@@ -137,7 +137,6 @@ def apply_garbage_cleanup(db: Session, user_id: int, segments: list) -> tuple[li
     return clean_garbage_words(segments, config["max_word_length"])
 
 
-@stage_timing.stage("finalize")
 def _centroids_for_chain(result: dict, file_id: int) -> tuple[dict | None, bool]:
     """The per-speaker centroids to carry down the chain, JSON-safe, and whether to match them.
 
@@ -160,6 +159,7 @@ def _centroids_for_chain(result: dict, file_id: int) -> tuple[dict | None, bool]
     )
 
 
+@stage_timing.stage("finalize")
 def _process_and_save_critical(
     ctx: TranscriptionContext,
     result: dict,

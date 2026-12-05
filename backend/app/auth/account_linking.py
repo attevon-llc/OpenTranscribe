@@ -104,6 +104,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.roles import ROLE_SUPER_ADMIN
+from app.auth.service_accounts import is_service_account
 from app.core.exceptions import AuthenticationError
 
 if TYPE_CHECKING:
@@ -169,6 +170,10 @@ def assert_email_link_permitted(
         # Unconditional, and checked first: a platform-owner account is never
         # acquired through an external directory, verified address or not.
         reason = "super_admin_never_linked"
+    elif is_service_account(user):
+        # Issue #1393: an integration account never becomes a person, and its `.invalid`
+        # address is not something a real IdP can assert; the rule does not rely on that.
+        reason = "service_account_never_linked"
     elif not email_verified:
         reason = "email_not_verified"
 
@@ -283,6 +288,8 @@ def assert_provider_id_link_permitted(
         user, "platform_super_admin_link_authorized", False
     ):
         reason = "super_admin_never_linked"
+    elif is_service_account(user):
+        reason = "service_account_never_linked"
     elif asserted_email and not emails_agree(asserted_email, getattr(user, "email", None)):
         reason = "provider_id_email_mismatch"
 

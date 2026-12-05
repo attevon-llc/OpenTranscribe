@@ -73,7 +73,7 @@ diarizer.last_provider = "pyannote"
 diarizer.last_model = "pyannote/speaker-diarization-community-1"
 
 # 10 s of 16 kHz mono. Content is irrelevant: the claim is which ENGINE ran, not how well it
-# separated speakers (that is diar-native-der-parity.py's job, against ground truth).
+# separated speakers (that is test_diarization_parity_gate.py's job, against ground truth).
 audio = np.zeros(16000 * 10, dtype=np.float32)
 diarizer.diarize(audio, None, allow_local_fallback=False)
 print("PROVIDER=" + str(diarizer.last_provider))

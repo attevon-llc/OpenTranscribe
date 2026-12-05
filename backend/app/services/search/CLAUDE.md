@@ -118,7 +118,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
   `put_mapping`, no reindex; run the backfill after that deploy.
 - Embeddings: `SEARCH_EMBEDDING_PROVIDER` (#1232, `../embeddings/CLAUDE.md`). Default `opensearch` = server-side
   (pipeline + `neural`); `remote` = app-side (`indexing/vectors.py`, `knn`). The semantic leg is built
-  ONLY by `semantic_clause.semantic_clause`.
+  ONLY by `semantic_clause.semantic_clause`; pass `filters=` (ACL INSIDE the clause, not a post-filter, #1076).
 
 ## How it connects
 

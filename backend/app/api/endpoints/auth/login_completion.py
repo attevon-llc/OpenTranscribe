@@ -27,6 +27,7 @@ from app.auth.audit_events import AuditOutcome
 from app.auth.direct_auth import create_access_token as direct_create_token
 from app.auth.password_policy import get_days_until_expiration
 from app.auth.password_policy import is_password_expired
+from app.auth.service_accounts import assert_interactive_account
 from app.auth.token_service import token_service
 from app.auth.utils import local_password_allowed
 from app.core.auth_settings import DynamicAuthSettings
@@ -243,6 +244,8 @@ def _generate_login_tokens(
     Returns:
         JSONResponse with access_token, refresh_token, and token metadata
     """
+    # Issue #1393: no sign-in path may end in a session for a service account.
+    assert_interactive_account(user)
     # Generate the JWT access token with role information
     access_token_expires = timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
     token_data = {"sub": user_uuid_str, "type": "access"}

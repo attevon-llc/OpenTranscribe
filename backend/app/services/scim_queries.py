@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.user import User
@@ -49,8 +50,12 @@ def list_groups_page(
 def list_users_page(
     db: Session, *, email: str | None, external_id: str | None, offset: int, limit: int
 ) -> tuple[list[User], int]:
-    """``(page, total)`` of accounts, optionally filtered by email or external id."""
-    query = db.query(User)
+    """``(page, total)`` of accounts, optionally filtered by email or external id.
+
+    Service accounts (issue #1393) are invisible to SCIM: an IdP must not rename or
+    deactivate an integration it did not provision.
+    """
+    query = db.query(User).filter(User.auth_type != AUTH_TYPE_SERVICE)
     if email is not None:
         query = query.filter(User.email == email)
     if external_id is not None:

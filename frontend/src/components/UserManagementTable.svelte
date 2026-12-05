@@ -594,6 +594,9 @@
               <!-- Admission state (v381). `approved` is the overwhelming majority
                    and the backend's default, so only the two held states are
                    badged — chipping every row "Approved" would be noise. -->
+              {#if currentUser.auth_type === 'service'}
+                <Badge variant="info" class="status-badge">{$t('userManagement.serviceAccountBadge')}</Badge>
+              {/if}
               {#if currentUser.approval_status === 'pending'}
                 <Badge variant="info" class="status-badge">{$t('userManagement.pendingBadge')}</Badge>
               {:else if currentUser.approval_status === 'rejected'}

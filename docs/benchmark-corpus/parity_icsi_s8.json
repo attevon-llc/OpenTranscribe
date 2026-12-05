@@ -1,0 +1,129 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "ICSI subset (8 meetings), Tier S gate set",
+  "gate_tier": "S",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 8.03,
+  "files": [
+    {
+      "uuid": "dc7f0a37-5f4f-50c0-819f-54e369cb3a4e",
+      "recording_id": "Bdb001",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bdb001.interaction.wav",
+      "duration_s": 3021.936,
+      "size_mb": 92,
+      "sha256": "74ded35b52877dd300effd32ed25d8c390fe9eecfaf451c080271778751842d9",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bdb001.rttm",
+      "reference_txt": "icsi/references/Bdb001.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "3b3720f1-e677-5378-b3e7-e80b9671c9a5",
+      "recording_id": "Bed011",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bed011.interaction.wav",
+      "duration_s": 3276.883,
+      "size_mb": 100,
+      "sha256": "f5f2ae9693f9855edbc4ce1414c05f90c45e047d389d58aea442fde12e64ac14",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bed011.rttm",
+      "reference_txt": "icsi/references/Bed011.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "a408ef14-c0f5-5722-97ec-d78ac069e806",
+      "recording_id": "Bmr003",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr003.interaction.wav",
+      "duration_s": 4624.589,
+      "size_mb": 141,
+      "sha256": "2fc5a21b22361b0b18e7319316d18ecf368ee3af591408f34697170736866131",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bmr003.rttm",
+      "reference_txt": "icsi/references/Bmr003.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "7979633b-15ab-5ab4-9f7f-5e9b18dd90e4",
+      "recording_id": "Bmr013",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr013.interaction.wav",
+      "duration_s": 2907.44,
+      "size_mb": 89,
+      "sha256": "2aa0b9f72620a96a3f7099383f0f8c5c8dae681fbb814d70d0101f7f0e00f89c",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bmr013.rttm",
+      "reference_txt": "icsi/references/Bmr013.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "b4374877-f68a-53d6-b65b-0c6ab2cf0219",
+      "recording_id": "Bmr023",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr023.interaction.wav",
+      "duration_s": 3209.421,
+      "size_mb": 98,
+      "sha256": "2d358ae50d14047f0b8c579b0116830a35a80f85a0bcebc2672e27dc964f41e4",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bmr023.rttm",
+      "reference_txt": "icsi/references/Bmr023.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "10bc8f94-02e7-5c42-afc0-d2af9068997a",
+      "recording_id": "Bns001",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bns001.interaction.wav",
+      "duration_s": 5980.053,
+      "size_mb": 182,
+      "sha256": "41129e03f5d4074cf6658bb78cee9f6389ddb5fc96ab26c1ca2dbee7a8e2fdc9",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bns001.rttm",
+      "reference_txt": "icsi/references/Bns001.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "052704bd-0ef4-59ed-a35a-7f2c6e796290",
+      "recording_id": "Bro011",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bro011.interaction.wav",
+      "duration_s": 2268.237,
+      "size_mb": 69,
+      "sha256": "601ec71c6b2bdec9f30cfbc3287659ae712a1edae74e90546df2b42ca782d147",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bro011.rttm",
+      "reference_txt": "icsi/references/Bro011.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "5f430593-b0f0-5901-a3ca-8e9c87e32b10",
+      "recording_id": "Bro021",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bro021.interaction.wav",
+      "duration_s": 3628.635,
+      "size_mb": 111,
+      "sha256": "a1f8f56e529f21b15978ffae2a6a7407c9fe1a14a9051a08e3c985c01a620715",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bro021.rttm",
+      "reference_txt": "icsi/references/Bro021.txt",
+      "tier": 1
+    }
+  ],
+  "rule": "sorted by meeting_id, every 9th starting at index 0 (first 8)",
+  "licence": "CC BY 4.0",
+  "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md."
+}

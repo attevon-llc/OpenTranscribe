@@ -452,6 +452,22 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
         "v382, and documented as such in models/CLAUDE.md: provisioning survives the "
         "issuing admin's departure, or an IdP integration dies with a personnel change.",
     ),
+    "service_token.created_by": Disposition(
+        SET_NULL,
+        "ServiceToken",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v473 (issue #1393): an integration credential outlives the super_admin who issued "
+        "it, like scim_token.created_by; the audit trail keeps the issuer.",
+    ),
+    "service_token.revoked_by": Disposition(
+        SET_NULL,
+        "ServiceToken",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v473: a revoked token stays revoked when the revoking admin leaves; revoked_at is "
+        "the state, revoked_by only its attribution.",
+    ),
     "email_notification_config.created_by": Disposition(
         SET_NULL,
         "EmailNotificationConfig",
@@ -499,6 +515,15 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
         DB_SET_NULL,
         "The import-dedup ledger must keep remembering a file it already imported, "
         "or the watcher re-imports it.",
+    ),
+    "chat_message_source.media_file_id": Disposition(
+        SET_NULL,
+        "ChatMessageSource",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v474 (issue #1213). Which chat answers drew on the file; the row survives with the "
+        "file key NULLed, which is the sweep's signal that a source was destroyed. Both paths "
+        "apply chat/derived_message_policy before the delete (mark, or withdraw for GDPR).",
     ),
 }
 

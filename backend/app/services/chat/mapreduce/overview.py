@@ -108,6 +108,11 @@ class Overview:
     #: by the streaming half when extending ``offered_citations``. Carries
     #: snippets, so it must NEVER enter ``as_metadata()`` — that dict persists.
     citation_payloads: tuple[dict, ...] = ()
+    #: Every recording whose summary the map handed the reducer (issue #1213), so the answer
+    #: can be linked to them even when the block carries no citation ids. Set by
+    #: ``summary_tier``; a superset of what the block lists, which errs toward reaching an
+    #: answer on delete. Never in ``as_metadata()``.
+    source_file_uuids: tuple[str, ...] = ()
 
     def as_metadata(self) -> dict[str, Any]:
         """Counts only, never content — the same rule the rest of chat follows.

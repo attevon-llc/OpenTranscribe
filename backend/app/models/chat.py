@@ -12,12 +12,16 @@ from typing import Any
 
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
+from sqlalchemy import CheckConstraint
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Text
+from sqlalchemy import UniqueConstraint
 from sqlalchemy import func
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
@@ -37,6 +41,12 @@ STATUS_COMPLETE = "complete"
 STATUS_ERROR = "error"
 STATUS_CANCELLED = "cancelled"
 STATUS_SUPERSEDED = "superseded"  # replaced by a regenerated answer
+
+# What became of an assistant answer once a recording it drew on was destroyed (issue #1213).
+# NULL = nothing happened. The policy that picks one is ``services/chat/derived_message_policy``.
+SOURCE_STATE_DELETED = "source_deleted"  # ordinary delete: the text stays, marked
+SOURCE_STATE_WITHDRAWN = "withdrawn"  # erasure: the text is emptied
+SOURCE_STATES = (SOURCE_STATE_DELETED, SOURCE_STATE_WITHDRAWN)
 
 
 class ChatProject(Base):
@@ -196,6 +206,12 @@ class ChatMessage(Base):
     """
 
     __tablename__ = "chat_message"
+    __table_args__ = (
+        CheckConstraint(
+            "source_state IS NULL OR source_state IN ('source_deleted', 'withdrawn')",
+            name="ck_chat_message_source_state",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
     uuid: Mapped[uuid_pkg.UUID] = mapped_column(
@@ -224,6 +240,10 @@ class ChatMessage(Base):
     model: Mapped[str | None] = mapped_column(String(100), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=STATUS_COMPLETE)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # One of SOURCE_STATES once a recording this answer drew on was destroyed (v474,
+    # ``ck_chat_message_source_state``); NULL otherwise. Never English text: the UI renders it.
+    source_state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source_state_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -231,3 +251,40 @@ class ChatMessage(Base):
     conversation: Mapped["ChatConversation"] = relationship(
         "ChatConversation", back_populates="messages"
     )
+
+
+class ChatMessageSource(Base):
+    """One recording an assistant answer drew on: cited, or offered to the model (v474).
+
+    Integer keys only, never on the wire. ``media_file_id`` goes NULL when the file row is
+    deleted (``ON DELETE SET NULL``): the surviving row is the signal that a source was
+    destroyed, which the daily sweep uses to recover a destroy that bypassed the policy hook.
+    Written once per turn by ``chat/message_source_queries.insert_message_sources``.
+    """
+
+    __tablename__ = "chat_message_source"
+    __table_args__ = (
+        # Also serves every lookup by message_id (its leading column): no second index.
+        UniqueConstraint("message_id", "media_file_id", name="uq_chat_message_source_message_file"),
+        # The destroy path: which messages drew on these files.
+        Index(
+            "ix_chat_message_source_file",
+            "media_file_id",
+            postgresql_where=text("media_file_id IS NOT NULL"),
+        ),
+        # The recovery sweep: messages with a destroyed source.
+        Index(
+            "ix_chat_message_source_orphan",
+            "message_id",
+            postgresql_where=text("media_file_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    message_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("chat_message.id", ondelete="CASCADE"), nullable=False
+    )
+    media_file_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("media_file.id", ondelete="SET NULL"), nullable=True
+    )
+    cited: Mapped[bool] = mapped_column(Boolean, nullable=False)

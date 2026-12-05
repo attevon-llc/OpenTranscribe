@@ -285,6 +285,9 @@ class ConversationDetail(ConversationSummary):
     settings: ConversationSettings = ConversationSettings()
     llm_config_uuid: str | None = None
     use_context: bool = True  # resolved value (conversation override ∪ user default)
+    # True when every recording the scope names explicitly has been destroyed and nothing else
+    # (collection, tag) keeps it alive: the next turn would answer 409 chat_scope_unavailable.
+    scope_unavailable: bool = False
 
 
 class ConversationList(BaseModel):

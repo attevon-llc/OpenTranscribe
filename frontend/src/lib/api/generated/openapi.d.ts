@@ -15360,6 +15360,11 @@ export interface components {
              *     }
              */
             scope: components["schemas"]["ChatScope"];
+            /**
+             * Scope Unavailable
+             * @default false
+             */
+            scope_unavailable: boolean;
             /** @default {} */
             settings: components["schemas"]["ConversationSettings"];
             /** Title */

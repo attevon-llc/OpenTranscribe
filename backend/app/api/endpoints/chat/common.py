@@ -22,6 +22,7 @@ from app.schemas.chat import ChatScope
 from app.schemas.chat import ConversationDetail
 from app.schemas.chat import ConversationSettings
 from app.schemas.chat import ConversationSummary
+from app.services.chat.context_resolver import scope_is_unavailable
 from app.services.chat.conversation_queries import find_user_conversation
 from app.services.chat.conversation_queries import llm_config_uuid_for_id
 from app.services.chat.conversation_queries import setting_rows
@@ -202,6 +203,9 @@ def to_detail(
         settings=conversation_settings(conversation),
         llm_config_uuid=llm_config_uuid,
         use_context=resolve_use_context(conversation, user_defaults),
+        scope_unavailable=scope_is_unavailable(
+            db, resolve_effective_scope(conversation, conversation.project)
+        ),
     )
 
 

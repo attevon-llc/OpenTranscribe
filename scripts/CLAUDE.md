@@ -129,7 +129,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   The `whisperx` group of `download-models.py` (kept as the `--only` key) is a thin caller of
   `app.services.local_models.downloader.download_blocking` (#1246), the same downloader the
   Settings page uses. `WHISPER_MODEL` must name a model in
-  `backend/app/core/local_whisper_catalog.py` (aliases such as `crisperwhisper` are applied there,
+  `backend/app/core/local_asr_catalog.py` (aliases such as `crisperwhisper` are applied there,
   not in the shell wrapper); anything else, e.g. `distil-large-v3` or an arbitrary `org/repo`, is
   refused with `unknown_local_model`. A downloader image that predates the catalog fails the group
   with an instruction to use the image matching the script's release (`OT_IMAGE_TAG`); there is no

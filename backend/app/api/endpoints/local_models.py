@@ -37,7 +37,7 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core import local_whisper_catalog as catalog
+from app.core import local_asr_catalog as catalog
 from app.core.redis import get_request_redis
 from app.db.base import get_db
 from app.schemas.local_models import LocalModelCatalogResponse
@@ -131,12 +131,12 @@ def list_local_models(
             language_support=m.language_support,
             supports_translation=m.supports_translation,
             is_default=m.is_default,
-            downloaded=cache.is_complete(m.repo_id),
+            downloaded=cache.is_complete(m.repo_id, m.required_files),
             partial=cache.has_partial(m.repo_id),
             present_bytes=cache.present_bytes(m.repo_id),
             is_active=m.id == active,
         )
-        for m in catalog.LOCAL_WHISPER_MODELS
+        for m in catalog.LOCAL_ASR_MODELS
     ]
     return LocalModelCatalogResponse(
         models=entries,
@@ -162,7 +162,7 @@ def start_local_model_download(
     entry = catalog.get(model_id) if model_id else None
     if entry is None:
         raise _error(400, "unknown_local_model")
-    if cache.is_complete(entry.repo_id):
+    if cache.is_complete(entry.repo_id, entry.required_files):
         raise _error(409, "local_model_already_downloaded")
     if not cache.cache_writable():
         raise _error(409, "cache_not_writable")

@@ -31,7 +31,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from app.core.local_whisper_catalog import LocalWhisperModel
+from app.core.local_asr_catalog import LocalAsrModel
 from app.services.local_models import cache
 from app.services.local_models import downloader
 from app.services.local_models.state import DownloadStore
@@ -110,7 +110,7 @@ def _read_outcome(proc: subprocess.Popen) -> str | None:
 class _Progress:
     """Writes state and notifies, so the supervisor's loop reads as the download's story."""
 
-    def __init__(self, store: DownloadStore, notify: Notify, entry: LocalWhisperModel, ids: dict):
+    def __init__(self, store: DownloadStore, notify: Notify, entry: LocalAsrModel, ids: dict):
         self._store, self._notify, self._ids = store, notify, ids
         self._model_id = entry.id
         self._last: tuple | None = None
@@ -145,7 +145,7 @@ class _Progress:
 
 
 def run_download(
-    entry: LocalWhisperModel,
+    entry: LocalAsrModel,
     *,
     task_id: str,
     user_id: int,
@@ -196,7 +196,7 @@ def _fail(progress: _Progress, code: str, done: int = 0, total: int | None = Non
 
 
 def _resolve_plan(
-    entry: LocalWhisperModel, token: str | None, endpoint: str | None, progress: _Progress
+    entry: LocalAsrModel, token: str | None, endpoint: str | None, progress: _Progress
 ) -> downloader.DownloadPlan | None:
     """Ask the hub for the plan; on failure publish the classified code and return None."""
     try:
@@ -208,7 +208,7 @@ def _resolve_plan(
 
 
 def _run(
-    entry: LocalWhisperModel,
+    entry: LocalAsrModel,
     task_id: str,
     user_id: int,
     store: DownloadStore,
@@ -242,7 +242,7 @@ def _run(
 
 
 def _supervise(
-    entry: LocalWhisperModel,
+    entry: LocalAsrModel,
     plan: downloader.DownloadPlan,
     task_id: str,
     store: DownloadStore,
@@ -292,7 +292,7 @@ def _supervise(
             progress, failure, downloader.bytes_on_disk(plan.repo_id, plan.expected), total
         )
     progress.publish("verifying", total, total)
-    if not (_blobs_complete(plan) and cache.is_complete(plan.repo_id)):
+    if not (_blobs_complete(plan) and cache.is_complete(plan.repo_id, entry.required_files)):
         return _fail(
             progress,
             "download_failed",

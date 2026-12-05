@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 #
 # This is NOT an allow-list. It exists so models already present in the cache under a legacy
 # name (``distil-*``, ``large``, ``turbo``) are still recognised and resolved. What a deployment
-# may newly download or select is ``core/local_whisper_catalog``.
+# may newly download or select is ``core/local_asr_catalog``.
 _SHORT_NAME_TO_REPO: dict[str, str] = {
     "tiny.en": "Systran/faster-whisper-tiny.en",
     "tiny": "Systran/faster-whisper-tiny",

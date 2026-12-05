@@ -197,7 +197,7 @@ _TRIGGER_SAMPLE_PATHS: dict[str, str] = {
     "release-manifest.txt": "release-manifest.txt",
     "download-models": "scripts/download-models.py",
     "scripts/model_download/": "scripts/model_download/pyannote.py",
-    "backend/app/core/local_whisper_catalog.py": "backend/app/core/local_whisper_catalog.py",
+    "backend/app/core/local_asr_catalog.py": "backend/app/core/local_asr_catalog.py",
     "backend/app/services/local_models/": "backend/app/services/local_models/downloader.py",
     "backend/app/utils/nltk_offline.py": "backend/app/utils/nltk_offline.py",
     "backend/app/transcription/native_provision.py": "backend/app/transcription/native_provision.py",

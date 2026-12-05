@@ -25,14 +25,14 @@ from fixtures.mock_hf_hub import default_repo
 from huggingface_hub.errors import HfHubHTTPError
 from huggingface_hub.errors import LocalEntryNotFoundError
 
-from app.core import local_whisper_catalog as catalog
+from app.core import local_asr_catalog as catalog
 from app.services.local_models import cache
 from app.services.local_models import downloader
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
-def _entry(model_id: str) -> catalog.LocalWhisperModel:
+def _entry(model_id: str) -> catalog.LocalAsrModel:
     entry = catalog.get(model_id)
     assert entry is not None
     return entry

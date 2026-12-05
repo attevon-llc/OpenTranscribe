@@ -136,7 +136,7 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     # A backend-only patch to one of them changes what the downloader does with no change
     # to the script itself (the v0.6.0 pyannote break was exactly a library change).
     # whisperx group: which repo WHISPER_MODEL resolves to.
-    'backend/app/core/local_whisper_catalog.py'
+    'backend/app/core/local_asr_catalog.py'
     # whisperx group: the snapshot download itself (download_blocking).
     'backend/app/services/local_models/'
     # nltk group: the data-dir permission repair before nltk.download.

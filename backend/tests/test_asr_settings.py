@@ -12,11 +12,11 @@ from fixtures.hf_cache import make_complete_repo
 from pydantic import ValidationError
 
 from app import models
-from app.core.local_whisper_catalog import LOCAL_WHISPER_MODELS
+from app.core.local_asr_catalog import LOCAL_ASR_MODELS
 from app.models.user_asr_settings import UserASRSettings
 from app.schemas.asr_settings import ASRProvider
 from app.schemas.asr_settings import UserASRSettingsCreate
-from app.schemas.processing_request import VALID_LOCAL_WHISPER_MODELS
+from app.schemas.processing_request import VALID_LOCAL_ASR_MODELS
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.asr.factory import ASRProviderFactory
 
@@ -799,8 +799,8 @@ class TestASRModelCapabilities:
 
     def test_crisperwhisper_ct2_in_valid_whisper_models(self):
         """Only the loadable CT2 CrisperWhisper id is whitelisted for reprocessing."""
-        assert "nyrahealth/faster_CrisperWhisper" in VALID_LOCAL_WHISPER_MODELS
-        assert "nyrahealth/CrisperWhisper" not in VALID_LOCAL_WHISPER_MODELS
+        assert "nyrahealth/faster_CrisperWhisper" in VALID_LOCAL_ASR_MODELS
+        assert "nyrahealth/CrisperWhisper" not in VALID_LOCAL_ASR_MODELS
 
     def test_crisperwhisper_short_names_resolve_to_ct2_repo(self):
         """Custom short names resolve to the CTranslate2 repo id loadable by WhisperModel."""
@@ -885,7 +885,7 @@ class TestAdminLocalModelControl:
     @pytest.fixture(autouse=True)
     def _every_catalog_model_on_disk(self, hf_cache):
         """Activation requires the model to be downloaded (#1246); put them all in the cache."""
-        for entry in LOCAL_WHISPER_MODELS:
+        for entry in LOCAL_ASR_MODELS:
             make_complete_repo(hf_cache, entry.repo_id)
 
     def test_get_active_local_model(self, client, user_token_headers):

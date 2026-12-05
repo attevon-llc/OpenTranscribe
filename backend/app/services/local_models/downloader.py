@@ -1,4 +1,4 @@
-"""Download a catalog Whisper model from the Hugging Face hub, and measure how far it got.
+"""Download a catalog ASR model from the Hugging Face hub, and measure how far it got.
 
 Used by the runner child process (``runner.py``), by the supervising Celery task and by
 ``scripts/download-models.py``. Importing this module loads ``huggingface_hub`` only: no
@@ -17,8 +17,7 @@ import fnmatch
 from pathlib import Path
 from typing import NamedTuple
 
-from app.core.local_whisper_catalog import ALLOW_PATTERNS
-from app.core.local_whisper_catalog import LocalWhisperModel
+from app.core.local_asr_catalog import LocalAsrModel
 from app.services.local_models import cache
 
 # One fixed sentence per outcome. The UI renders its own translated text from the code; the
@@ -71,13 +70,16 @@ def _hub_token(token: str | None) -> str | bool:
 
 
 def resolve_plan(
-    entry: LocalWhisperModel,
+    entry: LocalAsrModel,
     token: str | None,
     *,
     timeout: float = 30.0,
     endpoint: str | None = None,
 ) -> DownloadPlan:
     """Ask the hub what files, sizes and commit a download of ``entry`` will fetch.
+
+    The commit is the entry's pinned ``revision``, not the branch head, so the download and
+    the engine's manifest set name the same files.
 
     Args:
         entry: Catalog model.
@@ -91,13 +93,17 @@ def resolve_plan(
     from huggingface_hub import HfApi
 
     info = HfApi(endpoint=endpoint).model_info(
-        entry.repo_id, files_metadata=True, token=_hub_token(token), timeout=timeout
+        entry.repo_id,
+        revision=entry.revision,
+        files_metadata=True,
+        token=_hub_token(token),
+        timeout=timeout,
     )
     if not info.sha:
         raise ValueError("the hub returned no commit sha")
     expected: dict[str, int] = {}
     for sibling in info.siblings or []:
-        if not any(fnmatch.fnmatch(sibling.rfilename, pat) for pat in ALLOW_PATTERNS):
+        if not any(fnmatch.fnmatch(sibling.rfilename, pat) for pat in entry.files):
             continue
         blob = sibling.lfs.sha256 if sibling.lfs else sibling.blob_id
         size = sibling.lfs.size if sibling.lfs else sibling.size
@@ -126,7 +132,7 @@ def bytes_on_disk(repo_id: str, expected: dict[str, int]) -> int:
 
 
 def download_blocking(
-    entry: LocalWhisperModel,
+    entry: LocalAsrModel,
     token: str | None,
     revision: str | None = None,
     endpoint: str | None = None,
@@ -144,7 +150,7 @@ def download_blocking(
     snapshot = snapshot_download(
         entry.repo_id,
         revision=revision,
-        allow_patterns=list(ALLOW_PATTERNS),
+        allow_patterns=list(entry.files),
         token=_hub_token(token),
         endpoint=endpoint,
     )

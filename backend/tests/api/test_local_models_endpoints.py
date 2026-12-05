@@ -17,7 +17,7 @@ from kombu.exceptions import OperationalError as KombuOperationalError
 from redis.exceptions import RedisError
 
 from app.api.endpoints import local_models
-from app.core import local_whisper_catalog as catalog
+from app.core import local_asr_catalog as catalog
 from app.core.config import settings
 from app.services.local_models import cache
 from app.services.local_models.state import DownloadStore
@@ -30,7 +30,7 @@ TOKEN = "hf_" + "Z" * 34
 GIB = 1024**3
 
 
-def _entry(model_id: str) -> catalog.LocalWhisperModel:
+def _entry(model_id: str) -> catalog.LocalAsrModel:
     entry = catalog.get(model_id)
     assert entry is not None
     return entry
@@ -148,7 +148,7 @@ class TestCatalog:
         assert r.status_code == 200
         body = r.json()
         by_id = {m["id"]: m for m in body["models"]}
-        assert list(by_id) == [m.id for m in catalog.LOCAL_WHISPER_MODELS]
+        assert list(by_id) == [m.id for m in catalog.LOCAL_ASR_MODELS]
         assert (by_id["tiny"]["downloaded"], by_id["tiny"]["partial"]) == (True, False)
         assert (by_id["small"]["downloaded"], by_id["small"]["partial"]) == (False, True)
         assert (by_id["large-v3"]["downloaded"], by_id["large-v3"]["partial"]) == (False, False)

@@ -1,4 +1,4 @@
-"""Inspection of the Hugging Face hub cache for the local Whisper catalog.
+"""Inspection of the Hugging Face hub cache for the local ASR catalog.
 
 One resolver for the cache directory, so discovery and the downloader can never look at
 different places. A model counts as downloaded only when it is *complete*: a half-finished
@@ -15,14 +15,14 @@ from pathlib import Path
 
 from huggingface_hub import constants as hf_constants
 
+from app.core.local_asr_catalog import WHISPER_CT2_REQUIRED
+
 logger = logging.getLogger(__name__)
 
 INCOMPLETE_SUFFIX = ".incomplete"
 #: Free space kept beyond the bytes a download still needs. ONE value for the API pre-check
 #: and the download task: the task used 512 MiB, so it accepted downloads the API refused.
 DISK_HEADROOM_BYTES = 1024**3
-# The files faster-whisper cannot load a model without.
-REQUIRED_SNAPSHOT_FILES: tuple[str, ...] = ("config.json", "model.bin")
 
 
 def hub_cache_dir() -> Path:
@@ -47,12 +47,12 @@ def has_partial(repo_id: str) -> bool:
     return bool(_incomplete_blobs(repo_id))
 
 
-def is_complete(repo_id: str) -> bool:
+def is_complete(repo_id: str, required: tuple[str, ...] = WHISPER_CT2_REQUIRED) -> bool:
     """Return True when the repository's snapshot is whole and loadable.
 
     ``refs/main`` must name a snapshot holding every file in
-    :data:`REQUIRED_SNAPSHOT_FILES` (symlinks that resolve to a blob), and no ``*.incomplete``
-    blob may remain.
+    ``required`` (symlinks that resolve to a blob; a catalog entry's ``required_files``, the
+    faster-whisper pair by default), and no ``*.incomplete`` blob may remain.
     """
     root = repo_dir(repo_id)
     try:
@@ -62,7 +62,7 @@ def is_complete(repo_id: str) -> bool:
     if not revision or "/" in revision or revision.startswith("."):
         return False
     snapshot = root / "snapshots" / revision
-    if not all((snapshot / name).exists() for name in REQUIRED_SNAPSHOT_FILES):
+    if not all((snapshot / name).exists() for name in required):
         return False
     return not has_partial(repo_id)
 

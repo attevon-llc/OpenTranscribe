@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.core import local_whisper_catalog
+from app.core import local_asr_catalog
 from app.core.celery import celery_app
 from app.core.constants import NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD
 from app.core.redis import get_redis
@@ -45,7 +45,7 @@ def download_local_model_task(self: Any, model_id: str, user_id: int) -> dict:
     """
     task_id = self.request.id
     store = DownloadStore(get_redis())
-    entry = local_whisper_catalog.get(model_id)
+    entry = local_asr_catalog.get(model_id)
     if entry is None:
         store.write_state(
             replace=True, model_id=model_id, status="failed", error_code="unknown_local_model"

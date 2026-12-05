@@ -338,7 +338,7 @@ download_models_docker() {
     fi
 
     # The downloader maps aliases (e.g. crisperwhisper) and refuses a model outside the model
-    # catalog (backend/app/core/local_whisper_catalog.py); that is one implementation, so
+    # catalog (backend/app/core/local_asr_catalog.py); that is one implementation, so
     # WHISPER_MODEL is passed through unchanged.
 
     # Determine if GPU is available

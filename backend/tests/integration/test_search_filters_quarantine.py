@@ -280,3 +280,32 @@ def test_multi_select_leaves_a_facets_own_selection_out(chunk_index, db_session)
 
     assert _keys(facets["speakers"]) == {"Ann": 1, "Bob": 1}, "own selection does not narrow"
     assert _keys(facets["tags"]) == {"x": 1}, "other facets are narrowed by it"
+
+
+def test_a_collection_membership_change_reaches_the_collection_facet(chunk_index, db_session):
+    """Pending wave run: add a file to a collection, run the dispatched rewrite, count it."""
+    from app.models.collection import Collection
+    from app.models.collection import CollectionMember
+    from app.services.search.hybrid_search_service import HybridSearchService
+    from app.tasks.search_file_field_tasks import update_file_access_index
+
+    user = _user(db_session)
+    media_file = _index(chunk_index, db_session, user, speaker="Ann", tag="t", texts=["budget"])
+    collection = Collection(name="facet-membership", user_id=user.id)
+    db_session.add(collection)
+    db_session.flush()
+    service = HybridSearchService()
+    assert service.get_facets("budget", user_id=user.id)["collections"] == []
+
+    member = CollectionMember(collection_id=collection.id, media_file_id=media_file.id)
+    db_session.add(member)
+    db_session.flush()
+    update_file_access_index.run([media_file.id])
+    assert _keys(service.get_facets("budget", user_id=user.id)["collections"]) == {
+        str(collection.id): 1
+    }
+
+    db_session.delete(member)
+    db_session.flush()
+    update_file_access_index.run([media_file.id])
+    assert service.get_facets("budget", user_id=user.id)["collections"] == []

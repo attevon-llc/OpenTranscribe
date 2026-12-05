@@ -58,7 +58,8 @@ fi
 
 builder="${WN_KERNEL_BUILDER_IMAGE:-ot-kernel-builder:918bbde}"
 target="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
-bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --)
+# `kernels` embeds the PTX/cubins the device cases load (ot-whisper's `kernels` feature).
+bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)
 
 cd "$LEG_REPO"
 if (( skip_build == 0 )); then

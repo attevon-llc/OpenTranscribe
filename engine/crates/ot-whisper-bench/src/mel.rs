@@ -5,7 +5,6 @@
 
 use std::path::{Path, PathBuf};
 
-use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::kernels::mel::PcmPages;
 use ot_whisper::mel::device::{DeviceMel, MelBatch, MelWindow, features_len};
 use ot_whisper::mel::{FRAMES, MelError, PadMode};
@@ -43,15 +42,15 @@ pub enum MelBenchError {
     /// The front end refused or the device failed.
     #[error(transparent)]
     Mel(#[from] MelError),
-    /// The runtime did not open.
+    /// The card guard refused or the runtime did not open.
+    #[error(transparent)]
+    Gpu(#[from] crate::gpu::GpuError),
+    /// A kernel load or launch failed.
     #[error(transparent)]
     Cuda(#[from] cudakit::Error),
     /// A driver call failed.
     #[error(transparent)]
     Driver(#[from] cudakit::cudarc::driver::DriverError),
-    /// `CUDA_VISIBLE_DEVICES` is unset or names GPU 0.
-    #[error("refused: set CUDA_VISIBLE_DEVICES to allowed cards only, never GPU 0 (got {0:?})")]
-    Gpu(String),
 }
 
 /// Runs the device log-mel and prints the max-abs against the host reference per window.
@@ -61,7 +60,7 @@ pub enum MelBenchError {
 /// [`MelBenchError`].
 pub fn run(args: &MelArgs) -> Result<(), MelBenchError> {
     let pcm = read_pcm(&args.pcm)?;
-    let runtime = open_runtime()?;
+    let runtime = crate::gpu::open_runtime()?;
     let stream = runtime.stream();
     let pages = pcm
         .chunks(PAGE_SAMPLES)
@@ -119,20 +118,6 @@ pub fn run(args: &MelArgs) -> Result<(), MelBenchError> {
         })?;
     }
     Ok(())
-}
-
-/// The runtime on ordinal 0 of the visible cards, refusing GPU 0 (root CLAUDE.md).
-fn open_runtime() -> Result<WhisperRuntime, MelBenchError> {
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    let allowed = !visible.trim().is_empty()
-        && visible
-            .split(',')
-            .map(str::trim)
-            .all(|card| card != "0" && card.parse::<u32>().is_ok());
-    if !allowed {
-        return Err(MelBenchError::Gpu(visible));
-    }
-    Ok(WhisperRuntime::open(0, cudakit::Options::default())?)
 }
 
 /// Raw little-endian s16 samples.

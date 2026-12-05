@@ -9,6 +9,8 @@
 #![forbid(unsafe_code)]
 
 mod determinism;
+mod gpu;
+mod kernels;
 mod lane_run;
 mod mel;
 mod transcribe;
@@ -62,6 +64,20 @@ enum Command {
         /// Hub revision; read from a Hub cache path when omitted
         #[arg(long)]
         revision: Option<String>,
+    },
+    /// Kernel parity on the device (P1): every kernel case against its oracle and tolerance, as
+    /// one report; exits 1 when a case is outside its tolerance. Build with `--features kernels`
+    /// (GPU: set CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Kernels {
+        /// Run every case of every kernel area (the one selection the leg makes)
+        #[arg(long, required = true)]
+        all: bool,
+        /// The tolerance file
+        #[arg(long, default_value = kernels::COMMITTED_TOLERANCES)]
+        tolerances: PathBuf,
+        /// Where to write the report (`ot-wn-kernel-leg/v1`)
+        #[arg(long)]
+        report: PathBuf,
     },
     /// Decode an oracle window set through the decode lane at several group counts and refill
     /// orders and report how many windows keep their tokens (WN plan section 3.2)
@@ -205,6 +221,10 @@ enum BenchError {
     Mel(#[from] mel::MelBenchError),
     #[error(transparent)]
     Transcribe(#[from] transcribe::TranscribeError),
+    #[error(transparent)]
+    Kernels(#[from] kernels::KernelsError),
+    #[error("{0} kernel cases are outside their tolerance; see the report")]
+    KernelsFailed(usize),
 }
 
 fn run(cli: Cli) -> Result<(), BenchError> {
@@ -259,10 +279,7 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 steps_per_check,
             };
             let doc = determinism::run(&args)?;
-            let text = serde_json::to_string_pretty(&doc)
-                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
-            std::fs::write(&report, text + "\n")
-                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
+            write_json(&report, &doc)?;
             let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
             println!(
                 "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
@@ -272,6 +289,11 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 report.display()
             );
         }
+        Command::Kernels {
+            all: _,
+            tolerances,
+            report,
+        } => run_kernels(&tolerances, &report)?,
         Command::Transcribe(cli) => {
             let args = cli.into_args();
             let system = transcribe::run(&args)?;
@@ -295,6 +317,29 @@ fn run(cli: Cli) -> Result<(), BenchError> {
         })?,
     }
     Ok(())
+}
+
+/// The kernel leg: the report is written whatever the verdicts, then a failed case fails the run.
+fn run_kernels(tolerances: &std::path::Path, report: &std::path::Path) -> Result<(), BenchError> {
+    let doc = kernels::run(tolerances)?;
+    write_json(report, &doc)?;
+    println!(
+        "{} kernel cases, {} failed -> {}",
+        doc.rows.len(),
+        doc.failed,
+        report.display()
+    );
+    if doc.failed > 0 {
+        return Err(BenchError::KernelsFailed(doc.failed));
+    }
+    Ok(())
+}
+
+/// Writes `value` as pretty JSON with a final newline.
+fn write_json(path: &std::path::Path, value: &impl serde::Serialize) -> Result<(), BenchError> {
+    let text = serde_json::to_string_pretty(value)
+        .map_err(|e| BenchError::Write(path.to_owned(), e.to_string()))?;
+    std::fs::write(path, text + "\n").map_err(|e| BenchError::Write(path.to_owned(), e.to_string()))
 }
 
 fn main() -> ExitCode {

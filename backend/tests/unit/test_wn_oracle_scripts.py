@@ -308,6 +308,8 @@ def test_the_kernel_leg_plans_fetch_build_check_kernels_then_stages_per_model() 
     assert kinds == ["fetch", "build", "check", "kernels", "stages", "stages"], steps
     assert "--project whisper" in steps[1] and "--project whisper --rebuild" in steps[2]
     assert "K-9.json" in steps[3]
+    # The kernel cases load the embedded artifacts, which only the `kernels` feature builds in.
+    assert "-p ot-whisper-bench --features kernels -- kernels --all " in steps[3], steps[3]
     assert "--model <models-dir>/turbo" in steps[4] and "--model <models-dir>/large-v3" in steps[5]
 
 

@@ -225,3 +225,42 @@ fn determinism_reports_every_run_of_the_lane_on_the_host() -> Result<(), Box<dyn
     );
     Ok(())
 }
+
+#[test]
+fn kernels_needs_its_selection_and_a_report() -> Result<(), std::io::Error> {
+    assert_eq!(
+        run(&["kernels", "--report", "r.json"])?.status.code(),
+        Some(2)
+    );
+    assert_eq!(run(&["kernels", "--all"])?.status.code(), Some(2));
+    assert!(text(&run(&["--help"])?.stdout).contains("kernels"));
+    Ok(())
+}
+
+#[test]
+fn kernels_refuses_gpu_zero_and_an_unset_selection_before_any_driver_call()
+-> Result<(), std::io::Error> {
+    let dir = tempfile::tempdir()?;
+    let report = dir.path().join("K.json");
+    let report = report.to_string_lossy();
+    for visible in [None, Some("0"), Some("1,0")] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_ot-whisper-bench"));
+        cmd.args(["kernels", "--all", "--report", &report]);
+        match visible {
+            Some(v) => cmd.env("CUDA_VISIBLE_DEVICES", v),
+            None => cmd.env_remove("CUDA_VISIBLE_DEVICES"),
+        };
+        let out = cmd.output()?;
+        assert_eq!(out.status.code(), Some(1), "{visible:?}");
+        assert!(
+            text(&out.stderr).contains("never GPU 0"),
+            "{}",
+            text(&out.stderr)
+        );
+    }
+    assert!(
+        !dir.path().join("K.json").exists(),
+        "a refused leg writes no report"
+    );
+    Ok(())
+}

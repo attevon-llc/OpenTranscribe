@@ -728,9 +728,13 @@ uptime; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}'
 - **Measurement windows across plans.** M0, M0-N and M5 need a quiet host. The search plan's TEI
   GPU probe (its W0) runs on GPU 2 only after M0's spike rows finish, and the test-suite-health
   timing runs (TS-B, M1–M4) never overlap M0, M0-N or M5. The coordinator schedules them.
-- Run from the release worktree. The duration ladder lives in the main checkout: symlink it with
-  `ln -s /mnt/nvm/repos/transcribe-app/benchmark /mnt/nvm/repos/transcribe-app/.claude/worktrees/release-v0.8.0/benchmark`
-  (the target is git-ignored) and remove the link at the end of M0.
+- Run from the release worktree. The git-ignored `benchmark/` tree exists only in the main checkout,
+  and a worktree that already tracks `benchmark/diarization-boundary/` cannot take a `benchmark`
+  symlink. Do not link it. Point at the main checkout instead: pass absolute
+  `/mnt/nvm/repos/transcribe-app/benchmark/...` paths for `--output`, `--refs` and `--hyp`, and rely
+  on the scripts' own resolution (`git rev-parse --git-common-dir`): `scripts/run_benchmark.py`
+  (`AUDIO_DIR`, the duration ladder) and `scripts/wn_oracle/run-pipeline-leg.sh` (`--refs`,
+  `--work-dir`) both find the main checkout's `benchmark/` from any worktree.
 
 ### 8.2 Baseline rows (v0.7.0 = `release/v0.8.0` HEAD with only L0-A..F merged)
 

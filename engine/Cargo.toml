@@ -38,10 +38,16 @@ repository = "https://github.com/attevon-llc/OpenTranscribe"
 # Exact pins only (`=x.y.z`); a lane adds a crate here when it first needs it, with the docs
 # page it read in its commit trailer.
 cargo_metadata = "=0.23.1"
+prost = "=0.14.6"
+proptest = "=1.12.0"
+protox = "=0.10.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.3"
 thiserror = "=2.0.21"
 toml = "=1.2.3"
+tonic = { version = "=0.14.9", default-features = false }
+tonic-prost = "=0.14.9"
+tonic-prost-build = { version = "=0.14.9", default-features = false }
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

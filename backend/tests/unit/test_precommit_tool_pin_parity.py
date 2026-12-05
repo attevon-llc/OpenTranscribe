@@ -119,3 +119,12 @@ def test_checkers_detect_a_mismatch() -> None:
 def test_deptry_hook_uses_the_exact_dev_pin() -> None:
     config, req = _load()
     assert _hook_dependencies(config, "guard-deptry") == [f"deptry=={_dev_pin(req, 'deptry')}"]
+
+
+def test_engine_proto_drift_hook_uses_the_exact_dev_pin() -> None:
+    # gen-engine-proto.sh refuses any grpcio-tools but the dev pin (another version generates
+    # different stubs, which would read as drift); the hook env must carry exactly that pin.
+    config, req = _load()
+    assert _hook_dependencies(config, "engine-proto-drift") == [
+        f"grpcio-tools=={_dev_pin(req, 'grpcio-tools')}"
+    ]

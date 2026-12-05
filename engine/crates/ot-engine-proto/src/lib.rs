@@ -1,5 +1,43 @@
-//! Generated tonic and prost types for the engine contract; no logic.
+//! Contract v1 of `ot-engine`: the prost messages and tonic services generated from
+//! `engine/proto/ot_engine/v1/engine.proto`, plus the contract version and the feature names
+//! this contract defines.
 //!
-//! Owned by L1-B (docs/design/v080_opt_wave1_plan.md section 2.1). Empty until that lane lands.
+//! The proto is the specification (its header holds the versioning rules and the error model).
+//! This crate has no logic; `ot-engine-server` is the only crate that depends on it.
 
 #![forbid(unsafe_code)]
+
+/// Generated code for package `ot_engine.v1`.
+pub mod v1 {
+    #![expect(
+        clippy::allow_attributes,
+        clippy::allow_attributes_without_reason,
+        clippy::missing_errors_doc,
+        clippy::too_many_lines,
+        reason = "prost and tonic emit allow attributes, undocumented `Result`-returning client \
+                  methods and a long server dispatch `call` in generated code"
+    )]
+    include!(concat!(env!("OUT_DIR"), "/ot_engine.v1.rs"));
+}
+
+/// The contract version this build speaks, `(major, minor)`. Clients refuse another major.
+pub const CONTRACT_VERSION: (u32, u32) = (1, 0);
+
+/// Every feature name contract v1 defines. An engine advertises the subset it serves in
+/// `CapacityReply.features`; a request lists the ones its populated fields need in
+/// `required_features` (the field-to-feature table is `backend/app/engine_client/contract.py`,
+/// whose tests check it against this list).
+pub const FEATURES: &[&str] = &[
+    "admin.capacity",
+    "embed.quality",
+    "embed.windows",
+    "jobs.asr",
+    "jobs.assembly",
+    "jobs.diarize",
+    "jobs.external_transcript",
+    "jobs.forget",
+    "jobs.gender",
+    "media.redact",
+    "result.chunked",
+    "result.waveform",
+];

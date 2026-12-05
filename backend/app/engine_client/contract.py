@@ -1,0 +1,257 @@
+"""Contract version and feature checks for ot-engine (``engine/proto/ot_engine/v1/engine.proto``).
+
+proto3 drops fields a receiver does not know, so an engine older than its client would ignore
+part of a request and answer as if it had obeyed it (the diar-native ``device`` incident,
+``app/transcription/CLAUDE.md``). The contract closes that with two checks, both here:
+
+* ``check_capacity`` refuses an engine that speaks another contract major and returns the
+  features it serves. Call it before the first dispatch and after every reconnect.
+* ``stamp_required_features`` works out what a request's populated fields need, refuses the
+  request when the engine does not serve one of them, and writes the list into the request. An
+  engine that does not know a listed feature answers FAILED_PRECONDITION instead of ignoring the
+  field: it cannot see a new field, but it can see a feature name it does not know.
+
+``FIELD_FEATURES`` is the one table from request fields to features. A unit test walks the
+proto's descriptor and fails when a request field has no entry, and checks that every feature it
+names is in ``ot-engine-proto``'s ``FEATURES``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Final
+
+from google.protobuf.descriptor import FieldDescriptor
+from google.protobuf.message import Message
+
+from app.engine_client._gen import engine_pb2 as pb
+
+SUPPORTED_MAJOR: Final = 1
+
+#: A feature name, ``None`` for a field every v1 engine understands, or, for an enum field,
+#: one of those per enum value name.
+FeatureEntry = str | None | dict[str, str | None]
+
+_PKG = "ot_engine.v1"
+
+
+def _same(message: str, fields: Iterable[str], feature: str | None) -> dict[str, FeatureEntry]:
+    return {f"{_PKG}.{message}.{name}": feature for name in fields}
+
+
+#: Request field (full proto name) -> the feature populating it needs. A nested message's own
+#: entry already covers what is inside it, so its leaves are ``None`` unless one of them adds a
+#: capability of its own (``request_gender`` inside ``diarization``).
+FIELD_FEATURES: dict[str, FeatureEntry] = {
+    **_same(
+        "JobRequest",
+        (
+            "job_id",
+            "file_ref",
+            "source",
+            "audio_stream_index",
+            "declared_duration_s",
+            "asr",
+            "priority",
+            "fairness_key",
+            "deadline_s",
+            "required_features",
+        ),
+        None,
+    ),
+    f"{_PKG}.JobRequest.diarization": "jobs.diarize",
+    f"{_PKG}.JobRequest.external_transcript": "jobs.external_transcript",
+    f"{_PKG}.JobRequest.assembly": "jobs.assembly",
+    f"{_PKG}.JobRequest.return_waveform": "result.waveform",
+    **_same("Source", ("s3", "scratch_path", "presigned_url"), None),
+    **_same("S3Object", ("bucket", "key", "version_id"), None),
+    **_same("TimeSpan", ("start_s", "end_s"), None),
+    # A diarization-only job is family EXTERNAL with no transcript; every other family runs ASR.
+    f"{_PKG}.AsrOptions.family": {
+        "ASR_FAMILY_UNSPECIFIED": None,
+        "ASR_FAMILY_AUTO": "jobs.asr",
+        "ASR_FAMILY_PARAKEET": "jobs.asr",
+        "ASR_FAMILY_WHISPER": "jobs.asr",
+        "ASR_FAMILY_EXTERNAL": None,
+    },
+    **_same(
+        "AsrOptions",
+        (
+            "model",
+            "on_unsupported",
+            "language",
+            "task",
+            "beam",
+            "batch_class_cap",
+            "vad",
+            "hotwords",
+            "initial_prompt",
+            "hallucination_silence_threshold",
+            "repetition_penalty",
+            "word_timestamps",
+        ),
+        "jobs.asr",
+    ),
+    **_same(
+        "Vad",
+        ("enabled", "onset", "offset", "min_silence_ms", "min_speech_ms", "speech_pad_ms"),
+        None,
+    ),
+    **_same(
+        "DiarizationOptions",
+        (
+            "enabled",
+            "return_centroids",
+            "min_speakers",
+            "max_speakers",
+            "num_speakers",
+            "detect_overlap",
+            "overlap_min_duration_s",
+        ),
+        None,
+    ),
+    f"{_PKG}.DiarizationOptions.request_gender": "jobs.gender",
+    **_same("ExternalTranscript", ("language", "segments"), None),
+    **_same("Segment", ("text", "start_s", "end_s", "words"), None),
+    **_same("Word", ("word", "start_s", "end_s", "probability"), None),
+    **_same("AssemblyOptions", ("mode", "boundary"), None),
+    **_same(
+        "BoundaryOptions",
+        ("acoustic_recheck_enabled", "acoustic_cosine_margin", "acoustic_max_word_dur_s"),
+        None,
+    ),
+    **_same("EmbedRequest", ("source", "samples_f32le", "items"), "embed.windows"),
+    **_same(
+        "EmbedRequest",
+        ("audio_stream_index", "priority", "fairness_key", "required_features"),
+        None,
+    ),
+    **_same("EmbedItem", ("item_id", "windows"), None),
+    **_same(
+        "RedactRequest",
+        (
+            "job_id",
+            "file_ref",
+            "source",
+            "audio_stream_index",
+            "intervals",
+            "style",
+            "fade_ms",
+            "container_hint",
+            "output",
+            "priority",
+            "fairness_key",
+            "deadline_s",
+        ),
+        "media.redact",
+    ),
+    f"{_PKG}.RedactRequest.required_features": None,
+}
+
+EngineRequest = pb.JobRequest | pb.EmbedRequest | pb.RedactRequest
+
+
+class ContractMismatchError(RuntimeError):
+    """The engine speaks a contract major this client does not."""
+
+
+class ContractTableError(RuntimeError):
+    """A populated request field has no entry in ``FIELD_FEATURES`` (fails closed)."""
+
+
+class FeatureNotAdvertisedError(RuntimeError):
+    """A request needs features the engine does not serve.
+
+    Attributes:
+        missing: The features the engine did not advertise.
+    """
+
+    def __init__(self, missing: frozenset[str]) -> None:
+        """Record the missing features."""
+        super().__init__(f"engine does not serve: {', '.join(sorted(missing))}")
+        self.missing = missing
+
+
+def check_capacity(reply: pb.CapacityReply) -> frozenset[str]:
+    """Return the engine's feature set; raise ``ContractMismatchError`` on another major.
+
+    Args:
+        reply: The engine's ``Admin.Capacity`` answer.
+
+    Returns:
+        The features the engine serves.
+
+    Raises:
+        ContractMismatchError: The reply has no contract version, or another major.
+    """
+    version = reply.contract_version
+    if not reply.HasField("contract_version") or version.major != SUPPORTED_MAJOR:
+        raise ContractMismatchError(
+            f"engine speaks contract {version.major}.{version.minor}; "
+            f"this client speaks {SUPPORTED_MAJOR}.x"
+        )
+    return frozenset(reply.features)
+
+
+def required_features(request: EngineRequest) -> list[str]:
+    """Features the populated fields of ``request`` need, sorted.
+
+    Args:
+        request: A ``JobRequest``, ``EmbedRequest`` or ``RedactRequest``.
+
+    Returns:
+        The sorted feature names.
+
+    Raises:
+        ContractTableError: A populated field has no entry in ``FIELD_FEATURES``.
+    """
+    found: set[str] = set()
+    _collect(request, found)
+    return sorted(found)
+
+
+def stamp_required_features(request: EngineRequest, engine_features: frozenset[str]) -> list[str]:
+    """Check ``request`` against what the engine serves and write its ``required_features``.
+
+    Args:
+        request: The request about to be sent; its ``required_features`` is replaced.
+        engine_features: What ``check_capacity`` returned for the target engine.
+
+    Returns:
+        The features written into the request.
+
+    Raises:
+        FeatureNotAdvertisedError: The request needs a feature the engine does not list; the
+            request is left unchanged.
+        ContractTableError: A populated field has no entry in ``FIELD_FEATURES``.
+    """
+    needed = required_features(request)
+    missing = frozenset(needed) - engine_features
+    if missing:
+        raise FeatureNotAdvertisedError(missing)
+    del request.required_features[:]
+    request.required_features.extend(needed)
+    return needed
+
+
+def _collect(message: Message, found: set[str]) -> None:
+    for field, value in message.ListFields():
+        if field.full_name not in FIELD_FEATURES:
+            raise ContractTableError(f"no feature entry for {field.full_name}")
+        feature = _feature_of(field, value, FIELD_FEATURES[field.full_name])
+        if feature is not None:
+            found.add(feature)
+        if field.message_type is None:
+            continue
+        items = value if field.is_repeated else [value]
+        for item in items:
+            _collect(item, found)
+
+
+def _feature_of(field: FieldDescriptor, value: object, entry: FeatureEntry) -> str | None:
+    if not isinstance(entry, dict):
+        return entry
+    enum_type = field.enum_type
+    if enum_type is None or not isinstance(value, int) or value not in enum_type.values_by_number:
+        raise ContractTableError(f"{field.full_name}: no per-value entry for {value!r}")
+    return entry[enum_type.values_by_number[value].name]

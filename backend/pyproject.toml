@@ -23,6 +23,10 @@ classifiers = [
 [tool.ruff]
 # Same as Black.
 line-length = 100
+# Generated protobuf/gRPC stubs (scripts/gen-engine-proto.sh): linted by nobody, regenerated
+# from engine/proto. force-exclude makes the exclusion hold for paths pre-commit passes in.
+extend-exclude = ["app/engine_client/_gen"]
+force-exclude = true
 
 # py312 matches the runtime; the 3.12+ pyupgrade codemod landed with this bump.
 target-version = "py312"

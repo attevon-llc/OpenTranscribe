@@ -41,6 +41,22 @@
    Rust builds use `CARGO_TARGET_DIR=/mnt/nvm/repos/transcribe-app/.claude/tmp/cargo-target/<lane>`
    (git-ignored, inside the repo folder [MP §9]). Remove the worktree and the target dir when the
    lane merges.
+   - **Bounded targets (owner rule, 2026-12-05; the disk reached 93%).** Build with
+     `CARGO_INCREMENTAL=0`. `engine/Cargo.toml` keeps `[profile.dev]` small for every lane and
+     CI: `debug = "line-tables-only"` (file and line backtraces only), `incremental = false`,
+     and `[profile.dev.package."*"] debug = false` for dependencies; `test` inherits `dev`
+     (Cargo profiles reference, https://doc.rust-lang.org/cargo/reference/profiles.html). Do
+     not widen them in a lane; a debugging session sets `CARGO_PROFILE_DEV_DEBUG=full` in its
+     own shell instead.
+   - **Cleaning.** At lane end, record the peak with
+     `du -sh .claude/tmp/cargo-target/<lane>`, run
+     `cargo clean --target-dir /mnt/nvm/repos/transcribe-app/.claude/tmp/cargo-target/<lane>`
+     from `engine/`, and put the size in the report. The coordinator runs the same `cargo clean`
+     for every merged or abandoned lane's dir when it merges, and checks
+     `du -sh .claude/tmp/cargo-target/*` before each sweep. `cargo-sweep` is not used: its
+     README marks it unmaintained.
+   - **Upstream crates.** An avencera crate is cloned at `/mnt/nvm/repos/<crate>` and changed
+     on a local branch there. No PR and no push until our end-to-end build passes.
 2. **Light checks only.** Unit, property and contract tests for the touched code, with each new
    test **watched failing first**; hooks on touched files through
    `scripts/safe-precommit.sh run --files <paths>`. **No stack, GPU, compose, container,
@@ -2979,6 +2995,11 @@ master plan should take these as edits when it is next revised.
 | V17 | Measurement sessions are M0, M0-N and M5 | adds **M1**; kernel artifacts, model hashes and media fixtures are produced by the coordinator before the sweep | G1 is a measured gate. Lanes run no containers, so anything needing the builder image or the network is a coordinator step ([W0 §6A] precedent) |
 | V18 | L1-C: sonnet / high | opus / high | the tracker's model policy puts the engine scheduler on opus; admission, reattach and drain are the concurrency core |
 | V19 | [W0 §5.2]: Wave 1 moves the reusable spike parts to `engine/crates/ot-engine-bench/` and deletes the rest | `tools/engine-spikes/` stays as it is; the move happens with L5-A | L0-H (S11) still lives there, M1 re-uses three spike bins, and `ot-engine-bench` is created by L5-A |
+| V20 | [MP §4.1], §4.4: `rpc Get(GetRequest) returns (JobEvent)` | `Get` is server-streaming, like `Submit` | a finished result above `result_chunk_bytes` must arrive as `ResultChunk` events there too; one `ResultAssembler` serves both calls (L1-B) |
+| V21 | §4.4: `JobRequest` inlines `oneof source { s3; scratch_path; presigned_url }`; `EmbedRequest` names a `Source` | one `Source` message holds the oneof and is used by `JobRequest`, `EmbedRequest` and `RedactRequest` | one definition of where media comes from, and one set of path and host checks in the engine (L1-B) |
+| V22 | §4.4: Wave 1 feature `embed`; `FEATURES` names match `^[a-z]+(\.[a-z_]+)+$` | the feature is `embed.windows`; `FEATURES` is the whole v1 vocabulary (adds `jobs.asr`, `jobs.assembly`, `jobs.external_transcript`, `jobs.gender`, `media.redact`), and an engine advertises the subset it serves | `embed` breaks the plan's own name pattern. The Python field table needs a name for every field that changes what the engine does; its test reads the vocabulary from `ot-engine-proto` (L1-B) |
+| V23 | §4.4: `JobError { code, retryable, message, retry_after_ms }` | adds `ErrorReason reason`; `ErrorCode` numbers equal the gRPC codes; before the first event the status carries `google.rpc.ErrorInfo` (`reason`, domain `ot-engine.v1`) and `google.rpc.RetryInfo` | the backend keys user-facing messages (`no_audio_track` against `media_unreadable`) and retries off a machine reason, never off text. The richer error model is gRPC's documented one; `grpcio-status` is already pinned (L1-B) |
+| V24 | [MP §4.4]: words carry `probability`; centroids `[256]` | `Word.probability` and `Gender.confidence` are `double`; `Centroid.vector` and `EmbedVector.vector` are `float`; `DiarizationOptions` adds `detect_overlap` and `overlap_min_duration_s`; `JobRequest.return_waveform` | Whisper probabilities and the gender confidence are not float32 values, so a float field would round what the mapper must copy; speakrs vectors are float32. Overlap and waveform are per-call choices the `config_snapshot` already holds (L1-B) |
 
 Not deviations, but findings other plans should know:
 

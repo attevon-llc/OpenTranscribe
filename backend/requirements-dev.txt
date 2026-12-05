@@ -13,6 +13,12 @@ vulture==2.16  # Dead-code ratchet (scripts/guards/check_vulture.py); the hook p
 deptry==0.25.1  # Declared-vs-imported dependency check (backend/deptry.toml); the guard-deptry hook pins the same version
 import-linter==2.17  # Enforces the app ↛ cloud seam (forbidden contract in pyproject.toml)
 
+# ot-engine contract stubs (scripts/gen-engine-proto.sh, the engine-proto-drift hook). Same
+# release line as grpcio in requirements.txt, and it requires protobuf>=7.35.1,<8, which the
+# pinned protobuf satisfies: the generator is never newer than the runtime. The hook pins the
+# same version; a different one generates different files and reads as drift.
+grpcio-tools==1.85.3
+
 # Testing — pytest + the plugins pyproject's addopts require. Pinned in
 # requirements-test.txt so a test-capable container image (backend/Dockerfile.test)
 # installs the SAME versions without also dragging in the linters below.

@@ -40,6 +40,9 @@ repository = "https://github.com/attevon-llc/OpenTranscribe"
 cargo_metadata = "=0.23.1"
 thiserror = "=2.0.21"
 proptest = "=1.12.0"
+# The CUDA driver through cudakit's cudarc (loaded at run time; builds without a toolkit), the
+# same pin speakrs 0.8.1 and scriptrs 0.5.1 use.
+cudakit = { version = "=0.3.0", default-features = false }
 # NVML, loaded at run time (libnvidia-ml.so.1); builds without a driver.
 nvml-wrapper = "=0.13.0"
 tokio = { version = "=1.54.1", default-features = false }

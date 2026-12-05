@@ -42,7 +42,7 @@ impl VisibleDevices {
     }
 }
 
-/// A device that passed selection: the only way to name a device to open.
+/// A device that passed selection: the only input [`crate::CudaDevice::open`] accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectedDevice {
     ordinal: u32,

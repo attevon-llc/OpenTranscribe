@@ -2,8 +2,9 @@
 //! `test-support` feature only; nothing in a production path constructs them.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
 use crate::{GpuError, VramProbe};
 
@@ -96,5 +97,184 @@ impl NvmlSource for FakeNvml {
                 call: "fake reading",
                 message: "no reading set".to_owned(),
             })
+    }
+}
+
+/// One copy the fake device performed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FakeCopy {
+    /// Which way it went.
+    pub direction: Direction,
+    /// Bytes copied.
+    pub bytes: usize,
+    /// Where in the device buffer it started.
+    pub device_offset: usize,
+}
+
+/// A device buffer of the fake device: plain host bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FakeBuffer(Vec<u8>);
+
+impl FakeBuffer {
+    /// The buffer's contents.
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// A pinned block of the fake device; like the real one, an upload block refuses reads.
+#[derive(Debug)]
+pub struct FakePinned {
+    bytes: Vec<u8>,
+    dir: Direction,
+}
+
+/// Completion of a fake copy; copies complete at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FakeEvent(pub u64);
+
+#[derive(Debug, Default)]
+struct FakeDeviceState {
+    copies: Vec<FakeCopy>,
+    pinned_allocations: usize,
+}
+
+/// A [`DeviceBackend`] in host memory that logs every copy.
+#[derive(Debug)]
+pub struct FakeDevice {
+    free: u64,
+    total: u64,
+    state: Mutex<FakeDeviceState>,
+}
+
+impl Default for FakeDevice {
+    fn default() -> Self {
+        Self::new(8 << 30, 12 << 30)
+    }
+}
+
+impl FakeDevice {
+    /// A device reporting `free` of `total` bytes.
+    pub fn new(free: u64, total: u64) -> Self {
+        Self {
+            free,
+            total,
+            state: Mutex::default(),
+        }
+    }
+
+    /// Every copy so far, in order.
+    pub fn copies(&self) -> Vec<FakeCopy> {
+        self.state().copies.clone()
+    }
+
+    /// How many pinned blocks were ever allocated.
+    pub fn pinned_allocations(&self) -> usize {
+        self.state().pinned_allocations
+    }
+
+    fn state(&self) -> MutexGuard<'_, FakeDeviceState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn log(&self, direction: Direction, bytes: usize, device_offset: usize) -> FakeEvent {
+        let mut state = self.state();
+        state.copies.push(FakeCopy {
+            direction,
+            bytes,
+            device_offset,
+        });
+        FakeEvent(state.copies.len() as u64)
+    }
+}
+
+impl DeviceBackend for FakeDevice {
+    type Buffer = FakeBuffer;
+    type Event = FakeEvent;
+    type Pinned = FakePinned;
+
+    fn alloc(&self, bytes: usize) -> Result<FakeBuffer, GpuError> {
+        Ok(FakeBuffer(vec![0; bytes]))
+    }
+
+    fn buffer_len(&self, buffer: &FakeBuffer) -> usize {
+        buffer.0.len()
+    }
+
+    fn alloc_pinned(
+        &self,
+        _token: CopyToken,
+        bytes: usize,
+        dir: Direction,
+    ) -> Result<FakePinned, GpuError> {
+        self.state().pinned_allocations += 1;
+        Ok(FakePinned {
+            bytes: vec![0; bytes],
+            dir,
+        })
+    }
+
+    fn write_pinned(
+        &self,
+        _token: CopyToken,
+        dst: &mut FakePinned,
+        src: &[u8],
+    ) -> Result<(), GpuError> {
+        check_fits(src.len(), 0, dst.bytes.len())?;
+        dst.bytes[..src.len()].copy_from_slice(src);
+        Ok(())
+    }
+
+    fn read_pinned<'a>(
+        &self,
+        _token: CopyToken,
+        src: &'a FakePinned,
+    ) -> Result<&'a [u8], GpuError> {
+        match src.dir {
+            Direction::Upload => Err(GpuError::WriteCombinedRead),
+            Direction::Download => Ok(&src.bytes),
+        }
+    }
+
+    fn upload(
+        &self,
+        _token: CopyToken,
+        src: &FakePinned,
+        span: CopySpan,
+        dst: &mut FakeBuffer,
+    ) -> Result<FakeEvent, GpuError> {
+        let CopySpan {
+            len,
+            device_offset: offset,
+        } = span;
+        check_fits(len, 0, src.bytes.len())?;
+        check_fits(len, offset, dst.0.len())?;
+        dst.0[offset..offset + len].copy_from_slice(&src.bytes[..len]);
+        Ok(self.log(Direction::Upload, len, offset))
+    }
+
+    fn download(
+        &self,
+        _token: CopyToken,
+        src: &FakeBuffer,
+        span: CopySpan,
+        dst: &mut FakePinned,
+    ) -> Result<FakeEvent, GpuError> {
+        let CopySpan {
+            len,
+            device_offset: start,
+        } = span;
+        check_fits(len, start, src.0.len())?;
+        check_fits(len, 0, dst.bytes.len())?;
+        dst.bytes[..len].copy_from_slice(&src.0[start..start + len]);
+        Ok(self.log(Direction::Download, len, start))
+    }
+
+    fn synchronize(&self, _event: &FakeEvent) -> Result<(), GpuError> {
+        Ok(())
+    }
+
+    fn mem_info(&self) -> Result<(u64, u64), GpuError> {
+        Ok((self.free, self.total))
     }
 }

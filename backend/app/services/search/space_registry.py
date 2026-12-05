@@ -6,7 +6,7 @@ selection is accepted only when the model is on the list, is in the catalog, is 
 configured server (the ``ServedRegistry``), and fits the bound on live spaces. The result is the
 pinned identity of the served model, which names the target space.
 
-Pure: no database and no HTTP. ``space_queries`` reads the allow-list and the live spaces,
+No database and no HTTP. ``space_queries`` reads the allow-list and the live spaces,
 ``embeddings.registry`` discovers what is served, and the caller passes both in. The 409 text
 the API shows is :data:`REFUSAL_TEXT`, one fixed sentence per reason.
 """
@@ -17,6 +17,7 @@ from collections.abc import Collection
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.services.embeddings.factory import hf_repo_id
 from app.services.embeddings.factory import spec_for
@@ -80,14 +81,18 @@ def select_model(
     allow_list: Collection[str],
     served: ServedRegistry,
     live_space_keys: Collection[str],
-    max_spaces: int,
+    max_spaces: int | None = None,
 ) -> Selection:
     """Validate a tenant's choice and name its space.
+
+    ``max_spaces`` defaults to ``SEARCH_EMBEDDING_MAX_SPACES``, the platform's bound on live
+    vector spaces (plan section 10.1); a caller passes its own only to test the bound.
 
     Raises:
         ModelSelectionRefusedError: the model is unknown, not allowed, not served, or would
             open a space beyond ``max_spaces``.
     """
+    bound = settings.SEARCH_EMBEDDING_MAX_SPACES if max_spaces is None else max_spaces
     if model_id not in OPENSEARCH_EMBEDDING_MODELS:
         raise ModelSelectionRefusedError(REASON_UNKNOWN_MODEL)
     if model_id not in allow_list:
@@ -98,6 +103,6 @@ def select_model(
         raise ModelSelectionRefusedError(REASON_NOT_SERVED)
     key = identity.space_key()
     needs_new_space = key not in live_space_keys
-    if needs_new_space and len(live_space_keys) >= max_spaces:
+    if needs_new_space and len(live_space_keys) >= bound:
         raise ModelSelectionRefusedError(REASON_TOO_MANY_SPACES)
     return Selection(model_id, identity, key, needs_new_space)

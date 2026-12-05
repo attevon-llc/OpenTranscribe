@@ -16,6 +16,8 @@
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
   import SearchAutocomplete from '$components/search/SearchAutocomplete.svelte';
+  import DidYouMean from '$components/search/DidYouMean.svelte';
+  import { addRecentSearch } from '$lib/search/recentSearches';
   import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
   import SortDropdown, { type SortOption } from '$components/ui/SortDropdown.svelte';
   import type { PlayerHandle } from '$lib/player/types';
@@ -264,6 +266,7 @@
 
     searchStore.setQuery(query);
     searchStore.setLoading(true);
+    addRecentSearch(query);
 
     // Update URL without navigation
     const params = buildPageUrlParams(query, pageNum, $searchStore);
@@ -665,6 +668,14 @@
               />
             </div>
           </div>
+        {/if}
+        {#if $searchStore.query}
+          <DidYouMean
+            query={$searchStore.query}
+            resultCount={$searchStore.totalResults}
+            loading={$searchStore.isLoading}
+            on:apply={handleSuggestionSelect}
+          />
         {/if}
       </header>
 

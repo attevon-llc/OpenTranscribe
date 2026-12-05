@@ -618,7 +618,12 @@ class HybridSearchService:
                 "total_files": {"cardinality": {"field": "file_uuid", "precision_threshold": 10000}}
             }
         try:
-            resp = client.search(index=resolve(organization_id).read_alias, body=body)
+            index = resolve(organization_id).read_alias
+            if settings.SEARCH_REQUEST_CACHE:
+                # size 0: the shard request cache holds it by default (#1076 SQ-P arm).
+                resp = client.search(index=index, body=body)
+            else:
+                resp = client.search(index=index, body=body, params={"request_cache": "false"})
         except Exception as exc:
             logger.warning(f"count_matches failed: {exc}")
             raise SearchCountUnavailableError(

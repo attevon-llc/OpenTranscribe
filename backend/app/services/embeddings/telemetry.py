@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from app.core.metrics import count_embedding_error as _count_embedding_error
+from app.core.metrics import count_query_vector_cache as _count_query_vector_cache
 from app.core.metrics import count_semantic_fallback as _count_semantic_fallback
 from app.core.metrics import count_semantic_highlight_skipped as _count_semantic_highlight_skipped
 from app.core.metrics import observe_embedding as _observe_embedding
@@ -41,6 +42,11 @@ def count_semantic_fallback(reason: str) -> None:
 def count_semantic_highlight_skipped(reason: str) -> None:
     """Count one result page shown without semantic passage marks."""
     _call("count_semantic_highlight_skipped", _count_semantic_highlight_skipped, reason)
+
+
+def count_query_vector_cache(hit: bool) -> None:
+    """Count one query-vector cache lookup; its hit rate is a #1076 SQ-P measurement."""
+    _call("count_query_vector_cache", _count_query_vector_cache, hit)
 
 
 def set_parity(ok: bool, min_cosine: float | None) -> None:

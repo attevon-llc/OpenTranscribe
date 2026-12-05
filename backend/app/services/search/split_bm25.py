@@ -7,6 +7,7 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.services.search.result_processing import _process_inner_hits
+from app.services.search.search_profile import profiled
 from app.services.search.search_types import SearchHit
 from app.services.search.space_routing import SpaceHandle
 
@@ -60,7 +61,7 @@ def _execute_split_bm25_collapse(
     inner = body["collapse"].pop("inner_hits")
     body["collapse"].pop("max_concurrent_group_searches", None)
     body.pop("highlight", None)
-    response: dict[str, Any] = client.search(index=space.read_alias, body=body)
+    response: dict[str, Any] = client.search(index=space.read_alias, body=profiled(body))
 
     outer_hits = response.get("hits", {}).get("hits", [])
     uuids = [u for h in outer_hits if (u := h.get("_source", {}).get("file_uuid"))]

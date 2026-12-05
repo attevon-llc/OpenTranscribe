@@ -120,14 +120,19 @@ def _build_collapsed_search_body(
         whether the caller must attach the ``search_pipeline`` param — see
         the starvation check below for why this is not simply ``use_neural``).
     """
+    # #1076 SQ-P arm: the BM25 leg on content.exact only, as the keyword body (default off).
+    exact_only = settings.SEARCH_HYBRID_BM25_EXACT_ONLY
     search_fields = service._get_search_fields(
         has_speaker_filter,
+        use_exact=exact_only,
         sources=sources,
         options=service._field_options(filters, space),
         boosts=field_boosts(),
     )
     text_query_clause = recency_decayed(service._build_text_query(query, search_fields))
-    highlight_fields = service._build_highlight_fields(has_speaker_filter, sources=sources)
+    highlight_fields = service._build_highlight_fields(
+        has_speaker_filter, use_exact=exact_only, sources=sources
+    )
 
     # Inner hits: top segments per file group
     inner_hits_config: dict[str, Any] = {

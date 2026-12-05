@@ -13,6 +13,8 @@ from app.services.search.collapse_bodies import _build_collapsed_bm25_body
 from app.services.search.file_rerank import FileRerank
 from app.services.search.hybrid_highlight import hybrid_text_leg
 from app.services.search.result_processing import _process_collapsed_results
+from app.services.search.search_profile import log_profile
+from app.services.search.search_profile import profiled
 from app.services.search.search_totals import WINDOW_FILES_AGG
 from app.services.search.search_totals import apply_files_total
 from app.services.search.search_totals import bm25_files_total
@@ -299,7 +301,7 @@ def _search_with_collapse(
         else:
             response = client.search(
                 index=space.read_alias,
-                body=search_body,
+                body=profiled(search_body),
                 params=search_params,
             )
     except OpenSearchException as e:
@@ -344,6 +346,7 @@ def _search_with_collapse(
             raise ServiceUnavailableError("Search is temporarily unavailable.") from e
 
     opensearch_ms = round((time.time() - t_opensearch) * 1000)
+    log_profile(response, opensearch_ms, keyword=split_bm25)
 
     if response is None:
         return service._empty_response(query, page, page_size)

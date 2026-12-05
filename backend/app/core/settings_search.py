@@ -167,6 +167,17 @@ class SearchSettings(BaseSettings):
     # The fused hybrid window's per-subquery depth (the hybrid query's `pagination_depth`).
     # 0 = the page-1 over-fetch it has always been (10 x page size, capped as above).
     SEARCH_HYBRID_PAGINATION_DEPTH: int = Field(default=0, ge=0, le=10000)
+    # `request_cache` sent with the size-0 facet and match-count requests (false bypasses it).
+    SEARCH_REQUEST_CACHE: bool = True
+    # The hybrid BM25 leg queries `content.exact` only, as the keyword body does.
+    SEARCH_HYBRID_BM25_EXACT_ONLY: bool = False
+    # Log OpenSearch's `profile` of the collapsed search beside the request's own wall time.
+    SEARCH_PROFILE: bool = False
+    # Index-level arms, applied to every live chunk index at bootstrap. Unset leaves the index
+    # as it is; true/false makes it match. Eager global ordinals on `language`/`content_type`,
+    # and OpenSearch 3.10's distinct groups for collapsed hybrid queries.
+    SEARCH_EAGER_GLOBAL_ORDINALS: bool | None = None
+    SEARCH_HYBRID_DISTINCT_GROUPS: bool | None = None
     # Chunk threshold above which bulk indexing temporarily disables OpenSearch
     # refresh (sets refresh_interval=-1) for the target index to avoid one
     # segment-refresh per bulk batch. The interval is restored afterwards so

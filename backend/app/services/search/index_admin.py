@@ -25,6 +25,7 @@ from .index_schema import ADDITIVE_MAPPING_STEPS
 # Re-exported: test fixtures build their throwaway indices through index_admin.
 from .index_schema import _get_index_body_with_dimension as _get_index_body_with_dimension
 from .index_schema import build_versioned_index_body
+from .index_tuning import apply_index_tuning
 from .synonyms import ensure_synonym_file
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,8 @@ def ensure_chunks_index_exists() -> bool:
                 _check_index_version(index)
                 # MINOR (additive) steps: idempotent and non-destructive.
                 _apply_pending_additive_steps(index)
+                # Index-level speed arms (#1076 SQ-P); a no-op unless a knob is set.
+                apply_index_tuning(client, index)
             return True
 
         index = topology.next_index_name(topology.list_versioned_indices(client))

@@ -21,3 +21,33 @@ the whole list, so a growing window would make the total grow.
 Docs: https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/pagination/ ;
 https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/collapse/ ;
 https://docs.opensearch.org/latest/aggregations/metric/cardinality/
+
+## Speed arms (plan 9.2)
+
+Env-only measurement knobs (#566); each default is the behaviour before it. The coordinator
+measures them on a stack; a winner flips a default in a later wave.
+
+| knob | default | what it changes | code |
+|---|---|---|---|
+| `SEARCH_REQUEST_CACHE` | `true` | `request_cache` on the size-0 facet and match-count requests. True is the index default for size 0, so the count request is unchanged; false bypasses the cache | `facets.get_facets`, `HybridSearchService.count_matches` |
+| `SEARCH_EAGER_GLOBAL_ORDINALS` | unset | `eager_global_ordinals` on `language` and `content_type` (updatable in place, the field's other parameters kept) | `index_tuning.py`, at bootstrap per live index |
+| `SEARCH_HYBRID_DISTINCT_GROUPS` | unset | `index.neural_search.hybrid_collapse_distinct_groups_enabled` (3.10): the fused window holds up to `size` distinct files instead of `size` chunks deduplicated | `index_tuning.py` |
+| `SEARCH_HYBRID_BM25_EXACT_ONLY` | `false` | the hybrid BM25 leg (and its highlighter) on `content.exact` only, the keyword body's field | `collapse_bodies._build_collapsed_search_body` |
+| `SEARCH_PROFILE` | `false` | `profile: true` on the collapsed search; logs shard query/fetch time beside `took` and the wall time | `search_profile.py` |
+| (metric) | always on | `search_query_vector_cache_total{result}`: hit rate of the per-process query-vector cache, the pagination arm | `semantic_clause._cached_vector` |
+
+Rules:
+
+- **Unset index knobs read nothing.** `apply_index_tuning` touches an index only when a knob is
+  `true` or `false`, and writes only when the index differs; a cluster that refuses a setting
+  logs a warning and keeps searching. Index knobs are applied by the backend's bootstrap, so
+  set them in `.env` and restart the backend; the bench flags cover the query-side knobs only.
+- **Distinct groups is read on every request**, so changing it between two pages of one list
+  makes the pages inconsistent (OpenSearch's collapse docs): bootstrap only, never per request.
+- **The profile is not the request time** (#1064): it leaves out network, queueing and the
+  collapse `inner_hits` expand phase. The log line always carries the wall time; time arms end
+  to end (`--latency N`), never by `took` or the profile.
+
+Docs: https://docs.opensearch.org/latest/search-plugins/caching/request-cache/ ;
+https://docs.opensearch.org/latest/mappings/mapping-parameters/eager_global_ordinals/ ;
+https://docs.opensearch.org/latest/api-reference/search-apis/profile/

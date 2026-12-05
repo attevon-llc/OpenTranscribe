@@ -1114,6 +1114,18 @@ per-request argument is the supported way to use them. RRF remains the default
 because a ten-arm sweep over 1,651 queries found no arm that won on both corpora.
 See `backend/app/services/search/CLAUDE.md` before changing any of them.
 
+### Relevance arms — measurement knobs, deliberately env-only
+
+`SEARCH_BOOST_TITLE` (default `2`), `SEARCH_BOOST_SPEAKER` (`3`), `SEARCH_SUMMARY_RRF_WEIGHT` (`0`),
+`SEARCH_FILE_SCORE_BETA` (`0`), `SEARCH_RECENCY_ENABLED` (`false`), `SEARCH_RECENCY_SCALE_DAYS`
+(`180`) and `SEARCH_RECENCY_DECAY` (`0.5`) tune how the Search page ranks files (#1076).
+
+Every default is the current behaviour, so leaving them unset changes nothing. They exist to
+run A/B measurements (`scripts/benchmark_rag.py --surface search` has a flag for each) and are
+not DB-backed; a measured winner becomes the default in a release rather than a per-install
+setting. Weights must be positive, the recency decay strictly between 0 and 1. See
+`backend/app/services/search/notes/relevance-arms.md` before changing any of them.
+
 ### Per-variable reference — cloud ASR
 
 Every variable below is the **deployment-wide fallback**. A user who configures a

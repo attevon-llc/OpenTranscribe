@@ -34,17 +34,3 @@ protox = "=0.10.0"
 tonic = { version = "=0.14.9", default-features = false }
 tonic-prost = "=0.14.9"
 tonic-prost-build = { version = "=0.14.9", default-features = false }
-
-# Small build targets with usable backtraces (owner rule of 2026-12-05: Rust build caches grow
-# fast and are cleaned during building and testing). Cargo profiles reference,
-# https://doc.rust-lang.org/cargo/reference/profiles.html: `line-tables-only` is "the minimal
-# amount of debug info for backtraces with filename/line number info"; `package."*"` matches
-# every non-workspace member, so dependencies carry no debug info; `test` inherits `dev`.
-# Incremental caches are the largest part of a dev target and buy nothing in a lane or CI
-# build, which compiles each tree once.
-[profile.dev]
-debug = "line-tables-only"
-incremental = false
-
-[profile.dev.package."*"]
-debug = false

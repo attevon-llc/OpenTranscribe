@@ -79,8 +79,33 @@ def _validity(builder: x509.CertificateBuilder) -> x509.CertificateBuilder:
     )
 
 
+def _key_usage(**allowed: bool) -> x509.KeyUsage:
+    flags = dict.fromkeys(
+        (
+            "digital_signature",
+            "content_commitment",
+            "key_encipherment",
+            "data_encipherment",
+            "key_agreement",
+            "key_cert_sign",
+            "crl_sign",
+            "encipher_only",
+            "decipher_only",
+        ),
+        False,
+    )
+    return x509.KeyUsage(**(flags | allowed))
+
+
 class _Pki:
-    """A throwaway CA and a server certificate it signed, written under ``tmp_path``."""
+    """A throwaway CA and a server certificate it signed, written under ``tmp_path``.
+
+    Both carry the RFC 5280 extensions a real CA issues (key usage, subject/authority key
+    identifiers, a serverAuth EKU). Python 3.13's ``ssl.create_default_context()`` sets
+    ``VERIFY_X509_STRICT``, which rejects a leaf with no authority key identifier ("Missing
+    Authority Key Identifier") and a CA with no key usage, so a bare chain failed every
+    verified handshake in the shipped image while passing on a 3.12 venv.
+    """
 
     def __init__(self, tmp_path: Path, *, san: list[x509.GeneralName]) -> None:
         ca_key = _key()
@@ -91,17 +116,31 @@ class _Pki:
             .public_key(ca_key.public_key())
             .serial_number(x509.random_serial_number())
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(_key_usage(key_cert_sign=True, crl_sign=True), critical=True)
+            .add_extension(
+                x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False
+            )
         ).sign(ca_key, hashes.SHA256())
         leaf_key = _key()
-        builder = _validity(
-            x509.CertificateBuilder()
-            .subject_name(_name("directory"))
-            .issuer_name(ca_cert.subject)
-            .public_key(leaf_key.public_key())
-            .serial_number(x509.random_serial_number())
-        )
-        leaf = builder.add_extension(x509.SubjectAlternativeName(san), critical=False).sign(
-            ca_key, hashes.SHA256()
+        leaf = (
+            _validity(
+                x509.CertificateBuilder()
+                .subject_name(_name("directory"))
+                .issuer_name(ca_cert.subject)
+                .public_key(leaf_key.public_key())
+                .serial_number(x509.random_serial_number())
+            )
+            .add_extension(x509.SubjectAlternativeName(san), critical=False)
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(_key_usage(digital_signature=True), critical=True)
+            .add_extension(
+                x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+            )
+            .add_extension(
+                x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
+                critical=False,
+            )
+            .sign(ca_key, hashes.SHA256())
         )
 
         self.ca_file = tmp_path / "ca.pem"

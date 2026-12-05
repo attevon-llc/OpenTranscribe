@@ -255,8 +255,10 @@ fn sample_range(start_s: f64, end_s: f64, len: usize) -> Result<(usize, usize), 
             format!("the window {start_s}..{end_s} s is not valid"),
         )));
     }
-    let start = ((start_s * SAMPLE_RATE) as usize).min(len);
-    let end = ((end_s * SAMPLE_RATE) as usize).min(len);
+    // Rounded, not truncated: 12345 / 16000 * 16000 is 12344.999999999998 in f64, and a span
+    // computed from a sample count must read back as that count.
+    let start = ((start_s * SAMPLE_RATE).round() as usize).min(len);
+    let end = ((end_s * SAMPLE_RATE).round() as usize).min(len);
     Ok((start, end))
 }
 
@@ -315,5 +317,30 @@ impl Stage for EmbedStage {
             "pooled embeddings"
         );
         Ok(EmbedDone { results })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_span_computed_from_a_sample_count_reads_back_as_that_count() {
+        for n in [1_001_usize, 1_003, 12_345, 99_999] {
+            let seconds = n as f64 / SAMPLE_RATE;
+            assert_eq!(sample_range(0.0, seconds, n + 10).ok(), Some((0, n)), "{n}");
+        }
+    }
+
+    #[test]
+    fn spans_are_clamped_to_the_recording_and_bad_spans_are_refused() {
+        assert_eq!(sample_range(1.0, 99.0, 32_000).ok(), Some((16_000, 32_000)));
+        assert_eq!(
+            sample_range(50.0, 51.0, 32_000).ok(),
+            Some((32_000, 32_000))
+        );
+        assert!(sample_range(f64::NAN, 1.0, 100).is_err());
+        assert!(sample_range(2.0, 1.0, 100).is_err());
+        assert!(sample_range(-1.0, 1.0, 100).is_err());
     }
 }

@@ -9437,6 +9437,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List File Matches
+         * @description Every chunk of one file that matches ``q``, in time order, one page at a time.
+         *
+         *     Rate-limited like ``/search``: every page masks its snippets under the caller's redaction
+         *     policy. The total is the same on every page.
+         *
+         *     Raises:
+         *         HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for
+         *             a cursor this server did not issue for this query and file (or an invalid query
+         *             operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
+         *             503 when search is unavailable.
+         */
+        get: operations["list_file_matches_api_search_occurrences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/personal-model": {
         parameters: {
             query?: never;
@@ -16760,6 +16789,46 @@ export interface components {
              * @description Facet value (speaker, tag, language, file type or month)
              */
             key: string;
+        };
+        /**
+         * FileMatch
+         * @description One match of a query in a file, for the "show all matches" list (#1076 SQ-P).
+         */
+        FileMatch: {
+            /** Chunk Index */
+            chunk_index: number;
+            /** End Time */
+            end_time: number;
+            /**
+             * Snippet
+             * @description Masked transcript excerpt; matches wrapped in <mark>
+             */
+            snippet: string;
+            /** Speaker */
+            speaker: string;
+            /**
+             * Start Time
+             * @description Seconds from the start of the recording
+             */
+            start_time: number;
+        };
+        /**
+         * FileMatchPage
+         * @description One page of a file's matches, in time order, paged by an opaque cursor.
+         */
+        FileMatchPage: {
+            /**
+             * Next Cursor
+             * @description Opaque. Pass it back as `cursor` for the next page; null on the last page. A cursor for another query or file is a 400, an expired one a 410.
+             */
+            next_cursor?: string | null;
+            /** Occurrences */
+            occurrences: components["schemas"]["FileMatch"][];
+            /**
+             * Total
+             * @description Matches in the file; the same on every page
+             */
+            total: number;
         };
         /**
          * FileStatus
@@ -38816,6 +38885,44 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_file_matches_api_search_occurrences_get: {
+        parameters: {
+            query: {
+                /** @description Search query */
+                q: string;
+                /** @description The file whose matches are listed (its UUID). */
+                file_uuid: string;
+                /** @description The previous page's `next_cursor`; omit it for the first page. */
+                cursor?: string | null;
+                /** @description Matches per page */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMatchPage"];
                 };
             };
             /** @description Validation Error */

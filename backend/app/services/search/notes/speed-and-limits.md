@@ -51,3 +51,22 @@ Rules:
 Docs: https://docs.opensearch.org/latest/search-plugins/caching/request-cache/ ;
 https://docs.opensearch.org/latest/mappings/mapping-parameters/eager_global_ordinals/ ;
 https://docs.opensearch.org/latest/api-reference/search-apis/profile/
+
+## Paging and the cursor rule (plan 9.4)
+
+- **The search page pages inside a bounded in-memory window** (client-side cut, #1078). That is
+  not database `OFFSET`, and it stays: `SEARCH_MAX_OVERFETCH` bounds it and the page states the
+  cap.
+- **The in-file "show all" list and any new list endpoint use an opaque cursor**
+  (`infile_paging.py`, `GET /search/occurrences`): a point in time on the tenant's read alias
+  (`keep_alive=1m`, `allow_partial_pit_creation=false`), `search_after` on
+  `(start_time, chunk_index)`, one extra hit fetched so the last page is known and its PIT closed
+  when it is served. `test_chunks_index_read_write_discipline.py` treats `create_pit` as a read.
+- **The cursor** (`search_cursor.py`) is `base64url(version byte | JSON | HMAC-SHA256[:16])`, the
+  key derived from `JWT_SECRET_KEY` with a fixed label, bound to (user, tenant, file, query). Any
+  edit, another version, another key or another request is `InvalidCursorError` (400
+  `invalid_cursor`); an expired PIT is `CursorExpiredError` (410 `cursor_expired`, the client
+  restarts the list). A cursor never widens scope: every page re-applies the caller's filters.
+- **Open PITs are bounded by the cluster** (`search.max_open_pit_context`, 300 per node): at one
+  minute each that caps concurrently paging lists; the route is rate-limited like `/search`.
+- A new list endpoint reuses `search_cursor` with its own binding; never a `from` offset.

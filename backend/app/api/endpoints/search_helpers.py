@@ -17,9 +17,33 @@ from app.services.collection_visibility import collections_on_files
 from app.services.file_availability import unavailable_among
 from app.services.file_availability import unavailable_list_exempt
 from app.services.request_context import RequestContext
+from app.services.search.query_syntax import QuerySyntaxError
+from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.search_types import SearchResponse
 
 logger = logging.getLogger(__name__)
+
+
+def apply_syntax_or_400(
+    db: Session, ctx: RequestContext, q: str, filter_kwargs: dict[str, Any]
+) -> tuple[str, dict[str, Any], list[str]]:
+    """Parse the query's operators into filters; an invalid operator value is a fixed-key 400.
+
+    The one parse every search read uses (``/search``, ``/count``, ``/occurrences``), so a
+    query means the same thing on the results page, in the find bar and in the match list.
+    """
+    try:
+        return apply_query_syntax(
+            db,
+            user_id=ctx.user.id,
+            organization_id=ctx.org_id,
+            q=q,
+            filter_kwargs=filter_kwargs,
+        )
+    except QuerySyntaxError as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": exc.key, "operator": exc.operator}
+        ) from None
 
 
 def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:

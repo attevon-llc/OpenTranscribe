@@ -7250,6 +7250,77 @@
         "title": "FacetBucket",
         "type": "object"
       },
+      "FileMatch": {
+        "description": "One match of a query in a file, for the \"show all matches\" list (#1076 SQ-P).",
+        "properties": {
+          "chunk_index": {
+            "title": "Chunk Index",
+            "type": "integer"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "number"
+          },
+          "snippet": {
+            "description": "Masked transcript excerpt; matches wrapped in <mark>",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "start_time": {
+            "description": "Seconds from the start of the recording",
+            "title": "Start Time",
+            "type": "number"
+          }
+        },
+        "required": [
+          "snippet",
+          "speaker",
+          "start_time",
+          "end_time",
+          "chunk_index"
+        ],
+        "title": "FileMatch",
+        "type": "object"
+      },
+      "FileMatchPage": {
+        "description": "One page of a file's matches, in time order, paged by an opaque cursor.",
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque. Pass it back as `cursor` for the next page; null on the last page. A cursor for another query or file is a 400, an expired one a 410.",
+            "title": "Next Cursor"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/FileMatch"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "total": {
+            "description": "Matches in the file; the same on every page",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "occurrences",
+          "total"
+        ],
+        "title": "FileMatchPage",
+        "type": "object"
+      },
       "FileStatus": {
         "description": "Processing status for media files.",
         "enum": [
@@ -50690,6 +50761,101 @@
           }
         ],
         "summary": "Undeploy Neural Model",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/occurrences": {
+      "get": {
+        "description": "Every chunk of one file that matches ``q``, in time order, one page at a time.\n\nRate-limited like ``/search``: every page masks its snippets under the caller's redaction\npolicy. The total is the same on every page.\n\nRaises:\n    HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for\n        a cursor this server did not issue for this query and file (or an invalid query\n        operator); 410 ``cursor_expired`` when the list sat idle past its point in time;\n        503 when search is unavailable.",
+        "operationId": "list_file_matches_api_search_occurrences_get",
+        "parameters": [
+          {
+            "description": "Search query",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Search query",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file whose matches are listed (its UUID).",
+            "in": "query",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "description": "The file whose matches are listed (its UUID).",
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The previous page's `next_cursor`; omit it for the first page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The previous page's `next_cursor`; omit it for the first page.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Matches per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Matches per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMatchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List File Matches",
         "tags": [
           "search"
         ]

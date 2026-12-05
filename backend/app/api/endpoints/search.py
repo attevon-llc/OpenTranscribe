@@ -21,6 +21,7 @@ from app.api.endpoints.search_helpers import _resolve_source_set
 from app.api.endpoints.search_helpers import _search_response_to_schema
 from app.api.endpoints.search_helpers import _source_counts
 from app.api.endpoints.search_helpers import _summary_search_payload
+from app.api.endpoints.search_helpers import apply_syntax_or_400
 from app.api.endpoints.search_params import SearchFilterParams
 from app.api.endpoints.search_params import resolve_filter_kwargs
 from app.api.endpoints.search_params import search_filter_params
@@ -39,31 +40,11 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.hidden_media_service import hidden_uuids
 from app.services.redaction.config import resolve_effective_config
 from app.services.request_context import RequestContext
-from app.services.search.query_syntax import QuerySyntaxError
-from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.query_view import match_view
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-def _apply_syntax(
-    db: Session, ctx: RequestContext, q: str, filter_kwargs: dict[str, Any]
-) -> tuple[str, dict[str, Any], list[str]]:
-    """Parse the query's operators into filters; an invalid operator value is a fixed-key 400."""
-    try:
-        return apply_query_syntax(
-            db,
-            user_id=ctx.user.id,
-            organization_id=ctx.org_id,
-            q=q,
-            filter_kwargs=filter_kwargs,
-        )
-    except QuerySyntaxError as exc:
-        raise HTTPException(
-            status_code=400, detail={"code": exc.key, "operator": exc.operator}
-        ) from None
 
 
 @router.get("")
@@ -171,7 +152,7 @@ def search_transcripts(
         **resolve_filter_kwargs(db, ctx, filters),
         "exclude_file_uuids": hidden,
     }
-    search_text, filter_kwargs, syntax_ignored = _apply_syntax(db, ctx, q, filter_kwargs)
+    search_text, filter_kwargs, syntax_ignored = apply_syntax_or_400(db, ctx, q, filter_kwargs)
     redaction_cfg = (
         resolve_effective_config(db, ctx.user.id, organization_id=ctx.org_id)
         if want_summaries
@@ -374,7 +355,7 @@ def search_match_count(
     # A whole-corpus count leaves out the caller's hidden files (issue #1102); a count
     # inside one file the caller opened does not.
     hidden = None if file_uuid else hidden_uuids(db, ctx.user.id)
-    count_text, count_filters, _ignored = _apply_syntax(db, ctx, q, {})
+    count_text, count_filters, _ignored = apply_syntax_or_400(db, ctx, q, {})
     # Per-keystroke: release the request transaction before the OpenSearch count
     # (concurrency audit F4).
     db.close()

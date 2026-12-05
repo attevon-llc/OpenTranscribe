@@ -68,6 +68,7 @@ from .endpoints import redaction_settings
 from .endpoints import search
 from .endpoints import search_index_health
 from .endpoints import search_models
+from .endpoints import search_occurrences
 from .endpoints import search_rebuild
 from .endpoints import search_reindex
 from .endpoints import search_spaces
@@ -185,6 +186,9 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     search_models.router, prefix="/search", tags=["search"], refuse_under_grant=True
+)
+include_router_with_consistency(
+    search_occurrences.router, prefix="/search", tags=["search"], refuse_under_grant=True
 )
 include_router_with_consistency(speakers.router, prefix="/speakers", tags=["speakers"])
 include_router_with_consistency(

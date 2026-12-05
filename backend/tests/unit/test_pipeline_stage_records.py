@@ -187,6 +187,61 @@ def test_the_buffer_is_capped(fake_redis):
     assert len(stage_records.take("t")) == stage_records.MAX_ENTRIES
 
 
+_ENGINE_TIMINGS = {
+    "seconds": {"asr": 20.0, "queue": 0.5, "decode": 2.0, "diarization": 30.0, "mystery": 1.0},
+    "transfer": {"h2d_bytes": 1000, "d2h_bytes": 50, "pcie_copies": 7, "upstream_h2d_bytes": 9},
+    "decode": {"first_audio_s": 0.25, "bytes_read": 4096, "object_bytes": 8192},
+}
+
+
+def test_engine_timings_become_records():
+    recs = svc.engine_stage_records(
+        _ENGINE_TIMINGS, 3600.0, started_at=1000.0, engine_version="0.8.0"
+    )
+
+    by_stage = {r.stage: r for r in recs}
+    assert [r.stage for r in recs] == ["queue", "decode", "asr", "diarization", "other"]
+    assert {r.source for r in recs} == {"engine"}
+    assert by_stage["decode"].extra == {
+        "decode": _ENGINE_TIMINGS["decode"],
+        "engine_version": "0.8.0",
+    }
+    # Transfers are per job: they sit on the device stage that ran longest, and say so.
+    assert by_stage["diarization"].extra == {
+        "transfer": _ENGINE_TIMINGS["transfer"],
+        "scope": "job",
+        "engine_version": "0.8.0",
+    }
+    assert "transfer" not in (by_stage["asr"].extra or {})
+    assert by_stage["asr"].audio_seconds == 3600.0
+    assert by_stage["decode"].audio_seconds is None
+    assert (by_stage["asr"].device, by_stage["queue"].device) == ("gpu", None)
+    assert by_stage["diarization"].duration_ms == 30000
+    assert {r.started_at for r in recs} == {1000.0}
+
+
+@pytest.mark.parametrize("seconds", [-1.0, float("nan"), float("inf"), "x", None])
+def test_a_bad_engine_duration_is_dropped(seconds):
+    recs = svc.engine_stage_records(
+        {"seconds": {"asr": seconds, "decode": 1.0}}, None, started_at=0.0
+    )
+
+    assert [r.stage for r in recs] == ["decode"]
+
+
+def test_engine_records_flush_with_the_python_ones(fake_redis, db_session, media_file):
+    stage_timing.record("asr", 2.0, "success", task_id="t")
+    svc.record_engine_timings("t", _ENGINE_TIMINGS, 600.0, started_at=1000.0)
+
+    with patch.object(svc, "session_scope", lambda: _yield_session(db_session)):
+        assert svc.persist_stage_records("t", media_file.id) == 6
+
+    rows = _rows(db_session, media_file.id)
+    assert sorted(r.source for r in rows) == ["engine"] * 5 + ["python"]
+    transfer_row = next(r for r in rows if r.extra and "transfer" in r.extra)
+    assert transfer_row.extra["transfer"]["h2d_bytes"] == 1000
+
+
 def test_rtf_is_null_without_audio_seconds(db_session, media_file):
     now = datetime.now(UTC)
     queries.insert_stage_records(

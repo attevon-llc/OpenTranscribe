@@ -48,6 +48,7 @@ from typing import cast
 
 import numpy as np
 
+from app.core import stage_timing
 from app.core.constants import DIAR_SIDECAR_MIN_RTF
 from app.core.constants import DIAR_SIDECAR_TIMEOUT_FLOOR_S
 from app.core.env import celery_visibility_timeout_s
@@ -56,6 +57,7 @@ from app.core.env import env_float
 from app.core.env import env_str
 from app.core.scratch_paths import DIAR_NATIVE_SHARED_DIR_DEFAULT
 from app.core.scratch_paths import resolve_engine_shared_volume_path
+from app.services.pipeline_stage_record_service import record_engine_timings
 from app.transcription import diar_sidecar_status
 from app.transcription.diar_sidecar_status import DiarSidecarUnavailableError
 from app.transcription.diarize_result import DiarizeResult
@@ -619,6 +621,15 @@ class NativeSpeakerDiarizer:
             if own_wav:
                 with contextlib.suppress(OSError):
                     os.unlink(own_wav)
+
+        # An ot-engine behind the sidecar routes reports its own stage timings (#1171); the
+        # legacy sidecar sends none and nothing is recorded.
+        record_engine_timings(
+            stage_timing.current_task_id(),
+            out.get("stage_timings"),
+            len(audio) / 16000.0,
+            started_at=time.time() - (time.perf_counter() - step_start),
+        )
 
         exclusive = out.get("exclusive_segments", [])
         full = out.get("segments", [])

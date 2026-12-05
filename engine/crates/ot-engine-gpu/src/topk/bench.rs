@@ -7,15 +7,16 @@
 //! a whole `select` (launches, the one copy and the wait) is reported beside it.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use cudakit::DeviceTensor;
 use cudakit::cudarc::driver::sys::CUevent_flags;
 
-use super::{TopK, cudakit};
-use crate::GpuError;
+use super::{TopK, TopKShape, cudakit};
 use crate::cuda::driver;
 use crate::runtime::OtRuntime;
+use crate::{CudaDevice, Direction, Download, GpuError, PinnedPool, TransferSink};
 
 /// The grid and the sample counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +57,22 @@ pub struct BenchPoint {
     pub select: Summary,
     /// Samples behind each summary.
     pub samples: usize,
+    /// Device-to-host bytes one `select` reported to its transfer sink.
+    pub d2h_bytes_per_select: u64,
+}
+
+/// Counts what `select` reports, so the report shows the metered copy size.
+#[derive(Debug, Default)]
+struct CountingSink {
+    d2h: AtomicU64,
+}
+
+impl TransferSink for CountingSink {
+    fn pinned_copy(&self, direction: Direction, bytes: u64) {
+        if direction == Direction::Download {
+            self.d2h.fetch_add(bytes, Ordering::Relaxed);
+        }
+    }
 }
 
 /// Nearest-rank p50 and p95 of `samples` (sorted here); zeros for no samples.
@@ -109,14 +126,27 @@ struct Shape {
     topk: TopK,
     launch: Vec<f64>,
     select: Vec<f64>,
+    d2h_bytes: u64,
 }
 
-/// Times every shape of `config` on `runtime`.
+/// Times every shape of `config` on `runtime`, reading results back through a one-block
+/// download pool of `device` sized for the largest shape.
 ///
 /// # Errors
 ///
 /// Any [`GpuError`] of setting a shape up, launching or reading back.
-pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPoint>, GpuError> {
+pub async fn run(
+    runtime: &Arc<OtRuntime>,
+    device: &Arc<CudaDevice>,
+    config: &BenchConfig,
+) -> Result<Vec<BenchPoint>, GpuError> {
+    let largest = |list: &[usize]| list.iter().copied().max().unwrap_or(1);
+    let block = 8 * largest(&config.qs) * largest(&config.ks);
+    let results = Arc::new(PinnedPool::<CudaDevice, Download>::new(
+        Arc::clone(device),
+        block,
+        1,
+    )?);
     let mut shapes = Vec::new();
     for &q in &config.qs {
         for &n in &config.ns {
@@ -124,10 +154,21 @@ pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPo
                 let host = scores(q * n, (q * 31 + n) as u64);
                 let scores = DeviceTensor::upload(runtime.stream(), &host, &[q * n])
                     .map_err(cudakit("DeviceTensor::upload"))?;
-                let mut topk = TopK::new(runtime, q, n, k)?;
-                for _ in 0..config.warmup {
-                    topk.select(&scores, q, n)?;
+                let mut topk = TopK::new(
+                    runtime,
+                    device,
+                    &results,
+                    TopKShape {
+                        max_q: q,
+                        max_n: n,
+                        k,
+                    },
+                )?;
+                let sink = CountingSink::default();
+                for _ in 0..config.warmup.max(1) {
+                    topk.select(&scores, q, n, &sink).await?;
                 }
+                let d2h_bytes = sink.d2h.load(Ordering::Relaxed) / config.warmup.max(1) as u64;
                 shapes.push(Shape {
                     q,
                     n,
@@ -136,6 +177,7 @@ pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPo
                     topk,
                     launch: Vec::with_capacity(config.rounds),
                     select: Vec::with_capacity(config.rounds),
+                    d2h_bytes,
                 });
             }
         }
@@ -161,7 +203,10 @@ pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPo
                 .map_err(driver("cuEventElapsedTime"))?;
             shape.launch.push(f64::from(elapsed));
             let clock = Instant::now();
-            shape.topk.select(&shape.scores, shape.q, shape.n)?;
+            shape
+                .topk
+                .select(&shape.scores, shape.q, shape.n, &CountingSink::default())
+                .await?;
             shape.select.push(clock.elapsed().as_secs_f64() * 1e3);
         }
     }
@@ -172,6 +217,7 @@ pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPo
             n: shape.n,
             k: shape.k,
             samples: shape.launch.len(),
+            d2h_bytes_per_select: shape.d2h_bytes,
             launch: summarize(shape.launch),
             select: summarize(shape.select),
         })

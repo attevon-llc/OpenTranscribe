@@ -5,10 +5,10 @@
 //!     [--q 1,8,32] [--n 1000,10000,100000] [--k 1,2,8] [--warmup 20] [--rounds 200] [--out FILE]
 //! ```
 //!
-//! The defaults are the S10 grid. Ordinal 0 of the visible devices is used, and the command
-//! refuses to run unless `CUDA_VISIBLE_DEVICES` is set and does not name GPU 0 (root
-//! CLAUDE.md). The JSON goes to `--out` or stdout; the coordinator stores it as
-//! `docs/benchmark-results/v080/wave1/topk.json`.
+//! The defaults are the S10 grid. The card is chosen through the GPU host layer's
+//! `DeviceSelection` with host card 0 refused (root CLAUDE.md), so the command fails unless
+//! the visibility variables prove the ordinal is another card. The JSON goes to `--out` or
+//! stdout; the coordinator stores it as `docs/benchmark-results/v080/wave1/topk.json`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,6 +18,7 @@ use clap::{Args, Subcommand};
 
 use ot_engine_gpu::runtime;
 use ot_engine_gpu::topk::bench::{self, BenchConfig, BenchPoint};
+use ot_engine_gpu::{CudaDevice, DeviceSelection, VisibleDevices};
 use serde_json::json;
 
 /// `ot-engine client ...`: tools that drive the GPU directly, for measurement sessions.
@@ -45,6 +46,9 @@ pub struct TopkBenchArgs {
     /// Timed rounds; each round times every shape once.
     #[arg(long, default_value_t = 200)]
     rounds: usize,
+    /// The CUDA ordinal among the visible devices.
+    #[arg(long, default_value_t = 0)]
+    ordinal: u32,
     /// Write the JSON here instead of stdout.
     #[arg(long)]
     out: Option<PathBuf>,
@@ -62,16 +66,6 @@ impl TopkBenchArgs {
     }
 }
 
-/// `CUDA_VISIBLE_DEVICES` must be set and must not name GPU 0.
-fn guard_visible_devices(visible: Option<&str>) -> Result<(), String> {
-    match visible.map(str::trim) {
-        Some(list) if !list.is_empty() && list.split(',').all(|d| d.trim() != "0") => Ok(()),
-        other => Err(format!(
-            "set CUDA_VISIBLE_DEVICES to the benchmark card (never GPU 0); got {other:?}"
-        )),
-    }
-}
-
 fn point_json(point: &BenchPoint) -> serde_json::Value {
     json!({
         "q": point.q,
@@ -82,17 +76,31 @@ fn point_json(point: &BenchPoint) -> serde_json::Value {
         "launch_p95_ms": point.launch.p95_ms,
         "select_p50_ms": point.select.p50_ms,
         "select_p95_ms": point.select.p95_ms,
+        "d2h_bytes_per_select": point.d2h_bytes_per_select,
     })
 }
 
 fn topk_bench(args: &TopkBenchArgs) -> Result<String, String> {
-    guard_visible_devices(std::env::var("CUDA_VISIBLE_DEVICES").ok().as_deref())?;
+    let selection = DeviceSelection {
+        ordinal: args.ordinal,
+        declared_host_index: None,
+        refuse_host_zero: true,
+    };
+    let selected = selection
+        .resolve(&VisibleDevices::from_env())
+        .map_err(|e| e.to_string())?;
     let runtime = Arc::new(
-        runtime::open(0, runtime::Options::default())
+        runtime::open(&selected, runtime::Options::default())
             .map_err(|error| format!("opening the GPU: {error}"))?,
     );
+    let device = Arc::new(CudaDevice::open(&selected).map_err(|e| e.to_string())?);
     let config = args.config();
-    let points = bench::run(&runtime, &config).map_err(|error| error.to_string())?;
+    let executor = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .map_err(|e| format!("cannot start the runtime: {e}"))?;
+    let points = executor
+        .block_on(bench::run(&runtime, &device, &config))
+        .map_err(|error| error.to_string())?;
     let report = json!({
         "schema": "ot-topk-bench/v1",
         "device": runtime.device().name(),
@@ -131,7 +139,7 @@ pub fn run(command: &ClientCommand) -> ExitCode {
 mod tests {
     use clap::Parser;
 
-    use super::{ClientCommand, guard_visible_devices};
+    use super::ClientCommand;
 
     #[derive(Debug, Parser)]
     struct Cli {
@@ -156,15 +164,6 @@ mod tests {
         assert_eq!(args.out.as_deref(), Some(std::path::Path::new("x.json")));
         assert!(parse(&["topk-bench", "--k"]).is_err());
         assert!(parse(&["other"]).is_err());
-    }
-
-    #[test]
-    fn gpu_zero_and_an_unset_list_are_refused() {
-        assert!(guard_visible_devices(None).is_err());
-        assert!(guard_visible_devices(Some("")).is_err());
-        assert!(guard_visible_devices(Some("0")).is_err());
-        assert!(guard_visible_devices(Some("1,0")).is_err());
-        assert!(guard_visible_devices(Some("1")).is_ok());
-        assert!(guard_visible_devices(Some("1,2")).is_ok());
+        assert_eq!(parse(&["topk-bench"]).unwrap().ordinal, 0);
     }
 }

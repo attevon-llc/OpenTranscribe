@@ -8,6 +8,8 @@
 
 use cudakit::{AreaPtx, ExtraSymbols, KernelArea, LibraryPolicy, Profile, PtxTier, TierSet};
 
+use crate::{GpuError, SelectedDevice};
+
 /// How to open the runtime (tier limit, forced PTX JIT), re-exported so callers need no
 /// direct cudakit dependency.
 pub use cudakit::Options;
@@ -61,12 +63,21 @@ impl KernelArea for OtKernels {
 /// The runtime of the engine's kernels.
 pub type OtRuntime = cudakit::Runtime<OtKernels>;
 
-/// Opens the engine's kernel runtime on device `ordinal` of the visible devices.
+/// Opens the engine's kernel runtime on the selected device: the same card, ordinal and
+/// primary context as [`crate::CudaDevice::open`], so a [`crate::DeviceSelection`] that refuses
+/// host card 0 guards both.
 ///
 /// # Errors
 ///
-/// cudakit's error when the driver or device is missing, or the device's tier is not compiled
-/// in (`Error::is_device_unavailable` separates a missing GPU from a broken install).
-pub fn open(ordinal: usize, options: Options) -> Result<OtRuntime, cudakit::Error> {
-    OtRuntime::open(ordinal, options)
+/// [`GpuError::Cudakit`] when the driver or device is missing, or the device's tier is not
+/// compiled in.
+pub fn open(selected: &SelectedDevice, options: Options) -> Result<OtRuntime, GpuError> {
+    let ordinal = usize::try_from(selected.ordinal()).map_err(|_| GpuError::NoDevice {
+        ordinal: selected.ordinal(),
+        visible: 0,
+    })?;
+    OtRuntime::open(ordinal, options).map_err(|e| GpuError::Cudakit {
+        call: "Runtime::open",
+        message: e.to_string(),
+    })
 }

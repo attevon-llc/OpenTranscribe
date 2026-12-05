@@ -20,7 +20,7 @@ pub mod bench;
 mod device;
 
 #[cfg(feature = "kernels-sm75")]
-pub use device::TopK;
+pub use device::{TopK, TopKShape};
 
 use crate::GpuError;
 

@@ -69,6 +69,7 @@ from .endpoints import search_index_health
 from .endpoints import search_models
 from .endpoints import search_rebuild
 from .endpoints import search_reindex
+from .endpoints import search_synonyms
 from .endpoints import self_erasure
 from .endpoints import speaker_attribute_migration
 from .endpoints import speaker_clusters
@@ -170,6 +171,9 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     search_rebuild.router, prefix="/search", tags=["search"], refuse_under_grant=True
+)
+include_router_with_consistency(
+    search_synonyms.router, prefix="/search", tags=["search"], refuse_under_grant=True
 )
 include_router_with_consistency(
     search_index_health.router, prefix="/search", tags=["search"], refuse_under_grant=True

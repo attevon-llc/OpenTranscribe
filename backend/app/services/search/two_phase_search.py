@@ -272,7 +272,9 @@ def _search_with_two_phase(
             sources=sources,
         )
 
-    search_fields = service._get_search_fields(has_speaker_filter, sources=sources)
+    search_fields = service._get_search_fields(
+        has_speaker_filter, sources=sources, options=service._field_options(filters)
+    )
     text_query_clause = service._build_text_query(search_query, search_fields)
 
     # ── Phase 1: Hybrid file discovery ──────────────────────────────────
@@ -413,7 +415,12 @@ def _search_with_two_phase(
     highlight_fields = service._build_highlight_fields(
         has_speaker_filter, use_exact=True, sources=sources
     )
-    bm25_fields = service._get_search_fields(has_speaker_filter, use_exact=True, sources=sources)
+    bm25_fields = service._get_search_fields(
+        has_speaker_filter,
+        use_exact=True,
+        sources=sources,
+        options=service._field_options(filters),
+    )
     p2_text_query = service._build_text_query(search_query, bm25_fields)
 
     phase2_body: dict[str, Any] = {

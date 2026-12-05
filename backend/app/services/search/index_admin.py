@@ -25,6 +25,7 @@ from .index_schema import ADDITIVE_MAPPING_STEPS
 # Re-exported: test fixtures build their throwaway indices through index_admin.
 from .index_schema import _get_index_body_with_dimension as _get_index_body_with_dimension
 from .index_schema import build_versioned_index_body
+from .synonyms import ensure_synonym_file
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,8 @@ def create_versioned_index(
     if spec.provider == PROVIDER_OPENSEARCH and ingest_pipeline is None:
         ingest_pipeline = settings.OPENSEARCH_NEURAL_PIPELINE
     ensure_derived_fields_pipeline()
+    # The synonym filter's file must exist before the index that names it is created.
+    ensure_synonym_file()
     body = build_versioned_index_body(
         spec,
         created_at=datetime.datetime.now(datetime.UTC).isoformat(),

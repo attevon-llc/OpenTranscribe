@@ -1816,7 +1816,7 @@ fresh_compose_chain() {
     case "$aux" in docker-compose.prod.yml | docker-compose.local.yml) continue ;; esac
     [ -n "$aux" ] && [ -f "$aux" ] && chain="$chain -f $aux"
   done < <(fresh_read_aux "$name")
-  [ -f "${FRESH_OVERLAY_DIR}/${name}.yml" ] && chain="$chain -f ${FRESH_OVERLAY_DIR}/${name}.yml"
+  [ -f "${FRESH_OVERLAY_DIR}/${name}.yml" ] && chain="$chain -f ${FRESH_OVERLAY_DIR}/${name}.yml$(fresh_synonyms_chain "$name")"
   echo "$chain"
 }
 
@@ -2114,9 +2114,9 @@ fresh_destroy() {
     if [ -d "$diar_dir" ]; then
       diar_dir_left="$diar_dir"
     else
-      # Drop the now-empty per-deployment parent (.fresh/<name>/) too. `rmdir` refuses a
-      # non-empty directory, so this is a silent no-op if anything else still lives there.
-      rmdir "$(dirname "$diar_dir")" 2>/dev/null || true
+      # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
+      # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
+      fresh_synonyms_reclaim "$name"
     fi
   fi
 
@@ -2924,7 +2924,7 @@ start_app() {
   # Fresh-mode overlay goes LAST so its container_name re-pinning wins. Ports are
   # NOT overlaid — they come from the exported *_PORT vars (see FRESH_PORT_VARS).
   if [ -n "$FRESH_FLAG" ] && [ -n "$FRESH_OVERLAY" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f $FRESH_OVERLAY"
+    COMPOSE_FILES="$COMPOSE_FILES -f $FRESH_OVERLAY$(fresh_synonyms_chain "$FRESH_NAME")"
   fi
 
   # --no-bindmount: replace the ./backend:/app hot-reload bind (and drop

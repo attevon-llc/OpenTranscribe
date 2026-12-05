@@ -114,7 +114,9 @@ def _build_collapsed_search_body(
         whether the caller must attach the ``search_pipeline`` param — see
         the starvation check below for why this is not simply ``use_neural``).
     """
-    search_fields = service._get_search_fields(has_speaker_filter, sources=sources)
+    search_fields = service._get_search_fields(
+        has_speaker_filter, sources=sources, options=service._field_options(filters)
+    )
     text_query_clause = service._build_text_query(query, search_fields)
     highlight_fields = service._build_highlight_fields(has_speaker_filter, sources=sources)
 

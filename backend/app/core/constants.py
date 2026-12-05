@@ -863,3 +863,18 @@ SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE = 10
 SERVICE_TOKEN_ROTATION_DEFAULT_GRACE_HOURS = 24
 SERVICE_TOKEN_ROTATION_MAX_GRACE_HOURS = 168
 SERVICE_TOKEN_EXPIRING_SOON_DAYS = 14
+
+# --- Search synonyms (issue #1076 SQ-L) -------------------------------------------------
+# ONE ``SystemSettings`` key holds ``{"enabled": bool, "rules": [str, ...]}`` as JSON, so the
+# switch and the rules change atomically. Absent means OFF with no rules (the default).
+SEARCH_SYNONYMS_SETTING_KEY = "search.synonyms"
+# The rule file OpenSearch loads (``synonyms_path``), seen from the backend container. Shared
+# with OpenSearch through the ``opensearch-synonyms`` model-cache bind mount, which OpenSearch
+# sees as ``config/analysis``. A fixed path: an admin never supplies a file name.
+SEARCH_SYNONYMS_DIR = "/search-synonyms"
+SEARCH_SYNONYMS_FILE_NAME = "ot_synonyms.txt"
+# Bounds on what an admin may save. Each is enforced twice: by the request schema (422 before
+# the body is read into memory) and by ``synonym_rules.validate_rules``.
+SEARCH_SYNONYMS_MAX_RULES = 2000
+SEARCH_SYNONYMS_MAX_RULE_CHARS = 200
+SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10

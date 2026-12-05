@@ -4,6 +4,12 @@ One row per rebuild of the chunk plane: what is built from what, in which vector
 where the run is. Redis holds only the live lease and the dirty set; a Redis restart loses
 neither the history nor a resumable run. Phase 2 extends ``kind`` (``copy``, ``tenant_move``).
 The CHECK bodies are shared with the migration (its consistency test compares them).
+
+The one-active slot (``uq_search_index_run_one_active``) is held by a run that is building,
+swapping or rolling back, and by a ``rebuild``/``copy`` run for its whole rollback window. A
+``tenant_move`` in its rollback window (``swapped``) does NOT hold it (v477): a move's window
+is per tenant (``uq_search_index_run_open_move_*``), and a week-long window must not stop every
+other tenant from moving or the index from being rebuilt.
 """
 
 from __future__ import annotations
@@ -31,15 +37,37 @@ from sqlalchemy.sql import func
 from app.db.base import Base
 
 RUN_KINDS = ("rebuild", "copy", "tenant_move")
-RUN_STATES = ("building", "swapping", "swapped", "failed", "cancelled", "rolled_back", "retired")
-#: States that hold the one-at-a-time slot (the partial unique index).
-ACTIVE_RUN_STATES = ("building", "swapping", "swapped")
-ACTIVE_STATES_SQL = "state IN ('building', 'swapping', 'swapped')"
+RUN_STATES = (
+    "building",
+    "swapping",
+    "swapped",
+    "rolling_back",
+    "failed",
+    "cancelled",
+    "rolled_back",
+    "retired",
+)
+#: The predicate of the one-at-a-time slot (the partial unique index): written once, used by the
+#: index, the repository's ``active_run`` and the migration's consistency test.
+ACTIVE_STATES_SQL = (
+    "state IN ('building', 'swapping', 'rolling_back') "
+    "OR (state = 'swapped' AND kind <> 'tenant_move')"
+)
+#: A tenant move that has not ended: one per tenant (the two partial unique indexes below).
+OPEN_MOVE_SQL = (
+    "kind = 'tenant_move' AND state IN ('building', 'swapping', 'rolling_back', 'swapped')"
+)
+OPEN_MOVE_ORG_SQL = f"{OPEN_MOVE_SQL} AND organization_id IS NOT NULL"
+OPEN_MOVE_PERSONAL_SQL = f"{OPEN_MOVE_SQL} AND organization_id IS NULL"
+SWAPPED_MOVE_SQL = "kind = 'tenant_move' AND state = 'swapped'"
+TENANT_RUN_SQL = "kind = 'tenant_move'"
 
 TENANT_MOVE_CHECK_SQL = "kind <> 'tenant_move' OR target_space_id IS NOT NULL"
+TENANT_MOVE_SOURCE_CHECK_SQL = "kind <> 'tenant_move' OR source_space_id IS NOT NULL"
 KIND_CHECK_SQL = "kind IN ('rebuild', 'copy', 'tenant_move')"
 STATE_CHECK_SQL = (
-    "state IN ('building', 'swapping', 'swapped', 'failed', 'cancelled', 'rolled_back', 'retired')"
+    "state IN ('building', 'swapping', 'swapped', 'rolling_back', 'failed', 'cancelled', "
+    "'rolled_back', 'retired')"
 )
 
 
@@ -105,11 +133,36 @@ class SearchIndexRun(Base):
         ),
         Index("ix_search_index_run_created", text("created_at DESC"), text("id DESC")),
         Index(
+            "uq_search_index_run_open_move_org",
+            "organization_id",
+            unique=True,
+            postgresql_where=text(OPEN_MOVE_ORG_SQL),
+        ),
+        Index(
+            "uq_search_index_run_open_move_personal",
+            text("(organization_id IS NULL)"),
+            unique=True,
+            postgresql_where=text(OPEN_MOVE_PERSONAL_SQL),
+        ),
+        Index(
+            "ix_search_index_run_tenant_created",
+            "organization_id",
+            text("created_at DESC"),
+            text("id DESC"),
+            postgresql_where=text(TENANT_RUN_SQL),
+        ),
+        Index(
+            "ix_search_index_run_swapped_moves",
+            "swapped_at",
+            postgresql_where=text(SWAPPED_MOVE_SQL),
+        ),
+        Index(
             "ix_search_index_run_triggered_by",
             "triggered_by",
             postgresql_where=text("triggered_by IS NOT NULL"),
         ),
         CheckConstraint(TENANT_MOVE_CHECK_SQL, name="ck_search_index_run_tenant_move"),
+        CheckConstraint(TENANT_MOVE_SOURCE_CHECK_SQL, name="ck_search_index_run_move_source"),
         CheckConstraint(KIND_CHECK_SQL, name="ck_search_index_run_kind"),
         CheckConstraint("jsonb_typeof(spec) = 'object'", name="ck_search_index_run_spec"),
         CheckConstraint("total_batches >= 0", name="ck_search_index_run_batches"),

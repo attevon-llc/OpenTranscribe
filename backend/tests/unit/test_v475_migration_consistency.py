@@ -38,21 +38,24 @@ def test_revision_chain_has_one_head():
     assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
-def test_the_model_declares_what_the_revision_creates():
+def test_the_revision_creates_the_indexes_and_checks_v475_froze():
+    """v475's own DDL is frozen history; the model's current shape is v477's (its test)."""
     module = load_revision_module(REVISION)
     table = cast(Table, model.SearchIndexRun.__table__)
-    indexes = {i.name for i in table.indexes}
-    assert indexes == {
+    frozen = {
         "uq_search_index_run_uuid",
         "uq_search_index_run_one_active",
         "ix_search_index_run_created",
         "ix_search_index_run_triggered_by",
     }
-    for name in indexes:
+    assert frozen <= {i.name for i in table.indexes}
+    for name in frozen:
         assert name in module.UPGRADE_SQL
-    assert model.STATE_CHECK_SQL.replace(" ", "") in module.UPGRADE_SQL.replace(" ", "").replace(
-        "\n", ""
-    )
+    flat = module.UPGRADE_SQL.replace(" ", "").replace("\n", "")
+    assert (
+        "state IN ('building', 'swapping', 'swapped', 'failed', 'cancelled', 'rolled_back', "
+        "'retired')"
+    ).replace(" ", "") in flat
     assert model.KIND_CHECK_SQL in module.UPGRADE_SQL
     [fk] = table.columns["triggered_by"].foreign_keys
     assert fk.ondelete == "SET NULL"

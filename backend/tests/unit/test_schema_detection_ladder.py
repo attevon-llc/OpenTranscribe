@@ -505,6 +505,10 @@ _MODERN_CHAIN: list[Step] = [
         "v476_add_search_embedding_spaces",
         markers={("constraint", "fk_search_index_run_target_space")},
     ),
+    step(
+        "v477_add_search_tenant_move_runs",
+        markers={("constraint", "ck_search_index_run_move_source")},
+    ),
 ]
 
 
@@ -605,8 +609,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 76
-    assert len(pinned) == 120
+    assert len(_MODERN_CHAIN) == 77
+    assert len(pinned) == 121
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -707,8 +711,9 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_service_token_lifetime", None, False),  # v473
         ("has_constraint", "ck_chat_message_source_state", None, False),  # v474
         ("has_constraint", "ck_search_index_run_state", None, False),  # v475
-        # v476, the last probe
-        ("has_constraint", "fk_search_index_run_target_space", None, False),
+        ("has_constraint", "fk_search_index_run_target_space", None, False),  # v476
+        # v477, the last probe
+        ("has_constraint", "ck_search_index_run_move_source", None, False),
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

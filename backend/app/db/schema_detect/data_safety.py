@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record and v476's embedding spaces.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces and v477's tenant-move runs.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -40,6 +40,7 @@ class DataSafetyFacts:
     has_chat_message_source: bool
     has_search_index_run: bool
     has_search_embedding_spaces: bool
+    has_search_tenant_move_runs: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -84,6 +85,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v476: vector spaces and per-tenant assignment (issue #978). Keyed on the last
         # constraint the revision creates, the run table's target-space FK.
         has_search_embedding_spaces=cat.has_constraint("fk_search_index_run_target_space"),
+        # v477: a tenant move's per-tenant rollback window (issue #978). Keyed on the last
+        # constraint the revision creates, the move's source-space CHECK.
+        has_search_tenant_move_runs=cat.has_constraint("ck_search_index_run_move_source"),
     )
 
 
@@ -139,7 +143,12 @@ def matches_v476(f: SchemaFacts) -> bool:
     return matches_v475(f) and f.data_safety.has_search_embedding_spaces
 
 
+def matches_v477(f: SchemaFacts) -> bool:
+    return matches_v476(f) and f.data_safety.has_search_tenant_move_runs
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v477, "v477_add_search_tenant_move_runs"),
     (matches_v476, "v476_add_search_embedding_spaces"),
     (matches_v475, "v475_add_search_index_run"),
     (matches_v474, "v474_add_chat_message_source"),

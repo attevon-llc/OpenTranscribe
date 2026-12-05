@@ -181,6 +181,7 @@ def to_summary(conversation: ChatConversation, message_count: int = 0) -> Conver
 
 def to_detail(
     db: Session,
+    ctx: RequestContext,
     conversation: ChatConversation,
     user_defaults: dict,
     message_count: int = 0,
@@ -204,7 +205,7 @@ def to_detail(
         llm_config_uuid=llm_config_uuid,
         use_context=resolve_use_context(conversation, user_defaults),
         scope_unavailable=scope_is_unavailable(
-            db, resolve_effective_scope(conversation, conversation.project)
+            db, ctx, resolve_effective_scope(conversation, conversation.project)
         ),
     )
 

@@ -17,6 +17,7 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.schemas.chat import ChatScope
 from app.services.chat.context_resolver import scope_is_unavailable
+from app.services.request_context import RequestContext
 
 pytestmark = pytest.mark.xdist_group("chat_scope_unavailable")
 
@@ -72,8 +73,17 @@ def test_an_empty_scope_is_never_unavailable(client, user_token_headers):
     assert _create(client, user_token_headers, {})["scope_unavailable"] is False
 
 
-def test_another_tenants_existing_recording_is_not_reported_destroyed(db_session, other_user):
-    """Existence, not access: a row the caller cannot read still exists, so no 409."""
+def test_someone_elses_recording_reads_exactly_like_a_destroyed_one(
+    db_session, normal_user, other_user
+):
+    """A row the caller has no relation to must not answer differently from no row: otherwise
+    the flag confirms that any guessed uuid exists (GH #514). The owner's answer is the control
+    that the row really is there."""
     theirs = _file(db_session, other_user, status="completed")
+    scope = ChatScope(file_uuids=[str(theirs.uuid)])
+    nobodys = ChatScope(file_uuids=[str(uuid_pkg.uuid4())])
+    stranger = RequestContext(user=normal_user)
 
-    assert scope_is_unavailable(db_session, ChatScope(file_uuids=[str(theirs.uuid)])) is False
+    assert scope_is_unavailable(db_session, stranger, scope) is True
+    assert scope_is_unavailable(db_session, stranger, nobodys) is True
+    assert scope_is_unavailable(db_session, RequestContext(user=other_user), scope) is False

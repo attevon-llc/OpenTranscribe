@@ -39,7 +39,7 @@ from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.chat import ChatScope
-from app.services.chat.conversation_queries import existing_file_count
+from app.services.chat.conversation_queries import reachable_file_count
 from app.services.file_availability import exclude_unavailable
 from app.services.hidden_media_service import exclude_hidden_for
 from app.services.hidden_media_service import hidden_uuids
@@ -77,14 +77,22 @@ def _only_explicit_files(scope: ChatScope) -> bool:
     return bool(scope.file_uuids) and not scope.collection_uuids and not scope.tag_names
 
 
-def scope_is_unavailable(db: Session, scope: ChatScope) -> bool:
-    """Whether every recording ``scope`` names explicitly has been destroyed.
+def scope_is_unavailable(db: Session, ctx: RequestContext, scope: ChatScope) -> bool:
+    """Whether every recording ``scope`` names explicitly is gone for this caller.
 
-    Only a DESTROYED pick counts: one that still exists but is unfinished, unshared or
-    quarantined keeps today's fail-closed empty scope, so this never says more than "these
-    uuids name no row". Speakers narrow within recordings and do not keep a scope alive.
+    Gone means no row the caller owns or is shared in this tenant: one that is merely
+    unfinished, trashed or quarantined keeps today's fail-closed empty scope. A row the caller
+    has no relation to reads exactly like a destroyed one, so the answer never confirms that
+    someone else's recording exists (GH #514). Speakers narrow within recordings and do not
+    keep a scope alive.
     """
-    return _only_explicit_files(scope) and existing_file_count(db, scope.file_uuids) == 0
+    return (
+        _only_explicit_files(scope)
+        and reachable_file_count(
+            db, scope.file_uuids, user_id=ctx.user.id, organization_id=ctx.org_id
+        )
+        == 0
+    )
 
 
 def _visible_files_query(db: Session, ctx: RequestContext) -> Query[Any]:
@@ -288,7 +296,7 @@ def resolve_scope_file_uuids(
         if dropped > 0:
             diagnostics["files_dropped"] = dropped
 
-    if not explicit_resolved and scope_is_unavailable(db, scope):
+    if not explicit_resolved and scope_is_unavailable(db, ctx, scope):
         raise ChatScopeUnavailableError()
 
     resolved = set(explicit_resolved)

@@ -110,7 +110,7 @@ def _persisted_metadata(client, headers, conversation_uuid: str) -> dict:
     return assistant[-1]["msg_metadata"] or {}
 
 
-def _file_for(db, user, *, title="Theirs") -> MediaFile:
+def _file_for(db, user, *, title="Theirs", status="completed") -> MediaFile:
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),
         user_id=user.id,
@@ -119,12 +119,22 @@ def _file_for(db, user, *, title="Theirs") -> MediaFile:
         storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
         content_type="video/mp4",
         file_size=1000,
-        status="completed",
+        status=status,
     )
     db.add(media)
     db.commit()
     db.refresh(media)
     return media
+
+
+def _unfinished_pick(db, user) -> str:
+    """One of the caller's own recordings that has not finished processing.
+
+    It resolves to nothing yet keeps the scope alive, so a turn reaches retrieval with ``[]``
+    instead of being refused as all-gone (``chat_scope_unavailable``, #1213). That is what lets
+    these tests watch the ``[]`` the old shape produced on its own.
+    """
+    return str(_file_for(db, user, title="Mine, still processing", status="pending").uuid)
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +196,7 @@ def test_omitting_the_scope_and_sending_an_empty_one_behave_identically(
 
 
 def test_a_scope_naming_another_users_file_still_matches_nothing(
-    client, auth_headers, db_session, other_user, captured_retrieval
+    client, auth_headers, db_session, normal_user, other_user, captured_retrieval
 ):
     """The leak the ``None``/``[]`` warning guards against.
 
@@ -195,8 +205,9 @@ def test_a_scope_naming_another_users_file_still_matches_nothing(
     search the caller's whole library instead of answering "nothing matched".
     """
     theirs = _file_for(db_session, other_user)
+    picks = [str(theirs.uuid), _unfinished_pick(db_session, normal_user)]
     conversation = _create(
-        client, auth_headers, title="Someone else's file", scope={"file_uuids": [str(theirs.uuid)]}
+        client, auth_headers, title="Someone else's file", scope={"file_uuids": picks}
     )
 
     _send(client, auth_headers, conversation["uuid"])
@@ -206,10 +217,11 @@ def test_a_scope_naming_another_users_file_still_matches_nothing(
 
 
 def test_an_unresolvable_scope_does_not_fall_back_to_the_unscoped_default(
-    client, auth_headers, captured_retrieval
+    client, auth_headers, db_session, normal_user, captured_retrieval
 ):
     """A uuid that matches no row is "nothing", not "everything"."""
-    conversation = _create(client, auth_headers, scope={"file_uuids": [str(uuid_pkg.uuid4())]})
+    picks = [str(uuid_pkg.uuid4()), _unfinished_pick(db_session, normal_user)]
+    conversation = _create(client, auth_headers, scope={"file_uuids": picks})
 
     _send(client, auth_headers, conversation["uuid"])
 

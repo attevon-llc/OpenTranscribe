@@ -24,7 +24,7 @@ coordinator). Its request-shaping and preview logic lives in `$lib/mediaSearch/`
 - `SearchResultCard.svelte` — one file's hit as a compact search-engine result: title, one
   muted meta line (date, duration, relevance), 1 snippet (2 when `has_both_match_types`), a
   caret at the header's top inline-end corner that collapses the match list (`matchesOpen`,
-  `toggleMatches`), "Show N more matches", and the details control: "Pin details"
+  `toggleMatches`), "Show N more matches", a "Show all M matches in this file" link (`?q=` + `?t=` into `/files/<uuid>`, shown when `total_occurrences` exceeds the card's occurrences; the file page opens its find bar on `?q=`), and the details control: "Pin details"
   (`aria-pressed`) in panel mode, "Details" (`aria-expanded`) inline otherwise. Speakers,
   tags, collections, size and match sources are NOT in the card; they live in
   `SearchResultInfoCard.svelte` (`panel` in the aside, `inline` inside the card on narrow

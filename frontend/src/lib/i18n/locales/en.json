@@ -2846,6 +2846,7 @@
   "search.reindexStarting": "Starting...",
   "search.reindexProgressBar": "Search indexing progress",
   "search.showMore": "Show {{count}} more matches",
+  "search.showAllInFile": "Show all {{count}} matches in this file",
   "search.showLess": "Show less",
   "search.previewClip": "Play from this point",
   "search.titleMatch": "Title",

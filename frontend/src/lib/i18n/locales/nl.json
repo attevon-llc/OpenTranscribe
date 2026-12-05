@@ -2846,6 +2846,7 @@
   "search.reindexStarting": "Bezig met starten...",
   "search.reindexProgressBar": "Voortgang van zoekindexering",
   "search.showMore": "{{count}} meer overeenkomsten tonen",
+  "search.showAllInFile": "Alle {{count}} overeenkomsten in dit bestand tonen",
   "search.showLess": "Minder tonen",
   "search.previewClip": "Vanaf dit punt afspelen",
   "search.titleMatch": "Titel",

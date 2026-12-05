@@ -123,4 +123,31 @@ describe('find bar applies the server-parsed query', () => {
 
     expect(document.querySelectorAll('.transcript-search-highlight')).toHaveLength(2);
   });
+
+  it('opens on a query handed in by a link and applies its parse', async () => {
+    count.mockResolvedValue({
+      data: {
+        total: 2,
+        query: {
+          include: [{ text: 'next quarter', phrase: true, prefix: false }],
+          exclude: [{ text: 'budget', phrase: false, prefix: false }],
+        },
+      },
+    });
+    render(TranscriptDisplay, {
+      props: {
+        totalSegments: 3,
+        speakerList: [],
+        file: makeFile(),
+        initialSearchQuery: '"next quarter" -budget',
+      },
+    });
+    await tick();
+
+    const input = document.querySelector('.transcript-search input') as HTMLInputElement;
+    expect(input.value).toBe('"next quarter" -budget');
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.transcript-search-highlight')).toHaveLength(1)
+    );
+  });
 });

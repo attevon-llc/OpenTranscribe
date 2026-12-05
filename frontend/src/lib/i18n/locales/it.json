@@ -2894,6 +2894,7 @@
   "search.reindexStarting": "Avvio in corso...",
   "search.reindexProgressBar": "Avanzamento dell'indicizzazione della ricerca",
   "search.showMore": "Mostra altre {{count}} corrispondenze",
+  "search.showAllInFile": "Mostra tutte le {{count}} corrispondenze in questo file",
   "search.showLess": "Mostra meno",
   "search.previewClip": "Riproduci da questo punto",
   "search.titleMatch": "Titolo",

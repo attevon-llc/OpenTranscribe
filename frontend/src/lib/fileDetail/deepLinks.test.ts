@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { opensSummaryView, seekTimeFromSearch } from './deepLinks';
+import { opensSummaryView, searchQueryFromSearch, seekTimeFromSearch } from './deepLinks';
 
 describe('opensSummaryView', () => {
   it('is true only for view=summary, with or without a section', () => {
@@ -18,5 +18,15 @@ describe('seekTimeFromSearch', () => {
     expect(seekTimeFromSearch('?t=-3')).toBeNull();
     expect(seekTimeFromSearch('?t=abc')).toBeNull();
     expect(seekTimeFromSearch('?view=summary')).toBeNull();
+  });
+});
+
+describe('searchQueryFromSearch', () => {
+  it('reads the query with its syntax intact, else null', () => {
+    expect(searchQueryFromSearch('?q=%22next+quarter%22+-budget&t=4')).toBe(
+      '"next quarter" -budget'
+    );
+    expect(searchQueryFromSearch('?q=%20%20')).toBeNull();
+    expect(searchQueryFromSearch('?t=4')).toBeNull();
   });
 });

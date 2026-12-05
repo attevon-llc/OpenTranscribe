@@ -28,6 +28,8 @@
   /** Pagination state from the page: are there unloaded segments, and is a load in flight? */
   export let hasMoreSegments: boolean = false;
   export let loadingMoreSegments: boolean = false;
+  /** A query handed in by a link ("Show all matches in this file"): opens the bar and runs it once. */
+  export let initialQuery: string = '';
 
   const dispatch = createEventDispatcher();
 
@@ -338,6 +340,17 @@
     isVisible = true;
     setTimeout(() => searchBar?.focus(), 50);
   }
+
+  // Once the file is known, so the count probe (which carries the parse) has a file to ask about.
+  let initialQueryApplied = false;
+  function applyInitialQuery(query: string, uuid: string) {
+    if (initialQueryApplied || !query.trim() || !uuid) return;
+    initialQueryApplied = true;
+    isVisible = true;
+    searchQuery = query.trim();
+    onSearch(searchQuery);
+  }
+  $: applyInitialQuery(initialQuery, fileUuid);
 
   function closeSearch() {
     isVisible = false;

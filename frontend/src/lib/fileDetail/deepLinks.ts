@@ -23,3 +23,13 @@ export function seekTimeFromSearch(search: string): number | null {
   const targetTime = parseFloat(seekTime);
   return !isNaN(targetTime) && targetTime >= 0 ? targetTime : null;
 }
+
+/**
+ * `?q=<query>` — the search a results page hands to the file's own find bar ("Show all matches
+ * in this file"). The query keeps its syntax (phrases, `-x`, `OR`); the server parses it. `null`
+ * when absent or blank.
+ */
+export function searchQueryFromSearch(search: string): string | null {
+  const query = new URLSearchParams(search).get('q')?.trim();
+  return query ? query : null;
+}

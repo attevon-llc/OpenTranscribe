@@ -2767,6 +2767,7 @@
   "search.reindexStarting": "正在启动...",
   "search.reindexProgressBar": "搜索索引进度",
   "search.showMore": "显示更多 {{count}} 个匹配",
+  "search.showAllInFile": "显示此文件中的全部 {{count}} 个匹配",
   "search.showLess": "收起",
   "search.previewClip": "从此处播放",
   "search.titleMatch": "标题",

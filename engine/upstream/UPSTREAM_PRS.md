@@ -137,25 +137,29 @@ profile exists, S7 passes it on the command line and records the value.
 30-minute mixed run. For the third order, also the two budgets the GPU test asserts. These fill
 the evidence table of the U1 PR text.
 
-## pins.toml values (for L1-J)
+## The pin ledger and its checker (L1-J)
 
-```toml
-[[crate]]
-name = "scriptrs"
-upstream_repo = "https://github.com/avencera/scriptrs"
-upstream_tag = "v0.5.1"
-upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
-fork_repo = ""            # empty until a fork is active (L2-A, if U1 is unmerged at Wave 2)
-fork_rev = ""
-[[crate.patch]]
-file = "patches/scriptrs/0001-explicit-cache-budget.patch"
-sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
-upstream_pr = ""          # URL once opened
-fork_by = "wave-2"
+`engine/upstream/pins.toml` is the machine-readable form of the ledger above: per crate, the
+upstream tag and commit, the local clone and branch, and the patches in apply order, each with its
+sha256 and the proposal id whose held PR text is in `docs/design/v080_upstream_proposals.md`.
+`fork_repo` and `fork_rev` are reserved for a possible later fork; the checker rejects them while
+no published fork is allowed. If a patch is regenerated, update its sha256 in the same commit.
+
+```bash
+cd engine
+cargo xtask upstream check --offline   # ledger only: files, sha256, order, no unlisted patch,
+                                       # held PR text, deny.toml allows no git source
+cargo xtask upstream check --local     # + the clone at local_clone: clean, branch checked out,
+                                       # tag resolves to upstream_commit, branch = tag + exactly
+                                       # the listed patches (commit count, patch-id, tree hash)
+cargo xtask upstream check --online    # + each patch applies, in order, to a fresh clone of the
+                                       # upstream tag (needs network)
 ```
 
-If the patch is regenerated after review, update its sha256 here and in pins.toml in the same
-commit.
+Local runs use `--offline --local`. CI (`.github/workflows/engine.yml`) cannot see
+`/mnt/nvm/repos/<crate>`, so it runs `--offline` and `--online`; the second needs network access
+to github.com, which GitHub-hosted runners have. `--local` checks the working tree too, because
+Docker takes the clone as a build context: the branch must be checked out and clean.
 
 ## Open items
 
@@ -164,8 +168,12 @@ commit.
    `[patch]` (path); the engine image takes each clone as a named Docker build context
    (`scripts/engine-image-build.sh`, one `ENGINE_PATCH_<CRATE>` variable per crate), and records
    the branch and commit as an image label. No fork is published and nothing is pushed. CI cannot
-   see the clones, so it builds against crates.io and skips anything that needs a patched API.
-   How: `engine/README.md`, "Patched upstream crates". The fork rule above still applies if a
-   patch is unmerged by its "fork by" date. Wave 1 depends on no patched API.
+   see the clones, so it builds against crates.io and skips anything that needs a patched API;
+   the checker's `--online` mode proves in CI that the patch files alone reproduce the branch from
+   `upstream_commit`. How: `engine/README.md`, "Patched upstream crates". The fork rule above
+   still applies if a patch is unmerged by its "fork by" date. Nothing in `engine/` may depend on
+   a patched API until L2-A wires one; Wave 1 does not.
 2. **The clone location.** Resolved: the clone is at `/mnt/nvm/repos/scriptrs`, branch
    `ot/v080-explicit-cache-budget`, commit `fdc42fd`, the same commit and so the same patch sha256.
+   The clone must have that branch checked out for the Docker build and `cargo xtask upstream
+   check --local`.

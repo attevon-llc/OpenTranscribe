@@ -38,6 +38,10 @@ mod embedded;
 pub mod enc;
 pub mod launch;
 pub mod leg;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod mel;
 pub mod search;
 

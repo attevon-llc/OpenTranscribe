@@ -2057,6 +2057,8 @@ name = "ot-whisper-bench"
 version = "0.8.0"
 dependencies = [
  "clap",
+ "cudakit",
+ "half",
  "ot-whisper",
  "safetensors",
  "serde",

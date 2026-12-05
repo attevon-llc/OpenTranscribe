@@ -17,8 +17,9 @@ workspace = true
 [dependencies]
 # The CUDA driver through cudakit: the kernel areas, their runtime and the launchers
 # (src/kernels/). Loaded at run time, so the crate builds and its CPU tests run without a
-# toolkit or GPU. Docs: https://docs.rs/cudakit/0.3.0 (guide sections 2-4)
-cudakit.workspace = true
+# toolkit or GPU. Docs: https://docs.rs/cudakit/0.3.0 (guide sections 2-4). `libraries` adds the
+# cuBLASLt `MatmulPlan` (guide section 5), also loaded at run time; the device log-mel's DFT is one.
+cudakit = { workspace = true, features = ["libraries"] }
 flate2.workspace = true
 half.workspace = true
 libm.workspace = true

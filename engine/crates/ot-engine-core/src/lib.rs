@@ -3,12 +3,13 @@
 //!
 //! Wave-1 plan §2.3 (the types other lanes code against) and §5 (behaviour). The server crate
 //! wires these to gRPC and HTTP; model crates implement [`stage::Stage`] and build
-//! pipelines from them.
+//! [`dag::Pipeline`]s from them.
 
 #![forbid(unsafe_code)]
 
 pub mod admission;
 pub mod class;
+pub mod dag;
 pub mod error;
 pub mod job;
 pub mod metrics;

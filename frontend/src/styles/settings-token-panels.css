@@ -1,0 +1,68 @@
+/* Shared by the token admin panels (SCIM tokens, service tokens): the token table, its row buttons,
+   and the one-time secret reveal. Prefixed so nothing else in the app matches. */
+
+.token-table-wrap {
+  overflow-x: auto;
+}
+
+.token-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.token-table th {
+  text-align: start;
+  padding: var(--space-2) var(--space-2-5);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.token-table td {
+  padding: var(--space-2-5);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-color);
+  vertical-align: top;
+}
+
+.token-actions-col {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.token-btn-row {
+  padding: var(--space-1) var(--space-2-5);
+  font-size: var(--font-size-xs);
+}
+
+.token-warning {
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-4);
+}
+
+.token-reveal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-2-5);
+  margin-bottom: var(--space-4);
+}
+
+.token-reveal code {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  word-break: break-all;
+}

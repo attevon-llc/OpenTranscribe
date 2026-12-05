@@ -135,7 +135,7 @@
     <h4>{$t('settings.serviceTokens.tokensTitle')}</h4>
     <button
       type="button"
-      class="btn btn-primary btn-row"
+      class="btn btn-primary token-btn-row"
       disabled={!account.is_active}
       on:click={() => (showCreate = true)}
     >
@@ -146,7 +146,7 @@
   {#if loading && tokens.length === 0}
     <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
   {:else if tokens.length > 0}
-    <div class="table-wrap">
+    <div class="token-table-wrap">
       <table class="token-table">
         <thead>
           <tr>
@@ -155,7 +155,7 @@
             <th>{$t('settings.serviceTokens.status')}</th>
             <th>{$t('settings.serviceTokens.expires')}</th>
             <th>{$t('settings.serviceTokens.lastUsed')}</th>
-            <th class="actions-col">{$t('common.actions')}</th>
+            <th class="token-actions-col">{$t('common.actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -176,12 +176,12 @@
                   ? formatDateTime(token.last_used_at, '—', $locale)
                   : $t('settings.serviceTokens.neverUsed')}
               </td>
-              <td class="actions-col">
+              <td class="token-actions-col">
                 {#if canAct(token)}
-                  <button type="button" class="btn btn-secondary btn-row" on:click={() => (rotating = token)}>
+                  <button type="button" class="btn btn-secondary token-btn-row" on:click={() => (rotating = token)}>
                     {$t('settings.serviceTokens.rotate')}
                   </button>
-                  <button type="button" class="btn btn-danger btn-row" on:click={() => askRevoke(token)}>
+                  <button type="button" class="btn btn-danger token-btn-row" on:click={() => askRevoke(token)}>
                     {$t('settings.serviceTokens.revoke')}
                   </button>
                 {/if}
@@ -192,7 +192,7 @@
       </table>
     </div>
     {#if nextCursor}
-      <button type="button" class="btn btn-secondary btn-row" disabled={loading} on:click={() => load(true)}>
+      <button type="button" class="btn btn-secondary token-btn-row" disabled={loading} on:click={() => load(true)}>
         {$t('common.loadMore')}
       </button>
     {/if}
@@ -231,34 +231,9 @@
     font-size: var(--font-size-sm);
   }
 
-  .table-wrap {
-    overflow-x: auto;
-  }
 
-  .token-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--font-size-sm);
-  }
 
-  .token-table th {
-    text-align: start;
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-2xs);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-secondary);
-    border-bottom: 1px solid var(--border-color);
-    white-space: nowrap;
-  }
 
-  .token-table td {
-    padding: var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-color);
-    vertical-align: top;
-  }
 
   .scope-cell {
     display: flex;
@@ -274,13 +249,5 @@
     padding: 0 var(--space-1);
   }
 
-  .actions-col {
-    text-align: end;
-    white-space: nowrap;
-  }
 
-  .btn-row {
-    padding: var(--space-1) var(--space-2-5);
-    font-size: var(--font-size-xs);
-  }
 </style>

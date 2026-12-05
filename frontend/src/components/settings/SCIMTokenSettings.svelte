@@ -140,7 +140,7 @@
       </svelte:fragment>
     </EmptyState>
   {:else}
-    <div class="table-wrap">
+    <div class="token-table-wrap">
       <table class="token-table">
         <thead>
           <tr>
@@ -149,7 +149,7 @@
             <th>{$t('settings.scimTokens.expires')}</th>
             <th>{$t('settings.scimTokens.lastUsed')}</th>
             <th>{$t('settings.scimTokens.status')}</th>
-            <th class="actions-col">{$t('common.actions')}</th>
+            <th class="token-actions-col">{$t('common.actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -166,9 +166,9 @@
                   <Badge variant="success">{$t('settings.scimTokens.active')}</Badge>
                 {/if}
               </td>
-              <td class="actions-col">
+              <td class="token-actions-col">
                 {#if !token.revoked_at}
-                  <button type="button" class="btn btn-danger btn-row" on:click={() => askRevoke(token)}>
+                  <button type="button" class="btn btn-danger token-btn-row" on:click={() => askRevoke(token)}>
                     {$t('settings.scimTokens.revoke')}
                   </button>
                 {/if}
@@ -188,7 +188,7 @@
   onClose={closeCreate}
 >
   {#if justCreatedToken}
-    <div class="warning-box">{$t('settings.scimTokens.createdWarning')}</div>
+    <div class="token-warning">{$t('settings.scimTokens.createdWarning')}</div>
     <div class="token-reveal">
       <code>{justCreatedToken}</code>
       <CopyButton text={justCreatedToken} />
@@ -251,74 +251,17 @@
     margin-bottom: var(--space-4);
   }
 
-  .table-wrap {
-    overflow-x: auto;
-  }
 
-  .token-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--font-size-sm);
-  }
 
-  .token-table th {
-    text-align: start;
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-2xs);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-secondary);
-    border-bottom: 1px solid var(--border-color);
-    white-space: nowrap;
-  }
 
-  .token-table td {
-    padding: var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-color);
-    vertical-align: top;
-  }
 
-  .actions-col {
-    text-align: end;
-    white-space: nowrap;
-  }
 
-  .btn-row {
-    padding: var(--space-1) var(--space-2-5);
-    font-size: var(--font-size-xs);
-  }
 
   :global(.form-field) input[type='text'],
   :global(.form-field) input[type='date'] {
     width: 100%;
   }
 
-  .warning-box {
-    background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-3);
-    font-size: var(--font-size-sm);
-    margin-bottom: var(--space-4);
-  }
 
-  .token-reveal {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: var(--space-2-5);
-    margin-bottom: var(--space-4);
-  }
 
-  .token-reveal code {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-    word-break: break-all;
-  }
 </style>

@@ -2,6 +2,7 @@
 # Shared by run-kernel-leg.sh and run-pipeline-leg.sh (native Whisper measurement legs). Sourced.
 #
 #   leg_check_gpu LIST      exit 2 unless LIST is device ordinals none of which is forbidden
+#   leg_main_checkout       print the main checkout's path (works from any worktree)
 #   leg_step TIMEOUT_MIN CMD...   print the command; run it under `timeout` unless --dry-run
 #
 # GPU 0 is never allowed (it runs unrelated work on this host). `scripts/lib/gate-container.sh`
@@ -12,6 +13,14 @@ LEG_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LEG_DRY_RUN=0
 # shellcheck source=../lib/gate-container.sh
 source "$LEG_REPO/scripts/lib/gate-container.sh"
+
+# The main checkout, where the git-ignored benchmark/ tree lives (a worktree has none of it):
+# the parent of git's common dir, so it holds from any worktree.
+leg_main_checkout() {
+    local common
+    common="$(git -C "$LEG_REPO" rev-parse --path-format=absolute --git-common-dir)" || return 1
+    dirname "$common"
+}
 
 leg_die() {
     echo "$(basename "$0"): $*" >&2

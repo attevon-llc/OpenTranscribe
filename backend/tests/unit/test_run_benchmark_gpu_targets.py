@@ -247,3 +247,10 @@ def test_provenance_expects_the_provider_of_the_selection_and_fails_a_pyannote_l
     monkeypatch.setattr(rb, "DIAR_ENGINE", "sidecar")
     assert rb.provenance_verdict([["ot-engine/speakrs"]]) == "fallback"
     assert rb.provenance_verdict([["native"]]) == "yes"
+
+
+def test_the_audio_ladder_comes_from_the_main_checkout_not_the_worktree(rb: ModuleType) -> None:
+    """``benchmark/`` is git-ignored, so a worktree has no ``test_audio``; the main checkout does."""
+    main = rb.main_checkout(rb.REPO)
+    assert (main / ".git").is_dir(), "the main checkout owns the real .git directory"
+    assert main / "benchmark" / "test_audio" == rb.AUDIO_DIR

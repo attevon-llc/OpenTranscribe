@@ -3,7 +3,12 @@
 
 Reads ``MANIFEST.tsv`` (audio duration and reference RTTM path per meeting) and the read-only NXT
 annotations, writes one ``<meeting>.json`` per meeting under ``--out-dir`` (git-ignored, large)
-and a committed ``sha256sum``-style manifest so a reference set can be pinned and re-verified.
+and checks them against a committed ``sha256sum``-style manifest so a reference set stays pinned.
+
+By default the run VERIFIES: it builds the references, compares their digests with the committed
+manifest and exits 1 naming every file that differs, is missing or is unexpected. The manifest is
+rewritten only by an explicit ``--write-manifest``, used when the references are deliberately
+regenerated (then commit the manifest change on its own).
 
     python3 scripts/parity/build_word_refs.py --corpus all
     python3 scripts/parity/build_word_refs.py --corpus ami --meetings ES2004a,ES2004b
@@ -39,7 +44,9 @@ DEFAULT_SHA_MANIFEST = REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs.sh
 KARPATHY_DIR = Path(
     '/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
 )
-KARPATHY_SHA_MANIFEST = REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs_karpathy.sha256'
+DEFAULT_KARPATHY_SHA_MANIFEST = (
+    REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs_karpathy.sha256'
+)
 
 _BUILDERS: dict[str, tuple[Callable[..., dict[str, Any]], Path]] = {
     'ami': (ami_nxt.build_reference, AMI_ANN),
@@ -93,6 +100,57 @@ def build_karpathy(directory: Path, out_dir: Path) -> list[tuple[str, str]]:
     return digests
 
 
+def read_manifest(path: Path) -> dict[str, str]:
+    """``{relative path: sha256}`` from a ``sha256sum``-style manifest."""
+    pinned: dict[str, str] = {}
+    for line in path.read_text(encoding='utf-8').splitlines():
+        digest, _, rel = line.partition('  ')
+        if digest and rel:
+            pinned[rel] = digest
+    return pinned
+
+
+def verify_digests(
+    digests: list[tuple[str, str]], manifest: Path, *, partial: bool = False
+) -> list[str]:
+    """Problems between built ``digests`` and the committed ``manifest`` (empty = identical).
+
+    ``partial`` (a ``--meetings`` subset) skips the "pinned but not built" check.
+    """
+    if not manifest.is_file():
+        return [f'manifest not found: {manifest}']
+    pinned = read_manifest(manifest)
+    built = {rel: digest for digest, rel in digests}
+    problems = [
+        f'MISMATCH {rel}' for rel, d in sorted(built.items()) if rel in pinned and pinned[rel] != d
+    ]
+    problems += [f'NOT PINNED {rel}' for rel in sorted(built.keys() - pinned.keys())]
+    if not partial:
+        problems += [f'NOT BUILT {rel}' for rel in sorted(pinned.keys() - built.keys())]
+    return problems
+
+
+def _finish(
+    digests: list[tuple[str, str]], manifest: Path, args: argparse.Namespace, *, partial: bool
+) -> int:
+    if args.write_manifest:
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(''.join(f'{d}  {p}\n' for d, p in digests), encoding='utf-8')
+        print(
+            f'wrote {len(digests)} references under {args.out_dir}; manifest {manifest} rewritten'
+        )
+        return 0
+    problems = verify_digests(digests, manifest, partial=partial)
+    if problems:
+        print(f'references differ from {manifest}:', file=sys.stderr)
+        for line in problems:
+            print(f'  {line}', file=sys.stderr)
+        print('regenerate deliberately with --write-manifest', file=sys.stderr)
+        return 1
+    print(f'verified {len(digests)} references under {args.out_dir} against {manifest}')
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('--corpus', choices=['ami', 'icsi', 'karpathy', 'all'], default='all')
@@ -101,15 +159,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--manifest', type=Path, default=DATASETS / 'MANIFEST.tsv')
     ap.add_argument('--out-dir', type=Path, default=DEFAULT_OUT)
     ap.add_argument('--sha-manifest', type=Path, default=DEFAULT_SHA_MANIFEST)
+    ap.add_argument('--karpathy-sha-manifest', type=Path, default=DEFAULT_KARPATHY_SHA_MANIFEST)
+    ap.add_argument(
+        '--write-manifest',
+        action='store_true',
+        help='rewrite the sha manifest from this build (deliberate regeneration only; '
+        'the default verifies against it)',
+    )
     args = ap.parse_args(argv)
 
     if args.corpus == 'karpathy':
         digests = build_karpathy(args.karpathy_dir, args.out_dir)
-        KARPATHY_SHA_MANIFEST.write_text(
-            ''.join(f'{d}  {p}\n' for d, p in digests), encoding='utf-8'
-        )
-        print(f'wrote {len(digests)} references under {args.out_dir}')
-        return 0
+        return _finish(digests, args.karpathy_sha_manifest, args, partial=False)
     corpora = ['ami', 'icsi'] if args.corpus == 'all' else [args.corpus]
     rows = manifest_rows(args.manifest, corpora)
     if args.meetings:
@@ -124,11 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f'no audio duration in the manifest for: {bad}', file=sys.stderr)
         return 2
     digests = build_all(rows, args.out_dir)
-    if not args.meetings:
-        args.sha_manifest.parent.mkdir(parents=True, exist_ok=True)
-        args.sha_manifest.write_text(''.join(f'{d}  {p}\n' for d, p in digests), encoding='utf-8')
-    print(f'wrote {len(digests)} references under {args.out_dir}')
-    return 0
+    if args.write_manifest and args.meetings:
+        print('--write-manifest needs every meeting: drop --meetings', file=sys.stderr)
+        return 2
+    return _finish(digests, args.sha_manifest, args, partial=bool(args.meetings))
 
 
 if __name__ == '__main__':

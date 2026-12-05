@@ -37,12 +37,13 @@ from pathlib import Path
 from types import ModuleType
 
 # scripts/ is sys.path[0] when this file runs as a script (and the tests put it there).
+from bench_parallel.checkout import main_checkout
 from bench_parallel.engine_backend import EXIT_FALLBACK, add_arguments, cli_args
 
 REPO = Path(__file__).resolve().parent.parent
 PROJECT = 'otbench'
 CORPUS = REPO / 'docs' / 'benchmark-corpus' / 'corpus.json'
-AUDIO_DIR = REPO / 'benchmark' / 'test_audio'
+AUDIO_DIR = main_checkout(REPO) / 'benchmark' / 'test_audio'  # git-ignored: main checkout only
 # OUTROOT is overridable (BENCHMARK_OUTROOT) so A/B runs can write to separate dirs.
 OUTROOT = Path(os.environ.get('BENCHMARK_OUTROOT', str(REPO / 'docs' / 'engine-benchmark-results')))
 RESULTS_TSV = OUTROOT / 'results.tsv'

@@ -728,9 +728,13 @@ uptime; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}'
 - **Measurement windows across plans.** M0, M0-N and M5 need a quiet host. The search plan's TEI
   GPU probe (its W0) runs on GPU 2 only after M0's spike rows finish, and the test-suite-health
   timing runs (TS-B, M1–M4) never overlap M0, M0-N or M5. The coordinator schedules them.
-- Run from the release worktree. The duration ladder lives in the main checkout: symlink it with
-  `ln -s /mnt/nvm/repos/transcribe-app/benchmark /mnt/nvm/repos/transcribe-app/.claude/worktrees/release-v0.8.0/benchmark`
-  (the target is git-ignored) and remove the link at the end of M0.
+- Run from the release worktree. The git-ignored `benchmark/` tree exists only in the main checkout,
+  and a worktree that already tracks `benchmark/diarization-boundary/` cannot take a `benchmark`
+  symlink. Do not link it. Point at the main checkout instead: pass absolute
+  `/mnt/nvm/repos/transcribe-app/benchmark/...` paths for `--output`, `--refs` and `--hyp`, and rely
+  on the scripts' own resolution (`git rev-parse --git-common-dir`): `scripts/run_benchmark.py`
+  (`AUDIO_DIR`, the duration ladder) and `scripts/wn_oracle/run-pipeline-leg.sh` (`--refs`,
+  `--work-dir`) both find the main checkout's `benchmark/` from any worktree.
 
 ### 8.2 Baseline rows (v0.7.0 = `release/v0.8.0` HEAD with only L0-A..F merged)
 
@@ -766,7 +770,7 @@ backend/venv/bin/python scripts/export_hypotheses.py --db-container otfresh-v080
   --run-metrics /mnt/nvm/repos/transcribe-app/benchmark/results/v080/runs/v070_ami_test16/metrics.json \
   --map docs/benchmark-corpus/parity_ami_test16.json --system v070-baseline \
   --out /mnt/nvm/repos/transcribe-app/benchmark/results/v080/hyp/v070/ami_test16
-backend/venv/bin/python scripts/parity/build_word_refs.py --corpus ami   # once; checks the committed sha256 manifest
+backend/venv/bin/python scripts/parity/build_word_refs.py --corpus ami   # once; verifies against the committed sha256 manifest (--write-manifest only to regenerate)
 backend/venv/bin/python scripts/score_asr_parity.py  --hyp …/hyp/v070/ami_test16 --ref …/parity_refs/ami \
   --out docs/benchmark-results/v080/baseline/asr_ami_test16.json
 backend/venv/bin/python scripts/score_diar_parity.py --hyp …/hyp/v070/ami_test16 --ref …/parity_refs/ami \

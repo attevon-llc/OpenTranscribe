@@ -69,3 +69,47 @@ def test_the_builder_writes_one_file_per_recording_with_digests(
     assert all((out / p).is_file() and len(d) == 64 for d, p in digests)
     again = build_karpathy(karpathy_dir, out)
     assert again == digests, "the same labels give byte-identical references"
+
+
+def _run(*args: str) -> int:
+    from parity.build_word_refs import main
+
+    code: int = main(list(args))
+    return code
+
+
+def test_the_default_run_verifies_and_never_rewrites_the_manifest(
+    karpathy_dir: Path, tmp_path_factory, capsys
+) -> None:
+    out = tmp_path_factory.mktemp("refs")
+    manifest = tmp_path_factory.mktemp("sha") / "karpathy.sha256"
+    common = [
+        "--corpus",
+        "karpathy",
+        "--karpathy-dir",
+        str(karpathy_dir),
+        "--out-dir",
+        str(out),
+        "--karpathy-sha-manifest",
+        str(manifest),
+    ]
+    assert _run(*common, "--write-manifest") == 0
+    pinned = manifest.read_text()
+    assert _run(*common) == 0, "refs equal to the pinned manifest verify"
+
+    manifest.write_text(pinned.replace(pinned[:8], "deadbeef", 1))
+    tampered = manifest.read_text()
+    capsys.readouterr()
+    assert _run(*common) != 0, "a mismatch must fail the run"
+    assert manifest.read_text() == tampered, "verify mode must not touch the manifest"
+    assert "karpathy/" in capsys.readouterr().err, "the mismatching file is named"
+
+
+def test_a_missing_manifest_is_a_failure_not_a_silent_write(
+    karpathy_dir: Path, tmp_path_factory
+) -> None:
+    out = tmp_path_factory.mktemp("refs")
+    manifest = tmp_path_factory.mktemp("sha") / "absent.sha256"
+    args = ["--corpus", "karpathy", "--karpathy-dir", str(karpathy_dir), "--out-dir", str(out)]
+    assert _run(*args, "--karpathy-sha-manifest", str(manifest)) != 0
+    assert not manifest.exists()

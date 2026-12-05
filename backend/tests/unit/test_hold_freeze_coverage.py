@@ -26,240 +26,20 @@ reported; without that, an empty result is indistinguishable from a clean tree.
 
 from __future__ import annotations
 
-import ast
-import functools
-from collections.abc import Mapping
-from dataclasses import dataclass
-from dataclasses import field
-from pathlib import Path
 from typing import cast
 
 import pytest
 from sqlalchemy.orm import Session
 
-_APP_ROOT = Path(__file__).resolve().parents[2] / "app"
-
-#: ``hold_guard``'s own answers to "is this file held / frozen".
-GUARD_PRIMITIVES = frozenset(
-    {
-        "hold_state",
-        "hold_states",
-        "held_pred",
-        "not_held_pred",
-        "assert_not_held",
-        "assert_content_mutable",
-        "is_held",
-        "is_frozen",
-        "frozen_states",
-        # A UNION spelling of held_pred for semi-joins (#1337 G8); kept equal to it by
-        # tests/api/test_held_file_ids_matches_held_pred.py.
-        "held_file_ids",
-    }
-)
-
-#: Wrappers that count as a guard call. Each must itself call a primitive (pinned below).
-GUARD_WRAPPERS: dict[str, str] = {
-    "refuse_if_frozen": "api/hold_refusal.py::refuse_if_frozen",
-    "refuse_reprocess_if_held": "api/hold_refusal.py::refuse_reprocess_if_held",
-    "file_is_frozen": "tasks/hold_skip.py::file_is_frozen",
-    "file_is_held": "tasks/hold_skip.py::file_is_held",
-    "unheld_file_ids": "services/hold_guard.py::unheld_file_ids",
-}
-
-GUARD_CALLS = GUARD_PRIMITIVES | frozenset(GUARD_WRAPPERS)
-
-#: Attribute calls that hand a task to Celery: ``extract_topics_task.delay(...)`` calls the task.
-_DISPATCH_ATTRS = frozenset({"delay", "apply_async", "s", "si"})
-
-_WRITE_METHODS = frozenset({"post", "put", "patch", "delete"})
-
-_HINT = (
-    "classify this write path for legal-hold freeze (see "
-    "docs/design/legal_hold_ux_freeze_plan.md §4 and the tables in "
-    "tests/unit/test_hold_freeze_coverage.py)"
-)
-
-
-# ---------------------------------------------------------------------------
-# Scanner
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class Index:
-    """Every function of a source tree, the names it calls, and its decorators' shape."""
-
-    calls: dict[str, set[str]] = field(default_factory=dict)
-    attrs: dict[str, set[str]] = field(default_factory=dict)
-    routes: set[str] = field(default_factory=set)
-    tasks: set[str] = field(default_factory=set)
-
-
-def _decorator_kind(dec: ast.expr) -> str | None:
-    func = dec.func if isinstance(dec, ast.Call) else dec
-    if not isinstance(func, ast.Attribute):
-        return None
-    base = func.value
-    base_name = (
-        base.id
-        if isinstance(base, ast.Name)
-        else base.attr
-        if isinstance(base, ast.Attribute)
-        else ""
-    )
-    if base_name.endswith("router") and func.attr in _WRITE_METHODS:
-        return "route"
-    if func.attr == "task" and isinstance(dec, ast.Call):
-        return "task"
-    return None
-
-
-def _called_names(node: ast.AST) -> tuple[set[str], set[str]]:
-    names: set[str] = set()
-    attrs: set[str] = set()
-    for sub in ast.walk(node):
-        if isinstance(sub, ast.Attribute):
-            attrs.add(sub.attr)
-        if not isinstance(sub, ast.Call):
-            continue
-        # A function handed over as an argument is called through (``result_writer=f``).
-        for arg in [*sub.args, *(kw.value for kw in sub.keywords)]:
-            if isinstance(arg, ast.Name):
-                names.add(arg.id)
-        func = sub.func
-        if isinstance(func, ast.Name):
-            names.add(func.id)
-        elif isinstance(func, ast.Attribute):
-            names.add(func.attr)
-            if func.attr in _DISPATCH_ATTRS:
-                target = func.value
-                if isinstance(target, ast.Name):
-                    names.add(target.id)
-                elif isinstance(target, ast.Attribute):
-                    names.add(target.attr)
-    return names, attrs
-
-
-def build_index(sources: Mapping[str, str]) -> Index:
-    """Index ``{relpath: source}``. A function name repeated in one module merges its calls."""
-    index = Index()
-    for relpath, source in sources.items():
-        tree = ast.parse(source)
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            key = f"{relpath}::{node.name}"
-            names, attrs = _called_names(node)
-            index.calls.setdefault(key, set()).update(names)
-            index.attrs.setdefault(key, set()).update(attrs)
-            for dec in node.decorator_list:
-                kind = _decorator_kind(dec)
-                if kind == "route" and relpath.startswith("api/endpoints/"):
-                    index.routes.add(key)
-                elif kind == "task" and relpath.startswith(("tasks/", "services/")):
-                    index.tasks.add(key)
-    return index
-
-
-@functools.cache
-def _app_index() -> Index:
-    sources = {
-        p.relative_to(_APP_ROOT).as_posix(): p.read_text(encoding="utf-8")
-        for p in sorted(_APP_ROOT.rglob("*.py"))
-    }
-    return build_index(sources)
-
-
-def _fn(key: str) -> str:
-    return key.rpartition("::")[2]
-
-
-def chain_problems(index: Index, key: str, chain: tuple[str, ...]) -> list[str]:
-    """Why ``key -> chain`` does not reach a guard call; empty when it does."""
-    links = list(chain) if chain and chain[0] == key else [key, *chain]
-    problems = [f"{key}: {link} does not exist" for link in links if link not in index.calls]
-    if problems:
-        return problems
-    for caller, callee in zip(links, links[1:], strict=False):
-        if _fn(callee) not in index.calls[caller]:
-            problems.append(f"{key}: {caller} no longer calls {_fn(callee)}")
-    if not index.calls[links[-1]] & GUARD_CALLS:
-        problems.append(f"{key}: {links[-1]} calls no hold guard ({sorted(GUARD_CALLS)})")
-    return problems
-
-
-def _placement_problems(keys: set[str], tables: dict[str, set[str]]) -> list[str]:
-    problems: list[str] = []
-    for key in sorted(keys):
-        homes = [name for name, members in tables.items() if key in members]
-        if not homes:
-            problems.append(f"{key}: unclassified; {_HINT}")
-        elif len(homes) > 1:
-            problems.append(f"{key}: in more than one table {homes}")
-    for name, members in tables.items():
-        problems.extend(
-            f"{key}: stale {name} entry, no such write path" for key in sorted(members - keys)
-        )
-    return problems
-
-
-def _helper_problems(index: Index, key: str, helper: str, reason: str) -> list[str]:
-    if not reason.strip():
-        return [f"{key}: empty reason"]
-    if helper not in index.calls:
-        return [f"{key}: guard helper {helper} does not exist"]
-    if not index.calls[helper] & GUARD_CALLS:
-        return [f"{key}: guard helper {helper} calls no hold guard"]
-    return []
-
-
-def _annotation_problems(index: Index, key: str, chain: tuple[str, ...]) -> list[str]:
-    links = list(chain) if chain[0] == key else [key, *chain]
-    problems = [
-        f"{key}: {caller} no longer calls {_fn(callee)}"
-        for caller, callee in zip(links, links[1:], strict=False)
-        if callee not in index.calls or _fn(callee) not in index.calls.get(caller, set())
-    ]
-    last = links[-1]
-    staged = "stage_content_event" in index.calls.get(last, set())
-    if not staged or "CONTENT_HOLD_ANNOTATION" not in index.attrs.get(last, set()):
-        problems.append(f"{key}: {last} does not stage content.hold.annotation")
-    return problems
-
-
-def classify(
-    keys: set[str],
-    index: Index,
-    *,
-    guarded: Mapping[str, tuple[str, ...]],
-    exempt: Mapping[str, str],
-    helper_guarded: Mapping[str, tuple[str, str]] | None = None,
-    annotated: Mapping[str, tuple[str, ...]] | None = None,
-) -> list[str]:
-    """Every problem with one scanner's classification; empty means the tree is clean."""
-    helper_guarded = helper_guarded or {}
-    annotated = annotated or {}
-    problems = _placement_problems(
-        keys,
-        {
-            "guarded": set(guarded),
-            "exempt": set(exempt),
-            "helper_guarded": set(helper_guarded),
-            "annotated": set(annotated),
-        },
-    )
-    for key, chain in guarded.items():
-        if key in keys:
-            problems.extend(chain_problems(index, key, chain))
-    for key, (helper, reason) in helper_guarded.items():
-        if key in keys:
-            problems.extend(_helper_problems(index, key, helper, reason))
-    for key, chain in annotated.items():
-        if key in keys:
-            problems.extend(_annotation_problems(index, key, chain))
-    problems.extend(f"{key}: empty reason" for key, reason in exempt.items() if not reason.strip())
-    return problems
-
+from tests.unit._hold_freeze_scanner import APP_ROOT
+from tests.unit._hold_freeze_scanner import GUARD_PRIMITIVES
+from tests.unit._hold_freeze_scanner import GUARD_WRAPPERS
+from tests.unit._hold_freeze_scanner import HINT
+from tests.unit._hold_freeze_scanner import app_index
+from tests.unit._hold_freeze_scanner import build_index
+from tests.unit._hold_freeze_scanner import chain_problems
+from tests.unit._hold_freeze_scanner import classify
+from tests.unit._hold_freeze_scanner import fn_name
 
 # ---------------------------------------------------------------------------
 # Routes
@@ -1199,7 +979,7 @@ TASK_EXEMPT: dict[str, str] = {
 
 
 def test_every_write_route_is_classified_and_guarded():
-    index = _app_index()
+    index = app_index()
     assert len(index.routes) > 300, f"the route scan found only {len(index.routes)} routes"
     problems = classify(
         index.routes,
@@ -1213,7 +993,7 @@ def test_every_write_route_is_classified_and_guarded():
 
 
 def test_every_celery_task_is_classified_and_guarded():
-    index = _app_index()
+    index = app_index()
     assert len(index.tasks) > 100, f"the task scan found only {len(index.tasks)} tasks"
     problems = classify(index.tasks, index, guarded=TASK_FREEZE_GUARDED, exempt=TASK_EXEMPT)
     assert not problems, "\n".join(problems)
@@ -1304,8 +1084,8 @@ CLI_EXEMPT: dict[str, str] = {
 def _cli_entry_modules() -> set[str]:
     """``scripts/...`` modules under ``app/`` that run as a program (``__main__`` guard)."""
     return {
-        p.relative_to(_APP_ROOT).as_posix()
-        for p in (_APP_ROOT / "scripts").rglob("*.py")
+        p.relative_to(APP_ROOT).as_posix()
+        for p in (APP_ROOT / "scripts").rglob("*.py")
         if 'if __name__ == "__main__"' in p.read_text(encoding="utf-8")
     }
 
@@ -1317,13 +1097,13 @@ def test_every_operator_cli_is_classified_for_the_freeze():
     assert not guarded & set(CLI_EXEMPT), "a CLI is both guarded and exempt"
     assert all(reason.strip() for reason in CLI_EXEMPT.values())
     unclassified = sorted(entries - guarded - set(CLI_EXEMPT))
-    assert not unclassified, f"unclassified CLI {unclassified}; {_HINT}"
+    assert not unclassified, f"unclassified CLI {unclassified}; {HINT}"
     stale = sorted((guarded | set(CLI_EXEMPT)) - entries)
     assert not stale, f"stale CLI entry {stale}, no such program"
 
 
 def test_each_pinned_operator_cli_still_reaches_a_hold_guard():
-    index = _app_index()
+    index = app_index()
     problems = [
         problem
         for key, chain in CLI_FREEZE_GUARDED.items()
@@ -1333,9 +1113,10 @@ def test_each_pinned_operator_cli_still_reaches_a_hold_guard():
 
 
 def test_each_guard_wrapper_reaches_a_hold_guard_primitive():
-    index = _app_index()
+    index = app_index()
+    assert GUARD_WRAPPERS, "no guard wrapper is pinned, so this test checks nothing"
     for name, key in GUARD_WRAPPERS.items():
-        assert _fn(key) == name, key
+        assert fn_name(key) == name, key
         assert key in index.calls, f"{key} does not exist"
         reached = index.calls[key] & (GUARD_PRIMITIVES | frozenset(GUARD_WRAPPERS))
         assert reached, f"{key} no longer calls a hold_guard primitive"
@@ -1427,7 +1208,7 @@ def test_selftest_an_unguarded_route_is_reported():
     problems = classify(
         index.routes, index, guarded={_GUARDED: (_GUARDED,), _VIA: (_HELPER, _INNER)}, exempt={}
     )
-    assert problems == [f"{_UNGUARDED}: unclassified; {_HINT}"]
+    assert problems == [f"{_UNGUARDED}: unclassified; {HINT}"]
 
 
 def test_selftest_a_route_classified_guarded_that_calls_no_guard_is_reported():

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
@@ -32,7 +33,7 @@ def _doc(language: str | None, **extra: Any) -> dict[str, Any]:
 
 
 @pytest.fixture
-def indices():
+def indices(request: pytest.FixtureRequest):
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search.index_admin import create_versioned_index
     from app.services.search.index_admin import current_target_spec
@@ -40,10 +41,11 @@ def indices():
 
     client = get_opensearch_client()
     assert client is not None
-    created: list[str] = []
 
     def make(*, with_final_pipeline: bool) -> str:
         name = f"e2e-derived-{uuid.uuid4().hex[:8]}"
+        # Registered before the create: a timed-out create may still have made the index.
+        request.addfinalizer(lambda: delete_test_index(client, name))
         if with_final_pipeline:
             create_versioned_index(name, current_target_spec())
         else:
@@ -54,15 +56,10 @@ def indices():
                 current_target_spec(), created_at="2026-01-01T00:00:00"
             )
             body["settings"]["index"].pop("final_pipeline")
-            client.indices.create(index=name, body=body)
-        created.append(name)
+            create_test_index(client, name, body)
         return name
 
-    try:
-        yield client, make
-    finally:
-        for name in created:
-            delete_test_index(client, name)
+    return client, make
 
 
 def _source(client: Any, index: str, doc_id: str) -> dict[str, Any]:

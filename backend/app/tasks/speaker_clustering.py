@@ -16,6 +16,7 @@ from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
 from app.services.post_processing_status import tracks_post_processing
 from app.services.privacy.policy import voiceprints_allowed_for_file
+from app.services.voiceprint_upgrade.control import upgrade_in_progress
 from app.utils.websocket_notify import send_ws_event
 from app.utils.websocket_notify import send_ws_event_for_file
 
@@ -178,6 +179,14 @@ def recluster_all_speakers(
         threshold: Optional clustering threshold override.
     """
     from app.utils.task_lock import task_lock_manager
+
+    with session_scope() as db:
+        upgrading = upgrade_in_progress(db)
+    if upgrading:
+        # Queued before the run opened: re-clustering a half-filled speakers_v5 would dissolve
+        # every cluster whose members are not migrated yet.
+        logger.info("Re-cluster for user %d skipped: the voiceprint upgrade is running", user_id)
+        return {"status": "skipped", "reason": "voiceprint_upgrade_running"}
 
     lock_key = f"recluster_speakers_user_{user_id}"
 

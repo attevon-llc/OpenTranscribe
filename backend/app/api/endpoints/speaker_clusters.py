@@ -42,6 +42,7 @@ from app.services.speaker_cluster_queries import longest_segment_of_speaker
 from app.services.speaker_cluster_queries import speaker_of_user_by_uuid
 from app.services.speaker_cluster_queries import speaker_totals
 from app.services.speaker_clustering_service import SpeakerClusteringService
+from app.services.voiceprint_upgrade.control import require_no_upgrade
 from app.utils.uuid_parse import parse_uuid_or_none
 
 logger = logging.getLogger(__name__)
@@ -114,9 +115,12 @@ def trigger_recluster(
     Answers **409** ``voiceprints_disabled`` (with the layer that turned it off in
     ``locked_by``) when the caller's active scope has voiceprint matching switched off
     (issue #1280). The task itself re-checks every scope it touches at run time and
-    leaves a scope that is off exactly as it is.
+    leaves a scope that is off exactly as it is. Answers **409**
+    ``voiceprint_upgrade_running`` while the voiceprint upgrade runs: ``speakers_v5`` then
+    holds only the profiles migrated so far.
     """
     require_voiceprints(db, user_id=current_user.id, organization_id=ctx.org_id)
+    require_no_upgrade(db)
     try:
         from app.core import queues
         from app.tasks import speaker_clustering

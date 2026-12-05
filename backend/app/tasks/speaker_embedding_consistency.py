@@ -33,6 +33,7 @@ from app.core.queues import GPUPriority
 from app.core.redis import get_redis
 from app.db.session_utils import session_scope
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.voiceprint_upgrade.control import upgrade_in_progress
 from app.tasks.embedding_consistency_run import LOCK_TTL as _LOCK_TTL
 from app.tasks.embedding_consistency_run import ORCHESTRATOR_MAX_HOLD
 from app.tasks.embedding_consistency_run import REDIS_LOCK_KEY as _REDIS_LOCK_KEY
@@ -442,6 +443,13 @@ def speaker_embedding_consistency_check_task(
         manual: If True, triggered by admin UI (always runs even if recently ran).
         user_id: Admin user ID for WebSocket notifications (default 1 for beat schedule).
     """
+    with session_scope() as db:
+        upgrading = upgrade_in_progress(db)
+    if upgrading:
+        # speakers_v5 holds only the profiles migrated so far: every unmigrated speaker would
+        # read as "missing" and be repaired with the legacy extractor.
+        logger.info("Embedding consistency check skipped: the voiceprint upgrade is running")
+        return {"status": "skipped", "reason": "voiceprint_upgrade_running"}
     r = get_redis()
     run_id = str(self.request.id or uuid4())
 

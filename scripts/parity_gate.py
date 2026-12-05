@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline.
+
+Tolerances live in ``docs/benchmark-corpus/parity_thresholds.json`` (the single home). Each rule
+names a ``metric`` read from the score file's ``aggregate``, a ``direction``, and either
+``max_delta_abs`` (allowed move in the bad direction against the ``baseline`` file#metric), an
+absolute ``bound``, or both. A metric absent from the scores, an unreadable baseline, an unknown
+schema or a family with no rules is an input error, never a pass.
+
+Usage::
+
+    python3 scripts/parity_gate.py --scores SCORES.json \\
+        --thresholds docs/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
+
+Exit codes: 0 pass, 1 regression, 2 input or schema error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCORE_SCHEMA = 'ot-parity-score/v1'
+THRESHOLD_SCHEMA = 'ot-parity-thresholds/v1'
+_EPS = 1e-9  # float slack so a move of exactly the allowance passes
+
+
+class InputError(Exception):
+    """Bad input: exit code 2."""
+
+
+@dataclass(frozen=True)
+class Row:
+    key: str
+    value: float
+    baseline: float | None
+    delta: float | None
+    allowed: str
+    ok: bool
+
+
+def _load(path: Path, schema: str) -> dict:
+    try:
+        doc: dict = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise InputError(f'cannot read {path}: {exc}') from exc
+    if doc.get('schema') != schema:
+        raise InputError(f'{path}: schema {doc.get("schema")!r}, expected {schema!r}')
+    return doc
+
+
+def _metric(scores: dict, name: str, where: str) -> float:
+    agg = scores.get('aggregate', {})
+    agg = agg.get('metrics', agg)
+    try:
+        return float(agg[name]['value'])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise InputError(f'{where}: no aggregate metric {name!r} with a value') from exc
+
+
+def _baseline(ref: str, metric: str) -> float:
+    path_text, _, key = ref.partition('#')
+    path = Path(path_text)
+    path = path if path.is_absolute() else REPO / path
+    return _metric(_load(path, SCORE_SCHEMA), key or metric, str(path))
+
+
+def _evaluate(key: str, rule: dict, scores: dict) -> Row:
+    metric = rule.get('metric', key)
+    lower = rule['direction'] == 'lower_is_better'
+    if rule['direction'] not in ('lower_is_better', 'higher_is_better'):
+        raise InputError(f'{key}: unknown direction {rule["direction"]!r}')
+    if 'max_delta_abs' not in rule and 'bound' not in rule:
+        raise InputError(f'{key}: needs max_delta_abs or bound')
+    value = _metric(scores, metric, 'scores')
+    base = delta = None
+    ok = True
+    allowed = []
+    if 'max_delta_abs' in rule:
+        base = _baseline(rule['baseline'], metric) if 'baseline' in rule else None
+        if base is None:
+            raise InputError(f'{key}: max_delta_abs needs a baseline')
+        delta = value - base
+        ok &= (delta if lower else -delta) <= rule['max_delta_abs'] + _EPS
+        allowed.append(f'{"+" if lower else "-"}{rule["max_delta_abs"]:g}')
+    if 'bound' in rule:
+        ok &= value <= rule['bound'] + _EPS if lower else value >= rule['bound'] - _EPS
+        allowed.append(f'{"<=" if lower else ">="} {rule["bound"]:g}')
+    return Row(key, value, base, delta, ' and '.join(allowed), bool(ok))
+
+
+def _table(rows: list[Row], family: str) -> str:
+    def fmt(x: float | None) -> str:
+        return '-' if x is None else f'{x:.6g}'
+
+    lines = [
+        f'Parity gate, family `{family}`',
+        '',
+        '| metric | baseline | value | delta | allowed | result |',
+        '|---|---|---|---|---|---|',
+    ]
+    for r in rows:
+        name = r.key.split('.', 1)[-1]
+        lines.append(
+            f'| {name} | {fmt(r.baseline)} | {fmt(r.value)} | {fmt(r.delta)} | {r.allowed} '
+            f'| {"pass" if r.ok else "FAIL"} |'
+        )
+    return '\n'.join(lines) + '\n'
+
+
+def run(scores_path: Path, thresholds_path: Path, family: str) -> tuple[int, str]:
+    """Return ``(exit_code, markdown)``; raises InputError on bad input."""
+    scores = _load(scores_path, SCORE_SCHEMA)
+    rules = _load(thresholds_path, THRESHOLD_SCHEMA)['metrics']
+    selected = {k: v for k, v in rules.items() if v.get('family') == family}
+    if not selected:
+        raise InputError(f'no thresholds for family {family!r}')
+    rows = [_evaluate(k, v, scores) for k, v in sorted(selected.items())]
+    return (0 if all(r.ok for r in rows) else 1), _table(rows, family)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--scores', type=Path, required=True)
+    parser.add_argument('--thresholds', type=Path, required=True)
+    parser.add_argument('--family', required=True)
+    parser.add_argument('--report', type=Path)
+    args = parser.parse_args()
+    try:
+        code, table = run(args.scores, args.thresholds, args.family)
+    except InputError as exc:
+        print(f'parity_gate: {exc}', file=sys.stderr)
+        return 2
+    print(table, end='')
+    if args.report:
+        args.report.write_text(table)
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

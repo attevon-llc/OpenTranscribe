@@ -41,6 +41,22 @@
    Rust builds use `CARGO_TARGET_DIR=/mnt/nvm/repos/transcribe-app/.claude/tmp/cargo-target/<lane>`
    (git-ignored, inside the repo folder [MP §9]). Remove the worktree and the target dir when the
    lane merges.
+   - **Bounded targets (owner rule, 2026-12-05; the disk reached 93%).** Build with
+     `CARGO_INCREMENTAL=0`. `engine/Cargo.toml` keeps `[profile.dev]` small for every lane and
+     CI: `debug = "line-tables-only"` (file and line backtraces only), `incremental = false`,
+     and `[profile.dev.package."*"] debug = false` for dependencies; `test` inherits `dev`
+     (Cargo profiles reference, https://doc.rust-lang.org/cargo/reference/profiles.html). Do
+     not widen them in a lane; a debugging session sets `CARGO_PROFILE_DEV_DEBUG=full` in its
+     own shell instead.
+   - **Cleaning.** At lane end, record the peak with
+     `du -sh .claude/tmp/cargo-target/<lane>`, run
+     `cargo clean --target-dir /mnt/nvm/repos/transcribe-app/.claude/tmp/cargo-target/<lane>`
+     from `engine/`, and put the size in the report. The coordinator runs the same `cargo clean`
+     for every merged or abandoned lane's dir when it merges, and checks
+     `du -sh .claude/tmp/cargo-target/*` before each sweep. `cargo-sweep` is not used: its
+     README marks it unmaintained.
+   - **Upstream crates.** An avencera crate is cloned at `/mnt/nvm/repos/<crate>` and changed
+     on a local branch there. No PR and no push until our end-to-end build passes.
 2. **Light checks only.** Unit, property and contract tests for the touched code, with each new
    test **watched failing first**; hooks on touched files through
    `scripts/safe-precommit.sh run --files <paths>`. **No stack, GPU, compose, container,

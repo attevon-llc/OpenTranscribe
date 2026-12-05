@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -24,6 +25,7 @@ class ASRProvider(StrEnum):
     AWS = "aws"
     SPEECHMATICS = "speechmatics"
     GLADIA = "gladia"
+    OPENAI_COMPATIBLE = "openai_compatible"
     PYANNOTE = "pyannote"
 
 
@@ -100,6 +102,19 @@ def _validate_base_url_value(base_url: str | None) -> str | None:
     if not re.match(r"^https?://", stripped, re.IGNORECASE):
         raise ValueError("base_url must begin with http:// or https://")
     return stripped
+
+
+def _require_base_url_for_provider(provider: str | None, base_url: str | None) -> None:
+    """``openai_compatible`` has no vendor default: a base URL (without credentials) is required."""
+    if provider != "openai_compatible":
+        return
+    if not base_url or not base_url.strip():
+        raise ValueError("base_url is required for the openai_compatible provider")
+    parts = urlsplit(base_url.strip())
+    if not parts.hostname:
+        raise ValueError("base_url must include a host")
+    if parts.username or parts.password:
+        raise ValueError("base_url must not contain credentials; use the API key field")
 
 
 def _validate_api_key_length_value(api_key: str | None) -> str | None:
@@ -226,6 +241,7 @@ class UserASRSettingsCreate(UserASRSettingsBase):
     @model_validator(mode="after")
     def validate_region_for_provider(self) -> "UserASRSettingsCreate":
         _validate_region_for_provider(self.provider.value, self.region)
+        _require_base_url_for_provider(self.provider.value, self.base_url)
         return self
 
 
@@ -306,6 +322,7 @@ class ASRConnectionTestRequest(BaseModel):
     @model_validator(mode="after")
     def validate_region_for_provider(self) -> "ASRConnectionTestRequest":
         _validate_region_for_provider(self.provider.value, self.region)
+        _require_base_url_for_provider(self.provider.value, self.base_url)
         return self
 
 

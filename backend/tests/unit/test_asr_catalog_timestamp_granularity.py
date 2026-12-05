@@ -231,7 +231,41 @@ def _pyannote(tmp_path, model: str, monkeypatch) -> list[ASRSegment]:
     return segments
 
 
+def _openai_compatible(tmp_path, model: str, monkeypatch) -> list[ASRSegment]:
+    import httpx2
+
+    from app.services.asr import openai_compatible_provider as module
+    from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
+    from tests.helpers import stub_public_dns
+
+    stub_public_dns(monkeypatch, domain="asr.example.com")
+    body = {
+        "text": "hello world",
+        "segments": [{"start": 0.0, "end": 1.0, "text": "hello world"}],
+        "words": [
+            {"word": "hello", "start": 0.0, "end": 0.5},
+            {"word": "world", "start": 0.6, "end": 1.0},
+        ],
+    }
+    real = module._http_client
+    monkeypatch.setattr(
+        module,
+        "_http_client",
+        lambda **kw: real(
+            transport=httpx2.MockTransport(lambda r: httpx2.Response(200, json=body)), **kw
+        ),
+    )
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF....WAVEfmt ")
+    return (
+        OpenAICompatibleProvider(None, model, "https://asr.example.com")
+        .transcribe(str(audio), ASRConfig(language="en"))
+        .segments
+    )
+
+
 RUNNERS = {
+    "openai_compatible": _openai_compatible,
     "deepgram": _deepgram,
     "assemblyai": _assemblyai,
     "openai": _openai,

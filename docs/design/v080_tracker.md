@@ -35,15 +35,16 @@ when their lane merges and when a wave verifies it.
 |---|---|---|---|
 | 779 unit + e2e survivors | #779 | ✅ merged | Backlog 20 → 6; the e2e tests are pending wave T1 |
 | 1232 metrics (D), provider (B), TEI (C), telemetry tidy | #1232 | ✅ merged | `local` removed (D21); `remote` + TEI only; T1 checks TEI health, offline mode and the sm_86 image |
-| 1232 versioned indices (A) | #1232 | running | |
+| 1232 versioned indices (A) | #1232 | ✅ merged | v475, alias swap, rollback, durable run record |
 | 1076 quality gate (E-S1) | #1076 | ✅ merged | Pins the ACL-filter recall bug |
-| 1076 ACL prefilter fix (E-S2) | #1076 | running | |
-| 1076 rest + 978 phase 2 (search phase 2) | #1076 #978 | planned | `v080_search_phase2_plan.md`: 14 lanes after A and E-S2; owner Qs answered with the recommended defaults |
+| 1076 ACL prefilter fix (E-S2) | #1076 | ✅ merged | |
+| 1076 rest + 978 phase 2 (search phase 2) | #1076 #978 | ✅ merged | SM-A..E (v476, v477) and SQ-E, F, H, L, M, P, Q, R, S; wave 3 reds being fixed (below) |
 | 883 guard / provider / UI | #883 | ✅ merged | T1 regenerates openapi, the types and the provider docs table |
 | 1196 text-only label (P1) | #1196 | ✅ merged | Phase 2 (audio and video muting) is in Wave 3 |
 | 1393 service tokens API | #1393 | ✅ merged | Migration v473 |
-| 1393 service tokens UI | #1393 | running | Clears the API's strict-xfail route-caller tests |
-| 1213 chat source deletion API + UI | #1213 | integrating | Merging release in and re-chaining v474 → v473 |
+| 1393 service tokens UI | #1393 | ✅ merged | |
+| 1213 chat source deletion API + UI | #1213 | ✅ merged | v474; existence-oracle privacy fix included |
+| Gate image environment | — | ✅ merged | The containerised gate runs the full suite; fixed a tokenless model download that sent the stored HF token |
 | 468 CLA docs | #468 | done, held | Merge only after the owner publishes the CLA gist and installs cla-assistant.io |
 | 1315 offline embedding fix | #1315 | moot | v3 is deleted in v0.8.0 (Wave E) |
 | 778 collection speed | #778 | pending | Needs a quiet-host measurement |
@@ -52,11 +53,11 @@ when their lane merges and when a wave verifies it.
 
 | Wave | Plan | Status |
 |---|---|---|
-| W0 baseline, gates, spikes | `v080_opt_wave0_baseline_and_gates_plan.md` | ✅ L0-A, L0-B, L0-C and L0-F merged; L0-D, L0-E and L0-H (native Whisper spike) running; then M0 and L0-G |
-| W1 engine foundation and data path | `v080_opt_wave1_plan.md` | plan being written (Fable) |
-| W2 batch ASR and full pipeline | `v080_opt_wave2_plan.md` | plan being written (Fable) |
-| WN native Rust Whisper | `v080_opt_wn_native_whisper_plan.md` | planned: 16 lanes; GN target 2027-02-12, committed 2027-02-26 |
-| WE speaker-embedding cutover | `v080_opt_waveE_plan.md` | planned: 7 lanes |
+| W0 baseline, gates, spikes | `v080_opt_wave0_baseline_and_gates_plan.md` | ✅ L0-A..F and L0-H merged. **M0 (v0.7.0 baseline + spikes S1–S14) not yet run**: needs a quiet host; it is G0 |
+| W1 engine foundation and data path | `v080_opt_wave1_plan.md` | ✅ L1-A, B, C, D (parent side), E, F (+ card identity rules), G, G2a, G3 (mixed-area builds, offline builder), H, I, J, K merged. Waiting on G0: L1-D decoder child, L1-G2b DevicePcm |
+| W2 batch ASR and full pipeline | `v080_opt_wave2_plan.md` | ✅ L2-0 merged. Coding: L2-C, L2-D, L2-H, L2-F, L2-N. Next: L2-A, L2-B, then L2-K, L2-I, L2-L, L2-E, L2-G |
+| WN native Rust Whisper | `v080_opt_wn_native_whisper_plan.md` | ✅ LN-A, B1, B2, B3, B4, C1, C2, C3 merged; all seven kernel areas built (391c3c852). K-1 on the 3080 Ti: most rows pass (many bit-exact); 8 rows over max_ulp 2 (layernorm offset case, decoder attention/combine, gemv_2) being fixed. Next: CUDA lane device, LN-C4, LN-C5, LN-D, LN-H, LN-K |
+| WE speaker-embedding cutover | `v080_opt_waveE_plan.md` | ✅ LE-A (v479, repository, speakers_v5), LE-F merged. Next: LE-B, then C1, C2, D, E. Open: the v5 fingerprint's model revision and sha are unset until the engine model manifest is locked |
 | W3 post-processing, parity, torch removal, #1196 P2 | `v080_opt_wave3_plan.md` | planned: 16 lanes |
 | W4 live transcription and live speaker ID | `v080_opt_wave4_plan.md` | planned: 11 lanes |
 | W5 local load and soak (GA gate), W6 AWS | `v080_opt_wave5_wave6_plan.md` | planned |
@@ -65,11 +66,15 @@ when their lane merges and when a wave verifies it.
 
 | Wave | Covers | Result |
 |---|---|---|
-| T1 | The non-optimization batch (#779, #883, #1196 P1, #1232 A–D, #1076 S1–S2, #1393, #1213, #274) plus the W0 tooling | pending: after #1213 and the #1393 UI merge |
+| T1 | The non-optimization batch (#779, #883, #1196 P1, #1232 A–D, #1076 S1–S2, #1393, #1213, #274) plus the W0 tooling | Run on the host venv; reds fixed by the follow-up lanes |
+| T2 (wave 2) | Search phase 2, the first engine lanes; first run of the gate inside the backend image | ~263 errors: fresh-install synonym blocker (fixed), gate image environment (fixed) |
+| T3 (wave 3, 2385176a9) | T2 fixes + L1-F, LN-B1/B3/C2, spike guards, search guard fixes; containerised gate on `otfresh-v080w2` (GPU 1) | Unit/API 30 failed / 33,987 passed; integration 11 failed / 515 passed; FIPS, parity, GPU, diar-native CUDA, schema drift all green. Reds sent to two fix lanes (search; engine overlay and shell) |
 
 ## Owner actions outstanding
 
 - #468: publish the CLA text from counsel as a public gist, replace `CLA_GIST_URL`, and install the cla-assistant.io app.
 - Before M4: accept the NVIDIA streaming-model licence on the test host, through the model download / setup flow.
 - Before M6 (v0.8.x): request the AWS G and VT vCPU quota.
+- Kernel lanes cannot run the kernel builder (`docker run`; the permission classifier refuses it for some lanes). The coordinator builds through `scripts/kernel-builder.sh` instead; allowing it for lanes is the owner's call.
+- SIGKILL exception for the sandboxed decoder child only (recommended: pidfd SIGKILL after TERM plus grace; containment-only until decided).
 - Decisions batch, to be presented together: D22–D24 and X-1 (W3), the WE throttle, legal-hold and banner audience, DV-8 and DV-9 (W4), D25–D31 (W5/W6), DN-2 to DN-4 (WN), and D5, D7, D9–D13.

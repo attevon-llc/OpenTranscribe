@@ -20,7 +20,7 @@ use crate::kernels::search::align::{AlignBatch, AlignGeometry, encode_items, pac
 use crate::kernels::search::{
     AlignKernels, SearchGeometry, SearchKernels, SearchLane, SearchRules,
 };
-use crate::lane::state::flag;
+use crate::lane::state::{ctl, flag, gstate};
 use crate::parity::ToleranceFile;
 use crate::reference::align::{AlignItem, post, token_prob};
 use crate::reference::search::Arithmetic;
@@ -135,8 +135,8 @@ fn token_prob_row(
         width: 1,
         positions: POSITIONS,
         vocab,
-        ctl_words: 16,
-        gstate_words: 8,
+        ctl_words: ctl::WORDS,
+        gstate_words: gstate::WORDS,
         finished_slots: 1,
     };
     let mut image = LaneImage::new(geo);

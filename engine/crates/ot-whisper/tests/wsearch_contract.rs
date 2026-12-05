@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use ot_whisper::kernels::search::{MAX_CANDIDATES, MAX_POSITIONS, MAX_WIDTH, align, record, step};
-use ot_whisper::lane::state::{ctl, flag};
+use ot_whisper::kernels::search::{MAX_CANDIDATES, MAX_POSITIONS, MAX_WIDTH, align, step};
+use ot_whisper::lane::state::{ctl, flag, gstate};
 
 fn kernel_source(file: &str) -> String {
     let path = format!(
@@ -80,37 +80,34 @@ fn lane_flags_and_record_words_agree_with_the_kernels() {
     }
     let words = constants(&lane, "ctl");
     for (name, host) in [
-        ("WIDTH", record::ctl::WIDTH),
-        ("TEMPERATURE", record::ctl::TEMPERATURE),
-        ("REPETITION_PENALTY", record::ctl::REPETITION_PENALTY),
-        ("SEED_LO", record::ctl::SEED_LO),
-        ("SEED_HI", record::ctl::SEED_HI),
-        ("MAX_LENGTH", record::ctl::MAX_LENGTH),
-        ("LENGTH_PENALTY", record::ctl::LENGTH_PENALTY),
-        ("CANDIDATES", record::ctl::CANDIDATES),
-        ("NUM_HYPOTHESES", record::ctl::NUM_HYPOTHESES),
-        ("SOT_INDEX", record::ctl::SOT_INDEX),
-        ("MAX_INITIAL_TIMESTAMP", record::ctl::MAX_INITIAL_TIMESTAMP),
-        ("WINDOW", record::ctl::WINDOW),
-        ("MODE", record::ctl::MODE),
-        ("MODE_BEAM", record::ctl::MODE_BEAM as usize),
-        ("MODE_GREEDY", record::ctl::MODE_GREEDY as usize),
-        ("MODE_SAMPLE", record::ctl::MODE_SAMPLE as usize),
+        ("WIDTH", ctl::WIDTH),
+        ("TEMPERATURE", ctl::TEMPERATURE),
+        ("REPETITION_PENALTY", ctl::REPETITION_PENALTY),
+        ("SEED_LO", ctl::SEED_LO),
+        ("SEED_HI", ctl::SEED_HI),
+        ("MAX_LENGTH", ctl::MAX_LENGTH),
+        ("LENGTH_PENALTY", ctl::LENGTH_PENALTY),
+        ("CANDIDATES", ctl::CANDIDATES),
+        ("NUM_HYPOTHESES", ctl::NUM_HYPOTHESES),
+        ("SOT_INDEX", ctl::SOT_INDEX),
+        ("MAX_INITIAL_TIMESTAMP", ctl::MAX_INITIAL_TIMESTAMP),
+        ("WINDOW", ctl::WINDOW),
+        ("MODE", ctl::MODE),
+        ("MODE_BEAM", ctl::MODE_BEAM as usize),
+        ("MODE_GREEDY", ctl::MODE_GREEDY as usize),
+        ("MODE_SAMPLE", ctl::MODE_SAMPLE as usize),
     ] {
         expect(&words, name, host);
     }
-    // LN-C1's words keep their places.
-    assert_eq!(record::ctl::WIDTH, ctl::WIDTH);
-    assert_eq!(record::ctl::MAX_LENGTH, ctl::MAX_LENGTH);
     let counters = constants(&lane, "gstate");
     for (name, host) in [
-        ("FINISHED", record::gstate::FINISHED),
-        ("TOP_FINISHED", record::gstate::TOP_FINISHED),
-        ("STORED", record::gstate::STORED),
-        ("STATUS", record::gstate::STATUS),
-        ("PHASE", record::gstate::PHASE),
-        ("RUNNING", record::gstate::RUNNING as usize),
-        ("DONE", record::gstate::DONE as usize),
+        ("FINISHED", gstate::FINISHED),
+        ("TOP_FINISHED", gstate::TOP_FINISHED),
+        ("STORED", gstate::STORED),
+        ("STATUS", gstate::STATUS),
+        ("PHASE", gstate::PHASE),
+        ("RUNNING", gstate::RUNNING as usize),
+        ("DONE", gstate::DONE as usize),
     ] {
         expect(&counters, name, host);
     }

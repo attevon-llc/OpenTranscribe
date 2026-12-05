@@ -10,16 +10,18 @@
 //! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`), and
 //! [`crate::reference::align`] for `walign` and `wsearch_token_prob`.
 //!
-//! The lane buffers are LN-C1's table (plan section 5.0) as LN-C2 extends it: [`record`] holds
-//! the `ctl` and `gstate` words the kernels read, `tests/wsearch_contract.rs` keeps it equal to
-//! the kernel source and to [`crate::lane::state`], and a lane checks its buffers against
-//! [`SearchGeometry`] once, so a captured step cannot index outside them.
+//! The lane buffers are LN-C1's table (plan section 5.0) as LN-C2 extends it: the kernels read the
+//! `flag`, `ctl` and `gstate` words of [`crate::lane::state`] (`tests/wsearch_contract.rs` keeps
+//! the kernel source equal to it), and a lane checks its buffers against [`SearchGeometry`] once,
+//! so a captured step cannot index outside them.
 
 pub mod align;
 pub mod step;
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
 use cudakit::{Error, check_len, element_count};
+
+use crate::lane::state::{ctl, gstate};
 
 pub use align::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
 pub use step::SearchKernels;
@@ -38,63 +40,6 @@ pub const MAX_WIDTH: usize = 8;
 
 /// The most positions a row may hold: the kernels size shared arrays with it (`MAX_POSITIONS`).
 pub const MAX_POSITIONS: usize = 448;
-
-/// The words of the lane records the search kernels read: the kernel source's
-/// `wsearch::lane::{ctl, gstate}`.
-///
-/// LN-C1's `ctl` words `0..=5` are [`crate::lane::state::ctl`]'s; the rest, and `gstate`, are
-/// LN-C2's additions to that table (plan section 5.0), mirrored here so this lane builds alone.
-/// When LN-C2's lane state merges, these become re-exports of it.
-pub mod record {
-    /// Words of a group's `ctl` record.
-    pub mod ctl {
-        pub use crate::lane::state::ctl::{
-            MAX_LENGTH, REPETITION_PENALTY, SEED_HI, SEED_LO, TEMPERATURE, WIDTH,
-        };
-        /// Length penalty, `f32`.
-        pub const LENGTH_PENALTY: usize = 6;
-        /// Finished candidates that end a beam window, `round(W × patience)`.
-        pub const CANDIDATES: usize = 7;
-        /// Hypotheses returned.
-        pub const NUM_HYPOTHESES: usize = 8;
-        /// Index of `<|startoftranscript|>` in the prompt.
-        pub const SOT_INDEX: usize = 9;
-        /// Max initial timestamp index.
-        pub const MAX_INITIAL_TIMESTAMP: usize = 10;
-        /// Window index of the sampling key.
-        pub const WINDOW: usize = 11;
-        /// How the rows choose: [`MODE_BEAM`], [`MODE_GREEDY`] or [`MODE_SAMPLE`].
-        pub const MODE: usize = 12;
-        /// Words a record needs at least.
-        pub const MIN_WORDS: usize = MODE + 1;
-        /// Beam search over `WIDTH` beams.
-        pub const MODE_BEAM: u32 = 0;
-        /// One greedy row.
-        pub const MODE_GREEDY: u32 = 1;
-        /// `WIDTH` sampled rows.
-        pub const MODE_SAMPLE: u32 = 2;
-    }
-
-    /// Words of a group's `gstate` record: the search counters kept between steps.
-    pub mod gstate {
-        /// Hypotheses finished so far.
-        pub const FINISHED: usize = 0;
-        /// 1 once a top beam candidate has finished.
-        pub const TOP_FINISHED: usize = 1;
-        /// Finished candidates held in `fin_*`.
-        pub const STORED: usize = 2;
-        /// [`RUNNING`] or [`DONE`].
-        pub const STATUS: usize = 3;
-        /// 0 while the prompt is fed, 1 once the first token has been chosen.
-        pub const PHASE: usize = 4;
-        /// Words a record needs at least.
-        pub const MIN_WORDS: usize = PHASE + 1;
-        /// The group is decoding.
-        pub const RUNNING: u32 = 0;
-        /// The group has finished.
-        pub const DONE: u32 = 1;
-    }
-}
 
 /// The lane's geometry as the search kernels see it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,8 +85,7 @@ impl SearchGeometry {
         if self.positions == 0 || self.positions > MAX_POSITIONS {
             return refuse("positions must be in 1..=448 (the kernels' shared arrays)");
         }
-        if self.ctl_words < record::ctl::MIN_WORDS || self.gstate_words < record::gstate::MIN_WORDS
-        {
+        if self.ctl_words <= ctl::MODE || self.gstate_words <= gstate::PHASE {
             return refuse("a ctl or gstate record is shorter than the words the kernels read");
         }
         if self.finished_slots == 0 {

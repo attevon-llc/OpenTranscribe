@@ -27,6 +27,7 @@ use crate::kernels::search::{
     MAX_CANDIDATES, MAX_POSITIONS, MAX_WIDTH, SearchBuffers, SearchGeometry, SearchKernels,
     SearchLane, SearchRules,
 };
+use crate::lane::state::{ctl, gstate};
 use crate::parity::{Agreement, ToleranceFile, compare_f32};
 use crate::reference::search::{Arithmetic, BeamParams, Strategy, WindowSearch, decode_window};
 use crate::search::Hypothesis;
@@ -236,8 +237,8 @@ fn replay_lane(
         width: MAX_WIDTH,
         positions: MAX_POSITIONS,
         vocab: special.vocab_size(),
-        ctl_words: 16,
-        gstate_words: 8,
+        ctl_words: ctl::WORDS,
+        gstate_words: gstate::WORDS,
         finished_slots: candidates + MAX_WIDTH - 1,
     };
     let mut image = LaneImage::new(geo);

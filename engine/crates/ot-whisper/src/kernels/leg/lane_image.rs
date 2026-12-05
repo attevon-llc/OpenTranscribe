@@ -4,8 +4,8 @@
 //! validated search, every counter zero.
 
 use super::LegError;
-use crate::kernels::search::{SearchGeometry, record};
-use crate::lane::state::flag;
+use crate::kernels::search::SearchGeometry;
+use crate::lane::state::{ctl, flag, gstate};
 use crate::reference::search::{BeamParams, Strategy, WindowSearch, prompt_layout};
 use crate::search::{Hypothesis, best_first, final_score, step_limit};
 
@@ -95,10 +95,10 @@ impl LaneImage {
         let (mode, rows, candidates, num_hypotheses) = match search.strategy {
             Strategy::Beam { width, patience } if width > 1 => {
                 let c = BeamParams::max_candidates(width, patience);
-                (record::ctl::MODE_BEAM, width, c, search.num_hypotheses)
+                (ctl::MODE_BEAM, width, c, search.num_hypotheses)
             }
-            Strategy::Beam { .. } => (record::ctl::MODE_GREEDY, 1, 1, 1),
-            Strategy::Sample { best_of, .. } => (record::ctl::MODE_SAMPLE, best_of, 1, best_of),
+            Strategy::Beam { .. } => (ctl::MODE_GREEDY, 1, 1, 1),
+            Strategy::Sample { best_of, .. } => (ctl::MODE_SAMPLE, best_of, 1, best_of),
         };
         if prompt.len() > t || rows > w || candidates + w > self.geo.finished_slots + 1 {
             return Err(oracle(format!(
@@ -118,15 +118,15 @@ impl LaneImage {
                 0
             };
         let c = &mut self.ctl[g * self.geo.ctl_words..(g + 1) * self.geo.ctl_words];
-        c[record::ctl::WIDTH] = word(rows);
-        c[record::ctl::REPETITION_PENALTY] = search.rules.repetition_penalty.to_bits();
-        c[record::ctl::MAX_LENGTH] = word(limit);
-        c[record::ctl::LENGTH_PENALTY] = search.length_penalty.to_bits();
-        c[record::ctl::CANDIDATES] = word(candidates);
-        c[record::ctl::NUM_HYPOTHESES] = word(num_hypotheses);
-        c[record::ctl::SOT_INDEX] = word(layout.sot_index);
-        c[record::ctl::MAX_INITIAL_TIMESTAMP] = search.max_initial_timestamp_index;
-        c[record::ctl::MODE] = mode;
+        c[ctl::WIDTH] = word(rows);
+        c[ctl::REPETITION_PENALTY] = search.rules.repetition_penalty.to_bits();
+        c[ctl::MAX_LENGTH] = word(limit);
+        c[ctl::LENGTH_PENALTY] = search.length_penalty.to_bits();
+        c[ctl::CANDIDATES] = word(candidates);
+        c[ctl::NUM_HYPOTHESES] = word(num_hypotheses);
+        c[ctl::SOT_INDEX] = word(layout.sot_index);
+        c[ctl::MAX_INITIAL_TIMESTAMP] = search.max_initial_timestamp_index;
+        c[ctl::MODE] = mode;
         if let Strategy::Sample {
             temperature,
             seed,
@@ -134,10 +134,10 @@ impl LaneImage {
             ..
         } = search.strategy
         {
-            c[record::ctl::TEMPERATURE] = temperature.to_bits();
-            c[record::ctl::SEED_LO] = word(usize::try_from(seed & 0xFFFF_FFFF).unwrap_or(0));
-            c[record::ctl::SEED_HI] = word(usize::try_from(seed >> 32).unwrap_or(0));
-            c[record::ctl::WINDOW] = window;
+            c[ctl::TEMPERATURE] = temperature.to_bits();
+            c[ctl::SEED_LO] = word(usize::try_from(seed & 0xFFFF_FFFF).unwrap_or(0));
+            c[ctl::SEED_HI] = word(usize::try_from(seed >> 32).unwrap_or(0));
+            c[ctl::WINDOW] = window;
         }
         Ok(())
     }
@@ -145,7 +145,7 @@ impl LaneImage {
     /// Whether group `g` has finished.
     #[must_use]
     pub fn done(&self, g: usize) -> bool {
-        self.gstate[g * self.geo.gstate_words + record::gstate::STATUS] == record::gstate::DONE
+        self.gstate[g * self.geo.gstate_words + gstate::STATUS] == gstate::DONE
     }
 
     /// The rows of group `g` the next step reads logits for, each with the token it is fed.
@@ -153,7 +153,7 @@ impl LaneImage {
     pub fn fed(&self, g: usize) -> Vec<(usize, u32)> {
         let (t, w) = (self.geo.positions, self.geo.width);
         let row0 = g * w;
-        let phase = self.gstate[g * self.geo.gstate_words + record::gstate::PHASE];
+        let phase = self.gstate[g * self.geo.gstate_words + gstate::PHASE];
         let rows = if phase == 0 {
             row0..row0 + 1
         } else {
@@ -188,8 +188,8 @@ impl LaneImage {
         let lp = search.length_penalty;
         let c = &self.ctl[g * self.geo.ctl_words..(g + 1) * self.geo.ctl_words];
         let mut out = Vec::new();
-        if c[record::ctl::MODE] == record::ctl::MODE_BEAM {
-            let stored = self.gstate[g * self.geo.gstate_words + record::gstate::STORED] as usize;
+        if c[ctl::MODE] == ctl::MODE_BEAM {
+            let stored = self.gstate[g * self.geo.gstate_words + gstate::STORED] as usize;
             for slot in g * f..g * f + stored.min(f) {
                 let len = usize::try_from(self.fin_len[slot]).ok()?;
                 let tokens = self.walk(&self.fin_hist[slot * t..(slot + 1) * t], plen, len)?;
@@ -198,9 +198,9 @@ impl LaneImage {
                     tokens,
                 });
             }
-            return Some(best_first(out, c[record::ctl::NUM_HYPOTHESES] as usize));
+            return Some(best_first(out, c[ctl::NUM_HYPOTHESES] as usize));
         }
-        for r in row0..row0 + c[record::ctl::WIDTH] as usize {
+        for r in row0..row0 + c[ctl::WIDTH] as usize {
             let len = usize::try_from(self.len[r]).ok()?;
             let tokens = self.walk(&self.hist[r * t..(r + 1) * t], plen, len)?;
             out.push(Hypothesis {
@@ -225,8 +225,8 @@ mod tests {
             width: 2,
             positions: 8,
             vocab: 40,
-            ctl_words: 16,
-            gstate_words: 8,
+            ctl_words: ctl::WORDS,
+            gstate_words: gstate::WORDS,
             finished_slots: 3,
         }
     }
@@ -261,16 +261,16 @@ mod tests {
         image.admit(1, &[11, 13], &beam).unwrap();
         assert_eq!(image.fed(1), [(2, 11)]);
         assert_eq!(image.flags[2], flag::ACTIVE);
-        assert_eq!(image.ctl[16 + record::ctl::MODE], record::ctl::MODE_BEAM);
+        assert_eq!(image.ctl[16 + ctl::MODE], ctl::MODE_BEAM);
         let limit = step_limit(2, Some(4)).unwrap();
-        assert_eq!(image.ctl[16 + record::ctl::MAX_LENGTH] as usize, limit);
+        assert_eq!(image.ctl[16 + ctl::MAX_LENGTH] as usize, limit);
         // A finished hypothesis of two tokens: position 2 from row 3, position 3 from row 2.
         image.tok[3 * 8 + 2] = 5;
         image.tok[2 * 8 + 3] = 6;
         image.fin_hist[3 * 8..4 * 8].copy_from_slice(&[2, 2, 3, 2, -1, -1, -1, -1]);
         image.fin_len[3] = 2;
         image.fin_score[3] = -1.0;
-        image.gstate[8 + record::gstate::STORED] = 1;
+        image.gstate[8 + gstate::STORED] = 1;
         let got = image.hypotheses(1, &beam).unwrap();
         assert_eq!(
             got,

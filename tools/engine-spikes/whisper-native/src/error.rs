@@ -30,6 +30,9 @@ pub enum Error {
     /// The tokenizer failed
     #[error("tokenizer: {0}")]
     Tokenizer(String),
+    /// The driver, cuBLASLt or cudakit failed
+    #[error("cuda: {0}")]
+    Gpu(String),
     /// A file's SHA-256 differs from the manifest's
     #[error("{path}: sha256 {actual}, manifest says {expected}")]
     Checksum {
@@ -40,6 +43,13 @@ pub enum Error {
         /// The file's hash
         actual: String,
     },
+}
+
+#[cfg(feature = "cuda")]
+impl From<cudakit::Error> for Error {
+    fn from(e: cudakit::Error) -> Self {
+        Self::Gpu(e.to_string())
+    }
 }
 
 /// Shorthand for this crate's results

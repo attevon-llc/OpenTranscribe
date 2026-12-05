@@ -2,8 +2,8 @@
 //!
 //! CTranslate2 scores a hypothesis by its summed log probability (the end token's included)
 //! divided by `length ^ length_penalty`, where the length excludes the end token
-//! (`src/decoding.cc:217-232, 254-268` at v4.8.4). faster-whisper undoes the division to report
-//! an average log probability over `length + 1` tokens (`transcribe.py:1461-1464`).
+//! (`src/decoding.cc:189-204, 237-254` at v4.8.4). faster-whisper undoes the division to report
+//! an average log probability over `length + 1` tokens (`transcribe.py:1462-1466`).
 
 use super::DecodeError;
 use super::options::MAX_TARGET_POSITIONS;
@@ -20,9 +20,9 @@ pub struct Hypothesis {
 /// The number of decoding steps a window may take, end token included.
 ///
 /// faster-whisper passes `max_length = len(prompt) + max_new_tokens`, or 448, and refuses more
-/// than 448 (`transcribe.py:1414-1431`). CTranslate2 then decodes at most
+/// than 448 (`transcribe.py:1414-1430`). CTranslate2 then decodes at most
 /// `min(max_length / 2, max_length - start_step)` steps, with `start_step = len(prompt) - 1`
-/// (`src/models/whisper.cc:290, 300` at v4.8.4). For a plain prompt the limit is 224.
+/// (`src/models/whisper.cc:291, 303` at v4.8.4). For a plain prompt the limit is 224.
 ///
 /// # Errors
 ///

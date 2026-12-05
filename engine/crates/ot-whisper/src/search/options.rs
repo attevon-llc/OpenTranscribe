@@ -18,7 +18,7 @@ pub const MAX_BEAM_SIZE: u32 = 8;
 pub const MAX_TARGET_POSITIONS: u32 = 448;
 
 /// When a window is decoded again at a higher temperature (faster-whisper
-/// `generate_with_fallback`, `transcribe.py:1402-1529`).
+/// `generate_with_fallback`, `transcribe.py:1402-1530`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FallbackOptions {
     /// Temperatures tried in order; `0.0` means beam search (or greedy at beam size 1).
@@ -34,7 +34,7 @@ pub struct FallbackOptions {
 }
 
 impl FallbackOptions {
-    /// faster-whisper 1.2.1's `WhisperModel.transcribe` defaults (`transcribe.py:756-787`).
+    /// faster-whisper 1.2.1's `WhisperModel.transcribe` defaults (`transcribe.py:747-787`).
     #[must_use]
     pub fn faster_whisper_defaults() -> Self {
         Self {

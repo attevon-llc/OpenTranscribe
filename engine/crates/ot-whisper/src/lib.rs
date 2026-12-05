@@ -8,7 +8,7 @@
 //! - [`search`]: the host side of decoding. Validated decode options, hypothesis selection,
 //!   the quality rules (compression ratio, log probability, no-speech), temperature fallback,
 //!   segment splitting by timestamp tokens and the hallucination-silence rule.
-//! - `reference::search` (next commit): the host reference of the logit rules, the beam step, the greedy
+//! - [`reference::search`]: the host reference of the logit rules, the beam step, the greedy
 //!   choice and the sampler, given logits. It is the specification the device search kernels
 //!   (LN-B4) are checked against, and it was checked against CTranslate2 4.8.4 itself.
 //!
@@ -18,5 +18,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod reference;
 pub mod search;
 pub mod vocab;

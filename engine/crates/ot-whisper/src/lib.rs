@@ -18,13 +18,24 @@
 //!   choice and the sampler, given logits. It is the specification the device search kernels
 //!   (LN-B4) are checked against, and it was checked against CTranslate2 4.8.4 itself.
 //!
+//! From lane LN-C1 (plan section 5.6):
+//!
+//! - [`export`]: a Hugging Face snapshot to the runtime's layout ([`layout`]) and manifest
+//!   ([`manifest`]), the one exporter (`ot-whisper-bench export-whisper`, and LN-D at
+//!   provisioning).
+//!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
 //! item's docs cite the upstream file and line.
 
-#![forbid(unsafe_code)]
+// `deny`, not `forbid`: the one memory map in [`st`] carries its own `expect` and SAFETY note.
+#![deny(unsafe_code)]
 
+pub mod export;
+pub mod layout;
+pub mod manifest;
 pub mod parity;
 pub mod reference;
 pub mod search;
+pub mod st;
 pub mod vocab;

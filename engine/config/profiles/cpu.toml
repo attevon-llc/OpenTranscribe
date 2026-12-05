@@ -1,0 +1,18 @@
+# GPU profile cpu: no GPU (the lite image). Nothing here depends on a measurement: a CPU run
+# holds no VRAM. Only what differs from defaults.toml is set.
+
+[gpu]
+kernel_tier = "none"
+vram_budget_mb = 0
+headroom_mb = 0
+reserved_external_mb = 0
+
+[models.speakrs-community1]
+mode = "cpu"
+# TF32 is a GPU mode; the CPU path is fp32.
+embedding_math = "fp32"
+graphs = false
+
+[models.speakrs-community1.vram]
+weights_mb = 0
+workspace_mb = 0

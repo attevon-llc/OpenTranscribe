@@ -1,0 +1,13 @@
+# GPU profile rtx3080ti-12g: RTX 3080 Ti 12 GB, sm_86, the gate card.
+# Every number that depends on an M0 row stays pending until docs/benchmark-results/v080/
+# go-no-go.md (L0-G item 3a) exists; `config check` lists them. Only what differs from
+# defaults.toml is set here.
+
+[gpu]
+kernel_tier = "sm86"
+# L0-G item 3a: the card minus what other processes hold.
+vram_budget_mb = { pending = "L0-G item 3a" }
+# L0-G item 3a.
+headroom_mb = { pending = "L0-G item 3a" }
+# L0-G item 3a: the Python GPU worker shares this card in Waves 1-2.
+reserved_external_mb = { pending = "L0-G item 3a" }

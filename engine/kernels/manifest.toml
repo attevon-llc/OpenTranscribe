@@ -54,7 +54,13 @@ entry_points = []
 project = "whisper"
 name = "wsearch"
 state = "source-only"
-entry_points = []
+entry_points = [
+  "wsearch_rules",
+  "wsearch_argmax",
+  "wsearch_sample",
+  "wsearch_logsoftmax_topk",
+  "wsearch_beam_apply",
+]
 
 [[area]]
 project = "whisper"

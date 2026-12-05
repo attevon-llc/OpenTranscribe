@@ -21,7 +21,7 @@
 vram_budget_mb = 11200
 # SWEEP-ONLY (L0-G item 3a): slack for fragmentation, counted inside the budget.
 headroom_mb = 1000
-# SWEEP-ONLY (L0-G item 3a): what the Python GPU worker may hold on this card in Waves 1-2. A
+# SWEEP-ONLY (L0-G item 3a): what the Python GPU worker may hold on this card while it still runs Whisper. A
 # high guess on purpose: too high refuses a lease at load, too low overcommits the card.
 reserved_external_mb = 6000
 

@@ -98,7 +98,9 @@ def _composed_overlays() -> set[Path]:
     files reserve, the part that actually drifts, still comes from the files.
     """
     names: set[str] = set()
-    for assignment in re.findall(r'COMPOSE_FILES="[^"]*"', _script()):
+    # The engine overlay's own helper appends its GPU file (opentr.sh's size is ratcheted).
+    sources = _script() + (REPO_ROOT / "scripts/lib/engine-overlay.sh").read_text(encoding="utf-8")
+    for assignment in re.findall(r'COMPOSE_FILES="[^"]*"', sources):
         names.update(re.findall(r"-f\s+(docker-compose[\w.-]*\.yml)", assignment))
     return {REPO_ROOT / name for name in names if (REPO_ROOT / name).exists()}
 

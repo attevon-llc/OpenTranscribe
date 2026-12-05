@@ -36,6 +36,8 @@ source ./scripts/lib/bench-stack.sh
 source ./scripts/lib/bench-parity.sh
 # shellcheck source=scripts/lib/bench-rag.sh
 source ./scripts/lib/bench-rag.sh
+# shellcheck source=scripts/lib/engine-overlay.sh
+source ./scripts/lib/engine-overlay.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -210,7 +212,7 @@ show_help() {
   echo "                         repoints one worker and leaves five behind just makes two stacks"
   echo "                         fight over one card: GPU_DEVICE_ID, REDACTION_GPU_DEVICE_ID,"
   echo "                         GPU_SCALE_DEVICE_ID, GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID,"
-  echo "                         DIAR_NATIVE_GPU (the sidecar — omitted from this list until #719)."
+  echo "                         DIAR_NATIVE_GPU (the sidecar), ENGINE_GPU_DEVICE_ID (the --with-engine engine)."
   echo "                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own"
   echo "                         card on purpose — co-locating a multi-GB LLM with transcription is"
   echo "                         what that separation prevents); use LLM_TEST_GPU_DEVICE_ID=N ./opentr.sh"
@@ -258,6 +260,7 @@ show_help() {
   echo "                         Default model: Gemma 4 E4B (AWQ), GPU 2. See"
   echo "                         docker-compose.llm-test.yml for the Ollama alternative."
   embeddings_usage
+  engine_usage
   echo "  --with-diar-native   - Start the native diarization sidecar (diar-server), the"
   echo "                         PRIMARY engine when engine.diarizer_backend=native."
   echo "                         GPU: DIAR_NATIVE_GPU, else GPU_DEVICE_ID; the sidecar"
@@ -887,6 +890,7 @@ OVERLAY_TABLE=(
   "WITH_MONITORING_FLAG|docker-compose.monitoring.yml|monitoring"
   "WITH_LLM_TEST_FLAG|docker-compose.llm-test.yml|llm_test"
   "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|embeddings"
+  "WITH_ENGINE_FLAG|docker-compose.engine.yml|engine"
 )
 
 # Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
@@ -909,6 +913,7 @@ overlay_banner() {
       echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
       echo "   Scenarios: ok (default) error malformed upload-reject" ;;
     embeddings) embeddings_banner ;;
+    engine) engine_banner ;;
     llm_test)
       echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
       echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
@@ -2161,6 +2166,7 @@ parse_stack_options() {
   NO_DIAR_NATIVE_FLAG=""
   WITH_LLM_TEST_FLAG=""
   WITH_EMBEDDINGS_FLAG=""
+  WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -2325,6 +2331,9 @@ parse_stack_options() {
         embeddings_parse_flag "$1" || exit 2
         shift
         ;;
+      --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
+      --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
+      --with-engine-sweep) WITH_ENGINE_SWEEP_FLAG="--with-engine-sweep"; shift ;;
       --with-keycloak-test)
         WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
         shift
@@ -2357,6 +2366,7 @@ parse_stack_options() {
         ;;
     esac
   done
+  engine_resolve_flags
 }
 
 
@@ -2457,6 +2467,14 @@ start_app() {
       _aux_services+=("${FRESH_EMBEDDINGS_SERVICES[@]:?set by scripts/lib/embeddings-overlay.sh}")
       _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
       _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]:?set by scripts/lib/embeddings-overlay.sh}")
+    fi
+    if [ -n "$WITH_ENGINE_FLAG" ]; then
+      _aux_services+=("${FRESH_ENGINE_SERVICES[@]}")
+      _aux_files+=("$(overlay_file_for WITH_ENGINE_FLAG)")
+      engine_fresh_pin "$FRESH_NAME"
+    fi
+    if [ -n "$WITH_ENGINE_SWEEP_FLAG" ]; then
+      _aux_files+=("docker-compose.engine-sweep.yml")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
@@ -2830,6 +2848,8 @@ start_app() {
   # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
   # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
   add_diar_native_overlay start
+  add_flag_overlay WITH_ENGINE_FLAG
+  engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
   add_flag_overlay WITH_EMBEDDINGS_FLAG
@@ -3308,6 +3328,8 @@ reset_and_init() {
   # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
   # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
   add_diar_native_overlay start
+  add_flag_overlay WITH_ENGINE_FLAG
+  engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
 
@@ -3948,6 +3970,11 @@ case "$1" in
     service_cmd_run shell "$@"
     ;;
 
+  engine)
+    shift
+    engine_run "$@"
+    ;;
+
   backup)
     shift
     backup_restore_run backup "$@"
@@ -3987,6 +4014,7 @@ case "$1" in
     NAS_FLAG=""
     WITH_DIAR_NATIVE_FLAG=""
     NO_DIAR_NATIVE_FLAG=""
+    WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
     shift || true  # drop "rebuild-backend"
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -4002,6 +4030,8 @@ case "$1" in
           NO_DIAR_NATIVE_FLAG="--no-diar-native"
           shift
           ;;
+        --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
+        --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
         *)
           echo "❌ rebuild-backend: unknown option '$1' (it rebuilds the default dev stack only; for a --fresh stack re-run: ./opentr.sh start dev --fresh <name>)" >&2
           exit 2
@@ -4034,6 +4064,7 @@ case "$1" in
     # mode keys off the sidecar container this deployment already has, so it never
     # starts one nobody asked for; see add_diar_native_overlay for why that predicate
     # and not the config one.
+    engine_rebuild_overlay
     add_diar_native_overlay rebuild
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as

@@ -89,7 +89,7 @@ def create_conversation(
         },
     )
 
-    return to_detail(db, conversation, read_user_chat_settings(db, ctx.user.id))
+    return to_detail(db, ctx, conversation, read_user_chat_settings(db, ctx.user.id))
 
 
 @router.get("/conversations", response_model=ConversationList)
@@ -132,6 +132,7 @@ def get_conversation(
     counts = message_counts(db, [conversation.id])
     return to_detail(
         db,
+        ctx,
         conversation,
         read_user_chat_settings(db, ctx.user.id),
         counts.get(conversation.id, 0),
@@ -175,6 +176,7 @@ def update_conversation(
     counts = message_counts(db, [conversation.id])
     return to_detail(
         db,
+        ctx,
         conversation,
         read_user_chat_settings(db, ctx.user.id),
         counts.get(conversation.id, 0),

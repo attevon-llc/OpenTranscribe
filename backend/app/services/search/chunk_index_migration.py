@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 
 #: How long the clone may take to allocate its primary before the migration gives up.
 _CLONE_TIMEOUT = "60s"
+#: The client's socket wait, longer than the server-side one above. It must be numeric and
+#: must be sent: opensearch-py's Transport pops ``request_timeout``, or failing that
+#: ``timeout``, as the SOCKET timeout, so ``timeout="60s"`` alone reached urllib3 as a
+#: string and the clone raised before it was sent (``opensearch_service/repair.py`` notes the
+#: same trap).
+_CLONE_REQUEST_TIMEOUT_S = 90
 
 
 def migrate_legacy_index() -> str | None:
@@ -65,7 +71,11 @@ def migrate_legacy_index() -> str | None:
             index=legacy,
             target=clone,
             body={"settings": {"index": {"blocks": {"write": False}}}},
-            params={"wait_for_active_shards": "1", "timeout": _CLONE_TIMEOUT},
+            params={
+                "wait_for_active_shards": "1",
+                "timeout": _CLONE_TIMEOUT,
+                "request_timeout": _CLONE_REQUEST_TIMEOUT_S,
+            },
         )
         client.indices.put_mapping(
             index=clone,

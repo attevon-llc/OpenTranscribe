@@ -24,6 +24,8 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.fixtures.value_set_checks import value_set_check_names
+
 #: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
 #: acquisition drains every other xdist worker, so spending one on a read-only schema
 #: assertion turns that assertion into a full-suite barrier — that is what made this group
@@ -197,19 +199,8 @@ def test_auth_type_has_exactly_one_check_constraint(db_session):
     migration: it fails later, at every OIDC login, as a CheckViolation on JIT
     provisioning. One rule, one owner.
     """
-    conn = db_session.connection()
-    names = (
-        conn.execute(
-            text(
-                "SELECT c.conname FROM pg_constraint c JOIN pg_class t ON c.conrelid = t.oid "
-                "WHERE t.relname = 'user' AND c.contype = 'c' "
-                "AND pg_get_constraintdef(c.oid) LIKE '%auth_type%'"
-            )
-        )
-        .scalars()
-        .all()
-    )
-    assert list(names) == ["ck_user_auth_type_valid"], (
+    names = value_set_check_names(db_session.connection(), "user", "auth_type")
+    assert names == ["ck_user_auth_type_valid"], (
         f"expected exactly one auth_type CHECK, found {names}"
     )
 

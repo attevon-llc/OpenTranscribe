@@ -90,9 +90,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     empty = state()
     detect(empty)
     # Eleven table-name questions (user_mfa, organization, ...) are answered from the table
-    # list the runner already holds, so they are not catalog calls.
-    assert len(head.calls) == 113
-    assert len(empty.calls) == 99
+    # list the runner already holds, so they are not catalog calls. v473-v476 each added
+    # one constraint marker probe (data_safety.py), asked of every schema.
+    assert len(head.calls) == 117
+    assert len(empty.calls) == 103
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

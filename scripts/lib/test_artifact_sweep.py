@@ -161,6 +161,12 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         TIER_A,
         'integration/test_semantic_recall_under_acl_filter_opensearch.py',
     ),
+    _spec(
+        'did-you-mean',
+        rf'test_dym_{_H10}',
+        TIER_A,
+        'integration/test_did_you_mean_tenant_safe_opensearch.py',
+    ),
 ]
 
 #: Ingest pipelines a test registers (listed with the index plane, same tiering rules

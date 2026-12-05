@@ -31,6 +31,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.fixtures.value_set_checks import value_set_check_names
+
 #: `ddl_exclusive` is applied PER TEST, never to the module — every EXCLUSIVE advisory
 #: lock drains all other xdist workers, so a read-only schema assertion carrying it costs
 #: a full-suite barrier for nothing (issue #431). Only the tests that execute
@@ -423,21 +425,9 @@ def test_the_duplicate_role_check_is_gone(db_session):
     time, it fails at every login of the new kind.
     """
     module = _revision_module()
-    names = (
-        db_session.connection()
-        .execute(
-            text(
-                "SELECT c.conname FROM pg_constraint c JOIN pg_class t ON c.conrelid = t.oid "
-                "WHERE t.relname = 'user' AND c.contype = 'c' "
-                "AND pg_get_constraintdef(c.oid) LIKE '%role%' "
-                "AND pg_get_constraintdef(c.oid) NOT LIKE '%is_superuser%'"
-            )
-        )
-        .scalars()
-        .all()
-    )
+    names = value_set_check_names(db_session.connection(), "user", "role")
 
-    assert list(names) == ["ck_user_role_valid"], f"expected one role CHECK, found {names}"
+    assert names == ["ck_user_role_valid"], f"expected one role CHECK, found {names}"
     for legacy in module.LEGACY_ROLE_CONSTRAINTS:
         assert legacy not in names
 

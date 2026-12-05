@@ -111,11 +111,12 @@ def test_admin_explicit_scope_of_an_unrelated_file_resolves_to_nothing(
     no admin bypass makes scope agree with what is retrievable: nothing.
     """
     theirs = _make_file(db_session, other_user, title="Unrelated")
-    scope = ChatScope(file_uuids=[str(theirs.uuid)])
+    mine = _make_file(db_session, admin_user, title="The admin's own")
+    scope = ChatScope(file_uuids=[str(theirs.uuid), str(mine.uuid)])
 
     resolved = resolve_scope_file_uuids(db_session, _ctx(admin_user), scope)
 
-    assert resolved == []
+    assert resolved == [str(mine.uuid)]
 
 
 def test_admin_explicit_scope_of_a_genuinely_shared_file_still_resolves(

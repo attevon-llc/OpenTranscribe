@@ -30,7 +30,7 @@ def assistance_scope_filter(
     user_id: int,
     organization_id: int | None,
     *,
-    is_admin: bool,
+    include_quarantined: bool,
     exclude_file_uuids: list[str] | None,
 ) -> list[dict[str, Any]]:
     """The filter list every assistance reader (autocomplete, did-you-mean) ANDs into its query.
@@ -38,12 +38,13 @@ def assistance_scope_filter(
     Both readers build their own query, so neither inherits ``_build_filters``. A taken-down
     file's speaker names carry no file linkage a post-filter could check (issue #817), so the
     scope is applied inside the query. The chunk-plane clause keeps digest sections out
-    (addendum G3).
+    (addendum G3). ``include_quarantined`` is the quarantine review exemption
+    (``file_availability.unavailable_list_exempt``); it never widens tenant scope.
     """
     from app.services.search.tenant_scope import org_filter_clauses
 
     return [
-        access_filter_clause(user_id, organization_id, include_quarantined=is_admin),
+        access_filter_clause(user_id, organization_id, include_quarantined=include_quarantined),
         *org_filter_clauses(organization_id),
         chunk_plane_clause(),
         *exclude_files_clauses(exclude_file_uuids),
@@ -84,7 +85,10 @@ def get_suggestions(
     suggestions = []
 
     scope_filter = assistance_scope_filter(
-        user_id, organization_id, is_admin=is_admin, exclude_file_uuids=exclude_file_uuids
+        user_id,
+        organization_id,
+        include_quarantined=is_admin,
+        exclude_file_uuids=exclude_file_uuids,
     )
 
     try:

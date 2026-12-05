@@ -745,6 +745,13 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError / "
         "ReindexDispatchError messages, all authored by model_switch.py itself",
     ),
+    "api/endpoints/search_synonyms.py::put_synonyms": (
+        2,
+        "only the .code of our own SynonymRuleError / SynonymsUnavailableError (one of "
+        "synonym_rules.py's or synonyms.py's fixed KEY_* i18n codes) and SynonymRuleError.line "
+        "(an int rule number) reach the detail; str(exc), which for SynonymsUnavailableError "
+        "carries a path or the OpenSearch error, goes to the server log only",
+    ),
     "api/endpoints/speaker_clusters.py::analyze_outliers": (
         1,
         "verified: SpeakerClusteringService.analyze_gender_outliers raises only the "

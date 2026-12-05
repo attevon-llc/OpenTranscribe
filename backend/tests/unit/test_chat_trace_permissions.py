@@ -24,6 +24,7 @@ import uuid as uuid_pkg
 
 from app.models.media import MediaFile
 from app.schemas.chat import ChatScope
+from app.services.chat.context_resolver import ChatScopeUnavailableError
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.trace import Outcome
 from app.services.chat.trace import QueryStage
@@ -36,11 +37,11 @@ from tests.fixtures.list_trace_recorder import ListTraceRecorder
 SECRET_TITLE = "Acquisition terms with Northwind, do not share"
 
 
-def _owned_file(db, owner) -> MediaFile:
+def _owned_file(db, owner, title: str = SECRET_TITLE) -> MediaFile:
     media = MediaFile(
         user_id=owner.id,
-        filename=f"{SECRET_TITLE}.wav",
-        title=SECRET_TITLE,
+        filename=f"{title}.wav",
+        title=title,
         storage_path=f"test/{uuid_pkg.uuid4().hex}.wav",
         file_size=2048,
         content_type="audio/wav",
@@ -53,17 +54,20 @@ def _owned_file(db, owner) -> MediaFile:
 
 
 def _validated_detail(db, user, file_uuid: str) -> dict:
-    """Resolve a one-file scope as *user* and return the VALIDATED node's detail.
+    """Resolve ``file_uuid`` beside one of *user*'s own files and return the VALIDATED detail.
 
     Drives the real resolver and the real emit call site, rather than asserting
     on a hand-built event: the question is what the PRODUCTION path puts on the
-    node, and a fabricated event would answer a different question.
+    node, and a fabricated event would answer a different question. The caller's own
+    recording keeps the scope alive, so the probe is measured by the dropped count rather
+    than by the all-gone refusal (``test_a_lone_inaccessible_pick_is_refused_like_a_lone_missing_one``).
     """
+    anchor = _owned_file(db, user, title="trace-permissions anchor")
     diagnostics: dict = {}
     resolve_scope_file_uuids(
         db,
         RequestContext(user=user),
-        ChatScope(file_uuids=[file_uuid]),
+        ChatScope(file_uuids=[str(anchor.uuid), file_uuid]),
         diagnostics=diagnostics,
     )
     recorder = ListTraceRecorder()
@@ -108,6 +112,28 @@ def test_the_owner_sees_a_different_count_for_the_same_file(db_session, normal_u
         "owner and stranger produced the same trace, so the resolver is not "
         "actually resolving anything and the test above proves nothing"
     )
+
+
+def _lone_pick_outcome(db, user, file_uuid: str) -> str:
+    """What a scope naming only ``file_uuid`` does for *user*: resolve or refuse."""
+    try:
+        resolve_scope_file_uuids(db, RequestContext(user=user), ChatScope(file_uuids=[file_uuid]))
+    except ChatScopeUnavailableError:
+        return "refused"
+    return "resolved"
+
+
+def test_a_lone_inaccessible_pick_is_refused_like_a_lone_missing_one(
+    db_session, normal_user, other_user
+):
+    """The all-gone refusal (#1213) must not become the oracle the count was kept from being."""
+    owned = _owned_file(db_session, normal_user)
+
+    inaccessible = _lone_pick_outcome(db_session, other_user, str(owned.uuid))
+    nonexistent = _lone_pick_outcome(db_session, other_user, str(uuid_pkg.uuid4()))
+
+    assert inaccessible == nonexistent == "refused"
+    assert _lone_pick_outcome(db_session, normal_user, str(owned.uuid)) == "resolved"
 
 
 def test_no_trace_node_carries_the_files_title_or_uuid(db_session, normal_user, other_user):

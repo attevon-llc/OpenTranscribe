@@ -165,7 +165,7 @@ def test_the_copy_leaves_search_never_empty(plane):
                 progress.notify_all()
             stop.wait(0.2)
 
-    thread = threading.Thread(target=reader)
+    thread = threading.Thread(target=reader, daemon=True)
     thread.start()
     try:
         with progress:

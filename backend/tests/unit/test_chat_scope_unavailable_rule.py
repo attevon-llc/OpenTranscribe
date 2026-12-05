@@ -4,10 +4,11 @@ Before this, a scope whose every explicit pick had been deleted resolved to ``[]
 nothing", correctly failing closed) and the turn produced an empty answer. Now the turn is
 refused with ``chat_scope_unavailable`` so the UI can offer to re-choose recordings.
 
-Only DESTROYED picks qualify. A pick that still exists but is not completed, not shared with the
-caller or quarantined keeps today's behaviour: telling those apart from "gone" would leak which
-recordings exist. A collection or tag in the scope keeps it alive too: it can gain files.
-The database half (``existing_file_count``) is replaced here; the wave suite runs it for real.
+Only picks that are GONE for the caller qualify: no row the caller owns or is shared. A pick the
+caller can still reach but that is not completed, trashed or quarantined keeps today's behaviour.
+A row the caller has no relation to counts as gone, or the answer would tell anyone which uuids
+exist (GH #514). A collection or tag in the scope keeps it alive too: it can gain files.
+The database half (``reachable_file_count``) is replaced here; the wave suite runs it for real.
 """
 
 from __future__ import annotations
@@ -33,16 +34,17 @@ DB = cast(Session, object())
 @pytest.fixture
 def world(monkeypatch):
     """Nothing resolves; ``existing`` says how many picked rows still exist."""
-    state = {"existing": 0, "count_calls": 0}
+    state: dict[str, object] = {"existing": 0, "count_calls": 0, "asked_as": None}
 
-    def count(db, uuids):
-        state["count_calls"] += 1
+    def count(db, uuids, *, user_id, organization_id):
+        state["count_calls"] = cast(int, state["count_calls"]) + 1
+        state["asked_as"] = (user_id, organization_id)
         return state["existing"]
 
     monkeypatch.setattr(resolver, "_resolve_explicit_files", lambda db, ctx, uuids: set())
     monkeypatch.setattr(resolver, "_resolve_collections", lambda db, ctx, uuids: set())
     monkeypatch.setattr(resolver, "_resolve_tags", lambda db, ctx, names: set())
-    monkeypatch.setattr(resolver, "existing_file_count", count)
+    monkeypatch.setattr(resolver, "reachable_file_count", count)
     return state
 
 
@@ -58,7 +60,7 @@ def test_every_pick_destroyed_is_refused_with_the_coded_409(world):
 
 
 def test_a_pick_that_still_exists_keeps_the_empty_scope(world):
-    """Inaccessible or unfinished, not gone: the old fail-closed empty list, no 409."""
+    """Reachable but unfinished or unavailable, not gone: the old fail-closed empty list."""
     world["existing"] = 1
 
     assert resolver.resolve_scope_file_uuids(DB, CTX, ChatScope(file_uuids=[A, B])) == []
@@ -101,4 +103,12 @@ def test_the_estimator_reports_zero_for_a_dead_scope_instead_of_raising(world):
 def test_scope_is_unavailable_for_the_conversation_detail(world, scope, existing, expected):
     world["existing"] = existing
 
-    assert resolver.scope_is_unavailable(DB, scope) is expected
+    assert resolver.scope_is_unavailable(DB, CTX, scope) is expected
+
+
+def test_the_existence_count_is_asked_as_the_caller_in_the_callers_tenant(world):
+    """The count must be scoped to the caller, or it answers for the whole deployment."""
+    with pytest.raises(resolver.ChatScopeUnavailableError):
+        resolver.resolve_scope_file_uuids(DB, CTX, ChatScope(file_uuids=[A]))
+
+    assert world["asked_as"] == (CTX.user.id, CTX.org_id)

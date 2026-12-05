@@ -185,6 +185,15 @@ def test_every_chunks_index_reader_decides_about_doc_type() -> None:
     )
 
 
+def test_the_assistance_scope_filter_carries_the_arm() -> None:
+    """``assistance_scope_filter`` counts as a decision only while it builds the arm itself."""
+    import inspect
+
+    from app.services.search.suggestions import assistance_scope_filter
+
+    assert "chunk_plane_clause()" in inspect.getsource(assistance_scope_filter)
+
+
 def test_the_allowlist_cannot_outlive_its_subjects() -> None:
     """A stale exemption is an exemption nobody re-examined."""
     findings = {key for key, _, decided in _functions_touching_the_chunks_index() if not decided}

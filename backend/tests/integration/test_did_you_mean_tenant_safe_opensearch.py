@@ -29,12 +29,12 @@ def chunks_index(monkeypatch):
     client = get_opensearch_client()
     assert client is not None
     name = f"test_dym_{uuid_pkg.uuid4().hex[:10]}"
-    create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-    for module in (dym, sug):
-        monkeypatch.setattr(module, "read_alias", lambda: name)
-    monkeypatch.setattr(dym, "_chunks_index_verified", lambda *_: True)
-    monkeypatch.setattr(sug, "_chunks_index_verified", lambda *_: True)
     try:
+        create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
+        for module in (dym, sug):
+            monkeypatch.setattr(module, "read_alias", lambda: name)
+        monkeypatch.setattr(dym, "_chunks_index_verified", lambda *_: True)
+        monkeypatch.setattr(sug, "_chunks_index_verified", lambda *_: True)
         yield client, name
     finally:
         delete_test_index(client, name)

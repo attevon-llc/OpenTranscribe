@@ -94,6 +94,8 @@ def test_the_migration_leaves_no_gap_for_readers_or_writers(legacy_plane):
         while not stop.is_set():
             doc_id = f"live_{n}"
             for _ in range(50):  # the write block during the clone answers 403; retry it
+                if stop.is_set():
+                    return
                 try:
                     client.index(
                         index=prefix, id=doc_id, body={"file_uuid": "live", "chunk_index": n}
@@ -105,16 +107,24 @@ def test_the_migration_leaves_no_gap_for_readers_or_writers(legacy_plane):
             n += 1
             time.sleep(0.02)
 
-    threads = [threading.Thread(target=reader), threading.Thread(target=writer)]
-    for t in threads:
-        t.start()
-    _wait_until(progress, lambda: len(reads) >= 5 and len(written) >= 5)
-    live = migrate_legacy_index()
-    before = (len(reads), len(written))
-    _wait_until(progress, lambda: len(reads) >= before[0] + 5 and len(written) >= before[1] + 5)
-    stop.set()
-    for t in threads:
-        t.join(timeout=10)
+    # Daemon, and stopped in a finally: when migrate_legacy_index raised, the writer used to
+    # index forever and the non-daemon thread kept pytest alive for hours (T1 run 2).
+    threads = [
+        threading.Thread(target=reader, daemon=True),
+        threading.Thread(target=writer, daemon=True),
+    ]
+    try:
+        for t in threads:
+            t.start()
+        _wait_until(progress, lambda: len(reads) >= 5 and len(written) >= 5)
+        live = migrate_legacy_index()
+        before = (len(reads), len(written))
+        _wait_until(progress, lambda: len(reads) >= before[0] + 5 and len(written) >= before[1] + 5)
+    finally:
+        stop.set()
+        for t in threads:
+            t.join(timeout=10)
+    assert not any(t.is_alive() for t in threads), "a reader or writer outlived the test"
 
     assert live is not None and live.startswith(f"{prefix}_v")
     assert client.indices.exists_alias(name=prefix), "the write name is not an alias"

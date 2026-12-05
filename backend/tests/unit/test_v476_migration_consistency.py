@@ -175,7 +175,11 @@ def test_exactly_one_personal_row_one_row_per_org_and_the_run_rules():
             with pytest.raises(IntegrityError, match="ck_search_index_run_tenant_move"):
                 with conn.begin_nested():
                     conn.execute(text(_RUN), {"kind": "tenant_move", "target": None})
+            # Accepted, then rolled back: v475's uq_search_index_run_one_active admits one
+            # active run, so keeping it would make the FK probe below meet that index first.
+            accepted = conn.begin_nested()
             conn.execute(text(_RUN), {"kind": "tenant_move", "target": space})
+            accepted.rollback()
             with pytest.raises(IntegrityError, match="fk_search_index_run_target_space"):
                 with conn.begin_nested():
                     conn.execute(text(_RUN), {"kind": "copy", "target": space + 999})

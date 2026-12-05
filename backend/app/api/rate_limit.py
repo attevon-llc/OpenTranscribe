@@ -277,11 +277,14 @@ def hit_keyed_limit(namespace: str, key: str, per_minute: int) -> int | None:
     second store. A storage error on this call degrades to per-process counting and is counted
     like every other degraded security control.
 
+    The on/off switch is the app limiter's own ``enabled`` (built from
+    ``RATE_LIMIT_ENABLED``), so a keyed limit is on exactly when the route limits are.
+
     Returns:
         ``None`` when the hit is within the limit (or limiting is disabled), else the whole
         seconds until the window resets (at least 1), for ``Retry-After``.
     """
-    if not settings.RATE_LIMIT_ENABLED:
+    if not limiter.enabled:
         return None
     item = RateLimitItemPerMinute(per_minute)
     strategy: RateLimiter = limiter.limiter

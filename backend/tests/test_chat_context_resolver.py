@@ -89,7 +89,9 @@ def test_scope_naming_a_file_you_cannot_see_resolves_to_empty_not_none(
     search the caller's entire library instead.
     """
     theirs = _make_file(db_session, other_user)
-    scope = ChatScope(file_uuids=[str(theirs.uuid)])
+    # The caller's own unfinished recording keeps the scope alive (it is not all-gone, #1213).
+    pending = _make_file(db_session, normal_user, status="pending")
+    scope = ChatScope(file_uuids=[str(theirs.uuid), str(pending.uuid)])
 
     resolved = resolve_scope_file_uuids(db_session, _ctx(normal_user), scope)
 
@@ -126,8 +128,10 @@ def test_quarantined_file_is_skipped_for_its_owner(db_session, normal_user):
 
 
 def test_unknown_uuid_is_skipped_rather_than_raising(db_session, normal_user):
-    scope = ChatScope(file_uuids=[str(uuid_pkg.uuid4())])
-    assert resolve_scope_file_uuids(db_session, _ctx(normal_user), scope) == []
+    """Beside a live pick; a scope of ONLY gone picks is refused (#1213, test_chat_scope_unavailable)."""
+    mine = _make_file(db_session, normal_user)
+    scope = ChatScope(file_uuids=[str(uuid_pkg.uuid4()), str(mine.uuid)])
+    assert resolve_scope_file_uuids(db_session, _ctx(normal_user), scope) == [str(mine.uuid)]
 
 
 def test_inaccessible_files_are_filtered_out_of_a_mixed_selection(

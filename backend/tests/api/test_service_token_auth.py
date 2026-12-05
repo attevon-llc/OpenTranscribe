@@ -119,7 +119,9 @@ def test_a_route_that_is_not_opened_refuses_every_token(client, db_session, acco
     assert _code(response) == "service_token_route_not_permitted"
 
 
-def test_the_rate_limit_answers_429_with_a_numeric_retry_after(client, db_session, account):
+def test_the_rate_limit_answers_429_with_a_numeric_retry_after(
+    client, db_session, account, rate_limiting_enabled
+):
     _row, raw = make_token(db_session, account, rate_limit_per_minute=1)
     assert client.get(_READ, headers=bearer(raw)).status_code == 404
     response = client.get(_READ, headers=bearer(raw))

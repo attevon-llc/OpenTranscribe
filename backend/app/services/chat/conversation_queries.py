@@ -8,6 +8,7 @@ HTTP status for a missing row.
 from collections.abc import Collection
 
 from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models
@@ -39,17 +40,28 @@ def find_user_conversation(
     )
 
 
-def existing_file_count(db: Session, file_uuids: Collection[str]) -> int:
-    """How many of these uuids still name a ``media_file`` row, in any state (issue #1213).
+def reachable_file_count(
+    db: Session, file_uuids: Collection[str], *, user_id: int, organization_id: int | None
+) -> int:
+    """How many of these uuids name a row the caller owns or is shared, in any state (#1213).
 
-    Answers "were these destroyed", not "may this caller read them": one indexed count on the
-    unique ``media_file.uuid``. A caller only acts on zero.
+    Status and availability are ignored (an unfinished, trashed or quarantined pick still
+    counts), but the caller's relation to the row is not: a row in another tenant, or one never
+    shared with the caller, counts exactly like no row at all. Counting every row would make
+    "destroyed" an existence oracle onto any uuid in the deployment (GH #514,
+    ``tests/unit/test_chat_trace_permissions.py``). A caller only acts on zero.
     """
     if not file_uuids:
         return 0
+    from app.services.permission_service import PermissionService
+
+    reachable = PermissionService.get_accessible_file_ids_subquery(
+        db, user_id, organization_id=organization_id
+    )
     return int(
         db.query(func.count(models.MediaFile.id))
         .filter(models.MediaFile.uuid.in_(list(file_uuids)))
+        .filter(models.MediaFile.id.in_(select(reachable)))
         .scalar()
         or 0
     )

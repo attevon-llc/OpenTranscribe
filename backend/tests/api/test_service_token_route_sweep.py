@@ -5,8 +5,11 @@ every route and method with fresh UUIDs for path parameters and no body.
 
 (a) ``SERVICE_TOKEN_ROUTES``: authenticated (neither 401 nor 403; 404/422 are expected).
 (b) public and optional-auth routes: the same status as the anonymous request.
-(c) routes with their own bearer surface (SCIM, the nginx Flower probe): 401.
-(d) everything else: 403 ``service_token_route_not_permitted``.
+(c) routes with their own bearer surface (SCIM): 401.
+(d) everything else: 403 ``service_token_route_not_permitted``. That includes the nginx
+    Flower probe: it resolves the app's own bearer through ``get_current_user``, which refuses
+    the token before the body's 401 normalisation runs (nginx denies on 403 as on 401), and
+    the routes in ``_AUTHENTICATED_ELSEWHERE``.
 
 A second pass with ``media:submit`` + ``media:read`` expects 403 ``service_token_scope_required``
 on the two delete routes. Mutation proof 1 (drop the empty-scope refusal in
@@ -31,7 +34,15 @@ from tests.unit.test_route_privilege_tiers import KNOWN_PUBLIC
 #: Own bearer surfaces: a service token is simply not their credential (401).
 _OWN_BEARER_PREFIXES: dict[str, str] = {
     "/scim/v2": "SCIM authenticates with its own SCIM tokens (require_scim_token)",
-    "/api/auth/flower-authz": "calls the gate in its body and normalizes every denial to 401",
+}
+
+#: Routes that authenticate the app's bearer without ``get_current_user`` in their dependency
+#: tree, so the name-based split below would call them anonymous. Each reaches
+#: ``get_current_user`` another way and must refuse a token like any closed route.
+_AUTHENTICATED_ELSEWHERE: dict[str, str] = {
+    "GET /api/auth/session": "calls get_current_user in its body and re-raises every non-401",
+    "POST /api/auth/mfa/setup": "get_user_for_enrollment accepts a session or an MFA half-token",
+    "POST /api/auth/mfa/verify-setup": "same enrolment dependency as /mfa/setup",
 }
 
 _PARAM = re.compile(r"\{([^}:]+)(?::[^}]*)?\}")
@@ -68,9 +79,31 @@ def _classify(method: str, path: str, names: set[str]) -> str:
         return "opened"
     if any(path.startswith(prefix) for prefix in _OWN_BEARER_PREFIXES):
         return "own_bearer"
+    if label in _AUTHENTICATED_ELSEWHERE:
+        return "closed"
     if path in KNOWN_PUBLIC or "get_current_user" not in names:
         return "anonymous"
     return "closed"
+
+
+@pytest.fixture
+def every_capability_on():
+    """Every capability granted, so no route hides behind a capability 404.
+
+    With one off (``organizations``, ``org.takedown``, ``org.legal_hold``, ``org.defaults``
+    are off in the community edition) its router answers 404 to everyone before any
+    credential is read, and the sweep would prove nothing about tokens there. Same resolver
+    seam as ``api/conftest.py::organizations_capability_on``.
+    """
+    from app.core.capabilities import COMMUNITY_CAPABILITIES
+    from app.core.capabilities import reset_capability_resolver
+    from app.core.capabilities import set_capability_resolver
+
+    set_capability_resolver(lambda _request: dict.fromkeys(COMMUNITY_CAPABILITIES, True))
+    try:
+        yield
+    finally:
+        reset_capability_resolver()
 
 
 @pytest.fixture
@@ -85,7 +118,9 @@ def test_the_sweep_covers_every_class(full_token):
     assert classes == {"opened", "own_bearer", "anonymous", "closed"}
 
 
-def test_every_route_answers_a_service_token_as_its_class_requires(client, full_token):
+def test_every_route_answers_a_service_token_as_its_class_requires(
+    client, full_token, every_capability_on
+):
     failures: list[str] = []
     for method, path, names in _routes():
         url = _url(path)

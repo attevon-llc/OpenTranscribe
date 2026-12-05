@@ -363,6 +363,34 @@ def _facet_body(monkeypatch, *, quarantined: int, include_quarantined: bool) -> 
     return json.dumps(body, sort_keys=True), opened
 
 
+def _file_uuid_filters(node: Any, path: str = "$") -> list[str]:
+    """Every query clause in ``node`` that filters on ``file_uuid`` (term, terms, ids).
+
+    A per-file id list is the scaling bug; a ``cardinality`` on ``file_uuid`` (the facets
+    count files, not chunks) names the field without filtering by it, so a substring check
+    on the body cannot tell the two apart.
+    """
+    found: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("term", "terms") and isinstance(value, dict) and "file_uuid" in value:
+                found.append(f"{path}.{key}")
+            found.extend(_file_uuid_filters(value, f"{path}.{key}"))
+    elif isinstance(node, list):
+        for i, item in enumerate(node):
+            found.extend(_file_uuid_filters(item, f"{path}[{i}]"))
+    return found
+
+
+def test_the_file_uuid_filter_detector_sees_a_per_file_list_and_not_a_cardinality():
+    """The detector above must catch the shape this file exists to forbid."""
+    listed = {"query": {"bool": {"must_not": [{"terms": {"file_uuid": ["a", "b"]}}]}}}
+    counted = {"aggs": {"files": {"cardinality": {"field": "file_uuid"}}}}
+
+    assert _file_uuid_filters(listed) == ["$.query.bool.must_not[0].terms"]
+    assert _file_uuid_filters(counted) == []
+
+
 @pytest.mark.parametrize("include_quarantined", [False, True])
 def test_the_read_body_is_the_same_for_0_and_10001_quarantined_files(
     monkeypatch, include_quarantined
@@ -378,7 +406,7 @@ def test_the_read_body_is_the_same_for_0_and_10001_quarantined_files(
 
     assert empty_opened == large_opened == 0
     assert large == empty
-    assert "file_uuid" not in large
+    assert _file_uuid_filters(json.loads(large)) == []
     assert ('"quarantined"' in large) is not include_quarantined
 
 

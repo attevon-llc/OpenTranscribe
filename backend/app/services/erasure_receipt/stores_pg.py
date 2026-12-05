@@ -274,4 +274,13 @@ EXEMPT_TABLES: dict[str, str] = {
     "email_notification_config": _NOT_PERSONAL,
     "organization_policy": "organization settings; the actor key is FK SET NULL",
     "erasure_receipt": _COMPLIANCE,
+    "search_index_run": (
+        "index rebuild record (index names, model, state), no personal content; the actor and "
+        "organization keys are FK SET NULL, so the deployment's index history stays, "
+        "de-attributed"
+    ),
+    "search_tenant_space": (
+        "organization search setting, removed by ON DELETE CASCADE with the organization; "
+        "the actor key is FK SET NULL"
+    ),
 }

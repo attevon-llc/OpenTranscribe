@@ -154,7 +154,7 @@ CHECK_CONSTRAINTS = [
     CheckDecl(
         "ck_user_auth_type_valid",
         "user",
-        frozenset({"local", "ldap", "oidc", "pki", "proxy", "saml"}),
+        frozenset({"local", "ldap", "oidc", "pki", "proxy", "saml", "service"}),
     ),
     CheckDecl(
         "ck_user_approval_status_valid", "user", frozenset({"pending", "approved", "rejected"})
@@ -167,7 +167,7 @@ CHECK_CONSTRAINTS = [
     CheckDecl(
         "ck_user_invitation_auth_type_valid",
         "user_invitation",
-        frozenset({"local", "ldap", "oidc", "pki", "proxy", "saml"}),
+        frozenset({"local", "ldap", "oidc", "pki", "proxy", "saml", "service"}),
     ),
 ]
 

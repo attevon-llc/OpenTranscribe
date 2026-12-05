@@ -523,6 +523,7 @@ class _Teardown:
             "ue": sf.usage_event_id,
             "notice": sf.takedown_notice_id,
             "hold": sf.content_hold_id,
+            "chat": sf.chat_conversation_id,
         }
         self.sql(
             [
@@ -542,6 +543,9 @@ class _Teardown:
                 # delete under test never removes them; their file links go with them.
                 ("DELETE FROM takedown_notice WHERE id = :notice", ids),
                 ("DELETE FROM content_hold WHERE id = :hold", ids),
+                # The owner's conversation outlives the file; its messages and source rows
+                # go with it (ON DELETE CASCADE).
+                ("DELETE FROM chat_conversation WHERE id = :chat", ids),
             ]
         )
 

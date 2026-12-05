@@ -88,6 +88,9 @@ class SeededFile:
     content_hold_id: int | None = None
     takedown_notice_id: int | None = None
     takedown_link_id: int | None = None
+    # The owner's conversation whose answer drew on the file (``chat_message_source``, v474).
+    # The source row goes NULL with the file; the conversation is the owner's and outlives it.
+    chat_conversation_id: int | None = None
     objects: list[tuple[str, str]] = field(default_factory=list)  # (bucket, key)
     redis_keys: list[tuple[int, str]] = field(default_factory=list)  # (db, key)
 
@@ -470,6 +473,23 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         ).scalar_one()
     )
     _seed_hold_and_takedown_records(db, seeded)
+    seeded.chat_conversation_id = int(
+        db.execute(
+            text(
+                """
+                WITH c AS (INSERT INTO chat_conversation (uuid, user_id, title)
+                           VALUES (gen_random_uuid(), :uid, :task) RETURNING id),
+                     m AS (INSERT INTO chat_message (uuid, conversation_id, role, content)
+                           SELECT gen_random_uuid(), c.id, 'assistant', 'Seeded answer.' FROM c
+                           RETURNING id),
+                     s AS (INSERT INTO chat_message_source (message_id, media_file_id, cited)
+                           SELECT m.id, :fid, true FROM m)
+                SELECT id FROM c
+                """
+            ),
+            params,
+        ).scalar_one()
+    )
     db.commit()
 
     # Object storage: original, thumbnail, playback rendition, and the derived cache —

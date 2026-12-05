@@ -14,7 +14,6 @@ Tests are written as synchronous functions accordingly.
 """
 
 import contextlib
-import logging
 import socket
 import time
 from unittest.mock import patch
@@ -25,7 +24,37 @@ from app.services.llm_service import LLMService
 from app.services.llm_types import LLMConfig
 from app.services.llm_types import LLMProvider
 
-logger = logging.getLogger(__name__)
+BLOCKED_PRIVATE_MESSAGE = "publicly reachable"
+
+
+@pytest.fixture
+def no_private_endpoints(monkeypatch):
+    """Pin the SSRF guard on and record every outbound connect attempt.
+
+    ``validate_connection`` wraps its work in ``try/except`` and returns ``(False, message)``,
+    so a stub that raises or asserts from inside is swallowed. The fixture only COUNTS;
+    the test asserts on the list AFTER the call.
+    """
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "LLM_ALLOW_PRIVATE_ENDPOINTS", False)
+    connects: list[tuple] = []
+    real_connect = socket.socket.connect
+
+    def _record(self, address):
+        connects.append(address)
+        return real_connect(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", _record)
+    return connects
+
+
+def _validate(config: LLMConfig) -> tuple[bool, str]:
+    service = LLMService(config)
+    try:
+        return service.validate_connection()
+    finally:
+        service.close()
 
 
 class TestExternalOllamaConnections:
@@ -118,29 +147,19 @@ class TestExternalOllamaConnections:
 class TestExternalVLLMConnections:
     """Test external vLLM instance connections"""
 
-    def test_local_vllm_default_config(self):
-        """Test connection to default local vLLM setup"""
+    def test_local_vllm_default_config(self, no_private_endpoints):
+        """A loopback vLLM URL is refused by the SSRF guard without any connection"""
         config = LLMConfig(
             provider=LLMProvider.VLLM,
             model="microsoft/DialoGPT-medium",
             base_url="http://localhost:8012/v1",
         )
 
-        service = LLMService(config)
+        success, message = _validate(config)
 
-        try:
-            success, message = service.validate_connection()
-
-            # Log result for debugging
-            print(f"vLLM connection test: success={success}, message={message}")
-
-            assert isinstance(success, bool)
-            assert isinstance(message, str)
-        except Exception as e:
-            # Expected if vLLM is not running
-            print(f"vLLM connection error (expected): {e}")
-        finally:
-            service.close()
+        assert success is False
+        assert BLOCKED_PRIVATE_MESSAGE in message
+        assert no_private_endpoints == [], "the SSRF guard must refuse before any connect"
 
     def test_external_vllm_custom_endpoint(self):
         """Test connection to external vLLM endpoint"""
@@ -165,8 +184,8 @@ class TestExternalVLLMConnections:
         finally:
             service.close()
 
-    def test_vllm_with_api_key(self):
-        """Test vLLM with API key authentication"""
+    def test_vllm_with_api_key(self, no_private_endpoints):
+        """An API key does not bypass the SSRF guard on a private vLLM URL"""
         config = LLMConfig(
             provider=LLMProvider.VLLM,
             model="test-model",
@@ -174,19 +193,11 @@ class TestExternalVLLMConnections:
             api_key="test-api-key-123",
         )
 
-        service = LLMService(config)
+        success, message = _validate(config)
 
-        try:
-            success, message = service.validate_connection()
-
-            # Should handle API key properly (even if service is down)
-            assert isinstance(success, bool)
-            assert isinstance(message, str)
-        except Exception as e:
-            # Connection error is expected if service isn't running
-            logger.debug(f"Expected connection error during test: {e}")
-        finally:
-            service.close()
+        assert success is False
+        assert BLOCKED_PRIVATE_MESSAGE in message
+        assert no_private_endpoints == [], "the SSRF guard must refuse before any connect"
 
 
 class TestNetworkEdgeCases:
@@ -315,48 +326,22 @@ class TestAPIKeyValidation:
         finally:
             service.close()
 
-    def test_empty_api_key_when_required(self):
-        """Test providers that require API keys with empty keys"""
-        providers_requiring_keys = [
+    @pytest.mark.parametrize(
+        ("provider", "model", "endpoint_url"),
+        [
             (LLMProvider.OPENAI, "gpt-3.5-turbo", "https://api.openai.com/v1"),
-            (
-                LLMProvider.CLAUDE,
-                "claude-3-haiku-20240307",
-                "https://api.anthropic.com/v1",
-            ),
-        ]
+            (LLMProvider.CLAUDE, "claude-3-haiku-20240307", "https://api.anthropic.com/v1"),
+        ],
+    )
+    def test_empty_api_key_when_required(self, provider, model, endpoint_url, no_private_endpoints):
+        """A provider that needs a key and has none is refused locally, with no connect."""
+        config = LLMConfig(provider=provider, model=model, base_url=endpoint_url, api_key=None)
 
-        for provider, model, base_url in providers_requiring_keys:
-            config = LLMConfig(
-                provider=provider,
-                model=model,
-                base_url=base_url,
-                api_key=None,  # No API key provided
-            )
+        success, message = _validate(config)
 
-            service = LLMService(config)
-
-            try:
-                success, message = service.validate_connection()
-
-                # Should fail due to missing API key
-                assert success is False
-                assert any(
-                    keyword in message.lower()
-                    for keyword in [
-                        "key",
-                        "authentication",
-                        "required",
-                        "missing",
-                        "unauthorized",
-                        "failed",
-                    ]
-                )
-            except Exception as e:
-                # Also acceptable - may throw auth exception
-                logger.debug(f"Expected auth exception during test: {e}")
-            finally:
-                service.close()
+        assert success is False
+        assert f"An API key is required for {provider}" in message
+        assert no_private_endpoints == []
 
     @pytest.mark.parametrize("blank_key", ["", " ", "\t", "   \n "])
     def test_blank_api_key_is_rejected_without_a_network_call(self, blank_key):
@@ -524,38 +509,22 @@ class TestResourceManagement:
 class TestRealWorldScenarios:
     """Test real-world deployment scenarios"""
 
-    def test_user_has_ollama_running_locally(self):
-        """Test scenario where user has Ollama running locally"""
-        # This test simulates a user who has Ollama installed and running
+    def test_user_has_ollama_running_locally(self, no_private_endpoints):
+        """A local Ollama needs LLM_ALLOW_PRIVATE_ENDPOINTS; without it the test is refused locally"""
         config = LLMConfig(
             provider=LLMProvider.OLLAMA,
             model="llama2:7b-chat",
             base_url="http://localhost:11434",
         )
 
-        service = LLMService(config)
+        success, message = _validate(config)
 
-        try:
-            success, message = service.validate_connection()
+        assert success is False
+        assert BLOCKED_PRIVATE_MESSAGE in message
+        assert no_private_endpoints == [], "the SSRF guard must refuse before any connect"
 
-            print(f"Local Ollama test: success={success}, message={message}")
-
-            if success:
-                # If user actually has Ollama running, test should pass
-                assert "successful" in message.lower() or "tested" in message.lower()
-            else:
-                # If Ollama is not running, should get clear error message
-                assert len(message) > 10  # Should be descriptive
-
-        except Exception as e:
-            # Expected if Ollama is not installed/running
-            print(f"Ollama not available (expected in test environment): {e}")
-        finally:
-            service.close()
-
-    def test_user_has_external_vllm_server(self):
-        """Test scenario where user has external vLLM server"""
-        # Simulate external vLLM server (will likely fail in test environment)
+    def test_user_has_external_vllm_server(self, no_private_endpoints):
+        """A LAN vLLM host is refused by the SSRF guard without any connection"""
         config = LLMConfig(
             provider=LLMProvider.VLLM,
             model="huggingface-model",
@@ -563,30 +532,13 @@ class TestRealWorldScenarios:
             api_key="optional-api-key",
         )
 
-        service = LLMService(config)
+        success, message = _validate(config)
 
-        try:
-            success, message = service.validate_connection()
+        assert success is False
+        assert BLOCKED_PRIVATE_MESSAGE in message
+        assert no_private_endpoints == [], "the SSRF guard must refuse before any connect"
 
-            print(f"External vLLM test: success={success}, message={message}")
-
-            # In test environment, this will likely fail
-            # But should fail gracefully with useful message
-            assert isinstance(success, bool)
-            assert len(message) > 5
-
-            if not success:
-                # Should indicate network/connection issue
-                assert any(
-                    keyword in message.lower()
-                    for keyword in ["connection", "timeout", "refused", "unreachable", "failed"]
-                )
-        except Exception as e:
-            print(f"External vLLM connection failed (expected): {e}")
-        finally:
-            service.close()
-
-    def test_openai_with_custom_base_url_for_vllm(self):
+    def test_openai_with_custom_base_url_for_vllm(self, no_private_endpoints):
         """Test OpenAI provider configured to point to vLLM server (Issue #100 scenario)"""
         # This tests the bug fix for GitHub Issue #100
         # User configures OpenAI provider but points to their vLLM server
@@ -598,61 +550,15 @@ class TestRealWorldScenarios:
         )
 
         service = LLMService(config)
-
         try:
-            # Verify the endpoint is correctly built from custom base_url
             expected_endpoint = "http://192.168.1.100:8000/v1/chat/completions"
-            actual_endpoint = service.endpoints[LLMProvider.OPENAI]
-
-            assert actual_endpoint == expected_endpoint, (
-                f"OpenAI endpoint should use custom base_url. "
-                f"Expected: {expected_endpoint}, Got: {actual_endpoint}"
-            )
-
-            # The actual connection will fail (no server), but endpoint should be correct
+            assert service.endpoints[LLMProvider.OPENAI] == expected_endpoint
             success, message = service.validate_connection()
-
-            # Should fail due to connection refused, not because it went to api.openai.com
-            assert isinstance(success, bool)
-            assert isinstance(message, str)
-
-        except Exception as e:
-            print(f"Expected connection failure: {e}")
         finally:
             service.close()
 
-
-def run_connection_tests():
-    """
-    Utility function to run connection tests manually
-
-    This can be used to test actual connections when the services are available.
-    """
-    print("Testing external LLM connections...")
-
-    # Test local Ollama
-    print("\n1. Testing local Ollama...")
-    test_ollama = TestExternalOllamaConnections()
-    test_ollama.test_local_ollama_default_config()
-
-    # Test local vLLM
-    print("\n2. Testing local vLLM...")
-    test_vllm = TestExternalVLLMConnections()
-    test_vllm.test_local_vllm_default_config()
-
-    # Test network edge cases
-    print("\n3. Testing network edge cases...")
-    test_network = TestNetworkEdgeCases()
-    test_network.test_connection_timeout()
-
-    # Test Issue #100 fix
-    print("\n4. Testing Issue #100 fix (OpenAI with custom base_url)...")
-    test_scenarios = TestRealWorldScenarios()
-    test_scenarios.test_openai_with_custom_base_url_for_vllm()
-
-    print("\nConnection tests completed!")
-
-
-if __name__ == "__main__":
-    # Run connection tests if called directly
-    run_connection_tests()
+        # The decision is the guard's refusal of the custom (private) host, which proves the
+        # probe targeted the custom base_url and not api.openai.com.
+        assert success is False
+        assert BLOCKED_PRIVATE_MESSAGE in message
+        assert no_private_endpoints == []

@@ -244,7 +244,7 @@ def test_begin_refuses_while_a_rebuild_holds_the_slot_and_claims_nothing(begin):
 
 def test_begin_refuses_the_space_the_tenant_already_uses_and_a_second_open_move(begin):
     world, request = begin
-    same = tenant_move.MoveRequest(ORG, request.model_name, request.identity, 5)
+    same = tenant_move.MoveRequest(ORG, request.model_name, request.space_identity, 5)
     world.db.tenants[ORG] = world.db._tenant(ORG, world.target.id)
     with pytest.raises(RebuildConflictError, match="already uses"):
         tenant_move.begin_move(same)

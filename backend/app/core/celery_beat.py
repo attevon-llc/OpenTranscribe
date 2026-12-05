@@ -194,6 +194,13 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=15, hour=5),
         "options": {"queue": "utility", "priority": 7},  # UtilityPriority.BACKGROUND
     },
+    "voiceprint-upgrade-watchdog": {
+        "task": "voiceprint_upgrade.watchdog",
+        # Every 5 minutes: re-enqueues one step of a running upgrade whose lease has lapsed
+        # (a worker died between continuations). One indexed read when no run is open.
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "utility", "priority": 5},  # UtilityPriority.ROUTINE
+    },
     "voiceprint-retention-sweep": {
         "task": "privacy.voiceprint_retention_sweep",
         # Daily at 05:25. A no-op unless privacy.voiceprint_retention_months > 0.
@@ -294,6 +301,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "legal-acceptance-retention-sweep": BeatEffect.MUTATING,  # deletes acceptance records
     "audit-outbox-relay": BeatEffect.MUTATING,  # copies audit events out, marks/deletes rows
     "audit-retention-sweep": BeatEffect.MUTATING,  # deletes audit rows
+    "voiceprint-upgrade-watchdog": BeatEffect.MUTATING,  # re-dispatches the upgrade's step
     "voiceprint-retention-sweep": BeatEffect.MUTATING,  # deletes voiceprints
     "privacy-purge-reverify": BeatEffect.MUTATING,  # deletes centroid docs, fails lost purges
     "session-cap-sweep": BeatEffect.MUTATING,  # revokes sessions

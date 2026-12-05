@@ -119,6 +119,12 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "privacy.purge_voiceprints": {"queue": CeleryQueues.CPU},
     "privacy.label_resync": {"queue": CeleryQueues.CPU},
     "speaker_embedding_consistency_check": {"queue": CeleryQueues.CPU},
+    # The voiceprint upgrade (Wave E): its continuation and the review queue's re-embed run on
+    # their own queue so a long run never queues behind (or ahead of) pipeline CPU work; the
+    # watchdog is a cheap beat check.
+    "voiceprint_upgrade.step": {"queue": CeleryQueues.VOICEPRINT_UPGRADE},
+    "voiceprint_upgrade.reembed_speaker": {"queue": CeleryQueues.VOICEPRINT_UPGRADE},
+    "voiceprint_upgrade.watchdog": {"queue": CeleryQueues.UTILITY},
     # speaker_embedding_consistency_repair_batch is in GPU_PREFERRED_TASKS above.
     "process_speaker_update_background": {"queue": CeleryQueues.CPU},
     # Rename propagation into the chunk plane (issue #405). Lightweight

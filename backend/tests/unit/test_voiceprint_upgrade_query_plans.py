@@ -18,6 +18,7 @@ from sqlalchemy import event
 from sqlalchemy import text
 
 from app.services.voiceprint_upgrade import repository as repo
+from app.services.voiceprint_upgrade.repository import worker_reads as reads
 from app.services.voiceprint_upgrade.vocab import CsvKind
 from app.services.voiceprint_upgrade.vocab import LegacyKind
 
@@ -325,3 +326,114 @@ def test_insert_items_page_is_one_statement_whatever_the_page_size(db_session, s
         text("SELECT count(*) FROM voiceprint_upgrade_item WHERE run_id = :r"), {"r": second.id}
     ).scalar_one()
     assert counts == 5000
+
+
+# --- the migration worker's own reads (LE-B) ------------------------------------------------
+
+_WORKER_TABLES = (
+    "voiceprint_upgrade_item",
+    "speaker",
+    "media_file",
+    "transcript_segment",
+    "speaker_profile",
+)
+
+
+def _worker_indexed(db, call) -> list[str]:
+    plans = [plan for _, plan in _plans(db, call)]
+    for plan in plans:
+        for table in _WORKER_TABLES:
+            assert f"Seq Scan on {table}" not in plan, plan
+    return plans
+
+
+def _some_speakers(db, seeded, n: int = 20) -> tuple[int, list[int]]:
+    rows = db.execute(
+        text("SELECT media_file_id, id FROM speaker WHERE media_file_id = :f ORDER BY id LIMIT :n"),
+        {"f": seeded["first_file"], "n": n},
+    ).all()
+    return int(rows[0][0]), [int(r[1]) for r in rows]
+
+
+def test_the_file_step_reads_are_index_lookups(db_session, seeded):
+    file_id, speakers = _some_speakers(db_session, seeded)
+    db_session.execute(text("ANALYZE transcript_segment"))
+    calls = {
+        "file_snapshot": lambda: reads.file_snapshot(db_session, file_id),
+        "speaker_rows": lambda: reads.speaker_rows(db_session, speakers),
+        "speaker_segments": lambda: reads.speaker_segments(db_session, file_id, speakers),
+        "linked_profiles": lambda: reads.linked_profiles(db_session, speakers),
+    }
+    plans = {name: _worker_indexed(db_session, call) for name, call in calls.items()}
+    assert all(len(p) == 1 for p in plans.values()), "each read is ONE statement"
+    assert all("Index" in p[0] for p in plans.values()), plans
+
+
+def test_the_keyset_walks_are_index_scans(db_session, seeded):
+    (plan,) = _worker_indexed(
+        db_session, lambda: reads.done_speakers(db_session, seeded["run"].id, 0, 500)
+    )
+    assert "Index Scan using" in plan and "on voiceprint_upgrade_item" in plan, plan
+    (plan,) = _worker_indexed(db_session, lambda: reads.profiles_page(db_session, 0, 500))
+    assert "Index Scan" in plan, plan
+
+
+def test_the_profile_uuid_lookup_uses_the_primary_key(db_session, seeded):
+    (profiles,) = _worker_indexed(db_session, lambda: reads.profile_uuids(db_session, [1, 2, 3]))
+    assert "Index" in profiles, profiles
+
+
+def _core_plans(db, call) -> list[str]:
+    """Plans of the SQLAlchemy Core statements ``call`` issues (binds rendered as literals)."""
+    from sqlalchemy.dialects import postgresql
+
+    captured: list = []
+    real = db.execute
+
+    def spy(stmt, *a, **k):
+        captured.append(stmt)
+        return real(stmt, *a, **k)
+
+    db.execute = spy
+    try:
+        call()
+    finally:
+        del db.execute
+    db.execute(text("SET LOCAL enable_seqscan = off"))
+    sqls = [
+        str(s.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+        for s in captured
+    ]
+    return ["\n".join(r[0] for r in db.execute(text("EXPLAIN " + sql))) for sql in sqls]
+
+
+def test_the_held_voice_scans_use_indexes(db_session, seeded):
+    from app.services.voiceprint_upgrade.repository import holds
+
+    db_session.execute(
+        text("UPDATE media_file SET legal_hold = true WHERE id = :f"), {"f": seeded["first_file"]}
+    )
+    db_session.execute(text("ANALYZE media_file"))
+    assert holds.held_items_page(db_session, seeded["run"].id, 0, 500), "control: a held item"
+    calls = {
+        "items": lambda: holds.held_items_page(db_session, seeded["run"].id, 0, 500),
+        "profiles": lambda: holds.held_profiles_page(db_session, 0, 500),
+        "profile_ids": lambda: holds.held_profile_ids(db_session, [1, 2, 3]),
+    }
+    plans = {name: _core_plans(db_session, call) for name, call in calls.items()}
+    assert all(len(p) == 1 for p in plans.values()), plans
+    for (plan,) in plans.values():
+        for table in ("voiceprint_upgrade_item", "speaker", "speaker_profile"):
+            assert f"Seq Scan on {table}\n" not in plan + "\n", plan
+            assert f"Seq Scan on {table} " not in plan, plan
+
+
+def test_the_catchup_selection_walks_the_speaker_key(db_session, seeded):
+    from app.services.voiceprint_upgrade.repository.catchup import catchup_speakers
+
+    since = datetime(2000, 1, 1, tzinfo=UTC)
+    assert catchup_speakers(db_session, since, 0, 10), "control: the seed has untouched speakers"
+    (plan,) = _core_plans(db_session, lambda: catchup_speakers(db_session, since, 0, 200))
+    assert "Index Scan using speaker_pkey on speaker" in plan, plan
+    for table in ("speaker", "media_file", "speaker_identity_event", "speaker_profile_blacklist"):
+        assert f"Seq Scan on {table} " not in plan, plan

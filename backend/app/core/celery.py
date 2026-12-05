@@ -231,6 +231,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.combined_speaker_analysis_task",
         "app.tasks.speaker_embedding_consistency",
         "app.tasks.embedding_consistency_repair",
+        "app.tasks.voiceprint_upgrade.step",
         "app.tasks.recovery_tasks",
         "app.tasks.backup_tasks",
         "app.tasks.directory_sync_task",

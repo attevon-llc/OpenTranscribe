@@ -41,6 +41,9 @@ class CeleryQueues:
     # I/O-bound: ``transcription.engine_job`` holds a gRPC stream open and uses no GPU slot.
     # Consumed by the cloud-asr worker, which every deployment shape runs.
     ENGINE = "engine"
+    # The v0.8.0 voiceprint upgrade's continuation (consumed by celery-cpu-worker; single
+    # flight is the run's Redis lease, not a worker flag: Wave E plan DV-2).
+    VOICEPRINT_UPGRADE = "voiceprint-upgrade"
     DEFAULT = "celery"  # Celery default queue (NLP worker consumes as fallback)
 
     ALL: list[str] = [
@@ -56,6 +59,7 @@ class CeleryQueues:
         GPU_DIARIZE,
         REDACTION,
         ENGINE,
+        VOICEPRINT_UPGRADE,
         DEFAULT,
     ]
 

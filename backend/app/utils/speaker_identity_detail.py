@@ -70,6 +70,8 @@ ORIGIN_CLUSTER_MERGED = "cluster_merged"
 ORIGIN_CREATED = "created"
 #: A person confirmed the speaker's existing name or link (``verified: true``).
 ORIGIN_CONFIRMED = "confirmed"
+#: A person answered a voiceprint-upgrade review (keep, accept or unlink; Wave E LE-C1).
+ORIGIN_VOICEPRINT_UPGRADE_REVIEW = "voiceprint_upgrade_review"
 
 HUMAN_ORIGINS: frozenset[str] = frozenset(
     {
@@ -82,6 +84,7 @@ HUMAN_ORIGINS: frozenset[str] = frozenset(
         ORIGIN_CLUSTER_MERGED,
         ORIGIN_CREATED,
         ORIGIN_CONFIRMED,
+        ORIGIN_VOICEPRINT_UPGRADE_REVIEW,
     }
 )
 

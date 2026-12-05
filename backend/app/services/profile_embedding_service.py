@@ -35,6 +35,7 @@ from app.services.privacy.policy import Decision
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.redact_view import PrivacyView
 from app.services.search.availability_field import exclude_unavailable_clause
+from app.services.voiceprint_upgrade.vocab import VoiceState
 from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
 logger = logging.getLogger(__name__)
@@ -141,6 +142,8 @@ class _ProfileState:
     organization_id: int | None
     embedding_count: int | None
     last_embedding_update: datetime | None
+    #: ``speaker_profile.voice_state``: ``needs_sample`` once no member voice is left to average.
+    voice_state: str = VoiceState.OK.value
 
 
 @dataclass
@@ -161,9 +164,10 @@ def _process_profile_with_no_speakers(
 
 
 def _mark_emptied(profile: SpeakerProfile | _ProfileState) -> None:
-    """Record that the profile's embedding now averages no one."""
+    """Record that the profile's embedding now averages no one: it needs a new voice sample."""
     profile.embedding_count = 0
     profile.last_embedding_update = datetime.now(UTC)
+    profile.voice_state = VoiceState.NEEDS_SAMPLE.value
 
 
 def _process_profile_with_embeddings(
@@ -190,6 +194,7 @@ def _process_profile_with_embeddings(
     )
 
     if stored:
+        profile.voice_state = VoiceState.OK.value
         logger.info(
             f"Updated profile {profile_id} embedding with {len(embeddings)} speaker embeddings"
         )
@@ -421,6 +426,7 @@ def _write_profile_embedding_state(db: Session, profile_id: int, snapshot: Any) 
             {
                 SpeakerProfile.embedding_count: snapshot.embedding_count,
                 SpeakerProfile.last_embedding_update: snapshot.last_embedding_update,
+                SpeakerProfile.voice_state: snapshot.voice_state,
             },
             synchronize_session=False,
         )
@@ -482,6 +488,7 @@ class ProfileEmbeddingService:
                 organization_id=profile.organization_id,
                 embedding_count=profile.embedding_count,
                 last_embedding_update=profile.last_embedding_update,
+                voice_state=profile.voice_state,
             )
             member_stubs = [_MemberRef(uuid=str(s.uuid)) for s in speakers]
             db.commit()
@@ -515,6 +522,10 @@ class ProfileEmbeddingService:
             embeddings = _member_embeddings(member_stubs, profile_id)
             if not embeddings:
                 logger.warning(f"No valid embeddings found for profile {profile_id}")
+                if strict:
+                    # The strict caller erases the stored embedding: no member voice is left.
+                    _mark_emptied(snapshot)
+                    _write_profile_embedding_state(db, profile_id, snapshot)
                 return _not_recomputed(strict, f"profile {profile_id} has no member voiceprint")
 
             # Delegate averaging + OpenSearch storage to shared helpers

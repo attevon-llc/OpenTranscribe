@@ -93,7 +93,13 @@ class PauseReason(StrEnum):
     """``voiceprint_upgrade_run.pause_reason``: a pause that needs a person. NULL = an admin paused."""
 
     ENGINE_MODEL_CHANGED = "engine_model_changed"
+    #: Neither ``speakers_v5`` ``_meta`` nor the code's pin names a model revision, so no vector
+    #: can be checked against it: fail closed rather than write unattributable vectors.
+    MODEL_UNPINNED = "model_unpinned"
     VERIFY_MISMATCH = "verify_mismatch"
+    #: A voiceprint of a legally held file has no ``speakers_v5`` copy yet, so deleting the
+    #: legacy index would destroy it (open question O-2 pending: fail closed).
+    HELD_VOICEPRINTS_UNMIGRATED = "held_voiceprints_unmigrated"
 
 
 class ReviewReason(StrEnum):

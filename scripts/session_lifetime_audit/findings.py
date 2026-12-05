@@ -13,6 +13,7 @@ CATEGORIES = (
     'session-model',
     'session-smtp',
     'session-thread-pool',
+    'session-engine',
     'session-param-slow-work',
 )
 
@@ -29,5 +30,5 @@ class Finding:
 
     @property
     def key(self) -> str:
-        """Allowlist key. Includes the category so one exemption cannot cover all nine."""
+        """Allowlist key. Includes the category so one exemption cannot cover all ten."""
         return f'{self.path}::{self.scope}::{self.category}'

@@ -11,7 +11,8 @@ included), speakers, speaker profiles/collections/clusters, collections, tags, s
 custom vocabulary, watch sources and group ownership. Not chats, personal settings or comments.
 
 **Rows that hang off a file follow the file, selected by the file ids that moved** (``_FILE_TABLES``:
-speakers, topic suggestions and task records). They are never selected by their own
+speakers, topic suggestions and task records; and the voiceprint-upgrade reviews, whose owner
+column is ``owner_user_id``). They are never selected by their own
 ``organization_id``: the pipeline creates every ``Speaker`` with that column NULL
 (``tasks/transcription/speaker_processor``), so a tenant-stamp select matched none of them, and
 account deletion then deleted the handed-over files' speakers by ``user_id``, detached their
@@ -68,6 +69,7 @@ from app.models.watch_source import WatchSource
 from app.services import audit_outbox
 from app.services.hold_guard import held_pred
 from app.services.hold_guard import not_held_pred
+from app.services.voiceprint_upgrade import repository as upgrade_repo
 
 logger = logging.getLogger(__name__)
 
@@ -310,6 +312,10 @@ def transfer_org_content(
     moved, _ = _move(db, MediaFile, "user_id", result.file_ids, to_user_id)
     result.counts["files"] = moved
     _move_file_rows(db, result)
+    # Voiceprint-upgrade reviews follow their file too (owner column ``owner_user_id``).
+    result.counts["speaker_identity_reviews"] = upgrade_repo.reown_reviews(
+        db, result.file_ids, from_user_id=from_user_id, to_user_id=to_user_id
+    )
 
     for key, model, column in _TABLES:
         ids = [

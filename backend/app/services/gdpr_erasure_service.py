@@ -139,6 +139,33 @@ logger = logging.getLogger(__name__)
 ERASURE_SLA_DAYS = ledger.ERASURE_SLA_DAYS
 
 
+def _void_upgrade_reviews(
+    db: Session,
+    summary: dict[str, Any],
+    *,
+    user_id: int | None = None,
+    organization_id: int | None = None,
+) -> None:
+    """Close the subject's open voiceprint-upgrade reviews, so none can re-embed an erased voice.
+
+    Its own commit; a failure is recorded in ``summary["errors"]`` (a fixed text) and never
+    raised, like every other step of an erasure.
+    """
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services.voiceprint_upgrade import repository as upgrade_repo
+
+    try:
+        summary["upgrade_reviews_voided"] = upgrade_repo.void_open_reviews_of_owner(
+            db, user_id=user_id, organization_id=organization_id
+        )
+        db.commit()
+    except SQLAlchemyError as e:
+        db.rollback()
+        summary["errors"].append({"error": f"upgrade review void failed ({type(e).__name__})"})
+        logger.exception("erasure: voiding voiceprint-upgrade reviews failed")
+
+
 def _count_legal_acceptances(db: Session, user_id: int) -> int:
     """Acceptance rows the user delete will pseudonymise rather than remove (v451)."""
     from app.models.legal_acceptance import LegalAcceptance
@@ -171,6 +198,8 @@ def _new_summary(subject: str, subject_id: int) -> dict[str, Any]:
         "custom_vocabularies_deleted": 0,
         "watch_sources_deleted": 0,
         "voiceprints_deleted": 0,
+        # Open voiceprint-upgrade reviews closed so none can re-embed an erased voice.
+        "upgrade_reviews_voided": 0,
         "users_deleted": 0,
         # Legal acceptance records are KEPT, pseudonymised by the database (v451,
         # trg_legal_acceptance_guard), under Art. 17(3)(e). Counted, never deleted here.
@@ -254,6 +283,7 @@ def erase_user(
     _purge_files(db, files, summary)
     avatar_paths = _delete_owner_scoped_rows(db, user_id, summary)
     _erase_avatar_objects(avatar_paths, summary["errors"])
+    _void_upgrade_reviews(db, summary, user_id=user_id)
 
     summary["voiceprints_deleted"] = _erase_speaker_voiceprints(
         user_id=user_id, keep_ids=held_voices(db, scope).doc_ids(), errors=summary["errors"]
@@ -515,6 +545,7 @@ def erase_org_member_data(
         hidden_query = hidden_query.filter(UserHiddenMedia.hidden_at <= created_before)
     summary["hidden_media_deleted"] = hidden_query.delete(synchronize_session=False)
     db.commit()
+    _void_upgrade_reviews(db, summary, user_id=user_id, organization_id=org_id)
     _erase_avatar_objects(avatar_paths, summary["errors"])
 
     handed_over = (
@@ -644,6 +675,7 @@ def erase_organization(
     )
     db.commit()
     _erase_avatar_objects(avatar_paths, summary["errors"])
+    _void_upgrade_reviews(db, summary, organization_id=org_id)
 
     summary["voiceprints_deleted"] = _erase_speaker_voiceprints(
         organization_id=org_id, keep_ids=held_voices(db, scope).doc_ids(), errors=summary["errors"]

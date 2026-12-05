@@ -214,7 +214,9 @@ def _apply_results(out: Outcome, read: FileRead, results, planned: dict[str, Spe
             out.mark(speaker, ItemStatus.SKIPPED_MEDIA_MISSING, ItemReason.INSUFFICIENT_SPEECH)
         elif result.status != "ok":
             out.mark(speaker, ItemStatus.FAILED, ItemReason.DECODE_ERROR)
-        elif result.quality is not None and result.quality < floor:
+        elif result.quality is None or result.quality < floor:
+            # No quality figure (the engine reports none for a single window) is below the
+            # floor: fail closed, a person reviews it rather than an unmeasured voice landing.
             out.mark(speaker, ItemStatus.REVIEW, ItemReason.LOW_QUALITY, result.quality)
             out.review(speaker, ReviewReason.LOW_QUALITY, result.quality)
         else:

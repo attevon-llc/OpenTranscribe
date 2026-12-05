@@ -123,7 +123,8 @@ class FakeEngine:
     """Answers ``Embed`` with a unit vector per item; quality per speaker uuid if set."""
 
     tracker: ScopeTracker
-    quality: dict[str, float] = field(default_factory=dict)
+    #: Per speaker uuid; ``None`` sends no quality figure (one window). Default 0.9.
+    quality: dict[str, float | None] = field(default_factory=dict)
     model_revision: str = REV
     error: embed_mod.EmbedCallError | None = None
     calls: list[pb.EmbedRequest] = field(default_factory=list)
@@ -140,7 +141,9 @@ class FakeEngine:
                 vector=unit_vector(item.item_id),
                 windows_used=len(item.windows),
             )
-            vec.quality = self.quality.get(item.item_id, 0.9)
+            quality = self.quality.get(item.item_id, 0.9)
+            if quality is not None:
+                vec.quality = quality
             vectors.append(vec)
         return pb.EmbedReply(
             vectors=vectors,

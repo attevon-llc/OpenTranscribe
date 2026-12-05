@@ -411,3 +411,5 @@ tools/engine-spikes/**/target/
 
 # Rust build output of the engine workspace (lanes build into .claude/tmp/cargo-target/ instead)
 engine/target/
+# Local [patch] of upstream crates to clones under /mnt/nvm/repos (engine/README.md)
+engine/.cargo/patches.local.toml

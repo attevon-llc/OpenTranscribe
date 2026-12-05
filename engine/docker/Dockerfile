@@ -11,7 +11,12 @@
 # GPU comes from the NVIDIA container runtime at run time. The portable `cuda` flavour and
 # the CTranslate2 flavour are later lanes (plan section 3.4).
 #
-# Every FROM is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
+# Patched upstream crates (owner decision 2026-12-05: local clones, no published fork) arrive as
+# named build contexts, `--build-context scriptrs-src=/mnt/nvm/repos/scriptrs`, which
+# scripts/engine-image-build.sh sets up (or compose `build.additional_contexts`). With none given,
+# every crate comes from crates.io.
+#
+# Every FROM (except `scratch`) is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
 # (backend/tests/unit/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
 # to its digest in the registry and change tag and digest together.
 
@@ -29,6 +34,12 @@ RUN ot-ffmpeg build
 # -----------------------------------------------------------------------------
 # Stage 2: build the binary.
 # -----------------------------------------------------------------------------
+# One empty default stage per patchable crate. A build context named like a stage replaces it
+# (Docker docs, "Named contexts"), so an omitted context mounts an empty directory instead of
+# failing, and the build below falls back to crates.io.
+FROM scratch AS scriptrs-src
+FROM scratch AS speakrs-src
+
 FROM rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
 ARG ENGINE_FEATURES=cuda-rtx30,cpu
 WORKDIR /src
@@ -37,10 +48,23 @@ WORKDIR /src/engine
 # The registry and git caches are BuildKit cache mounts: they speed a rebuild and never enter
 # an image layer. The target dir is a cache mount too, so the binary is copied out in the same
 # RUN. rust-toolchain.toml is honoured, so the compiler is the pinned one.
+#
+# A patched crate is read through a read-only bind mount of its build context (not COPY: the
+# clone's own target/ and .git would be copied into a layer) and handed to Cargo with a
+# command-line [patch], so engine/Cargo.toml never names a host path. A path patch changes the
+# lock file's source for that crate, so --locked is dropped exactly when a crate is patched.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/engine/target \
-    cargo build --release --locked -p ot-engine-server --features "${ENGINE_FEATURES}" \
+    --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
+    --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
+    set -eu; locked="--locked"; set --; \
+    for crate in scriptrs speakrs; do \
+      if [ -f "/patched/${crate}/Cargo.toml" ]; then \
+        set -- "$@" --config "patch.crates-io.${crate}.path=\"/patched/${crate}\""; locked=""; \
+      fi; \
+    done; \
+    cargo build --release ${locked} "$@" -p ot-engine-server --features "${ENGINE_FEATURES}" \
     && install -D target/release/ot-engine /out/ot-engine
 
 # -----------------------------------------------------------------------------
@@ -66,6 +90,10 @@ RUN groupadd -r appuser \
     && useradd -r -g appuser -G video -u 1000 -M -s /usr/sbin/nologin appuser
 
 COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
+
+# Which local branch and commit each patched crate was built from ("" = all from crates.io).
+ARG ENGINE_PATCHED_CRATES=""
+LABEL org.opentranscribe.engine.patched-crates="${ENGINE_PATCHED_CRATES}"
 
 # HTTP (health, metrics) and gRPC; neither is published on the host (plan section 3.1).
 EXPOSE 8710 8711

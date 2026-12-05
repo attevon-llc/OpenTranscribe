@@ -80,7 +80,7 @@ def test_engine_image_is_non_root_and_pinned() -> None:
     lines = DOCKERFILE.read_text(encoding="utf-8").splitlines()
     froms = [ln for ln in lines if ln.startswith("FROM ")]
     assert len(froms) > 1, "the engine image must be multi-stage"
-    unpinned = [ln for ln in froms if "@sha256:" not in ln]
+    unpinned = [ln for ln in froms if "@sha256:" not in ln and ln.split()[1] != "scratch"]
     assert not unpinned, f"every FROM must be pinned by digest: {unpinned}"
     users = [ln.split()[1] for ln in lines if ln.startswith("USER ")]
     assert users, "the runtime stage has no USER"
@@ -114,6 +114,14 @@ def test_ci_checks_the_licence_inventory_is_current() -> None:
     workflow = ENGINE_WORKFLOW.read_text(encoding="utf-8")
     assert "cargo xtask licences --check" in workflow
     assert (ENGINE / "THIRD_PARTY_LICENSES.md").is_file()
+
+
+def test_every_workflow_that_runs_cargo_deny_installs_it() -> None:
+    """cargo-deny is not on the runner image; the spike hooks failed on that (pre-commit.yml)."""
+    for workflow in (ENGINE_WORKFLOW, PRECOMMIT_WORKFLOW):
+        assert "./.github/actions/setup-cargo-tools" in workflow.read_text(encoding="utf-8"), (
+            workflow.name
+        )
 
 
 def test_precommit_workflow_leaves_the_engine_gates_to_engine_yml() -> None:

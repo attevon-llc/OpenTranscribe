@@ -1,0 +1,35 @@
+name: Set up cargo tools
+description: >-
+  Installs the pinned cargo-deny (and optionally cargo-about) from crates.io with `cargo install
+  --locked`, cached by version so only a version bump pays the compile. Neither tool is on
+  GitHub's runner images. Run actions/checkout first (a local action is read from disk).
+inputs:
+  deny-version:
+    description: cargo-deny version.
+    default: 0.20.2
+  about-version:
+    description: cargo-about version; empty skips cargo-about.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Cache cargo-deny and cargo-about
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ~/.cargo/bin/cargo-deny
+          ~/.cargo/bin/cargo-about
+        key: cargo-tools-${{ runner.os }}-deny-${{ inputs.deny-version }}-about-${{ inputs.about-version }}
+
+    - name: Install cargo-deny
+      shell: bash
+      env:
+        DENY_VERSION: ${{ inputs.deny-version }}
+      run: command -v cargo-deny || cargo install cargo-deny --locked --version "$DENY_VERSION"
+
+    - name: Install cargo-about
+      if: inputs.about-version != ''
+      shell: bash
+      env:
+        ABOUT_VERSION: ${{ inputs.about-version }}
+      run: command -v cargo-about || cargo install cargo-about --locked --version "$ABOUT_VERSION" --features cli

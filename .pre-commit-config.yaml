@@ -897,6 +897,15 @@ repos:
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
+      # Stale or hand-edited PTX/cubins, a stale embed module, an entry point the host relies on
+      # missing from the source or PTX, or kernel features on while an area is source-only
+      # (engine/xtask/src/kernels/). Reads files only: no GPU, CUDA toolkit or nightly.
+      - id: engine-kernels
+        name: engine cargo xtask kernels check
+        entry: scripts/engine-cargo-hook.sh kernels
+        language: system
+        files: ^engine/
+        pass_filenames: false
 
   # Commit message linting (optional)
   - repo: https://github.com/compilerla/conventional-pre-commit

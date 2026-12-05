@@ -1,6 +1,6 @@
 name: Engine
 
-# The five Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, plus the
+# The Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, kernels, plus the
 # licence inventory check and the layering test (it runs inside `test`:
 # engine/crates/ot-engine-server/tests/layering.rs).
 #
@@ -8,8 +8,8 @@ name: Engine
 # (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
 # arm is called through scripts/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
 # CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
-# arm is missing here. Later lanes add their steps beside these (xtask kernels check,
-# xtask upstream check --offline, the proto drift check).
+# arm is missing here. Later lanes add their steps beside these (xtask upstream check
+# --offline, the proto drift check).
 #
 # Patched upstream crates: CI cannot see the local clones under /mnt/nvm/repos/<crate> that the
 # image and local builds patch in (engine/README.md, owner decision 2026-12-05), so every gate
@@ -88,6 +88,11 @@ jobs:
 
       - name: deny
         run: scripts/engine-cargo-hook.sh deny
+
+      # Committed PTX and cubins match their manifests, sources and pins; the embed module is
+      # current; kernel features stay off while an area is source-only. Reads files only.
+      - name: kernels
+        run: scripts/engine-cargo-hook.sh kernels
 
       # THIRD_PARTY_LICENSES.md must match Cargo.lock; a dependency change that forgot to
       # regenerate it fails here (`cargo xtask licences` rewrites it).

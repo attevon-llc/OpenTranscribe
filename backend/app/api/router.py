@@ -77,6 +77,7 @@ from .endpoints import self_erasure
 from .endpoints import speaker_attribute_migration
 from .endpoints import speaker_clusters
 from .endpoints import speaker_profiles
+from .endpoints import speaker_reviews
 from .endpoints import speakers
 from .endpoints import summarization
 from .endpoints import support_access
@@ -92,6 +93,7 @@ from .endpoints import user_files
 from .endpoints import user_settings
 from .endpoints import users
 from .endpoints import version
+from .endpoints import voiceprint_upgrade
 from .endpoints import watch_sources
 from .endpoints import youtube_settings
 from .endpoints.files import router as files_router
@@ -589,6 +591,20 @@ include_router_with_consistency(
     combined_speaker_migration.router,
     prefix="/speakers/combined-migration",
     tags=["combined-speaker-migration"],
+)
+# The voiceprint upgrade (v0.8.0 Wave E): the admin run page, every user's banner, and the
+# review queue. A support grant never answers a review (an identity write on a person's behalf).
+include_router_with_consistency(
+    voiceprint_upgrade.admin_router, prefix="/admin/voiceprint-upgrade", tags=["admin"]
+)
+include_router_with_consistency(
+    voiceprint_upgrade.router, prefix="/voiceprint-upgrade", tags=["voiceprint-upgrade"]
+)
+include_router_with_consistency(
+    speaker_reviews.router,
+    prefix="/speaker-reviews",
+    tags=["speaker-reviews"],
+    refuse_under_grant=True,
 )
 
 # Include WebSocket router without prefix since it handles its own paths

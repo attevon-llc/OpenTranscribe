@@ -177,7 +177,9 @@ def banner(db: Session, *, viewer: Any) -> BannerStatus:
     """The banner for ``viewer``: own reviews, plus the organizations they administer.
 
     ``viewer`` needs ``id`` and may carry ``admin_organization_ids`` (the org-admin scope the API
-    resolves). ``state = none`` once the run completed more than seven days ago.
+    resolves), or a whole ``review_scope`` (the API's, tenant included, so the banner counts
+    exactly what the review list shows). ``state = none`` once the run completed more than seven
+    days ago.
     """
     run = repo.open_run(db) or repo.latest_run(db)
     if run is None or (
@@ -191,7 +193,7 @@ def banner(db: Session, *, viewer: Any) -> BannerStatus:
         if run.state == RunState.COMPLETE or total == 0
         else int(100 * _finished(totals) / total)
     )
-    scope = ReviewScope(
+    scope = getattr(viewer, "review_scope", None) or ReviewScope(
         owner_user_id=int(viewer.id),
         organization_ids=tuple(getattr(viewer, "admin_organization_ids", ()) or ()),
     )

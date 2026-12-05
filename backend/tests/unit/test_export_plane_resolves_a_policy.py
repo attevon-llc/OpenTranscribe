@@ -61,6 +61,12 @@ _DEFERRED_DISPATCH = frozenset(
 #: A reason is mandatory: every one of these is a claim that the route emits no
 #: transcript-derived content, or that its content is masked somewhere this scan cannot see.
 EXEMPT: dict[str, str] = {
+    "GET /api/admin/voiceprint-upgrade/export.csv": (
+        "Exports the voiceprint upgrade's skipped items or reviews (v0.8.0 Wave E): speaker and "
+        "file uuids, a status, a reason code, a raw cosine and a time. No name, title, filename "
+        "or transcript text is selected (services/voiceprint_upgrade/csv_export.py; "
+        "test_voiceprint_upgrade_admin_api pins it), so there is nothing to mask."
+    ),
     "GET /api/admin/takedown-notices/export": (
         "Exports the takedown notice RECORD (#1254): notice type, dates, an opaque reference, "
         "administrator-typed basis and reason text, status and snapshot uuids. 'export' is the "

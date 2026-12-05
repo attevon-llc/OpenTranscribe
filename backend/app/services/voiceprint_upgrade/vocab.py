@@ -121,6 +121,32 @@ class ReviewResolution(StrEnum):
     GONE = "gone"
 
 
+class ReviewAction(StrEnum):
+    """What a person may answer to a review (API ``action``; i18n ``speakers.review.action.*``).
+
+    Not stored: a resolution records the outcome (:class:`ReviewResolution`).
+    ``reembed`` re-measures a ``low_quality`` voice and leaves the review open until a vector
+    lands; it is offered only when the run measured a quality figure, because a single-window
+    voice (no figure) comes back the same on every try.
+    """
+
+    KEEP = "keep"
+    ACCEPT = "accept"
+    UNLINK = "unlink"
+    REEMBED = "reembed"
+
+
+class ReviewNote(StrEnum):
+    """Why a review shows the actions it shows (API ``note``; i18n ``speakers.review.note.*``)."""
+
+    #: A catch-up proposal: the speaker has no identity, a profile's voice matches it.
+    PROPOSAL = "proposal"
+    #: ``low_quality`` with no quality figure: too little clear speech to measure again.
+    SINGLE_WINDOW = "single_window"
+    #: The file's voiceprints are off: the candidate and the score are withheld.
+    VOICEPRINTS_OFF = "voiceprints_off"
+
+
 class VoiceState(StrEnum):
     """``speaker_profile.voice_state``."""
 

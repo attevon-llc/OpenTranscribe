@@ -168,7 +168,23 @@ _SEARCH_REBUILD_REASON = (
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
+_VOICEPRINT_UPGRADE_REASON = (
+    "v0.8.0 Wave E LE-C1: the voiceprint upgrade admin, banner and review-queue API ships "
+    "before its UI, which is lane LE-C2's (docs/design/v080_opt_waveE_plan.md §6). Strict "
+    "xfail so the entry is deleted the moment the SPA calls the route."
+)
+
 _NOT_YET_VERIFIED: dict[str, str] = {
+    # --- voiceprint upgrade (v0.8.0 Wave E LE-C1): backend lands first, LE-C2 follows ---
+    "/api/admin/voiceprint-upgrade": _VOICEPRINT_UPGRADE_REASON,
+    "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
+    "/api/admin/voiceprint-upgrade/pause": _VOICEPRINT_UPGRADE_REASON,
+    "/api/admin/voiceprint-upgrade/resume": _VOICEPRINT_UPGRADE_REASON,
+    "/api/admin/voiceprint-upgrade/stop": _VOICEPRINT_UPGRADE_REASON,
+    "/api/admin/voiceprint-upgrade/throttle": _VOICEPRINT_UPGRADE_REASON,
+    "/api/voiceprint-upgrade/banner": _VOICEPRINT_UPGRADE_REASON,
+    "/api/speaker-reviews": _VOICEPRINT_UPGRADE_REASON,
+    "/api/speaker-reviews/{review_uuid}/resolve": _VOICEPRINT_UPGRADE_REASON,
     # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
     "/api/search/rebuild": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,

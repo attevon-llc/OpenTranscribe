@@ -300,6 +300,10 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     _r("speaker_profiles_matching.py::assign_speaker_to_profile"): (
         _r("speaker_profiles_matching.py::assign_speaker_to_profile"),
     ),
+    # W8b answer a voiceprint-upgrade review (keep / accept / unlink / reembed a speaker).
+    _r("speaker_reviews.py::resolve_speaker_review"): (
+        _r("speaker_reviews.py::resolve_speaker_review"),
+    ),
     # W9 every PUT /files/{uuid} field.
     _r("files/single_file.py::update_media_file_endpoint"): (
         _r("files/crud.py::update_media_file"),
@@ -532,6 +536,18 @@ _NOTICE = "takedown notice records: the notice, not the file's content"
 _ERASURE_CONTROL = "cancels or configures an erasure request: destroys nothing"
 
 ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
+    **{
+        _r(k): (
+            "operates the voiceprint upgrade run (state and throttle of the run row); the run's "
+            "own worker skips a held file's re-embed, nothing here writes a file's content"
+        )
+        for k in (
+            "voiceprint_upgrade.py::pause_upgrade",
+            "voiceprint_upgrade.py::resume_upgrade",
+            "voiceprint_upgrade.py::stop_upgrade",
+            "voiceprint_upgrade.py::set_upgrade_throttle",
+        )
+    },
     **{
         _r(k): _SETTINGS
         for k in (

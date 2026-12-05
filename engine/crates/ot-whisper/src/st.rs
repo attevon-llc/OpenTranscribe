@@ -96,6 +96,23 @@ impl MappedSafetensors {
         })
     }
 
+    /// One entry of the header's `__metadata__` map.
+    ///
+    /// # Errors
+    ///
+    /// [`StError::Format`]; it cannot happen after [`Self::open`] succeeded on an unchanged file.
+    pub fn metadata(&self, key: &str) -> Result<Option<String>, StError> {
+        let (_, metadata) =
+            SafeTensors::read_metadata(&self.mmap).map_err(|source| StError::Format {
+                path: self.path.clone(),
+                source,
+            })?;
+        Ok(metadata
+            .metadata()
+            .as_ref()
+            .and_then(|m| m.get(key).cloned()))
+    }
+
     /// The file's path.
     #[must_use]
     pub fn path(&self) -> &Path {

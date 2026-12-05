@@ -23,6 +23,8 @@
 //! - [`export`]: a Hugging Face snapshot to the runtime's layout ([`layout`]) and manifest
 //!   ([`manifest`]), the one exporter (`ot-whisper-bench export-whisper`, and LN-D at
 //!   provisioning).
+//! - [`weights`]: the loader; it verifies every tensor against the manifest and uploads a model
+//!   once per process.
 //!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
@@ -39,3 +41,4 @@ pub mod reference;
 pub mod search;
 pub mod st;
 pub mod vocab;
+pub mod weights;

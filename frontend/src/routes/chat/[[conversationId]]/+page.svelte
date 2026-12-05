@@ -20,6 +20,7 @@
   import { llmStatusStore, isLLMSettingsUnavailable } from '$stores/llmStatus';
   import { chatStore, pinnedModel } from '$stores/chat';
   import { estimateContext, getProject, listProjects } from '$lib/api/chatApi';
+  import { availableScopeFileCount } from '$lib/chat/scopeAvailability';
   import {
     emptyScope,
     type ChatProject,
@@ -592,6 +593,7 @@
         <TokenUsagePanel usage={state.tokenUsage} {contextWindow} />
         <ChatContextBar
           scope={state.scope}
+          availableFileCount={availableScopeFileCount(state.scope, state.activeConversation)}
           useContext={state.useContext}
           estimate={state.contextEstimate}
           on:openPicker={() => (pickerOpen = true)}

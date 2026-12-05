@@ -13,6 +13,7 @@
 #   ./scripts/run-auth-e2e.sh --headed          # Show browser on XRDP
 #   ./scripts/run-auth-e2e.sh --skip-pki        # Skip PKI tests
 #   ./scripts/run-auth-e2e.sh --cleanup         # Remove test containers after
+#   ./scripts/run-auth-e2e.sh --fresh NAME      # Target the otfresh-NAME stack, never the live one
 #   ./scripts/run-auth-e2e.sh --help            # Show all options
 #
 # Prerequisites:
@@ -32,7 +33,18 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ports, which may belong to another stack); st_target also exports COMPOSE_PROJECT_NAME.
 # shellcheck source=lib/stack-target.sh
 source "${SCRIPT_DIR}/lib/stack-target.sh"
-st_target || exit $?
+# --fresh is read before the full parse below because the target decides every URL and port.
+FRESH_NAME=""
+_args=("$@")
+for _i in "${!_args[@]}"; do
+    case "${_args[$_i]}" in
+        --fresh=*) FRESH_NAME="${_args[$_i]#--fresh=}" ;;
+        --fresh)   FRESH_NAME="${_args[$((_i + 1))]:-}" ;;
+    esac
+done
+FRESH_ARGS=()
+[ -n "$FRESH_NAME" ] && FRESH_ARGS=(--fresh "$FRESH_NAME")
+st_target ${FRESH_ARGS[@]+"${FRESH_ARGS[@]}"} || exit $?
 BACKEND_URL="${E2E_BACKEND_URL:-http://localhost:${BACKEND_PORT}}"
 FRONTEND_URL="${E2E_FRONTEND_URL:-http://localhost:${FRONTEND_PORT}}"
 # The PKI frontend is a container THIS script starts, so its host port is an input: a free one.
@@ -110,6 +122,8 @@ Options:
   --display=:N           Set DISPLAY for headed mode (default: :13)
   --cleanup              Remove LLDAP/Keycloak containers after tests
   --verbose              Full pytest output (-v --tb=long)
+  --fresh NAME           Test the otfresh-NAME stack (./opentr.sh start dev --fresh NAME):
+                         IdP overlays start inside it and every port is the one it publishes
   --help                 Show this help message
 
 Environment Variables:
@@ -126,8 +140,12 @@ EOF
     exit 0
 }
 
-for arg in "$@"; do
+while [ $# -gt 0 ]; do
+    arg="$1"
+    shift
     case "$arg" in
+        --fresh)             shift ;;  # value already read above
+        --fresh=*)           ;;
         --skip-auth-buttons) SKIP_AUTH_BUTTONS=true ;;
         --skip-ldap)         SKIP_LDAP=true ;;
         --skip-pki)          SKIP_PKI=true ;;
@@ -140,6 +158,10 @@ for arg in "$@"; do
         *)                   echo -e "${RED}Unknown option: $arg${NC}"; show_help ;;
     esac
 done
+if [ -n "$FRESH_NAME" ] && [ "${ST_PROJECT}" != "otfresh-${FRESH_NAME}" ]; then
+    echo -e "${RED}--fresh ${FRESH_NAME} resolved to project '${ST_PROJECT}', not otfresh-${FRESH_NAME}${NC}" >&2
+    exit 20
+fi
 
 # Build pytest args
 PYTEST_ARGS="-v"
@@ -388,7 +410,7 @@ check_prerequisites() {
     log_step "Checking dev environment..."
     if ! curl -sf "${BACKEND_URL}/api/auth/methods" >/dev/null 2>&1; then
         log_err "Backend not responding at ${BACKEND_URL}"
-        echo "  Start dev environment first: ./opentr.sh start dev"
+        echo "  Start the stack first: ./opentr.sh start dev ${FRESH_ARGS[*]}"
         exit 1
     fi
     log_ok "Backend is running at ${BACKEND_URL}"
@@ -518,14 +540,18 @@ phase_2_ldap_keycloak() {
     # BEGIN idp-start-flags
     local idp_flags=()
     local start_lldap=false start_keycloak=false
-    # LDAPS is required too: a container started before the LDAPS overlay existed has only 3890.
-    if port_open 3890 && port_open "${LDAP_TEST_LDAPS_PORT:-6360}"; then
+    # Ports are the ones st_target OBSERVED on this project's containers: unset means the IdP is
+    # not running here. A stock default (3890/8180) would find the live stack's IdP from a
+    # --fresh run and skip starting the fresh stack's own.
+    # LDAPS is required too: a container started before the LDAPS overlay existed has only LDAP.
+    if [ -n "${LDAP_TEST_PORT:-}" ] && [ -n "${LDAP_TEST_LDAPS_PORT:-}" ] \
+        && port_open "$LDAP_TEST_PORT" && port_open "$LDAP_TEST_LDAPS_PORT"; then
         log_ok "LLDAP already running"
     else
         idp_flags+=(--with-ldap-test)
         start_lldap=true
     fi
-    if port_open 8180; then
+    if [ -n "${KEYCLOAK_PORT:-}" ] && port_open "$KEYCLOAK_PORT"; then
         log_ok "Keycloak already running"
     else
         idp_flags+=(--with-keycloak-test)
@@ -535,8 +561,8 @@ phase_2_ldap_keycloak() {
 
     if [ ${#idp_flags[@]} -gt 0 ]; then
         log_step "Starting IdP overlays via ./opentr.sh: ${idp_flags[*]}"
-        if ! (cd "$PROJECT_ROOT" && ./opentr.sh start dev "${idp_flags[@]}" >/dev/null 2>&1); then
-            log_err "failed to start IdP overlays — run './opentr.sh start dev ${idp_flags[*]}' to see why"
+        if ! (cd "$PROJECT_ROOT" && ./opentr.sh start dev ${FRESH_ARGS[@]+"${FRESH_ARGS[@]}"} "${idp_flags[@]}" >/dev/null 2>&1); then
+            log_err "failed to start IdP overlays — run './opentr.sh start dev ${FRESH_ARGS[*]} ${idp_flags[*]}' to see why"
             return 1
         fi
         # BEGIN idp-mark-started
@@ -551,13 +577,23 @@ phase_2_ldap_keycloak() {
     # Wait on the ports regardless of who started the containers: "already running" above only
     # proves the port is bound, and a batched start returns as soon as compose has created the
     # containers, not when Keycloak has finished booting.
-    wait_for_port 3890 30 "LLDAP (LDAP)" || return 1
-    wait_for_port "${LDAP_TEST_LDAPS_PORT:-6360}" 30 "LLDAP (LDAPS)" || return 1
-    wait_for_port 17170 30 "LLDAP (Web UI)" || return 1
-    wait_for_port 8180 120 "Keycloak" || return 1
+    # Re-resolve: the overlays started above publish ports st_target could not observe before.
+    st_target --project "$ST_PROJECT" || { log_err "could not re-resolve project $ST_PROJECT"; return 1; }
+    local p
+    for p in LDAP_TEST_PORT LDAP_TEST_LDAPS_PORT LDAP_TEST_UI_PORT KEYCLOAK_PORT; do
+        [ -n "${!p:-}" ] || { log_err "$p not published by project $ST_PROJECT"; return 1; }
+    done
+    # The test fixtures read these (test_ldap_oidc.py), the same exports run-e2e.sh makes.
+    export KEYCLOAK_URL="http://localhost:${KEYCLOAK_PORT}"
+    export LLDAP_URL="http://localhost:${LDAP_TEST_UI_PORT}"
+    export LLDAP_LDAP_PORT="${LDAP_TEST_PORT}"
+    wait_for_port "$LDAP_TEST_PORT" 30 "LLDAP (LDAP)" || return 1
+    wait_for_port "$LDAP_TEST_LDAPS_PORT" 30 "LLDAP (LDAPS)" || return 1
+    wait_for_port "$LDAP_TEST_UI_PORT" 30 "LLDAP (Web UI)" || return 1
+    wait_for_port "$KEYCLOAK_PORT" 120 "Keycloak" || return 1
     # Keycloak serves its port before the realm endpoints are ready: poll the master realm's
     # discovery document (bounded) instead of a fixed sleep.
-    wait_for_http "http://localhost:8180/realms/master/.well-known/openid-configuration" 60 "Keycloak realm endpoints" || return 1
+    wait_for_http "${KEYCLOAK_URL}/realms/master/.well-known/openid-configuration" 60 "Keycloak realm endpoints" || return 1
 
     # Run LDAP/Keycloak E2E tests
     # The test file's session-scoped fixtures handle user creation and auth config

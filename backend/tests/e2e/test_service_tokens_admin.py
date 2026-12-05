@@ -74,7 +74,8 @@ def test_service_token_lifecycle(admin_home: Page, backend_url: str, account_nam
 
     secret_box = page.get_by_test_id("service-token-secret")
     expect(secret_box).to_be_visible(timeout=15000)
-    token = secret_box.inner_text().strip()
+    # The <code> alone: the box also holds the Copy button, whose label is not the token.
+    token = secret_box.locator("code").inner_text().strip()
     assert _TOKEN_RE.fullmatch(token), "the modal must show a well-formed otst_ token"
     expect(secret_box.get_by_role("button")).to_be_visible()
 

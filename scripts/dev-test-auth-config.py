@@ -2,10 +2,10 @@
 """Read/write a single boolean `auth_config` row, for scripts/run-dev-tests.sh (issue #630).
 
 Bringing up the keycloak-test / ldap-test containers is necessary but not
-sufficient: `test_auth_buttons.py`'s TestOIDCLogin/TestLDAPLogin classes read
-`oidc_enabled`/`ldap_enabled` from the DB-backed `auth_config` table (see
+sufficient: `test_auth_buttons.py`'s TestLDAPLogin class reads
+`ldap_enabled` from the DB-backed `auth_config` table (see
 `AuthConfigService.get_effective_config`, `backend/app/services/auth_config_service.py`)
-and skip cleanly rather than fail when the flag reads false — so an overlay container
+and skips cleanly rather than failing when the flag reads false — so an overlay container
 running with the DB flag off produces a quiet, misleading "pass" (0 real assertions),
 never a loud failure. The inverse also happens: the flag can be left on from a
 previous manual session while no container is running, which fails hard instead of
@@ -27,7 +27,8 @@ Usage (from repo root, inside backend venv):
            default) when the captured prior value was UNSET; otherwise upserts it
            back to the captured value.
 
-Only `ldap_enabled` and `oidc_enabled` are supported — this is a narrow, single-purpose
+`oidc_enabled` is only snapshotted and restored, never forced on: OIDC needs a client,
+which test_ldap_oidc.py configures. Only `ldap_enabled` and `oidc_enabled` are supported — this is a narrow, single-purpose
 tool for the two keys run-dev-tests.sh's auto-started overlays need, not a general
 auth-config CLI (the admin UI and `PUT /api/admin/auth-config/{category}` already own
 that job, and require a super-admin session this host-side script does not have).

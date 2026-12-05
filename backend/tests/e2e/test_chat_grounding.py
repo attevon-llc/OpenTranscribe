@@ -35,7 +35,6 @@ LLM config created here is deleted in the same test, and no transcript is touche
 
 from __future__ import annotations
 
-import socket
 import uuid as uuid_pkg
 from collections.abc import Iterator
 
@@ -47,6 +46,10 @@ import requests
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
+from tests.fixtures.mock_llm import CONTAINER_HOSTNAME as MOCK_LLM_CONTAINER_HOSTNAME
+from tests.fixtures.mock_llm import CONTAINER_PORT as MOCK_LLM_CONTAINER_PORT
+from tests.fixtures.mock_llm import mock_llm_serving
+
 pytestmark = pytest.mark.chat
 
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
@@ -57,8 +60,9 @@ pytestmark = pytest.mark.chat
 
 STREAM_TIMEOUT_MS = 90_000
 
-MOCK_LLM_PORT = 5199
-MOCK_LLM_URL_FOR_BACKEND = f"http://mock-llm:{MOCK_LLM_PORT}/v1"
+# The backend reaches the mock on the compose network (fixed port); the test process probes the
+# HOST port, which a --fresh / --port-offset stack moves. Both come from the shared fixture.
+MOCK_LLM_URL_FOR_BACKEND = f"http://{MOCK_LLM_CONTAINER_HOSTNAME}:{MOCK_LLM_CONTAINER_PORT}/v1"
 
 #: Smallest context window the API accepts. Chosen because it is the floor, so
 #: the budget cannot accidentally grow past zero if the base rules are ever
@@ -66,12 +70,6 @@ MOCK_LLM_URL_FOR_BACKEND = f"http://mock-llm:{MOCK_LLM_PORT}/v1"
 STARVED_CONTEXT_WINDOW = 512
 #: Comfortably fits the base rules, history, question and several excerpts.
 ROOMY_CONTEXT_WINDOW = 32_000
-
-
-def _mock_llm_running() -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.3)
-        return sock.connect_ex(("127.0.0.1", MOCK_LLM_PORT)) == 0
 
 
 @pytest.fixture
@@ -213,7 +211,7 @@ def _requirements_or_skip(api_session: requests.Session, backend_url: str) -> No
     vacuous with nothing to retrieve, so an empty library made the whole file skip
     while the run reported green. It is supplied now; see :func:`retrieval_corpus`.
     """
-    if not _mock_llm_running():
+    if not mock_llm_serving():
         pytest.skip("Requires the mock LLM: ./opentr.sh start dev --with-mock-llm")
 
 
@@ -227,7 +225,7 @@ def retrieval_corpus(request: pytest.FixtureRequest) -> dict | None:
     run with no LLM overlay, where every test skips anyway and a ~38 s upload would
     buy nothing.
     """
-    if not _mock_llm_running():
+    if not mock_llm_serving():
         return None
     return dict(request.getfixturevalue("owned_transcribed_file"))
 

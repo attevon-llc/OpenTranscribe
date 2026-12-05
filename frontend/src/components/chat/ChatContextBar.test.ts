@@ -128,3 +128,19 @@ describe('ChatContextBar — context estimate chip', () => {
     expect(queryByTestId('chat-context-estimate')).toBeNull();
   });
 });
+
+describe('ChatContextBar — source count after a deletion (#1213)', () => {
+  it('counts the picks the server says are still available, not every pick', () => {
+    const { getByTestId } = render(ChatContextBar, {
+      props: { scope: scope({ file_uuids: ['f1', 'f2'] }), availableFileCount: 1 },
+    });
+    expect(getByTestId('chat-scope-files').textContent).toBe('chat.context.filesCount:{"count":1}');
+  });
+
+  it('falls back to the picks when no server count applies (a scope not yet saved)', () => {
+    const { getByTestId } = render(ChatContextBar, {
+      props: { scope: scope({ file_uuids: ['f1', 'f2'] }) },
+    });
+    expect(getByTestId('chat-scope-files').textContent).toBe('chat.context.filesCount:{"count":2}');
+  });
+});

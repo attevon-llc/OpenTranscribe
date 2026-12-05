@@ -134,6 +134,8 @@ describe('chat_scope_unavailable (#1213)', () => {
       message: 'gone',
     })!;
     expect(next.activeConversation?.scope_unavailable).toBe(true);
+    // The context bar's source count drops to the picks still reachable: none.
+    expect(next.activeConversation?.scope_files_available).toBe(0);
     expect(next.error).toBe('chat_scope_unavailable');
   });
 

@@ -117,3 +117,41 @@ def test_a_cut_inside_a_word_re_encodes_to_the_same_pieces(tokenizer: Tokenizer)
 def test_window_smaller_than_the_special_tokens_is_refused(tokenizer: Tokenizer) -> None:
     with pytest.raises(ValueError, match="window"):
         WindowTruncator(tokenizer, 2)
+
+
+def _padded_like_minilm(tokenizer: Tokenizer) -> Tokenizer:
+    """The shape of all-MiniLM-L6-v2's ``tokenizer.json``: fixed padding and truncation at 128.
+
+    ``Tokenizer.from_pretrained`` keeps both, so every encoding is 128 ids long. A truncator
+    that counts those ids sees every text as over budget and cuts at a padding offset (0, 0).
+    """
+    padded = Tokenizer.from_str(tokenizer.to_str())
+    padded.enable_padding(length=128, pad_id=0, pad_token="[PAD]")
+    padded.enable_truncation(max_length=128)
+    return padded
+
+
+def test_a_padded_model_tokenizer_keeps_a_real_length_text_intact(tokenizer: Tokenizer) -> None:
+    """#1232 E1: TEI got ``""`` for every input because the model's padding reached the cut."""
+    truncator = WindowTruncator(_padded_like_minilm(tokenizer), EMBEDDING_MAX_WORDPIECES)
+    text = "The team agreed to ship the pricing update next week, and budget review."
+
+    assert truncator.truncate(text) == text
+
+
+def test_a_padded_model_tokenizer_still_cuts_to_the_opensearch_window(
+    tokenizer: Tokenizer,
+) -> None:
+    padded = _padded_like_minilm(tokenizer)
+    truncator = WindowTruncator(padded, EMBEDDING_MAX_WORDPIECES)
+    text = _long_text("and budget review.")
+
+    sent = truncator.truncate(text)
+
+    assert sent
+    assert list(tokenizer.encode(sent).ids) == _opensearch_window_ids(
+        tokenizer, text, EMBEDDING_MAX_WORDPIECES
+    )
+    # The caller's tokenizer keeps its own settings; the truncator works on a copy.
+    assert padded.padding is not None
+    assert padded.truncation is not None

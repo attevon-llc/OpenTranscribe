@@ -16,6 +16,8 @@
   export let useContext = true;
   export let estimate: ContextEstimate | null = null;
   export let disabled = false;
+  /** The server's count of picks still available (`availableScopeFileCount`); null = use the picks. */
+  export let availableFileCount: number | null = null;
 
   const dispatch = createEventDispatcher<{
     openPicker: void;
@@ -25,7 +27,9 @@
   }>();
 
   $: allTranscripts = isScopeEmpty(scope);
-  $: fileCount = scope?.file_uuids?.length ?? 0;
+  $: pickedFileCount = scope?.file_uuids?.length ?? 0;
+  // A deleted pick stays in the scope (the banner explains it) but is no longer a source.
+  $: fileCount = availableFileCount ?? pickedFileCount;
   $: collectionCount = scope?.collection_uuids?.length ?? 0;
   $: tagCount = scope?.tag_names?.length ?? 0;
   $: speakerNames = scope?.speakers ?? [];
@@ -60,7 +64,7 @@
       {$t('chat.context.allTranscripts')}
     </span>
   {:else}
-    {#if fileCount > 0}
+    {#if pickedFileCount > 0}
       <span class="chip chip-scoped" data-testid="chat-scope-files">
         {$t('chat.context.filesCount', { count: fileCount })}
       </span>

@@ -43,7 +43,14 @@ class WindowTruncator:
                 f"window_tokens={window_tokens} leaves no content tokens after "
                 f"{self._special} special tokens"
             )
-        self._tokenizer = tokenizer
+        # A model's tokenizer.json can carry fixed padding and truncation (all-MiniLM-L6-v2:
+        # padding.length=128), which ``from_pretrained`` keeps. Padded, every text counts as
+        # over budget and the cut lands on a pad token's (0, 0) offset, i.e. ``""`` (#1232).
+        # The count must be the text's own pieces, so both are disabled on a private copy.
+        own = Tokenizer.from_str(tokenizer.to_str())
+        own.no_padding()
+        own.no_truncation()
+        self._tokenizer = own
         self._budget = window_tokens - self._special
 
     def truncate(self, text: str) -> str:

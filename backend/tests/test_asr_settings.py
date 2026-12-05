@@ -136,6 +136,7 @@ class TestASRProviderCatalog:
             "speechmatics",
             "gladia",
             "pyannote",
+            "openai_compatible",
         }
         assert provider_ids == expected
 

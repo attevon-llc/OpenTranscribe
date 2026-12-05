@@ -16,9 +16,11 @@ repo's own E2E conftest docs call this out explicitly (``split_store_modules``'s
 are torn down by their own fixtures regardless of outcome.
 """
 
+from collections.abc import Iterator
 from typing import cast
 
 import pytest
+import requests
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
@@ -33,6 +35,40 @@ def shared_owned_file(admin_token: str, owned_media_factory, shared_collection_f
     return media
 
 
+_REDACTION_PREFS = "/api/user-settings/redaction"
+_RESTORED_PREF_KEYS = ("enabled", "categories", "style", "custom_words", "pii_entities")
+
+
+@pytest.fixture
+def owner_redaction_on(backend_url: str, admin_token: str) -> Iterator[None]:
+    """Turn the owner's redaction on for one test, then put their preferences back.
+
+    The owner-side control below needs a footer, and the footer renders only when redaction
+    masks something for the caller (``RedactionConfig.masks_anything``). Redaction is off by
+    default, so on a fresh stack the control failed while on a dev stack whose admin had
+    turned it on it passed: the test read ambient state. Snapshot-and-restore, the same way
+    ``test_redaction_e2e.py`` handles the dev user's preferences.
+    """
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    before = requests.get(f"{backend_url}{_REDACTION_PREFS}", headers=headers, timeout=30)
+    assert before.status_code == 200, before.text[:300]
+    prior = before.json()
+    enabled = requests.put(
+        f"{backend_url}{_REDACTION_PREFS}", json={"enabled": True}, headers=headers, timeout=30
+    )
+    assert enabled.status_code == 200, enabled.text[:300]
+    assert enabled.json()["categories"], "redaction on with no category masks nothing"
+    try:
+        yield
+    finally:
+        restore = {k: prior[k] for k in _RESTORED_PREF_KEYS if k in prior}
+        restored = requests.put(
+            f"{backend_url}{_REDACTION_PREFS}", json=restore, headers=headers, timeout=30
+        )
+        assert restored.status_code == 200, f"redaction prefs not restored: {restored.text[:300]}"
+
+
+@pytest.mark.usefixtures("owner_redaction_on")
 class TestRedactionControlsHiddenFromViewer:
     """#585: a viewer must not see the redaction show-original/rescan footer."""
 

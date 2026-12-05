@@ -87,8 +87,16 @@ declare -A OVERLAY_SERVICE=(
     [diar-native]=diar-native
 )
 declare -A OVERLAY_AUTH_KEY=(
-    [keycloak-test]=oidc_enabled
     [ldap-test]=ldap_enabled
+)
+# Keys an overlay's suite CHANGES itself, so the run only snapshots and restores them. OIDC is
+# here, not above: a bare oidc_enabled=true with no client configured is a broken login page
+# (`/api/auth/oidc/login` answers `client_id=&redirect_uri=`), and it failed
+# test_auth_buttons.py's OIDC tests deterministically on a fresh stack (v0.8.0 T1).
+# test_ldap_oidc.py provisions the Keycloak realm, client and users and configures the app
+# (TestOIDCConfiguration), which is where OIDC coverage lives.
+declare -A OVERLAY_RESTORE_KEY=(
+    [keycloak-test]=oidc_enabled
 )
 declare -A OVERLAY_TIER=(
     [mock-llm]=auto
@@ -150,7 +158,7 @@ declare -A OVERLAY_ONLY_NEEDED=(
 )
 declare -A OVERLAY_DESC=(
     [mock-llm]="mock LLM — e2e chat suites and the summarize / speaker-ID actions in test_gallery_actions.py"
-    [keycloak-test]="Keycloak/OIDC — test_auth_buttons.py::TestOIDCLogin, test_ldap_oidc.py (~60-90s to healthy)"
+    [keycloak-test]="Keycloak/OIDC — test_ldap_oidc.py (~60-90s to healthy)"
     [ldap-test]="LDAP — test_auth_buttons.py::TestLDAPLogin, test_ldap_oidc.py (fast, no healthcheck)"
     [watch]="watch-sources host-folder mount — test_watch_sources_e2e.py (recreates app containers)"
     [mock-asr]="mock cloud ASR — backend/tests/integration/test_lite_mode_mocked_providers.py"
@@ -435,6 +443,42 @@ seed_ldap_fixture_users() {
     fi
 }
 
+# DB side of the auth overlays: force LDAP on, snapshot OIDC (see OVERLAY_RESTORE_KEY), and
+# record what teardown_overlays must put back.
+reconcile_auth_config() {
+    # DB reconciliation (B3.1) — independent of whether the container was already up or just
+    # started: a container running with the DB flag off is the exact failure mode this exists
+    # to fix, and it happens regardless of who started the container.
+    local flag
+    for flag in "${OVERLAYS_NEEDED[@]}"; do
+        local restore_key="${OVERLAY_RESTORE_KEY[$flag]:-}"
+        if [[ -n "$restore_key" ]]; then
+            local restore_prior
+            restore_prior="$("$VENV_PY" "$AUTH_CONFIG_CLI" get "$restore_key" 2>/dev/null)"
+            if [[ -z "$restore_prior" ]]; then
+                echo -e "${RED}error:${NC} could not read auth_config.$restore_key from the DB — is Postgres up?" >&2
+                exit "$EXIT_PRECONDITION"
+            fi
+            AUTH_PRIOR_VALUE[$restore_key]="$restore_prior"
+            AUTH_KEYS_TOUCHED[$restore_key]=1
+        fi
+        local key="${OVERLAY_AUTH_KEY[$flag]:-}"
+        [[ -z "$key" ]] && continue
+        local prior
+        prior="$("$VENV_PY" "$AUTH_CONFIG_CLI" get "$key" 2>/dev/null)"
+        if [[ -z "$prior" ]]; then
+            echo -e "${RED}error:${NC} could not read auth_config.$key from the DB — is Postgres up?" >&2
+            exit "$EXIT_PRECONDITION"
+        fi
+        AUTH_PRIOR_VALUE[$key]="$prior"
+        if [[ "$prior" != "true" ]]; then
+            echo -e "${YELLOW}==>${NC} enabling auth_config.$key (was $prior) so $flag's e2e tests don't silently skip"
+            "$VENV_PY" "$AUTH_CONFIG_CLI" set "$key" true >/dev/null
+            AUTH_KEYS_TOUCHED[$key]=1
+        fi
+    done
+}
+
 setup_overlays() {
     if $NO_OVERLAYS; then
         echo -e "${YELLOW}==>${NC} --no-overlays: assuming the stack is already configured, skipping auto-detection"
@@ -485,25 +529,7 @@ setup_overlays() {
         done
     fi
 
-    # DB reconciliation (B3.1) — independent of whether the container was already up or just
-    # started: a container running with the DB flag off is the exact failure mode this exists
-    # to fix, and it happens regardless of who started the container.
-    for flag in "${OVERLAYS_NEEDED[@]}"; do
-        local key="${OVERLAY_AUTH_KEY[$flag]:-}"
-        [[ -z "$key" ]] && continue
-        local prior
-        prior="$("$VENV_PY" "$AUTH_CONFIG_CLI" get "$key" 2>/dev/null)"
-        if [[ -z "$prior" ]]; then
-            echo -e "${RED}error:${NC} could not read auth_config.$key from the DB — is Postgres up?" >&2
-            exit "$EXIT_PRECONDITION"
-        fi
-        AUTH_PRIOR_VALUE[$key]="$prior"
-        if [[ "$prior" != "true" ]]; then
-            echo -e "${YELLOW}==>${NC} enabling auth_config.$key (was $prior) so $flag's e2e tests don't silently skip"
-            "$VENV_PY" "$AUTH_CONFIG_CLI" set "$key" true >/dev/null
-            AUTH_KEYS_TOUCHED[$key]=1
-        fi
-    done
+    reconcile_auth_config
 
     # Fixture seeding — same "needed, not merely started by us" rule as the DB reconciliation
     # above, and for the same reason: an already-running container can be missing the seeding

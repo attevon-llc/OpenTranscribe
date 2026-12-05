@@ -212,7 +212,7 @@ function onError(s: ChatState, event: Frame<'error'>): ChatState {
     // after a reload re-reads the conversation.
     activeConversation:
       event.code === 'chat_scope_unavailable' && s.activeConversation
-        ? { ...s.activeConversation, scope_unavailable: true }
+        ? { ...s.activeConversation, scope_unavailable: true, scope_files_available: 0 }
         : s.activeConversation,
     error: event.code,
     rateLimitedUntil:

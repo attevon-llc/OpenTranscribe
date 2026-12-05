@@ -11,7 +11,7 @@ Tests verify in a real browser:
 - Login page displays correct auth buttons based on enabled auth methods
 - Local login with email/password works end-to-end
 - LDAP login with username/password works end-to-end
-- The OIDC/SSO button appears and redirects correctly
+- The OIDC/SSO button appears exactly when OIDC is enabled
 - PKI certificate button appears when enabled
 - Login form validation (empty fields, invalid email)
 - Thumbnails/gallery load after successful login
@@ -22,7 +22,6 @@ Requirements:
 - Frontend at localhost:5173
 - Backend at localhost:5174
 - LDAP container running (for LDAP tests)
-- Keycloak container running (for Keycloak tests)
 
 Run:
     pytest backend/tests/e2e/test_auth_buttons.py -v
@@ -39,24 +38,6 @@ from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 
 from tests.env_gate import gate_enabled
-
-
-def _idp_reachable(timeout: float = 3.0) -> bool:
-    """Is the Keycloak test IdP actually listening?
-
-    Port from ``KEYCLOAK_PORT`` (the same variable ``docker-compose.keycloak.yml`` reads), so
-    a ``--fresh`` stack's ``--port-offset`` is honoured rather than probing the wrong stack.
-    """
-    import os
-    import socket
-
-    port = int(os.environ.get("KEYCLOAK_PORT", "8180"))
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
 
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
 # A module constant is evaluated at import time, so it could not see ``--base-url`` and
@@ -393,88 +374,12 @@ class TestLDAPLogin:
         assert "/login" in page.url or page.locator("#email").is_visible()
 
 
-# ===== OIDC Login Tests =====
-
-
-@pytest.mark.keycloak
-class TestOIDCLogin:
-    """Test Keycloak/OIDC login button and redirect flow.
-
-    Requires Keycloak container running and Keycloak enabled in backend config.
-    """
-
-    def _is_oidc_enabled(self, page: Page) -> bool:
-        """Is OIDC both CONFIGURED and backed by a REACHABLE identity provider?
-
-        Both halves are required, and checking only the first is a defect this suite shipped:
-        `oidc_enabled` reflects the **database** auth configuration, which survives the
-        Keycloak container going away. `run-dev-tests.sh` stops the `--with-keycloak-test`
-        overlay it started when the gate finishes, but the DB still says OIDC is on — so a
-        later `pytest backend/tests/e2e/...` (the documented way to run this suite) rendered
-        the SSO button, clicked it, and waited 15 s for a redirect to a server that was not
-        listening. Measured 2026-09-06: `/api/auth/methods` reported `oidc_enabled: true`
-        while `localhost:8180` answered `000`, failing 2 tests for a purely environmental
-        reason.
-
-        A skip here is honest rather than a cover-up: with no IdP the browser genuinely
-        cannot complete an OIDC redirect, so there is no product behaviour left to assert.
-        The reason string names the fix so the skip cannot be mistaken for a passing test.
-        """
-        methods = cast(
-            dict,
-            page.evaluate(
-                """
-            async () => {
-                const r = await fetch('/api/auth/methods');
-                return await r.json();
-            }
-        """
-            ),
-        )
-        if not cast(bool, methods.get("oidc_enabled", False)):
-            return False
-
-        # A TCP probe of the IdP itself, matching the `_service_reachable` pattern the root
-        # conftest already uses for MinIO/OpenSearch. It must NOT go through the backend: any
-        # `/api/...` URL answers from a healthy backend whether or not Keycloak exists, which
-        # is precisely the mistake that made the original guard useless.
-        return _idp_reachable()
-
-    def test_oidc_button_click_redirects(self, page: Page, base_url: str):
-        """Clicking Keycloak button initiates OIDC redirect."""
-        page.goto(f"{base_url}/login")
-        page.wait_for_selector("#email", timeout=LOGIN_FORM_READY_MS)
-
-        if not self._is_oidc_enabled(page):
-            pytest.skip("Keycloak is not enabled")
-
-        oidc_button = page.locator("button.oidc-button")
-        expect(oidc_button).to_be_visible()
-
-        oidc_button.click()
-
-        # Should redirect to Keycloak login page (different domain/path)
-        page.wait_for_url("**/realms/**", timeout=15000)
-        assert "realms" in page.url
-
-    def test_oidc_redirect_shows_login_form(self, page: Page, base_url: str):
-        """Keycloak redirect page shows a login form."""
-        page.goto(f"{base_url}/login")
-        page.wait_for_selector("#email", timeout=LOGIN_FORM_READY_MS)
-
-        if not self._is_oidc_enabled(page):
-            pytest.skip("Keycloak is not enabled")
-
-        page.locator("button.oidc-button").click()
-        page.wait_for_url("**/realms/**", timeout=15000)
-
-        # Keycloak login page should have username/password fields
-        # expect() below already polls, so a fixed wait here is pure waste (issue #431).
-        username_field = page.locator("#username, input[name=username]")
-        password_field = page.locator("#password, input[name=password]")
-
-        assert username_field.count() > 0, "Keycloak login page should have username field"
-        assert password_field.count() > 0, "Keycloak login page should have password field"
+# ===== OIDC login =====
+# Not here: an OIDC redirect needs a configured client, which only test_ldap_oidc.py provisions
+# (Keycloak realm, client and users, then TestOIDCConfiguration in the admin UI). Its
+# TestOIDCLogin covers the redirect and the full login, so it is the one OIDC login suite; run
+# it with scripts/run-auth-e2e.sh --fresh <name>. The two tests this file had read the ambient
+# `oidc_enabled` flag and failed whenever it was on without a client.
 
 
 # ===== PKI Certificate Button Tests =====

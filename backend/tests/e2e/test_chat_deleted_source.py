@@ -236,7 +236,11 @@ def test_takedown_withdraws_the_answer_for_its_reader(
 ) -> None:
     quarantined = api_session.post(
         f"{backend_url}/api/admin/files/{viewer_file}/quarantine",
-        json={"reason": TAKEDOWN_REASON, "legal_hold": False},
+        json={
+            "reason": TAKEDOWN_REASON,
+            "legal_hold": False,
+            "operator_action_reason": "e2e takedown with no recorded notice",
+        },
         timeout=30,
     )
     assert quarantined.status_code == 200, quarantined.text[:300]

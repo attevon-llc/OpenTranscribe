@@ -13,7 +13,7 @@ export type FileMatchPage = components['schemas']['FileMatchPage'];
 export type FileMatch = components['schemas']['FileMatch'];
 
 /** Matches per request: one screenful of the list. */
-export const FILE_MATCH_PAGE_SIZE = 50;
+const FILE_MATCH_PAGE_SIZE = 50;
 
 export async function listFileMatches(
   query: string,

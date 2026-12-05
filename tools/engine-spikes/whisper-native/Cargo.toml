@@ -1,0 +1,70 @@
+# Spike S11 (Wave 0 lane L0-H): native Whisper on cudakit.
+# Plan: docs/design/v080_opt_wave0_baseline_and_gates_plan.md §6A and
+# docs/design/v080_rust_whisper_survey.md §8. Measurement only; never part of a product build.
+#
+# This is its own workspace until L0-D's `tools/engine-spikes/` workspace lands. At merge the
+# coordinator either lists this directory as a member of that workspace (deleting the
+# `[workspace]` table and this `Cargo.lock`) or adds it to that workspace's `exclude`.
+[workspace]
+resolver = "3"
+
+[package]
+name = "whisper-native"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+# Host code is AGPL-3.0 like the repo; `kernels/` is Apache-2.0 (owner ruling D18) and
+# keeps mimizuku's Apache-2.0 OR MIT notice. See NOTICE.
+license = "AGPL-3.0-or-later"
+description = "S11 spike: Whisper turbo / large-v3 FP16 on cudakit with alignment-head word timing"
+
+[lib]
+name = "ot_whisper"
+
+[features]
+default = []
+# The device path. cudakit loads libcuda and cuBLASLt at run time, so this builds without a
+# CUDA toolkit; the kernels are PTX built offline by `kernels/build-ptx.sh`.
+cuda = ["dep:cudakit", "cudakit/libraries"]
+
+[dependencies]
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+cudakit = { version = "=0.3.0", optional = true }
+half = "=2.7.1"
+safetensors = "=0.8.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+thiserror = "=2.0.21"
+# fancy-regex instead of the default onig keeps the build free of C; decode and the
+# ByteLevel pre-tokenizer behave the same
+tokenizers = { version = "=0.22.2", default-features = false, features = ["fancy-regex"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[[bin]]
+name = "xtask"
+path = "src/bin/xtask.rs"
+
+[[bin]]
+name = "whisper-native"
+path = "src/bin/whisper_native.rs"
+required-features = ["cuda"]
+
+[[test]]
+name = "gpu"
+path = "tests/gpu.rs"
+required-features = ["cuda"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+undocumented_unsafe_blocks = "deny"
+allow_attributes = "deny"

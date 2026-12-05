@@ -1,0 +1,7 @@
+# Complexity limits (rules/rust.md): kept at clippy's defaults except the argument count,
+# which kernel launchers exceed by construction (one argument per kernel parameter).
+too-many-arguments-threshold = 16
+cognitive-complexity-threshold = 30
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

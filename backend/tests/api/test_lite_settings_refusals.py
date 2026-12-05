@@ -361,7 +361,7 @@ def test_lite_refuses_a_per_file_whisper_model(pipeline_env, model):
     """The one chokepoint upload (prepare/complete/URL) and reprocess call (A7)."""
 
     from app.core.exceptions import ConflictError
-    from app.utils.whisper_model_choice import require_servable_whisper_model
+    from app.services.local_models.model_choice import require_servable_whisper_model
 
     assert require_servable_whisper_model(model) == model  # full image: the CPU route
 

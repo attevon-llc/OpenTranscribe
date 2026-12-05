@@ -47,7 +47,7 @@ def store_requested_options(
     ``None`` overwrites on purpose: a reprocess that asks for the default model must not leave
     an older "tiny" behind for the next retry to replay.
     """
-    media_file.requested_whisper_model = whisper_model
+    media_file.requested_local_model = whisper_model
     media_file.requested_min_speakers = min_speakers
     media_file.requested_max_speakers = max_speakers
     media_file.requested_num_speakers = num_speakers
@@ -81,7 +81,7 @@ def resolve_dispatch_options(
 
         if whisper_model is None:
             # A model stored before the deployment locked model choice must not apply.
-            whisper_model = effective_whisper_model(media_file.requested_whisper_model, None)
+            whisper_model = effective_whisper_model(media_file.requested_local_model, None)
         if min_speakers is None:
             min_speakers = media_file.requested_min_speakers
         if max_speakers is None:

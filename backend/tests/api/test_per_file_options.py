@@ -76,7 +76,7 @@ def rediarize_calls(monkeypatch):
 @pytest.fixture
 def deployment_model(monkeypatch):
     monkeypatch.setattr(
-        "app.utils.whisper_model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
+        "app.services.local_models.model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
     )
     return DEPLOYMENT_MODEL
 

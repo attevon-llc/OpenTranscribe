@@ -49,7 +49,7 @@ def url_seams(monkeypatch):
         url_processing.process_youtube_playlist_task, "delay", _record(playlist_calls)
     )
     monkeypatch.setattr(
-        "app.utils.whisper_model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
+        "app.services.local_models.model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
     )
     return SimpleNamespace(tasks=task_calls, playlists=playlist_calls)
 

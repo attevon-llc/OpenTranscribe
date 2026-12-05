@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
+from sqlalchemy.orm import synonym
 from sqlalchemy.sql import func
 
 from app.core.enums import FileStatus  # re-exported for backward compat
@@ -307,6 +308,9 @@ class MediaFile(OwnerSinceMixin, Base):
     requested_whisper_model: Mapped[str | None] = mapped_column(
         String, nullable=True
     )  # Model user asked for at upload
+    # What the column holds since the catalog gained Parakeet: any catalog model id, not only a
+    # Whisper one. The column keeps its name (no migration); new code reads this alias.
+    requested_local_model = synonym("requested_whisper_model")
     # The rest of the file's per-file request, so a retry or recovery re-dispatches what the
     # user chose rather than falling back to defaults. NULL = "not asked" (saved setting wins).
     requested_min_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -109,7 +109,7 @@ def _current_download() -> LocalModelDownloadState | None:
 
 
 def _active_model() -> str:
-    from app.utils.whisper_model_choice import deployment_model_name
+    from app.services.local_models.model_choice import deployment_model_name
 
     return deployment_model_name()
 

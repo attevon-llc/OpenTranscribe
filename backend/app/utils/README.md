@@ -49,7 +49,7 @@ utils/
 │   ├── embedding_helpers.py, cosine_space.py      # Embedding math; cosine <-> OpenSearch score conversion
 │   ├── pyannote_utils.py, diarization_metrics.py  # PyAnnote helpers; boundary accuracy metrics
 │   ├── language.py, time_format.py, text_preprocessing.py   # Language parsing, timestamps, topic-extraction text prep
-│   └── whisper_model_choice.py, lite_mode.py      # Per-file Whisper model rules; lite-deployment refusals
+│   └── lite_mode.py      # lite-deployment refusals
 ├── Files and media
 │   ├── file_validation.py, file_hash.py, filename.py, media_types.py, content_disposition.py
 │   ├── url_validation.py                          # SSRF-safe URL validation

@@ -12,7 +12,9 @@ use std::time::Instant;
 use cudakit::DeviceTensor;
 use cudakit::cudarc::driver::sys::CUevent_flags;
 
-use super::{TopK, TopKError};
+use super::{TopK, cudakit};
+use crate::GpuError;
+use crate::cuda::driver;
 use crate::runtime::OtRuntime;
 
 /// The grid and the sample counts.
@@ -113,14 +115,15 @@ struct Shape {
 ///
 /// # Errors
 ///
-/// Any [`TopKError`] of setting a shape up, launching or reading back.
-pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPoint>, TopKError> {
+/// Any [`GpuError`] of setting a shape up, launching or reading back.
+pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPoint>, GpuError> {
     let mut shapes = Vec::new();
     for &q in &config.qs {
         for &n in &config.ns {
             for &k in &config.ks {
                 let host = scores(q * n, (q * 31 + n) as u64);
-                let scores = DeviceTensor::upload(runtime.stream(), &host, &[q * n])?;
+                let scores = DeviceTensor::upload(runtime.stream(), &host, &[q * n])
+                    .map_err(cudakit("DeviceTensor::upload"))?;
                 let mut topk = TopK::new(runtime, q, n, k)?;
                 for _ in 0..config.warmup {
                     topk.select(&scores, q, n)?;
@@ -146,10 +149,17 @@ pub fn run(runtime: &Arc<OtRuntime>, config: &BenchConfig) -> Result<Vec<BenchPo
         };
         for index in order {
             let shape = &mut shapes[index];
-            let start = stream.record_event(Some(CUevent_flags::CU_EVENT_DEFAULT))?;
+            let start = stream
+                .record_event(Some(CUevent_flags::CU_EVENT_DEFAULT))
+                .map_err(driver("cuEventRecord"))?;
             shape.topk.launch(&shape.scores, shape.q, shape.n)?;
-            let end = stream.record_event(Some(CUevent_flags::CU_EVENT_DEFAULT))?;
-            shape.launch.push(f64::from(start.elapsed_ms(&end)?));
+            let end = stream
+                .record_event(Some(CUevent_flags::CU_EVENT_DEFAULT))
+                .map_err(driver("cuEventRecord"))?;
+            let elapsed = start
+                .elapsed_ms(&end)
+                .map_err(driver("cuEventElapsedTime"))?;
+            shape.launch.push(f64::from(elapsed));
             let clock = Instant::now();
             shape.topk.select(&shape.scores, shape.q, shape.n)?;
             shape.select.push(clock.elapsed().as_secs_f64() * 1e3);

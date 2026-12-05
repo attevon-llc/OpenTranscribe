@@ -22,6 +22,8 @@ mod device;
 #[cfg(feature = "kernels-sm75")]
 pub use device::TopK;
 
+use crate::GpuError;
+
 /// The kernel entry points of the `topk` area that the host looks up by name.
 pub mod device_entries {
     /// Pass 1: each chunk's `k` best keys.
@@ -58,37 +60,34 @@ impl TopKResult {
     }
 }
 
-/// Why a top-k request is refused.
-#[derive(Debug, thiserror::Error)]
-pub enum TopKError {
-    /// The score buffer is not `q × n`.
-    #[error("scores hold {len} values, expected q × n = {q} × {n}")]
-    Shape {
-        /// Values given.
-        len: usize,
-        /// Rows.
-        q: usize,
-        /// Columns.
-        n: usize,
-    },
-    /// A dimension is above what the selector was sized for or the kernels support.
-    #[error("{what} is {value}, above the limit {limit}")]
-    Limit {
-        /// Which dimension.
-        what: &'static str,
-        /// The requested value.
-        value: usize,
-        /// The largest accepted value.
-        limit: usize,
-    },
-    /// cudakit refused (no device, area not built, module load).
-    #[cfg(feature = "kernels-sm75")]
-    #[error("CUDA: {0}")]
-    Cuda(#[from] cudakit::Error),
-    /// The driver failed an allocation, copy or launch.
-    #[cfg(feature = "kernels-sm75")]
-    #[error("CUDA driver: {0}")]
-    Driver(#[from] cudakit::cudarc::driver::DriverError),
+/// Maps a cudakit error to [`GpuError::Cudakit`] naming `call`.
+#[cfg(feature = "kernels-sm75")]
+fn cudakit(call: &'static str) -> impl FnOnce(cudakit::Error) -> GpuError {
+    move |e| GpuError::Cudakit {
+        call,
+        message: e.to_string(),
+    }
+}
+
+/// Checks `1 <= value <= limit`, or `value <= limit` when `zero_ok`.
+fn within(what: &'static str, value: usize, limit: usize, zero_ok: bool) -> Result<(), GpuError> {
+    if value > limit || (value == 0 && !zero_ok) {
+        return Err(GpuError::Limit { what, value, limit });
+    }
+    Ok(())
+}
+
+/// Checks that `scores` is a `q × n` matrix.
+fn check_shape(len: usize, q: usize, n: usize) -> Result<(), GpuError> {
+    if q.checked_mul(n) != Some(len) {
+        return Err(GpuError::Shape {
+            what: "scores",
+            len,
+            rows: q,
+            cols: n,
+        });
+    }
+    Ok(())
 }
 
 /// Columns per row must leave `!index` non-zero, so the key of a real score is never the
@@ -114,28 +113,16 @@ fn sort_key(score: f32, index: u32) -> u64 {
 ///
 /// # Errors
 ///
-/// [`TopKError::Shape`] when `scores.len() != q * n`; [`TopKError::Limit`] when `n` exceeds
+/// [`GpuError::Shape`] when `scores.len() != q * n`; [`GpuError::Limit`] when `n` exceeds
 /// [`MAX_N`].
 pub fn topk_reference(
     scores: &[f32],
     q: usize,
     n: usize,
     k: usize,
-) -> Result<TopKResult, TopKError> {
-    if q.checked_mul(n) != Some(scores.len()) {
-        return Err(TopKError::Shape {
-            len: scores.len(),
-            q,
-            n,
-        });
-    }
-    if n > MAX_N {
-        return Err(TopKError::Limit {
-            what: "n",
-            value: n,
-            limit: MAX_N,
-        });
-    }
+) -> Result<TopKResult, GpuError> {
+    check_shape(scores.len(), q, n)?;
+    within("n", n, MAX_N, true)?;
     let mut result = TopKResult::padding(q, k);
     if n == 0 || k == 0 {
         return Ok(result);

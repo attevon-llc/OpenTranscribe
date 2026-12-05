@@ -7,7 +7,9 @@ use cudakit::cudarc::driver::{
     CudaFunction, CudaSlice, LaunchConfig, PinnedHostSlice, PushKernelArg,
 };
 
-use super::{MAX_K, MAX_N, TopKError, TopKResult, device_entries};
+use super::{MAX_K, MAX_N, TopKResult, check_shape, cudakit, device_entries, within};
+use crate::GpuError;
+use crate::cuda::driver;
 use crate::runtime::{OtKernels, OtRuntime};
 
 /// Threads per block; must equal `THREADS` in the kernel crate.
@@ -17,16 +19,8 @@ const CHUNK: usize = 2048;
 /// The largest grid y dimension, which carries the rows of `topk_chunks`.
 const MAX_Q: usize = 65_535;
 
-/// Checks `value <= limit`.
-fn within(what: &'static str, value: usize, limit: usize) -> Result<(), TopKError> {
-    if value > limit {
-        return Err(TopKError::Limit { what, value, limit });
-    }
-    Ok(())
-}
-
-fn to_u32(what: &'static str, value: usize) -> Result<u32, TopKError> {
-    u32::try_from(value).map_err(|_| TopKError::Limit {
+fn to_u32(what: &'static str, value: usize) -> Result<u32, GpuError> {
+    u32::try_from(value).map_err(|_| GpuError::Limit {
         what,
         value,
         limit: u32::MAX as usize,
@@ -69,41 +63,47 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// [`TopKError::Limit`] when `k` is 0 or above [`MAX_K`], `max_q` above the grid limit
-    /// (65 535) or `max_n` above [`MAX_N`]; [`TopKError::Cuda`] when the area cannot load (for
-    /// example a build without the `kernels-*` features); [`TopKError::Driver`] when an
+    /// [`GpuError::Limit`] when `k` is 0 or above [`MAX_K`], `max_q` above the grid limit
+    /// (65 535) or `max_n` above [`MAX_N`]; [`GpuError::Cudakit`] when the area cannot load (for
+    /// example a build without the `kernels-*` features); [`GpuError::Driver`] when an
     /// allocation fails.
     pub fn new(
         runtime: &Arc<OtRuntime>,
         max_q: usize,
         max_n: usize,
         k: usize,
-    ) -> Result<Self, TopKError> {
-        within("k", k, MAX_K)?;
-        if k == 0 {
-            return Err(TopKError::Limit {
-                what: "k (at least 1)",
-                value: 0,
-                limit: MAX_K,
-            });
-        }
-        within("max_q", max_q, MAX_Q)?;
-        within("max_n", max_n, MAX_N)?;
-        let kernels = runtime.load_embedded(OtKernels::TopK)?;
-        let chunks_fn = kernels.function(device_entries::CHUNKS)?;
-        let merge_fn = kernels.function(device_entries::MERGE)?;
+    ) -> Result<Self, GpuError> {
+        within("k", k, MAX_K, false)?;
+        within("max_q", max_q, MAX_Q, false)?;
+        within("max_n", max_n, MAX_N, false)?;
+        let kernels = runtime
+            .load_embedded(OtKernels::TopK)
+            .map_err(cudakit("load_embedded(topk)"))?;
+        let chunks_fn = kernels
+            .function(device_entries::CHUNKS)
+            .map_err(cudakit("function(topk_chunks)"))?;
+        let merge_fn = kernels
+            .function(device_entries::MERGE)
+            .map_err(cudakit("function(topk_merge)"))?;
         let stream = runtime.stream();
         let max_chunks = max_n.div_ceil(CHUNK).max(1);
-        let partial = stream.alloc_zeros::<u64>(max_q.max(1) * max_chunks * k)?;
-        let pairs = stream.alloc_zeros::<u32>(2 * max_q.max(1) * k)?;
+        let partial = stream
+            .alloc_zeros::<u64>(max_q.max(1) * max_chunks * k)
+            .map_err(driver("cuMemAllocAsync"))?;
+        let pairs = stream
+            .alloc_zeros::<u32>(2 * max_q.max(1) * k)
+            .map_err(driver("cuMemAllocAsync"))?;
         // SAFETY: the block is plain (not write-combined) pinned memory of `u32`s; it is
         // zero-filled below before anything reads it.
         let mut host = unsafe {
             runtime
                 .context()
                 .alloc_pinned_with_flags::<u32>(2 * max_q.max(1) * k, 0)
-        }?;
-        host.as_mut_slice()?.fill(0);
+        }
+        .map_err(driver("cuMemHostAlloc"))?;
+        host.as_mut_slice()
+            .map_err(driver("cuEventSynchronize"))?
+            .fill(0);
         Ok(Self {
             runtime: Arc::clone(runtime),
             chunks_fn,
@@ -127,23 +127,17 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// [`TopKError::Shape`] or [`TopKError::Limit`] for a matrix that does not fit;
-    /// [`TopKError::Driver`] when a launch fails.
+    /// [`GpuError::Shape`] or [`GpuError::Limit`] for a matrix that does not fit;
+    /// [`GpuError::Driver`] when a launch fails.
     pub fn launch(
         &mut self,
         scores: &DeviceTensor<f32>,
         q: usize,
         n: usize,
-    ) -> Result<(), TopKError> {
-        if q.checked_mul(n) != Some(scores.len()) {
-            return Err(TopKError::Shape {
-                len: scores.len(),
-                q,
-                n,
-            });
-        }
-        within("q", q, self.max_q)?;
-        within("n", n, self.max_n)?;
+    ) -> Result<(), GpuError> {
+        check_shape(scores.len(), q, n)?;
+        within("q", q, self.max_q, true)?;
+        within("n", n, self.max_n, true)?;
         if q == 0 || n == 0 {
             return Ok(());
         }
@@ -173,7 +167,7 @@ impl TopK {
         // ABI); `scores` holds q·n values and `partial` at least q·chunks·k keys (sized for
         // max_q and max_n in `new`); the grid is (chunks, q) blocks of THREADS threads with
         // static shared memory only, as the kernel documents.
-        unsafe { first.launch(grid) }?;
+        unsafe { first.launch(grid) }.map_err(driver("cuLaunchKernel(topk_chunks)"))?;
 
         let mut second = stream.launch_builder(&self.merge_fn);
         second
@@ -194,7 +188,7 @@ impl TopK {
         // SAFETY: the arguments follow `topk_merge(scores, n, chunks, k, partial: &[u64],
         // out: DisjointSlice<u32>)` in cuda-oxide's ABI; `pairs` holds at least 2·q·k words;
         // the kernel runs after `topk_chunks` on the same stream, so `partial` is complete.
-        unsafe { second.launch(rows) }?;
+        unsafe { second.launch(rows) }.map_err(driver("cuLaunchKernel(topk_merge)"))?;
         Ok(())
     }
 
@@ -203,13 +197,13 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// As [`Self::launch`]; [`TopKError::Driver`] when the copy or the wait fails.
+    /// As [`Self::launch`]; [`GpuError::Driver`] when the copy or the wait fails.
     pub fn select(
         &mut self,
         scores: &DeviceTensor<f32>,
         q: usize,
         n: usize,
-    ) -> Result<TopKResult, TopKError> {
+    ) -> Result<TopKResult, GpuError> {
         self.launch(scores, q, n)?;
         let mut result = TopKResult::padding(q, self.k);
         if q == 0 || n == 0 {
@@ -217,9 +211,11 @@ impl TopK {
         }
         let words = 2 * q * self.k;
         let stream = self.runtime.stream();
-        stream.memcpy_dtoh(&self.pairs.slice(..words), &mut self.host)?;
+        stream
+            .memcpy_dtoh(&self.pairs.slice(..words), &mut self.host)
+            .map_err(driver("cuMemcpyDtoHAsync"))?;
         // `as_slice` waits for the copy's event before handing out the memory.
-        let host = self.host.as_slice()?;
+        let host = self.host.as_slice().map_err(driver("cuEventSynchronize"))?;
         for (slot, pair) in host[..words].chunks_exact(2).enumerate() {
             result.ids[slot] = pair[0];
             result.scores[slot] = f32::from_bits(pair[1]);

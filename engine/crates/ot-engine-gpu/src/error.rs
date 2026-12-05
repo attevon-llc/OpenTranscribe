@@ -73,4 +73,35 @@ pub enum GpuError {
     /// The pool was closed while a caller waited.
     #[error("the pinned pool is closed")]
     PoolClosed,
+    /// A matrix does not hold `rows × cols` values.
+    #[error("{what} holds {len} values, expected {rows} × {cols}")]
+    Shape {
+        /// Which argument.
+        what: &'static str,
+        /// Values given.
+        len: usize,
+        /// Rows.
+        rows: usize,
+        /// Columns.
+        cols: usize,
+    },
+    /// A size is outside what a buffer was sized for or a kernel supports.
+    #[error("{what} is {value}, outside the supported 1..={limit}")]
+    Limit {
+        /// Which size.
+        what: &'static str,
+        /// The requested value.
+        value: usize,
+        /// The largest accepted value.
+        limit: usize,
+    },
+    /// cudakit refused: the runtime did not open, an area is not built into this binary, or a
+    /// module or kernel did not load.
+    #[error("cudakit {call}: {message}")]
+    Cudakit {
+        /// The call that failed.
+        call: &'static str,
+        /// cudakit's message.
+        message: String,
+    },
 }

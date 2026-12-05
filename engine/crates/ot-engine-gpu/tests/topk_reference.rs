@@ -10,7 +10,8 @@
 
 use std::cmp::Ordering;
 
-use ot_engine_gpu::topk::{TopKResult, topk_reference};
+use ot_engine_gpu::GpuError;
+use ot_engine_gpu::topk::{MAX_N, TopKResult, topk_reference};
 use proptest::prelude::*;
 
 /// Sort every row by score descending (IEEE equality, so -0.0 == +0.0), ties by lower index,
@@ -108,5 +109,22 @@ fn short_rows_and_nan_are_padded() {
 
 #[test]
 fn a_wrong_shape_is_refused() {
-    assert!(topk_reference(&[1.0, 2.0, 3.0], 2, 2, 1).is_err());
+    let shape = topk_reference(&[1.0, 2.0, 3.0], 2, 2, 1);
+    assert!(
+        matches!(
+            shape,
+            Err(GpuError::Shape {
+                what: "scores",
+                len: 3,
+                rows: 2,
+                cols: 2
+            })
+        ),
+        "{shape:?}"
+    );
+    let long = topk_reference(&[], 0, MAX_N + 1, 1);
+    assert!(
+        matches!(long, Err(GpuError::Limit { what: "n", .. })),
+        "{long:?}"
+    );
 }

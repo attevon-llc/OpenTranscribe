@@ -22,11 +22,9 @@ Status chips display at-a-glance metrics:
 
 ### Embedding Model Selection
 
-Choose from the pre-configured sentence-transformer models, listed with their dimensions and languages in [Neural search setup](../configuration/neural-search-setup.md#available-models). Only those can be selected.
+The models are listed with their dimensions and languages in [Neural search setup](../configuration/neural-search-setup.md#available-models). Only those can be selected.
 
-**Dimension matters when switching.** Moving between models of the same dimension is a re-embed; changing dimension recreates the index. The default and `all-MiniLM-L12-v2`, `multi-qa-MiniLM-L6-cos-v1` and `paraphrase-multilingual-MiniLM-L12-v2` are all 384, so moving among them needs no index recreation.
-
-Changing the model triggers a full re-index of all documents. A confirmation modal warns about this before applying.
+Under **Search & Indexing**, the embedding model screens show the **Served models**, the **Spaces** that hold their vectors, a **Personal scope model** control, the **Models organizations may choose** allow-list and the **Runs** list. Changing a model is a *move*: the documents of the personal scope or of one organization are re-embedded into the new model's space while search keeps using the current one, and the move can be cancelled while it builds and rolled back during its retention window. Moves need `SEARCH_EMBEDDING_PROVIDER=remote`; the page shows a banner when it is not. The whole procedure is in [Embedding spaces and model moves](../operations/embedding-spaces.md).
 
 ### Re-indexing Operations
 

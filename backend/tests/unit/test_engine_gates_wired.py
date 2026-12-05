@@ -1,4 +1,4 @@
-"""The engine workspace's gates are wired into hooks (plan L1-A, section 3.5).
+"""The engine workspace's gates are wired into hooks and CI (plan L1-A, section 3.5).
 
 A static scan in the style of ``test_precommit_stage_ci_parity.py``: it needs no cargo, so it
 runs in the unit suite. It proves the *wiring* (a gate that exists but is called by nothing
@@ -19,6 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 ENGINE = REPO_ROOT / "engine"
 CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 HOOK_SCRIPT = REPO_ROOT / "scripts" / "engine-cargo-hook.sh"
+ENGINE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "engine.yml"
+PRECOMMIT_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 
 #: hook id -> (gate arm of the script, stage it runs at)
 GATES: dict[str, tuple[str, str]] = {
@@ -67,6 +69,24 @@ def test_deny_has_an_explicit_licence_list_and_bans_a_second_cudarc() -> None:
     bans = {entry["crate"]: entry for entry in deny["bans"]["deny"]}
     assert bans["cudarc"]["deny-multiple-versions"] is True
     assert deny["bans"]["wildcards"] == "deny"
+
+
+def test_ci_runs_every_engine_gate() -> None:
+    workflow = ENGINE_WORKFLOW.read_text(encoding="utf-8")
+    for hook_id, (arm, _) in GATES.items():
+        assert f"scripts/engine-cargo-hook.sh {arm}" in workflow, (
+            f"engine.yml never runs the {arm} gate ({hook_id})"
+        )
+
+
+def test_precommit_workflow_leaves_the_engine_gates_to_engine_yml() -> None:
+    """pre-commit.yml skips the engine hooks, and only because engine.yml runs every one."""
+    workflow = yaml.safe_load(PRECOMMIT_WORKFLOW.read_text(encoding="utf-8"))
+    skipped = set(workflow["env"]["ENGINE_GATE_HOOKS"].split(","))
+    assert skipped == set(GATES), "ENGINE_GATE_HOOKS must list exactly the engine gate hooks"
+    steps = {s["name"]: s for s in workflow["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
+    for name in ("Run pre-commit (pre-commit stage)", "Run pre-commit (pre-push stage)"):
+        assert "ENGINE_GATE_HOOKS" in steps[name]["env"]["SKIP"], name
 
 
 @pytest.mark.parametrize("arm", ["fmt", "clippy", "test", "doc", "deny"])

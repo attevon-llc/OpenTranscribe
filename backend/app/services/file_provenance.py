@@ -36,6 +36,9 @@ logger = logging.getLogger(__name__)
 #: from the local engine).
 LOCAL_DIARIZATION_ENGINES = frozenset({"native", "pyannote", "local"})
 
+#: ``asr_provider`` of a result the engine produced (``ot-engine/<runtime>``).
+ENGINE_PROVIDER_PREFIX = "ot-engine/"
+
 _FACT_KEYS = frozenset(ProvenanceEntry.model_fields) - {"completed_at"}
 
 _MERGE_SQL = text(
@@ -123,6 +126,15 @@ def transcription_facts(asr_provider: str | None, asr_model: str | None) -> dict
     """Facts for the transcription step, from the provider id and model that ran."""
     if asr_provider is None:
         return {"model": asr_model}
+    if asr_provider.startswith(ENGINE_PROVIDER_PREFIX):
+        # ot-engine/<runtime>: this server's engine; every engine backend returns word times.
+        return {
+            "provider": asr_provider,
+            "model": asr_model,
+            "where": "server",
+            "engine": "local",
+            "timing": "word",
+        }
     from app.services.asr.factory import ASRProviderFactory
 
     local = asr_provider == "local"

@@ -113,6 +113,8 @@ def _job_inputs(
             allow_reroute=not route.explicit_model,
             audio_stream_index=media.audio_stream_index,
             declared_duration_s=float(media.duration) if media.duration else None,
+            # Peaks only when the file has none yet (a reprocess keeps its waveform).
+            return_waveform=not media.waveform_data,
         )
 
 
@@ -141,6 +143,19 @@ def _provenance(result: pb.JobResult) -> dict[str, str]:
         "embedding_math": p.embedding_math,
     }
     return {k: v for k, v in facts.items() if v}
+
+
+def _waveform(result: pb.JobResult) -> dict[str, dict[str, Any]]:
+    """The returned peaks, plain data, keyed ``small`` / ``medium`` / ``large``."""
+    return {
+        name: {
+            "data": list(res.data),
+            "samples": res.samples,
+            "duration": res.duration,
+            "sample_rate": res.sample_rate,
+        }
+        for name, res in result.waveform.items()
+    }
 
 
 def run_engine_job(
@@ -177,6 +192,7 @@ def run_engine_job(
         result.audio_duration_s,
         started_at=started,
         engine_version=result.provenance.engine_version or None,
+        provenance=_provenance(result),
     )
     raw = job_result_to_raw_inference(
         result, task_id=ctx.task_id, config_snapshot=dict(inputs.snapshot)
@@ -185,6 +201,8 @@ def run_engine_job(
         **preprocess_context,
         "engine_result": raw.serialize(),
         "engine_provenance": _provenance(result),
+        # ``None``: the file already has its waveform and none was asked for.
+        "engine_waveform": _waveform(result) if inputs.return_waveform else None,
     }
 
 

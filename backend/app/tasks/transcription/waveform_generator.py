@@ -8,6 +8,7 @@ during the media processing pipeline.
 import json
 import logging
 import subprocess
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -22,6 +23,30 @@ WAVEFORM_RESOLUTIONS = {
     "medium": 1000,  # Desktop standard, tablets
     "large": 2000,  # High-DPI displays, detailed editing, large screens
 }
+
+
+def stored_waveform_from_peaks(peaks: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The engine's peaks (``small`` / ``medium`` / ``large``) in the stored waveform shape.
+
+    The stored document is keyed ``waveform_<samples>`` and each entry carries ``data``,
+    ``samples``, ``duration`` and ``sample_rate`` (``generate_from_16khz_wav``). A resolution
+    whose length is not the one this deployment stores is dropped rather than shown stretched.
+
+    Returns:
+        The document, or ``None`` when no resolution is usable.
+    """
+    stored: dict[str, Any] = {}
+    for name, samples in WAVEFORM_RESOLUTIONS.items():
+        peak = peaks.get(name)
+        if not peak or len(peak["data"]) != samples or peak["samples"] != samples:
+            continue
+        stored[f"waveform_{samples}"] = {
+            "data": list(peak["data"]),
+            "samples": samples,
+            "duration": peak["duration"],
+            "sample_rate": peak["sample_rate"],
+        }
+    return stored or None
 
 
 class WaveformGenerator:

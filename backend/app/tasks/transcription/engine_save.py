@@ -19,6 +19,7 @@ from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
 from app.core.worker_shutdown import TranscriptionAbortedError
+from app.tasks.waveform import _save_waveform_data
 from app.transcription.engine.job import RawInferenceResult
 
 from .cancellation import finish_cancelled
@@ -29,6 +30,7 @@ from .context import plan_of
 from .context import requeue_after_abort
 from .pipelines import finalize_raw_inference
 from .run_ownership import superseded_or_none as _superseded_or_none
+from .waveform_generator import stored_waveform_from_peaks
 
 logger = logging.getLogger(__name__)
 
@@ -88,4 +90,33 @@ def _finalize_and_save(ctx: TranscriptionContext, engine_payload: dict) -> dict:
     result["asr_provider"] = provenance.get("asr_provider") or _DEFAULT_PROVIDER
     result["asr_model"] = provenance.get("asr_model")
     diarization_off = plan_of(engine_payload).diarization.engine == "off"
-    return _validate_and_save_stage_result(ctx, result, engine_payload, diarization_off)
+    saved = _validate_and_save_stage_result(ctx, result, engine_payload, diarization_off)
+    if saved.get("status") == "success":
+        _store_waveform(ctx, engine_payload.get("engine_waveform"))
+    return saved
+
+
+def _store_waveform(ctx: TranscriptionContext, peaks: dict | None) -> None:
+    """Write the engine's peaks once, through the one writer the waveform task uses.
+
+    ``peaks`` is ``None`` when the file already had a waveform. When the engine returned peaks
+    that cannot be stored, the Python waveform task makes them from the original instead.
+    """
+    if peaks is None:
+        return
+    stored = stored_waveform_from_peaks(peaks)
+    if stored is None:
+        logger.warning(
+            "Engine peaks unusable for file %s; falling back to the waveform task", ctx.file_id
+        )
+        _dispatch_waveform_fallback(ctx)
+        return
+    _save_waveform_data(ctx.file_id, stored)
+
+
+def _dispatch_waveform_fallback(ctx: TranscriptionContext) -> None:
+    from app.tasks.waveform import generate_waveform_task
+
+    generate_waveform_task.delay(
+        file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id, prefer_temp_audio=False
+    )

@@ -27,16 +27,29 @@ def forbidden_gpus(raw: str | None = None) -> set[int]:
         raise GuardError(f'cannot parse OT_FORBIDDEN_GPUS={value!r}') from exc
 
 
-def guard_gpu(visible: str | None = None, forbidden: set[int] | None = None) -> int:
+def guard_gpu(
+    visible: str | None = None,
+    forbidden: set[int] | None = None,
+    order: str | None = None,
+) -> int:
     """Return the physical index of the first visible GPU, or raise `GuardError`.
 
-    Refuses an unset `CUDA_VISIBLE_DEVICES` (the process would see GPU 0) and any listed
+    Refuses a `CUDA_DEVICE_ORDER` other than `PCI_BUS_ID`, an unset `CUDA_VISIBLE_DEVICES` (the process would see GPU 0) and any listed
     index that is forbidden. UUID entries cannot be resolved without NVML and are refused.
     """
+    order_value = os.environ.get('CUDA_DEVICE_ORDER') if order is None else order
+    if order_value != 'PCI_BUS_ID':
+        raise GuardError(
+            f'CUDA_DEVICE_ORDER must be PCI_BUS_ID (got {order_value!r}); set '
+            'CUDA_DEVICE_ORDER=PCI_BUS_ID because CUDA defaults to fastest-first, so '
+            'CUDA_VISIBLE_DEVICES indices otherwise do not match nvidia-smi'
+        )
     value = os.environ.get('CUDA_VISIBLE_DEVICES', '') if visible is None else visible
     entries = [e.strip() for e in value.split(',') if e.strip()]
     if not entries:
-        raise GuardError('CUDA_VISIBLE_DEVICES is not set; run with e.g. CUDA_VISIBLE_DEVICES=1')
+        raise GuardError(
+            'CUDA_VISIBLE_DEVICES is not set; run with e.g. CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1'
+        )
     blocked = forbidden_gpus() if forbidden is None else forbidden
     indices: list[int] = []
     for entry in entries:
@@ -76,6 +89,7 @@ def write_result(
         'bin': script,
         'unix_time': int(time.time()),
         'cuda_visible_devices': os.environ.get('CUDA_VISIBLE_DEVICES'),
+        'cuda_device_order': os.environ.get('CUDA_DEVICE_ORDER'),
         'pins': pins or {},
         'args': args,
         'vram': None,

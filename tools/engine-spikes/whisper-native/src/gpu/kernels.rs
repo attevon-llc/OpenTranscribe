@@ -154,13 +154,19 @@ fn checked(dir: &Path, name: &str, manifest: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Refuses to open a GPU unless `CUDA_VISIBLE_DEVICES` names exactly one device other than 0
+/// Refuses to open a GPU unless `CUDA_DEVICE_ORDER` is `PCI_BUS_ID` and `CUDA_VISIBLE_DEVICES` names exactly one device other than 0
 /// (the host's GPU 0 runs unrelated work and is never a target)
 ///
 /// # Errors
 ///
 /// When the variable is unset, lists several devices, or is `0`
-pub fn check_visible_devices(value: Option<&str>) -> Result<()> {
+pub fn check_visible_devices(value: Option<&str>, order: Option<&str>) -> Result<()> {
+    if order != Some("PCI_BUS_ID") {
+        return Err(Error::invalid(format!(
+            "set CUDA_DEVICE_ORDER=PCI_BUS_ID (got {order:?}); CUDA's default order is \
+             fastest-first, so CUDA_VISIBLE_DEVICES indices otherwise do not match nvidia-smi"
+        )));
+    }
     match value.map(str::trim) {
         Some(v) if !v.is_empty() && !v.contains(',') && v != "0" => Ok(()),
         other => Err(Error::invalid(format!(
@@ -178,7 +184,10 @@ impl Kernels {
     /// When the device is not allowed or not available, an artifact is missing or differs
     /// from its manifest, or a kernel is missing from the module
     pub fn open(dir: &Path) -> Result<Self> {
-        check_visible_devices(std::env::var("CUDA_VISIBLE_DEVICES").ok().as_deref())?;
+        check_visible_devices(
+            std::env::var("CUDA_VISIBLE_DEVICES").ok().as_deref(),
+            std::env::var("CUDA_DEVICE_ORDER").ok().as_deref(),
+        )?;
         let mp = dir.join("MANIFEST");
         let manifest = std::fs::read_to_string(&mp).map_err(|e| Error::io(&mp, e))?;
         let ptx = String::from_utf8(checked(dir, "whisper.sm80.ptx", &manifest)?)
@@ -343,12 +352,24 @@ mod tests {
 
     #[test]
     fn gpu_zero_is_refused() {
-        assert!(check_visible_devices(None).is_err());
-        assert!(check_visible_devices(Some("0")).is_err());
-        assert!(check_visible_devices(Some("1,2")).is_err());
-        assert!(check_visible_devices(Some("")).is_err());
-        assert!(check_visible_devices(Some("1")).is_ok());
-        assert!(check_visible_devices(Some("GPU-1234")).is_ok());
+        let pci = Some("PCI_BUS_ID");
+        assert!(check_visible_devices(None, pci).is_err());
+        assert!(check_visible_devices(Some("0"), pci).is_err());
+        assert!(check_visible_devices(Some("1,2"), pci).is_err());
+        assert!(check_visible_devices(Some(""), pci).is_err());
+        assert!(check_visible_devices(Some("1"), pci).is_ok());
+        assert!(check_visible_devices(Some("GPU-1234"), pci).is_ok());
+    }
+
+    #[test]
+    fn device_order_must_be_pci_bus_id() {
+        for order in [None, Some("FASTEST_FIRST"), Some("pci_bus_id"), Some("")] {
+            let err = check_visible_devices(Some("1"), order)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("CUDA_DEVICE_ORDER=PCI_BUS_ID"), "{err}");
+            assert!(err.contains("nvidia-smi"), "{err}");
+        }
     }
 
     #[test]

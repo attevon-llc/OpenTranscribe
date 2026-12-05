@@ -1,6 +1,7 @@
 //! The GPU-0 guard. Root `CLAUDE.md`: GPU 0 runs unrelated work and is never a target.
 //!
 //! Every GPU spike calls [`GpuTarget::from_env`] before it touches CUDA. It refuses to run when
+//! `CUDA_DEVICE_ORDER` is not `PCI_BUS_ID` (otherwise indices do not match `nvidia-smi`), when
 //! `CUDA_VISIBLE_DEVICES` is unset (the process would see every card, GPU 0 included) or when any
 //! listed device resolves to a physical index in `OT_FORBIDDEN_GPUS` (default `0`, the same
 //! variable and default as `scripts/run_benchmark.py`).
@@ -11,6 +12,10 @@ use nvml_wrapper::Nvml;
 
 /// Environment variable naming the physical GPU indices a spike must never use.
 pub const FORBIDDEN_ENV: &str = "OT_FORBIDDEN_GPUS";
+/// Environment variable that sets CUDA's device numbering.
+pub const ORDER_ENV: &str = "CUDA_DEVICE_ORDER";
+/// The only accepted value of [`ORDER_ENV`].
+pub const PCI_ORDER: &str = "PCI_BUS_ID";
 /// Environment variable CUDA reads to choose the visible devices.
 pub const VISIBLE_ENV: &str = "CUDA_VISIBLE_DEVICES";
 
@@ -19,9 +24,14 @@ pub const VISIBLE_ENV: &str = "CUDA_VISIBLE_DEVICES";
 pub enum GuardError {
     /// `CUDA_VISIBLE_DEVICES` is unset or empty: the process would see GPU 0.
     #[error(
-        "{VISIBLE_ENV} is not set; run with e.g. {VISIBLE_ENV}=1 so only the intended card is visible"
+        "{VISIBLE_ENV} is not set; run with e.g. {ORDER_ENV}={PCI_ORDER} {VISIBLE_ENV}=1 so only the intended card is visible"
     )]
     VisibleDevicesUnset,
+    /// `CUDA_DEVICE_ORDER` is not `PCI_BUS_ID`: CUDA indices would not match `nvidia-smi`.
+    #[error(
+        "{ORDER_ENV} must be {PCI_ORDER} (got {0:?}); set {ORDER_ENV}={PCI_ORDER} because CUDA's default order is fastest-first, so {VISIBLE_ENV} indices otherwise do not match nvidia-smi and can select the wrong card"
+    )]
+    DeviceOrder(Option<String>),
     /// A device entry is neither an index nor a `GPU-`/`MIG-` UUID.
     #[error("cannot parse {VISIBLE_ENV} entry {0:?}")]
     BadEntry(String),
@@ -74,6 +84,17 @@ pub fn parse_visible(raw: &str) -> Result<Vec<DeviceRef>, GuardError> {
         .collect()
 }
 
+/// Requires `CUDA_DEVICE_ORDER` to be exactly `PCI_BUS_ID`.
+///
+/// # Errors
+/// [`GuardError::DeviceOrder`] for an unset or different value.
+pub fn check_order(order: Option<&str>) -> Result<(), GuardError> {
+    match order {
+        Some(PCI_ORDER) => Ok(()),
+        other => Err(GuardError::DeviceOrder(other.map(str::to_owned))),
+    }
+}
+
 /// Parses `OT_FORBIDDEN_GPUS` (default `0`).
 ///
 /// # Errors
@@ -111,20 +132,37 @@ pub struct GpuTarget {
 }
 
 impl GpuTarget {
-    /// Resolves and checks `CUDA_VISIBLE_DEVICES` against `OT_FORBIDDEN_GPUS`.
+    /// Resolves and checks the process environment.
     ///
     /// # Errors
     /// Any [`GuardError`]; the caller must exit without touching CUDA.
     pub fn from_env() -> Result<Self, GuardError> {
-        let visible = std::env::var(VISIBLE_ENV).unwrap_or_default();
-        let refs = parse_visible(&visible)?;
-        let forbidden = parse_forbidden(std::env::var(FORBIDDEN_ENV).ok().as_deref())?;
+        Self::from_values(
+            &std::env::var(VISIBLE_ENV).unwrap_or_default(),
+            std::env::var(ORDER_ENV).ok().as_deref(),
+            std::env::var(FORBIDDEN_ENV).ok().as_deref(),
+        )
+    }
+
+    /// Checks `CUDA_DEVICE_ORDER` and `CUDA_VISIBLE_DEVICES` against `OT_FORBIDDEN_GPUS`,
+    /// with the values passed in.
+    ///
+    /// # Errors
+    /// Any [`GuardError`].
+    pub fn from_values(
+        visible: &str,
+        order: Option<&str>,
+        forbidden: Option<&str>,
+    ) -> Result<Self, GuardError> {
+        check_order(order)?;
+        let refs = parse_visible(visible)?;
+        let forbidden = parse_forbidden(forbidden)?;
         let physical = resolve(&refs)?;
         check_allowed(&physical, &forbidden)?;
         let physical_index = *physical.first().ok_or(GuardError::VisibleDevicesUnset)?;
         Ok(Self {
             physical_index,
-            visible,
+            visible: visible.to_owned(),
         })
     }
 }
@@ -203,6 +241,35 @@ mod tests {
         assert_eq!(
             parse_forbidden(Some("0,zero")),
             Err(GuardError::BadForbidden("zero".to_owned()))
+        );
+    }
+
+    #[test]
+    fn order_must_be_pci_bus_id() {
+        assert_eq!(
+            GpuTarget::from_values("1", None, None),
+            Err(GuardError::DeviceOrder(None))
+        );
+        assert_eq!(
+            GpuTarget::from_values("1", Some("FASTEST_FIRST"), None),
+            Err(GuardError::DeviceOrder(Some("FASTEST_FIRST".to_owned())))
+        );
+        assert_eq!(
+            GpuTarget::from_values("1", Some("pci_bus_id"), None),
+            Err(GuardError::DeviceOrder(Some("pci_bus_id".to_owned())))
+        );
+        let msg = check_order(None).unwrap_err().to_string();
+        assert!(msg.contains("CUDA_DEVICE_ORDER") && msg.contains("PCI_BUS_ID"));
+        assert!(msg.contains("nvidia-smi"));
+    }
+
+    #[test]
+    fn pci_order_with_valid_device_passes() {
+        let target = GpuTarget::from_values("1", Some("PCI_BUS_ID"), None).unwrap();
+        assert_eq!(target.physical_index, 1);
+        assert_eq!(
+            GpuTarget::from_values("0", Some("PCI_BUS_ID"), None),
+            Err(GuardError::Forbidden(0))
         );
     }
 }

@@ -6,17 +6,32 @@ import spike_io
 
 def test_gpu_zero_and_unset_are_refused():
     with pytest.raises(spike_io.GuardError):
-        spike_io.guard_gpu('0', {0})
+        spike_io.guard_gpu('0', {0}, 'PCI_BUS_ID')
     with pytest.raises(spike_io.GuardError):
-        spike_io.guard_gpu('1,0', {0})
+        spike_io.guard_gpu('1,0', {0}, 'PCI_BUS_ID')
     with pytest.raises(spike_io.GuardError):
-        spike_io.guard_gpu('', {0})
-    assert spike_io.guard_gpu('1', {0}) == 1
+        spike_io.guard_gpu('', {0}, 'PCI_BUS_ID')
+    assert spike_io.guard_gpu('1', {0}, 'PCI_BUS_ID') == 1
+
+
+def test_device_order_must_be_pci_bus_id(monkeypatch):
+    monkeypatch.delenv('CUDA_DEVICE_ORDER', raising=False)
+    with pytest.raises(spike_io.GuardError, match='CUDA_DEVICE_ORDER=PCI_BUS_ID.*nvidia-smi'):
+        spike_io.guard_gpu('1', {0})
+    with pytest.raises(spike_io.GuardError, match='CUDA_DEVICE_ORDER'):
+        spike_io.guard_gpu('1', {0}, 'FASTEST_FIRST')
+    assert spike_io.guard_gpu('1', {0}, 'PCI_BUS_ID') == 1
+
+
+def test_result_records_device_order(tmp_path, monkeypatch):
+    monkeypatch.setenv('CUDA_DEVICE_ORDER', 'PCI_BUS_ID')
+    spike_io.write_result(tmp_path / 'o.json', 'S9', 'x.py', {}, {})
+    assert json.loads((tmp_path / 'o.json').read_text())['cuda_device_order'] == 'PCI_BUS_ID'
 
 
 def test_uuid_entries_are_refused_without_nvml():
     with pytest.raises(spike_io.GuardError):
-        spike_io.guard_gpu('GPU-abc', {0})
+        spike_io.guard_gpu('GPU-abc', {0}, 'PCI_BUS_ID')
 
 
 def test_forbidden_list_parses_and_rejects_garbage():

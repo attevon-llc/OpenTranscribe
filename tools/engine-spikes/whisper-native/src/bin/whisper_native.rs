@@ -1,9 +1,9 @@
 //! The native Whisper spike's device runs (feature `cuda`; GPU 1 only, in the M0-N leg)
 //!
 //! ```text
-//! CUDA_VISIBLE_DEVICES=1 whisper-native transcribe --model DIR --kernels DIR --windows DIR \
+//! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 whisper-native transcribe --model DIR --kernels DIR --windows DIR \
 //!     [--batch 8] [--group 4] [--language en|auto] [--out FILE]
-//! CUDA_VISIBLE_DEVICES=1 whisper-native parity --model DIR --kernels DIR --reference DIR \
+//! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 whisper-native parity --model DIR --kernels DIR --reference DIR \
 //!     [--batch 8] [--out FILE]
 //! ```
 //!

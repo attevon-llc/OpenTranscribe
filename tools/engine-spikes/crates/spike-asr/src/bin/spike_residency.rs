@@ -8,7 +8,7 @@
 //! branch: that leg is not runnable from this lane), large-v3 instead of turbo, with and without
 //! `nemotron` in `--order`. `answer` states whether the set stayed under the card's memory.
 //!
-//! Run with `CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
+//! Run with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>` (never GPU 0).
 
 use std::path::PathBuf;
 use std::sync::Arc;

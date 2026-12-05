@@ -826,6 +826,50 @@ repos:
         stages: [pre-push]
         files: ^tools/engine-spikes/whisper-native/
 
+  # Rust gates of the engine workspace (engine/): fmt and clippy at commit stage, test, doc and
+  # deny at pre-push. One hook per gate so a failure names it; every hook calls
+  # scripts/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
+  # Distinct from the tools/engine-spikes/ and whisper-native hooks above, which gate the
+  # throwaway measurement crates and stay until those are deleted. `language: system` needs
+  # cargo (the version engine/rust-toolchain.toml pins) and `cargo install cargo-deny --locked`:
+  # a missing tool fails the hook, it does not skip. Build output goes to
+  # .claude/tmp/cargo-target/, never into the tree.
+  - repo: local
+    hooks:
+      - id: engine-fmt
+        name: engine cargo fmt --check
+        entry: scripts/engine-cargo-hook.sh fmt
+        language: system
+        files: ^engine/
+        pass_filenames: false
+      - id: engine-clippy
+        name: engine cargo clippy -D warnings
+        entry: scripts/engine-cargo-hook.sh clippy
+        language: system
+        files: ^engine/
+        pass_filenames: false
+      - id: engine-test
+        name: engine cargo test --locked
+        entry: scripts/engine-cargo-hook.sh test
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+      - id: engine-doc
+        name: engine cargo doc (warnings denied)
+        entry: scripts/engine-cargo-hook.sh doc
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+      - id: engine-deny
+        name: engine cargo deny check
+        entry: scripts/engine-cargo-hook.sh deny
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+
   # Commit message linting (optional)
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v3.0.0

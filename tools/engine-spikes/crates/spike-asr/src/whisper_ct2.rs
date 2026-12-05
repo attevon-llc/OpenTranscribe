@@ -344,3 +344,29 @@ pub fn generate_segments_leg(
     }
     Ok(out)
 }
+
+impl Ct2Whisper {
+    /// Encoder plus decoder only, on `batch` copies of one window: the CTranslate2 load the live
+    /// contention run (S6) and the batching sweep (S14) put on the GPU. No alignment.
+    ///
+    /// # Errors
+    /// CTranslate2 failure.
+    pub fn generate_burst(&self, window: &[f32], batch: usize, language: &str) -> Result<()> {
+        let mut feats: Vec<f32> = (0..batch).flat_map(|_| window.iter().copied()).collect();
+        let view = StorageView::new(
+            &[batch, self.n_mels, FRAMES_PER_WINDOW],
+            &mut feats,
+            Device::CPU,
+        )?;
+        let encoded = self.model.encode(&view, false)?;
+        let prompt = vec![
+            "<|startoftranscript|>".to_owned(),
+            format!("<|{language}|>"),
+            "<|transcribe|>".to_owned(),
+            "<|notimestamps|>".to_owned(),
+        ];
+        self.model
+            .generate(&encoded, &vec![prompt; batch], &WhisperOptions::default())?;
+        Ok(())
+    }
+}

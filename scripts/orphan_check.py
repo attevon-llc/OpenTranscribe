@@ -320,9 +320,15 @@ def render(procs: list[Proc], boxes: list[Container], docker_ok: bool) -> str:
         lines.append(f'    cwd: {p.cwd or "?"}')
         lines.append(f'    cmd: {p.cmdline[:CMD_WIDTH]}')
         lines.extend(f'    why: {r}' for r in p.reasons)
+    projects: dict[str, list[Container]] = {}
     for c in boxes:
-        lines.append(f'CONTAINER {c.name} ({c.id}) project {c.project} up {fmt_age(c.age_s)}')
-        lines.extend(f'    why: {r}' for r in c.reasons)
+        projects.setdefault(c.project, []).append(c)
+    for project, members in projects.items():
+        oldest = max(m.age_s for m in members)
+        lines.append(
+            f'COMPOSE PROJECT {project}: {len(members)} container(s), oldest up {fmt_age(oldest)}'
+        )
+        lines.extend(f'    why: {r}' for r in sorted({r for m in members for r in m.reasons}))
     if not docker_ok:
         lines.append('note: docker unavailable; containers not checked')
     if procs:

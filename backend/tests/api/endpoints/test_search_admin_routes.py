@@ -1,19 +1,17 @@
 """Functional tests for the search **ops** routes (``endpoints/search.py``).
 
-Six routes that ``scripts/audit-route-coverage.py`` listed as referenced by no
-test at all: ``GET /models``, ``POST /models``, ``POST /reindex``,
-``POST /reindex/stop``, ``GET /reindex/status`` and ``GET /index-health``. They
-are the admin Search panel's entire back end, and three of them are the buttons
-an operator presses when search looks broken.
+Four routes that ``scripts/audit-route-coverage.py`` listed as referenced by no
+test at all: ``POST /reindex``, ``POST /reindex/stop``, ``GET /reindex/status``
+and ``GET /index-health``. They are the admin Search panel's back end, and the
+buttons an operator presses when search looks broken. (``GET``/``POST /models``
+were deleted on purpose in 3e1740cf1: a model change is a tenant move now, see
+``search_spaces.py``.)
 
-**Nothing here starts a real reindex, and nothing writes a real setting.** The two
-side-effecting seams — ``save_search_embedding_model`` (a deployment-wide
-``SystemSettings`` write that its own session commits outside the test savepoint)
-and ``reindex_transcripts_task`` (a full re-embed of every transcript) — are
-replaced with small recording stand-ins, so what is asserted is the *dispatch
-contract*: which user the work is attributed to, which files it names, and which
-dimension is stored for a given model. A real run against the dev stack would
-re-embed the live corpus.
+**Nothing here starts a real reindex.** The side-effecting seam,
+``reindex_transcripts_task`` (a full re-embed of every transcript), is replaced
+with a small recording stand-in, so what is asserted is the *dispatch contract*:
+which user the work is attributed to and which files it names. A real run
+against the dev stack would re-embed the live corpus.
 
 OpenSearch is substituted too, in the two ``index-health`` tests that need a
 determinate answer: the handler's job is to report per-index status keyed by the
@@ -26,7 +24,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from types import SimpleNamespace
-from unittest.mock import ANY
 from unittest.mock import patch
 
 import pytest
@@ -37,7 +34,6 @@ from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 
-MODELS = "/api/search/models"
 REINDEX = "/api/search/reindex"
 REINDEX_STOP = "/api/search/reindex/stop"
 REINDEX_STATUS = "/api/search/reindex/status"
@@ -60,52 +56,13 @@ class _RecordingTask:
     the ``mock-only`` detector has nothing to flag.
     """
 
-    def __init__(
-        self, task_id: str = "stand-in-reindex-id", order: list[str] | None = None
-    ) -> None:
-        self.task_id = task_id
+    def __init__(self) -> None:
+        self.task_id = "stand-in-reindex-id"
         self.dispatches: list[dict] = []
-        #: Shared with ``_RecordingSetter`` when a test needs the ORDER of the two.
-        self.order = order if order is not None else []
 
     def delay(self, **kwargs) -> SimpleNamespace:
         self.dispatches.append(kwargs)
-        self.order.append("dispatch")
         return SimpleNamespace(id=self.task_id)
-
-
-class _UnreachableBrokerTask:
-    """A task whose ``.delay()`` fails the way a dead broker really fails.
-
-    Measured against a Celery app pointed at a closed port: ``.delay()`` raises a
-    plain ``builtins.RuntimeError`` — "Retry limit exceeded while trying to
-    reconnect to the Celery result store backend" — with an empty ``__cause__``
-    chain. Not ``kombu.exceptions.OperationalError``, not an ``OSError``. The
-    stand-in reproduces that type on purpose: a test that raised a bespoke
-    exception would pass against a handler narrowed to the wrong one.
-    """
-
-    def __init__(self) -> None:
-        self.attempts: list[dict] = []
-
-    def delay(self, **kwargs):
-        self.attempts.append(kwargs)
-        raise RuntimeError(
-            "Retry limit exceeded while trying to reconnect to the Celery result "
-            "store backend. The Celery application must be restarted."
-        )
-
-
-class _RecordingSetter:
-    """Stand-in for ``save_search_embedding_model``: records, never persists."""
-
-    def __init__(self, order: list[str] | None = None) -> None:
-        self.saved: list[tuple[str, int]] = []
-        self.order = order if order is not None else []
-
-    def __call__(self, model_id: str, dimension: int) -> None:
-        self.saved.append((model_id, dimension))
-        self.order.append("save_dimension")
 
 
 class _StandInRedis:
@@ -186,48 +143,6 @@ def fanout_reindex_task(standin_redis):
     del standin_redis  # requested for its patching, read through the endpoint
     recorder = _PerOwnerRecordingTask()
     with patch("app.tasks.reindex_task.reindex_transcripts_task", recorder):
-        yield recorder
-
-
-class _StandInMLService:
-    """The four ``ml_model_service`` calls a model switch makes, recording each.
-
-    A real recorder rather than a ``Mock`` so the assertions read as "the pipeline
-    was pointed at this model", which is the behaviour #437 is about.
-    """
-
-    def __init__(self) -> None:
-        self.activated: list[str] = []
-
-    def find_model_by_name(self, model_name: str) -> str:
-        return f"ml-id-for-{model_name}"
-
-    def get_model_status(self, model_id: str, *, raise_on_error: bool = False) -> dict:
-        return {"model_id": model_id, "deployed": True}
-
-    def set_active_model_id(self, model_id: str) -> None:
-        self.activated.append(model_id)
-
-
-@pytest.fixture
-def deployed_model():
-    """Every model in the registry answers as registered and deployed.
-
-    The switch is a rebuild (#1232 Lane A): it queues ``search.chunk_rebuild_start`` and
-    records nothing until the swap. The start task and the run slot are stand-ins; the real
-    ones build an index and write Redis.
-    """
-    service = _StandInMLService()
-    rebuild = _RecordingTask(task_id="stand-in-rebuild-id")
-    recorder = SimpleNamespace(activated=service.activated, rebuilds=rebuild.dispatches)
-    with (
-        patch(
-            "app.services.search.ml_model_service.get_ml_model_service",
-            return_value=service,
-        ),
-        patch("app.services.search.chunk_rebuild_run.active_run_id", return_value=None),
-        patch("app.tasks.chunk_rebuild_task.start_chunk_rebuild_task", rebuild),
-    ):
         yield recorder
 
 
@@ -368,171 +283,6 @@ def standin_redis():
         yield fake
 
 
-# ---------------------------------------------------------------------------
-# GET /models — the model picker
-# ---------------------------------------------------------------------------
-def test_models_lists_the_registry_and_names_the_current_selection(client, user_token_headers):
-    """Any active user may read the picker; the current id must be one of the options.
-
-    Catches ``current_model_id`` drifting to a short name or an unregistered value —
-    the panel would render a select with nothing chosen and no error.
-    """
-    response = client.get(MODELS, headers=user_token_headers)
-
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    offered = {m["model_id"] for m in body["models"]}
-    assert offered == set(OPENSEARCH_EMBEDDING_MODELS)
-    assert body["current_model_id"] in offered
-    for entry in body["models"]:
-        # Exact, not a superset: the registry entries carry internal fields (model_format,
-        # requires_prefix, the `default` flag) that must not leak onto a user-readable
-        # response, and only an exact comparison catches one arriving. `languages` /
-        # `language_type` were added deliberately for #453 — the settings UI is where a
-        # model is chosen, and without them a multilingual model was identifiable only by
-        # reading the word out of its display name.
-        assert set(entry) == {
-            "model_id",
-            "name",
-            "dimension",
-            "description",
-            "size_mb",
-            "languages",
-            "language_type",
-            "ready",
-        }
-
-
-def test_models_requires_authentication(client):
-    assert client.get(MODELS).status_code == status.HTTP_401_UNAUTHORIZED
-
-
-# ---------------------------------------------------------------------------
-# POST /models — admin only, and it must store the model's own dimension
-# ---------------------------------------------------------------------------
-def test_switching_a_model_queues_a_rebuild_and_records_nothing_yet(
-    client, admin_token_headers, deployed_model
-):
-    """A switch is a rebuild into a new index, then an alias swap (#1232 Lane A).
-
-    Nothing is persisted or repointed at request time: a query embedded by the new model
-    against the old index is the mixed space #437 forbids, so the settings and the pipeline
-    move only at the swap (``model_switch.activate_embedding_model``).
-    """
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-    setter = _RecordingSetter()
-
-    with patch("app.services.search.settings_service.save_search_embedding_model", setter):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["status"] == "model_changed"
-    assert body["model_id"] == model_id
-    assert body["rebuild_task_id"] == "stand-in-rebuild-id"
-    assert deployed_model.rebuilds == [
-        {"model_name": model_id, "ml_model_id": f"ml-id-for-{model_id}", "triggered_by": ANY}
-    ]
-    assert setter.saved == []
-    assert deployed_model.activated == []
-
-
-def test_a_switch_during_a_rebuild_is_refused(client, admin_token_headers, deployed_model):
-    """One rebuild at a time: a second one would copy into a second target index."""
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-
-    with patch("app.services.search.chunk_rebuild_run.active_run_id", return_value="run-1"):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_409_CONFLICT
-    assert deployed_model.rebuilds == []
-
-
-def test_a_switch_whose_rebuild_cannot_be_queued_fails_loudly(
-    client, admin_token_headers, deployed_model
-):
-    """A dead broker answers 503, and says nothing was changed: the switch is atomic now."""
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-    dead_broker = _UnreachableBrokerTask()
-    setter = _RecordingSetter()
-
-    with (
-        patch("app.services.search.settings_service.save_search_embedding_model", setter),
-        patch("app.tasks.chunk_rebuild_task.start_chunk_rebuild_task", dead_broker),
-    ):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    assert dead_broker.attempts, "the dispatch was never attempted"
-    assert "Nothing was changed" in response.json()["detail"]
-    assert setter.saved == []
-
-
-def test_switching_to_an_undeployed_model_is_refused_and_dispatches_nothing(
-    client, admin_token_headers, reindex_task
-):
-    """No deployed model means nothing can embed, so the switch must not be recorded.
-
-    Recording it anyway is what made the legacy path destructive: the coordinator
-    would honour the new dimension, delete the whole chunks index, and then fail
-    every write because the untouched pipeline still emits the old model's width.
-
-    ⚠️ **This test used to pass for the wrong reason.** It asserted a 409 while
-    naming the DEFAULT model, which is genuinely registered and deployed on the dev
-    cluster the suite probes — so "undeployed" was never the condition under test.
-    The 409 actually came from a bug in ``find_model_by_name``, which returned an ML
-    Commons *chunk* id and so could never confirm any model as deployed. Fixing that
-    bug turned this green test red, which is the only reason it was noticed. The
-    not-deployed condition is now **stated** rather than borrowed from whatever the
-    ambient cluster happens to hold, so the test means the same thing with the dev
-    stack up, down, or holding a different set of models.
-    """
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-    setter = _RecordingSetter()
-
-    with (
-        patch("app.services.search.settings_service.save_search_embedding_model", setter),
-        patch(
-            "app.services.search.ml_model_service.OpenSearchMLModelService.find_model_by_name",
-            return_value=None,
-        ),
-    ):
-        response = client.post(MODELS, headers=admin_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_409_CONFLICT
-    assert setter.saved == []
-    assert reindex_task.dispatches == []
-
-
-def test_setting_an_unknown_model_is_400_and_dispatches_nothing(
-    client, admin_token_headers, reindex_task
-):
-    """Validation happens before the write, so a typo cannot trigger a reindex."""
-    response = client.post(
-        MODELS, headers=admin_token_headers, json={"model_id": "acme/not-a-model"}
-    )
-
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert reindex_task.dispatches == []
-
-
-def test_setting_a_model_is_refused_for_a_plain_user(client, user_token_headers, reindex_task):
-    """A full reindex is deployment-wide work; ``get_current_admin_user`` owns it."""
-    model_id = next(iter(OPENSEARCH_EMBEDDING_MODELS))
-
-    response = client.post(MODELS, headers=user_token_headers, json={"model_id": model_id})
-
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert reindex_task.dispatches == []
-
-
-def test_setting_a_model_requires_authentication(client, reindex_task):
-    response = client.post(MODELS, json={"model_id": next(iter(OPENSEARCH_EMBEDDING_MODELS))})
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert reindex_task.dispatches == []
-
-
-# ---------------------------------------------------------------------------
 # POST /reindex — dispatch contract and the pending-only guard
 # ---------------------------------------------------------------------------
 def test_reindex_all_fans_out_to_every_owner_not_only_the_caller(

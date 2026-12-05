@@ -76,6 +76,13 @@ HAND_BUILT_EXEMPTIONS = {
         "The shipped side selects the same overlay from DEMO_MODE in opentranscribe.sh's "
         "get_compose_files(), pinned by test_demo_overlay.py."
     ),
+    "lib/engine-overlay.sh": (
+        "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
+        "sourced by it alone, and the single home of the `--with-engine` overlay selection "
+        "(docker-compose.engine.yml, -gpu, -sweep) plus the `./opentr.sh engine` default chain. "
+        "The files are appended to opentr.sh's own COMPOSE_FILES; the engine is not part of the "
+        "shipped opentranscribe.sh yet. Pinned by test_opentr_engine_overlay.py."
+    ),
     "lib/bench-stack.sh": (
         "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
         "sourced by it alone, and bench_stack_env is the single home of the `opentr.sh bench` "

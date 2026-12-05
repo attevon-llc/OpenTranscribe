@@ -1,0 +1,248 @@
+//! Budget and range checks. Every issue names the key path, the value and the layer.
+
+use crate::error::Issue;
+use crate::profile::GpuFacts;
+use crate::resolvable::Resolvable;
+use crate::schema::{EngineConfig, Residency};
+
+/// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BudgetSummary {
+    /// `gpu.vram_budget_mb`, if known.
+    pub budget_mb: Option<u64>,
+    /// Pinned weights + workspaces + arena + headroom + external reservation, if all known.
+    pub committed_mb: Option<u64>,
+}
+
+struct Checker<'a> {
+    origin: &'a dyn Fn(&str) -> String,
+    issues: Vec<Issue>,
+}
+
+impl Checker<'_> {
+    fn fail(&mut self, key: &str, value: impl ToString, message: impl Into<String>) {
+        self.issues.push(Issue {
+            key_path: key.to_owned(),
+            value: value.to_string(),
+            layer: (self.origin)(key),
+            message: message.into(),
+        });
+    }
+
+    fn range(&mut self, key: &str, value: u64, lo: u64, hi: u64) {
+        if !(lo..=hi).contains(&value) {
+            self.fail(key, value, format!("must be between {lo} and {hi}"));
+        }
+    }
+
+    fn at_least_one(&mut self, key: &str, value: u64) {
+        self.range(key, value, 1, u64::MAX);
+    }
+
+    fn resolved_range(&mut self, key: &str, value: &Resolvable<u32>, lo: u64, hi: u64) {
+        if let Some(v) = value.value() {
+            self.range(key, u64::from(*v), lo, hi);
+        }
+    }
+
+    fn bind(&mut self, key: &str, value: &str) {
+        if value.parse::<std::net::SocketAddr>().is_err() {
+            self.fail(key, value, "must be a socket address such as 0.0.0.0:8710");
+        }
+    }
+}
+
+/// Check ranges, then the VRAM budget.
+///
+/// `gpu` is the card, when known: the budget may not exceed its total.
+///
+/// # Errors
+/// Every problem found, not only the first.
+pub fn validate(
+    c: &EngineConfig,
+    gpu: Option<&GpuFacts>,
+    origin: &dyn Fn(&str) -> String,
+) -> Result<BudgetSummary, Vec<Issue>> {
+    let mut k = Checker {
+        origin,
+        issues: Vec::new(),
+    };
+    ranges(&mut k, c);
+    let summary = budget(&mut k, c, gpu);
+    if k.issues.is_empty() {
+        Ok(summary)
+    } else {
+        Err(k.issues)
+    }
+}
+
+fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
+    let a = &c.admission;
+    k.at_least_one(
+        "admission.max_audio_seconds_in_flight",
+        a.max_audio_seconds_in_flight,
+    );
+    k.at_least_one("admission.max_queue_size", a.max_queue_size.into());
+    k.at_least_one("admission.unknown_duration_s", a.unknown_duration_s);
+    k.range("admission.load_wait_s", a.load_wait_s, 1, 600);
+    if !(0.0..=0.5).contains(&a.backfill_min_share) {
+        k.fail(
+            "admission.backfill_min_share",
+            a.backfill_min_share,
+            "must be between 0 and 0.5",
+        );
+    }
+    let e = &c.pipeline.edges;
+    k.at_least_one("pipeline.edges.fetch_decode", e.fetch_decode.into());
+    k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
+    k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
+    let d = &c.decode;
+    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
+    k.at_least_one("decode.read_ahead_mib", d.read_ahead_mib);
+    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
+    k.range(
+        "decode.first_audio_timeout_s",
+        d.first_audio_timeout_s,
+        1,
+        600,
+    );
+    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
+        k.fail(
+            "decode.min_rt_factor",
+            d.min_rt_factor,
+            "must be a positive number",
+        );
+    }
+    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
+    let s = &c.server;
+    k.bind("server.http_bind", &s.http_bind);
+    k.bind("server.grpc_bind", &s.grpc_bind);
+    k.range(
+        "server.max_message_bytes",
+        s.max_message_bytes,
+        1 << 10,
+        1 << 30,
+    );
+    k.range(
+        "server.result_chunk_bytes",
+        s.result_chunk_bytes,
+        1,
+        s.max_message_bytes,
+    );
+    k.range("server.result_ttl_s", s.result_ttl_s, 1, 86_400);
+    k.at_least_one("server.result_cache_max", s.result_cache_max.into());
+    k.range("shutdown.drain_s", c.shutdown.drain_s, 1, 600);
+    k.range(
+        "observability.nvml_sample_ms",
+        c.observability.nvml_sample_ms,
+        100,
+        60_000,
+    );
+    model_ranges(k, c);
+}
+
+fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
+    let m = &c.models.speakrs_community1;
+    let p = "models.speakrs-community1";
+    k.resolved_range(
+        &format!("{p}.diar.max_files_per_unit"),
+        &m.diar.max_files_per_unit,
+        1,
+        64,
+    );
+    k.resolved_range(
+        &format!("{p}.diar.max_queue_delay_us"),
+        &m.diar.max_queue_delay_us,
+        0,
+        100_000,
+    );
+    k.at_least_one(&format!("{p}.diar.queue_size"), m.diar.queue_size.into());
+    let e = &m.embed;
+    k.at_least_one(
+        &format!("{p}.embed.max_windows_per_request"),
+        e.max_windows_per_request.into(),
+    );
+    k.resolved_range(
+        &format!("{p}.embed.max_windows_per_unit"),
+        &e.max_windows_per_unit,
+        1,
+        4096,
+    );
+    if let Some(unit) = e.max_windows_per_unit.value()
+        && *unit > e.max_windows_per_request
+    {
+        k.fail(
+            &format!("{p}.embed.max_windows_per_unit"),
+            unit,
+            format!(
+                "must not exceed max_windows_per_request ({})",
+                e.max_windows_per_request
+            ),
+        );
+    }
+    k.resolved_range(
+        &format!("{p}.embed.max_queue_delay_us"),
+        &e.max_queue_delay_us,
+        0,
+        100_000,
+    );
+    k.at_least_one(&format!("{p}.embed.queue_size"), e.queue_size.into());
+}
+
+/// Sum every term; a pending term leaves the sum unknown instead of guessing it.
+fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> BudgetSummary {
+    let g = &c.gpu;
+    let budget_mb = g.vram_budget_mb.value().copied();
+    if let (Some(budget), Some(card)) = (budget_mb, gpu)
+        && budget > card.total_mb
+    {
+        k.fail(
+            "gpu.vram_budget_mb",
+            budget,
+            format!(
+                "exceeds the card's total memory ({} MB on {})",
+                card.total_mb, card.name
+            ),
+        );
+    }
+    let m = &c.models.speakrs_community1;
+    let pinned = m.residency == Residency::Pinned;
+    let terms = [
+        g.headroom_mb.value().copied(),
+        g.reserved_external_mb.value().copied(),
+        Some(g.pcm_arena_mb),
+        if pinned {
+            m.vram.weights_mb.value().copied()
+        } else {
+            Some(0)
+        },
+        if pinned {
+            m.vram.workspace_mb.value().copied()
+        } else {
+            Some(0)
+        },
+    ];
+    let committed_mb = terms.into_iter().sum::<Option<u64>>();
+    if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
+        && committed > budget
+    {
+        k.fail(
+            "gpu.vram_budget_mb",
+            budget,
+            format!(
+                "over budget: pinned weights + workspaces ({} MB) + pcm_arena_mb ({}) + headroom_mb ({}) \
+                 + reserved_external_mb ({}) = {committed} MB",
+                committed - g.pcm_arena_mb - g.headroom_mb.value().copied().unwrap_or(0)
+                    - g.reserved_external_mb.value().copied().unwrap_or(0),
+                g.pcm_arena_mb,
+                g.headroom_mb.value().copied().unwrap_or(0),
+                g.reserved_external_mb.value().copied().unwrap_or(0),
+            ),
+        );
+    }
+    BudgetSummary {
+        budget_mb,
+        committed_mb,
+    }
+}

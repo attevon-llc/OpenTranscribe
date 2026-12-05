@@ -1,0 +1,153 @@
+//! Validation: budget sums, ranges, and the pending report.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "the temp-file helper; a failure there is a failed test"
+)]
+
+use std::io::Write;
+
+use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, check_file, load};
+use tempfile::NamedTempFile;
+
+fn operator(text: &str) -> NamedTempFile {
+    let mut f = NamedTempFile::new().unwrap();
+    f.write_all(text.as_bytes()).unwrap();
+    f
+}
+
+/// A fully resolved over-budget layer: 100 + 200 + 0 + 50 + 20 = 370 > 300.
+const OVER_BUDGET: &str = "\
+[gpu]
+vram_budget_mb = 300
+headroom_mb = 50
+reserved_external_mb = 20
+[models.speakrs-community1.vram]
+weights_mb = 100
+workspace_mb = 200
+";
+
+#[test]
+fn over_budget_profile_is_rejected() {
+    let f = operator(OVER_BUDGET);
+    let err = check_file(f.path()).unwrap_err().to_string();
+    assert!(err.contains("gpu.vram_budget_mb"), "{err}");
+    assert!(err.contains("over budget"), "{err}");
+    assert!(err.contains("370"), "{err}");
+}
+
+#[test]
+fn a_budget_that_fits_passes_and_reports_its_sum() {
+    let f = operator(&OVER_BUDGET.replace("= 300", "= 400"));
+    let loaded = check_file(f.path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370));
+    assert_eq!(loaded.budget.budget_mb, Some(400));
+}
+
+#[test]
+fn a_lazy_model_does_not_count_against_the_budget() {
+    let f = operator(
+        &format!("{OVER_BUDGET}[models.speakrs-community1]\nresidency = \"lazy\"\n")
+            .replace("= 300", "= 100"),
+    );
+    assert_eq!(check_file(f.path()).unwrap().budget.committed_mb, Some(70));
+}
+
+#[test]
+fn budget_above_device_total_is_rejected() {
+    let f = operator(&OVER_BUDGET.replace("= 300", "= 20000"));
+    let card = GpuFacts {
+        name: "NVIDIA GeForce RTX 3080 Ti".into(),
+        total_mb: 12_288,
+    };
+    let err = load(&LoadInputs {
+        operator_file: Some(f.path()),
+        env: &MapEnv::new([("OT_ENGINE__GPU__PROFILE", "rtx3080ti-12g")]),
+        gpu: Some(card),
+    })
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("exceeds the card's total memory"), "{err}");
+}
+
+#[test]
+fn a_pending_term_leaves_the_sum_unknown_and_listed() {
+    let loaded = check_file(operator("").path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, None);
+    let rows: Vec<_> = loaded
+        .pending
+        .iter()
+        .map(|p| (p.key_path.as_str(), p.row.as_str()))
+        .collect();
+    assert!(
+        rows.contains(&("models.speakrs-community1.vram.weights_mb", "S1")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.contains(&("gpu.vram_budget_mb", "L0-G item 3a")),
+        "{rows:?}"
+    );
+    assert!(
+        loaded
+            .pending
+            .iter()
+            .all(|p| p.layer == "built-in defaults")
+    );
+    let err = loaded.require_resolved().unwrap_err().to_string();
+    assert!(err.contains("pending S1"), "{err}");
+}
+
+#[test]
+fn range_errors_name_key_value_and_layer() {
+    for (text, key) in [
+        (
+            "[admission]\nbackfill_min_share = 0.9\n",
+            "admission.backfill_min_share",
+        ),
+        ("[shutdown]\ndrain_s = 0\n", "shutdown.drain_s"),
+        (
+            "[pipeline.edges]\ndecode_diar = 0\n",
+            "pipeline.edges.decode_diar",
+        ),
+        (
+            "[models.speakrs-community1.diar]\nqueue_size = 0\n",
+            "models.speakrs-community1.diar.queue_size",
+        ),
+        (
+            "[models.speakrs-community1.diar]\nmax_queue_delay_us = 9999999\n",
+            "models.speakrs-community1.diar.max_queue_delay_us",
+        ),
+        ("[server]\nhttp_bind = \"nope\"\n", "server.http_bind"),
+        (
+            "[server]\nresult_chunk_bytes = 99999999999\n",
+            "server.result_chunk_bytes",
+        ),
+    ] {
+        let f = operator(text);
+        let err = check_file(f.path()).unwrap_err();
+        let issue = err
+            .issues()
+            .iter()
+            .find(|i| i.key_path == key)
+            .unwrap_or_else(|| panic!("{key}: {err}"));
+        assert!(issue.layer.contains("operator file"), "{issue}");
+        assert!(!issue.value.is_empty(), "{issue}");
+    }
+}
+
+#[test]
+fn all_range_problems_are_reported_together() {
+    let f = operator("[shutdown]\ndrain_s = 0\n[admission]\nmax_queue_size = 0\n");
+    assert_eq!(check_file(f.path()).unwrap_err().issues().len(), 2);
+}
+
+#[test]
+fn pending_marker_with_extra_keys_is_rejected() {
+    let f = operator("[gpu]\nheadroom_mb = { pending = \"S1\", mb = 5 }\n");
+    assert!(
+        check_file(f.path())
+            .unwrap_err()
+            .to_string()
+            .contains("unknown key `mb`")
+    );
+}

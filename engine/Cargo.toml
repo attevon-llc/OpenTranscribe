@@ -48,6 +48,9 @@ toml = "=1.2.3"
 tonic = { version = "=0.14.9", default-features = false }
 tonic-prost = "=0.14.9"
 tonic-prost-build = { version = "=0.14.9", default-features = false }
+figment = { version = "=0.10.19", default-features = false, features = ["toml", "env"] }
+clap = { version = "=4.6.10", features = ["derive"] }
+tempfile = "=3.27.0"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

@@ -1,0 +1,10 @@
+# GPU profile a10g-24g: AWS g5 A10G 24 GB, sm_86 (Wave 6).
+# Provisional: not measured on this card (M5 / Wave 6). Only what differs from defaults.toml is set.
+# Budget values wait for a measurement row; none is copied from a plan.
+
+[gpu]
+# Cubin tier of this card.
+kernel_tier = "sm86"
+vram_budget_mb = { pending = "Wave 6 a10g-24g" }
+headroom_mb = { pending = "Wave 6 a10g-24g" }
+reserved_external_mb = { pending = "Wave 6 a10g-24g" }

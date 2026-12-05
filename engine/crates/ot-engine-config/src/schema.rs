@@ -1,0 +1,311 @@
+//! The typed engine configuration (plan section 2.4). Every struct rejects unknown keys, so a
+//! misspelt key fails at start instead of being ignored. There are no serde defaults: a missing
+//! key is an error, and `config/defaults.toml` is the one place that documents every field.
+
+use serde::{Deserialize, Serialize};
+
+use crate::resolvable::Resolvable;
+
+/// The whole engine configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EngineConfig {
+    /// Card, VRAM budget and kernel tier.
+    pub gpu: GpuConfig,
+    /// Admission control.
+    pub admission: AdmissionConfig,
+    /// Stage DAG edge capacities.
+    pub pipeline: PipelineConfig,
+    /// The sandboxed decoder.
+    pub decode: DecodeConfig,
+    /// Scratch directories.
+    pub scratch: ScratchConfig,
+    /// Listeners and result handling.
+    pub server: ServerConfig,
+    /// Internal authentication (a file path, never a secret).
+    pub auth: AuthConfig,
+    /// Graceful shutdown.
+    pub shutdown: ShutdownConfig,
+    /// Metrics and logs.
+    pub observability: ObservabilityConfig,
+    /// Per-model placement and batching.
+    pub models: ModelsConfig,
+}
+
+/// The card and its VRAM budget.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GpuConfig {
+    /// `auto` or a profile name. After loading, the resolved profile name.
+    pub profile: String,
+    /// VRAM the engine may use: the card minus what other processes hold.
+    pub vram_budget_mb: Resolvable<u64>,
+    /// Slack for fragmentation and spikes, counted inside the budget.
+    pub headroom_mb: Resolvable<u64>,
+    /// What another process holds on this card.
+    pub reserved_external_mb: Resolvable<u64>,
+    /// Size of the device PCM arena; 0 until the `DevicePcm` lane merges.
+    pub pcm_arena_mb: u64,
+    /// Cubin tier of the card.
+    pub kernel_tier: KernelTier,
+}
+
+/// Which kernel artifact crate serves the card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KernelTier {
+    /// Turing (T4).
+    Sm75,
+    /// Ampere data centre.
+    Sm80,
+    /// Ampere consumer and A10G.
+    Sm86,
+    /// Ada (L4).
+    Sm89,
+    /// Blackwell.
+    Sm120,
+    /// No GPU.
+    #[serde(rename = "none")]
+    NoGpu,
+}
+
+/// Admission control bounds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdmissionConfig {
+    /// Audio seconds that may be in flight at once.
+    pub max_audio_seconds_in_flight: u64,
+    /// Jobs that may wait.
+    pub max_queue_size: u32,
+    /// Duration charged until the decoder reports the real one.
+    pub unknown_duration_s: u64,
+    /// Share of capacity kept for the lowest class so it never starves.
+    pub backfill_min_share: f64,
+    /// How long a job may wait for a model to load.
+    pub load_wait_s: u64,
+}
+
+/// Capacity of the stage DAG's edges.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineConfig {
+    /// One bound per edge.
+    pub edges: EdgesConfig,
+}
+
+/// Capacity, in items, of each edge.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EdgesConfig {
+    /// Fetch to decode.
+    pub fetch_decode: u32,
+    /// Decode to diarization.
+    pub decode_diar: u32,
+    /// Diarization to post-processing.
+    pub diar_post: u32,
+}
+
+/// The decoder child.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecodeConfig {
+    /// Decoder children running at once.
+    pub concurrency: Resolvable<u32>,
+    /// Read-ahead of a source, MiB.
+    pub read_ahead_mib: u64,
+    /// Size of one read, MiB.
+    pub read_chunk_mib: u64,
+    /// Time to the first decoded audio before the child is abandoned.
+    pub first_audio_timeout_s: u64,
+    /// Real-time factor below which the CPU limit stops growing with the duration.
+    pub min_rt_factor: f64,
+    /// Address-space limit of the child, MiB.
+    pub address_space_mib: u64,
+    /// Hosts a presigned URL may point at; empty refuses URLs.
+    pub allowed_hosts: Vec<String>,
+}
+
+/// Directories the engine reads and writes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchConfig {
+    /// Read-only handoff directory shared with the Python workers.
+    pub root: String,
+    /// Where decoded PCM spools to.
+    pub spool_dir: String,
+    /// Upper bound on the spool, bytes.
+    pub spool_max_bytes: u64,
+}
+
+/// Listeners and result handling.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServerConfig {
+    /// HTTP listener, `host:port`.
+    pub http_bind: String,
+    /// gRPC listener, `host:port`.
+    pub grpc_bind: String,
+    /// Largest gRPC message, bytes.
+    pub max_message_bytes: u64,
+    /// Size of one streamed result chunk, bytes.
+    pub result_chunk_bytes: u64,
+    /// How long a finished result is kept.
+    pub result_ttl_s: u64,
+    /// Finished results kept at most.
+    pub result_cache_max: u32,
+}
+
+/// Internal authentication. Holds a path; the secret itself is never configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthConfig {
+    /// File holding the shared secret.
+    pub internal_secret_file: String,
+    /// Whether the compatibility routes need the secret.
+    pub compat_routes_require_secret: bool,
+}
+
+/// Graceful shutdown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShutdownConfig {
+    /// Time given to in-flight work; below the compose `stop_grace_period`.
+    pub drain_s: u64,
+}
+
+/// Metrics and logs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObservabilityConfig {
+    /// NVML sampling period, ms.
+    pub nvml_sample_ms: u64,
+    /// Log encoding.
+    pub log_format: LogFormat,
+}
+
+/// Log encoding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogFormat {
+    /// One JSON object per line.
+    Json,
+    /// Human-readable text.
+    Text,
+}
+
+/// Per-model tables. A model id is a field, so a misspelt id is an unknown key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelsConfig {
+    /// The speakrs diarization and embedding models.
+    #[serde(rename = "speakrs-community1")]
+    pub speakrs_community1: SpeakrsConfig,
+}
+
+/// Placement of a model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Residency {
+    /// Loaded at start and never evicted.
+    Pinned,
+    /// Loaded on first use and evictable.
+    Lazy,
+}
+
+/// speakrs execution mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpeakrsMode {
+    /// CUDA.
+    #[serde(rename = "cuda")]
+    Cuda,
+    /// CUDA with the fast path.
+    #[serde(rename = "cuda-fast")]
+    CudaFast,
+    /// CPU.
+    #[serde(rename = "cpu")]
+    Cpu,
+}
+
+/// Matrix-multiply precision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MathMode {
+    /// Full fp32.
+    Fp32,
+    /// TensorFloat-32.
+    Tf32,
+}
+
+/// How an embedding window is cut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowRule {
+    /// Tile short audio to 10 s.
+    TileTo10s,
+    /// Keep the native length.
+    NativeLength,
+}
+
+/// The speakrs model table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeakrsConfig {
+    /// Pinned or lazy.
+    pub residency: Residency,
+    /// Directory of the model files.
+    pub dir: String,
+    /// Execution mode.
+    pub mode: SpeakrsMode,
+    /// Segmentation precision.
+    pub segmentation_math: MathMode,
+    /// Embedding precision.
+    pub embedding_math: Resolvable<MathMode>,
+    /// Whether CUDA graphs are captured.
+    pub graphs: bool,
+    /// speakrs tune file.
+    pub tune_file: String,
+    /// VRAM this model holds.
+    pub vram: VramLease,
+    /// Diarization batching.
+    pub diar: DiarBatching,
+    /// Embedding batching.
+    pub embed: EmbedBatching,
+}
+
+/// VRAM a pinned model holds; summed by the budget check.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VramLease {
+    /// Weights, MB.
+    pub weights_mb: Resolvable<u64>,
+    /// Workspace and activations, MB.
+    pub workspace_mb: Resolvable<u64>,
+}
+
+/// Diarization batching.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiarBatching {
+    /// Files processed as one unit.
+    pub max_files_per_unit: Resolvable<u32>,
+    /// How long a unit waits to fill, microseconds.
+    pub max_queue_delay_us: Resolvable<u32>,
+    /// Queue capacity.
+    pub queue_size: u32,
+}
+
+/// Embedding batching.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EmbedBatching {
+    /// Window rule.
+    pub window_rule: Resolvable<WindowRule>,
+    /// Windows in one unit.
+    pub max_windows_per_unit: Resolvable<u32>,
+    /// Windows in one request.
+    pub max_windows_per_request: u32,
+    /// How long a unit waits to fill, microseconds.
+    pub max_queue_delay_us: Resolvable<u32>,
+    /// Queue capacity.
+    pub queue_size: u32,
+}

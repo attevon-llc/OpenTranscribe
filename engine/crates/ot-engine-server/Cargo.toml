@@ -19,6 +19,7 @@ ot-engine-core.workspace = true
 ot-engine-audio.workspace = true
 ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
+clap.workspace = true
 
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them.
 [features]
@@ -31,6 +32,7 @@ gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]
 cargo_metadata.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

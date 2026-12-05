@@ -1,0 +1,140 @@
+# The engine's built-in defaults: the lowest configuration layer, compiled into the binary.
+# Precedence, lowest first: this file < the GPU profile < the operator file < OT_ENGINE__* env.
+#
+# Every key of the schema appears here with a comment above it (a test enforces it). A value
+# written `{ pending = "<row>" }` is not known yet: it waits for that measurement row, `config
+# check` reports it, and the server refuses to serve while one is left. Nothing here is a
+# guess standing in for a measurement.
+#
+# Model tables are set in this file or the operator file only: an environment variable cannot
+# name a model id, so OT_ENGINE__MODELS__* is rejected.
+
+[gpu]
+# "auto" picks a profile from the NVML device name and total memory; a profile name wins.
+profile = "auto"
+# VRAM the engine may use: the card minus what other processes hold.
+vram_budget_mb = { pending = "L0-G item 3a" }
+# Slack for fragmentation and spikes; counted inside the budget.
+headroom_mb = { pending = "L0-G item 3a" }
+# What another process (the Python GPU worker in Waves 1-2) holds on this card.
+reserved_external_mb = { pending = "L0-G item 3a" }
+# DevicePcm arena; 0 until the lane that adds it merges.
+pcm_arena_mb = 0
+# Cubin tier: sm75, sm80, sm86, sm89, sm120 or none.
+kernel_tier = "sm86"
+
+[admission]
+# Audio seconds that may be in flight at once.
+max_audio_seconds_in_flight = 72000
+# Jobs that may wait before submission is refused.
+max_queue_size = 256
+# Duration charged until the decoder reports the real one.
+unknown_duration_s = 3600
+# Share of capacity kept for the lowest class so it never starves (0 to 0.5).
+backfill_min_share = 0.05
+# How long a job may wait for a model to load.
+load_wait_s = 30
+
+[pipeline.edges]
+# Capacity of the fetch to decode edge, in items.
+fetch_decode = 4
+# Capacity of the decode to diarization edge, in items.
+decode_diar = 2
+# Capacity of the diarization to post-processing edge, in items.
+diar_post = 4
+
+[decode]
+# Decoder children running at once.
+concurrency = { pending = "S8" }
+# Read-ahead of a source, MiB.
+read_ahead_mib = 8
+# Size of one read, MiB.
+read_chunk_mib = 4
+# Time to the first decoded audio before the child is abandoned.
+first_audio_timeout_s = 30
+# RLIMIT_CPU = max(30 s, duration / min_rt_factor).
+min_rt_factor = 20.0
+# Address-space limit of the decoder child, MiB.
+address_space_mib = 1024
+# Hosts a presigned URL may point at; empty refuses URLs.
+allowed_hosts = []
+
+[scratch]
+# Read-only handoff directory shared with the Python workers.
+root = "/scratch/opentranscribe"
+# Where decoded PCM spools to.
+spool_dir = "/var/lib/ot-engine/spool"
+# Upper bound on the spool, bytes.
+spool_max_bytes = 8589934592
+
+[server]
+# HTTP listener. Not published on the host.
+http_bind = "0.0.0.0:8710"
+# gRPC listener. Not published on the host.
+grpc_bind = "0.0.0.0:8711"
+# Largest gRPC message, bytes.
+max_message_bytes = 16777216
+# Size of one streamed result chunk, bytes.
+result_chunk_bytes = 4194304
+# How long a finished result is kept, seconds.
+result_ttl_s = 600
+# Finished results kept at most.
+result_cache_max = 512
+
+[auth]
+# File holding the shared secret. The secret itself is never configuration.
+internal_secret_file = "/run/secrets/ot_engine_internal_secret"
+# Whether the compatibility routes need the secret.
+compat_routes_require_secret = true
+
+[shutdown]
+# Time given to in-flight work; keep it below the compose stop_grace_period.
+drain_s = 25
+
+[observability]
+# NVML sampling period, milliseconds.
+nvml_sample_ms = 1000
+# "json" or "text".
+log_format = "json"
+
+[models.speakrs-community1]
+# "pinned" (loaded at start) or "lazy" (loaded on first use).
+residency = "pinned"
+# Directory of the model files.
+dir = "/models/engine/speakrs"
+# "cuda", "cuda-fast" or "cpu".
+mode = "cuda"
+# Segmentation precision: "fp32" or "tf32".
+segmentation_math = "fp32"
+# Embedding precision: "fp32" or "tf32".
+embedding_math = { pending = "S4" }
+# Whether CUDA graphs are captured.
+graphs = true
+# speakrs tune file (SPEAKRS_CUDA_TUNE_FILE).
+tune_file = "/models/engine/tune/speakrs.json"
+
+[models.speakrs-community1.vram]
+# Weights held in VRAM, MB.
+weights_mb = { pending = "S1" }
+# Workspace and activations, MB.
+workspace_mb = { pending = "S1" }
+
+[models.speakrs-community1.diar]
+# Files processed as one unit.
+max_files_per_unit = { pending = "S1" }
+# How long a unit waits to fill, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Queue capacity.
+queue_size = 64
+
+[models.speakrs-community1.embed]
+# "tile_to_10s" or "native_length".
+window_rule = { pending = "S4b" }
+# Windows in one unit.
+max_windows_per_unit = { pending = "S14" }
+# Windows in one request.
+max_windows_per_request = 512
+# How long a unit waits to fill, microseconds.
+max_queue_delay_us = { pending = "S14" }
+# Queue capacity.
+queue_size = 256

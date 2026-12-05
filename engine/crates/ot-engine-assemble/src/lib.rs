@@ -7,11 +7,13 @@
 
 #![forbid(unsafe_code)]
 
+mod assign;
 mod clamp;
 mod dedup;
 mod text;
 mod types;
 
+pub use assign::assign_speakers;
 pub use clamp::clamp_overlapping_timestamps;
 pub use dedup::deduplicate_segments;
 pub use types::{Granularity, Segment, Turn, Word};

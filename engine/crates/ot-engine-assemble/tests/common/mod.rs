@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ot_engine_assemble::{Segment, Word};
+use ot_engine_assemble::{Granularity, Segment, Turn, Word};
 use serde::Deserialize;
 
 /// The directory of the goldens, from the crate's manifest directory.
@@ -39,20 +39,31 @@ struct RawSegment {
 }
 
 #[derive(Deserialize)]
+struct RawTurn {
+    start: f64,
+    end: f64,
+    speaker: String,
+}
+
+#[derive(Deserialize)]
 struct Source {
     rawinfer: String,
 }
 
 #[derive(Deserialize)]
 struct InFile {
+    granularity: String,
     #[serde(default)]
     raw_segments: Vec<RawSegment>,
+    #[serde(default)]
+    turns: Vec<RawTurn>,
     source: Option<Source>,
 }
 
 #[derive(Deserialize)]
 struct Frozen {
     raw_segments: Vec<RawSegment>,
+    diarize_records: Vec<RawTurn>,
 }
 
 /// `[word, start, end, probability, speaker, overlap_margin]`.
@@ -76,6 +87,8 @@ struct OutFile {
 pub struct Case {
     pub name: String,
     pub raw: Vec<Segment>,
+    pub turns: Vec<Turn>,
+    pub granularity: Granularity,
     stages: BTreeMap<String, Vec<GoldenSegment>>,
 }
 
@@ -87,6 +100,14 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> T {
 
 fn word_of(w: RawWord) -> Word {
     Word::new(w.word, w.start, w.end, w.probability)
+}
+
+fn turn_of(t: RawTurn) -> Turn {
+    Turn {
+        start: t.start,
+        end: t.end,
+        speaker: t.speaker,
+    }
 }
 
 fn segment_of(s: RawSegment) -> Segment {
@@ -123,13 +144,22 @@ pub fn case_names() -> Vec<String> {
 pub fn load(name: &str) -> Case {
     let input: InFile = read(&golden_dir().join(format!("{name}.in.json")));
     let out: OutFile = read(&golden_dir().join(format!("{name}.out.json")));
-    let raw = match input.source {
-        Some(src) => read::<Frozen>(&repo_root().join(src.rawinfer)).raw_segments,
-        None => input.raw_segments,
+    let (raw, turns) = match input.source {
+        Some(src) => {
+            let frozen: Frozen = read(&repo_root().join(src.rawinfer));
+            (frozen.raw_segments, frozen.diarize_records)
+        }
+        None => (input.raw_segments, input.turns),
     };
     Case {
         name: name.to_owned(),
         raw: raw.into_iter().map(segment_of).collect(),
+        turns: turns.into_iter().map(turn_of).collect(),
+        granularity: if input.granularity == "segment" {
+            Granularity::Segment
+        } else {
+            Granularity::Word
+        },
         stages: out.stages,
     }
 }

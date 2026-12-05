@@ -15,7 +15,7 @@ pub struct Word {
     pub end: f64,
     /// Whisper word probability, or the Parakeet token-confidence aggregate.
     pub probability: f64,
-    /// Speaker label; `None` until speakers are assigned.
+    /// Speaker label; `None` until [`crate::assign_speakers`] has run.
     pub speaker: Option<String>,
     /// Top-1 minus top-2 speaker overlap in seconds (f32 precision), written by the assignment
     /// and read by the smoother's second phase; never leaves the engine.

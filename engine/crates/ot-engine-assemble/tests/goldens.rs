@@ -10,7 +10,7 @@
 mod common;
 
 use common::{Case, assert_stage, case_names, load};
-use ot_engine_assemble::{clamp_overlapping_timestamps, deduplicate_segments};
+use ot_engine_assemble::{assign_speakers, clamp_overlapping_timestamps, deduplicate_segments};
 
 fn dedup_and_clamp(segments: Vec<ot_engine_assemble::Segment>) -> Vec<ot_engine_assemble::Segment> {
     let mut out = deduplicate_segments(segments);
@@ -51,4 +51,24 @@ fn dedup_and_clamp_equal_python_after_the_python_split() {
             .expect("every case records the split stage");
         assert_stage(&case, "clean", &dedup_and_clamp(split), false);
     }
+}
+
+/// Speaker assignment on Python's own cleaned segments: labels, margins (to the last bit of the
+/// f32 sum) and the segment labels. Cases without turns are `assemble`'s `SPEAKER_00` path.
+#[test]
+fn assign_speakers_equals_python() {
+    let mut checked = 0;
+    for name in case_names() {
+        let case = load(&name);
+        if case.turns.is_empty() {
+            continue;
+        }
+        let mut segments = case
+            .stage("clean")
+            .expect("every case records the clean stage");
+        assign_speakers(&mut segments, &case.turns, case.granularity);
+        assert_stage(&case, "assigned", &segments, true);
+        checked += 1;
+    }
+    assert!(checked >= 15, "only {checked} cases have turns");
 }

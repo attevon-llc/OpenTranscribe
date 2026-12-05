@@ -1,0 +1,5 @@
+# Lint parameters only; lint levels are set on the command line (`-D warnings`).
+# Copied from diar-native's clippy.toml, which this workspace follows.
+avoid-breaking-exported-api = false
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

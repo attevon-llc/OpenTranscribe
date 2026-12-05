@@ -1,0 +1,24 @@
+[package]
+name = "spike-asr-common"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Shared helpers for the ASR-side Wave 0 spikes: result envelope, NVML VRAM sampler, GPU guard, parity hypothesis writer, word assembly, batching simulator"
+
+[dependencies]
+hound.workspace = true
+nvml-wrapper.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

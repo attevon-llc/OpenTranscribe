@@ -153,7 +153,7 @@ describe('the per-file model options and what each returns (#1243)', () => {
       );
       expect(options.map((o) => o.value)).toEqual([null, 'base', 'small', 'parakeet-tdt-0.6b-v3']);
       expect(options.map((o) => o.family)).toEqual([null, null, 'whisper', 'parakeet']);
-      expect(options[3]).toMatchObject({
+      expect(options.find((o) => o.family === 'parakeet')).toMatchObject({
         kind: 'local',
         local: true,
         model: 'Parakeet TDT 0.6B v3',
@@ -178,11 +178,11 @@ describe('the per-file model options and what each returns (#1243)', () => {
     });
 
     it('names a local model by its catalog display name', () => {
-      const [, , , parakeet] = perFileOptions(
+      const parakeet = perFileOptions(
         facts({ deployment_mode: 'full' }, ENGINE_PROVIDERS, true),
         'large-v3-turbo'
-      );
-      expect(optionName(parakeet, (key) => key)).toBe('Parakeet TDT 0.6B v3');
+      ).find((o) => o.family === 'parakeet');
+      expect(parakeet && optionName(parakeet, (key) => key)).toBe('Parakeet TDT 0.6B v3');
     });
   });
 });

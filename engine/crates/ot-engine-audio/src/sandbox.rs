@@ -5,8 +5,11 @@
 //! 1. `PR_SET_NO_NEW_PRIVS`, `PR_SET_DUMPABLE = 0`, `PR_SET_PDEATHSIG = SIGTERM`;
 //! 2. resource limits: `RLIMIT_CPU`, `RLIMIT_AS`, `RLIMIT_NOFILE`, `RLIMIT_CORE = 0`,
 //!    `RLIMIT_FSIZE = 0`;
-//! 3. a check that no descriptor but stdin, stdout and stderr is open (the parent spawns the child
-//!    with close-on-exec everywhere, so a stray descriptor is a bug to refuse, not to close);
+//! 3. a check that no descriptor but stdin, stdout and stderr is open. This is a refusal, not a
+//!    close: the parent spawns the child with close-on-exec everywhere, so a stray descriptor
+//!    means a bug upstream, and closing it would hide that. The design text of the plan says
+//!    "close every descriptor"; refusing is the deliberate departure, and a listing that cannot
+//!    be read or parsed refuses too;
 //! 4. Landlock: no filesystem access at all, or read-only access to the files in the policy;
 //! 5. seccomp: an allow-list with kill-process as the default action.
 //!
@@ -28,12 +31,14 @@
 //! 0.4.8 on docs.rs.
 
 use std::collections::BTreeMap;
+use std::os::fd::AsRawFd as _;
 use std::path::PathBuf;
 
 use landlock::{
     ABI, Access, AccessFs, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset, RulesetAttr,
     RulesetCreatedAttr, RulesetStatus,
 };
+use rustix::fs::{Dir, Mode, OFlags};
 use rustix::process::{DumpableBehavior, Resource, Rlimit, Signal, setrlimit};
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
@@ -62,6 +67,9 @@ pub enum SandboxError {
     /// A descriptor other than stdin, stdout or stderr is open.
     #[error("unexpected open descriptor {0}")]
     UnexpectedDescriptor(i32),
+    /// The list of open descriptors could not be read or understood.
+    #[error("descriptor check: {0}")]
+    Descriptors(String),
     /// Landlock is not available or the ruleset could not be applied.
     #[error("landlock: {0}")]
     Landlock(String),
@@ -147,16 +155,43 @@ pub fn limits(policy: &SandboxPolicy) -> Result<(), SandboxError> {
 /// Step 3.
 ///
 /// # Errors
-/// [`SandboxError::UnexpectedDescriptor`].
+/// [`SandboxError::UnexpectedDescriptor`]; [`SandboxError::Descriptors`] when the listing cannot be
+/// opened, read or parsed (an unreadable listing refuses, it never passes).
 pub fn verify_descriptors() -> Result<(), SandboxError> {
-    let listing = std::fs::read_dir("/proc/self/fd")
-        .map_err(|e| SandboxError::Seccomp(format!("cannot list descriptors: {e}")))?;
-    for entry in listing.flatten() {
-        let fd: i32 = entry.file_name().to_string_lossy().parse().unwrap_or(-1);
-        // The directory handle being iterated is one of the open descriptors.
-        let is_listing_handle = std::fs::read_link(entry.path())
-            .is_ok_and(|target| target.starts_with("/proc/") && target.ends_with("fd"));
-        if fd > 2 && !is_listing_handle {
+    let fail =
+        |what: &str, e: &dyn std::fmt::Display| SandboxError::Descriptors(format!("{what}: {e}"));
+    let dir = rustix::fs::openat(
+        rustix::fs::CWD,
+        "/proc/self/fd",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|e| fail("cannot open /proc/self/fd", &e))?;
+    // The listing's own handle is open while it is read; its number is known, not guessed.
+    let listing_fd = dir.as_raw_fd();
+    let entries = Dir::new(dir).map_err(|e| fail("cannot list /proc/self/fd", &e))?;
+    let names = entries.map(|entry| {
+        entry
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .map_err(std::io::Error::from)
+    });
+    check_descriptors(names, listing_fd)
+}
+
+/// The decision of [`verify_descriptors`], over the names in the listing.
+fn check_descriptors(
+    names: impl Iterator<Item = std::io::Result<String>>,
+    listing_fd: i32,
+) -> Result<(), SandboxError> {
+    for name in names {
+        let name = name.map_err(|e| SandboxError::Descriptors(format!("listing failed: {e}")))?;
+        if name == "." || name == ".." {
+            continue;
+        }
+        let fd: i32 = name
+            .parse()
+            .map_err(|_| SandboxError::Descriptors(format!("unexpected entry `{name}`")))?;
+        if fd > 2 && fd != listing_fd {
             return Err(SandboxError::UnexpectedDescriptor(fd));
         }
     }
@@ -362,6 +397,38 @@ mod tests {
                 "syscall {nr} must not be in the plain allow-list"
             );
         }
+    }
+
+    fn names(list: &[&str]) -> impl Iterator<Item = std::io::Result<String>> {
+        list.iter()
+            .map(|n| Ok((*n).to_owned()))
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    #[test]
+    fn only_stdio_and_the_listing_handle_may_be_open() {
+        assert!(check_descriptors(names(&[".", "..", "0", "1", "2", "3"]), 3).is_ok());
+        assert!(matches!(
+            check_descriptors(names(&["0", "1", "2", "3", "7"]), 3),
+            Err(SandboxError::UnexpectedDescriptor(7))
+        ));
+    }
+
+    #[test]
+    fn a_listing_that_cannot_be_read_or_parsed_refuses_instead_of_passing() {
+        let broken = vec![
+            Ok("0".to_owned()),
+            Err(std::io::Error::other("getdents failed")),
+        ];
+        assert!(matches!(
+            check_descriptors(broken.into_iter(), 3),
+            Err(SandboxError::Descriptors(_))
+        ));
+        assert!(matches!(
+            check_descriptors(names(&["0", "not-a-number"]), 3),
+            Err(SandboxError::Descriptors(_))
+        ));
     }
 
     #[test]

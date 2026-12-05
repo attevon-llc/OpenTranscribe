@@ -34,3 +34,4 @@ ot_engine_stage_inflight stage
 ot_engine_stage_seconds stage
 ot_engine_vram_bytes kind
 ot_engine_vram_lease_error_bytes model
+ot_engine_vram_overrun_total model

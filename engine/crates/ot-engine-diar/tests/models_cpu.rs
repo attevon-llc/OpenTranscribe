@@ -73,7 +73,7 @@ fn a_refused_lease_fails_the_load_before_any_file_is_read() {
     use std::sync::Arc;
 
     use ot_engine_gpu::fake::FakeProbe;
-    use ot_engine_gpu::{StaticLedger, VramBudget};
+    use ot_engine_gpu::{EvictingGovernor, VramBudget};
 
     let probe = Arc::new(FakeProbe::new(12 << 30, 12 << 30));
     let budget = VramBudget {
@@ -82,7 +82,7 @@ fn a_refused_lease_fails_the_load_before_any_file_is_read() {
         reserved_external_mb: 0,
         pcm_arena_mb: 0,
     };
-    let ledger = StaticLedger::new(budget, probe).unwrap();
+    let ledger = EvictingGovernor::new(budget, probe).unwrap();
     let empty = tempfile::tempdir().unwrap();
     let mut s = spec(empty.path());
     s.mode = Mode::Cuda;

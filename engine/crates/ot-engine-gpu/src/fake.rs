@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::card::{CudaCard, CudaIdentity, NvmlCard, PciAddress};
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
-use crate::{GpuError, VramProbe};
+use crate::{GpuError, MemoryProbe, ModelEvents, ModelId, VramProbe};
 
 /// A [`VramProbe`] whose free memory the test sets.
 #[derive(Debug)]
@@ -319,5 +319,67 @@ impl DeviceBackend for FakeDevice {
 
     fn mem_info(&self) -> Result<(u64, u64), GpuError> {
         Ok((self.free, self.total))
+    }
+}
+
+/// A [`MemoryProbe`] whose measured bytes the test sets.
+#[derive(Debug, Default)]
+pub struct FakeMemoryProbe(AtomicU64);
+
+impl FakeMemoryProbe {
+    /// Measures `bytes` until changed.
+    pub fn new(bytes: u64) -> Self {
+        Self(AtomicU64::new(bytes))
+    }
+
+    /// What the allocator holds from now on.
+    pub fn set(&self, bytes: u64) {
+        self.0.store(bytes, Ordering::SeqCst);
+    }
+}
+
+impl MemoryProbe for FakeMemoryProbe {
+    fn bytes(&self) -> Result<u64, GpuError> {
+        Ok(self.0.load(Ordering::SeqCst))
+    }
+}
+
+/// One [`ModelEvents`] call, as recorded by [`RecordingEvents`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelEvent {
+    /// `vram_overrun(model)`.
+    Overrun(String),
+    /// `model_loaded(model, loaded)`.
+    Loaded(String, bool),
+}
+
+/// [`ModelEvents`] that keeps every call, in order.
+#[derive(Debug, Default)]
+pub struct RecordingEvents(Mutex<Vec<ModelEvent>>);
+
+impl RecordingEvents {
+    /// Every event so far.
+    pub fn events(&self) -> Vec<ModelEvent> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn push(&self, e: ModelEvent) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(e);
+    }
+}
+
+impl ModelEvents for RecordingEvents {
+    fn vram_overrun(&self, model: &ModelId) {
+        self.push(ModelEvent::Overrun(model.as_str().to_owned()));
+    }
+
+    fn model_loaded(&self, model: &ModelId, loaded: bool) {
+        self.push(ModelEvent::Loaded(model.as_str().to_owned(), loaded));
     }
 }

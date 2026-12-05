@@ -1,9 +1,12 @@
-//! The VRAM ledger on a fake probe (plan section 10.5, part a).
+//! The Wave 1 ledger tests, kept and run against the evicting governor (wave-2 plan section 5.3:
+//! the governor that replaces `StaticLedger` must still pass them).
 
 use std::sync::Arc;
 
 use ot_engine_gpu::fake::FakeProbe;
-use ot_engine_gpu::{Governor, LeaseKind, ModelId, Residency, StaticLedger, VramBudget, VramError};
+use ot_engine_gpu::{
+    EvictingGovernor, Governor, LeaseKind, ModelId, Residency, VramBudget, VramError,
+};
 use proptest::prelude::*;
 
 const MIB: u64 = 1024 * 1024;
@@ -19,8 +22,8 @@ fn budget() -> VramBudget {
     }
 }
 
-fn ledger_with(probe: Arc<FakeProbe>) -> Result<StaticLedger, VramError> {
-    StaticLedger::new(budget(), probe)
+fn ledger_with(probe: Arc<FakeProbe>) -> Result<EvictingGovernor, VramError> {
+    EvictingGovernor::new(budget(), probe)
 }
 
 fn roomy_probe() -> Arc<FakeProbe> {

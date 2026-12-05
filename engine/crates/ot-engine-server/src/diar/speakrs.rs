@@ -41,16 +41,17 @@ mod real {
         EngineConfig, MathMode, Residency as CfgResidency, Resolvable, SpeakrsConfig, SpeakrsMode,
         WindowRule as CfgRule,
     };
-    use ot_engine_core::metrics::{ModelLabel, ModelLabels};
+    use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels};
     use ot_engine_diar::embed::WindowRule;
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{
-        CudaDevice, Governor, ModelId, Residency, StaticLedger, VramBudget, VramProbe,
+        CudaDevice, EvictingGovernor, Governor, ModelId, Residency, VramBudget, VramProbe,
     };
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
     use crate::card_rules::CardRules;
+    use crate::gpu_glue::MetricsSink;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
@@ -92,8 +93,11 @@ mod real {
         usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
     }
 
-    /// The card and its ledger, for a CUDA mode.
-    fn ledger(cfg: &EngineConfig) -> Result<(Arc<CudaDevice>, Arc<StaticLedger>), String> {
+    /// The card and its governor, for a CUDA mode; overruns and loads go to `metrics`.
+    fn ledger(
+        cfg: &EngineConfig,
+        metrics: &Arc<EngineMetrics>,
+    ) -> Result<(Arc<CudaDevice>, Arc<EvictingGovernor>), String> {
         let selected = CardRules::from_config(&cfg.gpu)
             .map_err(|e| e.to_string())?
             .resolve_system(0)
@@ -108,8 +112,9 @@ mod real {
             pcm_arena_mb: cfg.gpu.pcm_arena_mb,
         };
         let probe: Arc<dyn VramProbe> = device.clone();
-        let ledger = StaticLedger::new(budget, probe)
-            .map_err(|e| format!("the VRAM budget is not usable: {e}"))?;
+        let ledger = EvictingGovernor::new(budget, probe)
+            .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
+            .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
         Ok((device, Arc::new(ledger)))
     }
 
@@ -207,7 +212,7 @@ mod real {
         let device_ledger = if matches!(m.mode, SpeakrsMode::Cpu) {
             None
         } else {
-            Some(ledger(cfg)?)
+            Some(ledger(cfg, ctx.metrics)?)
         };
         let governor: Option<&dyn Governor> =
             device_ledger.as_ref().map(|(_, l)| &**l as &dyn Governor);

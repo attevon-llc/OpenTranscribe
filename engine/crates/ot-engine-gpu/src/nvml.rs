@@ -332,7 +332,9 @@ impl NvmlSampler {
         }
     }
 
-    /// Take one sample and record it. Blocking: NVML calls go to the driver.
+    /// Take one sample, record it, and tell the governor what other processes hold (it takes
+    /// the part beyond `gpu.reserved_external_mb` off its budget). Blocking: NVML calls go to
+    /// the driver.
     ///
     /// When NVML does not list this process (inside a container it reports host PIDs), its
     /// own use is taken to be what it has leased, so `external` also counts the CUDA context
@@ -353,6 +355,7 @@ impl NvmlSampler {
             external_bytes: reading.used_bytes.saturating_sub(own),
             utilization: f64::from(reading.utilization_percent.min(100)) / 100.0,
         };
+        self.governor.observe_external(sample.external_bytes);
         self.sink.record(&sample);
         Ok(sample)
     }

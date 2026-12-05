@@ -7,9 +7,11 @@ use std::sync::Arc;
 use ot_engine_core::StageName;
 use ot_engine_core::admission::DeviceCapacity;
 use ot_engine_core::job::JobMeter;
-use ot_engine_core::metrics::{EngineMetrics, VramKind, VramLabels};
+use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
-use ot_engine_gpu::{Direction, Governor, GpuMetricsSink, GpuSample, TransferSink};
+use ot_engine_gpu::{
+    Direction, Governor, GpuMetricsSink, GpuSample, ModelEvents, ModelId, TransferSink,
+};
 
 fn gauge_value(bytes: u64) -> i64 {
     i64::try_from(bytes).unwrap_or(i64::MAX)
@@ -36,6 +38,34 @@ impl GpuMetricsSink for MetricsSink {
         }
         m.gpu_utilization.set(s.utilization);
         m.gpu_memory_used_bytes.set(gauge_value(s.nvml_used_bytes));
+    }
+}
+
+/// The `model` label of a governed model; `None` for a model no lane has given a label yet,
+/// which is then left out of the metrics rather than recorded under a free string.
+fn model_label(model: &ModelId) -> Option<ModelLabels> {
+    ModelLabel::ALL
+        .iter()
+        .find(|l| l.as_str() == model.as_str())
+        .map(|&model| ModelLabels { model })
+}
+
+/// Governor and registry events into `ot_engine_vram_overrun_total{model}` and
+/// `ot_engine_model_loaded{model}`.
+impl ModelEvents for MetricsSink {
+    fn vram_overrun(&self, model: &ModelId) {
+        if let Some(labels) = model_label(model) {
+            self.0.vram_overrun.get_or_create(&labels).inc();
+        }
+    }
+
+    fn model_loaded(&self, model: &ModelId, loaded: bool) {
+        if let Some(labels) = model_label(model) {
+            self.0
+                .model_loaded
+                .get_or_create(&labels)
+                .set(i64::from(loaded));
+        }
     }
 }
 
@@ -82,7 +112,7 @@ impl DeviceCapacity for GovernorCapacity {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ot_engine_gpu::{GpuError, ModelId, Residency, StaticLedger, VramBudget, VramProbe};
+    use ot_engine_gpu::{EvictingGovernor, GpuError, ModelId, Residency, VramBudget, VramProbe};
 
     struct Probe;
     impl VramProbe for Probe {
@@ -107,6 +137,24 @@ mod tests {
         assert!(text.contains("ot_engine_vram_bytes{kind=\"external\"} 700"));
         assert!(text.contains("ot_engine_gpu_utilization 0.5"));
         assert!(text.contains("ot_engine_gpu_memory_used_bytes 3000"));
+    }
+
+    #[test]
+    fn model_events_set_the_overrun_counter_and_the_loaded_gauge() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let sink = MetricsSink(Arc::clone(&metrics));
+        let speakrs = ModelId::new("speakrs-community1");
+        sink.vram_overrun(&speakrs);
+        sink.model_loaded(&speakrs, true);
+        // A model without a label yet is not recorded under a free string.
+        sink.vram_overrun(&ModelId::new("not-a-model"));
+        let text = metrics.render().unwrap();
+        assert!(text.contains("ot_engine_vram_overrun_total{model=\"speakrs-community1\"} 1"));
+        assert!(text.contains("ot_engine_model_loaded{model=\"speakrs-community1\"} 1"));
+        assert!(!text.contains("not-a-model"));
+        sink.model_loaded(&speakrs, false);
+        let text = metrics.render().unwrap();
+        assert!(text.contains("ot_engine_model_loaded{model=\"speakrs-community1\"} 0"));
     }
 
     #[test]
@@ -139,7 +187,7 @@ mod tests {
             pcm_arena_mb: 0,
         };
         let ledger: Arc<dyn Governor> =
-            Arc::new(StaticLedger::new(budget, Arc::new(Probe)).unwrap());
+            Arc::new(EvictingGovernor::new(budget, Arc::new(Probe)).unwrap());
         let cap = GovernorCapacity(Arc::clone(&ledger));
         let before = cap.available_bytes().unwrap();
         let _lease = ledger

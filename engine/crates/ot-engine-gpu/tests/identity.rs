@@ -6,8 +6,8 @@ use std::time::Duration;
 use ot_engine_gpu::fake::{FakeNvml, FakeProbe};
 use ot_engine_gpu::nvml::{NvmlDeviceInfo, NvmlReading, format_cuda_uuid};
 use ot_engine_gpu::{
-    Governor, GpuError, GpuIdentity, GpuMetricsSink, GpuSample, ModelId, NvmlSampler, NvmlSource,
-    Residency, StaticLedger, VramBudget,
+    EvictingGovernor, Governor, GpuError, GpuIdentity, GpuMetricsSink, GpuSample, ModelId,
+    NvmlSampler, NvmlSource, Residency, VramBudget,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -77,7 +77,7 @@ impl GpuMetricsSink for Recorder {
     }
 }
 
-type Built = (NvmlSampler, Arc<StaticLedger>);
+type Built = (NvmlSampler, Arc<EvictingGovernor>);
 
 fn sampler(nvml: Arc<FakeNvml>, sink: Arc<Recorder>) -> Result<Built, Box<dyn std::error::Error>> {
     let identity =
@@ -89,7 +89,7 @@ fn sampler(nvml: Arc<FakeNvml>, sink: Arc<Recorder>) -> Result<Built, Box<dyn st
         pcm_arena_mb: 0,
     };
     let probe = Arc::new(FakeProbe::new(8_000 * MIB, 12_288 * MIB));
-    let ledger = Arc::new(StaticLedger::new(budget, probe)?);
+    let ledger = Arc::new(EvictingGovernor::new(budget, probe)?);
     let governor: Arc<dyn Governor> = ledger.clone();
     let s = NvmlSampler::new(
         nvml,

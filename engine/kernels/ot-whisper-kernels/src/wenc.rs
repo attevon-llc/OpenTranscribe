@@ -16,6 +16,13 @@ use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
 use crate::common::{MAX_WARPS, block_sum, pair_of, word_of};
 
+unsafe extern "C" {
+    /// libdevice's reciprocal square root, CUDA's `rsqrtf` (`rsqrt.approx.f32`), which mimizuku's
+    /// and PyTorch's layer norms call. Reached as a declared libdevice symbol because cuda-oxide's
+    /// own `rsqrt_approx_f32` intrinsic is catalogued sm_80+ (`scalar_math.rs`, `v1:i0802`).
+    fn __nv_rsqrtf(x: f32) -> f32;
+}
+
 /// conv1's GEMM operand (kernel 3, padding 1), tap-major: `x[(g, t)][k · n_mels + c] =
 /// mel[g][c][t + k - 1]`, zero outside the window.
 ///
@@ -81,7 +88,7 @@ pub fn wenc_add_pos(mut x: DisjointSlice<u32>, pos: &[u32], d: u32, period: u32)
 }
 
 /// Layer norm of one row of `n2` FP16 pairs at `x`, written to `y`: FP32 mean and biased
-/// variance (two passes over memory), `rsqrt.approx` as CUDA's `rsqrtf`, then
+/// variance (two passes over memory), CUDA's `rsqrtf` through libdevice, then
 /// `(v - mean) · rstd · w + b` rounded once. mimizuku's `ln_row` (`whisper.cu:50-64`).
 ///
 /// # Safety
@@ -126,7 +133,9 @@ unsafe fn ln_row(
         i += threads;
     }
     // SAFETY: as above.
-    let rstd = cuda_device::float::rsqrt_approx_f32(unsafe { block_sum(var, scratch) } / n + eps);
+    let variance = unsafe { block_sum(var, scratch) } / n;
+    // SAFETY: `__nv_rsqrtf` is a pure libdevice function defined for every `f32`.
+    let rstd = unsafe { __nv_rsqrtf(variance + eps) };
     let mut i = tid;
     while i < n2 {
         // SAFETY: as above; `w` and `b` hold `n2` words.

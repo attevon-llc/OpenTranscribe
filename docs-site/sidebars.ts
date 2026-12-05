@@ -160,6 +160,7 @@ const sidebars: SidebarsConfig = {
             'developer-guide/privacy-controls-internals',
             'developer-guide/transcript-documents',
             'developer-guide/telemetry-receiver',
+            'developer-guide/engine-kernels',
           ],
         },
         {

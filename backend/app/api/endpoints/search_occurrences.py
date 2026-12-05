@@ -62,15 +62,22 @@ def list_file_matches(
     policy. The total is the same on every page.
 
     Raises:
-        HTTPException: 404/403 when the caller cannot see the file; 400 ``invalid_cursor`` for
-            a cursor this server did not issue for this query and file (or an invalid query
-            operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
+        HTTPException: 404 when the caller cannot see the file (never 403); 400
+            ``invalid_cursor`` for a cursor this server did not issue for this query and file
+            (or an invalid query operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
             503 when search is unavailable.
     """
     from app.services.uuid_helpers import get_file_by_uuid_with_permission
 
+    # A file the caller cannot open answers exactly like a missing one, so the matches list
+    # is no existence oracle for another user's file (#1213).
     get_file_by_uuid_with_permission(
-        db, file_uuid, ctx.user.id, bypass=ctx.bypass, organization_id=ctx.org_id
+        db,
+        file_uuid,
+        ctx.user.id,
+        bypass=ctx.bypass,
+        organization_id=ctx.org_id,
+        conceal_inaccessible=True,
     )
     text, query_filters, _ignored = apply_syntax_or_400(db, ctx, q, {})
     # The OpenSearch round trips and the snippet masking follow: release the request

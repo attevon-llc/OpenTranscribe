@@ -1,0 +1,128 @@
+//! [`PcmRead`]: bounded, random-access reads of a job's PCM behind the writer's watermark.
+//!
+//! The VAD scan and the ASR backends read ranges from the one host copy of a recording (Wave 2
+//! plan section 3.3) while the decoder may still be writing it. Nothing here hands out the
+//! whole recording: a reader asks for a range below [`PcmRead::watermark`] into its own buffer.
+
+use std::io;
+use std::ops::Range;
+
+use super::{Mark, PcmSpool, SpoolReader};
+
+/// Why a range of PCM could not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum PcmError {
+    /// The range reaches past what the writer has produced so far.
+    #[error("samples {start}..{end} are past the {watermark} readable so far")]
+    NotReady {
+        /// First sample asked for.
+        start: u64,
+        /// One past the last sample asked for.
+        end: u64,
+        /// Samples readable now.
+        watermark: u64,
+    },
+    /// The buffer's length differs from the range's, or the range is reversed.
+    #[error("a buffer of {buffer} samples does not fit the range {start}..{end}")]
+    Length {
+        /// The buffer's length.
+        buffer: usize,
+        /// First sample asked for.
+        start: u64,
+        /// One past the last sample asked for.
+        end: u64,
+    },
+    /// The file could not be read.
+    #[error("PCM read failed: {0}")]
+    Io(#[from] io::Error),
+}
+
+/// Bounded read access to a job's 16 kHz mono PCM behind the writer's watermark. Implemented by
+/// [`SpoolReader`] (while decoding), [`PcmSpool`] (finished) and by test fakes.
+pub trait PcmRead: Send + Sync {
+    /// Samples readable now; grows while the decoder runs.
+    fn watermark(&self) -> u64;
+
+    /// Whether the writer has finished, so [`watermark`](Self::watermark) is the recording's
+    /// length.
+    fn is_complete(&self) -> bool;
+
+    /// Reads `range` into `out` as f32 in [-1, 1).
+    ///
+    /// # Errors
+    ///
+    /// [`PcmError::Length`] when `out` does not fit `range`, [`PcmError::NotReady`] when the
+    /// range ends past the watermark, [`PcmError::Io`] when the read fails.
+    fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError>;
+
+    /// Reads `range` into `out` as s16.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_f32`](Self::read_f32).
+    fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError>;
+}
+
+/// The checks every [`PcmRead`] makes before it reads: `out` holds exactly `range`, and the
+/// range ends at or below `watermark`.
+///
+/// # Errors
+///
+/// [`PcmError::Length`] or [`PcmError::NotReady`].
+pub fn check_range(range: &Range<u64>, buffer: usize, watermark: u64) -> Result<(), PcmError> {
+    if range.end.checked_sub(range.start) != Some(buffer as u64) {
+        return Err(PcmError::Length {
+            buffer,
+            start: range.start,
+            end: range.end,
+        });
+    }
+    if range.end > watermark {
+        return Err(PcmError::NotReady {
+            start: range.start,
+            end: range.end,
+            watermark,
+        });
+    }
+    Ok(())
+}
+
+impl PcmRead for PcmSpool {
+    fn watermark(&self) -> u64 {
+        self.len_samples()
+    }
+
+    fn is_complete(&self) -> bool {
+        true
+    }
+
+    fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), self.watermark())?;
+        Ok(self.shared.read_f32(range, out)?)
+    }
+
+    fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), self.watermark())?;
+        Ok(self.shared.read_s16(range, out)?)
+    }
+}
+
+impl PcmRead for SpoolReader {
+    fn watermark(&self) -> u64 {
+        self.shared.len()
+    }
+
+    fn is_complete(&self) -> bool {
+        matches!(*self.rx.borrow(), Mark::Done(_))
+    }
+
+    fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), self.watermark())?;
+        Ok(self.shared.read_f32(range, out)?)
+    }
+
+    fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), self.watermark())?;
+        Ok(self.shared.read_s16(range, out)?)
+    }
+}

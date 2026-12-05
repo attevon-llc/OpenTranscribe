@@ -1,0 +1,52 @@
+[package]
+name = "ot-engine-asr"
+description = "ASR backend traits, types, options, model descriptors, calibration and word validation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ot-engine-core.workspace = true
+ot-engine-audio.workspace = true
+ot-engine-vad.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
+# The fakes build their job contexts with a nil id (feature `test-fakes`).
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Turns on `test-fakes` for this crate's own tests, so `cargo test --workspace` runs them.
+ot-engine-asr = { path = ".", features = ["test-fakes"] }
+tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
+# The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
+# hypothesis's audio hash.
+clap.workspace = true
+hound.workspace = true
+ot-engine-vad = { workspace = true, features = ["vad-ort", "test-fakes"] }
+sha2.workspace = true
+
+# One backend on one file -> ot-parity-hyp/v1 (Wave 2 plan section 4.3); real backends register
+# behind their own features.
+[[example]]
+name = "asr_file"
+required-features = ["test-fakes"]
+
+# Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
+[features]
+# Parakeet through scriptrs (L2-A).
+parakeet = []
+# Whisper on CTranslate2, CPU (L2-B).
+ct2 = []
+# Whisper on CTranslate2 with CUDA (L2-B).
+ct2-cuda = []
+# Fake backends and fake PCM for the tests of this crate and of the server.
+test-fakes = ["dep:uuid"]

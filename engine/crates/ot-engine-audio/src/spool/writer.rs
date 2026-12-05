@@ -187,8 +187,8 @@ fn write_all_at(file: &File, bytes: &[u8], at: u64) -> io::Result<()> {
 
 /// Reads samples as the writer produces them; ends when the writer finishes.
 pub struct SpoolReader {
-    shared: Arc<Shared>,
-    rx: watch::Receiver<Mark>,
+    pub(super) shared: Arc<Shared>,
+    pub(super) rx: watch::Receiver<Mark>,
     pos: u64,
 }
 

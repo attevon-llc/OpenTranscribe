@@ -228,6 +228,8 @@ Used by:
 - cudakit 0.3.0 (https://github.com/avencera/cudakit)
 - hound 3.5.1 (https://github.com/ruuda/hound)
 - ndarray-npy 0.10.0 (https://github.com/jturner314/ndarray-npy)
+- ort-sys 2.0.0-rc.15 (https://github.com/pykeio/ort)
+- ort 2.0.0-rc.15 (https://github.com/pykeio/ort)
 - py_literal 0.4.0 (https://github.com/jturner314/py_literal)
 - seccompiler 0.5.0 (https://github.com/rust-vmm/seccompiler)
 - static_assertions 1.1.0 (https://github.com/nvzqz/static-assertions-rs)

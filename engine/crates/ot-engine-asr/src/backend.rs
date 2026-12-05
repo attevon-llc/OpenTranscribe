@@ -1,0 +1,159 @@
+//! The backend traits (Wave 2 plan section 2.3): a backend plans windows from the VAD stream,
+//! accepts them without blocking, and hands results back on a bounded [`WindowSink`].
+
+use ot_engine_audio::spool::PcmRead;
+use ot_engine_core::JobCtx;
+use ot_engine_vad::VadFrames;
+use tokio::sync::mpsc;
+
+use crate::descriptors::ModelDescriptor;
+use crate::error::AsrError;
+use crate::options::AsrOptions;
+use crate::types::{AsrCapabilities, LanguageScore, WindowResult, WindowSpec};
+
+/// Where a backend reads a job's audio.
+///
+/// Only the host arm exists in Wave 2. The device arm (`DevicePcmView`, D16) is added by the
+/// lane that lands device PCM; the enum is non-exhaustive so backends already match with a
+/// fallback arm that answers [`AsrError::Unsupported`].
+#[derive(Clone, Copy)]
+#[non_exhaustive]
+pub enum PcmSource<'a> {
+    /// The host spool, read by range.
+    Host(&'a dyn PcmRead),
+}
+
+/// A window that failed, with the window it belongs to.
+#[derive(Debug, thiserror::Error)]
+#[error("window {index}: {error}")]
+pub struct WindowFailure {
+    /// The window's [`WindowSpec::index`].
+    pub index: u32,
+    /// What went wrong.
+    #[source]
+    pub error: AsrError,
+}
+
+/// One window's outcome, as it arrives on the sink.
+pub type WindowOutcome = Result<WindowResult, WindowFailure>;
+
+/// The receiving side of a [`WindowSink`] went away (the job ended); the result is dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the window results receiver is gone")]
+pub struct SinkClosed;
+
+/// Where a backend sends window results, in any order. Bounded: a slow consumer makes the
+/// backend wait, never grow a queue. Clones share the channel.
+#[derive(Debug, Clone)]
+pub struct WindowSink {
+    tx: mpsc::Sender<WindowOutcome>,
+}
+
+/// The job's end of the window channel; the reorder buffer reads it.
+#[derive(Debug)]
+pub struct WindowStream {
+    rx: mpsc::Receiver<WindowOutcome>,
+}
+
+/// A bounded window channel holding at most `capacity` results (at least 1).
+#[must_use]
+pub fn window_channel(capacity: usize) -> (WindowSink, WindowStream) {
+    let (tx, rx) = mpsc::channel(capacity.max(1));
+    (WindowSink { tx }, WindowStream { rx })
+}
+
+impl WindowSink {
+    /// Sends from async code, waiting for room.
+    ///
+    /// # Errors
+    ///
+    /// [`SinkClosed`] when the stream was dropped.
+    pub async fn send(&self, outcome: WindowOutcome) -> Result<(), SinkClosed> {
+        self.tx.send(outcome).await.map_err(|_| SinkClosed)
+    }
+
+    /// Sends from a backend's own worker thread, blocking it until there is room. Must not be
+    /// called on a tokio worker thread (tokio panics there by design).
+    ///
+    /// # Errors
+    ///
+    /// [`SinkClosed`] when the stream was dropped.
+    pub fn blocking_send(&self, outcome: WindowOutcome) -> Result<(), SinkClosed> {
+        self.tx.blocking_send(outcome).map_err(|_| SinkClosed)
+    }
+}
+
+impl WindowStream {
+    /// The next outcome; `None` once every sink is dropped and the channel is drained.
+    pub async fn recv(&mut self) -> Option<WindowOutcome> {
+        self.rx.recv().await
+    }
+
+    /// As [`recv`](Self::recv), from a thread outside the runtime.
+    pub fn blocking_recv(&mut self) -> Option<WindowOutcome> {
+        self.rx.blocking_recv()
+    }
+}
+
+/// Windows to run and where their results go: one `submit` call's work.
+#[derive(Debug)]
+pub struct Submission {
+    /// The windows, each read from the job's PCM by its spans.
+    pub windows: Vec<WindowSpec>,
+    /// Where each window's outcome is sent.
+    pub sink: WindowSink,
+}
+
+/// A loaded ASR model behind one runtime.
+pub trait AsrBackend: Send + Sync {
+    /// What the model is (plan section 2.5).
+    fn descriptor(&self) -> &ModelDescriptor;
+
+    /// What the loaded backend can do.
+    fn capabilities(&self) -> &AsrCapabilities;
+
+    /// A planner that turns newly final speech into windows for this backend. Pure and
+    /// incremental; it never touches a device.
+    fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner>;
+
+    /// Enqueues `work.windows` and returns at once. Results arrive on `work.sink` in any order,
+    /// tagged with their index; each has passed [`crate::calibration::finish_segments`].
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::Busy`] instead of blocking when the backend's queue cannot take all of the
+    /// windows (none is taken); [`AsrError::Unsupported`] for a PCM source or option it does
+    /// not serve; [`AsrError::Cancelled`] when the job is already cancelled.
+    fn submit(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError>;
+}
+
+/// Turns the VAD stream of one job into windows, as the stream grows.
+pub trait WindowPlanner: Send {
+    /// The windows that became final with the frames scanned so far. `pcm_len` is the samples
+    /// readable now.
+    fn push(&mut self, vad: &VadFrames, pcm_len: u64) -> Vec<WindowSpec>;
+
+    /// Every window still open, once the recording (of `pcm_len` samples) is fully scanned.
+    fn finish(&mut self, pcm_len: u64) -> Vec<WindowSpec>;
+}
+
+/// Spoken-language identification over probe windows.
+pub trait LanguageIdentifier: Send + Sync {
+    /// Scores for each probe, in descending probability.
+    ///
+    /// # Errors
+    ///
+    /// As [`AsrBackend::submit`], and [`AsrError::Backend`] when the model call fails.
+    fn detect(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        probes: &[WindowSpec],
+    ) -> Result<Vec<Vec<LanguageScore>>, AsrError>;
+}

@@ -19,6 +19,8 @@ ot-engine-core.workspace = true
 ot-engine-audio.workspace = true
 ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
+ot-engine-vad.workspace = true
+ot-engine-asr.workspace = true
 base64.workspace = true
 clap.workspace = true
 reqwest.workspace = true
@@ -50,9 +52,16 @@ uuid = { workspace = true, features = ["v4"] }
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them.
 [features]
 default = []
-cpu = ["ot-engine-diar/cpu"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30"]
-cuda = ["ot-engine-diar/cuda"]
+cpu = ["ot-engine-diar/cpu", "vad-ort"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "vad-ort", "parakeet"]
+cuda = ["ot-engine-diar/cuda", "vad-ort", "parakeet"]
+# Wave 2 (plan section 2.2). The VAD is on in every image, the lite one included; Parakeet comes
+# with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
+vad-ort = ["ot-engine-vad/vad-ort"]
+parakeet = ["ot-engine-asr/parakeet"]
+ct2 = ["ot-engine-asr/ct2"]
+ct2-cuda = ["ot-engine-asr/ct2-cuda"]
+test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9).
 kernels = ["ot-engine-gpu/kernels"]
 gender = ["ot-engine-diar/gender"]

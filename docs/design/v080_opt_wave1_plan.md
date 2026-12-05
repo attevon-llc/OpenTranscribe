@@ -186,6 +186,11 @@ engine/
     ot-engine-gpu       NVML, VRAM ledger, pinned pool, runtime, top-k,
                         DevicePcm                                            (L1-G2, L1-G)
     ot-engine-diar      speakrs adapter: runner, Embed, result mapping       (L1-E)
+    ot-engine-vad       Silero scan over PCM blocks -> speech probabilities
+                        and regions (CPU)                                    (W2 L2-0)
+    ot-engine-asr       ASR traits, types, options, model descriptors,
+                        calibration, word validation; the backends           (W2 L2-0; L2-A, L2-B, L2-K)
+    ot-engine-assemble  post-processing port                                 (W2 L2-D)
     ot-engine-server    binary `ot-engine`: tonic services, axum routes,
                         auth, health, CLI                                    (L1-C; L1-E, L1-K add)
     ot-ptx-sm75 / -sm80 / -sm120   generated kernel artifact crates          (L1-G)
@@ -207,6 +212,9 @@ engine/
 - `ot-engine-audio`, `ot-engine-gpu` and `ot-engine-diar` depend on `ot-engine-core`.
   `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
   the ledger).
+- `ot-engine-vad` depends on `ot-engine-core` and `ot-engine-audio` (for `PcmRead`).
+  `ot-engine-asr` depends on those two, on `ot-engine-vad` (its planners read `VadFrames`) and on
+  `ot-engine-gpu` (leases). `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).

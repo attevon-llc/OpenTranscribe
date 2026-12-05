@@ -93,22 +93,10 @@ def start_rebuild(
                 status_code=400, detail="A copy rebuild keeps the current model; omit model_name."
             )
         return _start_copy(current_user.id)
-    from app.services.search.model_switch import EmbeddingModelNotDeployedError
-    from app.services.search.model_switch import ReindexDispatchError
-    from app.services.search.model_switch import UnknownEmbeddingModelError
-    from app.services.search.model_switch import apply_embedding_model_switch
+    from app.api.endpoints.search_models import switch_model
     from app.services.search.settings_service import get_search_embedding_model
 
-    try:
-        return apply_embedding_model_switch(
-            model_name or get_search_embedding_model(), current_user.id
-        )
-    except UnknownEmbeddingModelError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except (EmbeddingModelNotDeployedError, RebuildConflictError) as e:
-        raise HTTPException(status_code=409, detail=str(e)) from e
-    except ReindexDispatchError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+    return switch_model(model_name or get_search_embedding_model(), current_user.id)
 
 
 def _start_copy(user_id: int) -> dict[str, Any]:

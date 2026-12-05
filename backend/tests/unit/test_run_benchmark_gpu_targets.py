@@ -105,3 +105,49 @@ def test_gpu_override_moves_a_solo_phase_and_is_validated(rb, monkeypatch):
     assert exc.value.code == 2
     with pytest.raises(SystemExit):
         rb.with_gpu_override(_phase(rb, "gpu_split"), 2)
+
+
+_DIAR_OVERLAYS = ["docker-compose.diar-native.yml", "docker-compose.diar-native-gpu.yml"]
+
+
+def test_bench_stacks_include_diar_native(rb):
+    for name in ("BASE_FILES", "GPU_SCALE_FILES", "GPU_SPLIT_FILES", "ALL_FILES"):
+        files = getattr(rb, name)
+        for overlay in _DIAR_OVERLAYS:
+            assert overlay in files, f"{name} lacks {overlay}: the bench would measure PyAnnote"
+        last_bench = max(i for i, f in enumerate(files) if "bench" in f)
+        assert files.index(_DIAR_OVERLAYS[0]) > last_bench, name
+        assert files.index(_DIAR_OVERLAYS[1]) == files.index(_DIAR_OVERLAYS[0]) + 1, name
+
+
+def test_every_phase_env_names_the_bench_image_and_models_dir(rb):
+    envs = {p.name: rb.phase_env(p, 1, 1, 1) for p in rb.PHASES}
+    assert envs
+    assert {e["DIAR_NATIVE_IMAGE"] for e in envs.values()} == {"opentranscribe-backend:bench"}
+    assert all(e["DIAR_NATIVE_MODELS_DIR"] for e in envs.values()), envs
+
+
+def test_models_dir_explicit_value_wins(rb, tmp_path):
+    assert rb.resolve_diar_native_models_dir({"DIAR_NATIVE_MODELS_DIR": "/x/y"}, tmp_path) == "/x/y"
+
+
+def test_models_dir_uses_populated_standard_location(rb, tmp_path):
+    (tmp_path / "cache" / "diar-native").mkdir(parents=True)
+    (tmp_path / "cache" / "diar-native" / "segmentation-3.0.onnx").write_text("x")
+    env = {"MODEL_CACHE_DIR": str(tmp_path / "cache"), "DIAR_NATIVE_LEGACY_MODELS_DIR": "/legacy"}
+    assert rb.resolve_diar_native_models_dir(env, tmp_path) == str(
+        tmp_path / "cache" / "diar-native"
+    )
+
+
+def test_models_dir_skips_an_empty_standard_dir_for_the_legacy_one(rb, tmp_path):
+    (tmp_path / "cache" / "diar-native").mkdir(parents=True)
+    (tmp_path / "cache" / "diar-native" / ".provision.lock").write_text("")
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    env = {"MODEL_CACHE_DIR": str(tmp_path / "cache"), "DIAR_NATIVE_LEGACY_MODELS_DIR": str(legacy)}
+    assert rb.resolve_diar_native_models_dir(env, tmp_path) == str(legacy)
+
+
+def test_models_dir_falls_back_to_the_standard_path_when_nothing_exists(rb, tmp_path):
+    assert rb.resolve_diar_native_models_dir({}, tmp_path) == "./models/diar-native"

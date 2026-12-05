@@ -45,11 +45,20 @@ OUTROOT = Path(os.environ.get('BENCHMARK_OUTROOT', str(REPO / 'docs' / 'engine-b
 RESULTS_TSV = OUTROOT / 'results.tsv'
 PY = REPO / 'backend' / 'venv' / 'bin' / 'python'
 
-# Compose file sets (always prefixed with -p otbench).
-BASE_FILES = ['docker-compose.yml', 'docker-compose.gpu.yml', 'docker-compose.bench.yml']
-GPU_SCALE_FILES = BASE_FILES + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
-GPU_SPLIT_FILES = BASE_FILES + ['docker-compose.bench-gpu.yml']
-ALL_FILES = BASE_FILES + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
+# Compose file sets (always prefixed with -p otbench). The diar-native overlays go LAST, the
+# order opentr.sh uses for every stack: without them celery-worker has no DIAR_NATIVE_URL and
+# the bench measures the PyAnnote fallback instead of v0.7.0's default native sidecar.
+_CORE_FILES = ['docker-compose.yml', 'docker-compose.gpu.yml', 'docker-compose.bench.yml']
+_DIAR_NATIVE_FILES = ['docker-compose.diar-native.yml', 'docker-compose.diar-native-gpu.yml']
+BASE_FILES = _CORE_FILES + _DIAR_NATIVE_FILES
+GPU_SCALE_FILES = (
+    _CORE_FILES
+    + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
+    + _DIAR_NATIVE_FILES
+)
+GPU_SPLIT_FILES = _CORE_FILES + ['docker-compose.bench-gpu.yml'] + _DIAR_NATIVE_FILES
+ALL_FILES = GPU_SCALE_FILES
+BENCH_IMAGE = 'opentranscribe-backend:bench'
 
 # VRAM ceilings (MB) used to pick the best stable concurrency per card.
 A6000_VRAM_CEILING = 47000
@@ -498,6 +507,26 @@ class AllGpuSampler:
 # ---------------------------------------------------------------------------
 # Level execution
 # ---------------------------------------------------------------------------
+def resolve_diar_native_models_dir(environ: Mapping[str, str], repo: Path) -> str:
+    """Python port of ``resolve_diar_native_models_dir`` in opentr.sh (same order).
+
+    An exported DIAR_NATIVE_MODELS_DIR wins; then ``${MODEL_CACHE_DIR:-./models}/diar-native``
+    if it holds a non-dotfile (a directory with only ``.provision.lock`` is not an export);
+    then DIAR_NATIVE_LEGACY_MODELS_DIR if that directory exists; else the standard path.
+    """
+    explicit = environ.get('DIAR_NATIVE_MODELS_DIR')
+    if explicit:
+        return explicit
+    standard = f'{environ.get("MODEL_CACHE_DIR") or "./models"}/diar-native'
+    standard_path = repo / standard
+    if standard_path.is_dir() and any(not c.name.startswith('.') for c in standard_path.iterdir()):
+        return standard
+    legacy = environ.get('DIAR_NATIVE_LEGACY_MODELS_DIR')
+    if legacy and Path(legacy).is_dir():
+        return legacy
+    return standard
+
+
 def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
     """Env vars that configure the worker(s) for this level (compose interpolates them)."""
     env = {
@@ -507,6 +536,8 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'GPU_SCALE_ENABLED': 'false',
         'GPU_SCALE_DEFAULT_WORKER': '0',
         'ENGINE_GPU_SPLIT': 'false',
+        'DIAR_NATIVE_IMAGE': BENCH_IMAGE,
+        'DIAR_NATIVE_MODELS_DIR': resolve_diar_native_models_dir(os.environ, REPO),
     }
     # The redaction worker and the diar-native sidecar are pinned to the phase's primary card
     # (the diarize card for gpu-split) so neither falls back to its compose default of device 0.

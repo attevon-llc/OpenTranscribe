@@ -28,6 +28,8 @@ source ./scripts/lib/model-cache-dir.sh
 source ./scripts/lib/restart-services.sh
 # shellcheck source=scripts/lib/gpu-device.sh
 source ./scripts/lib/gpu-device.sh
+# shellcheck source=scripts/lib/bench-stack.sh
+source ./scripts/lib/bench-stack.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -4173,10 +4175,7 @@ case "$1" in
     # Uses docker-compose.bench.yml which mounts fresh named volumes for
     # postgres, minio, and opensearch, completely separate from the NAS dataset.
     BENCH_SUBCOMMAND="${2:-help}"
-    # NOTE: docker-compose.override.yml is intentionally excluded — it mounts ./backend:/app
-    # which makes the running code track the current git branch instead of the built image.
-    # docker-compose.bench.yml provides its own build/image definitions without source mounts.
-    BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml"
+    bench_stack_env
     # Named volumes are <compose project>_<volume>; the project is the one compose resolves for
     # this checkout, not a literal (a differently named directory has different volumes).
     BENCH_VOLUME_PREFIX="$(ot_compose_project)"

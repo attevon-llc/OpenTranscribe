@@ -1221,6 +1221,14 @@
    "annotation": "<class 'bool'>",
    "default": "True"
   },
+  "SEARCH_BOOST_SPEAKER": {
+   "annotation": "<class 'float'>",
+   "default": "3.0"
+  },
+  "SEARCH_BOOST_TITLE": {
+   "annotation": "<class 'float'>",
+   "default": "2.0"
+  },
   "SEARCH_BULK_BATCH_SIZE": {
    "annotation": "<class 'int'>",
    "default": "100"

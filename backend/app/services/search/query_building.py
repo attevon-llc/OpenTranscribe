@@ -6,6 +6,9 @@ from typing import Any
 from app.services.search.field_options import FieldOptions
 from app.services.search.language_fields import content_field as content_field_name
 from app.services.search.query_syntax import SyntaxQuery
+from app.services.search.relevance_arms import HISTORICAL_BOOSTS
+from app.services.search.relevance_arms import FieldBoosts
+from app.services.search.relevance_arms import boosted
 from app.services.search.syntax_clause import build_syntax_text_query
 
 logger = logging.getLogger(__name__)
@@ -247,6 +250,7 @@ def _get_search_fields(
     use_exact: bool = False,
     sources: frozenset[str] | None = None,
     options: FieldOptions | None = None,
+    boosts: FieldBoosts | None = None,
 ) -> list[str]:
     """Get search fields based on speaker filter, mode, and source selection.
 
@@ -262,10 +266,14 @@ def _get_search_fields(
         options: #1076 SQ-L — the optional fields (``content_<lang>`` for the languages the
             visible corpus holds, ``content.syn`` when synonyms are on). `None` adds
             nothing, which is the field list as it was before SQ-L.
+        boosts: #1076 SQ-R — the title and speaker weights. `None` is the historical
+            weights, which is what chat retrieval keeps; only the Search page's bodies pass
+            the configured ones (``relevance_arms.field_boosts``).
 
     Returns:
         List of boosted field names.
     """
+    boosts = boosts or HISTORICAL_BOOSTS
     want_content = sources is None or "content" in sources
     want_title = sources is None or "title" in sources
     want_speaker = sources is None or "speaker" in sources
@@ -283,7 +291,7 @@ def _get_search_fields(
             if options.synonyms:
                 fields.append("content.syn^2")
     if want_title:
-        fields.append("title^2")
+        fields.append(boosted("title", boosts.title))
     if want_speaker and not has_speaker_filter:
-        fields.append("speaker^3")
+        fields.append(boosted("speaker", boosts.speaker))
     return fields

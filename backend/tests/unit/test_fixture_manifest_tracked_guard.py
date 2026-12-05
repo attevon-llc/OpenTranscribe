@@ -12,11 +12,10 @@ with a reason, never by pattern.
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 from pathlib import Path
-
-import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _ROOTS = (
@@ -62,6 +61,7 @@ def _tracked() -> set[str]:
     return {p for p in out.split("\0") if p}
 
 
+@functools.cache
 def _manifests() -> list[Path]:
     found: list[Path] = []
     for root in _ROOTS:
@@ -96,17 +96,26 @@ def test_every_ignored_data_exclusion_has_a_reason() -> None:
     assert all(reason.strip() for reason in _IGNORED_DATA.values())
 
 
-@pytest.mark.parametrize("manifest", _manifests(), ids=lambda m: m.relative_to(_REPO).as_posix())
-def test_every_file_a_manifest_names_is_tracked(manifest: Path) -> None:
-    rel = manifest.relative_to(_REPO).as_posix()
-    if rel in _IGNORED_DATA:
-        pytest.skip(_IGNORED_DATA[rel])
-    listed = _listed(manifest)
-    assert listed, f"{rel} lists no files; the parser or the manifest is wrong"
+def test_every_file_a_manifest_names_is_tracked() -> None:
+    """One test over every manifest: the repo scan runs in the test body, not at collection."""
     tracked = _tracked()
-    untracked = [p for p in listed if p not in tracked]
-    assert not untracked, (
-        f"{rel} names files git does not track (a .gitignore rule such as *.bin or "
-        f"*.safetensors dropped them): {untracked}. `git add -f` them, or add a negation "
-        f"to .gitignore."
-    )
+    checked: list[str] = []
+    problems: list[str] = []
+    for manifest in _manifests():
+        rel = manifest.relative_to(_REPO).as_posix()
+        if rel in _IGNORED_DATA:
+            continue
+        checked.append(rel)
+        listed = _listed(manifest)
+        if not listed:
+            problems.append(f"{rel} lists no files; the parser or the manifest is wrong")
+            continue
+        untracked = [p for p in listed if p not in tracked]
+        if untracked:
+            problems.append(
+                f"{rel} names files git does not track (a .gitignore rule such as *.bin or "
+                f"*.safetensors dropped them): {untracked}. `git add -f` them, or add a "
+                f"negation to .gitignore."
+            )
+    assert checked, "no manifest outside _IGNORED_DATA was checked; the scan is vacuous"
+    assert not problems, "\n".join(problems)

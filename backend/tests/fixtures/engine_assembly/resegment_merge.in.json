@@ -1,0 +1,381 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "resegment_merge",
+ "note": "resegment at word speakers and merge with the 30 s cap; a blank word",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 7.0,
+   "speaker": "SPEAKER_00"
+  },
+  {
+   "start": 7.0,
+   "end": 12.0,
+   "speaker": "SPEAKER_01"
+  },
+  {
+   "start": 12.0,
+   "end": 60.0,
+   "speaker": "SPEAKER_00"
+  },
+  {
+   "start": 60.0,
+   "end": 70.0,
+   "speaker": "SPEAKER_01"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "mixed segment where the speaker changes midway through",
+   "start": 4.0,
+   "end": 8.0,
+   "words": [
+    {
+     "word": " mixed",
+     "start": 4.0,
+     "end": 4.5,
+     "probability": 0.9
+    },
+    {
+     "word": " segment",
+     "start": 4.5,
+     "end": 5.0,
+     "probability": 0.9
+    },
+    {
+     "word": " where",
+     "start": 5.0,
+     "end": 5.5,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 5.5,
+     "end": 6.0,
+     "probability": 0.9
+    },
+    {
+     "word": " speaker",
+     "start": 6.0,
+     "end": 6.5,
+     "probability": 0.9
+    },
+    {
+     "word": " changes",
+     "start": 6.5,
+     "end": 7.0,
+     "probability": 0.9
+    },
+    {
+     "word": " midway",
+     "start": 7.0,
+     "end": 7.5,
+     "probability": 0.9
+    },
+    {
+     "word": " through",
+     "start": 7.5,
+     "end": 8.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "same speaker keeps going for a long while",
+   "start": 12.5,
+   "end": 17.3,
+   "words": [
+    {
+     "word": " same",
+     "start": 12.5,
+     "end": 13.1,
+     "probability": 0.9
+    },
+    {
+     "word": " speaker",
+     "start": 13.1,
+     "end": 13.7,
+     "probability": 0.9
+    },
+    {
+     "word": " keeps",
+     "start": 13.7,
+     "end": 14.3,
+     "probability": 0.9
+    },
+    {
+     "word": " going",
+     "start": 14.3,
+     "end": 14.9,
+     "probability": 0.9
+    },
+    {
+     "word": " for",
+     "start": 14.9,
+     "end": 15.5,
+     "probability": 0.9
+    },
+    {
+     "word": " a",
+     "start": 15.5,
+     "end": 16.1,
+     "probability": 0.9
+    },
+    {
+     "word": " long",
+     "start": 16.1,
+     "end": 16.7,
+     "probability": 0.9
+    },
+    {
+     "word": " while",
+     "start": 16.7,
+     "end": 17.3,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "and still the same speaker across a long span",
+   "start": 24.0,
+   "end": 29.4,
+   "words": [
+    {
+     "word": " and",
+     "start": 24.0,
+     "end": 24.6,
+     "probability": 0.9
+    },
+    {
+     "word": " still",
+     "start": 24.6,
+     "end": 25.2,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 25.2,
+     "end": 25.8,
+     "probability": 0.9
+    },
+    {
+     "word": " same",
+     "start": 25.8,
+     "end": 26.4,
+     "probability": 0.9
+    },
+    {
+     "word": " speaker",
+     "start": 26.4,
+     "end": 27.0,
+     "probability": 0.9
+    },
+    {
+     "word": " across",
+     "start": 27.0,
+     "end": 27.6,
+     "probability": 0.9
+    },
+    {
+     "word": " a",
+     "start": 27.6,
+     "end": 28.2,
+     "probability": 0.9
+    },
+    {
+     "word": " long",
+     "start": 28.2,
+     "end": 28.8,
+     "probability": 0.9
+    },
+    {
+     "word": " span",
+     "start": 28.8,
+     "end": 29.4,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "with a few more words to push past the cap",
+   "start": 36.0,
+   "end": 42.0,
+   "words": [
+    {
+     "word": " with",
+     "start": 36.0,
+     "end": 36.6,
+     "probability": 0.9
+    },
+    {
+     "word": " a",
+     "start": 36.6,
+     "end": 37.2,
+     "probability": 0.9
+    },
+    {
+     "word": " few",
+     "start": 37.2,
+     "end": 37.8,
+     "probability": 0.9
+    },
+    {
+     "word": " more",
+     "start": 37.8,
+     "end": 38.4,
+     "probability": 0.9
+    },
+    {
+     "word": " words",
+     "start": 38.4,
+     "end": 39.0,
+     "probability": 0.9
+    },
+    {
+     "word": " to",
+     "start": 39.0,
+     "end": 39.6,
+     "probability": 0.9
+    },
+    {
+     "word": " push",
+     "start": 39.6,
+     "end": 40.2,
+     "probability": 0.9
+    },
+    {
+     "word": " past",
+     "start": 40.2,
+     "end": 40.8,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 40.8,
+     "end": 41.4,
+     "probability": 0.9
+    },
+    {
+     "word": " cap",
+     "start": 41.4,
+     "end": 42.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "again the same speaker after the cap",
+   "start": 48.0,
+   "end": 52.2,
+   "words": [
+    {
+     "word": " again",
+     "start": 48.0,
+     "end": 48.6,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 48.6,
+     "end": 49.2,
+     "probability": 0.9
+    },
+    {
+     "word": " same",
+     "start": 49.2,
+     "end": 49.8,
+     "probability": 0.9
+    },
+    {
+     "word": " speaker",
+     "start": 49.8,
+     "end": 50.4,
+     "probability": 0.9
+    },
+    {
+     "word": " after",
+     "start": 50.4,
+     "end": 51.0,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 51.0,
+     "end": 51.6,
+     "probability": 0.9
+    },
+    {
+     "word": " cap",
+     "start": 51.6,
+     "end": 52.2,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "now the other one speaks",
+   "start": 61.0,
+   "end": 64.0,
+   "words": [
+    {
+     "word": " now",
+     "start": 61.0,
+     "end": 61.6,
+     "probability": 0.9
+    },
+    {
+     "word": " the",
+     "start": 61.6,
+     "end": 62.2,
+     "probability": 0.9
+    },
+    {
+     "word": " other",
+     "start": 62.2,
+     "end": 62.8,
+     "probability": 0.9
+    },
+    {
+     "word": " one",
+     "start": 62.8,
+     "end": 63.4,
+     "probability": 0.9
+    },
+    {
+     "word": " speaks",
+     "start": 63.4,
+     "end": 64.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "real",
+   "start": 70.5,
+   "end": 71.2,
+   "words": [
+    {
+     "word": " ",
+     "start": 70.5,
+     "end": 70.7,
+     "probability": 0.9
+    },
+    {
+     "word": " real",
+     "start": 70.7,
+     "end": 71.2,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "karpathy_10m_native",
+ "note": "the frozen 10-minute Karpathy raw inference (issue #193 fixture)",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "source": {
+  "rawinfer": "backend/tests/fixtures/boundary/karpathy_10m_native.rawinfer.json"
+ },
+ "omit_stages": [
+  "dedup_clamp"
+ ]
+}

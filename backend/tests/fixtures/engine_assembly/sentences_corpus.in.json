@@ -1,0 +1,497 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "sentences_corpus",
+ "note": "segments without words over a corpus of tricky sentence boundaries",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 790.0,
+   "speaker": "SPEAKER_00"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "Mr. Smith went home. He ran fast.",
+   "start": 0.0,
+   "end": 7.0,
+   "words": []
+  },
+  {
+   "text": "The U.S. Army was there. The end came.",
+   "start": 10.0,
+   "end": 17.0,
+   "words": []
+  },
+  {
+   "text": "It started at 3 p.m. on Mon. Then it ended.",
+   "start": 20.0,
+   "end": 27.0,
+   "words": []
+  },
+  {
+   "text": "Acme Inc. went bankrupt. Widgets Co. did too.",
+   "start": 30.0,
+   "end": 37.0,
+   "words": []
+  },
+  {
+   "text": "We bought apples, pears, etc. The rest followed.",
+   "start": 40.0,
+   "end": 47.0,
+   "words": []
+  },
+  {
+   "text": "On Jan. 5, 2020 it began. Then it stopped.",
+   "start": 50.0,
+   "end": 57.0,
+   "words": []
+  },
+  {
+   "text": "He moved to St. Louis last year. Okay then.",
+   "start": 60.0,
+   "end": 67.0,
+   "words": []
+  },
+  {
+   "text": "See No. 5 on the list. Yes it is there.",
+   "start": 70.0,
+   "end": 77.0,
+   "words": []
+  },
+  {
+   "text": "This vs. that was settled. Done now.",
+   "start": 80.0,
+   "end": 87.0,
+   "words": []
+  },
+  {
+   "text": "It was 3.5 percent. Then it was 4. Then nothing.",
+   "start": 90.0,
+   "end": 97.0,
+   "words": []
+  },
+  {
+   "text": "She paid $1,000.50 for it. Ok then.",
+   "start": 100.0,
+   "end": 107.0,
+   "words": []
+  },
+  {
+   "text": "Read page 5. Then chapter 6. Then rest.",
+   "start": 110.0,
+   "end": 117.0,
+   "words": []
+  },
+  {
+   "text": "He is 5. She is 6. They are twins.",
+   "start": 120.0,
+   "end": 127.0,
+   "words": []
+  },
+  {
+   "text": "Well... I think so. Maybe... not really.",
+   "start": 130.0,
+   "end": 137.0,
+   "words": []
+  },
+  {
+   "text": "Wait . . . what happened? Yes it did.",
+   "start": 140.0,
+   "end": 147.0,
+   "words": []
+  },
+  {
+   "text": "Hmm.... okay then. Sure thing.",
+   "start": 150.0,
+   "end": 157.0,
+   "words": []
+  },
+  {
+   "text": "\"Stop.\" He left the room.",
+   "start": 160.0,
+   "end": 167.0,
+   "words": []
+  },
+  {
+   "text": "He said 'no.' Then he left.",
+   "start": 170.0,
+   "end": 177.0,
+   "words": []
+  },
+  {
+   "text": "She asked, \"Why?\" He sighed deeply.",
+   "start": 180.0,
+   "end": 187.0,
+   "words": []
+  },
+  {
+   "text": "“Stop.” He left the room.",
+   "start": 190.0,
+   "end": 197.0,
+   "words": []
+  },
+  {
+   "text": "‘No.’ she said firmly.",
+   "start": 200.0,
+   "end": 207.0,
+   "words": []
+  },
+  {
+   "text": "«Non.» Il a dit encore.",
+   "start": 210.0,
+   "end": 217.0,
+   "words": []
+  },
+  {
+   "text": "(See above.) The next one follows.",
+   "start": 220.0,
+   "end": 227.0,
+   "words": []
+  },
+  {
+   "text": "[Applause.] Thank you all very much.",
+   "start": 230.0,
+   "end": 237.0,
+   "words": []
+  },
+  {
+   "text": "He left (quickly.) Then he came back.",
+   "start": 240.0,
+   "end": 247.0,
+   "words": []
+  },
+  {
+   "text": "This is it.) And so it goes.",
+   "start": 250.0,
+   "end": 257.0,
+   "words": []
+  },
+  {
+   "text": "Wait.-- Then he spoke again.",
+   "start": 260.0,
+   "end": 267.0,
+   "words": []
+  },
+  {
+   "text": "It ended.— Next began.",
+   "start": 270.0,
+   "end": 277.0,
+   "words": []
+  },
+  {
+   "text": "What?! No way. Really!!! Yes indeed.",
+   "start": 280.0,
+   "end": 287.0,
+   "words": []
+  },
+  {
+   "text": "Hello?? World. ok then.",
+   "start": 290.0,
+   "end": 297.0,
+   "words": []
+  },
+  {
+   "text": "It is done!) Then we left.",
+   "start": 300.0,
+   "end": 307.0,
+   "words": []
+  },
+  {
+   "text": "First line.\nSecond line.\n\nThird one. Fourth one.",
+   "start": 310.0,
+   "end": 317.0,
+   "words": []
+  },
+  {
+   "text": "Tab\tseparated. After\ttab again.",
+   "start": 320.0,
+   "end": 327.0,
+   "words": []
+  },
+  {
+   "text": "Café ouvert. Naïve résumé? Très bien!",
+   "start": 330.0,
+   "end": 337.0,
+   "words": []
+  },
+  {
+   "text": "Привет. Как дела? Хорошо!",
+   "start": 340.0,
+   "end": 347.0,
+   "words": []
+  },
+  {
+   "text": "你好。你好吗？很好！",
+   "start": 350.0,
+   "end": 357.0,
+   "words": []
+  },
+  {
+   "text": "Γεια σου. Τι κάνεις; Πολύ καλά.",
+   "start": 360.0,
+   "end": 367.0,
+   "words": []
+  },
+  {
+   "text": "المبلغ ٣٫٥ دولار. ثم ١٢. نعم.",
+   "start": 370.0,
+   "end": 377.0,
+   "words": []
+  },
+  {
+   "text": "café is open. Next one starts.",
+   "start": 380.0,
+   "end": 387.0,
+   "words": []
+  },
+  {
+   "text": "Ⅷ. Then it was over. Done.",
+   "start": 390.0,
+   "end": 397.0,
+   "words": []
+  },
+  {
+   "text": "J. R. R. Tolkien wrote it. He did.",
+   "start": 400.0,
+   "end": 407.0,
+   "words": []
+  },
+  {
+   "text": "A. B. Smith arrived. Then left.",
+   "start": 410.0,
+   "end": 417.0,
+   "words": []
+  },
+  {
+   "text": "Mr. J. Smith Jr. went home. He slept.",
+   "start": 420.0,
+   "end": 427.0,
+   "words": []
+  },
+  {
+   "text": "this is it. and so on. then more.",
+   "start": 430.0,
+   "end": 437.0,
+   "words": []
+  },
+  {
+   "text": "Use e.g. this one and i.e. that one. Next sentence.",
+   "start": 440.0,
+   "end": 447.0,
+   "words": []
+  },
+  {
+   "text": "A U.S.-based firm. Done now.",
+   "start": 450.0,
+   "end": 457.0,
+   "words": []
+  },
+  {
+   "text": "He lives in the U.S. She lives abroad.",
+   "start": 460.0,
+   "end": 467.0,
+   "words": []
+  },
+  {
+   "text": "Dr., he said. Then he left.",
+   "start": 470.0,
+   "end": 477.0,
+   "words": []
+  },
+  {
+   "text": "It ended.; next began. Then done.",
+   "start": 480.0,
+   "end": 487.0,
+   "words": []
+  },
+  {
+   "text": "See www.example.com. Then go home.",
+   "start": 490.0,
+   "end": 497.0,
+   "words": []
+  },
+  {
+   "text": "Mail a.b@example.com. Thanks a lot.",
+   "start": 500.0,
+   "end": 507.0,
+   "words": []
+  },
+  {
+   "text": "One. Two. Three.",
+   "start": 510.0,
+   "end": 517.0,
+   "words": []
+  },
+  {
+   "text": "Em space. After that. Last.",
+   "start": 520.0,
+   "end": 527.0,
+   "words": []
+  },
+  {
+   "text": "Version 2.0 is out. Version 2.1 follows. Soon.",
+   "start": 530.0,
+   "end": 537.0,
+   "words": []
+  },
+  {
+   "text": "The 1st. The 2nd. The 3rd one.",
+   "start": 540.0,
+   "end": 547.0,
+   "words": []
+  },
+  {
+   "text": "Pi is 3.14159. It never ends.",
+   "start": 550.0,
+   "end": 557.0,
+   "words": []
+  },
+  {
+   "text": "He said \"wait.\" She said \"go.\" Then both did.",
+   "start": 560.0,
+   "end": 567.0,
+   "words": []
+  },
+  {
+   "text": "Is it 5 p.m. now? Yes it is.",
+   "start": 570.0,
+   "end": 577.0,
+   "words": []
+  },
+  {
+   "text": "Prof. Jones, Ph.D. teaches. Students listen.",
+   "start": 580.0,
+   "end": 587.0,
+   "words": []
+  },
+  {
+   "text": "Sen. Smith of Mass. voted. Others did too.",
+   "start": 590.0,
+   "end": 597.0,
+   "words": []
+  },
+  {
+   "text": "Stop. Stop. Stop. Stop.",
+   "start": 600.0,
+   "end": 607.0,
+   "words": []
+  },
+  {
+   "text": "a. b. c. d. e.",
+   "start": 610.0,
+   "end": 617.0,
+   "words": []
+  },
+  {
+   "text": "OK. Good. Fine. Great.",
+   "start": 620.0,
+   "end": 627.0,
+   "words": []
+  },
+  {
+   "text": "No terminal punctuation at all here",
+   "start": 630.0,
+   "end": 637.0,
+   "words": []
+  },
+  {
+   "text": "Ends with abbreviation Mr.",
+   "start": 640.0,
+   "end": 647.0,
+   "words": []
+  },
+  {
+   "text": "   Leading and trailing blanks. Second one.   ",
+   "start": 650.0,
+   "end": 657.0,
+   "words": []
+  },
+  {
+   "text": "He said: \"Go.\" Then: \"Stay.\" Finally he left.",
+   "start": 660.0,
+   "end": 667.0,
+   "words": []
+  },
+  {
+   "text": "She left!\" He stayed. Then it rained.",
+   "start": 670.0,
+   "end": 677.0,
+   "words": []
+  },
+  {
+   "text": "Really?\" he asked. \"Yes.\" she said.",
+   "start": 680.0,
+   "end": 687.0,
+   "words": []
+  },
+  {
+   "text": "\"Hi.\" \"Hello.\" \"Bye.\" \"Goodbye.\"",
+   "start": 690.0,
+   "end": 697.0,
+   "words": []
+  },
+  {
+   "text": "Item (a). Item (b). Item (c).",
+   "start": 700.0,
+   "end": 707.0,
+   "words": []
+  },
+  {
+   "text": "Rock 'n' roll. Not so much.",
+   "start": 710.0,
+   "end": 717.0,
+   "words": []
+  },
+  {
+   "text": "Costs €5. That is cheap. Buy it.",
+   "start": 720.0,
+   "end": 727.0,
+   "words": []
+  },
+  {
+   "text": "Mrs. Brown and Ms. Green met. They talked.",
+   "start": 730.0,
+   "end": 737.0,
+   "words": []
+  },
+  {
+   "text": "Gen. Smith and Col. Jones met. They talked.",
+   "start": 740.0,
+   "end": 747.0,
+   "words": []
+  },
+  {
+   "text": "The company, Inc., was sold. It closed.",
+   "start": 750.0,
+   "end": 757.0,
+   "words": []
+  },
+  {
+   "text": "Chapter 1. Introduction. Chapter 2. Methods.",
+   "start": 760.0,
+   "end": 767.0,
+   "words": []
+  },
+  {
+   "text": "It cost 5 dollars. 5 dollars. That is it.",
+   "start": 770.0,
+   "end": 777.0,
+   "words": []
+  },
+  {
+   "text": "1. First item. 2. Second item. 3. Third item.",
+   "start": 780.0,
+   "end": 787.0,
+   "words": []
+  }
+ ]
+}

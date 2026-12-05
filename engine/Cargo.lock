@@ -1907,6 +1907,12 @@ dependencies = [
 [[package]]
 name = "ot-engine-assemble"
 version = "0.8.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "ot-engine-audio"

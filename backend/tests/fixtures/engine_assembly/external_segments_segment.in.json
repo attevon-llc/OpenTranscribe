@@ -1,0 +1,87 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "external_segments_segment",
+ "note": "segment-timed transcript at segment granularity",
+ "granularity": "segment",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 4.0,
+   "speaker": "SPEAKER_00"
+  },
+  {
+   "start": 4.0,
+   "end": 12.0,
+   "speaker": "SPEAKER_01"
+  },
+  {
+   "start": 12.0,
+   "end": 16.0,
+   "speaker": "SPEAKER_00"
+  },
+  {
+   "start": 19.0,
+   "end": 22.0,
+   "speaker": "SPEAKER_01"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "A segment spanning two turns.",
+   "start": 0.0,
+   "end": 10.0,
+   "words": []
+  },
+  {
+   "text": "Mostly the second speaker.",
+   "start": 10.0,
+   "end": 16.0,
+   "words": []
+  },
+  {
+   "text": "In the gap.",
+   "start": 16.5,
+   "end": 17.0,
+   "words": []
+  },
+  {
+   "text": "This one has words.",
+   "start": 18.0,
+   "end": 20.0,
+   "words": [
+    {
+     "word": " This",
+     "start": 18.0,
+     "end": 18.5,
+     "probability": 0.9
+    },
+    {
+     "word": " one",
+     "start": 18.5,
+     "end": 19.0,
+     "probability": 0.9
+    },
+    {
+     "word": " has",
+     "start": 19.0,
+     "end": 19.5,
+     "probability": 0.9
+    },
+    {
+     "word": " words.",
+     "start": 19.5,
+     "end": 20.0,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

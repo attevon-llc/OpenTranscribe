@@ -1,0 +1,66 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "seams_two_speakers",
+ "note": "two speakers and a word straddling the seam",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 5.4,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 5.4,
+   "end": 10.0,
+   "speaker": "SPEAKER_B"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "Hello there.",
+   "start": 1.0,
+   "end": 3.0,
+   "words": [
+    {
+     "word": " Hello",
+     "start": 1.0,
+     "end": 2.0,
+     "probability": 0.9
+    },
+    {
+     "word": " there.",
+     "start": 2.0,
+     "end": 3.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "Fine thanks.",
+   "start": 5.0,
+   "end": 8.0,
+   "words": [
+    {
+     "word": " Fine",
+     "start": 5.0,
+     "end": 6.0,
+     "probability": 0.9
+    },
+    {
+     "word": " thanks.",
+     "start": 7.0,
+     "end": 8.0,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

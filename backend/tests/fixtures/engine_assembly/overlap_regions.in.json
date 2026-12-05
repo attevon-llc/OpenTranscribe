@@ -1,0 +1,123 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "overlap_regions",
+ "note": "overlapping turns, exact ties and a word past the last turn",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 6.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 4.0,
+   "end": 10.0,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 9.0,
+   "end": 12.0,
+   "speaker": "SPEAKER_C"
+  },
+  {
+   "start": 20.0,
+   "end": 21.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 22.0,
+   "end": 23.0,
+   "speaker": "SPEAKER_A"
+  },
+  {
+   "start": 21.0,
+   "end": 22.0,
+   "speaker": "SPEAKER_B"
+  },
+  {
+   "start": 23.0,
+   "end": 24.0,
+   "speaker": "SPEAKER_B"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "inside tie bridge",
+   "start": 1.0,
+   "end": 7.0,
+   "words": [
+    {
+     "word": " inside",
+     "start": 1.0,
+     "end": 2.0,
+     "probability": 0.9
+    },
+    {
+     "word": " tie",
+     "start": 4.5,
+     "end": 5.5,
+     "probability": 0.9
+    },
+    {
+     "word": " bridge",
+     "start": 5.5,
+     "end": 7.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "late crowded",
+   "start": 9.2,
+   "end": 11.0,
+   "words": [
+    {
+     "word": " late",
+     "start": 9.2,
+     "end": 9.8,
+     "probability": 0.9
+    },
+    {
+     "word": " crowded",
+     "start": 8.5,
+     "end": 11.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "tied",
+   "start": 20.0,
+   "end": 24.0,
+   "words": [
+    {
+     "word": " tied",
+     "start": 20.0,
+     "end": 24.0,
+     "probability": 0.9
+    }
+   ]
+  },
+  {
+   "text": "after",
+   "start": 11.5,
+   "end": 13.0,
+   "words": [
+    {
+     "word": " after",
+     "start": 11.5,
+     "end": 13.0,
+     "probability": 0.9
+    }
+   ]
+  }
+ ]
+}

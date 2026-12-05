@@ -1,0 +1,65 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "sentences_interpolated",
+ "note": "multi-sentence segments without words: times by character position",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 30.0,
+   "speaker": "SPEAKER_00"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "One. Two. Three. Four. Five. Six. Seven.",
+   "start": 0.001,
+   "end": 0.002,
+   "words": []
+  },
+  {
+   "text": "Dr. Smith went home. He slept soundly. Then he woke.",
+   "start": 3.1,
+   "end": 9.7,
+   "words": []
+  },
+  {
+   "text": "Café ouvert. Naïve résumé? Très bien!",
+   "start": 10.0,
+   "end": 13.3,
+   "words": []
+  },
+  {
+   "text": "  Padded text. Second sentence.  ",
+   "start": 14.0,
+   "end": 17.0,
+   "words": []
+  },
+  {
+   "text": "   ",
+   "start": 18.0,
+   "end": 19.0,
+   "words": []
+  },
+  {
+   "text": "",
+   "start": 19.0,
+   "end": 20.0,
+   "words": []
+  },
+  {
+   "text": "A lone sentence.",
+   "start": 21.0,
+   "end": 22.0,
+   "words": []
+  }
+ ]
+}

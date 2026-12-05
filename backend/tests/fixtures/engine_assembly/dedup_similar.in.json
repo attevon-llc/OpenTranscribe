@@ -1,0 +1,65 @@
+{
+ "schema": "ot-assembly-golden-in/v1",
+ "case": "dedup_similar",
+ "note": "time-overlapping segments with similar text keep the more complete one",
+ "granularity": "word",
+ "smoothing_on": {
+  "enabled": true,
+  "max_island_words": 3,
+  "max_island_duration": 1.5,
+  "min_flank_words": 3,
+  "min_silent_gap": 0.4,
+  "margin_threshold": 0.0
+ },
+ "turns": [
+  {
+   "start": 0.0,
+   "end": 40.0,
+   "speaker": "SPEAKER_00"
+  }
+ ],
+ "raw_segments": [
+  {
+   "text": "so I think that is right",
+   "start": 5.0,
+   "end": 7.0,
+   "words": []
+  },
+  {
+   "text": "so I think that is right now",
+   "start": 6.5,
+   "end": 8.0,
+   "words": []
+  },
+  {
+   "text": "He looks jacked",
+   "start": 20.7,
+   "end": 22.1,
+   "words": []
+  },
+  {
+   "text": "He looks jacked, right?",
+   "start": 21.5,
+   "end": 22.5,
+   "words": []
+  },
+  {
+   "text": "completely different words here",
+   "start": 21.8,
+   "end": 23.0,
+   "words": []
+  },
+  {
+   "text": "the quick brown fox",
+   "start": 30.0,
+   "end": 32.0,
+   "words": []
+  },
+  {
+   "text": "the quick brown fox",
+   "start": 32.5,
+   "end": 34.0,
+   "words": []
+  }
+ ]
+}

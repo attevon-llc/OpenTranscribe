@@ -12,3 +12,11 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde.workspace = true
+# `float_roundtrip`: the goldens are compared exactly, so every f64 must parse to the nearest
+# double, as Python's `json` does. Docs: https://docs.rs/serde_json/1.0.154/serde_json/#features
+serde_json = { workspace = true, features = ["float_roundtrip"] }

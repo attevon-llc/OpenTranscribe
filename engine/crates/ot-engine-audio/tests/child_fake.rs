@@ -235,3 +235,23 @@ async fn silence_times_out_and_an_unresponsive_child_gets_sigterm_and_nothing_el
     // `Supervisor` has one signal method, so SIGTERM (once) is every signal that can be sent.
     assert_eq!(recorder.terminated.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_child_that_stops_reading_ends_at_the_wall_deadline() {
+    let recorder = Arc::new(Recorder::default());
+    let mut req = request(0, u64::MAX);
+    req.limits.wall_clock = Duration::from_millis(800);
+    // The parent's replies fill the socket and its send blocks; only the deadline can end that.
+    let session = decoder(&["stall"], &recorder)
+        .start(req, Arc::new(MemorySource(pattern(8 << 20))))
+        .unwrap();
+    let ended = tokio::time::timeout(Duration::from_secs(6), session.probe).await;
+    let error = ended
+        .expect("the session hung past its wall clock")
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        matches!(error, DecodeError::Child(FailureReason::Timeout)),
+        "{error:?}"
+    );
+}

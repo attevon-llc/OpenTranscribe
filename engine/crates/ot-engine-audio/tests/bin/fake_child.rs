@@ -3,7 +3,7 @@
 //! `fake_child <mode> [arg]`; stdin and stdout are the channel. Modes: `ok` (derives samples from
 //! the bytes it reads: sample = byte * 100), `synthetic N` (N one-second blocks, ignores the
 //! object), `crash-after K`, `garbage`, `bad-index`, `oversize-read`, `stream-forever`,
-//! `silent`, `fail <kind>`, `empty-done`.
+//! `silent`, `stall`, `fail <kind>`, `empty-done`.
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -110,6 +110,18 @@ fn run(mode: &str, arg: Option<&str>) -> io::Result<()> {
                 send(&mut out, &pcm(i, MAX_BLOCK_SAMPLES))?;
             }
             Ok(())
+        }
+        "stall" => {
+            // Asks for data and never reads the answers: the parent's writes back up.
+            loop {
+                send(
+                    &mut out,
+                    &ChildFrame::Read {
+                        offset: 0,
+                        len: start.max_read,
+                    },
+                )?;
+            }
         }
         "silent" => {
             while read_frame(&mut input)?.is_some() {}

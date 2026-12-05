@@ -134,7 +134,18 @@ impl Run {
         let Spawned { channel, mut child } = spawned;
         let mut framed = Framed::new(channel, codec(self.cache.max_read()));
         let mut tally = Tally::default();
-        let result = self.converse(&mut framed, &mut tally).await;
+        let started = Instant::now();
+        let wall_deadline = started + self.req.limits.wall_clock;
+        // The wall clock and a dropped session end the conversation wherever it is waiting,
+        // including a write to a child that has stopped reading, which no inner `select!` sees.
+        let watcher = self.blocks_tx.clone();
+        let result = tokio::select! {
+            biased;
+            () = watcher.closed() => Err(DecodeError::Cancelled),
+            ended = tokio::time::timeout_at(wall_deadline, self.converse(&mut framed, &mut tally, started)) => {
+                ended.unwrap_or(Err(DecodeError::Child(FailureReason::Timeout)))
+            }
+        };
         // Closing the channel is how a child is told to stop.
         drop(framed);
         let reaped = reap(&mut child, self.settings.reap_grace, &*self.supervisor).await;
@@ -168,9 +179,8 @@ impl Run {
         &mut self,
         framed: &mut Channel,
         tally: &mut Tally,
+        started: Instant,
     ) -> Result<(), DecodeError> {
-        let started = Instant::now();
-        let wall_deadline = started + self.req.limits.wall_clock;
         let first_deadline = started + self.settings.first_audio_timeout;
         let start = Start {
             audio_stream_index: self.req.audio_stream_index,
@@ -182,16 +192,13 @@ impl Run {
         };
         send(framed, ParentFrame::Start(start)).await?;
         loop {
-            let deadline = if tally.next_index == 0 {
-                first_deadline.min(wall_deadline)
+            let item = if tally.next_index == 0 {
+                // No block yet: the first-audio timeout applies on top of the wall clock.
+                tokio::time::timeout_at(first_deadline, framed.next())
+                    .await
+                    .map_err(|_| DecodeError::Child(FailureReason::Timeout))?
             } else {
-                wall_deadline
-            };
-            let item = tokio::select! {
-                biased;
-                () = self.blocks_tx.closed() => return Err(DecodeError::Cancelled),
-                () = tokio::time::sleep_until(deadline) => return Err(DecodeError::Child(FailureReason::Timeout)),
-                item = framed.next() => item,
+                framed.next().await
             };
             let body = match item {
                 None => return Err(DecodeError::Child(FailureReason::Exit)),

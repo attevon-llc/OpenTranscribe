@@ -42,7 +42,9 @@ def _extract_between(text: str, begin: str, end: str) -> str:
     return match.group(1)
 
 
-def _decide_and_mark(text: str, lldap_open: bool, keycloak_open: bool) -> dict[str, str]:
+def _decide_and_mark(
+    text: str, lldap_open: bool, keycloak_open: bool, observed: bool = True
+) -> dict[str, str]:
     """Run the flag-decision + mark-started fragments for one port-availability scenario.
 
     Mirrors what phase_2_ldap_keycloak does before it ever touches opentr.sh/pytest: decide
@@ -59,10 +61,13 @@ set -euo pipefail
 log_ok()   {{ :; }}
 port_open() {{
     case "$1" in
-        3890) {"return 0" if lldap_open else "return 1"} ;;
+        3890|6360) {"return 0" if lldap_open else "return 1"} ;;
         8180) {"return 0" if keycloak_open else "return 1"} ;;
     esac
 }}
+# The ports st_target observed on the target project's running IdP containers (none observed:
+# the IdPs answering on the stock ports belong to another project).
+{"LDAP_TEST_PORT=3890 LDAP_TEST_LDAPS_PORT=6360 KEYCLOAK_PORT=8180" if observed else ":"}
 LLDAP_OVERLAY_STARTED=false
 KEYCLOAK_OVERLAY_STARTED=false
 
@@ -159,6 +164,15 @@ def test_neither_marked_started_when_both_already_run() -> None:
     assert result["FLAGS"] == ""
     assert result["LLDAP_OVERLAY_STARTED"] == "false"
     assert result["KEYCLOAK_OVERLAY_STARTED"] == "false"
+
+
+@pytest.mark.unit
+def test_an_idp_of_another_project_is_not_taken_for_this_ones() -> None:
+    """A --fresh run must start its own IdPs even while the live stack's answer on 3890/8180."""
+    result = _decide_and_mark(TEXT, lldap_open=True, keycloak_open=True, observed=False)
+    assert result["FLAGS"] == "--with-ldap-test --with-keycloak-test"
+    assert result["LLDAP_OVERLAY_STARTED"] == "true"
+    assert result["KEYCLOAK_OVERLAY_STARTED"] == "true"
 
 
 @pytest.mark.unit

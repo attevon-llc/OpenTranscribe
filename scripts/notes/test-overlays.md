@@ -14,6 +14,11 @@ Configure auth via Admin UI (Settings → Authentication); DB config takes prece
 ./opentr.sh start prod --build --with-pki    # PKI/mTLS at https://localhost:5182 (prod-only — Vite can't do mTLS)
 ```
 
+The auth e2e driver takes the same isolation: `scripts/run-auth-e2e.sh --fresh <name>` targets
+the `otfresh-<name>` stack, starts any missing IdP overlay inside that project, and points the
+tests at the ports it publishes. Without `--fresh` it drives the live dev stack, and a stock
+3890/8180 probe from a fresh run would find the live stack's IdPs.
+
 ### Mock LLM (chat / AI features without a model)
 
 ```bash

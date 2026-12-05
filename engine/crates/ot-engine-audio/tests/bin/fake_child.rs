@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use ot_engine_audio::decoder::{CodecKind, ContainerKind, MAX_BLOCK_SAMPLES, StreamProbe};
 use ot_engine_audio::protocol::{ChildFailure, ChildFrame, ParentFrame, Start};
+use ot_engine_audio::sandbox::{SandboxPolicy, apply};
 use ot_engine_core::AudioSeconds;
 
 fn read_frame(input: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
@@ -190,7 +191,24 @@ fn ok(start: &Start, input: &mut impl Read, out: &mut impl Write) -> io::Result<
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    // `sandboxed <mode> ...`: apply the real sandbox before anything else, like the real child.
+    if args.get(1).map(String::as_str) == Some("sandboxed") {
+        args.remove(1);
+        let parent_pid = args
+            .windows(2)
+            .find(|w| w[0] == "--parent-pid")
+            .and_then(|w| w[1].parse().ok());
+        let policy = SandboxPolicy {
+            cpu_seconds: 30,
+            address_space_mib: 4096,
+            parent_pid,
+            readable_files: Vec::new(),
+        };
+        if apply(&policy).is_err() {
+            return ExitCode::from(2);
+        }
+    }
     let mode = args.get(1).map_or("ok", String::as_str);
     match run(mode, args.get(2).map(String::as_str)) {
         Ok(()) => ExitCode::SUCCESS,

@@ -41,6 +41,10 @@ pub struct ChildSettings {
     /// Children alive at once (`decode.concurrency`). A slot is held until the child process is
     /// really gone, not until the parent gave up waiting for it.
     pub max_concurrent: usize,
+    /// Refuse a child that has not sandboxed itself: before its first frame is answered the
+    /// parent reads `/proc/<pid>/status` and wants `Seccomp: 2` and `NoNewPrivs: 1`. Always on
+    /// in the engine; only tests with a child that does not sandbox turn it off.
+    pub require_sandbox: bool,
 }
 
 /// Decodes in a child process speaking [`crate::protocol`].
@@ -117,6 +121,7 @@ impl Decoder for ChildDecoder {
             probe_tx: Some(probe_tx),
             blocks_tx,
             unreaped: Arc::clone(&self.unreaped),
+            child_pid: None,
         };
         let command = self.command.clone();
         let slots = Arc::clone(&self.slots);
@@ -147,6 +152,7 @@ struct Run {
     probe_tx: Option<oneshot::Sender<Result<StreamProbe, DecodeError>>>,
     blocks_tx: mpsc::Sender<Result<PcmBlock, DecodeError>>,
     unreaped: Arc<AtomicUsize>,
+    child_pid: Option<u32>,
 }
 
 /// Counters of one conversation.
@@ -155,6 +161,7 @@ struct Tally {
     next_index: u64,
     samples: u64,
     source_error: Option<FetchError>,
+    sandbox_checked: bool,
 }
 
 impl Run {
@@ -191,6 +198,7 @@ impl Run {
 
     async fn drive(mut self, spawned: Spawned, permit: OwnedSemaphorePermit) {
         let Spawned { channel, mut child } = spawned;
+        self.child_pid = child.id();
         let mut framed = Framed::new(channel, codec(self.cache.max_read()));
         let mut tally = Tally::default();
         let started = Instant::now();
@@ -276,9 +284,27 @@ impl Run {
             };
             let frame = ChildFrame::decode(&body)
                 .map_err(|_| DecodeError::Child(FailureReason::Protocol))?;
+            if self.settings.require_sandbox && !tally.sandbox_checked {
+                self.confirm_sandbox().await?;
+                tally.sandbox_checked = true;
+            }
             if self.handle(frame, framed, tally).await? {
                 return Ok(());
             }
+        }
+    }
+
+    /// The child must have sandboxed itself before it sent its first frame.
+    async fn confirm_sandbox(&self) -> Result<(), DecodeError> {
+        let refused = || DecodeError::Child(FailureReason::Protocol);
+        let pid = self.child_pid.ok_or_else(refused)?;
+        let status = tokio::fs::read_to_string(format!("/proc/{pid}/status"))
+            .await
+            .map_err(|_| refused())?;
+        if crate::sandbox::status_confirms_sandbox(&status) {
+            Ok(())
+        } else {
+            Err(refused())
         }
     }
 

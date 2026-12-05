@@ -39,6 +39,7 @@ pub fn settings() -> ChildSettings {
         reap_grace: Duration::from_millis(300),
         first_audio_timeout: Duration::from_secs(10),
         max_concurrent: 8,
+        require_sandbox: false,
     }
 }
 

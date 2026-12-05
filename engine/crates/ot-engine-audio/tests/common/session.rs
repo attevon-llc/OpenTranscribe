@@ -68,3 +68,34 @@ pub async fn drain(session: &mut DecodeSession) -> (Vec<PcmBlock>, Option<Decode
     }
     (blocks, None)
 }
+
+/// An object that counts the reads made of it.
+pub struct CountingSource {
+    inner: MemorySource,
+    reads: std::sync::atomic::AtomicUsize,
+}
+
+impl CountingSource {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self {
+            inner: MemorySource(bytes),
+            reads: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    pub fn reads(&self) -> usize {
+        self.reads.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl MediaSource for CountingSource {
+    fn len(&self) -> Option<u64> {
+        self.inner.len()
+    }
+
+    async fn read_at(&self, offset: u64, len: u32) -> Result<Bytes, FetchError> {
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.inner.read_at(offset, len).await
+    }
+}

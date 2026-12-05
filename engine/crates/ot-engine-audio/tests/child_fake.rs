@@ -322,3 +322,66 @@ async fn an_unreaped_child_keeps_its_slot_and_is_counted() {
         "counted up, then down once it was gone"
     );
 }
+
+#[tokio::test]
+async fn a_child_that_sandboxed_itself_passes_the_parents_check() {
+    let recorder = Arc::new(Recorder::default());
+    let settings = ChildSettings {
+        require_sandbox: true,
+        ..settings()
+    };
+    let command = ChildCommand {
+        program: common::FAKE_CHILD.into(),
+        args: vec!["sandboxed".into(), "ok".into()],
+    };
+    let decoder = ChildDecoder::with(
+        command,
+        settings,
+        recorder,
+        Arc::new(ot_engine_audio::metrics::NoMetrics),
+    );
+    let mut session = decoder
+        .start(
+            request(0, u64::MAX),
+            Arc::new(MemorySource(pattern(50_000))),
+        )
+        .unwrap();
+    let (blocks, error) = drain(&mut session).await;
+    assert!(error.is_none(), "{error:?}");
+    assert_eq!(
+        blocks.iter().map(|b| b.samples.len()).sum::<usize>(),
+        50_000
+    );
+}
+
+#[tokio::test]
+async fn a_child_that_skipped_the_sandbox_is_refused_before_it_is_served() {
+    let recorder = Arc::new(Recorder::default());
+    let settings = ChildSettings {
+        require_sandbox: true,
+        ..settings()
+    };
+    // The same child, without the `sandboxed` prefix: it asks for bytes right away.
+    let command = ChildCommand {
+        program: common::FAKE_CHILD.into(),
+        args: vec!["ok".into()],
+    };
+    let decoder = ChildDecoder::with(
+        command,
+        settings,
+        recorder,
+        Arc::new(ot_engine_audio::metrics::NoMetrics),
+    );
+    let source = Arc::new(session::CountingSource::new(pattern(50_000)));
+    let session = decoder.start(request(0, u64::MAX), source.clone()).unwrap();
+    let error = session.probe.await.unwrap().unwrap_err();
+    assert!(
+        matches!(error, DecodeError::Child(FailureReason::Protocol)),
+        "{error:?}"
+    );
+    assert_eq!(
+        source.reads(),
+        0,
+        "not one byte was served to an unsandboxed child"
+    );
+}

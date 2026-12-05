@@ -252,6 +252,19 @@ pub fn landlock(readable: &[PathBuf]) -> Result<(), SandboxError> {
     Ok(())
 }
 
+/// Whether the text of `/proc/<pid>/status` shows a child that really is sandboxed: a seccomp
+/// filter installed (`Seccomp: 2`) and no-new-privs set. The parent asks before it serves a
+/// child's first read, so a binary that skipped [`apply`] never gets bytes.
+pub fn status_confirms_sandbox(status: &str) -> bool {
+    let field = |name: &str| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .map(str::trim)
+    };
+    field("Seccomp:") == Some("2") && field("NoNewPrivs:") == Some("1")
+}
+
 /// One allowed syscall and why.
 pub struct Allowed {
     /// The syscall number on this architecture.
@@ -477,6 +490,25 @@ mod tests {
             .map(|n| Ok((*n).to_owned()))
             .collect::<Vec<_>>()
             .into_iter()
+    }
+
+    #[test]
+    fn the_status_check_wants_a_filter_and_no_new_privs() {
+        let status = |seccomp: &str, nnp: &str| {
+            format!("Name:\tx\nNoNewPrivs:\t{nnp}\nSeccomp:\t{seccomp}\nSeccomp_filters:\t2\n")
+        };
+        assert!(status_confirms_sandbox(&status("2", "1")));
+        assert!(!status_confirms_sandbox(&status("0", "1")), "no filter");
+        assert!(
+            !status_confirms_sandbox(&status("1", "1")),
+            "strict mode is not our filter"
+        );
+        assert!(
+            !status_confirms_sandbox(&status("2", "0")),
+            "privileges can still grow"
+        );
+        assert!(!status_confirms_sandbox("Name:\tx\n"), "fields missing");
+        assert!(!status_confirms_sandbox(""));
     }
 
     #[test]

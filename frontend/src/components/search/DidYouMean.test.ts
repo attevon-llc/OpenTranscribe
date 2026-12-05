@@ -20,7 +20,7 @@ describe('DidYouMean', () => {
     const link = await waitFor(() => getByRole('button', { name: 'zyxtrolex' }));
     expect(onApply).not.toHaveBeenCalled();
     await fireEvent.click(link);
-    expect(onApply.mock.calls[0][0].detail).toBe('zyxtrolex');
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ detail: 'zyxtrolex' }));
   });
 
   it('does not ask when the search found enough results', async () => {

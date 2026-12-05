@@ -17,7 +17,8 @@
 #
 # Environment: WN_KERNEL_BUILDER_IMAGE (default ot-kernel-builder:918bbde, built from
 # engine/docker/Dockerfile.kernel-builder), CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0).
-# Steps (WN plan 3.4): 1. kernels build + check in the builder image (no GPU needed);
+# Steps (WN plan 3.4): 1. kernels build + check in the builder image through
+# scripts/kernel-builder.sh (no GPU, no network after its fetch);
 # 2. `ot-whisper-bench kernels --all`; 3. `ot-whisper-bench stages` per model.
 set -euo pipefail
 
@@ -61,12 +62,11 @@ bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml
 
 cd "$LEG_REPO"
 if (( skip_build == 0 )); then
-    leg_step "$step_timeout" docker run --rm --user "$(id -u):$(id -g)" -v "$LEG_REPO:/src" -w /src/engine \
-        -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder "$builder" \
-        cargo xtask kernels build --project whisper
-    leg_step "$step_timeout" docker run --rm --user "$(id -u):$(id -g)" -v "$LEG_REPO:/src" -w /src/engine \
-        -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder "$builder" \
-        cargo xtask kernels check --project whisper
+    # Offline in the pinned image: fetch once with network, then build and check with none.
+    export KERNEL_BUILDER_IMAGE="$builder"
+    leg_step "$step_timeout" "$LEG_REPO/scripts/kernel-builder.sh" fetch
+    leg_step "$step_timeout" "$LEG_REPO/scripts/kernel-builder.sh" build --project whisper
+    leg_step "$step_timeout" "$LEG_REPO/scripts/kernel-builder.sh" check --project whisper --rebuild
 fi
 # --gpu is an nvidia-smi index; CUDA only numbers devices that way under PCI_BUS_ID (its
 # default is FASTEST_FIRST, which on this host makes "1" the A6000 at 84:00).

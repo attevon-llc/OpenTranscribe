@@ -5,20 +5,95 @@
 //! area embeds nothing, so loading it fails with a typed error.
 
 use cudakit::AreaPtx;
+use cudakit::PtxTier;
 
-/// The embedded variants of the `wenc` area (source-only: embeds nothing).
+/// Embeds a variant under exactly the features for which it is the best shipped PTX;
+/// cudakit-build checks every call's masks against the area declarations.
+macro_rules! tier_ptx {
+    ($($variant:tt)*) => {
+        cudakit::embed_tier!(shipped_ptx, shipped_cubin; $($variant)*)
+    };
+}
+
+/// A shipped ptx file from the tier crate that carries it. Const context only: a
+/// run-time call would link every file of every enabled tier crate.
+#[expect(
+    clippy::panic,
+    reason = "const evaluation only: a missing artifact fails the build, never a request"
+)]
+const fn shipped_ptx(path: &str) -> &'static str {
+    if let Some(found) = ot_whisper_ptx_sm75::ptx(path) {
+        return found;
+    }
+    #[cfg(feature = "kernels-sm80")]
+    if let Some(found) = ot_whisper_ptx_sm80::ptx(path) {
+        return found;
+    }
+    panic!("no enabled tier crate ships this ptx file")
+}
+
+/// A shipped cubin file from the tier crate that carries it. Const context only: a
+/// run-time call would link every file of every enabled tier crate.
+#[expect(
+    clippy::panic,
+    reason = "const evaluation only: a missing artifact fails the build, never a request"
+)]
+const fn shipped_cubin(path: &str) -> &'static [u8] {
+    if let Some(found) = ot_whisper_ptx_sm75::cubin(path) {
+        return found;
+    }
+    #[cfg(feature = "kernels-sm80")]
+    if let Some(found) = ot_whisper_ptx_sm80::cubin(path) {
+        return found;
+    }
+    panic!("no enabled tier crate ships this cubin file")
+}
+
+/// The embedded variants of the `wenc` area (built).
 pub(crate) const fn wenc() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/wenc.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }
 
-/// The embedded variants of the `wgelu` area (source-only: embeds nothing).
+/// The embedded variants of the `wgelu` area (built).
 pub(crate) const fn wgelu() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/wgelu.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }
 
-/// The embedded variants of the `wattn` area (source-only: embeds nothing).
+/// The embedded variants of the `wattn` area (built).
 pub(crate) const fn wattn() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75"],
+                "ptx/wattn.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
+        .with(
+            PtxTier::Sm80,
+            tier_ptx!(
+                ["kernels-sm80"],
+                "ptx/wattn.sm80",
+                [80, 86, 89, 90, 120]
+            ),
+        )
 }
 
 /// The embedded variants of the `wdec` area (source-only: embeds nothing).

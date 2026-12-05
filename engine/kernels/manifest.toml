@@ -21,7 +21,7 @@ entry_points = ["topk_chunks", "topk_merge"]
 [[area]]
 project = "whisper"
 name = "wenc"
-state = "source-only"
+state = "built"
 entry_points = [
   "wenc_im2col1",
   "wenc_im2col2",
@@ -35,13 +35,13 @@ entry_points = [
 [[area]]
 project = "whisper"
 name = "wgelu"
-state = "source-only"
+state = "built"
 entry_points = ["wgelu_erf"]
 
 [[area]]
 project = "whisper"
 name = "wattn"
-state = "source-only"
+state = "built"
 entry_points = ["wattn_enc_flash_f16"]
 
 [[area]]

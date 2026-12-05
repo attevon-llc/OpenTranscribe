@@ -59,29 +59,35 @@ changes it everywhere in the table and rebuilds every area.
 
 ## Rebuilding the artifacts
 
-The builder needs no GPU: cuda-oxide and ptxas only compile. From the repository root:
+The builder needs no GPU: cuda-oxide and ptxas only compile, and it needs no network either.
+`scripts/kernel-builder.sh` runs every build and check in the pinned image with
+`--network none` and `cargo --offline --locked`, against crates fetched once by its `fetch`
+step (`cargo fetch --locked` of `engine/Cargo.lock` and of each kernel crate's lock, into
+`.claude/tmp/kernel-builder-cargo/`; see
+[cargo fetch](https://doc.rust-lang.org/cargo/commands/cargo-fetch.html) and
+[`net.offline`](https://doc.rust-lang.org/cargo/reference/config.html#netoffline)). From the
+repository root:
 
 ```bash
 # 1. The builder image (once per pin change; the probe build warms cuda-oxide's backend).
 docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:918bbde engine/docker
 
-# 2. Build every area (or name areas: `... kernels build topk`). This writes the PTX, cubins,
-#    per-area manifests and tier crates, flips the areas to `state = "built"`, regenerates the
-#    embed module, and ends with the full check.
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
-  -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
-  ot-kernel-builder:918bbde cargo xtask kernels build
+# 2. The one step with network: fetch the crates (again after any Cargo.lock change).
+scripts/kernel-builder.sh fetch
 
-# 3. Byte-for-byte proof: rebuild the cubins from the committed PTX and compare.
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
-  -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
-  ot-kernel-builder:918bbde cargo xtask kernels check --rebuild
+# 3. Build every area (or name areas: `... build --project ot-engine topk`). This writes the
+#    PTX, cubins, per-area manifests and tier crates, flips the areas to `state = "built"`,
+#    regenerates the embed module, and ends with the full check.
+scripts/kernel-builder.sh build
 
-# 4. On the host: the workspace builds with the kernels on, and the gates pass.
+# 4. Byte-for-byte proof: rebuild the cubins from the committed PTX and compare.
+scripts/kernel-builder.sh check --rebuild
+
+# 5. On the host: the workspace builds with the kernels on, and the gates pass.
 (cd engine && cargo build -p ot-engine-gpu --features kernels && cargo xtask kernels check)
 ```
 
-Commit everything step 2 changed: `engine/kernels/manifest.toml`,
+Commit everything step 3 changed: `engine/kernels/manifest.toml`,
 `engine/kernels/manifests/`, `engine/crates/ot-ptx-*/` and
 `engine/crates/ot-engine-gpu/src/embedded.rs`.
 
@@ -93,7 +99,11 @@ move or a new cubin architecture.
 It reads files only, so it runs in CI (`engine.yml`) and as the `engine-kernels` pre-commit
 hook (`scripts/engine-cargo-hook.sh kernels`):
 
-- **cudakit-build's check** over every built area: source and PTX hashes, PTX header and ISA
+- **cudakit-build's check** over every built area (a project may mix built and source-only
+  areas: cudakit-build sees only the built ones, on a staging copy of the kernel crate without
+  the source-only areas' modules, so each area's source hash covers the shared files and its own
+  module only, whatever state the other areas are in; editing a source-only area never stales a
+  built one): source and PTX hashes, PTX header and ISA
   limit, entry points equal across an area's variants, the complete cubin matrix and hashes,
   the generated tier crates, and the feature and architecture masks of every embed.
 - **Entry points:** each name in `manifest.toml` is a `#[kernel] pub fn` in the area's source
@@ -142,12 +152,13 @@ section 2.4) are one cudakit-build project, so they build, check and hand over o
 | `wattn` | sm75 (traps), sm80 | `wattn_enc_flash_f16`: fused encoder attention on `mma.sync` and `cp.async`; the host drops the trapping sm75 variant, so a Turing card fails to load it with a typed error | LN-B1 |
 | `wdec`, `wsearch`, `walign`, `wmel` | sm75 | decoder step, search, alignment and log-mel kernels | LN-B2..B4 |
 
-Build and check them like the engine's, naming the project:
+Build and check them like the engine's, naming the project. Areas build one batch at a time;
+the rest stay source-only and keep changing without breaking the build or the check:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src/engine \
-  -e CARGO_TARGET_DIR=/src/.claude/tmp/cargo-target/kernel-builder \
-  ot-kernel-builder:918bbde cargo xtask kernels build --project whisper wenc wgelu wattn
+scripts/kernel-builder.sh fetch
+scripts/kernel-builder.sh build --project whisper wenc wgelu wattn
+scripts/kernel-builder.sh check --project whisper --rebuild
 ```
 
 Every kernel has a host reference in `ot-whisper/src/reference/` and a kernel-leg case in

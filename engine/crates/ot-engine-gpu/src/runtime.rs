@@ -6,9 +6,11 @@
 //! when the build ships one, else the PTX for the driver to JIT, never a silent substitute
 //! (cudakit's guide, section 4). The profile is driver-only: the kernels call no library.
 
-use cudakit::{
-    AreaPtx, ExtraSymbols, KernelArea, LibraryPolicy, Options, Profile, PtxTier, TierSet,
-};
+use cudakit::{AreaPtx, ExtraSymbols, KernelArea, LibraryPolicy, Profile, PtxTier, TierSet};
+
+/// How to open the runtime (tier limit, forced PTX JIT), re-exported so callers need no
+/// direct cudakit dependency.
+pub use cudakit::Options;
 
 /// The build policy: the tiers these features embed, the tiers with shipped kernels, and the
 /// feature to name when a tier is missing.

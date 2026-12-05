@@ -11,7 +11,12 @@
 //! `kernels-*`) runs the kernels.
 
 #[cfg(feature = "kernels-sm75")]
-#[expect(unsafe_code, reason = "kernel launches and pinned allocation are driver FFI")]
+pub mod bench;
+#[cfg(feature = "kernels-sm75")]
+#[expect(
+    unsafe_code,
+    reason = "kernel launches and pinned allocation are driver FFI"
+)]
 mod device;
 
 #[cfg(feature = "kernels-sm75")]

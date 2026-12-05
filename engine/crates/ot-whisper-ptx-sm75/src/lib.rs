@@ -17,6 +17,10 @@ const PTX: &[(&str, &str)] = files! { include_str;
     "wenc.sm75.ptx",
     "wgelu.sm75.ptx",
     "wattn.sm75.ptx",
+    "wdec.sm75.ptx",
+    "wsearch.sm75.ptx",
+    "walign.sm75.ptx",
+    "wmel.sm75.ptx",
 };
 
 const CUBINS: &[(&str, &[u8])] = files! { include_bytes;
@@ -38,6 +42,30 @@ const CUBINS: &[(&str, &[u8])] = files! { include_bytes;
     "wattn.sm75.sm_89.cubin",
     "wattn.sm75.sm_90.cubin",
     "wattn.sm75.sm_120.cubin",
+    "wdec.sm75.sm_75.cubin",
+    "wdec.sm75.sm_80.cubin",
+    "wdec.sm75.sm_86.cubin",
+    "wdec.sm75.sm_89.cubin",
+    "wdec.sm75.sm_90.cubin",
+    "wdec.sm75.sm_120.cubin",
+    "wsearch.sm75.sm_75.cubin",
+    "wsearch.sm75.sm_80.cubin",
+    "wsearch.sm75.sm_86.cubin",
+    "wsearch.sm75.sm_89.cubin",
+    "wsearch.sm75.sm_90.cubin",
+    "wsearch.sm75.sm_120.cubin",
+    "walign.sm75.sm_75.cubin",
+    "walign.sm75.sm_80.cubin",
+    "walign.sm75.sm_86.cubin",
+    "walign.sm75.sm_89.cubin",
+    "walign.sm75.sm_90.cubin",
+    "walign.sm75.sm_120.cubin",
+    "wmel.sm75.sm_75.cubin",
+    "wmel.sm75.sm_80.cubin",
+    "wmel.sm75.sm_86.cubin",
+    "wmel.sm75.sm_89.cubin",
+    "wmel.sm75.sm_90.cubin",
+    "wmel.sm75.sm_120.cubin",
 };
 
 /// The PTX at `path`, such as `ptx/wenc.sm75.ptx`, if this tier ships it

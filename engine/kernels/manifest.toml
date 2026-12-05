@@ -47,7 +47,7 @@ entry_points = ["wattn_enc_flash_f16"]
 [[area]]
 project = "whisper"
 name = "wdec"
-state = "source-only"
+state = "built"
 entry_points = [
   "wdec_embed",
   "wdec_kv_write",
@@ -65,7 +65,7 @@ entry_points = [
 [[area]]
 project = "whisper"
 name = "wsearch"
-state = "source-only"
+state = "built"
 entry_points = [
   "wsearch_rules",
   "wsearch_argmax",
@@ -78,11 +78,11 @@ entry_points = [
 [[area]]
 project = "whisper"
 name = "walign"
-state = "source-only"
+state = "built"
 entry_points = ["walign_norm", "walign_post"]
 
 [[area]]
 project = "whisper"
 name = "wmel"
-state = "source-only"
+state = "built"
 entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]

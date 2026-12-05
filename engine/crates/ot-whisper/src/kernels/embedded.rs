@@ -96,22 +96,54 @@ pub(crate) const fn wattn() -> AreaPtx {
         )
 }
 
-/// The embedded variants of the `wdec` area (source-only: embeds nothing).
+/// The embedded variants of the `wdec` area (built).
 pub(crate) const fn wdec() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/wdec.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }
 
-/// The embedded variants of the `wsearch` area (source-only: embeds nothing).
+/// The embedded variants of the `wsearch` area (built).
 pub(crate) const fn wsearch() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/wsearch.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }
 
-/// The embedded variants of the `walign` area (source-only: embeds nothing).
+/// The embedded variants of the `walign` area (built).
 pub(crate) const fn walign() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/walign.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }
 
-/// The embedded variants of the `wmel` area (source-only: embeds nothing).
+/// The embedded variants of the `wmel` area (built).
 pub(crate) const fn wmel() -> AreaPtx {
     AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/wmel.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
 }

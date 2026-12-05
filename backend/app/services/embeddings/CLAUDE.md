@@ -54,6 +54,31 @@ DB-backed (`../search/space_queries.py`, `../search/space_registry.py` for the a
 `tests/unit/test_local_adapter_absent.py` fails on any torch / sentence-transformers import
 under `services/embeddings/` or `services/search/` (D21).
 
+### Per-tenant routing (#978 SM-B): `../search/space_routing.py`
+
+`resolve(organization_id)` (`None` = personal) is the ONE way a chunk-plane caller learns where a
+tenant lives: a `SpaceHandle` with the tenant's `read_alias` / `write_alias`, its `provider`, its
+`stamp` (the `embedding_space` value) and the verdict of its served-model check. One model per
+tenant; tenants share a space (and an index family) when they share a model. Rules:
+
+- **A query embeds with `handle.provider` and targets `handle.read_alias`**, built only by
+  `semantic_clause.semantic_clause(query, k, space=handle, ...)`, which keeps the per-user ACL
+  pre-filter INSIDE the kNN. Query vectors are cached per provider object, so two spaces never
+  share one.
+- **`handle.semantic_available` is False** for a space in `registry.mismatched_spaces()` or with no
+  usable provider (a named space needs `SEARCH_EMBEDDING_PROVIDER=remote`). Readers answer BM25
+  only with the BM25-fallback flag; writers refuse (`EmbeddingProviderError`, the task retries).
+  A handle never borrows another space's model.
+- **The original family** (historical aliases) is the tenant whose space matches the identity its
+  live index recorded (`SpaceIdentity.matches`, so the unpinned v476 seed matches a pinned index).
+  Its documents stamp `default`; a named family stamps its space key.
+- **The tenant of a document is its `organization_id` stamp**: `indexing/bulk.py` routes a write by
+  it, the same field every reader's tenant gate keys on. Deletes, counts, prunes and every rewrite
+  (ACL, availability, rename, tags, backfill, erasure, surveys) go through `transcript_chunks_all`.
+- A flip during a read is retried once (`retried_across_flip`, on `search`, `search_summary_plane`
+  and chat retrieval); the chat retrieval cache keys on `space_token` (space key + flip generation).
+- `tests/unit/test_chunks_index_read_write_discipline.py` polices all of it.
+
 ## Gotchas
 
 - Metrics go through `telemetry.py`, which resolves `app.core.metrics` functions at call time

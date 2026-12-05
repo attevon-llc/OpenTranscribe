@@ -34,6 +34,7 @@ from opensearchpy.exceptions import OpenSearchException
 from redis.exceptions import RedisError
 
 from app.services.search.chunk_retrieval import ChunkHit
+from app.services.search.space_routing import SpaceHandle
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +119,16 @@ def scope_hash(file_uuids: list[str] | None, speakers: list[str] | None = None) 
     return hashlib.sha256(f"{files_part}|{speakers_part}".encode()).hexdigest()[:16]
 
 
+def space_token(space: SpaceHandle) -> str:
+    """Names the vector space AND the tenant's flip generation a retrieval was made in.
+
+    A cached result and a cached query vector are only valid in the space that produced them:
+    after a tenant move the same text retrieves other chunks, and its vector means nothing
+    next to the old model's.
+    """
+    return f"{space.space_key}.g{space.generation}"
+
+
 def cache_key(
     *,
     user_id: int,
@@ -126,6 +137,7 @@ def cache_key(
     scope_digest: str,
     settings_rev: str,
     search_mode: str,
+    space: SpaceHandle,
     corpus_rev: str | None = None,
     text_fields_preset: str = "default",
 ) -> str:
@@ -133,7 +145,8 @@ def cache_key(
 
     The key binds everything that can change the answer: who is asking, in which
     tenant, the normalized question, the resolved file scope, the admin settings
-    revision, the retrieval mode, and the corpus version. Miss on any of them.
+    revision, the retrieval mode, the corpus version and the tenant's vector space and its
+    generation (:func:`space_token`). Miss on any of them.
 
     Args:
         text_fields_preset: The #506 BM25 field preset (see
@@ -150,7 +163,7 @@ def cache_key(
     corpus = corpus_rev if corpus_rev is not None else corpus_version()
     material = (
         f"{_normalize(query)}|{scope_digest}|{settings_rev}|{search_mode}|c{corpus}"
-        f"|tf{text_fields_preset}"
+        f"|tf{text_fields_preset}|s{space_token(space)}"
     )
     digest = hashlib.sha256(material.encode()).hexdigest()[:32]
     return _KEY.format(user_id=user_id, org=organization_id or 0, digest=digest)
@@ -221,18 +234,19 @@ _SEMANTIC_HISTORY = 50
 DEFAULT_LEG_KIND = "main"
 
 
-def _embed_query(text: str) -> list[float] | None:
-    """Embed a question with the active search-embedding provider (None on any failure).
+def _embed_query(text: str, space: SpaceHandle) -> list[float] | None:
+    """Embed a question with the tenant space's provider (None on any failure).
 
-    The provider is the one search uses (``services/embeddings``, #1232): ML Commons
-    ``_predict`` by default, or the app-side model, so the cache compares vectors from the
-    same space the retrieval queried.
+    The provider is the one search uses for that space (``services/embeddings``, #1232): ML
+    Commons ``_predict`` by default, or the app-side model, so the cache compares vectors from
+    the same space the retrieval queried. A space with no usable provider yields None.
     """
     from app.services.embeddings import EmbeddingProviderError
-    from app.services.embeddings import get_embedding_provider
 
+    if not space.semantic_available or space.provider is None:
+        return None
     try:
-        return get_embedding_provider().embed_query(text)
+        return space.provider.embed_query(text)
     except (EmbeddingProviderError, OpenSearchException):  # an enhancement, never a dependency
         logger.debug("Chat semantic cache embedding failed", exc_info=True)
     return None
@@ -258,6 +272,7 @@ def find_semantic_match(
     scope_digest: str,
     settings_rev: str,
     threshold: float,
+    space: SpaceHandle,
     leg_kind: str = DEFAULT_LEG_KIND,
 ) -> tuple[list[ChunkHit], list[float]] | None:
     """Find a recent near-identical question's cached retrieval.
@@ -271,7 +286,7 @@ def find_semantic_match(
         miss via :func:`remember_semantic` so the caller need not re-embed —
         here, ``None`` means no usable match (or embedding was unavailable).
     """
-    embedding = _embed_query(query)
+    embedding = _embed_query(query, space)
     if embedding is None:
         return None
 
@@ -298,6 +313,7 @@ def find_semantic_match(
             entry.get("scope") != scope_digest
             or entry.get("rev") != settings_rev
             or entry.get("corpus") != corpus
+            or entry.get("space") != space_token(space)
         ):
             continue
         score = _cosine(embedding, entry.get("vector") or [])
@@ -356,6 +372,7 @@ def remember_semantic(
     scope_digest: str,
     settings_rev: str,
     ttl_seconds: int,
+    space: SpaceHandle,
     embedding: list[float] | None = None,
     leg_kind: str = DEFAULT_LEG_KIND,
 ) -> None:
@@ -369,7 +386,7 @@ def remember_semantic(
     """
     if ttl_seconds <= 0:
         return
-    vector = embedding if embedding is not None else _embed_query(query)
+    vector = embedding if embedding is not None else _embed_query(query, space)
     if vector is None:
         return
 
@@ -381,6 +398,7 @@ def remember_semantic(
             "scope": scope_digest,
             "rev": settings_rev,
             "corpus": corpus_version(),
+            "space": space_token(space),
         }
     )
     try:

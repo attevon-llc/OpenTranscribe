@@ -9,11 +9,11 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.result_processing import _process_inner_hits
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
 from app.services.search.semantic_clause import semantic_clause
+from app.services.search.space_routing import SpaceHandle
 
 if TYPE_CHECKING:
     from app.services.search.hybrid_search_service import HybridSearchService
@@ -211,6 +211,8 @@ def _search_with_two_phase(
     has_speaker_filter: bool,
     search_pipeline: str,
     sources: frozenset[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> SearchResponse:
     """Two-phase search for non-relevance sorts with hybrid mode.
 
@@ -238,6 +240,7 @@ def _search_with_two_phase(
         search_pipeline: The fusion pipeline id resolved for this request
             (#363). Passed down rather than re-read from settings so an A/B
             arm cannot lose its strategy on the way to the wire.
+        space: The tenant's space; both phases read its alias and embed with its model.
 
     Returns:
         SearchResponse with correctly sorted and paginated results.
@@ -246,10 +249,11 @@ def _search_with_two_phase(
     if not client:
         return service._empty_response(query, page, page_size)
 
-    model_id = service._get_neural_model_id()
+    model_id = service._model_id_for(space)
     semantic = semantic_clause(
         search_query or query,
         settings.SEARCH_RRF_WINDOW_SIZE,
+        space=space,
         model_id=model_id,
         filters=filters,
     )
@@ -270,6 +274,7 @@ def _search_with_two_phase(
             use_neural=False,
             search_pipeline=search_pipeline,
             sources=sources,
+            space=space,
         )
 
     search_fields = service._get_search_fields(has_speaker_filter, sources=sources)
@@ -314,7 +319,7 @@ def _search_with_two_phase(
 
     try:
         phase1_resp = client.search(
-            index=read_alias(),
+            index=space.read_alias,
             body=phase1_body,
             params={"search_pipeline": search_pipeline},
         )
@@ -336,6 +341,7 @@ def _search_with_two_phase(
             has_speaker_filter=has_speaker_filter,
             use_neural=False,
             search_pipeline=search_pipeline,
+            space=space,
         )
 
     p1_ms = round((time.time() - t_p1) * 1000)
@@ -441,7 +447,7 @@ def _search_with_two_phase(
 
     try:
         phase2_resp = client.search(
-            index=read_alias(),
+            index=space.read_alias,
             body=phase2_body,
         )
     except OpenSearchException as e:

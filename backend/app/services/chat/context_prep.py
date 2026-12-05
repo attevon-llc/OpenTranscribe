@@ -40,7 +40,7 @@ from app.services.chat.trace import QueryStage
 from app.services.chat.trace import TraceRecorder
 from app.services.chat.trace import emit as emit_trace
 from app.services.chat.turn import _check_cancelled
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.space_routing import resolve
 
 if TYPE_CHECKING:
     from app.core.config import Settings
@@ -181,7 +181,7 @@ def _run_serial_pipeline(
             decision,
             session_factory=session_scope,
             client=get_opensearch_client(),
-            index=read_alias(),
+            index=resolve(organization_id).read_alias,
             user_id=user_id,
             organization_id=organization_id,
             file_uuids=file_uuids,
@@ -672,7 +672,7 @@ def _prepare_context(
         meta=meta,
     )
     masked = _merge_evidence(masked, digest_masked, result, meta=meta, recorder=recorder)
-    _record_languages(session_scope, file_uuids, masked, meta)
+    _record_languages(session_scope, organization_id, file_uuids, masked, meta)
     _record_retrieval_diagnostics(result, file_uuids, speakers, meta)
 
     synthesis_block, enrichment_calls = _maybe_run_enrichment(

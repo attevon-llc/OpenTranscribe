@@ -95,9 +95,9 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 ## Conventions / patterns
 
-- **Versioned indices, two aliases (#1232 A):** reads `read_alias()` (one live index), rewrites the
-  write alias `OPENSEARCH_CHUNKS_INDEX` (live + building/retained), `mget` a concrete index;
-  `test_chunks_index_read_write_discipline.py` enforces it. Detail: `notes/reindex-and-model-switch.md`.
+- **Versioned indices, one family per vector space (#1232 A, #978 SM-B):** a tenant reads
+  `space_routing.resolve(org).read_alias` (never bare `read_alias()`), bulk-writes its family's write alias,
+  deletes/counts/rewrites via `all_alias()`; `mget` a concrete index. `test_chunks_index_read_write_discipline.py`; `../embeddings/CLAUDE.md`.
 - Neural search on by default (`OPENSEARCH_NEURAL_SEARCH_ENABLED=true`); default model
   `all-MiniLM-L6-v2` (384d, 80 MB). Tiers in `core/embedding_models.py:OPENSEARCH_EMBEDDING_MODELS`
   (fast 384d / balanced 768d / best, English + multilingual). Offline pre-fetch:

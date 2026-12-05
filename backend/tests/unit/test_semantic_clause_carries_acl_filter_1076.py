@@ -23,6 +23,8 @@ import pytest
 
 from app.services.search.collapse_bodies import _build_collapsed_search_body
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 
 pytestmark = [pytest.mark.unit]
 
@@ -52,11 +54,18 @@ def service(monkeypatch: pytest.MonkeyPatch) -> HybridSearchService:
 
 def _body(svc: HybridSearchService, *, starved: bool, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(
-        HybridSearchService, "_bm25_leg_is_starved", lambda self, clause, filters: starved
+        HybridSearchService, "_bm25_leg_is_starved", lambda self, clause, filters, space: starved
     )
     filters = svc._build_filters(USER_ID, None, None, None, None)
     body, _ = _build_collapsed_search_body(
-        svc, "a question about meaning", filters, 1, 20, False, True
+        svc,
+        "a question about meaning",
+        filters,
+        1,
+        20,
+        False,
+        True,
+        space=original_space(ServerSideProvider()),
     )
     return body, filters
 

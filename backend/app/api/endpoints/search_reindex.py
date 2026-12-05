@@ -17,7 +17,6 @@ from app.models.user import User
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.platform_access import TenancyMode
 from app.services.request_context import RequestContext
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.reindex_cancel import LEGACY_CANCEL_VALUE
 from app.services.search.reindex_cancel import cancel_requested
 from app.services.search.reindex_cancel import clear_fanout
@@ -25,6 +24,7 @@ from app.services.search.reindex_cancel import read_fanout
 from app.services.search.reindex_cancel import request_cancel
 from app.services.search.reindex_lock import ReindexLockUnavailableError
 from app.services.search.reindex_lock import running_reindex_run_id as _running_reindex_run_id
+from app.services.search.space_routing import resolve
 from app.services.search_reindex_queries import count_indexable_files
 from app.services.search_reindex_queries import titles_for_uuids
 
@@ -370,7 +370,7 @@ def reindex_status(
     if opensearch_client:
         try:
             count_response = opensearch_client.search(
-                index=read_alias(),
+                index=resolve(ctx.org_id).read_alias,
                 body={
                     "size": 0,
                     "query": {

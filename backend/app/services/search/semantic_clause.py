@@ -14,6 +14,12 @@ A ``bool.filter`` around the clause alone is a post-filter on the ``k`` nearest 
 WHOLE index, which another tenant's near-duplicates can fill, silently emptying the leg for
 the caller (#1076 S2). Callers still wrap the clause in ``bool.must`` beside the same filters.
 
+Every clause is built for ONE tenant space (#978 SM-B, ``space_routing.SpaceHandle``): the query
+is embedded by that space's provider, so it is compared only with vectors the same model made,
+and it is sent to that space's read alias. A space whose served model failed its check (or that
+has no provider) builds no clause at all: the caller answers BM25 only, never with another
+space's model.
+
 A provider failure returns ``None`` and counts a fallback; callers then build their BM25-only
 body, exactly as when neural search is unavailable. It never raises into a handler.
 ``tests/unit/test_semantic_clause_single_builder.py`` fails on an inline clause anywhere else.
@@ -21,28 +27,29 @@ body, exactly as when neural search is unavailable. It never raises into a handl
 
 from __future__ import annotations
 
-import functools
 import logging
+import threading
+from collections import OrderedDict
 from typing import Any
 
 from app.core.config import settings
-from app.services.embeddings import factory
 from app.services.embeddings import telemetry
 from app.services.embeddings.base import EmbeddingProvider
 from app.services.embeddings.types import EmbeddingProviderError
 from app.services.search.query_syntax import SyntaxQuery
+from app.services.search.space_routing import SpaceHandle
 
 logger = logging.getLogger(__name__)
 
-#: Query vectors kept per process. Keyed by (model, revision, text), so chat fan-out legs
-#: and pagination embed a query once. No invalidation is needed: the key is the full input
-#: of a deterministic function, and a model switch changes the key.
+#: Query vectors kept per process, keyed by (provider object, text): a provider belongs to one
+#: space and one model, so two tenants never share an entry, chat fan-out legs and pagination
+#: embed a query once, and a model switch builds a new provider and so a new key. The entry keeps
+#: the provider itself so a recycled ``id`` can never match another provider's vector.
 _QUERY_CACHE_SIZE = 2048
-
-
-def get_embedding_provider() -> EmbeddingProvider:
-    """The active provider (indirection so tests patch it where it is looked up)."""
-    return factory.get_embedding_provider()
+_query_cache: OrderedDict[tuple[int, str], tuple[EmbeddingProvider, tuple[float, ...]]] = (
+    OrderedDict()
+)
+_query_cache_lock = threading.Lock()
 
 
 def semantic_search_enabled() -> bool:
@@ -50,32 +57,44 @@ def semantic_search_enabled() -> bool:
     return settings.OPENSEARCH_NEURAL_SEARCH_ENABLED
 
 
-def app_provider_active() -> bool:
-    """True when queries are embedded here rather than inside OpenSearch."""
-    return not get_embedding_provider().server_side
+def app_provider_active(space: SpaceHandle) -> bool:
+    """True when ``space``'s queries are embedded here rather than inside OpenSearch."""
+    return space.provider is not None and not space.server_side
 
 
-@functools.lru_cache(maxsize=_QUERY_CACHE_SIZE)
-def _cached_vector(model: str, revision: str | None, text: str) -> tuple[float, ...]:
-    del model, revision  # part of the cache key only
-    return tuple(get_embedding_provider().embed_query(text))
+def _cached_vector(provider: EmbeddingProvider, text: str) -> tuple[float, ...]:
+    key = (id(provider), text)
+    with _query_cache_lock:
+        entry = _query_cache.get(key)
+        if entry is not None and entry[0] is provider:
+            _query_cache.move_to_end(key)
+            return entry[1]
+    vector = tuple(provider.embed_query(text))
+    with _query_cache_lock:
+        _query_cache[key] = (provider, vector)
+        while len(_query_cache) > _QUERY_CACHE_SIZE:
+            _query_cache.popitem(last=False)
+    return vector
 
 
 def clear_query_vector_cache() -> None:
     """Forget cached query vectors (tests, and after a model switch)."""
-    _cached_vector.cache_clear()
+    with _query_cache_lock:
+        _query_cache.clear()
 
 
-def query_vector(text: str) -> list[float] | None:
-    """Embed a query with the active app provider; ``None`` (and a counted fallback) on failure.
+def query_vector(text: str, space: SpaceHandle) -> list[float] | None:
+    """Embed a query in ``space`` with its app provider; ``None`` (and a counted fallback) if not.
 
     Exceptions are not cached by ``lru_cache``, so the next request retries the provider.
     """
-    spec = get_embedding_provider().spec
+    provider = space.provider
+    if provider is None or provider.server_side or space.mismatch is not None:
+        return None
     if isinstance(text, SyntaxQuery):
         text = text.parsed.semantic_text
     try:
-        return list(_cached_vector(spec.model, spec.revision, text))
+        return list(_cached_vector(provider, text))
     except EmbeddingProviderError as exc:
         logger.warning("Query embedding failed (%s); answering BM25-only", exc.reason)
         telemetry.count_semantic_fallback(exc.reason)
@@ -105,6 +124,7 @@ def semantic_clause(
     query: str,
     k: int,
     *,
+    space: SpaceHandle,
     model_id: str | None,
     filters: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
@@ -113,6 +133,7 @@ def semantic_clause(
     Args:
         query: The text to match semantically.
         k: Nearest neighbours to retrieve.
+        space: The tenant's space; its provider embeds the query.
         model_id: The ML Commons model id; required by the ``opensearch`` provider, ignored
             by app providers.
         filters: Filter clauses every returned chunk must satisfy; pre-filtered inside the
@@ -120,17 +141,20 @@ def semantic_clause(
             ``bool.filter``.
 
     Returns:
-        ``{"neural": ...}`` or ``{"knn": ...}``, or ``None`` (no model id, or the app provider
-        failed: the caller answers BM25-only).
+        ``{"neural": ...}`` or ``{"knn": ...}``, or ``None`` (the space has no usable provider,
+        no model id, or the app provider failed: the caller answers BM25-only).
     """
+    if not space.semantic_available:
+        telemetry.count_semantic_fallback(space.mismatch or "no_provider")
+        return None
     prefilter = _syntax_prefilter(query, filters)
-    if get_embedding_provider().server_side:
+    if space.server_side:
         if not model_id:
             return None
         text = query.parsed.semantic_text if isinstance(query, SyntaxQuery) else query
         spec = {"query_text": text, "model_id": model_id, "k": k, **prefilter}
         return {"neural": {"embedding": spec}}
-    vector = query_vector(query)
+    vector = query_vector(query, space)
     if vector is None:
         return None
     return {"knn": {"embedding": {"vector": vector, "k": k, **prefilter}}}

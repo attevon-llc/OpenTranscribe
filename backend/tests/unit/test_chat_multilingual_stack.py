@@ -54,18 +54,25 @@ def _session() -> Session:
     return cast("Session", _StubSession())
 
 
+def _use_models(monkeypatch: pytest.MonkeyPatch, by_tenant: dict[int | None, str]) -> None:
+    """Give each tenant a space whose model has the stated language type (catalog stub)."""
+    catalog = {
+        f"huggingface/stub/{org}": {"language_type": kind, "languages": ["multilingual"]}
+        for org, kind in by_tenant.items()
+    }
+    monkeypatch.setattr(
+        "app.core.embedding_models.OPENSEARCH_EMBEDDING_MODELS", catalog, raising=False
+    )
+
+    def _resolve(organization_id: int | None):
+        return SimpleNamespace(spec=SimpleNamespace(model=f"stub/{organization_id}"))
+
+    monkeypatch.setattr("app.services.search.space_routing.resolve", _resolve)
+
+
 def _use_model(monkeypatch: pytest.MonkeyPatch, language_type: str) -> None:
-    """Point the resolver at a registry entry of the given kind."""
-    monkeypatch.setattr(
-        "app.services.search.settings_service.get_search_embedding_model",
-        lambda: "stub-model",
-        raising=False,
-    )
-    monkeypatch.setattr(
-        "app.core.embedding_models.OPENSEARCH_EMBEDDING_MODELS",
-        {"stub-model": {"language_type": language_type, "languages": ["multilingual"]}},
-        raising=False,
-    )
+    """Point the personal tenant's space at a model of the given kind."""
+    _use_models(monkeypatch, {None: language_type})
 
 
 # ---------------------------------------------------------------------------
@@ -75,14 +82,14 @@ def test_a_multilingual_model_reports_open_support(monkeypatch: pytest.MonkeyPat
     """The defect: a correctly-configured multilingual deployment was told it wasn't."""
     _use_model(monkeypatch, "multilingual")
 
-    assert supported_rag_languages(_session()) is lang_mod.ALL_LANGUAGES
+    assert supported_rag_languages(_session(), None) is lang_mod.ALL_LANGUAGES
 
 
 def test_an_english_model_still_reports_english_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """The control: the default deployment's behaviour must not move."""
     _use_model(monkeypatch, "english")
 
-    assert supported_rag_languages(_session()) == SUPPORTED_RAG_LANGUAGES
+    assert supported_rag_languages(_session(), None) == SUPPORTED_RAG_LANGUAGES
 
 
 def test_an_unresolvable_model_fails_closed_to_english(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -92,23 +99,29 @@ def test_an_unresolvable_model_fails_closed_to_english(monkeypatch: pytest.Monke
     is the one wrong answer that hides a real failure instead of annoying someone.
     """
 
-    def _boom() -> str:
-        raise RuntimeError("settings unavailable")
+    def _boom(organization_id: int | None) -> None:
+        raise RuntimeError("space unavailable")
 
-    monkeypatch.setattr(
-        "app.services.search.settings_service.get_search_embedding_model",
-        _boom,
-        raising=False,
-    )
+    monkeypatch.setattr("app.services.search.space_routing.resolve", _boom)
 
-    assert supported_rag_languages(_session()) == SUPPORTED_RAG_LANGUAGES
+    assert supported_rag_languages(_session(), None) == SUPPORTED_RAG_LANGUAGES
+
+
+def test_each_tenant_is_judged_by_its_own_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tenants can use different models (#978): one org's multilingual space must not
+    silence, or trigger, the English-only warning of another."""
+    _use_models(monkeypatch, {None: "english", 7: "multilingual", 8: "english"})
+
+    assert supported_rag_languages(_session(), 7) is lang_mod.ALL_LANGUAGES
+    assert supported_rag_languages(_session(), 8) == SUPPORTED_RAG_LANGUAGES
+    assert supported_rag_languages(_session(), None) == SUPPORTED_RAG_LANGUAGES
 
 
 def test_no_session_means_english(monkeypatch: pytest.MonkeyPatch) -> None:
     """Callers with no session cannot know the configuration; they get the safe answer."""
     _use_model(monkeypatch, "multilingual")
 
-    assert supported_rag_languages(None) == SUPPORTED_RAG_LANGUAGES
+    assert supported_rag_languages(None, None) == SUPPORTED_RAG_LANGUAGES
 
 
 def test_open_support_makes_no_language_unsupported() -> None:

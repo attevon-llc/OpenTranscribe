@@ -23,6 +23,8 @@ import pytest
 import app.services.search.hybrid_search_service as hss
 from app.core.config import settings
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 
 SETTING_NAME = "SEARCH_SEMANTIC_HIGH_CONFIDENCE"
 
@@ -137,6 +139,7 @@ def test_starved_bm25_arm_is_reachable_and_never_labels_confidence(monkeypatch):
         use_neural=True,
         sort_by="relevance",
         sort_order="desc",
+        space=original_space(ServerSideProvider()),
     )
 
     # The starvation check really ran, and really found zero keyword matches.
@@ -178,6 +181,7 @@ def test_starved_bm25_arm_high_raw_cosine_still_unlabeled(monkeypatch):
         use_neural=True,
         sort_by="relevance",
         sort_order="desc",
+        space=original_space(ServerSideProvider()),
     )
     assert needs_pipeline is False
 
@@ -292,6 +296,7 @@ def test_backfill_starved_groups_never_labels_confidence(monkeypatch):
         sort_by="relevance",
         sort_order="desc",
         query="widgets",
+        space=original_space(ServerSideProvider()),
     )
     assert len(grouped) == 1
     assert grouped[0].semantic_confidence == ""

@@ -22,12 +22,14 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
 from app.services.opensearch_service import get_opensearch_client
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.fusion import FusionConfig
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_infra import ensure_fusion_pipeline
 from app.services.search.semantic_clause import semantic_clause
+from app.services.search.space_routing import SpaceHandle
+from app.services.search.space_routing import resolve
+from app.services.search.space_routing import retried_across_flip
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +277,8 @@ def _build_body(
     service: HybridSearchService,
     search_mode: str = "hybrid",
     text_fields: list[str] | None = None,
+    *,
+    space: SpaceHandle,
 ) -> dict[str, Any]:
     """Build the retrieval body for the requested mode.
 
@@ -309,7 +313,9 @@ def _build_body(
     ]
 
     neural_clause = (
-        semantic_clause(query, dynamic_rrf_window(size), model_id=model_id, filters=filters)
+        semantic_clause(
+            query, dynamic_rrf_window(size), space=space, model_id=model_id, filters=filters
+        )
         if use_neural
         else None
     )
@@ -350,6 +356,7 @@ def _is_fused(body: dict[str, Any]) -> bool:
     return "hybrid" in body.get("query", {})
 
 
+@retried_across_flip
 @retried_across_swap
 def retrieve_chunks(
     query: str,
@@ -425,8 +432,9 @@ def retrieve_chunks(
         file_uuids=file_uuids,
     )
 
-    _, use_neural, use_neural_query = service._generate_query_embedding(clean, search_mode)
-    model_id = service._get_neural_model_id() if use_neural_query else None
+    space = resolve(organization_id)
+    _, use_neural, use_neural_query = service._generate_query_embedding(clean, search_mode, space)
+    model_id = service._model_id_for(space) if use_neural_query else None
     body = _build_body(
         clean,
         filters,
@@ -436,6 +444,7 @@ def retrieve_chunks(
         service,
         search_mode,
         text_fields=text_fields,
+        space=space,
     )
 
     params = {}
@@ -446,7 +455,7 @@ def retrieve_chunks(
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:
-        response = client.search(index=read_alias(), body=body, params=params or None)
+        response = client.search(index=space.read_alias, body=body, params=params or None)
     except OpenSearchException as exc:  # retrieval failure must not break chat
         logger.warning(f"Chat chunk retrieval failed: {exc}", exc_info=True)
         if diagnostics is not None:
@@ -499,6 +508,7 @@ def _digest_hit_to_chunk(hit: dict[str, Any]) -> ChunkHit | None:
     )
 
 
+@retried_across_flip
 @retried_across_swap
 def retrieve_digests(
     query: str,
@@ -586,8 +596,9 @@ def retrieve_digests(
     filters = [f for f in filters if f != chunk_clause]
     filters.append(digest_plane_clause())
 
-    _, _use_neural, use_neural_query = service._generate_query_embedding(clean, search_mode)
-    model_id = service._get_neural_model_id() if use_neural_query else None
+    space = resolve(organization_id)
+    _, _use_neural, use_neural_query = service._generate_query_embedding(clean, search_mode, space)
+    model_id = service._model_id_for(space) if use_neural_query else None
     body = _build_body(
         clean,
         filters,
@@ -597,6 +608,7 @@ def retrieve_digests(
         service,
         search_mode,
         text_fields=text_fields,
+        space=space,
     )
     body["_source"] = [*body["_source"], "digest_section"]
 
@@ -605,7 +617,7 @@ def retrieve_digests(
         params["search_pipeline"] = ensure_fusion_pipeline(fusion)
 
     try:
-        response = client.search(index=read_alias(), body=body, params=params or None)
+        response = client.search(index=space.read_alias, body=body, params=params or None)
     except OpenSearchException as exc:  # a failed digest leg must not break chat
         logger.warning(f"Chat digest retrieval failed: {exc}", exc_info=True)
         if diagnostics is not None:

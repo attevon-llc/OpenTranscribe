@@ -34,6 +34,8 @@ from app.services.search.fusion import NORMALIZATION
 from app.services.search.fusion import RRF
 from app.services.search.fusion import FusionConfig
 from app.services.search.fusion import search_pipeline_id
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 from tests.helpers import reset_search_infrastructure_state
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("search_fusion_state")]
@@ -85,7 +87,7 @@ def recorder(monkeypatch) -> _Recorder:
     monkeypatch.setattr(
         hss.HybridSearchService,
         "_generate_query_embedding",
-        lambda self, query, mode: (None, True, True),
+        lambda self, query, mode, space: (None, True, True),
     )
     # ensure_search_pipeline_exists talks to the cluster; the id derivation under
     # test does not, so the cluster call is the seam and the id is the assertion.
@@ -107,6 +109,7 @@ def _collapse_kwargs(**overrides: Any) -> dict[str, Any]:
         "start_time": time.time(),
         "has_speaker_filter": False,
         "use_neural": True,
+        "space": original_space(ServerSideProvider()),
     }
     kwargs.update(overrides)
     return kwargs

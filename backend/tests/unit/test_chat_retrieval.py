@@ -20,6 +20,7 @@ from app.services.search.chunk_retrieval import diversity_sample
 from app.services.search.chunk_retrieval import dynamic_rrf_window
 from app.services.search.chunk_retrieval import retrieve_chunks
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.space_handles import original_space
 from tests.helpers import caller_access_gate
 from tests.helpers import does_not_raise
 
@@ -306,6 +307,7 @@ def test_cache_key_separates_users_orgs_and_scopes():
             scope_digest=scope_digest,
             settings_rev="rev1",
             search_mode="hybrid",
+            space=original_space(),
         )
 
     assert len({key(1, None), key(2, None), key(1, 9)}) == 3
@@ -322,6 +324,7 @@ def test_cache_key_is_stable_across_query_casing_and_spacing():
             scope_digest="s",
             settings_rev="r",
             search_mode="hybrid",
+            space=original_space(),
         )
 
     assert key("What Was  Decided?") == key("what was decided?")
@@ -360,6 +363,7 @@ def test_cache_key_changes_with_the_text_field_preset():
             search_mode="hybrid",
             corpus_rev="0",
             text_fields_preset=preset,
+            space=original_space(),
         )
 
     assert key("default") != key("no-stem")
@@ -373,6 +377,7 @@ def test_cache_key_changes_with_the_text_field_preset():
         settings_rev="r",
         search_mode="hybrid",
         corpus_rev="0",
+        space=original_space(),
     )
     assert retrieval_cache.scope_hash(None) != retrieval_cache.scope_hash(["a"])
 
@@ -455,6 +460,7 @@ def test_semantic_cache_reuses_a_rephrased_question():
         "scope": "scope1",
         "rev": "rev1",
         "corpus": "5",
+        "space": "default.g0",
     }
     redis = MagicMock()
     redis.get.return_value = json.dumps([entry])
@@ -472,6 +478,7 @@ def test_semantic_cache_reuses_a_rephrased_question():
             scope_digest="scope1",
             settings_rev="rev1",
             threshold=0.97,
+            space=original_space(),
         )
 
     assert result is not None
@@ -499,6 +506,7 @@ def test_semantic_cache_misses_below_threshold():
                 scope_digest="s",
                 settings_rev="r",
                 threshold=0.97,
+                space=original_space(),
             )
             is None
         )
@@ -528,6 +536,7 @@ def test_semantic_cache_never_crosses_scope_or_settings():
                 scope_digest="s",
                 settings_rev="r",
                 threshold=0.9,
+                space=original_space(),
             )
             is None
         )
@@ -546,6 +555,7 @@ def test_semantic_cache_degrades_when_embedding_unavailable():
                 scope_digest="s",
                 settings_rev="r",
                 threshold=0.97,
+                space=original_space(),
             )
             is None
         )
@@ -606,6 +616,7 @@ def test_semantic_cache_history_is_bounded():
             settings_rev="r",
             ttl_seconds=300,
             embedding=[1.0],
+            space=original_space(),
         )
 
     stored = json.loads(
@@ -638,6 +649,7 @@ def test_semantic_cache_write_is_atomic_via_a_single_eval_call():
             settings_rev="r",
             ttl_seconds=300,
             embedding=[1.0],
+            space=original_space(),
         )
 
     redis.eval.assert_called_once()
@@ -673,6 +685,7 @@ def test_semantic_cache_leg_kind_namespaces_the_redis_key():
             ttl_seconds=300,
             embedding=[1.0],
             leg_kind="main",
+            space=original_space(),
         )
     main_key = main_redis.eval.call_args[0][2]
 
@@ -688,6 +701,7 @@ def test_semantic_cache_leg_kind_namespaces_the_redis_key():
             ttl_seconds=300,
             embedding=[1.0],
             leg_kind="subquestion",
+            space=original_space(),
         )
     subq_key = subq_redis.eval.call_args[0][2]
 
@@ -708,6 +722,7 @@ def test_semantic_cache_write_is_skipped_when_caching_disabled():
             settings_rev="r",
             ttl_seconds=0,
             embedding=[1.0],
+            space=original_space(),
         )
     redis.setex.assert_not_called()
 
@@ -748,6 +763,7 @@ def _key_with_corpus(corpus: str) -> str:
         settings_rev="r",
         search_mode="hybrid",
         corpus_rev=corpus,
+        space=original_space(),
     )
 
 
@@ -785,6 +801,7 @@ def test_cache_key_is_stable_within_one_corpus_version():
         settings_rev="r",
         search_mode="hybrid",
         corpus_rev="7",
+        space=original_space(),
     )
     key_b = retrieval_cache.cache_key(
         scope_digest=digest_b,
@@ -794,6 +811,7 @@ def test_cache_key_is_stable_within_one_corpus_version():
         settings_rev="r",
         search_mode="hybrid",
         corpus_rev="7",
+        space=original_space(),
     )
     assert key_a == key_b, (
         "cache_key must be stable across differently-ordered but identical scopes"
@@ -847,6 +865,7 @@ def test_semantic_cache_ignores_entries_from_an_older_corpus():
                 scope_digest="s",
                 settings_rev="r",
                 threshold=0.9,
+                space=original_space(),
             )
             is None
         )
@@ -986,3 +1005,78 @@ def test_every_mode_still_carries_the_authorization_filter():
         assert '"accessible_user_ids": [42]' in str(client.search.call_args.kwargs["body"]).replace(
             "'", '"'
         ), f"mode={mode} lost its authorization filter"
+
+
+# ---------------------------------------------------------------------------
+# Vector spaces (#978): a result is only valid in the space that produced it
+# ---------------------------------------------------------------------------
+
+
+def test_cache_key_separates_vector_spaces_and_tenant_generations():
+    from app.services.chat import retrieval_cache
+    from tests.fixtures.space_handles import named_space
+
+    def key(space) -> str:
+        return retrieval_cache.cache_key(
+            user_id=1,
+            organization_id=7,
+            query="what was decided",
+            scope_digest="s",
+            settings_rev="r",
+            search_mode="hybrid",
+            corpus_rev="0",
+            space=space,
+        )
+
+    before = key(original_space(organization_id=7, generation=0))
+    moved = key(named_space("mpnet-768", None, organization_id=7))
+    flipped_back = key(original_space(organization_id=7, generation=2))
+
+    assert len({before, moved, flipped_back}) == 3
+
+
+def test_semantic_cache_never_matches_a_vector_from_another_space():
+    from app.services.chat import retrieval_cache
+    from tests.fixtures.space_handles import named_space
+
+    hits = [_hit("f1", 0)]
+    entry = {
+        "key": "k",
+        "vector": [1.0, 0.0],
+        "scope": "s",
+        "rev": "r",
+        "corpus": "5",
+        "space": retrieval_cache.space_token(original_space()),
+    }
+    redis = MagicMock()
+    redis.get.return_value = json.dumps([entry])
+
+    def lookup(space):
+        with (
+            patch.object(retrieval_cache, "_embed_query", return_value=[1.0, 0.0]),
+            patch.object(retrieval_cache, "corpus_version", return_value="5"),
+            patch("app.core.redis.get_request_redis", return_value=redis),
+            patch.object(retrieval_cache, "get_cached", return_value=hits),
+        ):
+            return retrieval_cache.find_semantic_match(
+                user_id=1,
+                organization_id=None,
+                query="q",
+                scope_digest="s",
+                settings_rev="r",
+                threshold=0.9,
+                space=space,
+            )
+
+    assert lookup(original_space()) is not None
+    assert lookup(named_space("mpnet-768", None)) is None, (
+        "an identical vector from another model's space is not the same question"
+    )
+
+
+def test_a_space_with_no_usable_provider_embeds_nothing():
+    from app.services.chat import retrieval_cache
+    from tests.fixtures.space_handles import original_space as space_of
+
+    assert retrieval_cache._embed_query("q", space_of(None)) is None
+    assert retrieval_cache._embed_query("q", space_of(MagicMock(), mismatch="not_served")) is None

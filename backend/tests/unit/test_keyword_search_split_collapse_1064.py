@@ -24,6 +24,8 @@ import pytest
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.search import hybrid_search_service as hss
 from app.services.search.search_types import SearchResponse
+from tests.fixtures.space_handles import ServerSideProvider
+from tests.fixtures.space_handles import original_space
 
 pytestmark = [pytest.mark.unit]
 
@@ -120,6 +122,7 @@ def _keyword_search(query: str = "budget", page: int = 1) -> SearchResponse:
         has_speaker_filter=False,
         use_neural=False,
         search_pipeline="unused",
+        space=original_space(ServerSideProvider()),
     )
 
 

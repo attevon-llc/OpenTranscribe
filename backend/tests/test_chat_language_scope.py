@@ -95,6 +95,7 @@ def test_a_non_english_transcript_in_scope_is_reported_as_unsupported(db_session
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=[str(english.uuid), str(spanish.uuid)],
     )
 
@@ -112,6 +113,7 @@ def test_an_all_english_scope_reports_nothing_unsupported(db_session, normal_use
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=[str(first.uuid), str(second.uuid)],
     )
 
@@ -133,6 +135,7 @@ def test_an_undetected_language_is_neither_english_nor_unsupported(db_session, n
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=[str(unknown.uuid), str(blank.uuid)],
     )
 
@@ -149,6 +152,7 @@ def test_unknown_files_are_counted_alongside_a_real_unsupported_language(db_sess
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=[str(spanish.uuid), str(unknown.uuid)],
     )
 
@@ -168,6 +172,7 @@ def test_an_all_accessible_scope_is_judged_only_on_what_was_retrieved(db_session
 
     silent = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=None,
         grounded_file_uuids=[str(grounded_english.uuid)],
     )
@@ -177,6 +182,7 @@ def test_an_all_accessible_scope_is_judged_only_on_what_was_retrieved(db_session
     # Same wide scope, but the excerpts now come from the Spanish recording.
     fires = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=None,
         grounded_file_uuids=[str(ignored_spanish.uuid)],
     )
@@ -195,6 +201,7 @@ def test_a_scoped_file_that_retrieval_never_surfaced_still_warns(db_session, nor
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=[str(english.uuid), str(spanish.uuid)],
         grounded_file_uuids=[str(english.uuid)],
     )
@@ -205,7 +212,7 @@ def test_a_scoped_file_that_retrieval_never_surfaced_still_warns(db_session, nor
 
 def test_an_empty_scope_selection_describes_nothing(db_session):
     """``[]`` matches nothing, so there is no context to have a language."""
-    result = lang.describe_context_languages(db_session, scope_file_uuids=[])
+    result = lang.describe_context_languages(db_session, organization_id=None, scope_file_uuids=[])
 
     assert result.total_files == 0
     assert result.has_unsupported is False
@@ -216,6 +223,7 @@ def test_malformed_uuids_are_skipped_rather_than_raising(db_session, normal_user
 
     result = lang.describe_context_languages(
         db_session,
+        organization_id=None,
         scope_file_uuids=["not-a-uuid", str(spanish.uuid)],
     )
 

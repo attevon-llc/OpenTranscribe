@@ -14,9 +14,9 @@ from app.core.exceptions import ServiceUnavailableError
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.opensearch_service import client as _client
 from app.services.search.access_filter import access_filter_clause
-from app.services.search.chunk_index_topology import read_alias
 from app.services.search.hidden_exclusion import exclude_files_clauses
 from app.services.search.search_infra import _chunks_index_verified
+from app.services.search.space_routing import resolve
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ def get_suggestions(
     if not _client.opensearch_client:
         return []
 
-    index_name = read_alias()
+    index_name = resolve(organization_id).read_alias
 
     if not _chunks_index_verified(_client.opensearch_client, index_name):
         return []
@@ -159,7 +159,7 @@ def get_available_filters(
     if not _client.opensearch_client:
         return {"speakers": [], "tags": [], "date_range": {}}
 
-    index_name = read_alias()
+    index_name = resolve(organization_id).read_alias
 
     if not _chunks_index_verified(_client.opensearch_client, index_name):
         return {"speakers": [], "tags": [], "date_range": {}}

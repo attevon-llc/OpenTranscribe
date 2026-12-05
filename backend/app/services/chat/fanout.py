@@ -25,7 +25,7 @@ from app.services.chat.trace import emit as emit_trace
 from app.services.chat.turn import _check_cancelled
 from app.services.llm_budget import LLMBudgetExceededError
 from app.services.llm_service import LLMEndpointBlockedError
-from app.services.search.chunk_index_topology import read_alias
+from app.services.search.space_routing import resolve
 
 if TYPE_CHECKING:
     from app.services.chat.aggregation import AggregationResult
@@ -179,7 +179,7 @@ def _run_plan_fanout(
                     decision,
                     session_factory=session_scope,
                     client=get_opensearch_client(),
-                    index=read_alias(),
+                    index=resolve(organization_id).read_alias,
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,

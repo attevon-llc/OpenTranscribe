@@ -15,6 +15,7 @@ pub mod job;
 pub mod metrics;
 pub mod queue;
 pub mod readiness;
+pub mod registry;
 pub mod stage;
 pub mod transfer;
 

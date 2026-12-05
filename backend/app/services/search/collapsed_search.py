@@ -13,6 +13,11 @@ from app.services.search.collapse_bodies import _build_collapsed_bm25_body
 from app.services.search.file_rerank import FileRerank
 from app.services.search.hybrid_highlight import hybrid_text_leg
 from app.services.search.result_processing import _process_collapsed_results
+from app.services.search.search_totals import WINDOW_FILES_AGG
+from app.services.search.search_totals import apply_files_total
+from app.services.search.search_totals import bm25_files_total
+from app.services.search.search_totals import fused_files_total
+from app.services.search.search_totals import window_files_agg
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
 from app.services.search.space_routing import SpaceHandle
@@ -48,7 +53,7 @@ def _backfill_starved_groups(
     sources: frozenset[str] | None = None,
     *,
     space: SpaceHandle,
-) -> tuple[list["SearchHit"], "_BackfillHighlights | None"]:
+) -> tuple[list["SearchHit"], "_BackfillHighlights | None", int | None]:
     """Backfill file groups starved out of the hybrid RRF rank window.
 
     Runs the plain BM25 collapse query (immune to window starvation) and
@@ -61,6 +66,10 @@ def _backfill_starved_groups(
     backfilled groups arrive WITHOUT highlights. The second return value is
     what ``_hydrate_page_highlights`` needs to highlight the ones that land
     on the displayed page (None when nothing was backfilled).
+
+    The third is the list's files total (``search_totals.fused_files_total``): the same BM25
+    request also counts how many of the fused window's files it matches, so the total costs
+    no extra round trip. ``None`` when it could not be counted.
 
     Best-effort: any failure returns the hybrid groups unchanged.
     """
@@ -75,10 +84,12 @@ def _backfill_starved_groups(
             sort_order=sort_order,
             sources=sources,
         )
+        bm25_body["aggs"][WINDOW_FILES_AGG] = window_files_agg([h.file_uuid for h in grouped])
         bm25_response, highlight = _execute_split_bm25_collapse(client, bm25_body, space)
     except OpenSearchException as e:
         logger.warning(f"BM25 group backfill failed for query='{query}': {e}", exc_info=True)
-        return grouped, None
+        return grouped, None, None
+    files_total = fused_files_total(bm25_response, len(grouped))
 
     bm25_grouped, _ = _process_collapsed_results(
         bm25_response,
@@ -90,7 +101,7 @@ def _backfill_starved_groups(
     seen = {hit.file_uuid for hit in grouped}
     new_hits = [hit for hit in bm25_grouped if hit.file_uuid not in seen]
     if not new_hits:
-        return grouped, None
+        return grouped, None, files_total
 
     # Rescale below the hybrid floor, preserving BM25 relative order
     floor = min((hit.relevance_score for hit in grouped), default=0.0)
@@ -101,11 +112,15 @@ def _backfill_starved_groups(
         f"Backfilled {len(new_hits)} file groups starved from the hybrid "
         f"window for query='{query}' (hybrid returned {len(grouped)})"
     )
-    return grouped + new_hits, _BackfillHighlights(
-        response=bm25_response,
-        body=bm25_body,
-        highlight=highlight,
-        file_uuids=frozenset(hit.file_uuid for hit in new_hits),
+    return (
+        grouped + new_hits,
+        _BackfillHighlights(
+            response=bm25_response,
+            body=bm25_body,
+            highlight=highlight,
+            file_uuids=frozenset(hit.file_uuid for hit in new_hits),
+        ),
+        files_total,
     )
 
 
@@ -142,6 +157,28 @@ def _rerank_fused_files(
     """Apply the SQ-R file-level arms to a fused response only (their terms are RRF units)."""
     if file_rerank is not None and is_fused_rrf:
         file_rerank(grouped)
+
+
+def _apply_list_total(
+    result: SearchResponse,
+    response: dict[str, Any],
+    grouped: list[SearchHit],
+    fused_total: int | None,
+) -> None:
+    """The page-independent files total (``search_totals``) and the cap flags.
+
+    A hybrid list counts BM25 files plus the window's semantic-only ones (an estimate); a BM25
+    body carries its own distinct-file count. Only when neither was counted does the total fall
+    back to the in-memory list, which grows with the page.
+    """
+    if fused_total is not None:
+        total, estimated = fused_total, True
+    elif (bm25_total := bm25_files_total(response)) is not None:
+        total, estimated = bm25_total, False
+    else:
+        logger.warning("No page-independent files total; using the in-memory list")
+        total, estimated = len(grouped), True
+    apply_files_total(result, total, estimated=estimated, page_size=result.page_size)
 
 
 def _search_with_collapse(
@@ -344,8 +381,9 @@ def _search_with_collapse(
     # a page, so no backfill ran, and every other keyword-matching file was
     # unreachable on any page (43 of 165 measured).
     backfill: _BackfillHighlights | None = None
+    fused_total: int | None = None
     if use_neural and not fell_back_to_bm25 and search_query:
-        grouped, backfill = service._backfill_starved_groups(
+        grouped, backfill, fused_total = service._backfill_starved_groups(
             client=client,
             grouped=grouped,
             search_query=search_query,
@@ -378,8 +416,7 @@ def _search_with_collapse(
         filters_applied,
         start_time,
     )
-    result.total_files = len(grouped)
-    result.total_pages = max(1, (result.total_files + page_size - 1) // page_size)
+    _apply_list_total(result, response, grouped, fused_total)
     sort_ms = round((time.time() - t_sort) * 1000)
 
     t_highlight = time.time()

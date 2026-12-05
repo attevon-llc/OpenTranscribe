@@ -158,9 +158,10 @@ class SearchSettings(BaseSettings):
 
     # Max concurrent group searches for collapse inner_hits (OpenSearch default: 0 = sequential)
     SEARCH_COLLAPSE_MAX_CONCURRENT: int = 20
-    # Maximum number of collapsed file groups to over-fetch for client-side sorting.
-    # Higher values improve recall for large collections at the cost of memory.
-    SEARCH_MAX_OVERFETCH: int = 1000
+    # Maximum number of collapsed file groups to over-fetch for client-side sorting: the most
+    # files a result list can page through (#1076 SQ-P measures p95 at 1,000 / 2,000 / 5,000 and
+    # sets it). Above it the page states the cap. Bounded by OpenSearch's index.max_result_window.
+    SEARCH_MAX_OVERFETCH: int = Field(default=1000, ge=100, le=10000)
     # Chunk threshold above which bulk indexing temporarily disables OpenSearch
     # refresh (sets refresh_interval=-1) for the target index to avoid one
     # segment-refresh per bulk batch. The interval is restored afterwards so

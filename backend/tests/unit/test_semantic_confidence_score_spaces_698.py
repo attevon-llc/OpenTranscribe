@@ -285,7 +285,7 @@ def test_backfill_starved_groups_never_labels_confidence(monkeypatch):
             }
             return {"hits": {"hits": []}, "aggregations": {"files": {"buckets": [bucket]}}}
 
-    grouped, _ = svc._backfill_starved_groups(
+    grouped, _, _ = svc._backfill_starved_groups(
         client=_FakeClient(),
         grouped=[],
         search_query="widgets",

@@ -18,6 +18,8 @@ from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
 from app.services.search.relevance_arms import field_boosts
 from app.services.search.relevance_arms import recency_decayed
+from app.services.search.search_totals import TOTAL_FILES_AGG
+from app.services.search.search_totals import files_cardinality
 from app.services.search.semantic_clause import semantic_clause
 from app.services.search.space_routing import SpaceHandle
 
@@ -181,8 +183,11 @@ def _build_collapsed_search_body(
                     "_source": {"excludes": ["embedding"]},
                     "track_total_hits": False,
                 }
+                # Sized as for page 1 on every page, like the fused window below: its groups
+                # are the whole list (the BM25 backfill finds none), so a window that grew
+                # with the page would make the files total grow while paging (#1076 SQ-P).
                 body["size"] = service._apply_sort_clause(
-                    body, sort_by, sort_order, page, page_size, use_search_pipeline=False
+                    body, sort_by, sort_order, 1, page_size, use_search_pipeline=False
                 )
                 return body, False
 
@@ -361,9 +366,7 @@ def _build_collapsed_bm25_body(
         "highlight": {"fields": bm25_highlight_fields},
         "_source": {"excludes": ["embedding"]},
         "track_total_hits": False,
-        "aggs": {
-            "total_files": {"cardinality": {"field": "file_uuid", "precision_threshold": 10000}}
-        },
+        "aggs": {TOTAL_FILES_AGG: files_cardinality()},
     }
     body["size"] = _apply_sort_clause(body, sort_by, sort_order, page, page_size)
     return body

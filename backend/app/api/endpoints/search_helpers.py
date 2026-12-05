@@ -82,6 +82,9 @@ def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:
         ],
         "total_results": response.total_results,
         "total_files": response.total_files,
+        "total_files_estimated": response.total_files_estimated,
+        "reachable_files": response.reachable_files,
+        "results_capped": response.results_capped,
         "page": response.page,
         "page_size": response.page_size,
         "total_pages": response.total_pages,
@@ -239,6 +242,8 @@ def _drop_quarantined_search_hits(
         response.total_results = max(0, int(getattr(response, "total_results", 0)) - removed)
     if hasattr(response, "total_files"):
         response.total_files = max(0, int(getattr(response, "total_files", 0)) - removed)
+    if hasattr(response, "reachable_files"):
+        response.reachable_files = min(int(response.reachable_files), response.total_files)
     return response
 
 

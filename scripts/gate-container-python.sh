@@ -59,7 +59,11 @@ _gc_deny_exact=" PATH HOME USER LOGNAME SHELL PWD OLDPWD SHLVL _ HOSTNAME TMPDIR
 _gc_forwardable() {
     local n=$1
     [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
-    case "$n" in OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_*) return 1 ;; esac
+    # Editor, terminal and agent-session plumbing (some carry tokens): no test reads them.
+    case "$n" in
+        OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_* | CLAUDE* | VSCODE_* | TMUX* \
+            | NVM_* | COPILOT_* | TERM_PROGRAM* | GIT_ASKPASS | GIT_EDITOR) return 1 ;;
+    esac
     [[ "$_gc_deny_exact" != *[[:space:]]"$n"[[:space:]]* ]]
 }
 

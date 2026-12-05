@@ -137,6 +137,8 @@ def test_interpreter_and_host_session_variables_stay_out(tmp_path: Path) -> None
     blocked = {
         "VIRTUAL_ENV": "/x", "PYTHONPATH": "/x", "CUDA_VISIBLE_DEVICES": "0", "HF_HOME": "/x",
         "XDG_RUNTIME_DIR": "/x", "LC_ALL": "C", "DOCKER_HOST": "tcp://x",
+        "CLAUDE_CODE_MESSAGING_TOKEN": "x", "GIT_ASKPASS": "/x", "VSCODE_IPC_HOOK_CLI": "/x",
+        "TMUX_PANE": "%1", "NVM_DIR": "/x",
     }  # fmt: skip
     words = _argv(_dry_run(tmp_path, blocked))
     forwarded = _forwarded(words)

@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
+from app.core.exceptions import ConflictError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
@@ -24,6 +25,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: The fixed answer when a person earlier said this speaker is not this profile.
+BLOCKED_FROM_PROFILE_MESSAGE = (
+    "This speaker was earlier marked as not this person, so the profile cannot be assigned here."
+)
+
 
 def assign_speaker_to_profile(
     self: "SpeakerMatchingService",
@@ -32,6 +38,8 @@ def assign_speaker_to_profile(
     confidence: float | None = None,
     *,
     user_id: int | None = None,
+    origin: str = ORIGIN_PROFILE_ASSIGNED,
+    override_unassignment: bool = True,
 ) -> Speaker:
     """
     Assign a speaker instance to a profile.
@@ -41,6 +49,12 @@ def assign_speaker_to_profile(
         profile_id: Speaker profile ID
         confidence: Optional confidence score
         user_id: The person assigning it, recorded as who made the identity.
+        origin: The human origin recorded (``speaker_identity_detail.HUMAN_ORIGINS``).
+        override_unassignment: The caller named this profile for this speaker by hand, which
+            lifts an earlier unassignment (``assign-profile``). ``False`` honours it instead:
+            a blocked speaker raises :class:`ConflictError` and nothing is written (the
+            voiceprint-upgrade review's ``accept`` answers a machine's proposal, not a person's
+            own naming).
 
     Returns:
         Updated Speaker instance
@@ -60,13 +74,17 @@ def assign_speaker_to_profile(
     # earlier unassignment from it (issue #1233). The profile embeddings it moves
     # between are rebuilt by the update task the endpoint queues.
     from app.services.speaker_identity_rules import lift_profile_blacklist
+    from app.services.speaker_identity_rules import speaker_blocked_from_profile
 
-    lift_profile_blacklist(self.db, int(speaker_id), int(profile_id))
+    if override_unassignment:
+        lift_profile_blacklist(self.db, int(speaker_id), int(profile_id))
+    elif speaker_blocked_from_profile(self.db, int(speaker_id), int(profile_id)):
+        raise ConflictError(BLOCKED_FROM_PROFILE_MESSAGE)
     touch_profile_interaction(self.db, [profile_id, speaker.profile_id], "human_link")
     speaker.profile_id = profile_id
     speaker.verified = True
     # before the tracker computes the "after" label
-    record_human_identity(speaker, user_id=user_id, origin=ORIGIN_PROFILE_ASSIGNED)
+    record_human_identity(speaker, user_id=user_id, origin=origin)
     if confidence is not None:
         speaker.confidence = confidence
 

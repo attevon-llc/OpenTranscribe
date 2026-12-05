@@ -25,5 +25,6 @@ rules:
       # and switch the workflows over.
       - dependency-review.yml
       - deploy-docs.yml
+      - engine.yml
       - pre-commit.yml
       - security-scan.yml

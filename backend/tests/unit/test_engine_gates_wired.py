@@ -116,6 +116,14 @@ def test_ci_checks_the_licence_inventory_is_current() -> None:
     assert (ENGINE / "THIRD_PARTY_LICENSES.md").is_file()
 
 
+def test_every_workflow_that_runs_cargo_deny_installs_it() -> None:
+    """cargo-deny is not on the runner image; the spike hooks failed on that (pre-commit.yml)."""
+    for workflow in (ENGINE_WORKFLOW, PRECOMMIT_WORKFLOW):
+        assert "./.github/actions/setup-cargo-tools" in workflow.read_text(encoding="utf-8"), (
+            workflow.name
+        )
+
+
 def test_precommit_workflow_leaves_the_engine_gates_to_engine_yml() -> None:
     """pre-commit.yml skips the engine hooks, and only because engine.yml runs every one."""
     workflow = yaml.safe_load(PRECOMMIT_WORKFLOW.read_text(encoding="utf-8"))

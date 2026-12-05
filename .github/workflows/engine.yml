@@ -10,6 +10,11 @@ name: Engine
 # CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
 # arm is missing here. Later lanes add their steps beside these (xtask kernels check,
 # xtask upstream check --offline, the proto drift check).
+#
+# Patched upstream crates: CI cannot see the local clones under /mnt/nvm/repos/<crate> that the
+# image and local builds patch in (engine/README.md, owner decision 2026-12-05), so every gate
+# here builds against crates.io. Anything that needs a patched API is exercised in local and wave
+# runs only; this workflow does not pretend otherwise.
 
 on:
   workflow_dispatch:
@@ -51,24 +56,23 @@ jobs:
         working-directory: engine
         run: rustup toolchain install && rustc --version
 
-      - name: Cache cargo registry, cargo-deny and build output
+      - name: Cache cargo registry and build output
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            ~/.cargo/bin/cargo-deny
-            ~/.cargo/bin/cargo-about
             .claude/tmp/cargo-target/hooks
-          key: engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          key: engine-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
           restore-keys: |
-            engine-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.CARGO_ABOUT_VERSION }}-
+            engine-${{ runner.os }}-
 
       - name: Install cargo-deny and cargo-about
-        run: |
-          command -v cargo-deny || cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
-          command -v cargo-about || cargo install cargo-about --locked --version "$CARGO_ABOUT_VERSION" --features cli
+        uses: ./.github/actions/setup-cargo-tools
+        with:
+          deny-version: ${{ env.CARGO_DENY_VERSION }}
+          about-version: ${{ env.CARGO_ABOUT_VERSION }}
 
       - name: fmt
         run: scripts/engine-cargo-hook.sh fmt

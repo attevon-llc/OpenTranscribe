@@ -97,6 +97,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install pre-commit
 
+      # The spike workspace hooks (engine-spikes-*, whisper-native-*) run cargo. rustup does not
+      # install the toolchain a rust-toolchain.toml names on its own (rustup book, "Overrides"),
+      # so install it, and cargo-deny, which is not on the runner image: without them the
+      # fmt/clippy/test/doc/deny hooks fail on any PR touching tools/engine-spikes/. (The
+      # engine/ gates run in engine.yml, not here.)
+      - name: Install the spike workspace's Rust toolchain
+        working-directory: tools/engine-spikes
+        run: rustup toolchain install && rustc --version
+
+      - name: Install cargo-deny
+        if: matrix.stage == 'pre-push'
+        uses: ./.github/actions/setup-cargo-tools
+
       # Hook environments (ruff, mypy, node, ...) are rebuilt from scratch on a miss; keyed on
       # the config hash, per the actions/cache docs. The key carries the stage so the two
       # legs, which build different environments, never race to save one entry.

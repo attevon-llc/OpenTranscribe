@@ -33,6 +33,23 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             "ot-engine-diar",
             Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),
         ),
+        // Wave 2 (plan section 2.2): the VAD scan, the ASR traits and backends, post-processing.
+        (
+            "ot-engine-vad",
+            Some(&["ot-engine-core", "ot-engine-audio"][..]),
+        ),
+        (
+            "ot-engine-asr",
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-audio",
+                    "ot-engine-gpu",
+                    "ot-engine-vad",
+                ][..],
+            ),
+        ),
+        ("ot-engine-assemble", Some(&[][..])),
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.
@@ -195,6 +212,15 @@ fn the_whisper_runtime_depending_on_an_engine_crate_is_reported() {
     edges.push(("ot-whisper", &["ot-engine-core"], &[]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-whisper must not depend on ot-engine-core"]);
+}
+
+#[test]
+fn the_vad_depending_on_the_asr_crate_is_reported() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-engine-vad");
+    edges.push(("ot-engine-vad", &["ot-engine-core", "ot-engine-asr"], &[]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(found, ["ot-engine-vad must not depend on ot-engine-asr"]);
 }
 
 #[test]

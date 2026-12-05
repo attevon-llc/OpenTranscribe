@@ -1867,6 +1867,14 @@ name = "ot-demux"
 version = "0.8.0"
 
 [[package]]
+name = "ot-engine-asr"
+version = "0.8.0"
+
+[[package]]
+name = "ot-engine-assemble"
+version = "0.8.0"
+
+[[package]]
 name = "ot-engine-audio"
 version = "0.8.0"
 dependencies = [
@@ -1985,12 +1993,14 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "ot-engine-asr",
  "ot-engine-audio",
  "ot-engine-config",
  "ot-engine-core",
  "ot-engine-diar",
  "ot-engine-gpu",
  "ot-engine-proto",
+ "ot-engine-vad",
  "prometheus-client",
  "prost",
  "reqwest",
@@ -2014,6 +2024,10 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
 ]
+
+[[package]]
+name = "ot-engine-vad"
+version = "0.8.0"
 
 [[package]]
 name = "ot-ptx-sm120"

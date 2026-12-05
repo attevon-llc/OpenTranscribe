@@ -14,6 +14,9 @@ members = [
   "crates/ot-demux",
   "crates/ot-engine-gpu",
   "crates/ot-engine-diar",
+  "crates/ot-engine-vad",
+  "crates/ot-engine-asr",
+  "crates/ot-engine-assemble",
   "crates/ot-engine-server",
   "crates/ot-whisper",
   "crates/ot-whisper-bench",
@@ -134,6 +137,9 @@ ot-engine-audio = { path = "crates/ot-engine-audio" }
 ot-demux = { path = "crates/ot-demux" }
 ot-engine-gpu = { path = "crates/ot-engine-gpu" }
 ot-engine-diar = { path = "crates/ot-engine-diar" }
+ot-engine-vad = { path = "crates/ot-engine-vad" }
+ot-engine-asr = { path = "crates/ot-engine-asr" }
+ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-whisper = { path = "crates/ot-whisper" }
 ot-ptx-sm75 = { path = "crates/ot-ptx-sm75" }
 ot-ptx-sm80 = { path = "crates/ot-ptx-sm80" }

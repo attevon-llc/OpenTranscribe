@@ -1,0 +1,20 @@
+[package]
+name = "ot-engine-vad"
+description = "Silero voice activity scan over PCM blocks: speech probabilities and regions, on the CPU."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[features]
+# Silero v6 through ONNX Runtime on the CPU; on in every image (Wave 2 plan section 4.3).
+vad-ort = []
+# Scripted VAD models for the tests of this crate and of the crates above it.
+test-fakes = []

@@ -170,7 +170,8 @@ L1-A creates every Wave 1 crate up front so two lanes never race on the member l
 Wave 2 keeps that rule: **L2-0's first commit** adds `ot-engine-vad`, `ot-engine-asr` and
 `ot-engine-assemble` as documented empty libraries, with their layering-test entries
 (`ot-engine-asr` and `ot-engine-vad` depend on `ot-engine-core` and `ot-engine-audio`;
-`ot-engine-asr` also on `ot-engine-gpu`; `ot-engine-assemble` on nothing internal). L2-D and
+`ot-engine-asr` also on `ot-engine-gpu`, and on `ot-engine-vad`, because `WindowPlanner::push`
+takes its `VadFrames`; `ot-engine-assemble` on nothing internal). L2-D and
 every later lane branch from that commit.
 
 **Cargo features added in Wave 2** (forwarded by `ot-engine-server`, next to those of [W1 §2.1]):

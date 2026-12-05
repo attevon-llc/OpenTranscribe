@@ -1,0 +1,25 @@
+[package]
+name = "ot-engine-asr"
+description = "ASR backend traits, types, options, model descriptors, calibration and word validation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+# Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
+[features]
+# Parakeet through scriptrs (L2-A).
+parakeet = []
+# Whisper on CTranslate2, CPU (L2-B).
+ct2 = []
+# Whisper on CTranslate2 with CUDA (L2-B).
+ct2-cuda = []
+# Fake backends and fake PCM for the tests of this crate and of the server.
+test-fakes = []

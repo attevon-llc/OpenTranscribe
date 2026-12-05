@@ -5,6 +5,8 @@
 pub mod audio;
 pub mod gpu_guard;
 pub mod hyp;
+pub mod lid;
+pub mod mel;
 pub mod result;
 pub mod run;
 pub mod stats;

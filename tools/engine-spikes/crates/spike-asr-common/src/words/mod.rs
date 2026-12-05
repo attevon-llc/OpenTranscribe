@@ -2,3 +2,4 @@
 
 pub mod snap;
 pub mod tokens;
+pub mod whisper;

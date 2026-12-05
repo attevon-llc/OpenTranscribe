@@ -10,6 +10,7 @@ description = "Shared helpers for the ASR-side Wave 0 spikes: result envelope, N
 [dependencies]
 hound.workspace = true
 nvml-wrapper.workspace = true
+realfft.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

@@ -231,6 +231,9 @@ setup_directories() {
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
     mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
     mkdir -p "${PACKAGE_DIR}/models/opensearch-ml"
+    # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
+    # reads it. Created here so dockerd never makes it root-owned on first start.
+    mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
     mkdir -p "${PACKAGE_DIR}/config"
     mkdir -p "${PACKAGE_DIR}/database"
     mkdir -p "${PACKAGE_DIR}/scripts"

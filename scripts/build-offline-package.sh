@@ -184,6 +184,9 @@ setup_directories() {
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
     mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
     mkdir -p "${PACKAGE_DIR}/models/opensearch-ml"
+    # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
+    # reads it. Created here so dockerd never makes it root-owned on first start.
+    mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
     # Native diarizer (diar-server) ONNX/PLDA export. An air-gapped install cannot
     # provision this itself (no network to HuggingFace), so the tarball must carry it —
     # same reasoning as every other model group here, just mounted at /models rather

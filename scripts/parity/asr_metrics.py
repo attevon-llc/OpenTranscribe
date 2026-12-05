@@ -138,16 +138,16 @@ def _timing(
 ) -> dict[str, Any]:
     n = len(abs_deltas)
     out = {
-        f'{name}_abs_median_s': report.metric(
+        f'word_{name}_median_abs_s': report.metric(
             report.median(abs_deltas), n, timed_coverage=coverage
         ),
-        f'{name}_abs_p90_s': report.metric(
+        f'word_{name}_p90_abs_s': report.metric(
             report.percentile(abs_deltas, 90), n, timed_coverage=coverage
         ),
     }
     if with_within:
         for limit in WITHIN_SECONDS:
-            key = f'{name}_within_{round(limit * 1000)}ms'
+            key = f'pct_{name}_within_{round(limit * 1000)}ms'
             out[key] = report.metric(_within(abs_deltas, limit), n, timed_coverage=coverage)
     return out
 
@@ -184,8 +184,7 @@ def summarize(
     }
     out.update(_timing('start', [abs(d) for d in starts], start_cov, with_within=True))
     out.update(_timing('end', [abs(d) for d in ends], end_cov, with_within=False))
-    out['start_bias_s'] = report.metric(bias_s, len(starts), timed_coverage=start_cov)
+    out['word_start_bias_s'] = report.metric(bias_s, len(starts), timed_coverage=start_cov)
     corrected = [abs(d - bias_s) for d in starts] if bias_s is not None else []
-    for key, value in _timing('start', corrected, start_cov, with_within=True).items():
-        out[key.replace('start_', 'start_bias_corrected_', 1)] = value
+    out.update(_timing('start_bias_corrected', corrected, start_cov, with_within=True))
     return out

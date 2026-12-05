@@ -9,13 +9,13 @@ recordings are pooled by summing those components and handing them back to the m
 
 ⚠️ ``collar=0.25`` is pyannote's parameter, not NIST's: pyannote removes ``collar / 2`` on EACH side
 of every reference boundary (0.125 s here), so it is a 0.25 s window in total. The names below
-(``der_c0p25``) say "the pyannote 0.25 setting" so numbers stay comparable with
+(``der_collar_0.25``) say "the pyannote 0.25 setting" so numbers stay comparable with
 ``scripts/diar-native-der-parity.py``'s ``DER(0.25)``. Overlap is always scored (``skip_overlap``
 False).
 
 Metrics (``report.py`` units: fractions in [0, 1]; ``n`` is reference speech seconds for DER and
 reference speaker count for JER):
-``der_c0p25``, ``der_c0`` with their ``_missed`` / ``_false_alarm`` / ``_confusion`` parts (each a
+``der_collar_0.25``, ``der_collar_0`` with their ``_missed`` / ``_false_alarm`` / ``_confusion`` parts (each a
 fraction of reference speech), and ``jer``.
 """
 
@@ -32,7 +32,7 @@ from parity.schema import Hypothesis, Reference, Turn
 if TYPE_CHECKING:
     from pyannote.core import Annotation
 
-DER_COLLARS = {'der_c0p25': 0.25, 'der_c0': 0.0}
+DER_COLLARS = {'der_collar_0.25': 0.25, 'der_collar_0': 0.0}
 _DER_PARTS = {
     'missed': 'missed detection',
     'false_alarm': 'false alarm',

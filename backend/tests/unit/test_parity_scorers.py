@@ -279,13 +279,13 @@ def test_identical_hyp_scores_perfect() -> None:
         "wer",
         "cpwer",
         "wser",
-        "start_abs_median_s",
-        "start_abs_p90_s",
-        "end_abs_median_s",
+        "word_start_median_abs_s",
+        "word_start_p90_abs_s",
+        "word_end_median_abs_s",
     ):
         assert m[key]["value"] == 0.0, key
-    assert m["start_within_100ms"]["value"] == 1.0
-    assert m["start_within_200ms"]["value"] == 1.0
+    assert m["pct_start_within_100ms"]["value"] == 1.0
+    assert m["pct_start_within_200ms"]["value"] == 1.0
     assert m["word_match_rate"]["value"] == 1.0
     assert m["wer"]["n"] == 10
 
@@ -301,14 +301,14 @@ def test_shifted_word_list_is_detected() -> None:
     """
     ref = _base_ref()
     m = _metrics(ref, _hyp_from(ref, shift=0.150))
-    assert m["start_abs_median_s"]["value"] == pytest.approx(0.150)
-    assert m["start_abs_p90_s"]["value"] == pytest.approx(0.150)
-    assert m["end_abs_median_s"]["value"] == pytest.approx(0.150)
-    assert m["start_within_100ms"]["value"] == 0.0
-    assert m["start_within_200ms"]["value"] == 1.0
-    assert m["start_bias_s"]["value"] == pytest.approx(0.150)
-    assert m["start_bias_corrected_abs_median_s"]["value"] == pytest.approx(0.0)
-    assert m["start_bias_corrected_within_100ms"]["value"] == 1.0
+    assert m["word_start_median_abs_s"]["value"] == pytest.approx(0.150)
+    assert m["word_start_p90_abs_s"]["value"] == pytest.approx(0.150)
+    assert m["word_end_median_abs_s"]["value"] == pytest.approx(0.150)
+    assert m["pct_start_within_100ms"]["value"] == 0.0
+    assert m["pct_start_within_200ms"]["value"] == 1.0
+    assert m["word_start_bias_s"]["value"] == pytest.approx(0.150)
+    assert m["word_start_bias_corrected_median_abs_s"]["value"] == pytest.approx(0.0)
+    assert m["pct_start_bias_corrected_within_100ms"]["value"] == 1.0
     assert m["wer"]["value"] == 0.0
     assert m["wser"]["value"] == 0.0
 
@@ -323,14 +323,14 @@ def test_timing_percentiles_match_hand_computation() -> None:
     """
     ref = _base_ref()
     m = _metrics(ref, _hyp_from(ref, shift=lambda i: 0.03 * i))
-    assert m["start_abs_median_s"]["value"] == pytest.approx(0.135)
-    assert m["start_abs_p90_s"]["value"] == pytest.approx(0.243)
-    assert m["start_within_100ms"]["value"] == pytest.approx(0.4)
-    assert m["start_within_200ms"]["value"] == pytest.approx(0.7)
-    assert m["start_bias_s"]["value"] == pytest.approx(0.135)
-    assert m["start_bias_corrected_abs_median_s"]["value"] == pytest.approx(0.075)
+    assert m["word_start_median_abs_s"]["value"] == pytest.approx(0.135)
+    assert m["word_start_p90_abs_s"]["value"] == pytest.approx(0.243)
+    assert m["pct_start_within_100ms"]["value"] == pytest.approx(0.4)
+    assert m["pct_start_within_200ms"]["value"] == pytest.approx(0.7)
+    assert m["word_start_bias_s"]["value"] == pytest.approx(0.135)
+    assert m["word_start_bias_corrected_median_abs_s"]["value"] == pytest.approx(0.075)
     np = pytest.importorskip("numpy")
-    assert m["start_abs_p90_s"]["value"] == pytest.approx(
+    assert m["word_start_p90_abs_s"]["value"] == pytest.approx(
         float(np.percentile([0.03 * i for i in range(10)], 90))
     )
 
@@ -398,9 +398,9 @@ def test_untimed_words_reduce_coverage_not_error() -> None:
     for i in (0, 2, 4, 6, 8):
         ref[i]["start"] = None
     m = _metrics(ref, hyp)
-    assert m["start_abs_median_s"]["value"] == pytest.approx(0.05)
-    assert m["start_abs_median_s"]["n"] == 5
-    assert m["start_abs_median_s"]["timed_coverage"] == 0.5
+    assert m["word_start_median_abs_s"]["value"] == pytest.approx(0.05)
+    assert m["word_start_median_abs_s"]["n"] == 5
+    assert m["word_start_median_abs_s"]["timed_coverage"] == 0.5
     assert m["wer"]["value"] == 0.0
     assert m["wer"]["n"] == 10
 
@@ -466,7 +466,7 @@ def test_determinism(tmp_path: Path) -> None:
     doc = json.loads(outs[0].read_text())
     assert doc["schema"] == "ot-parity-score/v1"
     assert doc["kind"] == "asr"
-    assert doc["aggregate"]["start_abs_median_s"]["value"] == pytest.approx(0.0123)
+    assert doc["aggregate"]["word_start_median_abs_s"]["value"] == pytest.approx(0.0123)
     assert doc["recordings"]["REC1"]["wer"]["value"] == 0.0
 
 
@@ -534,10 +534,10 @@ def test_identical_turns_score_zero_der_and_jer(tmp_path: Path) -> None:
         duration_s=20.0,
     )
     m = diar_metrics.summarize([counts])
-    assert m["der_c0"]["value"] == 0.0
-    assert m["der_c0p25"]["value"] == 0.0
+    assert m["der_collar_0"]["value"] == 0.0
+    assert m["der_collar_0.25"]["value"] == 0.0
     assert m["jer"]["value"] == 0.0
-    assert m["der_c0"]["n"] == 20.0
+    assert m["der_collar_0"]["n"] == 20.0
 
 
 def test_missed_speech_der_and_jer_match_hand_computation(tmp_path: Path) -> None:
@@ -557,12 +557,12 @@ def test_missed_speech_der_and_jer_match_hand_computation(tmp_path: Path) -> Non
         duration_s=20.0,
     )
     m = diar_metrics.summarize([counts])
-    assert m["der_c0"]["value"] == pytest.approx(0.1)
-    assert m["der_c0_missed"]["value"] == pytest.approx(0.1)
-    assert m["der_c0_false_alarm"]["value"] == 0.0
-    assert m["der_c0_confusion"]["value"] == 0.0
-    assert m["der_c0p25"]["value"] == pytest.approx(1.875 / 19.5)
-    assert m["der_c0p25"]["n"] == pytest.approx(19.5)
+    assert m["der_collar_0"]["value"] == pytest.approx(0.1)
+    assert m["der_collar_0_missed"]["value"] == pytest.approx(0.1)
+    assert m["der_collar_0_false_alarm"]["value"] == 0.0
+    assert m["der_collar_0_confusion"]["value"] == 0.0
+    assert m["der_collar_0.25"]["value"] == pytest.approx(1.875 / 19.5)
+    assert m["der_collar_0.25"]["n"] == pytest.approx(19.5)
     assert m["jer"]["value"] == pytest.approx(0.1)
 
     from pyannote.core import Annotation
@@ -587,9 +587,9 @@ def test_one_speaker_for_two_is_confusion_and_jer_penalised(tmp_path: Path) -> N
         tmp_path, _REF_AB, [_turn(0, 20, "x")], region=(0.0, 20.0), duration_s=20.0
     )
     m = diar_metrics.summarize([counts])
-    assert m["der_c0"]["value"] == pytest.approx(0.5)
-    assert m["der_c0_confusion"]["value"] == pytest.approx(0.5)
-    assert m["der_c0_missed"]["value"] == 0.0
+    assert m["der_collar_0"]["value"] == pytest.approx(0.5)
+    assert m["der_collar_0_confusion"]["value"] == pytest.approx(0.5)
+    assert m["der_collar_0_missed"]["value"] == 0.0
     assert m["jer"]["value"] == pytest.approx(0.75)
 
 
@@ -607,9 +607,9 @@ def test_crop_trap(tmp_path: Path) -> None:
         [_diar_counts(tmp_path, ref_turns, hyp_turns, crop=False, **kwargs)]
     )
     cropped = diar_metrics.summarize([_diar_counts(tmp_path, ref_turns, hyp_turns, **kwargs)])
-    assert uncropped["der_c0"]["value"] == pytest.approx(0.5)
-    assert cropped["der_c0"]["value"] == 0.0
-    assert cropped["der_c0"]["n"] == pytest.approx(100.0)
+    assert uncropped["der_collar_0"]["value"] == pytest.approx(0.5)
+    assert cropped["der_collar_0"]["value"] == 0.0
+    assert cropped["der_collar_0"]["n"] == pytest.approx(100.0)
 
 
 def test_diar_aggregate_pools_seconds(tmp_path: Path) -> None:
@@ -628,8 +628,8 @@ def test_diar_aggregate_pools_seconds(tmp_path: Path) -> None:
         tmp_path, [(0.0, 10.0, "A")], [_turn(0, 10, "x")], region=(0.0, 10.0), duration_s=10.0
     )
     agg = diar_metrics.summarize([first, second])
-    assert agg["der_c0"]["value"] == pytest.approx(2 / 30)
-    assert agg["der_c0"]["n"] == pytest.approx(30.0)
+    assert agg["der_collar_0"]["value"] == pytest.approx(2 / 30)
+    assert agg["der_collar_0"]["n"] == pytest.approx(30.0)
 
 
 def test_rttm_speaker_labels_with_spaces_stay_distinct(tmp_path: Path) -> None:
@@ -643,7 +643,7 @@ def test_rttm_speaker_labels_with_spaces_stay_distinct(tmp_path: Path) -> None:
         duration_s=20.0,
     )
     m = diar_metrics.summarize([counts])
-    assert m["der_c0"]["value"] == 0.0
+    assert m["der_collar_0"]["value"] == 0.0
     assert m["jer"]["n"] == 2.0
 
 
@@ -666,7 +666,7 @@ def test_diar_cli_is_deterministic_and_rejects_missing_rttm(tmp_path: Path) -> N
     assert outs[0].read_bytes() == outs[1].read_bytes()
     doc = json.loads(outs[0].read_text())
     assert doc["kind"] == "diar"
-    assert doc["aggregate"]["der_c0"]["value"] == pytest.approx(0.1)
+    assert doc["aggregate"]["der_collar_0"]["value"] == pytest.approx(0.1)
     assert doc["regions"]["REC1"] == [0.0, 20.0]
 
     (ref_dir / "REC1.rttm").unlink()
@@ -699,5 +699,5 @@ def test_karpathy_clip_scores_perfect_when_cropped_and_catastrophic_when_not(
     kwargs: dict[str, Any] = {"region": (0.0, ref_end), "duration_s": 600.0}
     cropped = diar_metrics.summarize([_diar_counts(tmp_path, crop=True, **base, **kwargs)])
     uncropped = diar_metrics.summarize([_diar_counts(tmp_path, crop=False, **base, **kwargs)])
-    assert cropped["der_c0"]["value"] == pytest.approx(0.0, abs=1e-6)
-    assert uncropped["der_c0"]["value"] > 0.8
+    assert cropped["der_collar_0"]["value"] == pytest.approx(0.0, abs=1e-6)
+    assert uncropped["der_collar_0"]["value"] > 0.8

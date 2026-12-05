@@ -1277,6 +1277,10 @@
    "annotation": "<class 'str'>",
    "default": "''"
   },
+  "SEARCH_FILE_SCORE_BETA": {
+   "annotation": "<class 'float'>",
+   "default": "0.0"
+  },
   "SEARCH_FUSION_STRATEGY": {
    "annotation": "<class 'str'>",
    "default": "'rrf'"
@@ -1356,6 +1360,10 @@
   "SEARCH_SEMANTIC_SUPPRESS_RATIO": {
    "annotation": "<class 'float'>",
    "default": "0.2"
+  },
+  "SEARCH_SUMMARY_RRF_WEIGHT": {
+   "annotation": "<class 'float'>",
+   "default": "0.0"
   },
   "SESSION_ABSOLUTE_TIMEOUT_MINUTES": {
    "annotation": "<class 'int'>",

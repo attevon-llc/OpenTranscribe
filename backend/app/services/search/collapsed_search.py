@@ -10,6 +10,7 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.exceptions import ServiceUnavailableError
 from app.services.search.collapse_bodies import _build_collapsed_bm25_body
+from app.services.search.file_rerank import FileRerank
 from app.services.search.hybrid_highlight import hybrid_text_leg
 from app.services.search.result_processing import _process_collapsed_results
 from app.services.search.search_types import SearchHit
@@ -135,6 +136,14 @@ def _hydrate_fused_page(
     )
 
 
+def _rerank_fused_files(
+    grouped: list[SearchHit], file_rerank: FileRerank | None, is_fused_rrf: bool
+) -> None:
+    """Apply the SQ-R file-level arms to a fused response only (their terms are RRF units)."""
+    if file_rerank is not None and is_fused_rrf:
+        file_rerank(grouped)
+
+
 def _search_with_collapse(
     service: "HybridSearchService",
     query: str,
@@ -153,6 +162,7 @@ def _search_with_collapse(
     sources: frozenset[str] | None = None,
     *,
     space: SpaceHandle,
+    file_rerank: FileRerank | None = None,
 ) -> SearchResponse:
     """Execute search using native collapse + inner_hits.
 
@@ -180,6 +190,9 @@ def _search_with_collapse(
         search_pipeline: The fusion pipeline id resolved for this request
             (#363), attached only when the body actually has two legs to
             fuse.
+        file_rerank: #1076 SQ-R — adds the file-level score arms to a FUSED response
+            (their terms are in RRF units), before the backfill sets its floor from the
+            result. ``None`` is the unchanged ranking.
 
     Returns:
         SearchResponse with grouped results.
@@ -313,6 +326,7 @@ def _search_with_collapse(
         sources=sources,
         assume_keyword_match=split_bm25,
     )
+    _rerank_fused_files(grouped, file_rerank, is_fused_rrf)
     process_ms = round((time.time() - t_process) * 1000)
 
     # Group-starvation backfill: with hybrid+RRF, collapse can only return

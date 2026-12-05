@@ -199,12 +199,6 @@ def dispatched(monkeypatch, redis) -> list[list[Any]]:
     ):
         monkeypatch.setattr(reindex_task, name, lambda: None)
     monkeypatch.setattr(reindex_task, "_ensure_neural_pipeline_ready", lambda: False)
-    monkeypatch.setattr(
-        "app.services.search.index_admin.recreate_index_for_dimension", lambda dim: True
-    )
-    monkeypatch.setattr(
-        "app.services.search.settings_service.get_search_embedding_dimension", lambda: 384
-    )
     return calls
 
 

@@ -4,10 +4,13 @@
 
 pub mod audio;
 pub mod contention;
+pub mod endpoint;
 pub mod gpu_guard;
 pub mod hyp;
 pub mod lid;
+pub mod local_agreement;
 pub mod mel;
+pub mod redecode;
 pub mod result;
 pub mod run;
 pub mod stats;

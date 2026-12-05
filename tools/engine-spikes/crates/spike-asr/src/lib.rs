@@ -2,6 +2,8 @@
 
 pub mod inputs;
 #[cfg(feature = "cuda")]
+pub mod live;
+#[cfg(feature = "cuda")]
 pub mod parakeet;
 #[cfg(feature = "cuda")]
 pub mod parakeet_modes;

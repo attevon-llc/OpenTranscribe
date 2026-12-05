@@ -80,6 +80,54 @@ fn summary_p95(run: &spike_asr::stream::StreamRun) -> f64 {
         .map_or(f64::INFINITY, |s| s.p95)
 }
 
+#[cfg(feature = "ct2")]
+fn ct2_contention(
+    cli: &Cli,
+    model: &scriptrs::StreamingModel,
+    sources: &[Arc<[f32]>],
+    paced: bool,
+) -> Result<(Vec<Cell>, Vec<Value>)> {
+    use spike_asr::whisper_ct2::{ComputeArg, Ct2Whisper, DeviceArg};
+    use spike_asr_common::mel::log_mel;
+    let (mut cells, mut rows) = (Vec::new(), Vec::new());
+    let Some(dir) = &cli.ct2_dir else {
+        return Ok((cells, rows));
+    };
+    let ct2 = Ct2Whisper::load(dir, DeviceArg::Cuda, ComputeArg::Int8Float16)?;
+    let mel = log_mel(&sources[0][..30 * 16_000], ct2.n_mels()).context("source too short")?;
+    let window = mel.window(0);
+    for batch in &cli.ct2_batches {
+        let (measured, bursts) = with_background(
+            |stop| {
+                let mut n = 0u64;
+                while !stop.load(std::sync::atomic::Ordering::Acquire) {
+                    ct2.generate_burst(&window, *batch, "en")?;
+                    n += 1;
+                }
+                Ok(n)
+            },
+            || run_streams(model, sources, 32, cli.seconds, paced),
+        )?;
+        cells.push(Cell {
+            batch_class: *batch,
+            p95_ms: summary_p95(&measured),
+        });
+        rows.push(json!({"batch": batch, "background_bursts": bursts, "live": measured}));
+    }
+    Ok((cells, rows))
+}
+
+/// Without the `ct2` feature there is no CT2 load to run.
+#[cfg(not(feature = "ct2"))]
+fn ct2_contention(
+    _: &Cli,
+    _: &scriptrs::StreamingModel,
+    _: &[Arc<[f32]>],
+    _: bool,
+) -> Result<(Vec<Cell>, Vec<Value>)> {
+    Ok((Vec::new(), Vec::new()))
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let run = GpuRun::begin()?;
@@ -150,36 +198,7 @@ fn main() -> Result<()> {
                 );
             }
         }
-        let mut ct2_cells = Vec::new();
-        let mut ct2_rows = Vec::new();
-        #[cfg(feature = "ct2")]
-        if let Some(dir) = &cli.ct2_dir {
-            use spike_asr::whisper_ct2::{ComputeArg, Ct2Whisper, DeviceArg};
-            use spike_asr_common::mel::log_mel;
-            let ct2 = Ct2Whisper::load(dir, DeviceArg::Cuda, ComputeArg::Int8Float16)?;
-            let mel =
-                log_mel(&sources[0][..30 * 16_000], ct2.n_mels()).context("source too short")?;
-            let window = mel.window(0);
-            for batch in &cli.ct2_batches {
-                let (measured, bursts) = with_background(
-                    |stop| {
-                        let mut n = 0u64;
-                        while !stop.load(std::sync::atomic::Ordering::Acquire) {
-                            ct2.generate_burst(&window, *batch, "en")?;
-                            n += 1;
-                        }
-                        Ok(n)
-                    },
-                    || run_streams(&model, &sources, 32, cli.seconds, paced),
-                )?;
-                ct2_cells.push(Cell {
-                    batch_class: *batch,
-                    p95_ms: summary_p95(&measured),
-                });
-                ct2_rows
-                    .push(json!({"batch": batch, "background_bursts": bursts, "live": measured}));
-            }
-        }
+        let (ct2_cells, ct2_rows) = ct2_contention(&cli, &model, &sources, paced)?;
         contention = json!({
             "baseline": baseline, "parakeet": parakeet_rows, "ct2": ct2_rows,
             "budget_ms": LIVE_P95_BUDGET_MS,

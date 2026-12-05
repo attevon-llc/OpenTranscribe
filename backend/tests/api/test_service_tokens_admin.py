@@ -48,8 +48,10 @@ def _issue(client, headers, account_uuid: str, **body) -> dict:
 
 
 def test_create_account_then_token_returns_the_plaintext_once(
-    client, super_admin_token_headers, account, db_session, audits
+    client, super_admin_token_headers, audits, account, db_session
 ):
+    # ``audits`` precedes ``account``: pytest sets fixtures up in argument order, and the
+    # account's creation audit is one of the two this test asserts.
     created = _issue(client, super_admin_token_headers, account["uuid"])
     assert created["token"].startswith("otst_" + created["uuid"].replace("-", "") + "_")
     assert created["display_status"] == "active"

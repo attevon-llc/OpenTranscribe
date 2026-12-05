@@ -217,15 +217,15 @@ def visible_surfaces(user: User, media_file: MediaFile) -> dict[str, bool]:
     file_uuid = str(media_file.uuid)
     service = HybridSearchService()
     hits = service.search(query=PHRASE, user_id=user.id, search_mode="keyword")
-    facets = service.get_available_filters(user_id=user.id, is_admin=False)
+    facets = service.get_facets("", user_id=user.id, is_admin=False)
     suggestions = service.get_suggestions(prefix="Budget planning", user_id=user.id)
     summary_hits, _ = search_summary_plane(service, PHRASE, user.id)
     return {
         "search hits": any(h.file_uuid == file_uuid for h in hits.results),
         "search total": hits.total_results > 0,
         "find-bar count": service.count_matches(query=PHRASE, user_id=user.id) > 0,
-        "speaker facet": SPEAKER in [s["name"] for s in facets["speakers"]],
-        "tag facet": TAG in [t["name"] for t in facets["tags"]],
+        "speaker facet": SPEAKER in [s["key"] for s in facets["speakers"]],
+        "tag facet": TAG in [t["key"] for t in facets["tags"]],
         "suggestions": any(MARK in s.get("text", "") for s in suggestions),
         "summary plane": any(h["file_uuid"] == file_uuid for h in summary_hits),
         "chat chunks": any(

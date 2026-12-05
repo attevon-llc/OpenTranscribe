@@ -108,6 +108,17 @@ def collection_has_shares(db: Session, collection_id: int) -> bool:
     )
 
 
+def labels_for_ids(db: Session, collection_ids: list[int]) -> list[Row[tuple[int, UUID, str]]]:
+    """``(id, uuid, name)`` of the collections among ``collection_ids``: one primary-key lookup."""
+    if not collection_ids:
+        return []
+    return (
+        db.query(Collection.id, Collection.uuid, Collection.name)
+        .filter(Collection.id.in_(collection_ids))
+        .all()
+    )
+
+
 # --- listing -----------------------------------------------------------------------------
 
 

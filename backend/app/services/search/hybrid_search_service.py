@@ -44,6 +44,7 @@ from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import get_opensearch_client
 from app.services.search import collapse_bodies
 from app.services.search import collapsed_search
+from app.services.search import facets
 from app.services.search import filters as search_filters
 from app.services.search import highlighting
 from app.services.search import query_building
@@ -101,7 +102,7 @@ class HybridSearchService:
     _redact_snippets = staticmethod(snippet_redaction._redact_snippets)
     _sort_and_paginate = staticmethod(result_processing._sort_and_paginate)
     get_suggestions = staticmethod(suggestions.get_suggestions)
-    get_available_filters = staticmethod(suggestions.get_available_filters)
+    get_facets = staticmethod(facets.get_facets)
     _build_filters = staticmethod(search_filters._build_filters)
     search_summary_plane = summary_plane_search.search_summary_plane
     _build_highlight_fields = staticmethod(query_building._build_highlight_fields)

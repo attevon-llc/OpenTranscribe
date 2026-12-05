@@ -86,7 +86,7 @@ RULES: tuple[Rule, ...] = (
                 # gate saw nothing, because no name or path here matched them.
                 'count_matches',
                 'get_suggestions',
-                'get_available_filters',
+                'get_facets',
                 'search_summary_plane',
                 'search_summaries',
             }

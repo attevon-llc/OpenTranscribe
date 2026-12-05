@@ -192,7 +192,7 @@ ALLOWLIST: dict[str, str] = {
         "Q: quarantine visibility of per-source counts inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"
     ),
-    "api/endpoints/search.py::get_available_filters": (
+    "api/endpoints/search.py::get_search_facets": (
         "Q: quarantine visibility of facet counts inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"
     ),

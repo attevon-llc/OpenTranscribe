@@ -115,7 +115,9 @@ def seeded(db_session, normal_user):
         ),
         {"run": run.id, "u": uid, "org": org},
     )
-    for table in _TABLES:
+    # The joined tables too: without statistics the planner thinks ``speaker`` has one row and
+    # drives the join from it, which says nothing about the production plan.
+    for table in (*_TABLES, "speaker", "media_file"):
         db_session.execute(text(f"ANALYZE {table}"))
     return {"run": run, "user": uid, "org": org, "first_file": first_file}
 

@@ -7,6 +7,7 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.services.opensearch_service import client as _client
+from app.services.search.indexing.target import IndexTargetMixin
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 _ORPHAN_PROBE_WINDOW = 64
 
 
-class OrphanProbeMixin:
+class OrphanProbeMixin(IndexTargetMixin):
     """Finds the ids of documents a shorter re-generation left behind (issue #435)."""
 
     def _orphaned_document_ids(

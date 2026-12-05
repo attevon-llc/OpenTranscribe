@@ -33,6 +33,7 @@ from unittest.mock import patch
 import pytest
 
 import app.services.search.index_admin as svc
+import app.services.search.index_schema as index_schema
 from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.search.chunking_service import chunk_transcript_by_speaker_turns
@@ -81,7 +82,7 @@ def test_the_step_defines_plain_integers_with_no_eager_global_ordinals():
 
 def test_eager_global_ordinals_stays_on_the_keyword_facets_only():
     """Control: the existing keyword fields still opt in — this isn't a blanket removal."""
-    mappings = cast(dict[str, Any], svc.TRANSCRIPT_CHUNKS_INDEX_BODY["mappings"])
+    mappings = cast(dict[str, Any], index_schema.TRANSCRIPT_CHUNKS_INDEX_BODY["mappings"])
     properties = mappings["properties"]
     assert properties["speaker"].get("eager_global_ordinals") is True
     assert properties["tags"].get("eager_global_ordinals") is True

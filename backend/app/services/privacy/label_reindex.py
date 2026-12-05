@@ -56,6 +56,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
+from app.services.search.chunk_index_topology import read_alias
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
@@ -498,7 +499,6 @@ def indexed_speaker_labels(file_uuids: list[str]) -> dict[str, set[str]]:
     A file with no chunk documents is absent from the answer (the maintenance task's own
     unindexed-file arm handles it); the unknown-speaker spellings are left out.
     """
-    from app.core.config import settings
     from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
     from app.services.opensearch_service import opensearch_client
 
@@ -506,7 +506,7 @@ def indexed_speaker_labels(file_uuids: list[str]) -> dict[str, set[str]]:
         return {}
     try:
         response = opensearch_client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX,
+            index=read_alias(),
             body={
                 "size": 0,
                 "query": {

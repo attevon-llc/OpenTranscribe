@@ -1,8 +1,8 @@
 """The additive (MINOR) mapping machinery — every field after this one rides it.
 
 Before this, the chunks index had exactly one version number (``_INDEX_VERSION``) and
-exactly one tool to move it: ``recreate_index_for_dimension``, which **deletes the
-index**. Adding a genuinely additive field — one no existing document has an opinion
+exactly one tool to move it, which **deleted the index** (since #1232 Lane A it is a rebuild
+into a new versioned index plus an alias swap). Adding a genuinely additive field — one no existing document has an opinion
 about — had no path that did not cost every deployment a full reindex.
 
 This module tests the machinery, not the two fields it happens to carry (those are
@@ -31,6 +31,8 @@ def _client(meta: dict[str, Any]) -> MagicMock:
     """Stub client whose ``get_mapping`` reports ``meta`` for the chunks index."""
     client = MagicMock()
     client.indices.exists.return_value = True
+    # A concrete (pre-migration) chunks index: the topology reads it as legacy.
+    client.indices.exists_alias.return_value = False
     client.indices.get_mapping.return_value = {_INDEX: {"mappings": {"_meta": meta}}}
     return client
 
@@ -70,36 +72,37 @@ def _reachable(graph: dict[str, set[str]], start: str) -> set[str]:
     return seen
 
 
-def test_ensure_chunks_index_exists_never_reaches_the_destructive_recreate():
-    """``ensure_chunks_index_exists`` is the additive entry point.
-
-    It must never call ``recreate_index_for_dimension`` — that function deletes the
-    whole index, and the entire point of this machinery is a path that adds a field
-    without doing that.
-    """
-    tree = ast.parse(inspect.getsource(svc))
-    graph = _build_call_graph(tree)
-    reachable = _reachable(graph, "ensure_chunks_index_exists")
-    assert "recreate_index_for_dimension" not in reachable, (
-        "ensure_chunks_index_exists must never reach recreate_index_for_dimension "
-        "(it DELETES the index) — a genuinely destructive change belongs behind "
-        "_INDEX_VERSION and an explicit reindex, not the additive path"
-    )
+#: Calls that destroy an index: a delete, or an ``_aliases`` list that deletes one
+#: (``remove_index``). Since #1232 Lane A nothing in index_admin.py may reach them; replacing
+#: an index is a rebuild plus an alias swap, owned by chunk_rebuild.py.
+_DESTRUCTIVE = frozenset({"delete", "remove_index", "migration_actions", "retire_actions"})
 
 
-def test_apply_pending_additive_steps_never_reaches_the_destructive_recreate():
-    tree = ast.parse(inspect.getsource(svc))
-    graph = _build_call_graph(tree)
-    reachable = _reachable(graph, "_apply_pending_additive_steps")
-    assert "recreate_index_for_dimension" not in reachable
+def _destructive_reach(graph: dict[str, set[str]], start: str) -> set[str]:
+    return set(_DESTRUCTIVE & (_reachable(graph, start) | graph.get(start, set())))
 
 
-def test_the_call_graph_guard_fires_on_a_deliberately_broken_sample():
-    """Guard the guard (issue #431's rule): a detector that matches nothing is a clean
-    codebase and a broken one, indistinguishably. Feed the same walker a function that
-    DOES route through the destructive call and require it to be caught.
-    """
-    broken_source = """
+def test_ensure_chunks_index_exists_never_reaches_a_destructive_call():
+    """``ensure_chunks_index_exists`` is the additive entry point: it creates, never deletes."""
+    graph = _build_call_graph(ast.parse(inspect.getsource(svc)))
+    assert not _destructive_reach(graph, "ensure_chunks_index_exists")
+
+
+def test_apply_pending_additive_steps_never_reaches_a_destructive_call():
+    graph = _build_call_graph(ast.parse(inspect.getsource(svc)))
+    assert not _destructive_reach(graph, "_apply_pending_additive_steps")
+
+
+def test_no_function_in_this_module_reaches_a_destructive_call():
+    """Closed form: a NEW function added here that deletes an index fails too."""
+    graph = _build_call_graph(ast.parse(inspect.getsource(svc)))
+    offending = {name for name in graph if _destructive_reach(graph, name)}
+    assert not offending, f"{sorted(offending)} delete an index from inside index_admin.py"
+
+
+def test_the_guard_fires_on_a_deliberately_broken_sample():
+    """Guard the guard (issue #431): a detector that matches nothing reads as clean."""
+    broken = """
 def ensure_chunks_index_exists():
     _apply_pending_additive_steps("x")
 
@@ -107,117 +110,23 @@ def _apply_pending_additive_steps(index_name):
     _helper(index_name)
 
 def _helper(index_name):
-    recreate_index_for_dimension(384)
+    client.indices.delete(index=index_name)
 """
-    tree = ast.parse(broken_source)
-    graph = _build_call_graph(tree)
-    assert "recreate_index_for_dimension" in _reachable(graph, "ensure_chunks_index_exists")
-    assert "recreate_index_for_dimension" in _reachable(graph, "_apply_pending_additive_steps")
+    graph = _build_call_graph(ast.parse(broken))
+    assert _destructive_reach(graph, "ensure_chunks_index_exists") == {"delete"}
+    assert _destructive_reach(graph, "_apply_pending_additive_steps") == {"delete"}
 
 
-def test_the_call_graph_guard_stays_clean_on_a_function_with_no_destructive_call():
-    """Must-stay-clean sibling: an unrelated call graph is not flagged."""
-    clean_source = """
+def test_the_guard_stays_clean_on_a_function_with_no_destructive_call():
+    clean = """
 def ensure_chunks_index_exists():
     _apply_pending_additive_steps("x")
 
 def _apply_pending_additive_steps(index_name):
-    _helper(index_name)
-
-def _helper(index_name):
     log_something(index_name)
 """
-    tree = ast.parse(clean_source)
-    graph = _build_call_graph(tree)
-    assert "recreate_index_for_dimension" not in _reachable(graph, "ensure_chunks_index_exists")
-
-
-# --------------------------------------------------------------------------- #
-# Whole-module version (deployment-tiers plan): not just the two named additive
-# entry points above, but every function this module defines. Extends the two
-# targeted checks rather than duplicating them -- this is the closed-allowlist
-# form that would also catch a NEW function (topology, or anything else added to
-# this module later) reaching the destructive path by a route the two named
-# checks above never anticipated.
-# --------------------------------------------------------------------------- #
-
-
-def test_no_function_in_this_module_other_than_itself_calls_the_destructive_recreate():
-    """The two legitimate callers of ``recreate_index_for_dimension`` -- the model-switch
-    endpoint (``model_switch.py``) and the reindex-task dimension reconciliation
-    (``tasks/reindex_task.py``) -- both live OUTSIDE this module and import it lazily
-    rather than going through a local wrapper defined here. So within
-    ``index_admin.py`` itself, the only function whose body may call
-    ``recreate_index_for_dimension`` is the destructive function's own name, appearing as
-    the AST node it defines (it does not call itself). Anything else reaching it --
-    whether from the additive machinery, the new env-tunable index topology, or a
-    function nobody has written yet -- is the exact hazard this whole file exists to
-    catch, generalized past the two functions the narrower tests above name explicitly.
-    """
-    tree = ast.parse(inspect.getsource(svc))
-    graph = _build_call_graph(tree)
-    offending = {
-        name
-        for name in graph
-        if name != "recreate_index_for_dimension"
-        and "recreate_index_for_dimension" in _reachable(graph, name)
-    }
-    assert not offending, (
-        f"{sorted(offending)} reach recreate_index_for_dimension (DELETES the index) from "
-        "inside index_admin.py. The only legitimate callers are in OTHER modules "
-        "(model_switch.py, tasks/reindex_task.py) that import it explicitly for an "
-        "intentional embedding-dimension change -- nothing defined in this module should "
-        "route to it internally."
-    )
-
-
-def test_the_whole_module_guard_fires_on_a_deliberately_broken_sample():
-    """Must-fire control for the whole-module guard above: a NEW function (standing in
-    for, say, a future topology-apply helper) that reaches the destructive call must be
-    caught, exactly like the two narrower guards are proven to catch their own targets."""
-    broken_source = """
-def some_new_helper_nobody_reviewed():
-    _apply_topology(384)
-
-def _apply_topology(dimension):
-    recreate_index_for_dimension(dimension)
-
-def recreate_index_for_dimension(dimension):
-    pass
-"""
-    tree = ast.parse(broken_source)
-    graph = _build_call_graph(tree)
-    offending = {
-        name
-        for name in graph
-        if name != "recreate_index_for_dimension"
-        and "recreate_index_for_dimension" in _reachable(graph, name)
-    }
-    assert offending == {"some_new_helper_nobody_reviewed", "_apply_topology"}
-
-
-def test_the_whole_module_guard_stays_clean_on_a_function_with_no_destructive_call():
-    """Must-stay-clean sibling: a function that merely logs, or that IS
-    ``recreate_index_for_dimension`` itself, is not flagged."""
-    clean_source = """
-def some_new_helper_nobody_reviewed():
-    _apply_topology(384)
-
-def _apply_topology(dimension):
-    log_something(dimension)
-
-def recreate_index_for_dimension(dimension):
-    pass
-"""
-    tree = ast.parse(clean_source)
-    graph = _build_call_graph(tree)
-    offending = {
-        name
-        for name in graph
-        if name != "recreate_index_for_dimension"
-        and "recreate_index_for_dimension" in _reachable(graph, name)
-    }
-    assert not offending
+    graph = _build_call_graph(ast.parse(clean))
+    assert not _destructive_reach(graph, "ensure_chunks_index_exists")
 
 
 # --------------------------------------------------------------------------- #

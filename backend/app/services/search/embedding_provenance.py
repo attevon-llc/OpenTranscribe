@@ -242,10 +242,10 @@ def survey_embedding_models(index_name: str | None = None) -> EmbeddingProvenanc
     """
     from opensearchpy.exceptions import OpenSearchException
 
-    from app.core.config import settings
     from app.services.opensearch_service import opensearch_client
+    from app.services.search.chunk_index_topology import read_alias
 
-    index = index_name or settings.OPENSEARCH_CHUNKS_INDEX
+    index = index_name or read_alias()
 
     if not opensearch_client:
         return EmbeddingProvenance(verdict="unavailable")
@@ -401,11 +401,11 @@ def survey_degraded_files(
     """
     from opensearchpy.exceptions import OpenSearchException
 
-    from app.core.config import settings
     from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
     from app.services.opensearch_service import opensearch_client
+    from app.services.search.chunk_index_topology import read_alias
 
-    index = index_name or settings.OPENSEARCH_CHUNKS_INDEX
+    index = index_name or read_alias()
 
     if not opensearch_client:
         logger.warning("survey_degraded_files: no OpenSearch client available")

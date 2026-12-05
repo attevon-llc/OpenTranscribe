@@ -223,6 +223,9 @@ class EmbeddingPriority:
     # already waited out a failure is not queued behind a backlog of new work.
     PIPELINE_RETRY = 1
     PIPELINE_CRITICAL = 2  # Post-import indexing — makes new content searchable
+    # A chunk-index rebuild copy batch (#1232 Lane A): behind every import, because the live
+    # index keeps serving search while the rebuild copies the corpus.
+    REBUILD = 8
 
 
 class UtilityPriority:

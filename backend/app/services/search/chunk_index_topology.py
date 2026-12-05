@@ -1,0 +1,419 @@
+"""Where the transcript-chunk plane lives: versioned indices behind a read and a write alias.
+
+``docs/design/v080_search_embeddings_plan.md`` section 3.1 (#1232 Lane A, #978's migration rule):
+
+| Name | Kind | Points at |
+|---|---|---|
+| ``transcript_chunks_v6_0001`` … | concrete index | storage; ``_meta.embedding`` = its ``EmbeddingSpec`` |
+| ``transcript_search`` (:func:`read_alias`) | alias | the LIVE index only — every read |
+| ``transcript_chunks`` (:func:`write_alias`) | alias | live (``is_write_index``) plus any building or retained index |
+
+Reads never span two indices (duplicates; a kNN query across two dimensions fails). Rewrites
+and deletes (``update_by_query``, ``delete_by_query``) go through the write alias so they reach
+a building or retained index too: otherwise an ACL revoke or an erasure that runs mid-build is
+lost in the new index. A bulk ``index`` action through the write alias lands only in the write
+index (https://docs.opensearch.org/latest/im-plugin/index-alias/), so a rebuild names its
+building index concretely, and a by-id read (``mget``) names :func:`write_index` concretely.
+
+Before the one-time migration the write alias name is still a concrete index (``legacy``);
+every helper here answers for that state too, so callers never branch on it.
+
+The alias moves themselves are built here as pure action lists and sent through the shared
+``opensearch_service/alias_swap.py`` (one atomic ``_aliases`` call each).
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import asdict
+from dataclasses import dataclass
+from typing import Any
+
+from opensearchpy.exceptions import NotFoundError
+from opensearchpy.exceptions import OpenSearchException
+from redis.exceptions import RedisError
+
+from app.core.config import settings
+from app.services.embeddings.types import EmbeddingSpec
+from app.services.opensearch_service import client as _client
+from app.services.opensearch_service.alias_swap import AliasAction
+
+from .index_schema import _INDEX_VERSION
+from .index_schema import CHUNKS_ALIAS_NAME
+
+logger = logging.getLogger(__name__)
+
+
+#: Redis counter bumped on every swap or rollback. Query-side caches of "which spec and which
+#: model embed queries" key on it, so every process notices a swap made by another one.
+GENERATION_KEY = "chunks_index_generation"
+
+_SEQUENCE_DIGITS = 4
+
+
+def read_alias() -> str:
+    """The alias every search, count, aggregation and kNN read uses."""
+    return CHUNKS_ALIAS_NAME
+
+
+def write_alias() -> str:
+    """The alias bulk writes, rewrites and deletes use (the historical concrete name)."""
+    return settings.OPENSEARCH_CHUNKS_INDEX
+
+
+def versioned_index_name(sequence: int, version: int = _INDEX_VERSION) -> str:
+    """``transcript_chunks_v6_0001`` for ``sequence`` 1 at schema ``version`` 6."""
+    return f"{write_alias()}_v{version}_{sequence:0{_SEQUENCE_DIGITS}d}"
+
+
+def versioned_pattern() -> str:
+    """Wildcard matching every versioned chunk index (snapshots, listing)."""
+    return f"{write_alias()}_v*"
+
+
+def _name_re() -> re.Pattern[str]:
+    return re.compile(rf"^{re.escape(write_alias())}_v(\d+)_(\d{{{_SEQUENCE_DIGITS},}})$")
+
+
+def parse_sequence(index: str) -> int | None:
+    """The sequence number of a versioned index name, or ``None`` for any other name."""
+    match = _name_re().match(index)
+    return int(match.group(2)) if match else None
+
+
+def next_index_name(existing: list[str], version: int = _INDEX_VERSION) -> str:
+    """The next versioned name: one past the highest sequence of ANY schema version.
+
+    Sequences never repeat across versions, so a name is never reused after a deletion.
+    """
+    sequences = [s for s in (parse_sequence(name) for name in existing) if s is not None]
+    return versioned_index_name(max(sequences, default=0) + 1, version)
+
+
+# --------------------------------------------------------------------------------------
+# Alias moves (pure). Each list is sent as ONE atomic _aliases request.
+# --------------------------------------------------------------------------------------
+
+
+def create_actions(index: str) -> list[AliasAction]:
+    """A fresh install: the first versioned index behind both aliases."""
+    return [
+        AliasAction.add(index, write_alias(), is_write_index=True),
+        AliasAction.add(index, read_alias()),
+    ]
+
+
+def migration_actions(legacy: str, index: str) -> list[AliasAction]:
+    """Replace the legacy concrete index with ``index`` behind both aliases.
+
+    ``remove_index`` and the adds must be one call: between a separate delete and a separate
+    alias create, a writer would auto-create a concrete ``transcript_chunks`` with a dynamic
+    mapping. ``remove_index`` runs before the other actions.
+    """
+    return [AliasAction.remove_index(legacy), *create_actions(index)]
+
+
+def attach_building_actions(live: str, building: str) -> list[AliasAction]:
+    """Put ``building`` into the write alias for rewrites, without the write flag.
+
+    The live index's flag is restated: with two members and no explicit write index the alias
+    would reject every bulk write.
+    """
+    return [
+        AliasAction.add(live, write_alias(), is_write_index=True),
+        AliasAction.add(building, write_alias(), is_write_index=False),
+    ]
+
+
+def swap_actions(old: str, new: str) -> list[AliasAction]:
+    """Move reads and the write flag to ``new``; keep ``old`` reachable for rewrites only."""
+    return [
+        AliasAction.add(new, write_alias(), is_write_index=True),
+        AliasAction.add(old, write_alias(), is_write_index=False),
+        AliasAction.remove(old, read_alias()),
+        AliasAction.add(new, read_alias()),
+    ]
+
+
+def retire_actions(index: str) -> list[AliasAction]:
+    """Delete a retained or abandoned index; its alias memberships go with it."""
+    return [AliasAction.remove_index(index)]
+
+
+# --------------------------------------------------------------------------------------
+# Reading the live topology
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ChunkTopology:
+    """The chunk plane as the cluster reports it.
+
+    Attributes:
+        legacy: The write alias name is still a concrete index (not yet migrated).
+        read_indices: Concrete indices behind the read alias (exactly one when healthy).
+        write_index: The write alias's write index (the legacy name when ``legacy``).
+        rewrite_indices: Every concrete index a rewrite through the write alias reaches.
+    """
+
+    legacy: bool
+    read_indices: tuple[str, ...]
+    write_index: str | None
+    rewrite_indices: tuple[str, ...]
+
+    @property
+    def exists(self) -> bool:
+        """Whether there is any chunk index at all."""
+        return self.legacy or bool(self.rewrite_indices)
+
+    @property
+    def live_index(self) -> str | None:
+        """The one concrete index reads hit, or ``None`` when there is not exactly one."""
+        if len(self.read_indices) == 1:
+            return self.read_indices[0]
+        if self.legacy and not self.read_indices:
+            return write_alias()
+        return None
+
+    @property
+    def retained_indices(self) -> tuple[str, ...]:
+        """Members of the write alias that are neither live nor the write index."""
+        live = set(self.read_indices) | {self.write_index}
+        return tuple(i for i in self.rewrite_indices if i not in live)
+
+
+def topology_from_aliases(response: dict[str, Any], *, legacy: bool) -> ChunkTopology:
+    """Build a :class:`ChunkTopology` from a ``GET /_alias/<read>,<write>`` response (pure)."""
+    reads: list[str] = []
+    rewrites: list[str] = []
+    writer: str | None = None
+    for index, entry in sorted(response.items()):
+        aliases = (entry or {}).get("aliases") or {}
+        if read_alias() in aliases:
+            reads.append(index)
+        if write_alias() in aliases:
+            rewrites.append(index)
+            if (aliases[write_alias()] or {}).get("is_write_index"):
+                writer = index
+    if writer is None and len(rewrites) == 1:
+        writer = rewrites[0]  # a single-member alias is implicitly its write index
+    if legacy:
+        writer = write_alias()
+        rewrites = [write_alias()]
+    return ChunkTopology(legacy, tuple(reads), writer, tuple(rewrites))
+
+
+def describe(client: Any | None = None) -> ChunkTopology:
+    """Ask the cluster for the current topology.
+
+    Raises:
+        OpenSearchException: the cluster could not answer. A topology is never guessed.
+    """
+    client = client or _client.opensearch_client
+    if client is None:
+        return ChunkTopology(False, (), None, ())
+    legacy = bool(client.indices.exists(index=write_alias())) and not bool(
+        client.indices.exists_alias(name=write_alias())
+    )
+    try:
+        response = client.indices.get_alias(name=f"{read_alias()},{write_alias()}")
+    except NotFoundError:
+        response = {}
+    return topology_from_aliases(response or {}, legacy=legacy)
+
+
+def list_versioned_indices(client: Any | None = None) -> list[str]:
+    """Every concrete versioned chunk index, in or out of an alias."""
+    client = client or _client.opensearch_client
+    if client is None:
+        return []
+    try:
+        response = client.indices.get_alias(
+            index=versioned_pattern(), params={"allow_no_indices": "true"}
+        )
+    except NotFoundError:
+        return []
+    return sorted(name for name in (response or {}) if parse_sequence(name) is not None)
+
+
+@dataclass(frozen=True)
+class ChunkIndexTarget:
+    """A concrete index a rebuild writes into, with the vector space it must be written in.
+
+    Attributes:
+        index: The concrete (building, or retained for a rollback) index.
+        spec: The ``EmbeddingSpec`` its vectors are made with.
+        ingest_pipeline: The pipeline a bulk action names under the ``opensearch`` provider.
+        provenance: The ``embedding_model`` label stamped on its documents (#437).
+    """
+
+    index: str
+    spec: EmbeddingSpec
+    ingest_pipeline: str | None
+    provenance: str
+
+
+def live_index(client: Any | None = None) -> str | None:
+    """The concrete index reads hit (the legacy name before the migration)."""
+    return describe(client).live_index
+
+
+def write_index(client: Any | None = None) -> str | None:
+    """The concrete index bulk writes land in, for by-id reads (``mget``) that need one."""
+    return describe(client).write_index
+
+
+# --------------------------------------------------------------------------------------
+# The vector space each index carries, and the generation counter
+# --------------------------------------------------------------------------------------
+
+
+def spec_to_meta(spec: EmbeddingSpec) -> dict[str, Any]:
+    """The ``_meta.embedding`` block for ``spec``."""
+    return asdict(spec)
+
+
+def spec_from_meta(meta: dict[str, Any] | None) -> EmbeddingSpec | None:
+    """Read ``_meta.embedding`` back; ``None`` for an index created before it existed."""
+    block = (meta or {}).get("embedding")
+    if not isinstance(block, dict):
+        return None
+    try:
+        return EmbeddingSpec(**block)
+    except TypeError:
+        logger.warning("Unreadable _meta.embedding block: %r", block)
+        return None
+
+
+def index_meta(index: str, client: Any | None = None) -> dict[str, Any]:
+    """``mappings._meta`` of one CONCRETE index (``{}`` when it has none)."""
+    client = client or _client.opensearch_client
+    if client is None:
+        return {}
+    mapping = client.indices.get_mapping(index=index)
+    # Keyed by the concrete name even when asked through an alias; take the only entry.
+    entry: dict[str, Any] = mapping.get(index) or next(iter(mapping.values()), {})
+    return dict((entry.get("mappings") or {}).get("_meta") or {})
+
+
+def current_generation() -> int | None:
+    """The swap counter, or ``None`` when Redis cannot answer (then nothing may be cached)."""
+    from app.core.redis import get_redis
+
+    try:
+        raw = get_redis().get(GENERATION_KEY)
+    except RedisError as exc:
+        logger.warning("Could not read %s: %s", GENERATION_KEY, exc)
+        return None
+    return int(raw or 0)
+
+
+def bump_generation() -> int:
+    """Advance the counter after a swap or rollback; every process re-reads its spec."""
+    from app.core.redis import get_redis
+
+    value = int(get_redis().incr(GENERATION_KEY))
+    reset_live_spec_cache()
+    return value
+
+
+_spec_lock = threading.Lock()
+_spec_cache: dict[int, EmbeddingSpec | None] = {}
+_write_index_cache: dict[int, str] = {}
+
+
+def cached_write_index() -> str:
+    """The concrete write index, cached per generation (a swap or migration bumps it).
+
+    Used on the per-file hot path (the orphan probe's ``mget``), where a topology read per
+    file would double its round trips. Falls back to the write alias name when the topology
+    cannot be read, which is exactly the pre-migration behaviour.
+    """
+    generation = current_generation()
+    if generation is not None:
+        with _spec_lock:
+            cached = _write_index_cache.get(generation)
+        if cached is not None:
+            return cached
+    try:
+        index = write_index() or write_alias()
+    except OpenSearchException as exc:
+        logger.warning("Could not resolve the chunk write index: %s", exc)
+        return write_alias()
+    if generation is not None:
+        with _spec_lock:
+            _write_index_cache.clear()
+            _write_index_cache[generation] = index
+    return index
+
+
+def live_spec() -> EmbeddingSpec | None:
+    """The ``EmbeddingSpec`` of the live index, cached per generation.
+
+    ``None`` for a legacy or pre-#1232 index without ``_meta.embedding``, or when the live
+    index cannot be resolved.
+    """
+    generation = current_generation()
+    if generation is not None:
+        with _spec_lock:
+            if generation in _spec_cache:
+                return _spec_cache[generation]
+    index = live_index()
+    spec = spec_from_meta(index_meta(index)) if index else None
+    if generation is not None:
+        with _spec_lock:
+            _spec_cache.clear()
+            _spec_cache[generation] = spec
+    return spec
+
+
+def across_swap[T](run: Callable[[], T]) -> T:
+    """Run a chunk-plane read once, and once more if an alias swap landed while it ran.
+
+    A query is embedded in the live index's space before it is sent (the ML Commons model id,
+    or an app provider's vector), and the swap can move the read alias in between. The query
+    then lands on an index of another space: a 400 for a different dimension, which the
+    callers degrade to BM25 or an empty result, or silently wrong neighbours for the same
+    dimension. The generation counter (:func:`bump_generation`) is read before and after; a
+    change means this answer straddled the swap, so it is computed again, now entirely in the
+    new space. A failure that coincides with a swap is retried the same way. One retry only:
+    swaps are minutes apart at the very least.
+    """
+    before = current_generation()
+    try:
+        result = run()
+    except Exception:
+        if _moved_since(before):
+            logger.info("A chunk read failed across an index swap; retrying once")
+            return run()
+        raise
+    if _moved_since(before):
+        logger.info("A chunk read straddled an index swap; retrying once")
+        return run()
+    return result
+
+
+def retried_across_swap[**P, T](fn: Callable[P, T]) -> Callable[P, T]:
+    """Decorator form of :func:`across_swap` for the chunk-plane read entry points."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        return across_swap(lambda: fn(*args, **kwargs))
+
+    return wrapper
+
+
+def _moved_since(before: int | None) -> bool:
+    after = current_generation()
+    return before is not None and after is not None and after != before
+
+
+def reset_live_spec_cache() -> None:
+    """Forget the cached live spec and write index (after a swap, and in tests)."""
+    with _spec_lock:
+        _spec_cache.clear()
+        _write_index_cache.clear()

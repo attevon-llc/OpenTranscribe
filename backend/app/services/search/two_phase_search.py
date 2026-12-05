@@ -9,6 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.result_processing import _process_inner_hits
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
@@ -313,7 +314,7 @@ def _search_with_two_phase(
 
     try:
         phase1_resp = client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX,
+            index=read_alias(),
             body=phase1_body,
             params={"search_pipeline": search_pipeline},
         )
@@ -440,7 +441,7 @@ def _search_with_two_phase(
 
     try:
         phase2_resp = client.search(
-            index=settings.OPENSEARCH_CHUNKS_INDEX,
+            index=read_alias(),
             body=phase2_body,
         )
     except OpenSearchException as e:

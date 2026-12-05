@@ -63,6 +63,15 @@ OPS = (
     Op("POST", "/api/search/reindex/stop", "app.api.endpoints.search_reindex.read_fanout"),
     Op(
         "POST",
+        "/api/search/rebuild",
+        "app.services.search.model_switch.apply_embedding_model_switch",
+        kwargs={"json": {"model_name": MODEL}},
+    ),
+    Op("POST", "/api/search/rebuild/cancel", "app.services.search.chunk_rebuild_run.active_run"),
+    Op("POST", "/api/search/rebuild/rollback", "app.services.search.chunk_rebuild_run.active_run"),
+    Op("POST", "/api/search/rebuild/finish", "app.services.search.chunk_rebuild_run.active_run"),
+    Op(
+        "POST",
         "/api/search/repair-indices",
         "app.api.endpoints.search_index_health._probe_index_health",
         extra_patches={"app.services.opensearch_service.opensearch_client": object()},

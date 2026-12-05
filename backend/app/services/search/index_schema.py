@@ -1,12 +1,17 @@
 """Chunks-index schema: the index body, the MAJOR version and the additive (MINOR) steps."""
 
+import copy
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.search.availability_field import AVAILABILITY_FIELD
 from app.services.search.availability_field import AVAILABILITY_MAPPING
+
+if TYPE_CHECKING:
+    from app.services.embeddings.types import EmbeddingSpec
 
 # Index version -- bump when mappings or analysis settings change.
 # Stored in index _meta so ensure_chunks_index_exists() can detect stale indices.
@@ -17,11 +22,9 @@ from app.services.search.availability_field import AVAILABILITY_MAPPING
 #     bump could carry all of them in ONE reindex.
 _INDEX_VERSION = digest_mapping.TARGET_INDEX_VERSION
 
-#: Read alias in front of ``OPENSEARCH_CHUNKS_INDEX``. Named once because its
-#: creation and teardown are duplicated across ``ensure_chunks_index_exists`` and
-#: ``recreate_index_for_dimension`` and must stay in sync — and the corruption
-#: repair in ``opensearch_service/repair.py`` is now a third site that has to
-#: tear it down before deleting the index behind it.
+#: Read alias: every search, count, aggregation and kNN read of the chunk plane uses it,
+#: and it points at exactly ONE versioned index (``chunk_index_topology.py``). The write
+#: alias is ``OPENSEARCH_CHUNKS_INDEX``.
 CHUNKS_ALIAS_NAME = "transcript_search"
 
 
@@ -32,9 +35,9 @@ class AdditiveMappingStep:
 
     Contrast with ``_INDEX_VERSION`` (MAJOR): that number names a change big
     enough to need a full reindex — a changed analyzer, a field whose TYPE
-    changed, a vector dimension change — and the only tool this codebase has
-    for landing one is ``recreate_index_for_dimension``, which **deletes the
-    index**. An additive step is the opposite case: a brand-new field that no
+    changed, a vector dimension change — and the tool for landing one is a
+    rebuild into a new versioned index plus an alias swap (``chunk_rebuild.py``),
+    which re-embeds the whole corpus. An additive step is the opposite case: a brand-new field that no
     existing document has an opinion about, applied with ``indices.put_mapping``,
     which OpenSearch accepts against a live index with no downtime and no data
     loss. Old documents simply lack the field until they are next written —
@@ -136,10 +139,8 @@ _ADDITIVE_MAPPING_ADDITIONS: dict[str, dict[str, Any]] = {
 #
 # number_of_shards / number_of_replicas are env-tunable (OPENSEARCH_CHUNKS_INDEX_SHARDS /
 # OPENSEARCH_CHUNKS_INDEX_REPLICAS) but ONLY take effect when the index is CREATED — OpenSearch
-# does not let an existing index change its shard count in place, and this module never
-# recreates the index to pick up a new value (that would mean deleting it; see
-# recreate_index_for_dimension's docstring for why that path is reserved for a dimension
-# change, and _apply_pending_additive_steps's for why the additive path never reaches it).
+# does not let an existing index change its shard count in place. A rebuild
+# (chunk_rebuild.py) creates its new versioned index with the current values.
 # Defaults (1 shard, 0 replicas) are the shipped single-node topology and are pinned by
 # tests/unit/test_index_topology.py — do not change them here.
 TRANSCRIPT_CHUNKS_INDEX_BODY = {
@@ -245,3 +246,51 @@ TRANSCRIPT_CHUNKS_INDEX_BODY = {
         },
     },
 }
+
+
+def _get_index_body_with_dimension(dimension: int) -> dict[str, Any]:
+    """The chunks index body with the ``embedding`` field at ``dimension`` (a deep copy)."""
+    body: dict[str, Any] = copy.deepcopy(TRANSCRIPT_CHUNKS_INDEX_BODY)
+    body["mappings"]["properties"]["embedding"]["dimension"] = dimension
+    return body
+
+
+def build_versioned_index_body(
+    spec: "EmbeddingSpec",
+    *,
+    created_at: str,
+    ml_model_id: str | None = None,
+    ingest_pipeline: str | None = None,
+) -> dict[str, Any]:
+    """The body of one versioned chunk index: its vectors' identity travels in ``_meta``.
+
+    ``_meta`` is free-form, stored and returned verbatim by OpenSearch and never interpreted
+    (https://docs.opensearch.org/latest/mappings/metadata-fields/meta/). Each versioned index
+    states the ``EmbeddingSpec`` its vectors were made with, so the live spec is read off the
+    index the reads actually hit, never off a setting that can disagree with it (#437).
+
+    The ingest pipeline is recorded, not set as ``index.default_pipeline``: every bulk action
+    already names its pipeline (``indexing/vectors.py``), and a default pipeline that does not
+    exist yet (fresh boot, no model deployed) would fail every text-only write.
+
+    Args:
+        spec: The vector space of this index.
+        created_at: ISO timestamp.
+        ml_model_id: The ML Commons model id (``opensearch`` provider only).
+        ingest_pipeline: The ingest pipeline id (``opensearch`` provider only).
+
+    Returns:
+        A fresh dict, safe to mutate.
+    """
+    from app.services.search.chunk_index_topology import spec_to_meta
+
+    body = _get_index_body_with_dimension(spec.dimension)
+    meta = body["mappings"]["_meta"]
+    meta["schema_version"] = _INDEX_VERSION
+    meta["created_at"] = created_at
+    meta["embedding"] = spec_to_meta(spec)
+    if ml_model_id:
+        meta["ml_model_id"] = ml_model_id
+    if ingest_pipeline:
+        meta["ingest_pipeline"] = ingest_pipeline
+    return body

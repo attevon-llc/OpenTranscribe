@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import logging
 
-from app.core.config import settings
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
+from app.services.search.chunk_index_topology import read_alias
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def indexed_file_uuids(expected_files: int) -> set[str]:
         return set()
 
     try:
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = read_alias()
         if not opensearch_client.indices.exists(index=index_name):
             return set()
 

@@ -32,6 +32,11 @@ import pytest
 
 APP = Path(__file__).resolve().parents[3] / "backend" / "app"
 
+#: How a module names the chunks index. Since the versioned indices (#1232 Lane A) readers go
+#: through ``read_alias()`` and the indexing mixins through ``_write_index_name()``; the
+#: setting itself is the write alias.
+_CHUNKS_INDEX_MARKERS = ("OPENSEARCH_CHUNKS_INDEX", "read_alias()", "_write_index_name()")
+
 #: Client methods that read or rewrite documents.
 _OPENSEARCH_CALLS = {"search", "msearch", "count", "delete_by_query", "update_by_query"}
 
@@ -121,7 +126,7 @@ def _functions_touching_the_chunks_index() -> list[tuple[str, str, bool]]:
     results: list[tuple[str, str, bool]] = []
     for path in sorted(APP.rglob("*.py")):
         source = path.read_text(encoding="utf-8")
-        if "OPENSEARCH_CHUNKS_INDEX" not in source:
+        if not any(marker in source for marker in _CHUNKS_INDEX_MARKERS):
             continue
         tree = ast.parse(source)
         for node in ast.walk(tree):

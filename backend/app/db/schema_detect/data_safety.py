@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens and v474's chat provenance.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance and v475's search-index run record.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -38,6 +38,7 @@ class DataSafetyFacts:
     has_audit_outbox_line_written: bool
     has_service_token: bool
     has_chat_message_source: bool
+    has_search_index_run: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -76,6 +77,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v474: which recordings a chat answer drew on (issue #1213). Keyed on the CHECK the
         # revision creates last.
         has_chat_message_source=cat.has_constraint("ck_chat_message_source_state"),
+        # v475: the durable search-index rebuild record (issue #1232). Keyed on the state
+        # CHECK, the last constraint the CREATE TABLE names.
+        has_search_index_run=cat.has_constraint("ck_search_index_run_state"),
     )
 
 
@@ -123,7 +127,12 @@ def matches_v474(f: SchemaFacts) -> bool:
     return matches_v473(f) and f.data_safety.has_chat_message_source
 
 
+def matches_v475(f: SchemaFacts) -> bool:
+    return matches_v474(f) and f.data_safety.has_search_index_run
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v475, "v475_add_search_index_run"),
     (matches_v474, "v474_add_chat_message_source"),
     (matches_v473, "v473_add_service_tokens"),
     (matches_v472, "v472_add_audit_outbox_line_written"),

@@ -29,6 +29,10 @@ class _ClosableIndices:
     def exists_alias(self, name: str) -> bool:
         return False
 
+    def get_alias(self, **kwargs: Any) -> dict[str, Any]:
+        """No aliases: ``transcript_chunks`` is the legacy concrete index (#1232 Lane A)."""
+        return {}
+
     def get_mapping(self, index: str) -> dict[str, Any]:
         return {index: {"mappings": {"properties": self._p.mappings[index]}}}
 

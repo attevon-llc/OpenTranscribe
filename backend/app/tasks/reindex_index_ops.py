@@ -2,12 +2,13 @@
 
 import logging
 from contextlib import AbstractContextManager
-from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
+from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.opensearch_service.client import OpenSearchUnavailableError
+from app.services.search.chunk_index_topology import cached_write_index
 
 logger = logging.getLogger(__name__)
 
@@ -54,30 +55,6 @@ def _ensure_neural_pipeline_ready() -> bool:
         return False
 
 
-def _handle_model_switch(model_id: str) -> dict[str, Any] | None:
-    """Switch embedding model if valid. Returns error dict on failure, None on success.
-
-    Only handles OpenSearch neural models.
-    """
-    from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
-    from app.services.search.index_admin import recreate_index_for_dimension
-
-    if model_id in OPENSEARCH_EMBEDDING_MODELS:
-        model_info = OPENSEARCH_EMBEDDING_MODELS[model_id]
-        new_dimension = model_info["dimension"]
-
-        # Recreate index with new dimension if needed
-        if not recreate_index_for_dimension(new_dimension):
-            logger.error(f"Failed to recreate index for dimension {new_dimension}")
-            return {"error": "Failed to recreate index for new model dimension"}
-
-        logger.info(f"Worker using neural model {model_id} ({new_dimension}d)")
-        return None
-
-    logger.warning(f"Unknown model_id: {model_id}, using current model")
-    return None
-
-
 def _refresh_index_and_clear_cache() -> None:
     """Refresh the search index after a reindex completes.
 
@@ -108,7 +85,7 @@ def _set_bulk_indexing_mode() -> None:
 
         if opensearch_client:
             opensearch_client.indices.put_settings(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
+                index=cached_write_index(),
                 body={"index": {"refresh_interval": "-1"}},
             )
             logger.info("Set refresh_interval=-1 for bulk reindex")
@@ -123,7 +100,7 @@ def _restore_normal_mode() -> None:
 
         if opensearch_client:
             opensearch_client.indices.put_settings(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
+                index=cached_write_index(),
                 body={"index": {"refresh_interval": "1s"}},
             )
             logger.info("Restored refresh_interval=1s after reindex")
@@ -143,7 +120,7 @@ def _force_merge_after_reindex() -> None:
 
         if opensearch_client:
             opensearch_client.indices.forcemerge(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
+                index=cached_write_index(),
                 max_num_segments=1,
                 params={"wait_for_completion": "false"},
             )
@@ -152,18 +129,22 @@ def _force_merge_after_reindex() -> None:
         logger.warning(f"Force merge after reindex failed (non-fatal): {e}", exc_info=True)
 
 
+def index_structure_lock_key() -> str:
+    """The Redis key of the chunk-plane structure lock (shared with the rebuild tasks)."""
+    return f"opensearch_index_structure_lock:{settings.OPENSEARCH_CHUNKS_INDEX}"
+
+
 def _index_structure_lock() -> "AbstractContextManager[bool]":
     """Mutual exclusion over structural changes to the shared chunks index.
 
     ``reindex_lock:{user_id}`` serialises coordinators **per owner**, which is
     correct for the data-copy phase and useless for the structure phase: the
-    index is one shared object, and both ``_check_and_recreate_stale_index`` and
-    ``recreate_index_for_dimension`` can delete it. Two owners' coordinators
-    starting together could therefore have one delete the index out from under
-    the other's freshly created one.
+    chunk plane is one shared object. The schema check below, the legacy
+    migration and the rebuild's start, swap and rollback
+    (``tasks/chunk_rebuild_task.py``) all hold this key, so two owners'
+    coordinators cannot start two rebuilds.
 
-    Blocking, but briefly. The guarded calls are no-ops unless a genuine
-    recreate is due, so waiting is cheap in the common case; a caller that gives
+    Blocking, but briefly. The guarded call is a no-op unless a rebuild is due, so waiting is cheap in the common case; a caller that gives
     up still indexes its own files (additive, always safe) and the next pass
     re-checks the structure.
 
@@ -173,117 +154,54 @@ def _index_structure_lock() -> "AbstractContextManager[bool]":
     from app.utils.task_lock import task_lock_manager
 
     return task_lock_manager.acquire_lock(
-        f"opensearch_index_structure_lock:{settings.OPENSEARCH_CHUNKS_INDEX}",
+        index_structure_lock_key(),
         timeout=INDEX_STRUCTURE_LOCK_TIMEOUT_SECONDS,
         blocking_timeout=INDEX_STRUCTURE_LOCK_WAIT_SECONDS,
     )
 
 
 def _check_and_recreate_stale_index() -> None:
-    """Check if the search index has a stale schema and recreate if needed.
+    """Start a rebuild when the live chunk index is older than ``_INDEX_VERSION``.
 
-    When _INDEX_VERSION bumps (new analyzers, fields, etc.), the existing
-    index mapping is incompatible. A full reindex is the right time to
-    recreate the index with the latest mapping.
+    It used to DELETE the index and recreate it with the new mapping, so search was empty
+    or partial until every owner's files were re-embedded. A schema bump is now a rebuild
+    into a new versioned index with the same model, then an atomic alias swap
+    (``services/search/chunk_rebuild.py``); the live index keeps answering throughout.
 
-    Recreating means **deleting** the chunks index, and the reindex that follows
-    only repopulates the calling user's files — so every other user's chunks are
-    gone until they each run their own reindex. Three refusals bound that:
-
-    - **No ``_meta`` block at all** → the index's provenance is unknown, so its
-      version cannot be compared and it is left alone. A missing ``_meta`` used
-      to read as version 0, i.e. unconditionally destroy.
-    - **Unreadable embedding dimension** → abort. Defaulting to 384 gave a 768d
-      deployment a wrong-dimension index in which *every* subsequent write fails.
-    - **Index body built before the delete**, and a create failure is followed by
-      an immediate rebuild attempt from the mapping just read, because the
-      alternative state is no index at all.
+    An index with no ``_meta`` version is still left alone: its provenance is unknown.
     """
+    from app.services.search import chunk_index_topology as topology
+    from app.services.search.chunk_rebuild_run import active_run_id
+    from app.services.search.index_schema import _INDEX_VERSION
+
     try:
-        from app.services.opensearch_service import opensearch_client
-        from app.services.search.index_admin import _get_index_body_with_dimension
-        from app.services.search.index_schema import _INDEX_VERSION
-
-        if not opensearch_client:
+        live = topology.live_index()
+        if live is None:
             return
-
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
-        if not opensearch_client.indices.exists(index=index_name):
-            return
-
-        # Read stored version from index _meta
-        mapping = opensearch_client.indices.get_mapping(index=index_name)
-        index_mappings = mapping.get(index_name, {}).get("mappings", {})
-        meta = index_mappings.get("_meta", {})
-        stored_version = meta.get("version")
-
+        stored_version = topology.index_meta(live).get("version")
         if stored_version is None:
             logger.warning(
-                f"Index '{index_name}' carries no _meta version. Refusing to recreate it: "
-                "an index of unknown provenance may hold every user's chunks, and only "
-                "the calling user's files get reindexed afterwards. Fix the mapping's "
-                "_meta by hand if this index really is stale."
+                f"Index '{live}' carries no _meta version; not rebuilding an index of "
+                "unknown provenance."
             )
             return
-
-        if stored_version >= _INDEX_VERSION:
-            logger.debug(
-                f"Index '{index_name}' is at version {stored_version}, no recreation needed"
-            )
+        if int(stored_version) >= _INDEX_VERSION or active_run_id() is not None:
             return
+        from app.services.search.settings_service import get_search_embedding_model
+        from app.tasks.chunk_rebuild_task import start_chunk_rebuild_task
 
+        model_name = get_search_embedding_model()
+        ml_model_id: str | None = None
+        if settings.SEARCH_EMBEDDING_PROVIDER == PROVIDER_OPENSEARCH:
+            from app.services.search.ml_model_service import get_ml_model_service
+
+            ml_model_id = get_ml_model_service().get_active_model_id()
         logger.warning(
-            f"Index '{index_name}' is version {stored_version}, "
-            f"latest is {_INDEX_VERSION}. Recreating index with updated mapping."
+            f"Index '{live}' is version {stored_version}, latest is {_INDEX_VERSION}: "
+            "starting a rebuild into a new versioned index."
         )
-
-        # Get current dimension before deleting. No default: a guessed dimension
-        # produces an index that rejects every write it is asked to accept.
-        current_dim = index_mappings.get("properties", {}).get("embedding", {}).get("dimension")
-        if not isinstance(current_dim, int) or current_dim <= 0:
-            logger.error(
-                f"Refusing to recreate '{index_name}': its embedding dimension could not "
-                f"be read from the mapping (got {current_dim!r}). Recreating with a "
-                "guessed dimension makes every subsequent write fail."
-            )
-            return
-
-        # Build the new body BEFORE anything is destroyed, so a body-construction
-        # failure cannot strand the deployment with no index.
-        index_body = _get_index_body_with_dimension(current_dim)
-
-        # Remove alias if it exists
-        alias_name = "transcript_search"
-        try:
-            if opensearch_client.indices.exists_alias(name=alias_name):
-                opensearch_client.indices.delete_alias(index=index_name, name=alias_name)
-        except _OPENSEARCH_ERRORS as e:
-            logger.warning(f"Could not remove alias '{alias_name}': {e}", exc_info=True)
-
-        opensearch_client.indices.delete(index=index_name)
-
-        # The create gets its own handler: sharing one `except` with the delete
-        # meant a create failure left the deployment with NO index and a single
-        # warning line. Fall back to re-creating the index we just read, so the
-        # write path keeps working even if the new mapping is rejected.
-        try:
-            opensearch_client.indices.create(index=index_name, body=index_body)
-        except _OPENSEARCH_ERRORS as create_err:
-            logger.exception(
-                f"Creating '{index_name}' with version {_INDEX_VERSION} failed after the "
-                f"old index was deleted: {create_err}. Restoring the previous mapping."
-            )
-            opensearch_client.indices.create(index=index_name, body={"mappings": index_mappings})
-            logger.warning(
-                f"Restored '{index_name}' with its previous mapping (version "
-                f"{stored_version}); the schema upgrade did NOT happen."
-            )
-            return
-
-        # Recreate alias
-        opensearch_client.indices.put_alias(index=index_name, name=alias_name)
-
-        logger.info(f"Recreated index '{index_name}' with version {_INDEX_VERSION}")
-
+        start_chunk_rebuild_task.delay(
+            model_name=model_name, ml_model_id=ml_model_id, triggered_by=None
+        )
     except _OPENSEARCH_ERRORS as e:
-        logger.exception(f"Failed to check/recreate stale index: {e}")
+        logger.exception(f"Failed to check the chunk index version: {e}")

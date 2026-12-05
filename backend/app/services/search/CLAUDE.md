@@ -95,8 +95,9 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 ## Conventions / patterns
 
-- Index `transcript_chunks` + alias `transcript_search`. Alias creation/teardown is duplicated
-  in `ensure_chunks_index_exists` and `recreate_index_for_dimension` — keep both in sync.
+- **Versioned indices, two aliases (#1232 A):** reads `read_alias()` (one live index), rewrites the
+  write alias `OPENSEARCH_CHUNKS_INDEX` (live + building/retained), `mget` a concrete index;
+  `test_chunks_index_read_write_discipline.py` enforces it. Detail: `notes/reindex-and-model-switch.md`.
 - Neural search on by default (`OPENSEARCH_NEURAL_SEARCH_ENABLED=true`); default model
   `all-MiniLM-L6-v2` (384d, 80 MB). Tiers in `core/embedding_models.py:OPENSEARCH_EMBEDDING_MODELS`
   (fast 384d / balanced 768d / best, English + multilingual). Offline pre-fetch:
@@ -201,9 +202,8 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
     stable as it grows.
 - Relevance sorts can't mix `_score` with other sort criteria under the pipeline; non-relevance
   sorts therefore take the `_search_with_two_phase` path (hybrid aggs → BM25 collapse per page).
-- `recreate_index_for_dimension` **deletes the index**. Switching embedding model = full reindex —
-  and "full" means *every user's* transcripts; see the section below for why that is not what it
-  used to mean.
+- **Nothing deletes the live index to change it**: a model switch or schema bump is a rebuild
+  plus an atomic alias swap with a rollback window (`chunk_rebuild.py`); see the notes file.
 - Availability (`hybrid_search_service`) and index/pipeline (`search_infra`) checks are cached in
   module globals, each behind its module's `_state_lock`. The infra cache needs **no** reset after
   an index recreation (the index stays present and pipelines are cluster-level). Tests that

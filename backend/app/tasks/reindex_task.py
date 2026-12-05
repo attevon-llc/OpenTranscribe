@@ -5,20 +5,16 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from opensearchpy.exceptions import OpenSearchException
-
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
 from app.db.session_utils import session_scope
-from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.search.reindex_cancel import consume_pending_cancel
 from app.services.search.reindex_lock import REINDEX_LOCK_KEY
 from app.tasks.reindex_completion import _handle_reindex_completion
 from app.tasks.reindex_index_ops import _check_and_recreate_stale_index
 from app.tasks.reindex_index_ops import _ensure_neural_pipeline_ready
-from app.tasks.reindex_index_ops import _handle_model_switch
 from app.tasks.reindex_index_ops import _index_structure_lock
 from app.tasks.reindex_index_ops import _restore_normal_mode
 from app.tasks.reindex_index_ops import _set_bulk_indexing_mode
@@ -201,7 +197,7 @@ def reindex_transcripts_task(
 ) -> dict[str, Any]:
     """Coordinator: dispatch parallel batch workers for re-indexing.
 
-    Handles model switch, index recreation, bulk mode setup, then
+    Checks the schema version (a stale one starts a rebuild), sets bulk mode, then
     partitions file IDs into worker_count groups and dispatches
     reindex_batch_task for each. The last finishing worker handles
     cleanup, orphan removal, and completion notification.
@@ -252,44 +248,18 @@ def reindex_transcripts_task(
     state_key, uuids_key = _reindex_keys(user_id, task_id)
 
     if model_id:
-        error = _handle_model_switch(model_id)
-        if error:
-            # Same leak as the zero-files return below: every exit between
-            # acquiring the user lock and dispatching the workers must release it,
-            # or the next reindex within the hour is silently skipped.
-            _release_reindex_lock(redis_lock, user_id, task_id)
-            return error
+        # A Celery signature is a wire contract: a message queued by an older release may
+        # still carry a model id. A model switch is a rebuild now (#1232 Lane A,
+        # services/search/model_switch.py), never a side effect of a reindex.
+        logger.warning(f"Ignoring model_id={model_id!r} on reindex; switch models instead")
 
-    # Structural reconciliation of the SHARED chunks index. `reindex_lock` is
-    # per-user, so N owners' coordinators reach these two calls concurrently —
-    # and both of them can DELETE and recreate the index. The scope is
-    # deliberately just this pair, not the whole coordinator: both are
-    # check-then-return no-ops in the common case (matching version, matching
-    # dimension), so the lock is held for milliseconds, and the expensive bulk
-    # re-embed below stays parallel across owners the way the fan-out intends.
+    # A schema-version bump starts a non-destructive rebuild; the shared structure lock
+    # keeps N owners' coordinators from each starting one.
     with _index_structure_lock() as acquired:
         if acquired:
-            # Recreate stale index if schema version has changed
             _check_and_recreate_stale_index()
-
-            # Reconcile index dimension with settings (handles model switch via API
-            # where model_id is not passed to this task but is already saved to DB)
-            try:
-                from app.services.search.index_admin import recreate_index_for_dimension
-                from app.services.search.settings_service import get_search_embedding_dimension
-
-                target_dim = get_search_embedding_dimension()
-                recreate_index_for_dimension(target_dim)
-            except (OpenSearchException, OpenSearchUnavailableError, OSError) as e:
-                logger.warning(f"Dimension reconciliation failed: {e}", exc_info=True)
         else:
-            # Another coordinator (or a corruption repair) is reconciling the
-            # same index right now. Indexing our own files is still correct and
-            # additive; the next run re-checks the structure.
-            logger.warning(
-                "Index structure lock busy; skipping stale-index/dimension reconciliation "
-                "for this run"
-            )
+            logger.warning("Index structure lock busy; skipping the schema-version check")
 
     # Ensure neural pipeline is ready AFTER index/dimension are reconciled,
     # so concurrent embedding queue tasks also use the correct model

@@ -5,7 +5,6 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.opensearch_service import client as _client
 
@@ -146,10 +145,10 @@ class DigestPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
         if not _client.opensearch_client:
             return 0
 
-        index_name = settings.OPENSEARCH_CHUNKS_INDEX
+        index_name = self._write_index_name()
         try:
             stale_ids = self._orphaned_document_ids(
-                index_name=index_name,
+                index_name=self._probe_index_name(),
                 document_id=lambda n: digest_mapping.digest_document_id(file_uuid, n),
                 first_orphan=keep_count,
                 plane_query=digest_plane_query(file_uuid),

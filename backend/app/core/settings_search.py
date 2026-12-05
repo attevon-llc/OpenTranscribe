@@ -6,6 +6,7 @@ See ``settings_proxy_auth`` for why these are mixins of ``Settings``.
 import os
 from typing import ClassVar
 
+from pydantic import Field
 from pydantic import ValidationInfo
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
@@ -54,6 +55,9 @@ class SearchSettings(BaseSettings):
     # docs-site/docs/operations/deployment-configuration.md's AWS profile section.
     OPENSEARCH_CHUNKS_INDEX_SHARDS: int = 1
     OPENSEARCH_CHUNKS_INDEX_REPLICAS: int = 0
+    # Versioned chunk indices (#1232 Lane A): after a rebuild swaps, the previous index stays
+    # reachable for rewrites and a rollback for this many hours, then it is deleted (owner D7).
+    SEARCH_INDEX_ROLLBACK_RETENTION_HOURS: int = Field(default=168, ge=1)
 
     @field_validator("OPENSEARCH_CHUNKS_INDEX_SHARDS", "OPENSEARCH_CHUNKS_INDEX_REPLICAS")
     @classmethod

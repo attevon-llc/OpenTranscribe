@@ -12,13 +12,13 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
-from app.core.config import settings
 from app.core.constants import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
 from app.core.queues import CPUPriority
 from app.core.queues import NLPPriority
 from app.core.queues import UtilityPriority
 from app.core.redis import get_redis
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
+from app.services.search.chunk_index_topology import read_alias
 from app.utils.task_lock import with_task_lock
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ def _get_indexed_uuids() -> set[str] | None:
     if not opensearch_client:
         return None
 
-    index_name = settings.OPENSEARCH_CHUNKS_INDEX
+    index_name = read_alias()
     try:
         if not opensearch_client.indices.exists(index=index_name):
             return set()

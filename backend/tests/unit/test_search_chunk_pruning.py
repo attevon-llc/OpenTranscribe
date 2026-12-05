@@ -50,6 +50,7 @@ from app.core.config import settings
 from app.services.search import index_schema
 from app.services.search import indexing_service as svc
 from app.services.search import pipelines
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.fusion import FusionConfig
 from app.services.search.fusion import search_pipeline_id
 from app.services.search.indexing import orphans
@@ -65,6 +66,10 @@ FILE_ID = -42
 # ---------------------------------------------------------------------------
 # In-memory OpenSearch stand-in
 # ---------------------------------------------------------------------------
+
+
+#: The concrete index the by-id orphan probe must address.
+LIVE_INDEX = "transcript_chunks_v6_0001"
 
 
 class _FakeIndices:
@@ -93,6 +98,17 @@ class _FakeIndices:
 
     def exists_alias(self, name: str) -> bool:
         return True
+
+    def get_alias(self, **_: Any) -> dict[str, Any]:
+        """One versioned index behind both aliases (#1232 Lane A)."""
+        return {
+            LIVE_INDEX: {
+                "aliases": {
+                    read_alias(): {},
+                    settings.OPENSEARCH_CHUNKS_INDEX: {"is_write_index": True},
+                }
+            }
+        }
 
 
 class _FakeTransport:

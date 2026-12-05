@@ -8,8 +8,8 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.config import settings
 from app.core.exceptions import ServiceUnavailableError
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.collapse_bodies import _build_collapsed_bm25_body
 from app.services.search.result_processing import _process_collapsed_results
 from app.services.search.search_types import SearchHit
@@ -211,7 +211,7 @@ def _search_with_collapse(
             response, page_highlight = service._execute_split_bm25_collapse(client, search_body)
         else:
             response = client.search(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
+                index=read_alias(),
                 body=search_body,
                 params=search_params,
             )
@@ -221,7 +221,7 @@ def _search_with_collapse(
             logger.warning(f"Hybrid search failed (attempt 1), retrying: {e}", exc_info=True)
             try:
                 response = client.search(
-                    index=settings.OPENSEARCH_CHUNKS_INDEX,
+                    index=read_alias(),
                     body=search_body,
                     params=search_params,
                 )
@@ -246,7 +246,7 @@ def _search_with_collapse(
                         sources=sources,
                     )
                     response = client.search(
-                        index=settings.OPENSEARCH_CHUNKS_INDEX,
+                        index=read_alias(),
                         body=fallback_body,
                     )
                 except OpenSearchException as e3:

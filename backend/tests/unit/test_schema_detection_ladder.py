@@ -500,6 +500,7 @@ _MODERN_CHAIN: list[Step] = [
         "v474_add_chat_message_source",
         markers={("constraint", "ck_chat_message_source_state")},
     ),
+    step("v475_add_search_index_run", markers={("constraint", "ck_search_index_run_state")}),
 ]
 
 
@@ -600,8 +601,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 74
-    assert len(pinned) == 118
+    assert len(_MODERN_CHAIN) == 75
+    assert len(pinned) == 119
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -700,8 +701,9 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_column", "user_group", "owner_since"),  # v471
         ("has_column", "audit_outbox", "line_written"),  # v472
         ("has_constraint", "ck_service_token_lifetime", None, False),  # v473
-        # v474, the last probe
-        ("has_constraint", "ck_chat_message_source_state", None, False),
+        ("has_constraint", "ck_chat_message_source_state", None, False),  # v474
+        # v475, the last probe
+        ("has_constraint", "ck_search_index_run_state", None, False),
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

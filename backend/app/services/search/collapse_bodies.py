@@ -13,6 +13,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
+from app.services.search.chunk_index_topology import read_alias
 from app.services.search.query_building import _build_highlight_fields
 from app.services.search.query_building import _build_text_query
 from app.services.search.query_building import _get_search_fields
@@ -264,7 +265,7 @@ def _bm25_leg_is_starved(
         return False
     try:
         resp = client.count(
-            index=settings.OPENSEARCH_CHUNKS_INDEX,
+            index=read_alias(),
             body={
                 "query": {
                     "bool": {

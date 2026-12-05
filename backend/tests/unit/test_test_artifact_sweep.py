@@ -61,6 +61,7 @@ _OLD = 1_000_000_000.0
         "speakers",
         "speakers_v3",
         "speakers_v4",
+        "speakers_v5",
         "speakers_v3_backup",
         "audit-logs-2026.10",
         "top_queries-2026.10.11-59491",
@@ -137,12 +138,16 @@ def test_an_index_with_unknown_age_or_count_is_refused() -> None:
         "test_label_drift_0123456789ab",
         "test_vp_erase_0123456789_v3_backup",
         "test_speakers_maint_v3_0123456789_v4",
+        "test_speakers_maint_v3_0123456789_v5",
+        "test_speakers_boot_0123456789_v5",
+        "test_trash_lifecycle_0123456789_speakers_v5",
         "knn_probe_live_test_non_ann_0123456789",
         "delres-negctl-0123456789ab",
         "test_priv_chunks_0123456789ab",
         "test_priv_spk_0123456789ab",
         "test_priv_spk_0123456789ab_v3",
         "test_priv_spk_0123456789ab_v4",
+        "test_priv_spk_0123456789ab_v5",
         "test_priv_spk_0123456789ab_v3_backup",
     ],
 )
@@ -160,7 +165,7 @@ def test_real_fixture_index_names_are_registered(name: str) -> None:
         "speakers_v4",
         "test_priv_chunks_notes",
         "test_priv_chunks_0123456789ab_extra",
-        "test_priv_spk_0123456789ab_v5",
+        "test_priv_spk_0123456789ab_v6",
         "test_priv_spk_short_v3",
     ],
 )
@@ -585,7 +590,7 @@ def _registered(plane: str, sample: str) -> bool:
     if plane == "speaker-base":
         return all(
             sweep.match_spec(f"{sample}{suffix}", sweep.TEST_INDEX_SPECS) is not None
-            for suffix in ("_v3", "_v4", "_v3_backup")
+            for suffix in ("_v3", "_v4", "_v5", "_v3_backup")
         )
     if plane == "tmp-prefix":
         # mkdtemp/mkstemp append 8 chars from [a-z0-9_]; a suffix (".json") may follow.

@@ -15,8 +15,8 @@ from app.services.opensearch_service.aliases import get_speaker_embedding_dimens
 from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
 from app.services.opensearch_service.client import _is_unhealthy_index_error
 from app.services.opensearch_service.indices import ensure_indices_exist
+from app.services.opensearch_service.indices import speaker_index_body
 from app.services.search.availability_field import AVAILABILITY_FIELD
-from app.services.search.availability_field import AVAILABILITY_MAPPING
 
 logger = logging.getLogger(__name__)
 
@@ -295,46 +295,8 @@ _V4_SOURCE_FIELDS = [
 
 
 def _speaker_index_config() -> dict[str, Any]:
-    """Settings and mapping shared by the temporary and the fresh speakers index."""
-    return {
-        "settings": {
-            "index": {
-                "number_of_shards": 1,
-                "number_of_replicas": 0,
-                "knn": True,
-            }
-        },
-        "mappings": {
-            "properties": {
-                "speaker_id": {"type": "integer"},
-                "speaker_uuid": {"type": "keyword"},
-                "profile_id": {"type": "integer"},
-                "profile_uuid": {"type": "keyword"},
-                "user_id": {"type": "integer"},
-                "name": {"type": "keyword"},
-                "collection_ids": {"type": "integer"},
-                "media_file_id": {"type": "integer"},
-                "organization_id": {"type": "integer"},
-                AVAILABILITY_FIELD: AVAILABILITY_MAPPING,
-                "segment_count": {"type": "integer"},
-                "created_at": {"type": "date"},
-                "updated_at": {"type": "date"},
-                "embedding": {
-                    "type": "knn_vector",
-                    "dimension": get_speaker_embedding_dimension(),
-                    "method": {
-                        "name": "hnsw",
-                        "space_type": "cosinesimil",
-                        "engine": "lucene",
-                        "parameters": {
-                            "ef_construction": 128,
-                            "m": 24,
-                        },
-                    },
-                },
-            }
-        },
-    }
+    """Settings and mapping of the temporary and the fresh speakers index (``speaker_index_body``)."""
+    return speaker_index_body(get_speaker_embedding_dimension())
 
 
 def _fetch_recoverable_speaker_docs(

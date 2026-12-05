@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
@@ -57,7 +58,7 @@ def store_profile_embedding_v4(
     if not assert_voiceprint_write_allowed(user_id, organization_id):
         return False
 
-    v4_index = get_speaker_index_v4()
+    v4_index = get_speaker_index_v5()
 
     try:
         doc = {

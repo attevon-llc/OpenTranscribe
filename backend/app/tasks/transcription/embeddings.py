@@ -11,10 +11,12 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core import stage_timing
-from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
 from app.services.file_provenance import record_inline_voiceprints
+from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.speaker_matching_service import SpeakerMatchingService
 from app.utils.task_utils import update_task_status
@@ -202,7 +204,7 @@ def _fetch_existing_v4_embeddings(profile_id: int, current_file_speaker_uuids: s
         client = get_opensearch_client()
         if not client:
             raise RuntimeError("OpenSearch client unavailable")
-        v4_index = get_speaker_index_v4()
+        v4_index = get_speaker_index_v5()
         resp = client.search(
             index=v4_index,
             body={
@@ -305,7 +307,7 @@ def _store_native_centroids_in_v4_staging(
     """
     from app.models.speaker import Speaker
     from app.services.opensearch_service import bulk_add_speaker_embeddings_v4
-    from app.services.opensearch_service import ensure_v4_index_exists
+    from app.services.opensearch_service import ensure_speaker_index_v5
 
     if not voiceprints_allowed(ctx.file_id):
         logger.info(
@@ -313,8 +315,12 @@ def _store_native_centroids_in_v4_staging(
         )
         return
 
-    if not ensure_v4_index_exists():
-        logger.warning("v4 staging: Could not create/verify speakers_v4 index, skipping")
+    try:
+        if ensure_speaker_index_v5() is None:
+            logger.warning("Speaker index: no OpenSearch client, skipping centroid storage")
+            return
+    except (OpenSearchUnavailableError, *CLUSTER_UNAVAILABLE_ERRORS) as e:
+        logger.warning(f"Speaker index: could not create/verify speakers_v5, skipping: {e}")
         return
 
     touched_profile_ids: set[int] = set()

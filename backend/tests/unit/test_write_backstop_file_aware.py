@@ -81,7 +81,7 @@ def test_bulk_write_skips_only_declined_entries(db_session, normal_user, monkeyp
     monkeypatch.setattr("app.db.session_utils.session_scope", same_session)
     client = _Client()
     monkeypatch.setattr(speaker_write._client, "opensearch_client", client)
-    monkeypatch.setattr(speaker_write, "get_speaker_index_v4", lambda: "speakers_v4")
+    monkeypatch.setattr(speaker_write, "get_speaker_index_v5", lambda: "speakers_v5")
 
     def entry(speaker_id, media_file):
         return {

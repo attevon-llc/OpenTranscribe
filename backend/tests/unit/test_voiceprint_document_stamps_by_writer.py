@@ -83,7 +83,7 @@ def test_the_post_transcription_bulk_writer_stamps_the_files_organization(
     monkeypatch.setattr(
         transcription_embeddings, "session_scope", lambda: _session_of(privacy_world.db)
     )
-    monkeypatch.setattr("app.services.opensearch_service.ensure_v4_index_exists", lambda: True)
+    monkeypatch.setattr("app.services.opensearch_service.ensure_speaker_index_v5", lambda: object())
     ctx = cast(
         "TranscriptionContext",
         SimpleNamespace(

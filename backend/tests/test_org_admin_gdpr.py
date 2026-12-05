@@ -168,7 +168,7 @@ def captured_audit():
 
 
 def _speaker_indices() -> set[str]:
-    """The speaker indices the voiceprint sweep visits (v3 + v4 + alias + v3 backup).
+    """The speaker indices the voiceprint sweep visits (v5 + v3 + v4 + alias + v3 backup).
 
     ``speakers_v3_backup`` joined the set in issue #442 and is not housekeeping:
     ``opensearch_service/indices._restore_v3_from_backup`` reindexes it into
@@ -180,9 +180,11 @@ def _speaker_indices() -> set[str]:
     from app.core.embedding_models import get_speaker_index_v3
     from app.core.embedding_models import get_speaker_index_v3_backup
     from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import get_speaker_index_v5
 
     return {
         get_speaker_index(),
+        get_speaker_index_v5(),
         get_speaker_index_v3(),
         get_speaker_index_v4(),
         get_speaker_index_v3_backup(),

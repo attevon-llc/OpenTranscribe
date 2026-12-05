@@ -383,7 +383,7 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 | `_enforce_database_role_or_exit`, `_log_tenancy_mode_at_startup`, `_log_password_blocklist_status` | per process | checks/logs this process's own role and config |
 | `_provision_native_diarizer` | per process, with `DIAR_NATIVE_AUTO_PROVISION=false` for replicas sharing a models dir | marker-idempotent; the files live on a per-host volume an election cannot see |
 | `_register_chat_usage_hook`, PII / reranker warm-ups | per process | in-memory registries and models |
-| `ensure_indices_exist`, `ensure_v4_index_exists` | per process | idempotent no-ops once present |
+| `ensure_indices_exist` (creates `speakers_v5` through `ensure_speaker_index_v5`, then `ensure_alias_on_v5`) | per process | idempotent no-ops once present; a replica that loses the create race (`resource_already_exists_exception`) reads the winner's `_meta` back, and the alias move is one atomic `_aliases` request, so every replica ends on the same index. A fresh install creates only `speakers_v5`; an upgraded one keeps its legacy index for the voiceprint upgrade to read |
 | `check_and_repair_indices` + chunk index repair | elected (`opensearch_repair_indices`) | expensive, shared cluster state |
 | speaker profile sync | elected dispatch to Celery | |
 | derived-cache retention PUT | per process | one idempotent PUT re-reading the admin setting |

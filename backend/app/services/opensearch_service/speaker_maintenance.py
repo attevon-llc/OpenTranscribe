@@ -12,6 +12,7 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
@@ -24,15 +25,16 @@ logger = logging.getLogger(__name__)
 def speaker_embedding_indices() -> list[str]:
     """Every index a speaker/profile embedding can live in, deduplicated, in stable order.
 
-    The alias, v3, v4, and the legacy ``speakers_v3_backup``. The backup is not
-    optional: ``indices._restore_v3_from_backup`` re-imports it into v3 whenever v3 is
-    found empty, so a voiceprint left there comes back. Deleting from or counting in an
-    absent index is a no-op for every caller, so listing it on a fresh install is safe.
+    The alias, ``speakers_v5`` and, while an upgraded install still has them, the legacy v3, v4
+    and ``speakers_v3_backup``. Erasure, purge and residual counts cover all of them: a voiceprint
+    left in a legacy index is read by the voiceprint upgrade. Deleting from or counting in an
+    absent index is a no-op for every caller, so listing them on a fresh install is safe.
     """
     return list(
         dict.fromkeys(
             (
                 get_speaker_index(),
+                get_speaker_index_v5(),
                 get_speaker_index_v3(),
                 get_speaker_index_v4(),
                 get_speaker_index_v3_backup(),

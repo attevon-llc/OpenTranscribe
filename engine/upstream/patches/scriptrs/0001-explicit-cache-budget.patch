@@ -1,0 +1,842 @@
+From fdc42fde99fd5b5b33845818c4888c78cd906a68 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Sat, 5 Dec 2026 07:34:01 -0500
+Subject: [PATCH] Add an explicit cache budget for the CUDA shape caches
+
+The model's shape cache and each scheduler's encoder cache were sized as half of
+the device memory free when each was made, so their size depended on what had
+loaded on the GPU before them. CacheBudget keeps that as the default
+(HALF_OF_FREE) and adds Bytes(n) for a fixed size:
+
+- ModelBundle::with_cache_budget sets the model's budget, which a scheduler's
+  encoder cache inherits
+- SchedulerConfig::cache_budget overrides it for one scheduler's encoder cache
+- both caches evict through one least-recently-used helper, unchanged in
+  behaviour, so the eviction is tested without a GPU
+---
+ CHANGELOG.md        |  18 ++++
+ README.md           |  15 +++
+ src/cuda/batcher.rs |  40 ++++----
+ src/cuda/model.rs   | 235 +++++++++++++++++++++++++++++++++++++++-----
+ src/lib.rs          |   2 +-
+ src/model.rs        |  10 +-
+ src/models.rs       | 135 ++++++++++++++++++++++++-
+ src/scheduler.rs    |  25 +++++
+ 8 files changed, 435 insertions(+), 45 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 82115a4..8eab8a6 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
+ [Semantic Versioning](https://semver.org/). The Rust crate and the Python package share
+ one version.
+ 
++## [Unreleased]
++
++### Added
++
++- `CacheBudget` and `ModelBundle::with_cache_budget` set how much GPU memory the CUDA
++  model's cache of batch shapes may hold, and `SchedulerConfig::cache_budget` sets it
++  for a scheduler's encoder cache, which otherwise takes the model's. Each cache used
++  to grow to half of the GPU memory free when it was made, so its size depended on
++  what had loaded before it. That stays the default (`CacheBudget::HALF_OF_FREE`);
++  `CacheBudget::Bytes` gives a cache a fixed size, for processes that load other
++  models on the same GPU.
++
++### Changed
++
++- `SchedulerConfig` has a new public field, `cache_budget`. Code that builds a
++  `SchedulerConfig` with `..SchedulerConfig::default()` is unaffected; a struct
++  literal that names every field needs `cache_budget: None`.
++
+ ## [0.5.1] - 2026-11-23
+ 
+ ### Fixed
+diff --git a/README.md b/README.md
+index 8aace86..9606ac3 100644
+--- a/README.md
++++ b/README.md
+@@ -333,6 +333,21 @@ and INT8 only halve the download at FP16's WER, and NVFP4 is faster only in larg
+ batches on Blackwell GPUs, at a WER cost. The `Precision` docs give the GPU
+ requirements and measurements.
+ 
++The CUDA backend keeps the buffers and captured graphs of the batch shapes it has
++run, so a later batch of the same shape replays them. By default each of these caches
++may grow to half of the GPU memory that is free when it is made: the model's once its
++weights are loaded, and a scheduler's encoder cache when the scheduler starts. When
++other models share the GPU, that size depends on what loaded first. Give the caches a
++fixed size instead with `CacheBudget::Bytes`; a scheduler's encoder cache takes the
++model's budget unless `SchedulerConfig::cache_budget` sets its own:
++
++```rust,ignore
++use scriptrs::{CacheBudget, ModelBundle, ParakeetDeployment};
++
++let bundle = ModelBundle::from_native_dir("models", ParakeetDeployment::v3())
++    .with_cache_budget(CacheBudget::Bytes(2 << 30));
++```
++
+ Model downloads use [`hf-fetch`](https://github.com/avencera/hf-fetch), a small
+ blocking client with rustls and the shared Python Hugging Face cache. The `online`
+ feature enables downloads; local model loading works without it.
+diff --git a/src/cuda/batcher.rs b/src/cuda/batcher.rs
+index d8ea610..19c752c 100644
+--- a/src/cuda/batcher.rs
++++ b/src/cuda/batcher.rs
+@@ -20,11 +20,12 @@ use crate::cuda::decoder::STEPS_PER_CHECK;
+ use crate::cuda::decoder::{Admission, DecodeLane};
+ use crate::cuda::encoder::EncoderWorkspace;
+ use crate::cuda::model::{
+-    CACHE_SHARE_DIVISOR, CudaModel, Engine, MEL_BUCKET, exclusive_device_work,
++    CachedShape, CudaModel, Engine, MEL_BUCKET, evict_over_budget, exclusive_device_work,
+ };
+ use crate::cuda::{capture, zeros};
+ use crate::error::TranscriptionError;
+ use crate::model::FinishedRows;
++use crate::models::CacheBudget;
+ 
+ /// Bucket sizes in mel frames (10 ms each): close together for short inputs, so
+ /// clips of similar length share batches, and about 1.2x apart above 5 s, which
+@@ -53,6 +54,16 @@ struct EncoderShape {
+     last_used: u64,
+ }
+ 
++impl CachedShape for EncoderShape {
++    fn bytes(&self) -> usize {
++        self.bytes
++    }
++
++    fn last_used(&self) -> u64 {
++        self.last_used
++    }
++}
++
+ /// Encoder shapes by `(bucket mel frames, batch)`, bounded by the bytes their
+ /// buffers hold
+ struct EncoderCache {
+@@ -91,13 +102,15 @@ impl Drop for CudaBatcher {
+ 
+ impl CudaBatcher {
+     /// A lane of `rows` rows for windows of up to `max_mel_frames` mel frames, whose
+-    /// bucket batches hold at most `max_batch` windows, decoding under `mask`
++    /// bucket batches hold at most `max_batch` windows, decoding under `mask`; its
++    /// encoder cache is bounded by `cache_budget`, or by the model's without one
+     pub(crate) fn new(
+         model: &CudaModel,
+         rows: usize,
+         max_mel_frames: usize,
+         max_batch: usize,
+         mask: Option<&LanguageMask>,
++        cache_budget: Option<CacheBudget>,
+     ) -> Result<Self, TranscriptionError> {
+         let engine = model.engine();
+         let runtime = &engine.runtime;
+@@ -120,7 +133,7 @@ impl CudaBatcher {
+                 encoders: EncoderCache {
+                     shapes: HashMap::new(),
+                     bytes: 0,
+-                    budget: free / CACHE_SHARE_DIVISOR,
++                    budget: cache_budget.unwrap_or(engine.cache_budget).bytes(free),
+                     uses: 0,
+                 },
+                 projection,
+@@ -137,6 +150,12 @@ impl CudaBatcher {
+         self.parts.lane.active_rows()
+     }
+ 
++    /// Bytes the encoder cache may hold
++    #[cfg(test)]
++    pub(crate) fn encoder_cache_budget(&self) -> usize {
++        self.parts.encoders.budget
++    }
++
+     /// Forgets every row in flight, after an error left the device state unknown
+     pub(crate) fn reset(&mut self) {
+         self.parts.lane.reset();
+@@ -320,20 +339,7 @@ impl EncoderCache {
+                     last_used: uses,
+                 },
+             );
+-            while self.bytes > self.budget {
+-                let Some(oldest) = self
+-                    .shapes
+-                    .iter()
+-                    .filter(|(other, _)| **other != key)
+-                    .min_by_key(|(_, shape)| shape.last_used)
+-                    .map(|(other, _)| *other)
+-                else {
+-                    break;
+-                };
+-                if let Some(evicted) = self.shapes.remove(&oldest) {
+-                    self.bytes -= evicted.bytes;
+-                }
+-            }
++            evict_over_budget(&mut self.shapes, &mut self.bytes, self.budget, Some(key));
+         }
+ 
+         let shape = self.shapes.get_mut(&key).ok_or_else(|| {
+diff --git a/src/cuda/model.rs b/src/cuda/model.rs
+index 1e99db4..e4e2de2 100644
+--- a/src/cuda/model.rs
++++ b/src/cuda/model.rs
+@@ -4,10 +4,11 @@
+ //! share one set of device buffers and captured graphs. The first batch of a shape
+ //! runs eagerly, which also finishes cuBLAS's lazy setup, and records graphs that
+ //! later batches of that shape replay. Shapes are evicted least recently used once
+-//! their buffers pass a share of device memory
++//! their buffers pass the model's [`CacheBudget`]
+ 
+ use std::collections::HashMap;
+ use std::fmt;
++use std::hash::Hash;
+ use std::mem::ManuallyDrop;
+ use std::ops::Deref;
+ use std::path::Path;
+@@ -22,18 +23,13 @@ use crate::cuda::kernels::CudaRuntime;
+ use crate::cuda::{math, replay_or_capture};
+ use crate::deployment::ParakeetDeployment;
+ use crate::error::TranscriptionError;
+-use crate::models::Precision;
++use crate::models::{CacheBudget, Precision};
+ use crate::native::weights::WeightFile;
+ 
+ /// Mel frames a batch is padded up to a multiple of: 0.64 s, so padding costs a
+ /// 10 s utterance at most 6 % more encoder work
+ pub(super) const MEL_BUCKET: usize = 64;
+ 
+-/// Cached shapes may hold up to this fraction (1 / divisor) of the device memory
+-/// free once the weights are loaded; the rest stays free for other work on the same
+-/// GPU, such as diarization
+-pub(super) const CACHE_SHARE_DIVISOR: usize = 2;
+-
+ /// Device buffers and graphs for one `(batch, padded mel frames)` shape
+ struct Shape {
+     // graphs come first so they drop before the buffers they point at
+@@ -45,6 +41,45 @@ struct Shape {
+     last_used: u64,
+ }
+ 
++/// A cached shape: the bytes its device buffers hold, and when it was last used
++pub(super) trait CachedShape {
++    fn bytes(&self) -> usize;
++    fn last_used(&self) -> u64;
++}
++
++impl CachedShape for Shape {
++    fn bytes(&self) -> usize {
++        self.bytes
++    }
++
++    fn last_used(&self) -> u64 {
++        self.last_used
++    }
++}
++
++/// Evicts the least recently used shapes other than `keep` while `bytes`, the bytes
++/// the cache counts, is over `budget`; with only `keep` left, it stays however large
++pub(super) fn evict_over_budget<K: Copy + Eq + Hash, S: CachedShape>(
++    shapes: &mut HashMap<K, S>,
++    bytes: &mut usize,
++    budget: usize,
++    keep: Option<K>,
++) {
++    while *bytes > budget {
++        let Some(oldest) = shapes
++            .iter()
++            .filter(|(key, _)| Some(**key) != keep)
++            .min_by_key(|(_, shape)| shape.last_used())
++            .map(|(key, _)| *key)
++        else {
++            break;
++        };
++        if let Some(evicted) = shapes.remove(&oldest) {
++            *bytes -= evicted.bytes();
++        }
++    }
++}
++
+ /// Shapes by `(batch, padded mel frames)`, bounded by the bytes their buffers hold
+ struct ShapeCache {
+     shapes: HashMap<(usize, usize), Shape>,
+@@ -100,19 +135,7 @@ impl ShapeCache {
+     /// recently used shapes while over budget
+     fn evict_for(&mut self, bytes: usize) {
+         self.bytes += bytes;
+-        while self.bytes > self.budget {
+-            let Some(oldest) = self
+-                .shapes
+-                .iter()
+-                .min_by_key(|(_, shape)| shape.last_used)
+-                .map(|(key, _)| *key)
+-            else {
+-                break;
+-            };
+-            if let Some(evicted) = self.shapes.remove(&oldest) {
+-                self.bytes -= evicted.bytes;
+-            }
+-        }
++        evict_over_budget(&mut self.shapes, &mut self.bytes, self.budget, None);
+     }
+ }
+ 
+@@ -175,6 +198,8 @@ pub(super) struct Engine {
+     pub(super) encoder: CudaEncoder,
+     pub(super) decoder: CudaDecoder,
+     pub(super) features: usize,
++    /// The budget of the model's shape cache, and the default of each batcher's
++    pub(super) cache_budget: CacheBudget,
+     pub(super) runtime: CudaRuntime,
+ }
+ 
+@@ -217,11 +242,12 @@ impl CudaModel {
+     }
+ 
+     /// Loads native weights for `deployment` onto CUDA device 0, with the encoder
+-    /// GEMMs at `precision`
++    /// GEMMs at `precision` and a shape cache bounded by `cache_budget`
+     pub(crate) fn load(
+         weights: &Path,
+         deployment: &ParakeetDeployment,
+         precision: Precision,
++        cache_budget: CacheBudget,
+     ) -> Result<Self, TranscriptionError> {
+         let file = WeightFile::open(weights)?;
+         let spec = file.parakeet_spec(deployment)?;
+@@ -234,10 +260,11 @@ impl CudaModel {
+         let decoder = CudaDecoder::load(&runtime, &file, &spec.transducer)?;
+         let (free, _) = runtime.stream().context().mem_get_info()?;
+         Ok(Self(Arc::new(ExclusiveTeardown::new(Engine {
+-            shapes: Mutex::new(ShapeCache::new(free / CACHE_SHARE_DIVISOR)),
++            shapes: Mutex::new(ShapeCache::new(cache_budget.bytes(free))),
+             encoder,
+             decoder,
+             features: spec.encoder.features,
++            cache_budget,
+             runtime,
+         }))))
+     }
+@@ -374,19 +401,168 @@ mod tests {
+ 
+     use ndarray::{Array2, Axis};
+ 
+-    use super::{CudaModel, MEL_BUCKET};
++    use std::collections::HashMap;
++
++    use super::{CachedShape, CudaModel, MEL_BUCKET, evict_over_budget};
+     use crate::backend::{DecodePolicy, EncoderChunk};
+     use crate::config::TranscriptionConfig;
++    use crate::cuda::batcher::CudaBatcher;
+     use crate::cuda::test_support::{native_bundle, native_root, nemo_parity_bundle};
+     use crate::decode::RawTranscription;
+     use crate::deployment::{ParakeetDeployment, ParakeetVersion};
+     use crate::frontend::ParakeetFeatureExtractor;
+     use crate::language::{LanguageSelection, ParakeetLanguage};
+-    use crate::models::{ModelBundle, Precision};
++    use crate::models::{CacheBudget, ModelBundle, Precision};
+     use crate::pipeline::TranscriptionPipeline;
+     use crate::test_support::{NemoReference, deployment};
+     use crate::types::TranscriptionResult;
+ 
++    /// A stand-in for a cached shape, holding no device memory
++    struct Held {
++        bytes: usize,
++        last_used: u64,
++    }
++
++    impl CachedShape for Held {
++        fn bytes(&self) -> usize {
++            self.bytes
++        }
++
++        fn last_used(&self) -> u64 {
++            self.last_used
++        }
++    }
++
++    /// Shapes of `bytes`, used in order, keyed by their place, and the bytes they hold
++    fn held(bytes: &[usize]) -> (HashMap<usize, Held>, usize) {
++        let shapes = bytes
++            .iter()
++            .enumerate()
++            .map(|(key, &bytes)| {
++                let last_used = key as u64;
++                (key, Held { bytes, last_used })
++            })
++            .collect();
++        (shapes, bytes.iter().sum())
++    }
++
++    fn keys(shapes: &HashMap<usize, Held>) -> Vec<usize> {
++        let mut keys: Vec<usize> = shapes.keys().copied().collect();
++        keys.sort_unstable();
++        keys
++    }
++
++    /// Over a fixed budget, the least recently used shapes go first, and only until
++    /// the rest fit
++    #[test]
++    fn a_byte_budget_evicts_the_least_recently_used_shapes() {
++        let budget = CacheBudget::Bytes(250).bytes(usize::MAX);
++        let (mut shapes, mut bytes) = held(&[100, 100, 100, 100]);
++        evict_over_budget(&mut shapes, &mut bytes, budget, None);
++        assert_eq!(keys(&shapes), [2, 3]);
++        assert_eq!(bytes, 200);
++
++        // a shape used again is kept over one used less recently
++        shapes.get_mut(&2).expect("shape 2").last_used = 9;
++        shapes.insert(
++            4,
++            Held {
++                bytes: 100,
++                last_used: 10,
++            },
++        );
++        bytes += 100;
++        evict_over_budget(&mut shapes, &mut bytes, budget, None);
++        assert_eq!(keys(&shapes), [2, 4]);
++        assert_eq!(bytes, 200);
++    }
++
++    /// The shape being added is never the one evicted, however old its use count,
++    /// and stays alone when it alone passes the budget
++    #[test]
++    fn the_kept_shape_survives_its_own_eviction() {
++        let (mut shapes, mut bytes) = held(&[500, 100, 100]);
++        evict_over_budget(&mut shapes, &mut bytes, 150, Some(0));
++        assert_eq!(keys(&shapes), [0]);
++        assert_eq!(bytes, 500);
++    }
++
++    /// Without a shape to keep, eviction may empty the cache, as it does before the
++    /// model's cache adds a shape larger than the budget
++    #[test]
++    fn eviction_without_a_kept_shape_may_empty_the_cache() {
++        let (mut shapes, mut bytes) = held(&[100, 100]);
++        bytes += 400;
++        evict_over_budget(&mut shapes, &mut bytes, 300, None);
++        assert!(shapes.is_empty());
++        assert_eq!(bytes, 400);
++    }
++
++    /// Under budget, nothing is evicted
++    #[test]
++    fn a_cache_under_budget_keeps_every_shape() {
++        let (mut shapes, mut bytes) = held(&[100, 100, 100]);
++        evict_over_budget(&mut shapes, &mut bytes, 300, Some(1));
++        assert_eq!(keys(&shapes), [0, 1, 2]);
++    }
++
++    /// A byte budget given at load bounds the model's shape cache and, unless the
++    /// batcher sets its own, the batcher's encoder cache; the shape cache keeps to
++    /// it while shapes of three lengths run through it
++    #[test]
++    #[ignore = "needs a CUDA GPU and the native weights; `just gpu-parity` runs it on gpu0"]
++    fn gpu_caches_keep_a_byte_budget() {
++        const BUDGET: usize = 64 << 20;
++        const OWN: usize = 96 << 20;
++
++        let root = native_root();
++        let bundle = ModelBundle::from_native_dir(&root, ParakeetDeployment::v3());
++        let deployment = bundle.deployment().clone();
++        let vocab = bundle.vocabulary().expect("vocabulary");
++        let model = CudaModel::load(
++            &root.join(deployment.native_weights_path()),
++            &deployment,
++            Precision::Fp16,
++            CacheBudget::Bytes(BUDGET),
++        )
++        .expect("model");
++        assert_eq!(model.0.shapes.lock().expect("cache").budget, BUDGET);
++
++        let policy =
++            DecodePolicy::new(&deployment, &vocab, LanguageSelection::Auto).expect("policy");
++        for buckets in [2, 8, 32] {
++            let features = Array2::<f32>::zeros((buckets * MEL_BUCKET, model.0.features));
++            model
++                .transcribe_chunks(&[EncoderChunk::new(features.view())], &policy)
++                .expect("transcribe");
++            let cache = model.0.shapes.lock().expect("cache");
++            let held: usize = cache.shapes.values().map(|shape| shape.bytes).sum();
++            assert_eq!(cache.bytes, held, "{buckets} buckets: cache byte count");
++            assert!(
++                cache.bytes <= BUDGET || cache.shapes.len() == 1,
++                "{buckets} buckets: {} bytes in {} shapes over a {BUDGET} byte budget",
++                cache.bytes,
++                cache.shapes.len()
++            );
++        }
++
++        let max_mel_frames = 32 * MEL_BUCKET;
++        let inherited =
++            CudaBatcher::new(&model, 8, max_mel_frames, 8, None, None).expect("batcher");
++        assert_eq!(inherited.encoder_cache_budget(), BUDGET);
++        drop(inherited);
++        let own = CudaBatcher::new(
++            &model,
++            8,
++            max_mel_frames,
++            8,
++            None,
++            Some(CacheBudget::Bytes(OWN)),
++        )
++        .expect("batcher");
++        assert_eq!(own.encoder_cache_budget(), OWN);
++    }
++
+     /// Runs each b8 utterance alone under a cache budget of two of the largest
+     /// shapes, forward, backward and forward again, so calls keep evicting shapes and
+     /// capturing their graphs anew, and holds every output to the first, unbounded run
+@@ -401,6 +577,7 @@ mod tests {
+             &root.join(deployment.native_weights_path()),
+             &deployment,
+             Precision::Fp32,
++            CacheBudget::default(),
+         )
+         .expect("model");
+         let policy =
+@@ -491,7 +668,15 @@ mod tests {
+         let root = native_root();
+         let deployment = ParakeetDeployment::v3();
+         let weights = root.join(deployment.native_weights_path());
+-        let load = || CudaModel::load(&weights, &deployment, Precision::Fp32).expect("model");
++        let load = || {
++            CudaModel::load(
++                &weights,
++                &deployment,
++                Precision::Fp32,
++                CacheBudget::default(),
++            )
++            .expect("model")
++        };
+         let model = load();
+         let vocab = ModelBundle::from_native_dir(&root, deployment.clone())
+             .vocabulary()
+diff --git a/src/lib.rs b/src/lib.rs
+index ff946b0..871bf41 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -199,11 +199,11 @@ pub use long_form::{
+ #[cfg(feature = "vad")]
+ pub use long_form::{VadModel, VadSegmentationConfig};
+ pub use model_io::{DecodedJointStep, EncoderOutputs, JointOutputs, decode_joint_outputs};
+-pub use models::ModelBundle;
+ #[cfg(feature = "online")]
+ pub use models::ModelManager;
+ #[cfg(feature = "cuda")]
+ pub use models::Precision;
++pub use models::{CacheBudget, ModelBundle};
+ pub use pipeline::TranscriptionPipeline;
+ #[cfg(feature = "long-form")]
+ pub use preprocessing::{
+diff --git a/src/model.rs b/src/model.rs
+index 9a97520..cfae473 100644
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -5,7 +5,7 @@ use crate::decode::RawTranscription;
+ use crate::deployment::ParakeetDeployment;
+ use crate::error::TranscriptionError;
+ use crate::language::LanguageSelection;
+-use crate::models::{ModelBundle, RuntimeBundle};
++use crate::models::{CacheBudget, ModelBundle, RuntimeBundle};
+ use crate::vocab::Vocabulary;
+ 
+ /// Parakeet runtime plus the deployment and vocabulary its token rule needs
+@@ -64,6 +64,7 @@ impl ParakeetModel {
+                         shape.max_mel_frames,
+                         shape.max_batch,
+                         policy.language_mask().as_ref(),
++                        shape.cache_budget,
+                     )?),
+                     shape,
+                 })
+@@ -112,6 +113,12 @@ pub(crate) struct BatcherShape {
+     pub max_batch: usize,
+     /// Mel frames of the longest window
+     pub max_mel_frames: usize,
++    /// Budget of the encoder cache, or the model's without one
++    #[cfg_attr(
++        not(feature = "cuda"),
++        allow(dead_code, reason = "a host loop caches nothing")
++    )]
++    pub cache_budget: Option<CacheBudget>,
+ }
+ 
+ /// A length bucket: the mel frames its windows are padded to, and the most
+@@ -308,6 +315,7 @@ impl ParakeetModelInner {
+                 &layout.weights_path(),
+                 bundle.deployment(),
+                 layout.precision(),
++                layout.cache_budget(),
+             )?)),
+         }
+     }
+diff --git a/src/models.rs b/src/models.rs
+index e5132cd..a233cdd 100644
+--- a/src/models.rs
++++ b/src/models.rs
+@@ -1,6 +1,7 @@
+ #[cfg(feature = "online")]
+ mod hub;
+ 
++use std::num::NonZeroUsize;
+ use std::path::{Path, PathBuf};
+ 
+ #[cfg(feature = "low-precision")]
+@@ -256,6 +257,55 @@ impl Precision {
+     }
+ }
+ 
++/// Device memory the CUDA backend may keep in its caches of batch shapes
++///
++/// The CUDA backend keeps each batch shape's buffers and captured graphs, so a later
++/// batch of the same shape replays them instead of allocating and capturing again.
++/// Two kinds of cache do this: the model's, which `TranscriptionPipeline` calls use,
++/// and the encoder cache of each `TranscriptionScheduler`. Each cache has its own
++/// budget and evicts its least recently used shapes while over it; a shape larger
++/// than the whole budget is still kept, alone. Core ML bundles ignore it
++///
++/// The default, [`CacheBudget::HALF_OF_FREE`], lets each cache grow to half of the
++/// device memory free when the cache is made. That leaves room for other work on the
++/// GPU, but the size depends on what was loaded before. A process that loads other
++/// models on the same GPU, before or after this one, can give each cache a fixed
++/// size with [`CacheBudget::Bytes`]
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++#[non_exhaustive]
++pub enum CacheBudget {
++    /// `1 / divisor` of the device memory free when the cache is made: once the
++    /// weights are loaded for the model's cache, and when the scheduler starts for
++    /// its encoder cache
++    ShareOfFree {
++        /// What the free memory is divided by
++        divisor: NonZeroUsize,
++    },
++    /// This many bytes, however much memory is free
++    Bytes(usize),
++}
++
++impl CacheBudget {
++    /// Half of the free device memory, the default
++    pub const HALF_OF_FREE: Self = Self::ShareOfFree {
++        divisor: NonZeroUsize::MIN.saturating_add(1),
++    };
++
++    /// Bytes a cache made while `free` bytes of device memory are free may hold
++    pub fn bytes(self, free: usize) -> usize {
++        match self {
++            Self::ShareOfFree { divisor } => free / divisor,
++            Self::Bytes(bytes) => bytes,
++        }
++    }
++}
++
++impl Default for CacheBudget {
++    fn default() -> Self {
++        Self::HALF_OF_FREE
++    }
++}
++
+ /// Native fp32 weights and vocabulary for one deployment, as
+ /// `dev-tools/nemo/export_native.py` writes them
+ #[cfg(feature = "cuda")]
+@@ -266,6 +316,7 @@ pub(crate) struct NativeLayout {
+     #[cfg(feature = "vad")]
+     vad_paths: VadPaths,
+     precision: Precision,
++    cache_budget: CacheBudget,
+ }
+ 
+ #[cfg(feature = "cuda")]
+@@ -277,6 +328,7 @@ impl NativeLayout {
+             #[cfg(feature = "vad")]
+             vad_paths: VadPaths::resolve(root, SileroVersion::native_path),
+             precision: Precision::default(),
++            cache_budget: CacheBudget::default(),
+         }
+     }
+ 
+@@ -318,6 +370,10 @@ impl NativeLayout {
+     pub(crate) fn precision(&self) -> Precision {
+         self.precision
+     }
++
++    pub(crate) fn cache_budget(&self) -> CacheBudget {
++        self.cache_budget
++    }
+ }
+ 
+ /// Compiled Core ML asset paths for one deployment
+@@ -460,6 +516,7 @@ impl ModelBundle {
+             #[cfg(feature = "vad")]
+             vad_paths,
+             precision: Precision::default(),
++            cache_budget: CacheBudget::default(),
+         });
+         Self {
+             root,
+@@ -488,6 +545,20 @@ impl ModelBundle {
+         self
+     }
+ 
++    /// Set how much device memory the CUDA model's cache of batch shapes may hold,
++    /// [`CacheBudget::HALF_OF_FREE`] by default
++    ///
++    /// A `TranscriptionScheduler` made from the model gives its own encoder cache the
++    /// same budget unless its `SchedulerConfig::cache_budget` sets another. Core ML
++    /// bundles ignore it
++    #[cfg(feature = "cuda")]
++    pub fn with_cache_budget(mut self, budget: CacheBudget) -> Self {
++        if let RuntimeBundle::Native(layout) = &mut self.runtime {
++            layout.cache_budget = budget;
++        }
++        self
++    }
++
+     /// Deployment that owns this bundle's model semantics and limits
+     pub fn deployment(&self) -> &ParakeetDeployment {
+         &self.deployment
+@@ -534,10 +605,11 @@ impl ModelBundle {
+ }
+ #[cfg(test)]
+ mod tests {
+-    use super::{CoreMlLayout, ModelBundle, RuntimeBundle};
++    use super::{CacheBudget, CoreMlLayout, ModelBundle, RuntimeBundle};
+     use crate::deployment::{ParakeetDeployment, ParakeetVersion};
+     use crate::error::TranscriptionError;
+     use std::fs;
++    use std::num::NonZeroUsize;
+     use tempfile::{TempDir, tempdir};
+ 
+     /// An empty v2 Core ML layout: what `validate_base` checks is which paths exist
+@@ -669,4 +741,65 @@ mod tests {
+             other => panic!("unexpected error: {other}"),
+         }
+     }
++
++    /// The default is the budget both caches had before it could be set: half of
++    /// the free memory, rounded down
++    #[test]
++    fn default_cache_budget_is_half_of_free_memory() {
++        for free in [0, 1, 7, 11_811_160_064, usize::MAX] {
++            assert_eq!(CacheBudget::default().bytes(free), free / 2, "free {free}");
++        }
++        assert_eq!(CacheBudget::default(), CacheBudget::HALF_OF_FREE);
++    }
++
++    #[test]
++    fn cache_budget_shares_free_memory_by_its_divisor() {
++        let quarter = CacheBudget::ShareOfFree {
++            divisor: NonZeroUsize::new(4).expect("nonzero"),
++        };
++        assert_eq!(quarter.bytes(1000), 250);
++        assert_eq!(quarter.bytes(1003), 250);
++    }
++
++    #[test]
++    fn byte_cache_budget_ignores_free_memory() {
++        let budget = CacheBudget::Bytes(3 << 30);
++        for free in [0, 1 << 30, 24 << 30] {
++            assert_eq!(budget.bytes(free), 3 << 30, "free {free}");
++        }
++    }
++
++    #[cfg(feature = "cuda")]
++    fn native_cache_budget(bundle: &ModelBundle) -> CacheBudget {
++        match bundle.runtime() {
++            RuntimeBundle::Native(layout) => layout.cache_budget(),
++            RuntimeBundle::CoreMl(_) => panic!("expected a native bundle"),
++        }
++    }
++
++    /// A native bundle keeps the budget it is given, for the model it loads, and
++    /// keeps it when the precision is set afterward
++    #[cfg(feature = "cuda")]
++    #[test]
++    fn native_bundle_keeps_its_cache_budget() {
++        let bundle = ModelBundle::from_native_dir("models", ParakeetDeployment::v3());
++        assert_eq!(native_cache_budget(&bundle), CacheBudget::HALF_OF_FREE);
++
++        let bundle = bundle
++            .with_cache_budget(CacheBudget::Bytes(2 << 30))
++            .with_precision(super::Precision::Fp32);
++        assert_eq!(native_cache_budget(&bundle), CacheBudget::Bytes(2 << 30));
++    }
++
++    /// Core ML bundles have no CUDA caches, so the budget leaves them unchanged
++    #[cfg(feature = "cuda")]
++    #[test]
++    fn coreml_bundle_ignores_a_cache_budget() {
++        let layout = v2_layout();
++        let bundle = ModelBundle::from_dir(layout.path()).with_cache_budget(CacheBudget::Bytes(1));
++        coreml_layout(&bundle);
++        bundle
++            .validate_base()
++            .expect("v2 fixture layout should still validate");
++    }
+ }
+diff --git a/src/scheduler.rs b/src/scheduler.rs
+index e010e38..26d19cb 100644
+--- a/src/scheduler.rs
++++ b/src/scheduler.rs
+@@ -27,6 +27,7 @@ use crate::config::TranscriptionConfig;
+ use crate::decode::RawTranscription;
+ use crate::error::TranscriptionError;
+ use crate::model::{BatcherShape, Bucket, ModelBatcher};
++use crate::models::CacheBudget;
+ use crate::pipeline::{ChunkSpec, PreparedChunk, TranscriptionPipeline};
+ use crate::types::TranscriptionResult;
+ 
+@@ -77,6 +78,13 @@ pub struct SchedulerConfig {
+     /// has other work; a full batch, or any batch when the decoder is idle, starts
+     /// at once
+     pub batch_wait: Duration,
++    /// Device memory the encoder's cache of batch shapes may hold on CUDA; `None`,
++    /// the default, takes the model's (`ModelBundle::with_cache_budget`)
++    ///
++    /// The budget is the encoder cache's alone: the model's own cache, which
++    /// `TranscriptionPipeline` calls use, keeps the model's budget. Core ML bundles
++    /// ignore it
++    pub cache_budget: Option<CacheBudget>,
+ }
+ 
+ impl SchedulerConfig {
+@@ -130,6 +138,7 @@ impl Default for SchedulerConfig {
+             bucket_capacity: Self::DEFAULT_BUCKET_CAPACITY,
+             workers: Self::DEFAULT_WORKERS,
+             batch_wait: Self::DEFAULT_BATCH_WAIT,
++            cache_budget: None,
+         }
+     }
+ }
+@@ -398,6 +407,7 @@ impl TranscriptionScheduler {
+             min_batch: config.min_batch,
+             max_batch: config.max_batch,
+             max_mel_frames: planner.pipeline().chunk_spec().max_feature_frames(),
++            cache_budget: config.cache_budget,
+         };
+         let batcher = planner.pipeline().batcher(transcription.language, shape)?;
+         let buckets = BucketOf(batcher.bucket_fn());
+@@ -1080,6 +1090,21 @@ mod tests {
+         }
+     }
+ 
++    /// A scheduler's encoder cache takes the model's budget unless it sets its own,
++    /// so a budget given at load bounds both caches
++    #[test]
++    fn scheduler_takes_the_model_cache_budget_by_default() {
++        let config = SchedulerConfig::default();
++        assert_eq!(config.cache_budget, None);
++        config.validate().expect("the default config is valid");
++
++        let config = SchedulerConfig {
++            cache_budget: Some(CacheBudget::Bytes(0)),
++            ..SchedulerConfig::default()
++        };
++        config.validate().expect("any budget is valid");
++    }
++
+     #[test]
+     fn a_waited_error_leaves_the_request_ended() {
+         let request = request(3);
+-- 
+2.43.0
+

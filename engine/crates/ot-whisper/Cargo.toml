@@ -24,4 +24,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 serde.workspace = true
-serde_json.workspace = true
+# Python writes the shortest round-trip repr; parse it back to the same bits.
+serde_json = { workspace = true, features = ["float_roundtrip"] }

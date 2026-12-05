@@ -2,12 +2,18 @@
 //!
 //! - [`options`]: the validated option surface.
 //! - [`finish`]: step limits, final scores and hypothesis selection.
+//! - [`quality`]: compression ratio, log-probability and no-speech rules.
+//! - [`fallback`]: temperature fallback (off by default, plan F12).
 
+pub mod fallback;
 pub mod finish;
 pub mod options;
+pub mod quality;
 
+pub use fallback::{Attempt, FallbackPlan, Next};
 pub use finish::{Hypothesis, avg_logprob, best_first, final_score, step_limit};
 pub use options::{DecodeOptions, FallbackOptions, MAX_BEAM_SIZE, MAX_TARGET_POSITIONS};
+pub use quality::{Quality, compression_ratio, py_strip};
 
 use thiserror::Error;
 

@@ -1,0 +1,8 @@
+# TYPE ot_engine_decode_audio_seconds_total counter
+ot_engine_decode_audio_seconds_total 3600
+# TYPE ot_engine_decode_wall_seconds_total counter
+ot_engine_decode_wall_seconds_total 36
+# TYPE ot_engine_model_batch_size histogram
+ot_engine_model_batch_size_bucket{model="parakeet",op="encode",le="+Inf"} 10
+ot_engine_model_batch_size_sum{model="parakeet",op="encode"} 40
+ot_engine_model_batch_size_count{model="parakeet",op="encode"} 10

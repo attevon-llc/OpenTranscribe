@@ -21,16 +21,20 @@ bench_parity_usage() {
 Usage: ./opentr.sh bench parity --set <ami_test16|icsi_s8|ladder> --family <diar|whisper|parakeet|light>
                                 --system <label> --run <dir> --db-container <name>
                                 [--refs <dir>] [--thresholds <file>] [--rttm-root <dir>]
-                                [--engine-metrics --engine-url <url> [--engine-container <name>]
-                                 [--engine-before <file>]]
+                                [--engine-metrics --engine-url <url> --engine-gpu <N|cpu>
+                                 [--engine-container <name>] [--engine-before <file>]
+                                 [--engine-peaks <file>]]
 
   Runs export -> score -> gate for a finished run, and prints the gate's table. Starts no stack.
   --run             the benchmark run directory (its metrics.json lists the uploaded files)
   --db-container    the run's Postgres container, e.g. otfresh-<name>-postgres-1
   --refs            ot-parity-ref/v1 directory (default: benchmark/parity_refs/<ami|icsi>)
-  --engine-metrics  also scrape the engine's /metrics and gate the eff.* keys (needs --engine-url);
+  --engine-metrics  also scrape the engine's /metrics and gate the eff.* keys (needs --engine-url
+                    and --engine-gpu: the card index the run used, or "cpu"; eff.json records its
+                    name, PCI bus id and the commit);
                     --engine-container runs the scrape inside that container (python3 required),
-                    --engine-before is a scrape taken before the run (default: counters began at 0)
+                    --engine-before is a scrape taken before the run (default: counters began at 0),
+                    --engine-peaks the file `engine_metrics_snapshot.py watch` wrote during it
   OT_EVAL_PYTHON    interpreter with the backend requirements (default backend/venv/bin/python)
 USAGE
 }
@@ -53,13 +57,13 @@ bench_parity_default_refs() {
 bench_parity() {
   local set="" family="" system="" run="" db="" refs="" rttm_root=""
   local thresholds="docs/benchmark-corpus/parity_thresholds.json"
-  local with_eff=0 eff_url="" eff_container="" eff_before=""
+  local with_eff=0 eff_url="" eff_container="" eff_before="" eff_gpu="" eff_peaks=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --engine-metrics) with_eff=1; shift ;;
       -h|--help) bench_parity_usage; return 0 ;;
       --set|--family|--system|--run|--db-container|--refs|--thresholds|--rttm-root|\
-      --engine-url|--engine-container|--engine-before)
+      --engine-url|--engine-container|--engine-before|--engine-gpu|--engine-peaks)
         [[ $# -ge 2 ]] || { bench_parity_fail "$1 requires a value."; return 2; }
         case "$1" in
           --set) set="$2" ;;
@@ -73,6 +77,8 @@ bench_parity() {
           --engine-url) eff_url="$2" ;;
           --engine-container) eff_container="$2" ;;
           --engine-before) eff_before="$2" ;;
+          --engine-gpu) eff_gpu="$2" ;;
+          --engine-peaks) eff_peaks="$2" ;;
         esac
         shift 2 ;;
       *) bench_parity_fail "Unknown argument: $1"; bench_parity_usage >&2; return 2 ;;
@@ -89,6 +95,11 @@ bench_parity() {
     || { bench_parity_fail "$run/metrics.json not found: --run is a finished benchmark run."; return 2; }
   if [[ "$with_eff" -eq 1 && -z "$eff_url" ]]; then
     bench_parity_fail "--engine-metrics needs --engine-url (the engine's /metrics address)."
+    return 2
+  fi
+
+  if [[ "$with_eff" -eq 1 && ! "$eff_gpu" =~ ^([0-9]+|cpu)$ ]]; then
+    bench_parity_fail "--engine-metrics needs --engine-gpu <N|cpu>: every number records its card."
     return 2
   fi
 
@@ -126,7 +137,7 @@ bench_parity() {
 
   if [[ "$with_eff" -eq 1 ]]; then
     local eff_rc
-    bench_parity_efficiency "$py" "$out" "$system" "$thresholds" "$eff_url" "$eff_container" "$eff_before"
+    bench_parity_efficiency "$py" "$out" "$system" "$thresholds" "$eff_url" "$eff_container" "$eff_before" "$eff_gpu" "$eff_peaks"
     eff_rc=$?
     [[ $eff_rc -le $rc ]] || rc=$eff_rc
   fi
@@ -138,7 +149,9 @@ bench_parity() {
 # values are written and printed, and the gate step says so instead of failing as "no thresholds".
 bench_parity_efficiency() {
   local py="$1" out="$2" system="$3" thresholds="$4" url="$5" container="$6" before="$7"
-  local after="$out/engine_after.prom" score_args=()
+  local gpu="$8" peaks="$9" after="$out/engine_after.prom" score_args=()
+  if [[ "$gpu" == "cpu" ]]; then score_args+=(--cpu-only); else score_args+=(--gpu "$gpu"); fi
+  [[ -z "$peaks" ]] || score_args+=(--vram-peaks "$peaks")
   echo "== engine metrics ($url)"
   if [[ -n "$container" ]]; then
     docker exec -i "$container" python3 - scrape --url "$url" < scripts/engine_metrics_snapshot.py \
@@ -147,7 +160,7 @@ bench_parity_efficiency() {
     "$py" scripts/engine_metrics_snapshot.py scrape --url "$url" --out "$after" || return 2
   fi
   [[ -z "$before" ]] || score_args+=(--before "$before")
-  "$py" scripts/engine_metrics_snapshot.py score --after "$after" ${score_args[@]+"${score_args[@]}"} \
+  "$py" scripts/engine_metrics_snapshot.py score --after "$after" "${score_args[@]}" \
     --system "$system" --out "$out/eff.json" || return 2
   if "$py" - "$thresholds" <<'PY'
 import json, sys

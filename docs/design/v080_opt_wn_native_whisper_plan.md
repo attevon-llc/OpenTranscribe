@@ -303,28 +303,65 @@ FP16 inputs**); *accumulation order* (layer norms, decoder attention, GEMV, log-
 most 2 FP16 ulp); *fused* (encoder attention: relative L2 ≤ 2e-3 against the FP32 reference);
 *front end* (log-mel: max-abs ≤ 1e-3 in the normalised domain against the FP64 reference).
 
-**Ulp at scale (K-1, 2026-12-05).** The *accumulation order* limit is counted *at scale*
-(`max_ulp_at_scale`, `parity::ulp_distance_at_scale`): an element whose expected value is
-smaller than the RMS of its group (a layer norm's or GEMV's row, one attention head's 64
-columns) is counted in FP16 steps at that RMS, rounded up; every other element is the plain ulp
-distance. The plain `max_ulp = 2` was a mis-specified metric for a reduction: a sum is accurate
-relative to the terms it adds (Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd
-ed., §3.1: \|fl(xᵀy) − xᵀy\| ≤ γₙ\|x\|ᵀ\|y\|), not to its own value, so an output that cancels to
-near zero carries the absolute error of its neighbours and its own fine FP16 steps count that
-error in the hundreds. The RMS is a stricter scale than the bound's Σ\|terms\| (for the
-attention cases Σⱼ pⱼ\|vⱼ\| ≈ 1 against an RMS of 0.07 to 0.5). It is the same idea as an
-absolute tolerance beside a relative one (`torch.testing.assert_close`'s `atol`), tied to the
-data's own scale instead of a constant. The *exact* and *one rounding* classes keep the plain
-distance. K-1 failed eight rows on the plain metric; `tests/kernel_numerics` emulates each
-kernel's arithmetic in f32 in the device's order on the leg's inputs and reproduces them:
+**Scaled excess (K-1, 2026-12-05; revised after review).** The *accumulation order* class
+judges each element against the magnitude of the terms it sums, computed per element from the
+f64 reference (`reference::scale`): `Σ|x·w| + |b|` for a GEMV, `Σⱼ pⱼ|vⱼ|` for attention,
+`(|x − μ| + |μ|)·rstd·|w| + |b|` for a layer norm (the `|μ|` term carries the mean's own
+rounding into every output of a row far from zero). The measured figure is the *scaled excess*
+(`parity::scaled_excess`): the error beyond one FP16 step of the expected value (the final
+rounding's own flip), over that scale. Its limit is the comparison's `γ` in Higham's bound
+(*Accuracy and Stability of Numerical Algorithms*, 2nd ed., §3.1: \|fl(xᵀy) − xᵀy\| ≤
+γₙ\|x\|ᵀ\|y\|); the pass rule \|a − e\| ≤ ulp(e) + γ·scale has the shape of CUTLASS's
+`relatively_equal` with a `nonzero_floor` and of `torch.testing.assert_close`'s `atol + rtol·|e|`,
+with the absolute part tied to each element's own terms instead of a constant. The plain
+`max_ulp = 2` of the first leg was mis-specified for a reduction: an output that cancels to near
+zero carries its terms' absolute error, and its own fine FP16 steps counted that error in the
+hundreds. A first revision scaled by the RMS of a row or head; review rejected it, because the
+RMS stands in for each element's terms only on uniform synthetic data (one layer-norm channel of
+weight 300 raises a row's RMS about fivefold and loosens every other channel by as much), and
+because a check that forgives near-zero elements lets small systematic defects through.
 
-| Row | K-1 device, plain | Host emulation, plain | Emulation, at scale | Worst element (emulation) | Cause |
+The class therefore bounds three figures, each from the K-1 rows × 2: the scaled excess, the
+relative L2 error and the share of differing elements. The class limits are the largest of the
+class (γ 9e-5, relative L2 1.1e-4, 3.6% differing, all from the attention kernels); every
+kernel sets its own, tighter, in `tests/kernel_tolerances.toml`:
+
+| Kernel | K-1 rel L2 (worst row) | K-1 differing (worst row) | γ, host emulation | Limits: γ / rel L2 / differing |
+|---|---|---|---|---|
+| `wenc_layernorm` | 9.39e-6 | 1,130 / 1.92M | 2.37e-8 | 5e-8 / 1.9e-5 / 1.2e-3 |
+| `wenc_add_layernorm` | 9.03e-6 | 1,126 / 1.92M | 2.53e-8 | 5.1e-8 / 1.9e-5 / 1.2e-3 |
+| `wdec_self_attn` | 9.26e-6 | 62 / 19,200 | 4.50e-5 | 9e-5 / 1.9e-5 / 6.5e-3 |
+| `wdec_cross_combine` | 5.19e-5 | 68 / 3,840 | 2.97e-5 | 6e-5 / 1.1e-4 / 3.6e-2 |
+| `wdec_gemv_1` / `_2` / `_4` / `_8` | 2.60e-7 / 1.28e-7 / 2.70e-6 / 1.49e-5 | 3/5,120; 4/2,560; 8/12,297; 13/7,680 | 3.70e-9 (family) | 7.5e-9 and 2 × each row's figures |
+| `wdec_cross_pv` | 4.24e-10 | 4 / 2.7M | judged at \|e\| | `max_ulp = 2`, 8.5e-10, 3e-6 |
+| `walign_post`, `wsearch_token_prob` | 0 | 0 | judged at \|e\| | `max_ulp = 2`, class rel L2 and differing |
+
+K-1 recorded no scaled excess, since the metric did not exist then: the γ limits are twice the
+host emulation's, which matches the device bit for bit on the GEMVs and to the ulp on cross
+attention and the layer norms (self attention differs only in which probabilities flip, the
+device's `expf` being libdevice's). The next kernel leg prints the device's γ per row; a limit
+below twice that is raised to it, with the row in the file. Softmax probabilities (`wdec_cross_pv`,
+`walign_post`, `wsearch_token_prob`) are sums of positive terms with no cancellation, so each is
+its own scale and the plain `max_ulp = 2` stays: a leak onto an exactly zero probability has
+nothing to scale it and fails.
+
+Planted defects in `tests/kernel_numerics` must exceed a limit by at least twice. On the
+offset-60 layer norm: the unbiased variance (869×), epsilon 1e-3 (24×), rounding toward zero
+(416×), 2⁻¹¹ added to every output (5.8e6×), FP16 subnormals flushed to zero (366×), the weights
+of each pair swapped; with one channel of weight 300, the flush (366×) and the bias still fail.
+In the decoder: the history table ignored (45,313×), position 0 skipped (7,432×), the last
+partial cross chunk dropped (1,056×), the group index taken for its K/V slot (12,286×), and one
+GEMV input at the first percentile of \|x\| (0.0094) dropped from every output (96,762×).
+
+The eight K-1 rows on the old plain metric, with what the emulation finds:
+
+| Row | K-1 device, plain | Host emulation, plain | Emulation γ | Worst element (emulation) | Cause |
 |---|---|---|---|---|---|
-| `wenc_layernorm` offset 60 | 8 ulp, 1,130 differ | 8, 1,142 | 1 | 6.49e-5 (row RMS ≈ 1) | the mean in one FP32 word: ulp(60) = 3.8e-6, so \|δmean\| ≤ 1.9e-6, times rstd·w |
-| `wenc_add_layernorm` offset 60 | 7, 1,126 | 8, 1,109 | 1 | −1.17e-4 | same |
-| `wdec_self_attn` W = 1 / 5 / 8 | 1 / 14 / 222 | 3 / 14 / 86 | 1 / 1 / 1 | W = 8: 5.94e-5 at row 8, position 341, head 8, Σp\|v\| = 1.03 | one FP16 probability (or score) rounded the other way, both sides rounding at the same point |
-| `wdec_cross_combine` W = 1 / 5 / 8 | 50 / 167 / 49 | 50 / 167 / 49 | 1 / 1 / 1 | W = 5: −2.29e-5, Σp\|v\| ≈ 1 | same, over 1,500 frames |
-| `wdec_gemv_2` [1280, 5120] | 5, 4 differ | 5, 4 (bit for bit) | 1 | 4.59e-5, Σ\|xw\| ≈ 64 | FP32 accumulation order over 5,120 terms |
+| `wenc_layernorm` offset 60 | 8 ulp, 1,130 differ | 8, 1,142 | 2.37e-8 | 6.49e-5 | the mean in one FP32 word: ulp(60) = 3.8e-6, so \|δmean\| ≤ 1.9e-6, times rstd·w |
+| `wenc_add_layernorm` offset 60 | 7, 1,126 | 8, 1,109 | 2.53e-8 | −1.17e-4 | same |
+| `wdec_self_attn` W = 1 / 5 / 8 | 1 / 14 / 222 | 3 / 14 / 86 | 9.2e-7 / 4.5e-5 / 4.9e-6 | W = 8: 5.94e-5 at row 8, position 341, head 8, Σp\|v\| = 1.03 | one FP16 probability (or score) rounded the other way, both sides rounding at the same point |
+| `wdec_cross_combine` W = 1 / 5 / 8 | 50 / 167 / 49 | 50 / 167 / 49 | 1.3e-5 / 1.7e-5 / 3.0e-5 | W = 5: −2.29e-5, Σp\|v\| ≈ 1 | same, over 1,500 frames |
+| `wdec_gemv_2` [1280, 5120] | 5, 4 differ | 5, 4 (bit for bit) | 3.7e-9 | 4.59e-5, Σ\|xw\| ≈ 64 | FP32 accumulation order over 5,120 terms |
 
 The layer norm is the formulation of mimizuku (`ln_row`, two passes) and of the baselines; the
 emulation with the f64 mean rounded once to FP32 — the floor for any statistic held in one FP32
@@ -333,12 +370,11 @@ the same 8 ulp, so the formulation is not the cause (the kernel's FP32 row sums 
 values are exact, and its mean is that rounded mean). A corrected two-pass mean
 (Chan, Golub and LeVeque 1983, adding Σ(x − mean)/n back) would take the plain figure to 1 ulp
 at one extra block reduction; it is not adopted, because it changes nothing at the row's FP16
-resolution (1 step at scale either way) and would depart from the baselines' arithmetic. The
+resolution and would depart from the baselines' arithmetic. The
 decoder rows round at the reference's points (scores, probabilities, output; the split-K
 partials stay FP32 to the one rounding in `wdec_cross_combine`) and use its softmax (max
 subtraction, `exp`, divide); no indexing fault: a history table ignored, position 0 skipped, a
-group's K/V slot mixed up, a partial chunk dropped, a GEMV input or a weight pair misplaced are
-each planted in `tests/kernel_numerics` and each fails the class at scale.
+group's K/V slot mixed up and a partial chunk dropped are each planted and each fails.
 
 **Thresholds have one home.** LN-A adds the rows above to
 `docs/benchmark-corpus/parity_thresholds.json` under the key prefix `wn.` (family `whisper`),

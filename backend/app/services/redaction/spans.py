@@ -213,6 +213,51 @@ def build_word_offsets(text: str, words: list[dict] | None) -> list[tuple[int, i
     return offsets
 
 
+class StaleWordTimingsError(ValueError):
+    """A segment's word timings do not describe its text.
+
+    Raised by :func:`strict_word_offsets`. Media redaction mutes audio over the words a span
+    maps to, so it must refuse (or widen to the whole segment) rather than mute an interval
+    taken from words the text has moved away from.
+    """
+
+
+def strict_word_offsets(text: str, words: list[dict] | None) -> list[tuple[int, int]]:
+    """Locate each word in ``text`` in order, or raise when the words are not the text's own.
+
+    Unlike :func:`build_word_offsets` (read-time masking, where a wrong guess only blurs the
+    wrong word) this never re-searches from the start and never tolerates leftovers: every
+    token must be found after the previous one, and no word may sit unmatched in the text
+    between or after them. Text with no timings at all is stale too, since an edit clears
+    them (``update_single_transcript_segment``); only empty text needs none.
+
+    Raises:
+        StaleWordTimingsError: ``words`` is missing, a token is not found in order, or the
+            text holds words that no timing covers.
+    """
+    if not text.strip():
+        return []
+    if not words:
+        raise StaleWordTimingsError("the segment has no word timings")
+    offsets: list[tuple[int, int]] = []
+    cursor = 0
+    for w in words:
+        token = str(w.get("word", "")).strip()
+        if not token:
+            offsets.append((cursor, cursor))
+            continue
+        idx = text.find(token, cursor)
+        if idx < 0:
+            raise StaleWordTimingsError(f"word {token!r} is not in the text after offset {cursor}")
+        if any(ch.isalnum() for ch in text[cursor:idx]):
+            raise StaleWordTimingsError(f"text before {token!r} has words no timing covers")
+        offsets.append((idx, idx + len(token)))
+        cursor = idx + len(token)
+    if any(ch.isalnum() for ch in text[cursor:]):
+        raise StaleWordTimingsError("text after the last timed word has words no timing covers")
+    return offsets
+
+
 def map_char_span_to_words(
     word_offsets: list[tuple[int, int]], char_start: int, char_end: int
 ) -> tuple[int | None, int | None]:

@@ -451,6 +451,12 @@ def update_single_transcript_segment(
     if text_changed:
         from app.services.redaction.service import RedactionService
 
+        # The word timings describe the OLD text: a name added or moved by this edit would be
+        # muted on the wrong interval, or none (E-2). Cleared, not guessed at; re-aligning the
+        # edited words is the engine's `Align`, and media redaction refuses a segment without
+        # timings (`spans.strict_word_offsets`).
+        segment.words = None
+
         redetection = RedactionService.redetect_edited_segment(db, db_file, segment)
 
     # Read before the commit expires the row, so the dispatches below cost no SELECT.

@@ -30,6 +30,11 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   rendering; `files/segment_edit_guard.py` resolves the editor's policy as the transcript read does and refuses (422) a PUT
   carrying a placeholder (`[NAME]`, asterisks, blur markup, the masking-unavailable text) the stored text lacks. A revealed
   segment arrives unmasked and passes; the UI disables Edit while a segment shows applied redactions.
+- **Word timings after an edit (E-2).** A text edit sets `segment.words = None` (the timings describe the old text) before
+  re-detection. `spans.strict_word_offsets(text, words)` is the reader for anything that acts on audio (media redaction): it raises
+  `StaleWordTimingsError` when words are missing, out of order, or do not cover the text, and never falls back to
+  `build_word_offsets`'s search-from-the-start. Callers refuse or widen to the whole segment. Re-aligning through the engine's
+  `Align` is a separate change.
 - `rescan_coordination.py` — the hand-off between a segment edit and the worker's full re-scan:
   the row-locked status re-read, the conditional terminal write, the debounced re-queue.
 - `export_policy.py` — **who** an export is masked for, **whether** it may be produced yet

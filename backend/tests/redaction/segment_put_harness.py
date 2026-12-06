@@ -33,8 +33,12 @@ def put_segment_text(
     stored_text: str,
     redactions: list[dict] | None = None,
     words: list[dict] | None = None,
+    redetect_seen: list | None = None,
 ):
-    """Run one PUT of ``new_text`` over a segment holding ``stored_text``; return the segment."""
+    """Run one PUT of ``new_text`` over a segment holding ``stored_text``; return the segment.
+
+    ``redetect_seen`` collects the ``words`` the segment held when re-detection ran.
+    """
     from app.api import hold_refusal
     from app.api.endpoints.files import crud
     from app.api.endpoints.files import segment_edit_guard
@@ -57,9 +61,13 @@ def put_segment_text(
     monkeypatch.setattr(
         segment_edit_guard, "_resolve_redaction_for_request", lambda *_a, **_kw: (cfg, set())
     )
-    monkeypatch.setattr(
-        RedactionService, "redetect_edited_segment", staticmethod(lambda *_a, **_k: "done")
-    )
+
+    def _redetect(_db: Any, _media: Any, edited: Any) -> str:
+        if redetect_seen is not None:
+            redetect_seen.append(edited.words)
+        return "done"
+
+    monkeypatch.setattr(RedactionService, "redetect_edited_segment", staticmethod(_redetect))
     monkeypatch.setattr(crud, "publish_text_edit_followups", lambda *_a, **_k: None)
     crud.update_single_transcript_segment(
         cast(Session, _Session()),

@@ -1,12 +1,19 @@
 //! The optional GLiNER path: Presidio 2.2.366's `GLiNERRecognizer`
 //! (`predefined_recognizers/ner/gliner_recognizer.py`) around a span model.
 //!
-//! The model itself (`GLiNER.predict_entities`) is lane RF-E4's; it plugs in through
-//! [`SpanModel`]. Everything Presidio does around it is here: the label list, the 250/50
+//! The model itself (`GLiNER.predict_entities`) plugs in through [`SpanModel`] (lane RF-E4's
+//! native model is `ot_engine_text::gliner`). Everything Presidio does around it is here: the label list, the 250/50
 //! character chunker and the overlap de-duplication (`crate::chunker`), the label mapping and
 //! the entity filter. The analyzer then treats its results as one more recognizer's, the last
 //! in the registry (`AnalyzerEngine.analyze`): context, threshold and `remove_duplicates` with
 //! spaCy's and the pattern recognizers' results.
+//!
+//! GLiNER's own CPU steps around its network live here too, for the span model to call:
+//! [`words`], the whitespace word splitter its prompt and offsets are built on, and [`decode`],
+//! the span decoder over the network's probabilities.
+
+pub mod decode;
+pub mod words;
 
 use std::collections::BTreeSet;
 

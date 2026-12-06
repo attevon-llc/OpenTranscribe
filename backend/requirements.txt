@@ -112,11 +112,9 @@ qrcode[pil]==8.2
 
 # AI/ML Stack - All cuDNN 9 compatible for CUDA 12.8
 # NumPy 2.x - required by whisperx>=3.7.6
-# Capped <2.5.0: presidio-analyzer declares numpy<2.5.0 in its own
-# metadata. `pip install numpy==2.5.3 presidio-analyzer==2.2.366` is a real
-# ResolutionImpossible, verified directly, not a resolver preference. Dependabot PR #949
-# proposed 2.5.3; caught by pip refusing the install outright before this ever reached a
-# built image. Capped via dependabot.yml's ignore: -- lift together with presidio's floor.
+# Was capped <2.5.0 because presidio-analyzer declared numpy<2.5.0 (Dependabot PR #949's
+# 2.5.3 was a ResolutionImpossible). Presidio left with v0.8.0 RF-R1; lifting the cap is a
+# separate, measured bump (and dependabot.yml's ignore: goes with it).
 numpy==2.4.6
 
 # PyTorch with CUDA 12.8 support (CVE-2025-32434 fixed in 2.6.0+)
@@ -137,8 +135,8 @@ torchaudio==2.11.0
 torchcodec==0.11.1
 
 # =============================================================================
-# WhisperX / faster-whisper / GLiNER dependencies (explicit — all three are
-# installed with --no-deps from requirements-nodeps.txt, see that file for why)
+# WhisperX / faster-whisper dependencies (explicit — both are installed with
+# --no-deps from requirements-nodeps.txt, see that file for why)
 # Source: https://github.com/m-bain/whisperx/blob/main/pyproject.toml
 # =============================================================================
 # CTranslate2 - inference engine for Whisper
@@ -172,9 +170,9 @@ tqdm==4.70.1
 # transformers 5.10 needs huggingface-hub>=1.5,<2. whisperx 3.8.6 still declares
 # huggingface-hub<1.0.0, but it is installed --no-deps (requirements-nodeps.txt), so pip
 # never enforces that cap, and the app does not import whisperx at runtime. What matters is
-# what actually runs against hub 1.x: pyannote.audio (fork), faster-whisper, sentence-transformers,
-# and gliner (caps transformers<5.17.0, so 5.10.x-5.16.x only) all load and run on
-# transformers 5.10 + hub 1.x. The 1.x client is httpx, not requests, and it has no
+# what actually runs against hub 1.x: pyannote.audio (fork), faster-whisper and
+# sentence-transformers all load and run on transformers 5.10 + hub 1.x (gliner, which
+# capped transformers<5.17.0, left with v0.8.0 RF-R1). The 1.x client is httpx, not requests, and it has no
 # reset_sessions(): see app/utils/hf_hub_offline.py and services/local_models/downloader.py.
 # huggingface-hub is held at 1.17.0, the last release that downloads into the shared
 # `<etag>.incomplete` blob. 1.18+ downloads into a process-unique `<etag>.<rand>.incomplete`
@@ -215,9 +213,9 @@ onnx==1.23.2
 # Nothing else in this file may depend on plain `onnxruntime` without a platform
 # marker: pip installs both packages side by side when something does (they write
 # into the same `onnxruntime/` import namespace, and whichever installs last wins
-# — silently dropping CUDAExecutionProvider). faster-whisper and gliner both have
-# an unconditional `onnxruntime` dependency upstream, which is exactly why both
-# are installed with --no-deps from requirements-nodeps.txt instead of from this file.
+# — silently dropping CUDAExecutionProvider). faster-whisper has an unconditional
+# `onnxruntime` dependency upstream, which is exactly why it is installed with
+# --no-deps from requirements-nodeps.txt instead of from this file.
 onnxruntime-gpu==1.32.0; sys_platform == 'linux' and platform_machine == 'x86_64'
 onnxruntime==1.32.0; sys_platform != 'linux' or platform_machine != 'x86_64'
 
@@ -334,42 +332,11 @@ meeteval==0.4.3
 # =============================================================================
 # Content Redaction (PII / profanity / toxicity moderation)
 # =============================================================================
-# Loaded only by the celery-redaction worker (PRELOAD_REDACTION_MODELS=true).
-# Presidio = PII detection orchestration (built-in regex recognizers + NER).
-presidio-analyzer==2.2.366
-# preshed capped <3.0.14: 3.0.14 (released 2026-10-24) makes spaCy's Tokenizer.from_disk raise
-# `OverflowError: Python int too large to convert to C ssize_t` (tokenizer.pyx _flush_specials,
-# `del self._specials[k]`), so en_core_web_sm cannot load and Presidio's analyzer build fails
-# -- PII detection is disabled and every redaction-gated summary/export returns "Redaction is
-# temporarily unavailable". Bisected: preshed alone (cymem 2.0.16 / murmurhash 1.0.16 are fine).
-# Transitive via spacy/thinc/blis, so it is pinned here in its own right. Lift once a preshed
-# release loads spaCy models again (re-test with spacy.load("en_core_web_sm")).
-preshed==3.0.13
-# The spaCy pipeline Presidio tokenizes with. DECLARED HERE, not installed by a
-# Dockerfile step (issue #492).
-#
-# It used to be `RUN python -m spacy download en_core_web_sm` in Dockerfile.prod
-# ONLY, which broke the rule that a requirements file must build the same
-# environment the container runs — and it broke it in both directions:
-#
-#   * `spacy download` resolves whichever model version suits the installed spaCy
-#     AT BUILD TIME, so the one thing Presidio cannot work without was the one
-#     thing no requirements file pinned;
-#   * `Dockerfile.blackwell` installs THIS file and has no such step, so that
-#     image shipped PII redaction with no pipeline to tokenize with at all. A
-#     local venv built from requirements.txt had exactly the same hole.
-#
-# Pinned by release URL because spaCy models are NOT published to PyPI — a bare
-# `en_core_web_sm==3.8.0` resolves to nothing ("No matching distribution found"),
-# which is how this was found.
-en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
-# GLiNER = small CPU zero-shot NER for names/addresses (plugs into Presidio).
-# Installed with --no-deps from requirements-nodeps.txt (gliner==0.2.29) — see the
-# onnxruntime comment above; its other real dependencies (torch, transformers,
-# huggingface_hub, sentencepiece, tqdm) are all already pinned elsewhere in this file.
-# Toxicity classification (segment-level) runs on transformers (above): the
-# Tiny-Toxic-Detector / multilingual-toxic-xlm-roberta models. The detoxify package was
-# never imported and was removed (deptry DEP002).
+# Nothing here since v0.8.0 (RF-R1): PII analysis (the Presidio and spaCy en_core_web_sm
+# ports, GLiNER) and toxicity run in the engine (Text.DetectPii, Text.Classify). The
+# backend keeps the wordlist detector and the orchestration; presidio-analyzer, spaCy and
+# its stack, en_core_web_sm, phonenumbers, tldextract and gliner left this file with the
+# preshed<3.0.14 cap that only existed for spaCy.
 
 # =============================================================================
 # Watch Sources (auto-import from local folder / S3 / SMB) — issue #26
@@ -421,22 +388,20 @@ humanize==4.17.0          # via flower — drifted 4.16.0 (venv) vs 4.17.0 (imag
 # step and went with it. With nothing pinning them they resolved freely on the
 # next rebuild and immediately drifted venv vs image. Pinned at the versions the
 # rebuilt IMAGE resolved -- forward only, never back to docling's older set.
-cloudpathlib==0.26.0       # via weasel — drifted 0.24.0 (venv) vs 0.25.0 (image), 2026-08-23
 cython==3.3.1              # via meeteval — drifted 3.2.9 (venv) vs 3.3.0 (image), 2026-08-23
 lxml==6.1.3                # via python3-saml, xmlsec — drifted 6.1.1 (venv) vs 6.1.2 (image), 2026-08-23
 # typer is capped BELOW 0.26 by huggingface-hub==1.17.0 (Requires-Dist: typer<0.26.0,>=0.20.0), so
 # 0.25.1 is the highest that resolves. 0.27.x made this file uninstallable (ResolutionImpossible).
-typer==0.25.1              # via spacy, weasel, huggingface-hub
+typer==0.25.1              # via huggingface-hub, transformers
 httpcore2==2.16.2          # via httpx2
 httpx2==2.16.2             # via openai
 google-api-core==2.44.0    # via google-cloud-speech — drifted 2.34.0 (venv) vs 2.35.0 (image), 2026-08-25
 google-auth==2.62.2        # via google-api-core, google-cloud-speech — drifted 2.56.3 (venv) vs 2.57.0 (image), 2026-08-25
-spacy==3.8.18              # via presidio_analyzer — drifted 3.8.15 (venv) vs 3.8.16 (image), 2026-08-25
 googleapis-common-protos==1.76.0  # via google-api-core — drifted 1.75.1 (venv) vs 1.75.2 (image), 2026-08-26
 proto-plus==1.29.0         # via google-cloud-speech — drifted 1.28.3 (venv) vs 1.28.4 (image), 2026-08-26
 mmh3==5.3.1                # via imohash — drifted 5.2.1 (venv) vs 5.3.0 (image), 2026-08-26
 pyspnego==0.12.4           # via smbprotocol — drifted 0.12.1 (venv) vs 0.12.2 (image), 2026-08-26
-idna==3.20                 # via requests, httpx, anyio, yarl, tldextract
+idna==3.20                 # via requests, httpx, anyio, yarl
 argon2-cffi-bindings==26.2.0  # via argon2-cffi — drifted 25.1.0 (venv) vs 26.1.0 (image), 2026-08-21
 protobuf==7.36.2           # via grpcio-status, onnx, opensearch-protobufs — drifted 7.35.1 (venv) vs 7.36.0 (image), 2026-08-21
 narwhals==2.29.0           # via altair/plotly family — drifted 2.24.0 (venv) vs 2.25.0 (image), 2026-08-21
@@ -445,8 +410,7 @@ click==8.5.1                # via uvicorn/celery — drifted 8.4.2 (venv) vs 8.5
 grpcio==1.85.3             # via google-cloud-speech, opensearch-protobufs, opentelemetry-exporter-otlp-proto-grpc — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 grpcio-status==1.85.3      # imported by app/engine_client/errors.py; via google-api-core[grpc] — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 kiwisolver==1.5.1          # via matplotlib — drifted 1.5.0 (venv) vs 1.5.1 (image), 2026-08-31
-phonenumbers==9.0.43       # via presidio-analyzer — drifted 9.0.37 (venv) vs 9.0.38 (image), 2026-08-31
-regex==2026.11.19           # via nltk, presidio-analyzer, transformers — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
+regex==2026.11.19           # via nltk, transformers — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
 wcwidth==0.9.4             # via prompt-toolkit — drifted 0.8.2 (venv) vs 0.8.3 (image), 2026-08-31
 wrapt==2.5.2               # via Deprecated, smart-open — drifted 2.3.0 (venv) vs 2.4.0 (image), 2026-08-31
 # joblib 1.6.0 added cloudpickle as a hard dependency; 1.5.3 had none. So this pair
@@ -466,13 +430,10 @@ cloudpickle==3.1.3         # via joblib — image-only (venv's joblib 1.5.3 did 
 # the latest release. Pinned FORWARD to the version the image was built and tested with.
 # Same trade as the block above: a security update to one of these is now an edit here.
 billiard==4.3.2            # via celery
-blis==1.3.4                # via thinc
 brotli==1.2.1              # via yt-dlp[default]
 charset-normalizer==3.5.2  # via requests
 click-repl==0.4.1          # via celery
-confection==1.3.4          # via spacy, thinc, weasel
 cuda-bindings==12.9.10     # via torch
-cymem==2.0.16              # via preshed, spacy, thinc
 deprecated==3.0.1          # via limits, opentelemetry-api
 dnspython==2.9.2           # via email-validator
 hf-xet==1.8.0              # via huggingface-hub
@@ -480,7 +441,6 @@ httptools==0.9.0           # via uvicorn[standard]
 jiter==0.19.0              # via openai
 mako==1.4.3                # via alembic
 markupsafe==3.0.4          # via jinja2, mako
-murmurhash==1.0.16         # via preshed, spacy, thinc
 networkx==3.7              # via torch
 onnx-ir==1.1.0             # via onnxscript
 opentelemetry-api==1.45.2  # via opentelemetry-sdk, google-api-core, pyannote.audio
@@ -504,14 +464,9 @@ pyjwt==2.15.1              # via msal
 pyparsing==3.3.3           # via matplotlib
 pytz==2026.6               # via flower
 s3transfer==0.19.3         # via boto3
-smart-open==9.0.5          # via weasel
-srsly==2.5.5               # via spacy, thinc, weasel
-thinc==8.3.14              # via spacy
-tldextract==5.4.0          # via presidio-analyzer
 tornado==6.6.1               # via flower
 truststore==0.10.5         # via httpx2, httpcore2
 tzdata==2026.6             # via kombu
 tzlocal==5.4.5             # via celery
 uvloop==0.23.0             # via uvicorn[standard]
 watchfiles==1.3.0          # via uvicorn[standard]
-weasel==1.0.1              # via spacy

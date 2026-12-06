@@ -44,7 +44,7 @@ REQUIREMENTS = {
 #: writes into the same import namespace as the pinned `onnxruntime-gpu`, and
 #: whichever lands last silently wins — dropping CUDAExecutionProvider with no
 #: error.
-NODEPS_PACKAGES = {"whisperx", "faster-whisper", "gliner"}
+NODEPS_PACKAGES = {"whisperx", "faster-whisper"}
 
 
 def _specs(name: str) -> list[str]:
@@ -99,26 +99,40 @@ def test_no_open_ended_ranges(name: str) -> None:
     assert not ranged, f"{name} still carries version ranges: {ranged}"
 
 
-def test_the_spacy_model_is_declared_in_requirements_not_a_dockerfile() -> None:
-    """A model the app cannot run without belongs in a requirements file.
+#: The Python redaction ML stack v0.8.0 removed (RF-R1): PII analysis and toxicity run in the
+#: engine. ``en_core_web_sm`` used to be pinned here by release URL so every image had the
+#: spaCy pipeline Presidio tokenized with; no image needs it now. Names are normalised.
+REMOVED_REDACTION_STACK = frozenset(
+    {
+        "presidio-analyzer",
+        "presidio-anonymizer",
+        "spacy",
+        "en-core-web-sm",
+        "thinc",
+        "blis",
+        "preshed",
+        "cymem",
+        "murmurhash",
+        "srsly",
+        "confection",
+        "weasel",
+        "cloudpathlib",
+        "smart-open",
+        "phonenumbers",
+        "tldextract",
+        "gliner",
+    }
+)
 
-    ``en_core_web_sm`` is the spaCy pipeline Presidio tokenizes with, and it used to
-    be installed by ``RUN python -m spacy download`` in ``Dockerfile.prod`` **only**.
-    That broke the venv-equals-container rule in both directions: `spacy download`
-    resolves whichever version suits the installed spaCy AT BUILD TIME (so the one
-    thing Presidio cannot work without was the one thing nothing pinned), and
-    ``Dockerfile.blackwell`` — which installs the same requirements.txt — had no
-    such step at all, so that image shipped PII redaction with no pipeline to
-    tokenize with.
-    """
-    spec = _requirement_names("requirements.txt").get("en-core-web-sm")
-    assert spec, (
-        "en_core_web_sm is not declared in requirements.txt; Presidio has no spaCy "
-        "pipeline to tokenize with in any image that does not run `spacy download`"
-    )
-    assert spec.startswith("en_core_web_sm @ https://"), (
-        f"spaCy models are not published to PyPI, so this must be a release URL: {spec}"
-    )
+
+@pytest.mark.parametrize(
+    "requirements",
+    ["requirements.txt", "requirements-nodeps.txt", "requirements-ci.txt", "requirements-lite.txt"],
+)
+def test_no_requirements_file_reinstalls_the_python_redaction_stack(requirements: str) -> None:
+    """v0.8.0 has no Python ML pipeline: Presidio, spaCy and GLiNER live in the engine."""
+    declared = set(_requirement_names(requirements)) & REMOVED_REDACTION_STACK
+    assert not declared, f"{requirements} declares the removed redaction stack: {sorted(declared)}"
 
 
 @pytest.mark.parametrize("dockerfile", ["Dockerfile.prod", "Dockerfile.lite"])

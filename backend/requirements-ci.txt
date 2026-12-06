@@ -133,18 +133,7 @@ json-repair==0.64.9
 # Diarization metrics (cpWER) — exercised by tests/unit/test_diarization_metrics.py
 meeteval==0.4.3
 
-# Content redaction (wordlist/config tests run in the default suite;
-# model-weight tests carry @pytest.mark.models and skip in CI)
-presidio-analyzer==2.2.366
-# preshed capped <3.0.14: 3.0.14 (released 2026-10-24) makes spaCy's Tokenizer.from_disk raise
-# `OverflowError: Python int too large to convert to C ssize_t` (tokenizer.pyx _flush_specials,
-# `del self._specials[k]`), so en_core_web_sm cannot load and Presidio's analyzer build fails
-# -- PII detection is disabled and every redaction-gated summary/export returns "Redaction is
-# temporarily unavailable". Bisected: preshed alone (cymem 2.0.16 / murmurhash 1.0.16 are fine).
-# Transitive via spacy/thinc/blis, so it is pinned here in its own right. Lift once a preshed
-# release loads spaCy models again (re-test with spacy.load("en_core_web_sm")).
-preshed==3.0.13
-gliner==0.2.30
+# Content redaction: nothing since v0.8.0 (RF-R1); the detectors' models run in the engine.
 
 # Watch sources
 watchdog==7.1.0
@@ -199,18 +188,13 @@ annotated-doc==0.0.6  # via fastapi; pinned so the variant resolves the same as 
 proto-plus==1.29.0
 wcwidth==0.9.4
 av==18.1.1  # held below 19 for faster-whisper 1.2.1; see requirements.txt
-phonenumbers==9.0.43
-spacy==3.8.18
 
 # Second transitive drift sweep (2026-10-28): exactly what requirements.txt pins, for the
 # packages this variant resolves (see the matching block there for the reason each exists).
 billiard==4.3.2  # via celery
-blis==1.3.4  # via thinc
 brotli==1.2.1  # via yt-dlp[default]
 charset-normalizer==3.5.2  # via requests
 click-repl==0.4.1  # via celery
-confection==1.3.4  # via spacy, thinc, weasel
-cymem==2.0.16  # via preshed, spacy, thinc
 deprecated==3.0.1  # via limits, opentelemetry-api
 dnspython==2.9.2  # via email-validator
 hf-xet==1.8.0  # via huggingface-hub
@@ -218,7 +202,6 @@ httptools==0.9.0  # via uvicorn[standard]
 jiter==0.19.0  # via openai
 mako==1.4.3  # via alembic
 markupsafe==3.0.4  # via jinja2, mako
-murmurhash==1.0.16  # via preshed, spacy, thinc
 networkx==3.7  # via torch
 opentelemetry-api==1.45.2  # via opentelemetry-sdk, google-api-core, pyannote.audio
 pyasn1==0.6.5  # via ldap3, pyasn1-modules
@@ -228,17 +211,12 @@ pycryptodomex==3.24.2  # via yt-dlp[default]
 pyjwt==2.15.1  # via msal
 pytz==2026.6  # via flower
 s3transfer==0.19.3  # via boto3
-smart-open==9.0.5  # via weasel
-srsly==2.5.5  # via spacy, thinc, weasel
-thinc==8.3.14  # via spacy
-tldextract==5.4.0  # via presidio-analyzer
 tornado==6.6.1  # via flower
 truststore==0.10.5  # via httpx2, httpcore2
 tzdata==2026.6  # via kombu
 tzlocal==5.4.5  # via celery
 uvloop==0.23.0  # via uvicorn[standard]
 watchfiles==1.3.0  # via uvicorn[standard]
-weasel==1.0.1  # via spacy
 wrapt==2.5.2  # via deprecated, smart-open; pinned to prod's version (2.5.2 drifted the lite/CI resolves, 2026-11-01)
 amqp==5.4.2  # via kombu; pinned to prod's version (5.4.2 drifted the CI resolve, 2026-11-03)
 cython==3.3.1  # via meeteval; pinned to prod's version (3.3.1 drifted the CI resolve, 2026-11-03)

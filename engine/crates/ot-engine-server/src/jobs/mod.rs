@@ -59,6 +59,8 @@ pub struct AsrPart {
     pub provider: String,
     /// `Provenance.asr_model`: the model id and its revision.
     pub model: String,
+    /// The word aligners served, by language (possibly none).
+    pub align: Arc<crate::align::Alignment>,
 }
 
 impl std::fmt::Debug for AsrPart {

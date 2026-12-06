@@ -207,6 +207,7 @@ ot-spacy-nn = { path = "crates/ot-spacy-nn" }
 ot-spacy = { path = "crates/ot-spacy" }
 ot-pii = { path = "crates/ot-pii" }
 ot-engine-assemble = { path = "crates/ot-engine-assemble" }
+ot-engine-align = { path = "crates/ot-engine-align" }
 ot-engine-text = { path = "crates/ot-engine-text" }
 
 [workspace.lints.rust]

@@ -21,6 +21,7 @@ pub use recognise::{Recogniser, Transcript};
 pub use route::{Routed, route};
 pub use vad::{SileroFile, VadPool, VadSource};
 
+use crate::align::{ALIGN_FEATURE, Alignment};
 use crate::diar::PipelineSizes;
 use crate::ingest::Ingest;
 use crate::ingest::audio::AudioIngest;
@@ -44,6 +45,8 @@ pub struct AsrWiring {
     pub ingest: Option<Arc<dyn Ingest>>,
     /// Pipeline sizes, used when no other registration set them.
     pub sizes: PipelineSizes,
+    /// The word aligners served, by language (possibly none).
+    pub align: Alignment,
 }
 
 impl std::fmt::Debug for AsrWiring {
@@ -61,6 +64,7 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
         model,
         ingest,
         sizes,
+        align,
     } = wiring;
     let engine_id = recogniser.descriptor().engine_id.clone();
     components.loaded_models.push(engine_id);
@@ -70,6 +74,13 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
     components
         .health
         .insert("asr_model".into(), serde_json::json!(model));
+    if !align.is_empty() {
+        components.features.push(ALIGN_FEATURE);
+    }
+    components.health.insert(
+        "align_languages".into(),
+        serde_json::json!(align.languages()),
+    );
     let parts = &mut components.jobs;
     if parts.ingest.is_none() {
         parts.ingest = ingest;
@@ -84,6 +95,7 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
         recogniser,
         provider: PROVIDER.to_owned(),
         model,
+        align: Arc::new(align),
     });
 }
 
@@ -128,6 +140,8 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
         .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));
     match loaded {
         Ok((recogniser, model, card, sizes)) => {
+            // A verified alignment set that does not load is a fault, not a missing option.
+            let align = crate::align::load_from_config(cfg)?;
             if components.card.is_none() {
                 components.card = card;
             }
@@ -146,6 +160,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
                     model,
                     ingest,
                     sizes,
+                    align,
                 },
             );
         }

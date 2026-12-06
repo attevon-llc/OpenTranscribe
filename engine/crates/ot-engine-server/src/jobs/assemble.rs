@@ -42,6 +42,7 @@ impl AssembleStage {
             p.asr_provider.clone_from(provider);
             p.asr_model.clone_from(model);
             p.asr_routing_reason.clone_from(reason);
+            p.word_timing.clone_from(&worked.word_timing);
         }
         p
     }

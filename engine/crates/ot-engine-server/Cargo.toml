@@ -21,6 +21,8 @@ ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
 ot-engine-vad.workspace = true
 ot-engine-asr.workspace = true
+# Word re-timing by wav2vec2 CTC forced alignment (src/align.rs, lane RF-AL).
+ot-engine-align.workspace = true
 # The native Whisper runtime's exporter (feature `native-whisper`, `models export-whisper`).
 ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true

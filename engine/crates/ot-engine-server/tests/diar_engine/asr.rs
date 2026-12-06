@@ -109,6 +109,13 @@ async fn engine() -> Fixture {
 }
 
 async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixture {
+    engine_with(gender, None).await
+}
+
+async fn engine_with(
+    gender: Option<Arc<dyn GenderClassifier>>,
+    align_en: Option<PathBuf>,
+) -> Fixture {
     let dir = tempfile::tempdir().expect("tempdir");
     let wav = dir.path().join("sample_short.wav");
     std::fs::copy(
@@ -125,6 +132,7 @@ async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixtur
         scratch: Some(dir.path().to_path_buf()),
         asr: Some(asr),
         gender,
+        align_en,
         ..Options::default()
     })
     .await;
@@ -338,5 +346,65 @@ async fn capacity_advertises_recognition_and_raw_assembly() {
             .iter()
             .any(|m| m == "whisper-large-v3-turbo")
     );
+    f.engine.stop().await;
+}
+
+fn words(r: &pb::JobResult) -> Vec<(String, f64, f64)> {
+    r.segments
+        .iter()
+        .flat_map(|s| s.words.iter().map(|w| (w.word.clone(), w.start_s, w.end_s)))
+        .collect()
+}
+
+/// Lane RF-AL: a job that lists the transcript's language gets its words re-timed by the
+/// aligner (the tiny CTC fixture on the host reference: its times mean nothing, the contract
+/// does), stamped in the provenance and timed as `align`; a job that does not, or lists another
+/// language, keeps Whisper's times.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn listed_languages_are_retimed_by_the_aligner_and_others_keep_whisper_times() {
+    let ctc = repo().join("engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2/w2v-ctc");
+    let f = engine_with(None, Some(ctc)).await;
+    let plain = result(&f.engine, whisper(&f.audio, false)).await;
+    assert_transcript(&plain);
+    let p = plain.provenance.as_ref().expect("provenance");
+    assert!(p.word_timing.is_empty(), "{p:?}");
+    let t = plain.stage_timings.as_ref().expect("timings");
+    assert!(!t.seconds.contains_key("align"), "{t:?}");
+
+    let ask = |languages: &[&str]| {
+        let mut req = whisper(&f.audio, false);
+        req.asr.as_mut().expect("asr options").align_languages =
+            languages.iter().map(|l| (*l).to_owned()).collect();
+        req.required_features.push("jobs.align".into());
+        req
+    };
+    let other = result(&f.engine, ask(&["de"])).await;
+    assert_eq!(
+        words(&other),
+        words(&plain),
+        "an unlisted language was re-timed"
+    );
+
+    let aligned = result(&f.engine, ask(&["en"])).await;
+    assert_transcript(&aligned);
+    let p = aligned.provenance.as_ref().expect("provenance");
+    assert_eq!(p.word_timing, "ctc-align:fixture");
+    let t = aligned.stage_timings.as_ref().expect("timings");
+    assert!(t.seconds.contains_key("align"), "{t:?}");
+    let (before, after) = (words(&plain), words(&aligned));
+    assert_eq!(
+        before.iter().map(|w| &w.0).collect::<Vec<_>>(),
+        after.iter().map(|w| &w.0).collect::<Vec<_>>(),
+        "alignment changed the text"
+    );
+    assert_ne!(before, after, "no word was re-timed");
+    for (seg, s) in aligned.segments.iter().zip(&plain.segments) {
+        for w in &seg.words {
+            assert!(
+                w.start_s >= s.start_s - 1e-9 && w.end_s <= s.end_s + 1e-9,
+                "{w:?} left its segment {s:?}"
+            );
+        }
+    }
     f.engine.stop().await;
 }

@@ -197,6 +197,7 @@ fn list_names_every_set_of_the_manifest() {
     for set in [
         "diar",
         "gender",
+        "align-en",
         "vad",
         "whisper-large-v3-turbo-native",
         "parakeet-tdt-0_6b-v3",
@@ -234,6 +235,11 @@ fn the_default_models_directory_is_where_pull_puts_the_set() {
     assert_eq!(
         PathBuf::from(&loaded.config.models.gender.dir),
         gender.path_under(Path::new("/models/engine"))
+    );
+    let align_en = m.set("align-en").unwrap();
+    assert_eq!(
+        PathBuf::from(&loaded.config.models.align.en.dir),
+        align_en.path_under(Path::new("/models/engine"))
     );
 }
 

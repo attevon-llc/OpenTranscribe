@@ -367,6 +367,14 @@ fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
 }
 
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
+    let a = c.models.align.max_chunk_seconds;
+    if !(1.0..=20.0).contains(&a) {
+        k.fail(
+            "models.align.max_chunk_seconds",
+            a,
+            "must be between 1 and 20 (the alignment model's clip limit)",
+        );
+    }
     let g = c.models.gender.max_clip_seconds;
     if !(2.0..=20.0).contains(&g) {
         k.fail(

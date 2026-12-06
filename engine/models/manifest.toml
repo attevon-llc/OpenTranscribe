@@ -133,6 +133,39 @@ name = "preprocessor_config.json"
 size = 215
 sha256 = "8cdfd65ff4115423185a1512bdae100e2e0cd744f5b322417429944aaafd0827"
 
+# The English word aligner (lane RF-AL, docs/design/v080_alignment_flag_plan.md section 4):
+# `facebook/wav2vec2-base-960h`, a Wav2Vec2ForCTC from its authors, Apache-2.0, ungated; the same
+# fairseq checkpoint as torchaudio's WAV2VEC2_ASR_BASE_960H, WhisperX's English default. No
+# conversion: ot-encoder reads the safetensors, the configs and vocab.json as published.
+# model.safetensors' sha256 is the Hub's LFS object id; the JSON files were hashed after a pull.
+
+[sets.align-en]
+repository = "facebook/wav2vec2-base-960h"
+revision = "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+dir = "align-en"
+license = "Apache-2.0"
+gated = false
+
+[[sets.align-en.files]]
+name = "model.safetensors"
+size = 377607901
+sha256 = "8aa76ab2243c81747a1f832954586bc566090c83a0ac167df6f31f0fa917d74a"
+
+[[sets.align-en.files]]
+name = "config.json"
+size = 1596
+sha256 = "d3ec255c063d9f95057b553b19c20135b259875834a4fe9deb218a6be25b4cf3"
+
+[[sets.align-en.files]]
+name = "preprocessor_config.json"
+size = 159
+sha256 = "b225d617c025463b9e157e06afea8b90dc7078fc70b013c533328423e0486b4a"
+
+[[sets.align-en.files]]
+name = "vocab.json"
+size = 291
+sha256 = "19727f8944fe6459fc3f240ae2c198395b740f6a029bd23e06656266b83bcf64"
+
 # The Silero VAD v6 the engine runs before speech recognition (`ot-engine-vad`): the exact file
 # faster-whisper 1.2.1 ships (faster_whisper/assets/silero_vad_v6.onnx, MIT), so its probabilities
 # are v0.7.0's. faster-whisper publishes it only in its git tree, so the set is fetched by URL at

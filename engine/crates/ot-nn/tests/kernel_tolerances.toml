@@ -85,3 +85,24 @@ max_abs = 2e-6
 [kernels.nhead_softmax]
 class = "probability"
 max_abs = 2e-6
+
+# Relative-position attention (lane RF-K1), provisional until E-1 like every row above.
+
+# MPNet: the length-masked kernel with the bucketed bias added to each scaled FP32 score; same
+# rounding points, so the same class.
+[kernels.nattn_flash_relbias_h64]
+class = "fused"
+
+# DeBERTa-v2's gather-add, mask and row softmax: FP32 scores summed and normalised in FP32 against
+# the f64 reference, each probability rounded once to FP16. The FP32 error moves about one
+# probability in 9,000 across an FP16 rounding edge, by 1 ulp (kernel_numerics: 41 of 360,000),
+# just past the class's 0.01%; a wrong gather moves most probabilities by thousands of ulp.
+[kernels.nattn_deberta_rel]
+class = "one_rounding"
+max_differing_fraction = 0.0005
+reason = "FP32 softmax over up to 512 keys against f64: 1-ulp FP16 rounding flips on 0.011% of probabilities in kernel_numerics; about 4x that until E-1 measures the device"
+
+# Not an entry point: the unfused path's output (score, c2p and p2c GEMMs, nattn_deberta_rel,
+# the P · V GEMM) against the FP32 reference, as fused attention is judged.
+[kernels.nattn_deberta_unfused]
+class = "fused"

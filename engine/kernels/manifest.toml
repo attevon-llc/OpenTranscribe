@@ -100,7 +100,7 @@ entry_points = ["nembed_ln"]
 project = "nn"
 name = "nattn"
 state = "source-only"
-entry_points = ["nattn_flash_lens_h64", "nattn_flash_lens_h32"]
+entry_points = ["nattn_flash_lens_h64", "nattn_flash_lens_h32", "nattn_flash_relbias_h64", "nattn_deberta_rel"]
 
 [[area]]
 project = "nn"

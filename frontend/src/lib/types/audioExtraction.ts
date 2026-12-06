@@ -135,6 +135,7 @@ export interface AudioExtractionConfig {
   // Processing settings
   maxFileSize: number; // Maximum video file size to process (bytes)
   workerUrl?: string; // Optional custom worker URL
+  signal?: AbortSignal; // Aborts the running ffmpeg command
 
   // Progress callback
   onProgress?: (progress: ExtractionProgress) => void;

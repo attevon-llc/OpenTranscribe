@@ -257,7 +257,8 @@ fn transcribe_all<D: LaneDevice>(
                     .iter()
                     .map(|w| file.window_pcm(w))
                     .collect();
-                crate::mel::device_features(runtime, mel, &pcm)?
+                ot_whisper::mel::device::host_features(runtime, mel, &pcm)
+                    .map_err(crate::mel::MelBenchError::from)?
             }
             None => file
                 .features(manifest.dims.num_mel_bins)

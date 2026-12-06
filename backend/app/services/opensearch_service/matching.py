@@ -20,6 +20,11 @@ from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
 logger = logging.getLogger(__name__)
 
+# Profile centroids live in the speaker index and rank first for their own members.
+_SPEAKER_DOCUMENTS_ONLY: dict[str, Any] = {
+    "bool": {"must_not": [{"exists": {"field": "document_type"}}]}
+}
+
 
 def _extract_speaker_match(hit: dict, threshold: float) -> dict[str, Any] | None:
     """Convert a single OpenSearch kNN hit to a speaker match dict.
@@ -119,6 +124,9 @@ def find_matching_speaker(
 
         # A trashed file's voices are never matched (#1101).
         filters.append(exclude_unavailable_clause())
+
+        # A profile centroid would take the top slot and read as "no match" (E-4, #624).
+        filters.append(_SPEAKER_DOCUMENTS_ONLY)
 
         # Add collection filter if specified
         if collection_ids:
@@ -221,13 +229,7 @@ def msearch_speaker_similarities(
                                     "bool": {
                                         "filter": [
                                             {"term": {"user_id": user_id}},
-                                            {
-                                                "bool": {
-                                                    "must_not": [
-                                                        {"exists": {"field": "document_type"}},
-                                                    ]
-                                                }
-                                            },
+                                            _SPEAKER_DOCUMENTS_ONLY,
                                             *org_clauses,
                                             exclude_unavailable_clause(),
                                         ]

@@ -123,5 +123,5 @@ entry_points = ["nhead_sigmoid", "nhead_softmax"]
 [[area]]
 project = "nn"
 name = "nlstm"
-state = "source-only"
+state = "built"
 entry_points = ["nlstm_recurrence"]

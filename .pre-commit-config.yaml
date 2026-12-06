@@ -459,6 +459,15 @@ repos:
         additional_dependencies: ['ruff==0.17.5']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
+      # markdownlint-cli2 (a pinned node tool pre-commit installs) over every tracked .md with the
+      # narrow rule set of .markdownlint-cli2.jsonc: rendering and navigation defects only.
+      - id: guard-markdown
+        name: Markdown defects ratchet (markdownlint, baselined)
+        entry: python3 scripts/guards/check_markdown_lint.py
+        language: node
+        additional_dependencies: ['markdownlint-cli2@0.24.2']
+        pass_filenames: false
+        files: ^(.*\.md|\.markdownlint-cli2\.jsonc|scripts/guards/(_baseline|check_markdown_lint)\.py|scripts/guards/baselines/markdown_lint\.txt)$
       # Runs vulture itself and refuses any version but the one pinned in
       # backend/requirements-dev.txt; language: python gives it its own env with that pin.
       - id: guard-vulture

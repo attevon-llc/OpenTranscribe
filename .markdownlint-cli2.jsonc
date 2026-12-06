@@ -1,0 +1,31 @@
+// markdownlint-cli2 configuration. Docs: https://github.com/DavidAnson/markdownlint-cli2#configuration
+// and the rule list https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+//
+// Run by scripts/guards/check_markdown_lint.py (the `guard-markdown` hook), which ratchets the
+// findings against scripts/guards/baselines/markdown_lint.txt. Only rules whose violation is a
+// rendering or navigation defect are on; blank-line and line-length style is off on purpose.
+{
+  "config": {
+    "default": false,
+    "MD011": true, // reversed link syntax
+    "MD018": true, // no space after the # of a heading
+    "MD025": true, // one H1 per file
+    "MD037": true, // spaces inside emphasis markers
+    "MD038": true, // spaces inside code spans
+    "MD040": true, // code fences name their language
+    "MD042": true, // no empty links
+    "MD051": true, // link fragments point at a real heading
+    "MD052": true, // reference links are defined
+    "MD053": true, // reference definitions are used
+    "MD055": true, // table pipe style is consistent
+    "MD056": true // table rows have the header's column count
+  },
+  "ignores": [
+    "**/node_modules/**",
+    // Verbatim upstream text and generated inventories: a rewrite breaks their byte checks.
+    "engine/THIRD_PARTY_LICENSES.md",
+    "engine/upstream/**",
+    "engine/crates/ot-spacy/tests/fixtures/**",
+    "security-reports/**"
+  ]
+}

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from app.services.backup_recovery import collect_key_material
-from app.services.redaction import pii_pool
 from app.services.speaker_attribute_service import DEFAULT_MAX_CLIP_SECONDS
 from app.services.speaker_attribute_service import max_clip_seconds
 from app.tasks.speaker_attribute_inference import _max_concurrency
@@ -35,20 +34,6 @@ def test_speaker_attribute_concurrency(monkeypatch, value, expected):
 def test_speaker_attribute_clip_seconds(monkeypatch, value, expected):
     _set(monkeypatch, "SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS", value)
     assert max_clip_seconds() == expected
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(("value", "expected"), [("3", 3), ("500", pii_pool.MAX_WORKERS)])
-def test_pii_worker_count_is_honoured_and_capped(monkeypatch, value, expected):
-    _set(monkeypatch, "REDACTION_PII_WORKERS", value)
-    assert pii_pool._worker_count() == expected
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("value", [None, "junk", "0"])
-def test_pii_worker_count_falls_back_to_the_cpu_derived_default(monkeypatch, value):
-    _set(monkeypatch, "REDACTION_PII_WORKERS", value)
-    assert 1 <= pii_pool._worker_count() <= min(pii_pool.DEFAULT_WORKERS, pii_pool.MAX_WORKERS)
 
 
 @pytest.mark.unit

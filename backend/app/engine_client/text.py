@@ -41,7 +41,10 @@ MAX_TEXTS: Final = 64
 #: Code points per text (``engine.proto``: "each at most 2,000 Unicode code points").
 MAX_CODE_POINTS: Final = 2000
 
-#: Admission classes (``engine.proto`` ``Priority``): a person waiting, a worker's scan.
+#: The admission class type (``engine.proto`` ``Priority``).
+Priority = pb.Priority
+
+#: Admission classes: a person waiting, a worker's scan.
 INTERACTIVE: Final = pb.PRIORITY_INTERACTIVE
 BULK: Final = pb.PRIORITY_BULK
 
@@ -123,7 +126,7 @@ def detect_pii(
     texts: Sequence[str],
     *,
     ner_model_id: str | None,
-    priority: pb.Priority,
+    priority: Priority,
     timeout_s: float,
 ) -> PiiResult:
     """Presidio-compatible PII rows for each text (``Text.DetectPii``, English).
@@ -163,7 +166,7 @@ def detect_pii(
 
 
 def classify(
-    model_id: str, texts: Sequence[str], *, priority: pb.Priority, timeout_s: float
+    model_id: str, texts: Sequence[str], *, priority: Priority, timeout_s: float
 ) -> ClassifyResult:
     """Every label's score for each text (``Text.Classify``).
 

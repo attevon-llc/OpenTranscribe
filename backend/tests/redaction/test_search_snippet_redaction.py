@@ -14,7 +14,7 @@ failure message.
 Four controls keep the fix from being "mask everything always":
 
 * :func:`test_a_profanity_only_policy_never_runs_the_pii_detector` — the opt-in user
-  pays for Presidio; nobody else does.
+  pays for the PII detector; nobody else does.
 * :func:`test_a_disabled_policy_leaves_every_snippet_byte_identical`.
 * :func:`test_a_pii_detector_failure_does_not_withhold_from_a_profanity_only_user` —
   the fail-closed branch stays as narrow as ``blocking_detector_failures`` says.
@@ -23,8 +23,9 @@ Four controls keep the fix from being "mask everything always":
 
 The detector itself is faked in most tests (a regex that returns real offsets into
 whatever text it is handed, so the batching and ``<mark>`` mapping under test are
-exercised for real). :func:`test_the_real_detector_masks_pii_in_a_snippet` is the one
-that proves Presidio — it carries the ``models`` marker and skips without weights.
+exercised for real). :func:`test_the_engine_detector_masks_pii_in_a_snippet` drives the
+whole detector path against a fake engine; the real analyzer is proven against the engine
+in ``tests/integration/test_redaction_engine_live.py``.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 
 
 class _FakeDetector:
-    """A stand-in for ``pii_presidio.detect_pii`` that counts its calls.
+    """A stand-in for ``pii_engine.detect_pii`` that counts its calls.
 
     Regex, not a mock return value: it computes offsets into whatever text it is
     given, which is exactly what the batching and tag-splitting code under test
@@ -82,10 +83,10 @@ class _FakeDetector:
 @pytest.fixture
 def detector(monkeypatch) -> _FakeDetector:
     """Install the fake PII detector where ``detect_segment_spans`` resolves it."""
-    from app.services.redaction.detectors import pii_presidio
+    from app.services.redaction.detectors import pii_engine
 
     fake = _FakeDetector()
-    monkeypatch.setattr(pii_presidio, "detect_pii", fake)
+    monkeypatch.setattr(pii_engine, "detect_pii", fake)
     return fake
 
 
@@ -189,20 +190,14 @@ def test_a_mixed_policy_masks_pii_beside_the_profanity_it_already_masked(
     assert "[EMAIL]" in snippet and "[SSN]" in snippet and "[PROFANITY]" in snippet
 
 
-@pytest.mark.models
-def test_the_real_detector_masks_pii_in_a_snippet(bridged_session, normal_user):
-    """The one test that proves Presidio — not the plumbing — finds the PII.
+def test_the_engine_detector_masks_pii_in_a_snippet(bridged_session, normal_user, fake_text_engine):
+    """The detector path end to end — engine client, ``detect_pii``, mapping — finds the PII.
 
-    Everything else here fakes the detector so it can assert on offsets and call
-    counts. If only those existed, a fix that wired up a detector which finds
-    nothing would be indistinguishable from a working one.
+    Everything else here fakes ``detect_pii`` itself so it can assert on offsets and call
+    counts. If only those existed, a fix that wired up a detector which finds nothing would
+    be indistinguishable from a working one. (The real analyzer is proven against the engine
+    in ``tests/integration/test_redaction_engine_live.py``.)
     """
-    pytest.importorskip("presidio_analyzer")
-    from app.services.redaction.detectors import pii_presidio
-
-    if not pii_presidio.preload():
-        pytest.skip("Presidio analyzer/model unavailable")
-
     _policy(bridged_session, normal_user, categories='["pii"]')
     response = _response(f"Send the invoice to {EMAIL} before Friday please.")
 
@@ -267,8 +262,9 @@ def test_every_snippet_on_the_page_is_masked(bridged_session, normal_user, detec
     assert len(detector.calls) == 40, "the detector must see each snippet as its own document"
 
 
-@pytest.mark.models
-def test_one_name_repeated_across_snippets_is_masked_in_every_one(bridged_session, normal_user):
+def test_one_name_repeated_across_snippets_is_masked_in_every_one(
+    bridged_session, normal_user, fake_text_engine
+):
     """MUST-FIRE guard against batching the page into shared ``analyze()`` calls.
 
     That optimisation is 2.2-3.0x faster and was written, measured and deleted:
@@ -278,20 +274,15 @@ def test_one_name_repeated_across_snippets_is_masked_in_every_one(bridged_sessio
     result looks masked. Measured through the live search API, the batched version
     leaked the name in 31 of the 32 snippets that contained it.
 
-    Only the real detector can show this: the regex fake used elsewhere in this
-    module has no per-document memory and passes under either implementation.
+    The regex fake used elsewhere in this module has no per-document memory and passes
+    under either implementation; the fake engine's analyzer reports a name once per text,
+    as ``en_core_web_sm`` does, so it shows the difference.
 
     ⚠️ These three sentences are the ones spaCy detects **individually** — checked,
     because it is brittle enough that a plausible fourth variant ("…reviewed the
     deck…") is not detected even on its own. A test built on that one would fail
     under both implementations and prove nothing about batching.
     """
-    pytest.importorskip("presidio_analyzer")
-    from app.services.redaction.detectors import pii_presidio
-
-    if not pii_presidio.preload():
-        pytest.skip("Presidio analyzer/model unavailable")
-
     _policy(bridged_session, normal_user, categories='["pii"]')
     response = _response(
         "Yeah — Talia Yarrow looked at it. The index-freshness is the thing driving it.",
@@ -373,16 +364,16 @@ def test_a_toxicity_only_policy_is_a_no_op_here(bridged_session, normal_user, de
 def _explode(*_args, **_kwargs):
     from app.services.redaction.detectors import DetectorUnavailableError
 
-    raise DetectorUnavailableError("no Presidio on this box")
+    raise DetectorUnavailableError("no PII role on this engine")
 
 
 def test_a_pii_detector_failure_withholds_the_snippets_of_a_pii_masking_user(
     bridged_session, normal_user, monkeypatch
 ):
     """ "Could not look" and "found nothing" are the same return value — fail closed."""
-    from app.services.redaction.detectors import pii_presidio
+    from app.services.redaction.detectors import pii_engine
 
-    monkeypatch.setattr(pii_presidio, "detect_pii", _explode)
+    monkeypatch.setattr(pii_engine, "detect_pii", _explode)
     _policy(bridged_session, normal_user, categories='["pii"]')
     response = _response(f"Mail {EMAIL} today.", "Second result.")
 
@@ -395,9 +386,9 @@ def test_a_pii_detector_failure_does_not_withhold_from_a_profanity_only_user(
     bridged_session, normal_user, monkeypatch
 ):
     """``blocking_detector_failures`` keeps the withholding as narrow as the policy."""
-    from app.services.redaction.detectors import pii_presidio
+    from app.services.redaction.detectors import pii_engine
 
-    monkeypatch.setattr(pii_presidio, "detect_pii", _explode)
+    monkeypatch.setattr(pii_engine, "detect_pii", _explode)
     _policy(bridged_session, normal_user, categories='["profanity"]')
     response = _response(f"{PROFANITY.title()} it, mail {EMAIL} tomorrow.")
 

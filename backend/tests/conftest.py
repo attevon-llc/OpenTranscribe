@@ -550,9 +550,9 @@ pytest_plugins = [
     # `privacy_world` / `privacy_allows_all`: the real privacy policy (#1280) read from the
     # test's own rows, and its opt-out for suites that pass fake file ids. Opt-in.
     "fixtures.privacy_world",
-    # `resident_pii_analyzer`: the startup warm-up a deployment runs, so a test driving live
-    # detection through an endpoint is not refused a request-thread model build. Opt-in.
-    "fixtures.resident_detectors",
+    # `fake_text_engine`: an engine Text service (DetectPii, Classify) with a scripted analyzer,
+    # for tests that drive redaction detection; production has no fake path. Opt-in.
+    "fixtures.fake_text_engine",
     # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
     # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
     "fixtures.api_actor",
@@ -753,18 +753,16 @@ def _unpin_opensearch_client_reexport():
 
 
 @pytest.fixture(autouse=True)
-def _join_inflight_pii_warmup():
-    """Never let a request-thread refusal's background warm-up outlive its test.
+def _join_inflight_detector_probe():
+    """Never let a background redaction detector probe outlive the test that started it.
 
-    Any no-model-load refusal asks for a daemon warm-up that builds a real analyzer. A test
-    that did not stub the request leaves it running, and its late write into
-    ``pii_presidio._analyzer`` lands inside a later test that had just cleared the cache
-    (``test_outside_the_guard_loading_still_happens`` saw a real analyzer and did not raise).
+    ``detector_probe.start_detector_probe`` runs on a daemon thread; a test that starts it
+    and returns would leave it asking a (fake) engine during a later test.
     """
     yield
-    from tests.warmup_join import join_inflight_pii_warmup
+    from tests.probe_join import join_inflight_detector_probe
 
-    join_inflight_pii_warmup()
+    join_inflight_detector_probe()
 
 
 @pytest.fixture(autouse=True)

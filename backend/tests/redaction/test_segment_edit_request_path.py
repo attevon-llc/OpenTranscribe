@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
 from app.schemas.transcript import TranscriptSegmentUpdate
-from app.services.redaction import detectors
 from app.services.redaction.service import RedactionService
 
 
@@ -67,11 +66,9 @@ def edit(monkeypatch):
         analytics_dispatch, "dispatch_analytics", lambda _u: log.append("analytics")
     )
     monkeypatch.setattr(hold_refusal, "refuse_if_frozen", lambda *_a, **_kw: None)
-    monkeypatch.setattr(detectors, "_request_warmup", lambda: None)
 
     def _cold_detectors(_text, _words, _cfg, failures=None):
-        # The API process has no detector resident: the real loader refuses, as here.
-        detectors.refuse_model_load("pii")
+        # The engine could not run the PII detector for this request.
         if failures is not None:
             failures.append("pii")
         return [], None
@@ -155,7 +152,7 @@ def test_an_edit_while_a_scan_is_coming_rides_it(edit, status):
 
 
 def test_a_trusted_edit_during_a_running_scan_still_supersedes_it(edit):
-    """Detectors resident and clean: the spans are fresh, but a running scan read the old
+    """Detectors served and clean: the spans are fresh, but a running scan read the old
     text and would overwrite them under ``done``. Re-marking ``pending`` makes it re-scan."""
     log, media = edit(redaction_defaults.REDACTION_STATUS_PROCESSING, cold=False)
 

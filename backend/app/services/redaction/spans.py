@@ -39,6 +39,10 @@ class RedactionSpan(BaseModel):
     entity_type: str  # "NAME" | "EMAIL" | "PHONE" | "PROFANITY" | "CUSTOM" | ...
     detector: str = "wordlist"  # "presidio" | "gliner" | "toxicity" | "wordlist" | "llm"
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    # What found it, when a versioned analyzer did: the engine's ``pii_revision`` on PII spans
+    # (``ot_pii::PII_REVISION``). Left out of the dump when unset (pydantic's ``exclude_if``),
+    # so every other span caches exactly as it always has.
+    revision: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class MalformedSpanError(ValueError):

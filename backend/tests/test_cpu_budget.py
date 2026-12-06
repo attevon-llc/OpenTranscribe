@@ -65,14 +65,6 @@ def test_ffmpeg_threads_auto_uses_quota(fake_env, monkeypatch):
     assert _ffmpeg_threads() == 2
 
 
-def test_pii_worker_count_uses_quota(fake_env, monkeypatch):
-    from app.services.redaction import pii_pool
-
-    fake_env("300000 100000\n")
-    monkeypatch.delenv("REDACTION_PII_WORKERS", raising=False)
-    assert pii_pool._worker_count() == 2
-
-
 def test_hardware_detection_omp_threads_use_quota(fake_env):
     from app.utils.hardware_detection import HardwareConfig
 

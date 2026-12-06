@@ -4,9 +4,9 @@
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_toxicity.py \\
         --model toxicity-en [--limit N] [--threads N]
 
-Production policy (``redaction/detectors/toxicity.py``): ``pipeline("text-classification",
+v0.7.0's production policy (the engine serves it now): ``pipeline("text-classification",
 top_k=None, device=-1, truncation=True, max_length=512)``, text cut to 2,000 characters first,
-batch size 32, scores normalised by the detector's own ``_normalize_scores``. Inputs: ``toxicity-en``
+batch size 32, scores normalised by the app's ``toxicity._normalize_scores``. Inputs: ``toxicity-en``
 scores TOX-1k (civil_comments) and every turn of E21-5 and B3; ``toxicity-multi`` scores TOX-ML
 (tier B, outputs stay under the git-ignored work directory). Output ``outputs.json``:
 ``items: [{id, scores: {label: p}, toxic}]`` in input order.
@@ -76,7 +76,8 @@ def main() -> int:
             if i not in by_index:
                 results.append({'id': item['id'], 'scores': None, 'toxic': None})
                 continue
-            scores = toxicity._normalize_scores([by_index[i]], model_path)
+            raw = {entry['label']: entry['score'] for entry in by_index[i]}
+            scores = toxicity._normalize_scores(raw, model_path)
             scores.pop('model', None)
             toxic = scores.pop('toxic')
             results.append({'id': item['id'], 'scores': scores, 'toxic': toxic})

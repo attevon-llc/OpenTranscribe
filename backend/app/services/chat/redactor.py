@@ -40,14 +40,12 @@ for files whose detection has not completed: mask inline (slower, logged).
 
 ⚠️ **Both public maskers are TWO-PHASE: gather from Postgres, close the session,
 then mask (issue #83).** They take a *session factory*, not a ``Session``, for the
-same reason ``aggregation_service`` does. The fallback above runs Presidio, and a
-cold ``AnalyzerEngine`` build is **~10 s**; running it inside the caller's
-transaction put a chat turn ``idle in transaction`` for that long — measured
-**13,898 ms** against real Postgres — which queues every ``ALTER TABLE`` behind it
-and hangs an Alembic upgrade mid-release. ``redaction/warmup.py`` makes the cold
-build rare, not impossible: the warm-up gate is evaluated **once** at API startup,
-so a deployment that enables redaction afterwards still pays it, and a request
-landing mid-warm-up waits for the remainder.
+same reason ``aggregation_service`` does. The fallback above calls the engine's PII
+analyzer (``Text.DetectPii``, bounded by its deadline but still a network wait), and
+when Presidio ran in this process a cold build of it inside the caller's transaction
+put a chat turn ``idle in transaction`` for **13,898 ms** against real Postgres, which
+queues every ``ALTER TABLE`` behind it and hangs an Alembic upgrade mid-release. No
+detector call is ever made with a session open.
 
 Phase A returns PLAIN DATA (:class:`_SegmentSpans`), never an ORM instance —
 attribute access on a detached row re-opens a session and silently undoes the
@@ -293,8 +291,8 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
     it on an interactive request would blow the latency budget. PII/profanity
     still run, which is what ``redact_before_llm`` primarily protects.
 
-    **Runs with no database session open** (#83) — a cold Presidio build is ~10 s,
-    and paying it inside a transaction is the defect
+    **Runs with no database session open** (#83) — an engine call waits up to its
+    deadline, and waiting inside a transaction is the defect
     ``scripts/audit-session-lifetime.py`` exists to catch.
 
     **The ``failures`` sink is what makes the fail-closed promise true.**
@@ -314,14 +312,12 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
     try:
         from app.services.redaction.config import blocking_detector_failures
         from app.services.redaction.config import detection_config_for_all
-        from app.services.redaction.detectors import no_model_load
         from app.services.redaction.service import RedactionService
 
         failures: list[str] = []
-        with no_model_load():
-            spans, _toxicity = RedactionService.detect_segment_spans(
-                text, None, detection_config_for_all(), run_toxicity=False, failures=failures
-            )
+        spans, _toxicity = RedactionService.detect_segment_spans(
+            text, None, detection_config_for_all(), run_toxicity=False, failures=failures
+        )
         blocking = blocking_detector_failures(failures, cfg.enabled_categories)
         if blocking:
             raise RuntimeError(f"detectors unavailable for enabled categories: {sorted(blocking)}")
@@ -407,8 +403,8 @@ def mask_chunks(
     ``redaction/export_policy.py`` argues the general subject-choice rule.
 
     Two phases: **one** short session gathers the policy and every chunk's cached
-    spans, then the session closes and the masking (including a possible Presidio
-    load) runs with nothing held (#83).
+    spans, then the session closes and the masking (including any engine call) runs
+    with nothing held (#83).
 
     Args:
         session_factory: Callable returning a session context manager

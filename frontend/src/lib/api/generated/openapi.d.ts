@@ -10130,7 +10130,9 @@ export interface paths {
          *     Answers **409** ``voiceprints_disabled`` (with the layer that turned it off in
          *     ``locked_by``) when the caller's active scope has voiceprint matching switched off
          *     (issue #1280). The task itself re-checks every scope it touches at run time and
-         *     leaves a scope that is off exactly as it is.
+         *     leaves a scope that is off exactly as it is. Answers **409**
+         *     ``voiceprint_upgrade_running`` while the voiceprint upgrade runs: ``speakers_v5`` then
+         *     holds only the profiles migrated so far.
          */
         post: operations["trigger_recluster_api_speaker_clusters_recluster_post"];
         delete?: never;

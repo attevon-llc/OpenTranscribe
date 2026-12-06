@@ -133,11 +133,13 @@ RUN set -eux; \
 # call it. The result lands in /opt/ffmpeg and is copied into the builder (PyAV links it)
 # and into the runtime stage.
 FROM python:3.13-slim-trixie AS ffmpeg-build
+# Parallel make jobs of the FFmpeg build (ffmpeg.sh reads it); empty = every core.
+ARG FFMPEG_MAKE_JOBS=""
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
-    && ot-ffmpeg install-build-packages \
+    && ot-ffmpeg install-build-packages backend \
     && rm -rf /var/lib/apt/lists/*
-RUN ot-ffmpeg build
+RUN ot-ffmpeg build backend
 
 # -----------------------------------------------------------------------------
 # Stage 1: Build Stage - Install Python dependencies with compilation
@@ -159,7 +161,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     libpq-dev \
     pkg-config \
-    && ot-ffmpeg install-runtime-packages \
+    && ot-ffmpeg install-runtime-packages backend \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg-build /opt/ffmpeg /opt/ffmpeg
 RUN ot-ffmpeg register
@@ -369,7 +371,7 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     libgomp1 \
     postgresql-client \
     gnupg \
-    && ot-ffmpeg install-runtime-packages \
+    && ot-ffmpeg install-runtime-packages backend \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -379,7 +381,7 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
 COPY --from=ffmpeg-build /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg-build /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg-build /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
-RUN ot-ffmpeg register && ot-ffmpeg verify
+RUN ot-ffmpeg register && ot-ffmpeg verify backend
 
 # diar-native binary + ONNX Runtime provider libs (task #59). Deliberately EXCLUDES
 # libonnxruntime_providers_tensorrt.so — TensorRT is never installed in this image, so

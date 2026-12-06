@@ -46,11 +46,13 @@ RUN set -eux; \
 # and docker/ffmpeg.sh. Built on the SAME base as the runtime below (Ubuntu, not Debian), so
 # the libraries link the glibc and runtime packages this image actually has.
 FROM nvcr.io/nvidia/pytorch:26.07-py3 AS ffmpeg-build
+# Parallel make jobs of the FFmpeg build (ffmpeg.sh reads it); empty = every core.
+ARG FFMPEG_MAKE_JOBS=""
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
-    && ot-ffmpeg install-build-packages \
+    && ot-ffmpeg install-build-packages backend \
     && rm -rf /var/lib/apt/lists/*
-RUN ot-ffmpeg build
+RUN ot-ffmpeg build backend
 
 FROM nvcr.io/nvidia/pytorch:26.07-py3
 
@@ -113,7 +115,7 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     libgomp1 \
     libpq-dev \
     pkg-config \
-    && ot-ffmpeg install-runtime-packages \
+    && ot-ffmpeg install-runtime-packages backend \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -264,7 +266,7 @@ RUN python -m pip uninstall -y pip
 
 # Last of all, so the check sees the finished image: a PyAV wheel any pip step above pulled back
 # in (it bundles its own FFmpeg) fails the build here.
-RUN ot-ffmpeg verify
+RUN ot-ffmpeg verify backend
 
 EXPOSE 8080
 

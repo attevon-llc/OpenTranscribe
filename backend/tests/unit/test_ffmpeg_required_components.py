@@ -1,15 +1,17 @@
 """Every FFmpeg component the code names is one the image build enables and verifies.
 
-The source-built FFmpeg (``backend/docker/ffmpeg.sh``) lists, per kind, the encoders, muxers,
-filters and protocols the application uses (REQUIRED_*).
+The source-built FFmpeg (``backend/docker/ffmpeg.sh``) enables every decoder, demuxer, parser and
+bitstream filter, and only the encoders, muxers, filters and protocols on its REQUIRED_* lists.
 Its first version left out libwebp, the only WebP encoder FFmpeg has, while thumbnails are WebP
 by default: every thumbnail failed with "Error selecting an encoder", and the build, the test
-suite and the scans all passed because a missing thumbnail is logged, not raised. ``ffmpeg.sh verify`` fails the image build when the binary lacks a listed
+suite and the scans all passed because a missing thumbnail is logged, not raised. Since the build
+enables nothing it is not told to, the same failure now waits behind any component the code
+starts to name. ``ffmpeg.sh verify`` fails the image build when the binary lacks a listed
 component; this test keeps the lists complete against the backend code and the engine's ffmpeg
 command lines.
 
 Names are the run-time ones (``ffmpeg -encoders`` / ``-muxers`` / ``-filters`` /
-``-protocols``).
+``-protocols``); ffmpeg.sh maps the few whose ``./configure`` name differs.
 """
 
 from __future__ import annotations
@@ -83,6 +85,11 @@ def _run(*args: str) -> list[str]:
 @cache
 def _required(kind: str) -> frozenset[str]:
     return frozenset(_run("required", kind))
+
+
+@cache
+def _flags(profile: str) -> tuple[str, ...]:
+    return tuple(_run("configure-flags", profile))
 
 
 @cache
@@ -175,12 +182,57 @@ def test_every_extension_the_code_writes_has_its_muxer_required() -> None:
 def test_playback_streaming_muxers_are_required() -> None:
     """The on-demand playback plan writes HLS with fMP4 segments and remuxes to MP4 (#1055)."""
     assert {"hls", "mp4", "mov"} <= _required("muxers")
-    assert {"libx264", "aac"} <= _required("encoders")
+    assert {"libx264", "h264_nvenc", "aac"} <= _required("encoders")
 
 
 def test_every_filter_named_or_inserted_is_required() -> None:
     needed = _filters_named() | IMPLICIT_FILTERS
     assert not needed - _required("filters"), sorted(needed - _required("filters"))
+
+
+@pytest.mark.parametrize("profile", ["engine", "backend"])
+def test_configure_enables_exactly_the_lists_and_keeps_every_input_component(profile: str) -> None:
+    flags = _flags(profile)
+    for kind, listed in (
+        ("encoder", "encoders"),
+        ("muxer", "muxers"),
+        ("filter", "filters"),
+        ("protocol", f"protocols-{profile}"),
+    ):
+        assert f"--disable-{kind}s" in flags, kind
+        enabled = [f for f in flags if f.startswith(f"--enable-{kind}=")]
+        assert len(enabled) == 1, enabled
+        assert len(enabled[0].split("=", 1)[1].split(",")) == len(_required(listed)), kind
+    narrowed = [f for f in flags if re.match(r"--disable-(decoder|demuxer|parser|bsf)", f)]
+    assert not narrowed, f"input coverage must not shrink: {narrowed}"
+    assert {"--disable-indevs", "--disable-outdevs", "--disable-ffplay", "--disable-doc"} <= set(
+        flags
+    )
+
+
+def test_the_engine_profile_has_no_network_and_no_tls() -> None:
+    flags = _flags("engine")
+    assert {"--disable-network", "--disable-avdevice"} <= set(flags)
+    assert _required("protocols-engine") == {"file", "pipe"}
+    assert "--enable-openssl" not in flags
+
+
+def test_the_backend_profile_reaches_presigned_urls() -> None:
+    """The backend's Python media code hands ffmpeg/ffprobe MinIO presigned URLs (thumbnails,
+    preprocessing, segment seeks) and PyAV links libavdevice."""
+    flags = _flags("backend")
+    assert "--enable-openssl" in flags
+    assert "--disable-network" not in flags and "--disable-avdevice" not in flags
+    assert {"file", "pipe", "http", "https", "tcp", "tls"} <= _required("protocols-backend")
+
+
+@pytest.mark.parametrize("profile", ["engine", "backend"])
+def test_nvenc_is_built_and_nothing_nonfree(profile: str) -> None:
+    flags = set(_flags(profile))
+    assert {"--enable-ffnvcodec", "--enable-nvenc", "--enable-gpl"} <= flags
+    assert "h264_nvenc" in _required("encoders")
+    banned = {"--enable-nonfree", "--enable-cuda-nvcc", "--enable-cuda-sdk", "--enable-libnpp"}
+    assert not flags & banned, flags & banned
 
 
 def test_verify_checks_every_required_kind_in_the_binary() -> None:

@@ -32,7 +32,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use ot_whisper::cuda::model::ModelOptions;
+use cudakit::Tuning;
+use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
 use ot_whisper::kernels::WhisperRuntime;
@@ -85,6 +86,12 @@ pub struct Args {
     pub device_mel: bool,
     /// Windows read from the recording's PCM on the device (D16); `cuda` only.
     pub device_pcm: bool,
+    /// The models volume of the tune file (`<dir>/engine/tune/`): its GEMM algorithms are used
+    /// and the ones it lacks recorded and written after the run (WN-9); `cuda` only.
+    pub tune_dir: Option<PathBuf>,
+    /// Time the candidates of a product the tune file lacks instead of taking the heuristic's
+    /// first.
+    pub tune: bool,
     /// Output directory.
     pub out: PathBuf,
 }
@@ -116,6 +123,9 @@ pub enum TranscribeError {
     /// An output could not be written.
     #[error(transparent)]
     Output(#[from] ot_whisper::parity::ParityError),
+    /// The tune file could not be written.
+    #[error(transparent)]
+    Tune(#[from] ot_whisper::tune::TuneError),
     /// A recording's words could not be assembled.
     #[error(transparent)]
     Words(#[from] words::WordsError),
@@ -167,9 +177,11 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
     let heads = weights.manifest().alignment_heads.clone();
     let shape = aligning_shape(&dims, args.groups, args.beam, heads.len());
     match args.device {
-        Device::Host if args.device_mel || args.device_pcm => Err(TranscribeError::Usage(
-            "--device-mel and --device-pcm need --device cuda: the log-mel kernels run on the GPU",
-        )),
+        Device::Host if args.device_mel || args.device_pcm || args.tune_dir.is_some() => {
+            Err(TranscribeError::Usage(
+                "--device-mel, --device-pcm and --tune-dir need --device cuda: they run on the GPU",
+            ))
+        }
         Device::Cuda if args.device_mel && args.device_pcm => Err(TranscribeError::Usage(
             "--device-pcm already computes the log-mel on the device; drop --device-mel",
         )),
@@ -197,6 +209,10 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
             let counts = Arc::new(TransferCounts::default());
             let options = ModelOptions {
                 observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
+                tune: args.tune_dir.clone().map(|models| TuneOptions {
+                    models,
+                    tuning: args.tune.then(Tuning::default),
+                }),
             };
             let model = DeviceModel::with_options(&runtime, &weights, options)?;
             let mel = if args.device_mel {
@@ -228,6 +244,10 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
                     lane
                 })
             })?;
+            if let Some(origin) = model.tune_origin() {
+                let wrote = model.save_tuning()?;
+                eprintln!("{system}: tune file {origin:?}, written: {wrote}");
+            }
             Ok(system)
         }
     }

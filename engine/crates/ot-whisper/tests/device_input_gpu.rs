@@ -1,8 +1,9 @@
-//! The device input (D16) on the GPU, on the synthetic
+//! The device input (D16) and the persisted algorithms (WN-9) on the GPU, on the synthetic
 //! Whisper of O-synth-T (WN plan section 5.10):
 //!
 //! - windows of device PCM (several ranges, across a page boundary) encode to the cross K/V their
-//!   host features give, within the front end's FP16 noise, and upload no feature.
+//!   host features give, within the front end's FP16 noise, and upload no feature;
+//! - a model with a tune file plans every product, writes the file, and a second load uses it.
 //!
 //! GPU only, under the guard of `tests/gpu` (`OT_WHISPER_REQUIRE_GPU=1`, never GPU 0):
 //!
@@ -12,7 +13,7 @@
 #[expect(
     dead_code,
     reason = "the shared synthetic-model helpers of every test binary; this one needs the loader \
-              only"
+              and one input's features only"
 )]
 mod common;
 mod gpu;
@@ -25,12 +26,13 @@ use cudakit::cudarc::driver::{CudaSlice, CudaView};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::DeviceModel;
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
-use ot_whisper::cuda::model::ModelOptions;
+use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::input::{DevicePages, PcmSource, PcmWindow, WindowSource};
 use ot_whisper::mel::PadMode;
 use ot_whisper::observe::{Direction, ModelObserver, TransferCounts, TransferKind};
 use ot_whisper::parity::compare_f32;
 use ot_whisper::reference::mel::log_mel;
+use ot_whisper::tune::Origin;
 use ot_whisper::xkv::XkvLayout;
 
 /// The largest relative L2 between the cross K/V of device PCM and of the same audio's host
@@ -114,6 +116,7 @@ fn device_pcm_encodes_as_its_host_features_and_uploads_no_feature() -> TestResul
     let counts = Arc::new(TransferCounts::default());
     let options = ModelOptions {
         observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
+        tune: None,
     };
     let model = DeviceModel::with_options(&runtime, &loaded.weights, options)?;
     let audio = audio();
@@ -154,5 +157,52 @@ fn device_pcm_encodes_as_its_host_features_and_uploads_no_feature() -> TestResul
         eprintln!("device PCM against host features: {agreement:?}");
         assert!(agreement.rel_l2 <= FRONT_END_REL_L2, "{agreement:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_tune_file_is_written_once_and_used_by_the_next_load() -> TestResult {
+    let Some(runtime) = gpu::runtime() else {
+        return Ok(());
+    };
+    let loaded = loaded()?;
+    let dir = tempfile::tempdir()?;
+    let options = || ModelOptions {
+        observer: Arc::new(TransferCounts::default()),
+        tune: Some(TuneOptions {
+            models: dir.path().to_owned(),
+            tuning: Some(cudakit::Tuning::default()),
+        }),
+    };
+    let features: Arc<[f32]> = Arc::from(common::features(0)?);
+    let input: WindowSource = features.into();
+
+    let first = DeviceModel::with_options(&runtime, &loaded.weights, options())?;
+    assert_eq!(first.tune_origin(), Some(Origin::Missing));
+    let kv_first = cross_kv(&first, &input, false)?;
+    assert!(first.save_tuning()?, "nothing was tuned");
+    assert!(
+        !first.save_tuning()?,
+        "a second save with nothing new wrote"
+    );
+    drop(first);
+
+    let second = DeviceModel::with_options(&runtime, &loaded.weights, options())?;
+    let Some(Origin::Loaded(n)) = second.tune_origin() else {
+        panic!(
+            "the second load did not use the file: {:?}",
+            second.tune_origin()
+        );
+    };
+    assert!(n > 0);
+    let kv_second = cross_kv(&second, &input, false)?;
+    assert!(
+        !second.save_tuning()?,
+        "the stored algorithms were tuned again"
+    );
+    assert_eq!(
+        kv_first, kv_second,
+        "the same algorithms gave different bits"
+    );
     Ok(())
 }

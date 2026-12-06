@@ -83,6 +83,7 @@ pub mod residency;
 pub mod search;
 pub mod st;
 pub mod step;
+pub mod tune;
 pub mod vocab;
 pub mod weights;
 pub mod xkv;

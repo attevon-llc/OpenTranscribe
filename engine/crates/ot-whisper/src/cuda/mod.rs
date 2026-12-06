@@ -4,6 +4,7 @@
 //! - [`weights`]: every tensor of an exported model as FP16 on the device, uploaded once.
 //! - [`model`]: [`model::DeviceModel`], the weights, the product plans and the kernels the
 //!   encoder and the decoder share.
+//! - [`tune`]: the model's product plans with persisted algorithms (WN-9).
 //! - [`gemm`]: the linear layers as cuBLASLt `MatmulPlan`s through one `MatmulCache`.
 //! - [`input`]: the device front end: device PCM gathered per window and its log-mel (D16).
 //! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
@@ -33,6 +34,7 @@ pub mod input;
 pub mod lane;
 pub mod model;
 pub mod state;
+pub mod tune;
 pub mod weights;
 
 pub use lane::{CudaLane, StepLaunch};

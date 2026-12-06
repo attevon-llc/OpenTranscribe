@@ -1,8 +1,8 @@
 //! The model's linear layers as cuBLASLt products (WN plan F7, cudakit guide section 5).
 //!
-//! The [`DeviceModel`]'s `MatmulCache` holds a plan per distinct shape, built on first use with the heuristic's
-//! first algorithm; with no tuning a plan needs no stream work, so a new shape is legal inside a
-//! graph capture too (cudakit `MatmulCache`). LN-C5 persists the algorithms (WN-9).
+//! The [`DeviceModel`]'s plans ([`super::tune::TunedPlans`]) hold a plan per distinct shape,
+//! built on first use: the tune file's algorithm, a tuned one, or the heuristic's first. The
+//! lane runs every shape eagerly before it captures, so no plan is built inside a capture.
 //!
 //! **Bias (plan section 5.6).** `wenc_fill_bias` writes the bias into the output and the product
 //! accumulates onto it with β = 1, as PyTorch's `addmm`: the FP32 accumulator gets the FP16 bias

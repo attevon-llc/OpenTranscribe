@@ -377,8 +377,10 @@ fn cuda_in<L: Leases>(
     };
     let model = DeviceModel::with_options(&runtime, &setup.weights, options)
         .map_err(|e| format!("the weights did not load: {e}"))?;
-    let n_mels = setup.weights.manifest().dims.num_mel_bins;
-    let mel = DeviceMel::new(&runtime, n_mels)
+    // The model's own plans, so the mel product runs the one algorithm its tune file pins at
+    // every batch size (batch invariance, WL-B).
+    let mel = model
+        .device_mel()
         .map_err(|e| format!("the device log-mel did not load: {e}"))?;
     let launch = if graphs {
         StepLaunch::Graphs

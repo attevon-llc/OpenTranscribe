@@ -56,6 +56,7 @@
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import TranscriptExportDialogs from '$components/fileDetail/TranscriptExportDialogs.svelte';
   import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
+  import ShortcutsButton from '$components/fileDetail/ShortcutsButton.svelte';
   import RedactionControls from '$components/fileDetail/RedactionControls.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
@@ -397,11 +398,6 @@
     }
   }
 
-  function handleSegmentClick(event: CustomEvent<{ startTime: number }>) {
-    const startTime = event.detail.startTime;
-    seekToTime(startTime);
-  }
-
   // The editor mutated a speaker in place; reassign so `speakerNamesChanged` recomputes.
   function handleSpeakerNameChanged() {
     speakerList = [...speakerList];
@@ -639,7 +635,10 @@
            file details (issue #748 — reordered around speaker editing). -->
       <section class="video-column">
         <div class="video-header">
-          <h4>{file?.content_type?.startsWith('audio/') ? $t('common.audio') : $t('common.video')}</h4>
+          <div class="video-title">
+            <h4>{file?.content_type?.startsWith('audio/') ? $t('common.audio') : $t('common.video')}</h4>
+            <ShortcutsButton />
+          </div>
           <!-- Action Buttons - right aligned above video -->
           <FileActionButtons
             {file}
@@ -705,7 +704,7 @@
               on:speakerUpdate={handleSpeakerUpdate}
               on:speakersMerged={speakers.refreshAfterMerge}
               on:saveSpeakerNames={speakers.saveAllSpeakerNames}
-              on:segmentClick={handleSegmentClick}
+              on:segmentClick={(e) => seekToTime(e.detail.startTime)}
               on:loadUpTo={handleLoadUpTo}
             />
           {:else}
@@ -772,7 +771,7 @@
             {loadingMoreSegments}
             initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
             on:seekTo={handleSeekTo}
-            on:segmentClick={handleSegmentClick}
+            on:segmentClick={(e) => seekToTime(e.detail.startTime)}
             on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
             on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
             on:cancelEditSegment={segmentEditor.cancel}
@@ -979,6 +978,12 @@
     align-items: center;
     margin-bottom: 0;
     min-height: 32px;
+  }
+
+  .video-title {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
   }
 
   .video-column h4 {

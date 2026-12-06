@@ -15,7 +15,9 @@
  * The player element is found from the media element (`closest`), so this module never
  * creates or registers a custom element: the host's markup does.
  */
+import { get } from 'svelte/store';
 import { attachLoopHotkey } from './hotkeys';
+import { singleKeyShortcuts } from './shortcutPrefs';
 import { bindPlayerPrefs } from './prefs';
 import type { OwnedPlayer, PlayerOptions } from './types';
 import { createVideojsHandle } from './videojsHandle';
@@ -38,7 +40,15 @@ export function createVideojsPlayer(media: HTMLMediaElement, options: PlayerOpti
   const handle = createVideojsHandle(media, store);
   const loopScope: EventTarget =
     options.variant === 'full' ? document : media.closest('media-container') ?? host;
-  const cleanups = [bindPlayerPrefs(store, media), attachLoopHotkey(loopScope, media)];
+  const cleanups = [
+    bindPlayerPrefs(store, media),
+    attachLoopHotkey(
+      loopScope,
+      media,
+      // Page-wide `L` obeys the single-key setting; the container-scoped one never has.
+      () => options.variant !== 'full' || get(singleKeyShortcuts)
+    ),
+  ];
 
   if (options.onReady) {
     const onReady = options.onReady;

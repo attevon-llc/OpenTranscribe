@@ -1,0 +1,6 @@
+# RF-S1 oracle dumps (scripts/spacy_oracle/dump_tokens.py, spaCy 3.8.18, en_core_web_sm 3.8.0, Python 3.12.3).
+# Files live in /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/spacy/ (outside git); check with sha256sum -c from there.
+713e102984253d80969330c360bf64ada5175bb9315eb93e8e6f28f82050a591  e21.jsonl
+63db6d14e2331c2b9a3b5bbdf8033e520b6514fc99527861265ca74b9c0e1e9c  b3.jsonl
+7972b3042a3b307d7c0a8ec079b49e1332593d322b154bcbee47b2f950d6b3d7  e21.tokens.jsonl
+16473080f89a01ba606b41bf962a009cc2c53d7cdadf8fb7c7409128bd42b353  b3.tokens.jsonl

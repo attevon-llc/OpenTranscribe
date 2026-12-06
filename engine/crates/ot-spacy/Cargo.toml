@@ -1,0 +1,33 @@
+[package]
+name = "ot-spacy"
+description = "spaCy en_core_web_sm 3.8.0 on the CPU in Rust: the package reader, string hashing, lexeme attributes and the tokenizer, exactly as Python spaCy 3.8 produces them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10): Apache-2.0 so the port can go
+# upstream; NOTICE credits spaCy (MIT), whose behaviour and data tables are reproduced here.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fancy-regex.workspace = true
+# Not used directly: selects the zlib backend of the flate2 that zip's deflate reader uses.
+flate2.workspace = true
+murmur2.workspace = true
+rmp-serde.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[build-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true

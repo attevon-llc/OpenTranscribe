@@ -1,0 +1,104 @@
+//! spaCy `en_core_web_sm` 3.8.0 in Rust, on the CPU (`ot-spacy`, v0.8.0 lanes RF-S1 and RF-S3).
+//!
+//! Plan: `docs/design/v080_rust_full_pipeline_plan.md` §4. Owner rule 2: spaCy is kept, it runs
+//! here with **exact** parity against Python spaCy 3.8.18, and there is no Python fallback. This
+//! crate reads the original package files (no Python export) and reproduces what spaCy computes
+//! before any model runs:
+//!
+//! - [`package`]: the package directory or pinned wheel; `meta.json`, `config.cfg`
+//!   ([`config`]), the `tokenizer` file, the vocabulary tables, and every component's bytes for
+//!   its reader (`ot-spacy-nn`, lane RF-S2).
+//! - [`strings`]: `StringStore` ids (MurmurHash64A seed 1, reserved symbol ids).
+//! - [`lexeme`] and [`attrs`]: the lexeme getters (LOWER, NORM, PREFIX, SUFFIX, SHAPE, IS_SPACE,
+//!   IS_PUNCT, IS_STOP, LIKE_NUM) and their attribute ids.
+//! - [`tokenizer`]: the rule-based tokenizer, special cases and the final matcher pass.
+//! - [`regex_compat`]: Python `re` patterns on `fancy-regex` with Python's semantics.
+//! - [`unicode`]: CPython's Unicode predicates and `str.lower`, from recorded tables.
+//! - [`oracle`]: the token-table format the Python oracle writes.
+//!
+//! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs`: the
+//! committed in-house TOK-ADV goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
+//! outside git and verified by sha256 (leg S-1).
+
+#![forbid(unsafe_code)]
+
+pub mod attrs;
+pub mod config;
+pub mod lexeme;
+pub mod oracle;
+pub mod package;
+pub mod regex_compat;
+pub mod strings;
+pub mod tokenizer;
+pub mod unicode;
+
+pub use attrs::Attr;
+pub use package::Package;
+pub use tokenizer::{Doc, Token, Tokenizer};
+
+/// Everything that can fail while loading the package or tokenizing.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A file could not be read.
+    #[error("reading {path}: {source}")]
+    Io {
+        /// The path.
+        path: String,
+        /// The cause.
+        source: std::io::Error,
+    },
+    /// A JSON file did not decode.
+    #[error("decoding JSON {path}: {source}")]
+    Json {
+        /// The path within the package.
+        path: String,
+        /// The cause.
+        source: serde_json::Error,
+    },
+    /// A msgpack file did not decode.
+    #[error("decoding msgpack {path}: {source}")]
+    Msgpack {
+        /// The path within the package.
+        path: String,
+        /// The cause.
+        source: rmp_serde::decode::Error,
+    },
+    /// The wheel could not be read as a zip archive.
+    #[error("reading wheel {path}: {source}")]
+    Zip {
+        /// The wheel path.
+        path: String,
+        /// The cause.
+        source: zip::result::ZipError,
+    },
+    /// A file is missing or does not have the shape this model has.
+    #[error("package file {path}: {detail}")]
+    Package {
+        /// The path within the package.
+        path: String,
+        /// What is wrong.
+        detail: String,
+    },
+    /// `config.cfg` is outside the grammar thinc writes.
+    #[error("config.cfg line {line}: {detail}")]
+    Config {
+        /// 1-based line, 0 when the problem is a lookup.
+        line: usize,
+        /// What is wrong.
+        detail: String,
+    },
+    /// A Python pattern could not be translated or compiled, or hit its backtracking limit.
+    #[error("regex {pattern:?}: {detail}")]
+    Regex {
+        /// The start of the Python source.
+        pattern: String,
+        /// What failed.
+        detail: String,
+    },
+    /// The package is not en_core_web_sm 3.8.0.
+    #[error("only en_core_web_sm 3.8.0 is supported, found {found}")]
+    UnsupportedModel {
+        /// `<lang>_<name>-<version>` of the package.
+        found: String,
+    },
+}

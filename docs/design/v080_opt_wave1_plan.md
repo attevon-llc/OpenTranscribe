@@ -208,6 +208,9 @@ engine/
     ot-encoder-bench    its export, reference and (RF-E2) stage/sweep binary       (RF-E1)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
+    ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
+                        lexeme attributes, tokenizer; no internal deps, CUDA-banned
+                        (docs/design/v080_rust_full_pipeline_plan.md §3.3, §4)   (RF-S1, RF-S3)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -239,6 +242,8 @@ engine/
   `ot-encoder`.
 - `ot-spacy-nn` depends on no internal crate and names no CUDA crate (cudarc, cudakit): the spaCy
   models run on the CPU (v0.8.0 full Rust pipeline plan, sections 3.1 and 3.3).
+- `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate
+  (`tests/layering.rs` `CUDA_BANNED_CRATES`).
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

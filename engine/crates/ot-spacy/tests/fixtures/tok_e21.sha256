@@ -1,0 +1,5 @@
+# TOK-E21W: 2,500 windows of Earnings-21 text (CC BY-SA 4.0), never committed. Built by
+# scripts/spacy_oracle/dump_tokens.py tok-e21 and dump --compact (spaCy 3.8.18, Python 3.12.3) into
+# /mnt/nvm/repos/transcribe-app/benchmark/model_parity/spacy/ (git-ignored); check with sha256sum -c there.
+ee088eeae6649da7ffef229e5b955e3948dd7bf44fa57bd0f9c802a149bf6623  tok_e21.jsonl
+b33e26b32a4aedf5ccb3ba9bd6a45d729a9c22bf7523c49b474374dee8b9dc43  tok_e21.golden.jsonl

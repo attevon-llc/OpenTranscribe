@@ -237,6 +237,8 @@ test_videos/
 !engine/crates/ot-nn/tests/fixtures/**/*.safetensors
 # The same for the encoder runtime's seeded tiny models (RF-E1, scripts/encoder_oracle/tiny_bert.py).
 !engine/crates/ot-encoder/tests/fixtures/**/*.safetensors
+# The spaCy tokenizer fixture is a verbatim copy of en_core_web_sm's vocab/lookups.bin (RF-S1).
+!engine/crates/ot-spacy/tests/fixtures/**/*.bin
 *.gguf
 
 # Media upload testing

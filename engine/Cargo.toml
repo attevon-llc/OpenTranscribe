@@ -31,6 +31,7 @@ members = [
   "crates/ot-encoder",
   "crates/ot-encoder-bench",
   "crates/ot-spacy-nn",
+  "crates/ot-spacy",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -156,6 +157,19 @@ base64 = "=0.22.1"
 # https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/
 rmpv = "=1.3.1"
 ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
+# RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
+# spaCy's StringStore hash is MurmurHash64A, seed 1:
+# https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html
+murmur2 = "=0.1.0"
+# The package's msgpack files (srsly):
+# https://docs.rs/rmp-serde/1.3.1/rmp_serde/decode/fn.from_slice.html
+rmp-serde = "=1.3.1"
+# The pinned wheel is a zip: https://docs.rs/zip/9.9.0/zip/read/struct.ZipArchive.html
+# (deflate through flate2, whose zlib backend the workspace pin above selects).
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+# Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
+# (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
+fancy-regex = "=0.21.0"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }

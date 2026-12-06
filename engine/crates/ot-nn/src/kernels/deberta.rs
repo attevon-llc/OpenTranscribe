@@ -5,19 +5,21 @@
 //! Per item `g` and head `h` (`transformers` 5.10.4 `DisentangledSelfAttention` with shared
 //! keys, `pos_att_type = [p2c, c2p]`):
 //!
-//! 1. content `q·kᵀ`, c2p `q·pkᵀ` and p2c `k·pqᵀ`: three cuBLASLt `MatmulPlan`s with FP16
-//!    operands and FP32 output, reading Q, K and V straight from the fused projection
+//! 1. content `q·kᵀ`, c2p `q·pkᵀ` and p2c `k·pqᵀ`: strided-batched cuBLAS products (module
+//!    `strided`, one call per item over its heads or per head over the items) with FP16 operands
+//!    and FP32 output, reading Q, K and V straight from the fused projection
 //!    `[batch · seq, 3d]` (row stride `3d`) and `pk`, `pq` from the `[2·span, d]` projections of
 //!    the normalised relative embeddings;
 //! 2. `nattn_deberta_rel` over every item and head: the gathers, `1 / sqrt(3 · head_dim)`, the
 //!    mask and the row softmax into FP16 probabilities (the softmax stays in this kernel until
 //!    `wenc_softmax_rows` from LN-K merges, plan section 7.1);
-//! 3. `P · V`: a plan with FP16 output writing the head's columns of the context
-//!    `[batch · seq, d]` (row stride `d`).
+//! 3. `P · V`: the same batching with FP16 output, each head writing its columns of the
+//!    context `[batch · seq, d]` (row stride `d`).
 //!
 //! The score and probability rows are [`row_stride`] apart so every `(item, head)` matrix starts
-//! on cudakit's 16-byte [`cudakit::MATMUL_ALIGNMENT`].
+//! on a 16-byte boundary.
 
+mod strided;
 mod unfused;
 
 use cudakit::cudarc::driver::{

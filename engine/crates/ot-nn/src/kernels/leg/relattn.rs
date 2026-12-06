@@ -205,7 +205,7 @@ pub fn deberta_unfused_rows(
     Ok(vec![judge_f16(
         "nattn_deberta_unfused",
         format!(
-            "{} x [{}, {}], heads of 64, 512 relative rows, lengths {lens:?}, cuBLASLt GEMMs",
+            "{} x [{}, {}], heads of 64, 512 relative rows, lengths {lens:?}, strided-batched cuBLAS GEMMs",
             shape.batch, shape.seq, shape.d
         ),
         (&stream.clone_dtoh(&out)?, &want),

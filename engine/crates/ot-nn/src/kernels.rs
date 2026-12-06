@@ -79,7 +79,11 @@ pub static PROFILE: Profile = Profile {
         (PtxTier::Sm80, "kernels-sm80"),
     ],
     libraries: LibraryPolicy::Allowed,
-    extra_symbols: ExtraSymbols::NONE,
+    // The unfused DeBERTa attention's strided-batched FP16 products (`kernels::deberta`).
+    extra_symbols: ExtraSymbols {
+        cublas: &[c"cublasGemmStridedBatchedEx"],
+        ..ExtraSymbols::NONE
+    },
 };
 
 /// The kernel areas of the `nn` project, one PTX module each (`engine/kernels/manifest.toml`).

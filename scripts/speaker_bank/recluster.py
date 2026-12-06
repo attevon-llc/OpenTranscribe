@@ -31,7 +31,7 @@ if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
 
 from parity import cluster_io
 
-from speaker_bank import app_clustering, store
+from speaker_bank import app_clustering, consume, store
 from speaker_bank.agreement import differing_slots
 from speaker_bank.errors import BankError
 
@@ -40,24 +40,17 @@ VECTOR_KINDS = ('speaker', 'turn')
 
 
 def load_vectors(
-    layout: store.Layout, key_id: str, wanted: set[str] | None
+    layout: store.Layout, key_id: str, chosen: list[tuple[str, str]]
 ) -> tuple[np.ndarray, list[tuple[str, int]]]:
-    """All vectors of a key set, with their ``(recording_id, row)`` in recording order."""
-    key_json = layout.key_json(key_id)
-    if not key_json.is_file():
-        raise BankError(f'{key_json} does not exist: no key set {key_id}')
-    kind = json.loads(key_json.read_text(encoding='utf-8'))['identity']['kind']
+    """All vectors of the chosen recordings, with their ``(recording_id, row)`` in recording order."""
+    kind = json.loads(layout.key_json(key_id).read_text(encoding='utf-8'))['identity']['kind']
     if kind not in VECTOR_KINDS:
         raise BankError(f'key {key_id} is kind {kind!r}; recluster needs one of {VECTOR_KINDS}')
-    files = sorted(layout.key_dir(key_id).glob('*/*.safetensors'), key=lambda p: p.name)
-    files = [f for f in files if wanted is None or f.stem in wanted]
-    if not files:
-        raise BankError(f'key {key_id} has no recordings {sorted(wanted or [])}')
     blocks, ids = [], []
-    for path in files:
-        tensors, _ = store.read_tensors(path)
+    for dataset, rid in sorted(chosen, key=lambda c: c[1]):
+        tensors, _ = store.read_tensors(layout.recording_file(key_id, dataset, rid, 'safetensors'))
         blocks.append(tensors['vectors'])
-        ids += [(path.stem, i) for i in range(tensors['vectors'].shape[0])]
+        ids += [(rid, i) for i in range(tensors['vectors'].shape[0])]
     return np.concatenate(blocks), ids
 
 
@@ -99,13 +92,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         ap.error('give --out and/or --report')
     try:
         layout = store.Layout(args.root or store.default_root())
-        problems = store.verify(layout, args.manifest, args.keys, prefixes=(f'sets/{args.key}/',))
-        if problems:
-            raise BankError(
-                'the key set differs from the committed manifest: ' + '; '.join(problems)
-            )
         wanted = set(args.recordings.split(',')) if args.recordings else None
-        vectors, ids = load_vectors(layout, args.key, wanted)
+        chosen = consume.recordings_of(layout, args.key, wanted)
+        consume.verify_read_set(layout, args.manifest, args.keys, args.key, chosen)
+        vectors, ids = load_vectors(layout, args.key, chosen)
         labels = cluster(vectors, args.rule, args.precision, args.threshold)
         report: dict[str, Any] = {
             'rule': args.rule,

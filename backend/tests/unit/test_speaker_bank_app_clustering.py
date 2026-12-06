@@ -189,3 +189,18 @@ def test_recluster_refuses_a_missing_key(
         == 1
     )
     assert "no key set" in capsys.readouterr().err
+
+
+def test_only_the_files_that_are_read_must_be_pinned(
+    tmp_path: Path, speaker_bank: tuple[list[str], Path, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Another lane exporting a recording into the same key must not block a run that does not read
+    it, and a run that does read an unpinned file is refused."""
+    common, key_dir, key_id = speaker_bank
+    newcomer = key_dir / "ami" / "REC3.safetensors"
+    newcomer.write_bytes((key_dir / "ami" / "REC1.safetensors").read_bytes())
+    report = tmp_path / "r.json"
+    only = ["--key", key_id, "--recordings", "REC1,REC2", "--report", str(report), *common]
+    assert recluster.main(only) == 0
+    assert recluster.main(["--key", key_id, "--report", str(report), *common]) == 1
+    assert "NOT PINNED sets/" in capsys.readouterr().err

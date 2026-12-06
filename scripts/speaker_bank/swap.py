@@ -35,7 +35,7 @@ from typing import Any
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from speaker_bank import cluster_cells, store
+from speaker_bank import cluster_cells, consume, store
 from speaker_bank.agreement import differing_slots, matched_slots
 from speaker_bank.errors import BankError
 
@@ -43,23 +43,6 @@ SCHEMA = 'ot-speaker-bank-swap/v1'
 STORED = 'stored'
 DEFAULT_REFS = store.main_checkout() / 'benchmark' / 'parity_refs'
 DEFAULT_RTTM_ROOT = Path('/mnt/nas/datasets/speech')
-
-
-def _recordings(
-    layout: store.Layout, key_id: str, wanted: set[str] | None
-) -> list[tuple[str, str]]:
-    key_dir = layout.key_dir(key_id)
-    if not key_dir.is_dir():
-        raise BankError(f'{key_dir} does not exist: no key set {key_id}')
-    found = sorted(
-        (p.parent.name, p.name.removesuffix('.safetensors'))
-        for p in key_dir.glob('*/*.safetensors')
-    )
-    chosen = [(d, r) for d, r in found if wanted is None or r in wanted]
-    missing = (wanted or set()) - {r for _, r in chosen}
-    if missing or not chosen:
-        raise BankError(f'key {key_id} has no recordings {sorted(missing) or "at all"}')
-    return chosen
 
 
 def _der(
@@ -188,12 +171,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             args.plda_dir = snapshot_dir() / 'plda'
         layout = store.Layout(args.root or store.default_root())
-        problems = store.verify(layout, args.manifest, args.keys, prefixes=(f'sets/{args.emb}/',))
-        if problems:
-            raise BankError(
-                'the key set differs from the committed manifest: ' + '; '.join(problems)
-            )
         wanted = set(args.recordings.split(',')) if args.recordings else None
+        chosen = consume.recordings_of(layout, args.emb, wanted)
+        consume.verify_read_set(layout, args.manifest, args.keys, args.emb, chosen)
         report: dict[str, Any] = {
             'schema': SCHEMA,
             'emb_key_id': args.emb,
@@ -201,7 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         per_recording: dict[str, dict[str, Any]] = {}
         with tempfile.TemporaryDirectory(prefix='ot-swap.') as work:
-            for dataset, rid in _recordings(layout, args.emb, wanted):
+            for dataset, rid in chosen:
                 art = cluster_cells.load_artifacts(layout, args.emb, dataset, rid)
                 per_recording[f'{dataset}:{rid}'] = run_recording(
                     art, specs, args, dataset, rid, Path(work)

@@ -346,12 +346,71 @@ async fn a_child_that_sandboxed_itself_passes_the_parents_check() {
             Arc::new(MemorySource(pattern(50_000))),
         )
         .unwrap();
+    // Awaited first so a failure names its cause instead of only an empty stream (wave 6).
+    let probe = (&mut session.probe).await.unwrap();
+    assert!(probe.is_ok(), "{probe:?}");
     let (blocks, error) = drain(&mut session).await;
     assert!(error.is_none(), "{error:?}");
     assert_eq!(
         blocks.iter().map(|b| b.samples.len()).sum::<usize>(),
         50_000
     );
+}
+
+/// Wave 6, under load: a decode that failed before its probe ended the block stream cleanly, so a
+/// consumer that read only the blocks saw 0 samples and no error. Each case fails before or at
+/// the first frame; the block stream must end with the error, and the probe must carry it too.
+#[tokio::test]
+async fn a_failure_before_the_probe_also_ends_the_block_stream_with_an_error() {
+    let recorder = Arc::new(Recorder::default());
+    let child = |args: &[&str]| ChildCommand {
+        program: common::FAKE_CHILD.into(),
+        args: args.iter().map(|a| (*a).into()).collect(),
+    };
+    let cases: [(ChildCommand, Check); 4] = [
+        // The spawn fails: the error comes from the session task before any child exists.
+        (
+            ChildCommand {
+                program: "/nonexistent/ot-fake-child".into(),
+                args: Vec::new(),
+            },
+            |e| matches!(e, DecodeError::Child(FailureReason::Exit)),
+        ),
+        // The sandbox refuses to run (the first `--parent-pid` is not its parent), so the child
+        // exits 2 before its first frame. EOF reads as `Exit`, or as `Protocol` when the kernel
+        // reports ECONNRESET for the unread `Start`.
+        (child(&["sandboxed", "--parent-pid", "1", "ok"]), |e| {
+            matches!(
+                e,
+                DecodeError::Child(FailureReason::Exit | FailureReason::Protocol)
+            )
+        }),
+        (child(&["oversize-read"]), |e| {
+            matches!(e, DecodeError::Child(FailureReason::Protocol))
+        }),
+        (child(&["fail", "corrupt"]), |e| {
+            matches!(e, DecodeError::Corrupt)
+        }),
+    ];
+    for (command, check) in cases {
+        let label = format!("{:?} {:?}", command.program, command.args);
+        let mut session = ChildDecoder::with(
+            command,
+            settings(),
+            recorder.clone(),
+            Arc::new(ot_engine_audio::metrics::NoMetrics),
+        )
+        .start(request(0, u64::MAX), Arc::new(MemorySource(pattern(1000))))
+        .unwrap();
+        let (blocks, error) = drain(&mut session).await;
+        assert!(blocks.is_empty(), "{label}");
+        assert!(
+            matches!(&error, Some(e) if check(e)),
+            "{label}: the block stream must end with the error, got {error:?}"
+        );
+        let probe = (&mut session.probe).await.unwrap();
+        assert!(matches!(&probe, Err(e) if check(e)), "{label}: {probe:?}");
+    }
 }
 
 #[tokio::test]

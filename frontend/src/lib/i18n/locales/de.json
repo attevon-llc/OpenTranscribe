@@ -2085,6 +2085,8 @@
   "speaker.newSpeakerSlotHint": "Wird im Platz {{label}} angelegt.",
   "speaker.placeholderNameRejected": "Namen wie SPEAKER_01 sind für automatische Diarisierungs-Labels reserviert. Bitte einen echten Namen eingeben.",
   "speaker.unconfirmedSuggestion": "Unbestätigter Vorschlag",
+  "live.identity.unconfirmed": "unbestätigt",
+  "live.speaker.identifying": "Wird erkannt …",
   "speaker.acceptSuggestionTitle": "Diesen Vorschlag als Sprechernamen übernehmen",
   "speaker.confirmMerge": "Zusammenführung in {{name}} Bestätigen",
   "speaker.helpText": "Wählen Sie 2 oder mehr Sprecher aus, um sie zusammenzuführen. Alle Segmente werden dem Zielsprecher zugeordnet.",

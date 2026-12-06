@@ -58,6 +58,7 @@ function fgRgb(theme: Theme, name: string, onto: Rgb): Rgb {
 
 const SURFACES = ['--surface-color', '--background-color', '--hover-color', '--surface-secondary'];
 const STATUS = ['error', 'warning', 'success', 'info'];
+const SPEAKER_TONES = [1, 2, 3, 4, 5, 6, 7, 8];
 const SYNTAX = ['keyword', 'string', 'number', 'title', 'comment', 'meta', 'deletion', 'addition'];
 
 const PAIRS: Pair[] = [
@@ -215,6 +216,33 @@ const PAIRS: Pair[] = [
       themes: BOTH,
       reason: 'focus ring / control boundary against its surface (SC 1.4.11)',
     }))
+  ),
+  // The speaker palette (transcriptCore): the label on its own wash and on the bare surface, and
+  // the swatch / bar / ring against every surface a transcript can sit on.
+  ...SPEAKER_TONES.flatMap((n) =>
+    SURFACES.flatMap((surface) => [
+      {
+        fg: `--speaker-${n}-text`,
+        bg: { tint: `--speaker-${n}-fill`, over: surface },
+        min: TEXT,
+        themes: BOTH,
+        reason: 'speaker label on its badge wash',
+      },
+      {
+        fg: `--speaker-${n}-text`,
+        bg: surface,
+        min: TEXT,
+        themes: BOTH,
+        reason: 'speaker label on the bare surface (timeline label, card)',
+      },
+      {
+        fg: `--speaker-${n}-mark`,
+        bg: surface,
+        min: NON_TEXT,
+        themes: BOTH,
+        reason: 'speaker swatch, bar and ring against the surface (SC 1.4.11)',
+      },
+    ])
   ),
 ];
 

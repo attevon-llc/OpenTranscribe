@@ -1785,6 +1785,8 @@
   "speaker.newSpeakerSlotHint": "Будет создан в слоте {{label}}.",
   "speaker.placeholderNameRejected": "Имена вида SPEAKER_01 зарезервированы для автоматических меток диаризации. Введите настоящее имя.",
   "speaker.unconfirmedSuggestion": "Неподтверждённое предложение",
+  "live.identity.unconfirmed": "не подтверждено",
+  "live.speaker.identifying": "Определяется…",
   "speaker.acceptSuggestionTitle": "Принять это предложение как имя спикера",
   "metadata.fileDetails": "Сведения о файле",
   "metadata.fileId": "Идентификатор файла",

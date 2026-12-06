@@ -1797,6 +1797,8 @@
   "speaker.newSpeakerSlotHint": "سيتم إنشاؤه في الخانة {{label}}.",
   "speaker.placeholderNameRejected": "الأسماء مثل ⁦SPEAKER_01⁩ محجوزة لتسميات التفريق التلقائي. أدخل اسمًا حقيقيًا.",
   "speaker.unconfirmedSuggestion": "اقتراح غير مؤكد",
+  "live.identity.unconfirmed": "غير مؤكَّد",
+  "live.speaker.identifying": "جارٍ التعرّف…",
   "speaker.acceptSuggestionTitle": "قبول هذا الاقتراح كاسم للمتحدث",
   "metadata.fileDetails": "تفاصيل الملف",
   "metadata.fileId": "معرّف الملف",

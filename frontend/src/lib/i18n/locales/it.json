@@ -1779,6 +1779,8 @@
   "speaker.newSpeakerSlotHint": "Verrà creato nella posizione {{label}}.",
   "speaker.placeholderNameRejected": "I nomi come SPEAKER_01 sono riservati alle etichette automatiche di diarizzazione. Inserisci un nome reale.",
   "speaker.unconfirmedSuggestion": "Suggerimento non confermato",
+  "live.identity.unconfirmed": "non confermato",
+  "live.speaker.identifying": "Identificazione…",
   "speaker.acceptSuggestionTitle": "Accetta questo suggerimento come nome del parlante",
   "metadata.fileDetails": "Dettagli file",
   "metadata.fileId": "ID del file",

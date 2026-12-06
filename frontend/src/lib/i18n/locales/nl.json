@@ -1773,6 +1773,8 @@
   "speaker.newSpeakerSlotHint": "Wordt aangemaakt op plek {{label}}.",
   "speaker.placeholderNameRejected": "Namen als SPEAKER_01 zijn gereserveerd voor automatische diarisatielabels. Voer een echte naam in.",
   "speaker.unconfirmedSuggestion": "Onbevestigde suggestie",
+  "live.identity.unconfirmed": "onbevestigd",
+  "live.speaker.identifying": "Wordt herkend…",
   "speaker.acceptSuggestionTitle": "Deze suggestie overnemen als sprekernaam",
   "metadata.fileDetails": "Bestandsgegevens",
   "metadata.fileId": "Bestands-ID",

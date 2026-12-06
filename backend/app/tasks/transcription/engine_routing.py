@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 #: ``detail["code"]`` of the refusal of a model whose family cannot run here.
 ASR_FAMILY_UNAVAILABLE = "asr_family_unavailable"
 
-#: The ``Admin.Capacity`` feature of an engine that fetches and decodes the original media itself
+#: The ``AdminService.Capacity`` feature of an engine that fetches and decodes the original media itself
 #: (object-store reads and its decoder child). An engine without it reads only a canonical 16 kHz
 #: mono WAV under its scratch root, which preprocess then stages on the shared volume.
 MEDIA_DECODE_FEATURE = "source.media"

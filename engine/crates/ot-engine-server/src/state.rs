@@ -12,7 +12,7 @@ use tonic::{Code, Status};
 use crate::grpc::status::status_with_reason;
 
 /// The job registry the `Jobs` service serves.
-pub type Jobs = JobRegistry<pb::JobRequest, pb::JobResult>;
+pub type Jobs = JobRegistry<pb::SubmitRequest, pb::JobResult>;
 
 /// A feature name a component asked to advertise that contract v1 does not define.
 #[derive(Debug, thiserror::Error)]
@@ -69,7 +69,7 @@ impl Features {
     }
 }
 
-/// Identity reported by `/healthz` and `Admin.Capacity`.
+/// Identity reported by `/healthz` and `AdminService.Capacity`.
 #[derive(Debug, Clone)]
 pub struct EngineInfo {
     /// Stable id of this process (a UUID chosen at start).

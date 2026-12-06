@@ -128,7 +128,7 @@ exactly `minio:9000`; link-local addresses (the cloud metadata address) stay ref
 
 `/healthz` reports `engine = "ot-engine"`, the engine version, the profile, the configuration hash
 and the contract version. The admin stats payload carries them (`models.diarization.sidecar.engine`,
-with `Admin.Capacity` checked against this client's contract major: another major is reported as a
+with `AdminService.Capacity` checked against this client's contract major: another major is reported as a
 reason, not served). `/readyz` is 503, and `/healthz` says `degraded`, while a decoder child
 outlives its session (`ot_engine_decode_unreaped_children` above 0): its slot stays taken until
 the container restarts. A file served by the engine is recorded with provider `ot-engine/speakrs`

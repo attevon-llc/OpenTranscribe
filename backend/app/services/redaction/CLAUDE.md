@@ -35,7 +35,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
 - `coverage.py` — `uncovered_detectors(media_file, cfg)`: **which detectors a finished scan
   actually ran**, against what the policy relies on. The read half of
   `media_file.redaction_coverage` (`v392`). See the gotcha below.
-- `detector_probe.py` — asks the engine (`Admin.Capacity`) whether it serves the detectors and
+- `detector_probe.py` — asks the engine (`AdminService.Capacity`) whether it serves the detectors and
   logs what it does not: on a daemon thread at API startup when this deployment redacts, and
   at `celery-redaction` start. Loads nothing.
 - `detectors/` — `wordlist` (regex, read-time), `pii_engine` (`Text.DetectPii`: the engine's
@@ -204,7 +204,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   `pii_engine` and `toxicity` call `Text.DetectPii` / `Text.Classify` through
   `engine_client/text.py`; Presidio, spaCy, GLiNER and transformers are not imported by the
   backend. What that means here:
-  - **Outcomes.** No engine registered, `Admin.Capacity` unreachable, the role's feature not
+  - **Outcomes.** No engine registered, `AdminService.Capacity` unreachable, the role's feature not
     advertised, the model absent from `loaded_models`, or `UNKNOWN_FEATURE` / `MODEL_NOT_SERVED`
     at call time is `DetectorUnavailableError` (a skip); any other failed call is a failure.
     `pii_use_gliner` with no GLiNER model served is unavailable, **never** a patterns-only

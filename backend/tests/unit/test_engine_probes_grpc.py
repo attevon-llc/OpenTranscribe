@@ -36,7 +36,11 @@ probes = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(probes)
 
 
-class FakeJobs(pb_grpc.JobsServicer):
+def _wrap(event: pb.JobEvent) -> pb.SubmitResponse:
+    return pb.SubmitResponse(event=event)
+
+
+class FakeJobs(pb_grpc.JobsServiceServicer):
     def __init__(self, cancel_delay_s: float = 0.0, forget_dropped: bool = False,
                  result: pb.JobResult | None = None) -> None:  # fmt: skip
         self.cancel_delay_s = cancel_delay_s
@@ -44,13 +48,13 @@ class FakeJobs(pb_grpc.JobsServicer):
         self.result = result
         self.jobs: dict[str, threading.Event] = {}
 
-    def Submit(self, request, context) -> Iterator[pb.JobEvent]:  # noqa: N802 - the generated servicer's name
+    def Submit(self, request, context) -> Iterator[pb.SubmitResponse]:  # noqa: N802 - the generated servicer's name
         known = request.job_id in self.jobs
         cancelled = self.jobs.setdefault(request.job_id, threading.Event())
-        yield pb.JobEvent(accepted=pb.Accepted(reattached=known))
-        yield pb.JobEvent(progress=pb.Progress(stage=pb.PROGRESS_STAGE_DECODE, fraction=0.1))
+        yield _wrap(pb.JobEvent(accepted=pb.Accepted(reattached=known)))
+        yield _wrap(pb.JobEvent(progress=pb.Progress(stage=pb.PROGRESS_STAGE_DECODE, fraction=0.1)))
         if self.result is not None:
-            yield pb.JobEvent(result=self.result)
+            yield _wrap(pb.JobEvent(result=self.result))
             return
         while context.is_active() and not cancelled.is_set():
             cancelled.wait(0.01)
@@ -58,24 +62,24 @@ class FakeJobs(pb_grpc.JobsServicer):
             del self.jobs[request.job_id]
         if cancelled.is_set():
             threading.Event().wait(self.cancel_delay_s)
-            yield pb.JobEvent(cancelled=pb.Cancelled())
+            yield _wrap(pb.JobEvent(cancelled=pb.Cancelled()))
 
-    def Cancel(self, request, context) -> pb.CancelReply:  # noqa: N802 - the generated servicer's name
+    def Cancel(self, request, context) -> pb.CancelResponse:  # noqa: N802 - the generated servicer's name
         event = self.jobs.get(request.job_id)
         if event is not None:
             event.set()
-        return pb.CancelReply(found=event is not None)
+        return pb.CancelResponse(found=event is not None)
 
 
-class FakeAdmin(pb_grpc.AdminServicer):
+class FakeAdmin(pb_grpc.AdminServiceServicer):
     """Advertises contract 1.x and every feature the request table can name."""
 
-    def Capacity(self, request, context) -> pb.CapacityReply:  # noqa: N802 - the generated servicer's name
+    def Capacity(self, request, context) -> pb.CapacityResponse:  # noqa: N802 - the generated servicer's name
         names: set[str] = set()
         for entry in contract.FIELD_FEATURES.values():
             names.update([entry] if isinstance(entry, str) else
                          [v for v in entry.values() if v] if isinstance(entry, dict) else [])  # fmt: skip
-        return pb.CapacityReply(contract_version=pb.ContractVersion(major=1, minor=0),
+        return pb.CapacityResponse(contract_version=pb.ContractVersion(major=1, minor=0),
                                 features=sorted(names))  # fmt: skip
 
 
@@ -91,21 +95,21 @@ def serve(ports: list[int]):
 
     def start(jobs: FakeJobs):
         server = grpc.server(futures.ThreadPoolExecutor(max_workers=8))
-        pb_grpc.add_JobsServicer_to_server(jobs, server)
-        pb_grpc.add_AdminServicer_to_server(FakeAdmin(), server)
+        pb_grpc.add_JobsServiceServicer_to_server(jobs, server)
+        pb_grpc.add_AdminServiceServicer_to_server(FakeAdmin(), server)
         port = server.add_insecure_port("127.0.0.1:0")
         server.start()
         servers.append(server)
         ports.append(port)
-        return pb_grpc.JobsStub(grpc.insecure_channel(f"127.0.0.1:{port}"))
+        return pb_grpc.JobsServiceStub(grpc.insecure_channel(f"127.0.0.1:{port}"))
 
     yield start
     for server in servers:
         server.stop(0)
 
 
-def _request(job_id: str = "11111111-1111-1111-1111-111111111111") -> pb.JobRequest:
-    return pb.JobRequest(job_id=job_id, priority=pb.PRIORITY_BULK)
+def _request(job_id: str = "11111111-1111-1111-1111-111111111111") -> pb.SubmitRequest:
+    return pb.SubmitRequest(job_id=job_id, priority=pb.PRIORITY_BULK)
 
 
 def test_cancel_latency_is_measured_from_cancel_to_the_cancelled_event(serve):
@@ -196,9 +200,9 @@ def test_the_shadow_probe_reads_assigned_segments_from_a_chunked_result(serve):
 
     class Chunked(FakeJobs):
         def Submit(self, request, context):  # noqa: N802 - the generated servicer's name
-            yield pb.JobEvent(accepted=pb.Accepted())
-            yield pb.JobEvent(result_chunk=pb.ResultChunk(seq=0, data=data[:cut]))
-            yield pb.JobEvent(result_chunk=pb.ResultChunk(seq=1, last=True, data=data[cut:]))
+            yield _wrap(pb.JobEvent(accepted=pb.Accepted()))
+            yield _wrap(pb.JobEvent(result_chunk=pb.ResultChunk(seq=0, data=data[:cut])))
+            yield _wrap(pb.JobEvent(result_chunk=pb.ResultChunk(seq=1, last=True, data=data[cut:])))
 
     jobs = serve(Chunked())
     got = probes.collect_result(jobs.Submit(_request()), ResultAssembler)

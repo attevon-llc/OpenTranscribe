@@ -59,3 +59,16 @@ def test_a_normal_user_cannot_write_the_defaults(client, user_token_headers):
         client.put(URL, json={"vad_min_silence_ms": 500}, headers=user_token_headers).status_code
         == 403
     )
+
+
+def test_fillers_are_filtered_by_default_and_verbatim_is_an_admin_opt_in(
+    client, admin_token_headers, db_session
+):
+    from app.services.transcription_defaults import get_deployment_verbatim_fillers
+
+    assert client.get(URL, headers=admin_token_headers).json()["verbatim_fillers"] is False
+    assert get_deployment_verbatim_fillers(db_session) is False
+    put = client.put(URL, json={"verbatim_fillers": True}, headers=admin_token_headers)
+    assert put.status_code == 200
+    assert put.json()["verbatim_fillers"] is True
+    assert get_deployment_verbatim_fillers(db_session) is True

@@ -28,7 +28,7 @@ pub mod v1 {
 pub const CONTRACT_VERSION: (u32, u32) = (1, 1);
 
 /// Every feature name contract v1 defines. An engine advertises the subset it serves in
-/// `CapacityReply.features`; a request lists the ones its populated fields need in
+/// `CapacityResponse.features`; a request lists the ones its populated fields need in
 /// `required_features` (the field-to-feature table is `backend/app/engine_client/contract.py`,
 /// whose tests check it against this list).
 pub const FEATURES: &[&str] = &[

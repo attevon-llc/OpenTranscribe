@@ -1,4 +1,4 @@
-"""``JobRequest`` from what the Python side knows about a job.
+"""``SubmitRequest`` from what the Python side knows about a job.
 
 The frozen ``config_snapshot`` (``EngineConfig.to_snapshot``) already carries every per-job
 setting the Python pipeline honours; this module is the one place those settings become the
@@ -58,6 +58,8 @@ class EngineJobInputs:
     #: The 16 kHz WAV preprocess staged on the shared scratch volume for an engine that does not
     #: decode the original itself; empty = the engine reads the object by ``bucket``/``key``.
     scratch_path: str = ""
+    #: Keep Parakeet's hesitation sounds in the result (``transcription.verbatim_fillers``).
+    verbatim_fillers: bool = False
 
 
 def fairness_key(secret: str, owner_uuid: str) -> bytes:
@@ -75,19 +77,19 @@ def _source(inputs: EngineJobInputs) -> pb.Source:
 
 def build_job_request(
     inputs: EngineJobInputs, *, secret: str, engine_features: frozenset[str]
-) -> pb.JobRequest:
+) -> pb.SubmitRequest:
     """Build the request and write its ``required_features``.
 
     Args:
         inputs: The job.
         secret: The deployment's internal secret, which keys the fairness HMAC.
-        engine_features: What ``Admin.Capacity`` advertised.
+        engine_features: What ``AdminService.Capacity`` advertised.
 
     Raises:
         EngineFeatureMissingError: A populated field needs a feature the engine does not serve.
     """
     snap = inputs.snapshot
-    request = pb.JobRequest(
+    request = pb.SubmitRequest(
         job_id=inputs.job_id,
         file_ref=inputs.file_ref,
         source=_source(inputs),

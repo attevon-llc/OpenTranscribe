@@ -53,7 +53,7 @@ class _FakeEngine:
         if self.error is not None:
             raise self.error
         assert request.items, "fixture produced no speakers — the test would prove nothing"
-        return pb.EmbedReply(
+        return pb.EmbedResponse(
             vectors=[
                 pb.EmbedVector(item_id=i.item_id, vector=self.vector, quality=0.9, windows_used=1)
                 for i in request.items

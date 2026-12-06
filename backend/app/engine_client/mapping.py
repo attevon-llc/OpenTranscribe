@@ -20,6 +20,7 @@ from google.protobuf.message import DecodeError
 
 from app.core.enums import TranscriptionStage
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.filler_words import drop_fillers
 from app.transcription.engine.job import RawInferenceResult
 
 #: The engine's progress stages as the notification card's stages (fetch and decode are the
@@ -36,7 +37,11 @@ PROGRESS_STAGES: Final[Mapping[int, TranscriptionStage]] = MappingProxyType(
 
 
 def job_result_to_raw_inference(
-    result: pb.JobResult, *, task_id: str, config_snapshot: dict[str, Any]
+    result: pb.JobResult,
+    *,
+    task_id: str,
+    config_snapshot: dict[str, Any],
+    verbatim_fillers: bool = True,
 ) -> RawInferenceResult:
     """Map an engine result onto the GPU-stage handoff the finalize stage reads.
 
@@ -44,18 +49,24 @@ def job_result_to_raw_inference(
         result: The engine's result.
         task_id: The Celery task id of the job (the engine's ``job_id``).
         config_snapshot: The frozen configuration the job was submitted with.
+        verbatim_fillers: ``False`` drops hesitation sounds ("um", "uh") from a Parakeet result;
+            another model's result is never filtered. The default keeps every word, for callers
+            whose words are not Parakeet's (a transcript handed in for diarization).
 
     Returns:
         The handoff. ``audio_path`` is empty because the engine owns the audio; absent planes
         map to the values the pipeline uses for "not produced" (``None`` or ``{}``).
     """
     provenance = result.provenance
+    segments = [_segment(seg) for seg in result.segments]
+    if not verbatim_fillers and provenance.asr_model.startswith("parakeet"):
+        segments = drop_fillers(segments)
     return RawInferenceResult(
         task_id=task_id,
         audio_path="",
         audio_duration_s=result.audio_duration_s,
         language=result.language,
-        raw_segments=[_segment(seg) for seg in result.segments],
+        raw_segments=segments,
         diarize_records=[
             {"start": rec.start_s, "end": rec.end_s, "speaker": rec.speaker}
             for rec in result.diarize_records

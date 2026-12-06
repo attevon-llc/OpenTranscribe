@@ -33,7 +33,7 @@ def engine_and_client():
 
 
 def _request():
-    return pb.JobRequest(job_id="j1", file_ref="f1")
+    return pb.SubmitRequest(job_id="j1", file_ref="f1")
 
 
 def test_capacity_is_cached_then_read_again_after_its_ttl(engine_and_client):

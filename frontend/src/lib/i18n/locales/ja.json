@@ -6082,6 +6082,8 @@
   "settings.transcriptionDefaults.save": "既定値を保存",
   "settings.transcriptionDefaults.saved": "デプロイの既定値を保存しました",
   "settings.transcriptionDefaults.saveFailed": "既定値を保存できませんでした",
+  "settings.transcriptionDefaults.verbatimFillers": "フィラーを残す(逐語)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "既定ではオフです。Parakeet の文字起こしでは「えー」「あのー」などの音を省きます。法務や調査の文字起こしなど、すべての音を残したい場合はオンにします。今後文字起こしするファイルに適用されます。",
   "settings.transcriptionDefaults.loadFailed": "既定値を読み込めませんでした",
   "settings.mediaSources.privateHosts.title": "プライベートなメディアホスト",
   "settings.mediaSources.privateHosts.desc": "プライベートネットワーク上のメディアサーバー（例: http://10.0.0.5:8080）は、ネットワークの探索に悪用されないよう既定で拒否されます。信頼できるものを 1 行に 1 つずつ入力してください。変更できるのはスーパー管理者のみです。",

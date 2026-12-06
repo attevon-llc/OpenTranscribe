@@ -16,7 +16,7 @@ engine's secret file mounted), with this file piped in as the other probes of th
 
 What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/parity_gate.py`` reads):
 
-* ``cancel``: seconds from sending ``Jobs.Cancel`` for a running job to the ``cancelled`` event on
+* ``cancel``: seconds from sending ``JobsService.Cancel`` for a running job to the ``cancelled`` event on
   its stream (``latency_s``; gate ``cancel.latency_s_max`` = 2 s).
 * ``reattach``: drop a running job's stream, submit the same ``job_id`` again, and require
   ``Accepted.reattached`` (``ok`` = 1 or 0; gate ``reattach.ok_min``).
@@ -104,9 +104,15 @@ def _kind(event: Any) -> str | None:
     return kind
 
 
+def _events(call: Any) -> Any:
+    """The ``JobEvent`` inside each ``SubmitResponse`` of a stream."""
+    for response in call:
+        yield response.event
+
+
 def _wait_running(call: Any) -> None:
     """Consume ``call`` until the first progress event, i.e. the job is past admission."""
-    for event in call:
+    for event in _events(call):
         kind = _kind(event)
         if kind == 'progress':
             return
@@ -126,7 +132,7 @@ def probe_cancel(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: f
     reply = jobs.Cancel(pb.CancelRequest(job_id=request.job_id), metadata=metadata, timeout=10)
     if not reply.found:
         raise ProbeError('Cancel said the engine does not know the running job')
-    for event in call:
+    for event in _events(call):
         kind = _kind(event)
         if kind == 'cancelled':
             return {'latency_s': clock() - start}
@@ -143,13 +149,13 @@ def probe_reattach(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s:
     first.cancel()  # the client goes away; the job keeps running (engine.proto, Submit)
     time.sleep(hold_s)
     second = jobs.Submit(request, metadata=metadata, timeout=deadline_s)
-    head = next(iter(second), None)
+    head = next(_events(second), None)
     if head is None or _kind(head) != 'accepted':
         raise ProbeError('the second Submit did not start with an accepted event')
     reattached = head.accepted.reattached
     if not run_to_end:
         jobs.Cancel(pb.CancelRequest(job_id=request.job_id), metadata=metadata, timeout=10)
-    for event in second:  # drain to the terminal event so the engine holds nothing for us
+    for event in _events(second):  # drain to the terminal event so the engine holds nothing for us
         if _kind(event) in ('result', 'error', 'cancelled'):
             break
     return {'ok': 1.0 if reattached else 0.0}
@@ -158,7 +164,7 @@ def probe_reattach(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s:
 def collect_result(call: Any, assembler_cls: Any) -> Any:
     """The ``JobResult`` of a stream, whole or reassembled from chunks."""
     assembler = assembler_cls(_MAX_RESULT_BYTES)
-    for event in call:
+    for event in _events(call):
         kind = _kind(event)
         if kind == 'result':
             return event.result
@@ -230,7 +236,7 @@ def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
     family = {'auto': pb.ASR_FAMILY_AUTO, 'parakeet': pb.ASR_FAMILY_PARAKEET,
               'whisper': pb.ASR_FAMILY_WHISPER}[args.family]  # fmt: skip
     mode = pb.ASSEMBLY_MODE_ASSIGNED if assigned else pb.ASSEMBLY_MODE_RAW
-    return pb.JobRequest(
+    return pb.SubmitRequest(
         job_id=args.job_id or str(uuid.uuid4()),
         file_ref=f'probe-{uuid.uuid4()}',
         source=source,
@@ -264,12 +270,12 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
     target = args.target or grpc_target(os.environ.get('DIAR_NATIVE_URL', 'http://ot-engine:8710'))
     metadata = [(k.lower(), v) for k, v in engine_auth_headers().items()]
     channel = grpc.insecure_channel(target)
-    capacity = pb_grpc.AdminStub(channel).Capacity(pb.CapacityRequest(), timeout=10,
+    capacity = pb_grpc.AdminServiceStub(channel).Capacity(pb.CapacityRequest(), timeout=10,
                                                    metadata=metadata)  # fmt: skip
     features = contract.check_capacity(capacity)
     request = build_request(pb, args, assigned)
     contract.stamp_required_features(request, features)
-    return pb, pb_grpc.JobsStub(channel), request, metadata, ResultAssembler
+    return pb, pb_grpc.JobsServiceStub(channel), request, metadata, ResultAssembler
 
 
 def run_grpc_probe(args: argparse.Namespace) -> str:

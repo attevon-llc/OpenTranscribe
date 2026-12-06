@@ -1,1 +1,372 @@
-{}
+{
+  "36dbe535a96708b6": {
+    "identity": {
+      "embedding_model": {
+        "name": "diar-native-community-1",
+        "repository": "pyannote/speaker-diarization-community-1",
+        "revision": "sidecar-export",
+        "weights_sha256": {
+          "gender-wav2vec2.onnx": "a0d8861524065fab9ae9fab5d754a53f4f141afb036b76725c481f9237fd774b",
+          "segmentation-3.0-b32.onnx": "a1a298391c2029e6beb50a1a7a9dd5100a139080d258ac475d66baecbe2d2ab7",
+          "segmentation-3.0-b64.onnx": "27739b9da9d4376206c0e8c098e4f58ba7904be37016770086a60d2ee8178b68",
+          "segmentation-3.0.onnx": "bc7c939a71b72934faf3dd8ba11e4ca7be9d5b87a115f2cefbb2e87579a04b19",
+          "wespeaker-fbank-b32.onnx": "3a2d449f3b058f6b7938c6156ff0d40eb4a3a77ed14b315322c4440162f3cd12",
+          "wespeaker-fbank.onnx": "bb40c9932a1ebda7361cb40edddcac5aa2cd91491935c5c06df035e35f79f221",
+          "wespeaker-multimask-tail-b32.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail-b64.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail.onnx": "3204c3c1a7eed0f40e723764bb7b03c1bb7a68b61a18edcd90213962ae9a6209",
+          "wespeaker-voxceleb-resnet34-b32.onnx": "c6c939f1a7670c808bc482e7381a417fecd0fd3949abe52a6b9faddc8be300dc",
+          "wespeaker-voxceleb-resnet34-b64.onnx": "448ea0e50fcc250095344b1841ee4b44735eb046bd287f91628e71b4c5b2b739",
+          "wespeaker-voxceleb-resnet34-tail-b3.onnx": "ed43c0a0fd7c3dede4a9673f9d4b89c50c6eda808c0151107a026f2c899f32ae",
+          "wespeaker-voxceleb-resnet34-tail-b32.onnx": "1418bc6b72a515b758eb8621b545e0e4de62a08746001752b20cbdd475d40926",
+          "wespeaker-voxceleb-resnet34-tail-b64.onnx": "234baf38a8610fa3ba6cc2189f772f1540016f5e8207e48f0eb6621117fb7f95",
+          "wespeaker-voxceleb-resnet34-tail.onnx": "caa6c0a978d2a52842acba844b2c3f1e1d1762a7348dbdca77dfd636010c800b",
+          "wespeaker-voxceleb-resnet34.onnx": "134e9620ea7cf1457e2e078861572e8ab618b58cbd224c39ae389379f4f8c6ba"
+        }
+      },
+      "kind": "chunk",
+      "policy": {
+        "dtype": "float32",
+        "execution": "sidecar",
+        "math": "n/a",
+        "normalisation": "none",
+        "overlap": "as_produced",
+        "policy_version": 1,
+        "pooling": "none",
+        "sample_rate_hz": 16000,
+        "step_s": 1.0,
+        "window_s": 10.0
+      },
+      "producer": "v070-native",
+      "segmentation": {
+        "kind": "model",
+        "name": "diar-native-community-1",
+        "repository": "pyannote/speaker-diarization-community-1",
+        "revision": "sidecar-export",
+        "weights_sha256": {
+          "gender-wav2vec2.onnx": "a0d8861524065fab9ae9fab5d754a53f4f141afb036b76725c481f9237fd774b",
+          "segmentation-3.0-b32.onnx": "a1a298391c2029e6beb50a1a7a9dd5100a139080d258ac475d66baecbe2d2ab7",
+          "segmentation-3.0-b64.onnx": "27739b9da9d4376206c0e8c098e4f58ba7904be37016770086a60d2ee8178b68",
+          "segmentation-3.0.onnx": "bc7c939a71b72934faf3dd8ba11e4ca7be9d5b87a115f2cefbb2e87579a04b19",
+          "wespeaker-fbank-b32.onnx": "3a2d449f3b058f6b7938c6156ff0d40eb4a3a77ed14b315322c4440162f3cd12",
+          "wespeaker-fbank.onnx": "bb40c9932a1ebda7361cb40edddcac5aa2cd91491935c5c06df035e35f79f221",
+          "wespeaker-multimask-tail-b32.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail-b64.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail.onnx": "3204c3c1a7eed0f40e723764bb7b03c1bb7a68b61a18edcd90213962ae9a6209",
+          "wespeaker-voxceleb-resnet34-b32.onnx": "c6c939f1a7670c808bc482e7381a417fecd0fd3949abe52a6b9faddc8be300dc",
+          "wespeaker-voxceleb-resnet34-b64.onnx": "448ea0e50fcc250095344b1841ee4b44735eb046bd287f91628e71b4c5b2b739",
+          "wespeaker-voxceleb-resnet34-tail-b3.onnx": "ed43c0a0fd7c3dede4a9673f9d4b89c50c6eda808c0151107a026f2c899f32ae",
+          "wespeaker-voxceleb-resnet34-tail-b32.onnx": "1418bc6b72a515b758eb8621b545e0e4de62a08746001752b20cbdd475d40926",
+          "wespeaker-voxceleb-resnet34-tail-b64.onnx": "234baf38a8610fa3ba6cc2189f772f1540016f5e8207e48f0eb6621117fb7f95",
+          "wespeaker-voxceleb-resnet34-tail.onnx": "caa6c0a978d2a52842acba844b2c3f1e1d1762a7348dbdca77dfd636010c800b",
+          "wespeaker-voxceleb-resnet34.onnx": "134e9620ea7cf1457e2e078861572e8ab618b58cbd224c39ae389379f4f8c6ba"
+        }
+      }
+    },
+    "key_id": "36dbe535a96708b6",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "a213e319d",
+      "created_utc": "2026-12-06T04:43:53Z",
+      "gpu": "sidecar",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.41",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.v070_native/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "centroids"
+    ]
+  },
+  "5d5e9edd98fa7e30": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "embedding/pytorch_model.bin": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "fp32",
+        "max_tiles": 60,
+        "normalisation": "l2",
+        "overlap": "clean_spans_only",
+        "policy_version": 1,
+        "pooling": "clean_speech_weighted_mean_of_unit_turn_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "reference",
+      "segmentation": {
+        "kind": "reference-rttm",
+        "labels": "ot-speaker-bank-labels/v1"
+      }
+    },
+    "key_id": "5d5e9edd98fa7e30",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "92d33428cb1f364663b21aa662dbe5424d05b3f5",
+      "created_utc": "2026-12-06T04:14:53Z",
+      "gpu": "none",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.reference/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "vectors"
+    ]
+  },
+  "7af9b7dc8fba0d96": {
+    "identity": {
+      "embedding_model": {
+        "name": "diar-native-community-1",
+        "repository": "pyannote/speaker-diarization-community-1",
+        "revision": "sidecar-export",
+        "weights_sha256": {
+          "gender-wav2vec2.onnx": "a0d8861524065fab9ae9fab5d754a53f4f141afb036b76725c481f9237fd774b",
+          "segmentation-3.0-b32.onnx": "a1a298391c2029e6beb50a1a7a9dd5100a139080d258ac475d66baecbe2d2ab7",
+          "segmentation-3.0-b64.onnx": "27739b9da9d4376206c0e8c098e4f58ba7904be37016770086a60d2ee8178b68",
+          "segmentation-3.0.onnx": "bc7c939a71b72934faf3dd8ba11e4ca7be9d5b87a115f2cefbb2e87579a04b19",
+          "wespeaker-fbank-b32.onnx": "3a2d449f3b058f6b7938c6156ff0d40eb4a3a77ed14b315322c4440162f3cd12",
+          "wespeaker-fbank.onnx": "bb40c9932a1ebda7361cb40edddcac5aa2cd91491935c5c06df035e35f79f221",
+          "wespeaker-multimask-tail-b32.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail-b64.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail.onnx": "3204c3c1a7eed0f40e723764bb7b03c1bb7a68b61a18edcd90213962ae9a6209",
+          "wespeaker-voxceleb-resnet34-b32.onnx": "c6c939f1a7670c808bc482e7381a417fecd0fd3949abe52a6b9faddc8be300dc",
+          "wespeaker-voxceleb-resnet34-b64.onnx": "448ea0e50fcc250095344b1841ee4b44735eb046bd287f91628e71b4c5b2b739",
+          "wespeaker-voxceleb-resnet34-tail-b3.onnx": "ed43c0a0fd7c3dede4a9673f9d4b89c50c6eda808c0151107a026f2c899f32ae",
+          "wespeaker-voxceleb-resnet34-tail-b32.onnx": "1418bc6b72a515b758eb8621b545e0e4de62a08746001752b20cbdd475d40926",
+          "wespeaker-voxceleb-resnet34-tail-b64.onnx": "234baf38a8610fa3ba6cc2189f772f1540016f5e8207e48f0eb6621117fb7f95",
+          "wespeaker-voxceleb-resnet34-tail.onnx": "caa6c0a978d2a52842acba844b2c3f1e1d1762a7348dbdca77dfd636010c800b",
+          "wespeaker-voxceleb-resnet34.onnx": "134e9620ea7cf1457e2e078861572e8ab618b58cbd224c39ae389379f4f8c6ba"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "sidecar",
+        "math": "n/a",
+        "max_tiles": 60,
+        "normalisation": "l2",
+        "overlap": "as_produced",
+        "policy_version": 1,
+        "pooling": "diarizer_centroid",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "v070-native",
+      "segmentation": {
+        "kind": "model",
+        "name": "diar-native-community-1",
+        "repository": "pyannote/speaker-diarization-community-1",
+        "revision": "sidecar-export",
+        "weights_sha256": {
+          "gender-wav2vec2.onnx": "a0d8861524065fab9ae9fab5d754a53f4f141afb036b76725c481f9237fd774b",
+          "segmentation-3.0-b32.onnx": "a1a298391c2029e6beb50a1a7a9dd5100a139080d258ac475d66baecbe2d2ab7",
+          "segmentation-3.0-b64.onnx": "27739b9da9d4376206c0e8c098e4f58ba7904be37016770086a60d2ee8178b68",
+          "segmentation-3.0.onnx": "bc7c939a71b72934faf3dd8ba11e4ca7be9d5b87a115f2cefbb2e87579a04b19",
+          "wespeaker-fbank-b32.onnx": "3a2d449f3b058f6b7938c6156ff0d40eb4a3a77ed14b315322c4440162f3cd12",
+          "wespeaker-fbank.onnx": "bb40c9932a1ebda7361cb40edddcac5aa2cd91491935c5c06df035e35f79f221",
+          "wespeaker-multimask-tail-b32.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail-b64.onnx": "75e82b736fbdbfb97d423f2bb60188c35fd9bf1c72eb84ecde52c1966e3c9267",
+          "wespeaker-multimask-tail.onnx": "3204c3c1a7eed0f40e723764bb7b03c1bb7a68b61a18edcd90213962ae9a6209",
+          "wespeaker-voxceleb-resnet34-b32.onnx": "c6c939f1a7670c808bc482e7381a417fecd0fd3949abe52a6b9faddc8be300dc",
+          "wespeaker-voxceleb-resnet34-b64.onnx": "448ea0e50fcc250095344b1841ee4b44735eb046bd287f91628e71b4c5b2b739",
+          "wespeaker-voxceleb-resnet34-tail-b3.onnx": "ed43c0a0fd7c3dede4a9673f9d4b89c50c6eda808c0151107a026f2c899f32ae",
+          "wespeaker-voxceleb-resnet34-tail-b32.onnx": "1418bc6b72a515b758eb8621b545e0e4de62a08746001752b20cbdd475d40926",
+          "wespeaker-voxceleb-resnet34-tail-b64.onnx": "234baf38a8610fa3ba6cc2189f772f1540016f5e8207e48f0eb6621117fb7f95",
+          "wespeaker-voxceleb-resnet34-tail.onnx": "caa6c0a978d2a52842acba844b2c3f1e1d1762a7348dbdca77dfd636010c800b",
+          "wespeaker-voxceleb-resnet34.onnx": "134e9620ea7cf1457e2e078861572e8ab618b58cbd224c39ae389379f4f8c6ba"
+        }
+      }
+    },
+    "key_id": "7af9b7dc8fba0d96",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "a213e319d",
+      "created_utc": "2026-12-06T04:43:55Z",
+      "gpu": "sidecar",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.41",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.v070_native/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "vectors"
+    ]
+  },
+  "802ad10cf472a6b7": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "embedding/pytorch_model.bin": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "fp32",
+        "max_tiles": 60,
+        "normalisation": "l2",
+        "overlap": "as_produced",
+        "policy_version": 1,
+        "pooling": "diarizer_centroid",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "v070-pyannote",
+      "segmentation": {
+        "kind": "model",
+        "name": "pyannote-segmentation-3.0",
+        "repository": "pyannote/speaker-diarization-community-1/segmentation",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "plda/plda.npz": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255",
+          "plda/xvec_transform.npz": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f",
+          "segmentation/pytorch_model.bin": "7ad24338d844fb95985486eb1a464e32d229f6d7a03c9abe60f978bacf3f816e"
+        }
+      }
+    },
+    "key_id": "802ad10cf472a6b7",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "a213e319d",
+      "created_utc": "2026-12-06T04:16:17Z",
+      "gpu": "none",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.41",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.v070_pyannote/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "vectors"
+    ]
+  },
+  "a0851d95e15795e9": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "embedding/pytorch_model.bin": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929"
+        }
+      },
+      "kind": "chunk",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "fp32",
+        "normalisation": "none",
+        "overlap": "as_produced",
+        "policy_version": 1,
+        "pooling": "none",
+        "sample_rate_hz": 16000,
+        "step_s": 1.0,
+        "window_s": 10.0
+      },
+      "producer": "v070-pyannote",
+      "segmentation": {
+        "kind": "model",
+        "name": "pyannote-segmentation-3.0",
+        "repository": "pyannote/speaker-diarization-community-1/segmentation",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "plda/plda.npz": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255",
+          "plda/xvec_transform.npz": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f",
+          "segmentation/pytorch_model.bin": "7ad24338d844fb95985486eb1a464e32d229f6d7a03c9abe60f978bacf3f816e"
+        }
+      }
+    },
+    "key_id": "a0851d95e15795e9",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "a213e319d",
+      "created_utc": "2026-12-06T04:16:17Z",
+      "gpu": "none",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.41",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.v070_pyannote/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "ahc_clusters",
+      "centroids",
+      "chunk_start_s",
+      "embeddings",
+      "hard_clusters",
+      "plda_features",
+      "plda_phi",
+      "segmentation_u8",
+      "train_chunk_idx",
+      "train_speaker_idx",
+      "vbx_gamma",
+      "vbx_pi"
+    ]
+  },
+  "d9afb5fdf1d8df9b": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+        "weights_sha256": {
+          "embedding/pytorch_model.bin": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929"
+        }
+      },
+      "kind": "turn",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_turn_s": 1.0,
+        "normalisation": "l2",
+        "overlap": "clean_spans_only",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "reference",
+      "segmentation": {
+        "kind": "reference-rttm",
+        "labels": "ot-speaker-bank-labels/v1"
+      }
+    },
+    "key_id": "d9afb5fdf1d8df9b",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "92d33428cb1f364663b21aa662dbe5424d05b3f5",
+      "created_utc": "2026-12-06T04:14:53Z",
+      "gpu": "none",
+      "host": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh); see /mnt/nas/datasets/speech/README.md",
+      "tool_version": "speaker_bank.reference/1"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "window_count"
+    ]
+  }
+}

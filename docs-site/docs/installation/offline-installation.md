@@ -22,7 +22,6 @@ In offline mode, OpenTranscribe operates without any internet connectivity:
 The maintained route is the packaged one. On an internet-connected checkout of the repository:
 
 ```bash
-export HUGGINGFACE_TOKEN=hf_your_token_here
 ./scripts/build-offline-package.sh            # add --local to package locally built images
 ```
 
@@ -62,7 +61,7 @@ The `docker-compose.offline.yml` file makes the stack run from what is already o
 
 - `pull_policy: never` on every service, so only pre-loaded images are used
 - `HF_HUB_OFFLINE=1` and `NLTK_OFFLINE=1` on the model-using workers, so a missing model or corpus fails fast instead of hanging on the network
-- Models are read from `MODEL_CACHE_DIR` (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
+- Models are read from `MODEL_CACHE_DIR` (`huggingface`, `nltk_data`, `engine`)
 
 It does not disable the download worker or block outbound traffic; features that need the internet (media URL downloads, cloud ASR, cloud LLM providers) simply fail without a connection.
 
@@ -119,5 +118,4 @@ Then upload a test file through the web UI.
 ## Next Steps
 
 - [Docker Compose Installation](./docker-compose.md)
-- [HuggingFace Setup](./huggingface-setup.md)
 - [LLM Integration](../features/llm-integration.md)

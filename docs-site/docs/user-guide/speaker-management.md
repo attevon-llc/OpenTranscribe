@@ -21,7 +21,7 @@ Speaker detection is chosen separately from transcription, under **Settings → 
 
 Details, timing rules and the lite limits are on [Speaker Diarization](../features/speaker-diarization.md#where-speakers-are-detected).
 
-Detecting speakers **on this server** needs a HuggingFace token with the model agreement accepted; see [HuggingFace Setup](../installation/huggingface-setup.md). Cloud speaker detection does not.
+Detecting speakers **on this server** needs the engine's speaker models, which `scripts/download-models.sh` provisions (ungated: no HuggingFace account or token). Cloud speaker detection does not.
 
 ### Turning Speaker Detection Off
 
@@ -216,12 +216,12 @@ Set the number of speakers to expect in **Settings → Speaker Identification �
 - Speaker Detection is set to **Off** (every segment gets one speaker)
 - Single speaker in audio
 - Poor audio quality
-- For detection on this server: HuggingFace token not configured
+- For detection on this server: the engine's models are not downloaded (run `./opentranscribe.sh download-models`)
 
 **Solutions**:
 - Check **Settings → Speaker Identification → Speaker Detection**, then re-detect speakers (see [Re-detecting Speakers](#re-detecting-speakers))
 - Check audio has multiple speakers
-- Verify [HuggingFace setup](../installation/huggingface-setup.md)
+- Check that the engine's models are downloaded ([Docker Compose installation](../installation/docker-compose.md#step-4-download-ai-models-optional-but-recommended))
 
 ### Too Many/Few Speakers Detected
 

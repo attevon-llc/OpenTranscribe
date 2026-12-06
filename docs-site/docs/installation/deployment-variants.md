@@ -30,7 +30,7 @@ available depends on the variant you install.
 | Where speaker detection runs | This server, pyannote.ai, or a cloud provider | This server (on the CPU, slow), pyannote.ai, or a cloud provider | pyannote.ai or a cloud provider only |
 | Where voiceprints run | This server | This server (CPU) | This server (CPU) |
 | Hardware | NVIDIA GPU with the NVIDIA container runtime | Any x86-64 host | Any x86-64 or arm64 host |
-| Accounts | HuggingFace token for the local speaker models ([setup](./huggingface-setup.md)); cloud keys only if users want cloud providers | Same as Full | An API key for at least one cloud transcription provider; pyannote.ai or a second provider if your transcription model returns text only; a HuggingFace token if the diar-native sidecar provisions the voiceprint model here ([setup](./huggingface-setup.md)) |
+| Accounts | None for the local models (every model is ungated); cloud keys only if users want cloud providers | Same as Full | An API key for at least one cloud transcription provider; pyannote.ai or a second provider if your transcription model returns text only |
 | Choose it when | You have a GPU and want audio to stay on your server | You have no GPU, want audio to stay on your server, and can accept slow processing | You have no GPU (or an arm64 machine) and are willing to send audio to a cloud provider |
 
 ### Full (GPU)

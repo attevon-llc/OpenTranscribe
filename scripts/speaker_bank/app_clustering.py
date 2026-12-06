@@ -53,21 +53,27 @@ def similarity_matrix(vectors: np.ndarray, precision: Precision = 'fp32') -> np.
     raise ValueError(f'unknown precision {precision!r}; expected fp32 or fp16')
 
 
-def complete_linkage_groups(similarity: np.ndarray, threshold: float) -> np.ndarray:
-    """Cluster labels ``0..k-1`` of the batch rule for a precomputed similarity matrix."""
-    n = similarity.shape[0]
-    if n < 2:
-        return np.zeros(n, dtype=np.int64)
+def distance_matrix(similarity: np.ndarray) -> np.ndarray:
+    """The app's float32 distance matrix: symmetrised, ``clip(1 - sim, 0, 2)``, zero diagonal."""
     sim = similarity.astype(np.float32, copy=True)
     np.fill_diagonal(sim, 1.0)
     sim = np.maximum(sim, sim.T)
     dist = np.clip(1.0 - sim, 0.0, 2.0)
     np.fill_diagonal(dist, 0.0)
-    labels = fcluster(
-        linkage(squareform(dist, checks=False), method='complete'),
-        t=1.0 - threshold,
-        criterion='distance',
-    )
+    return dist
+
+
+def complete_linkage(similarity: np.ndarray) -> np.ndarray:
+    """Return scipy's complete-linkage matrix ``Z`` of the app's distances (two rows or more)."""
+    return linkage(squareform(distance_matrix(similarity), checks=False), method='complete')
+
+
+def complete_linkage_groups(similarity: np.ndarray, threshold: float) -> np.ndarray:
+    """Cluster labels ``0..k-1`` of the batch rule for a precomputed similarity matrix."""
+    n = similarity.shape[0]
+    if n < 2:
+        return np.zeros(n, dtype=np.int64)
+    labels = fcluster(complete_linkage(similarity), t=1.0 - threshold, criterion='distance')
     return np.unique(labels, return_inverse=True)[1].astype(np.int64)
 
 

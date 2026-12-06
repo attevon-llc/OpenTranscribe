@@ -241,7 +241,8 @@ class Jobs:
 
 
 class EmbedStub:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
+    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    the cross-file clustering of finished voiceprints (same role: speakers).
     """
 
     def __init__(self, channel):
@@ -255,14 +256,30 @@ class EmbedStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.FromString,
                 _registered_method=True)
+        self.Cluster = channel.stream_unary(
+                '/ot_engine.v1.Embed/Cluster',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterResponse.FromString,
+                _registered_method=True)
 
 
 class EmbedServicer:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
+    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    the cross-file clustering of finished voiceprints (same role: speakers).
     """
 
     def Embed(self, request, context):
         """One vector per item, in request order.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Cluster(self, request_iterator, context):
+        """Clusters voiceprints across files by complete linkage at a raw-cosine threshold, with the
+        flat clusters of v0.7.0's `compute_similarity_groups` (feature `speakers.cluster`). The
+        call keeps nothing: no job-cache entry, no vector in a log. The first chunk carries the
+        options; every chunk's `ids` and `vectors_f32le` are appended in order.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -276,6 +293,11 @@ def add_EmbedServicer_to_server(servicer, server):
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.SerializeToString,
             ),
+            'Cluster': grpc.stream_unary_rpc_method_handler(
+                    servicer.Cluster,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'ot_engine.v1.Embed', rpc_method_handlers)
@@ -285,7 +307,8 @@ def add_EmbedServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class Embed:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
+    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    the cross-file clustering of finished voiceprints (same role: speakers).
     """
 
     @staticmethod
@@ -305,6 +328,33 @@ class Embed:
             '/ot_engine.v1.Embed/Embed',
             app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Cluster(request_iterator,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.stream_unary(
+            request_iterator,
+            target,
+            '/ot_engine.v1.Embed/Cluster',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ClusterResponse.FromString,
             options,
             channel_credentials,
             insecure,

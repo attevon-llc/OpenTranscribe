@@ -1,0 +1,52 @@
+{
+  "cluster_max_distance": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "key_id": "802ad10cf472a6b7",
+  "labels": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "merge_heights_le_cut": [],
+  "recordings": [
+    {
+      "dataset": "ami",
+      "id": "ES2004a",
+      "rows": 5,
+      "safetensors_sha256": "b3cc45b99739b25f40ae3d23674100c1b89f9b47b69299073fd9205ffc1a4761"
+    },
+    {
+      "dataset": "ami",
+      "id": "IS1009a",
+      "rows": 4,
+      "safetensors_sha256": "8574723d206589b309eb64ea747c11d04c603e66faeeea2d169a0e94fdc4a8f3"
+    },
+    {
+      "dataset": "karpathy",
+      "id": "karpathy_full",
+      "rows": 2,
+      "safetensors_sha256": "163591316835f0e9c611d7d23b84c9880e0571aedd17b6d6ddf1e86dbea15201"
+    }
+  ],
+  "schema": "ot-cluster-oracle/v1",
+  "threshold": 0.75
+}

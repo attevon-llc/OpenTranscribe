@@ -52,11 +52,22 @@ ML** (for things rules can't catch, like names). You can enable/disable each det
 | **Toxicity** | Text classification | [`unitary/toxic-bert`](https://huggingface.co/unitary/toxic-bert) (English), [`unitary/multilingual-toxic-xlm-roberta`](https://huggingface.co/unitary/multilingual-toxic-xlm-roberta) (multilingual) | ~8 ms/seg (batched) | Segment-level flag (toxic / obscene / threat / insult / identity-hate) |
 | **LLM (optional)** | Generative | Your configured LLM provider | provider-dependent | Catches context-dependent cases; off by default |
 
+**Where the models run (v0.8.0).** Every model in this table except the LLM runs in the
+engine, OpenTranscribe's Rust inference service: the Presidio recognizers and the spaCy
+`en_core_web_sm` pipeline are ported to Rust and return the same spans v0.7.0's Python
+analyzer did (measured span-for-span on the parity sets), GLiNER is the engine's span model,
+and the toxicity classifiers are engine encoders. The backend sends text and caches the spans;
+nothing is loaded in the API or the `celery-redaction` worker. If the engine does not serve a
+detector (for example GLiNER enabled but its model not installed), the scan finishes and
+reports that detector as **skipped**, and every masker that relies on it withholds text rather
+than sending it on unexamined. It never falls back to a weaker detector silently.
+
 ## Performance
 
-Measured **CPU-only**, ~12-word segments (representative of
-diarized speech). Redaction runs in the background on a dedicated, horizontally-scalable
-CPU service, so it never blocks transcription.
+Measured **CPU-only** on v0.7.0's in-process Python detectors, ~12-word segments
+(representative of diarized speech); the engine's own numbers are being measured for v0.8.0.
+Redaction runs in the background on a dedicated, horizontally-scalable service, so it never
+blocks transcription.
 
 | Configuration | Per segment | Realtime factor | 4.7-hour file |
 |---|---|---|---|
@@ -64,8 +75,8 @@ CPU service, so it never blocks transcription.
 | Enhanced (GLiNER names enabled, CPU) | 145 ms (about 9× the default) | 29× | ~10 min |
 
 So a nearly **5-hour** recording is fully scanned in about **a minute** with the default
-configuration. Enabling GLiNER trades speed for higher name-recall; running it on GPU
-(`REDACTION_DEVICE=cuda`) brings it back down to a few milliseconds per segment.
+configuration. Enabling GLiNER trades speed for higher name-recall; on an engine with a GPU
+it runs at a few milliseconds per segment.
 
 You can reproduce these numbers:
 
@@ -76,16 +87,17 @@ docker exec opentranscribe-celery-redaction \
 
 ### Tuning
 
-Redaction runs on its own `celery-redaction` worker at low OS priority with capped PyTorch threads
-and a concurrency of 2, so on a single machine it yields CPU to transcription and the API. The
-knobs are `REDACTION_CONCURRENCY`, `REDACTION_TORCH_THREADS`, `REDACTION_NICE`,
-`REDACTION_DEVICE` (`auto` by default) and `REDACTION_PII_USE_GLINER`; see
-[Environment variables](../configuration/environment-variables.md).
+Redaction scans run on their own `celery-redaction` worker at low OS priority and a concurrency
+of 2; the worker sends each scan's segments to the engine at its **bulk** admission class, so
+interactive work (a segment edit, a search page, a chat answer) is served first. The worker's
+knobs are `REDACTION_CONCURRENCY`, `REDACTION_NICE` and `REDACTION_PII_USE_GLINER` (the
+default of the admin GLiNER toggle); see
+[Environment variables](../configuration/environment-variables.md). The models' device, threads
+and batching are the engine's configuration (`[text]` in the engine config), not the worker's.
 
-- **GPU is automatic.** With `REDACTION_DEVICE=auto` the worker checks free VRAM before each scan
-  (at least `REDACTION_MIN_FREE_VRAM_GB`, default 1.5 GB) and falls back to CPU when the GPU is busy.
-  GPU inference is serialized. Use `REDACTION_GPU_DEVICE_ID` to point it at a spare GPU. GPU matters
-  mainly when GLiNER is enabled (about 130 ms down to 5 to 15 ms per segment).
+- **No GPU for the worker.** The `REDACTION_DEVICE`, `REDACTION_GPU_DEVICE_ID`,
+  `REDACTION_MIN_FREE_VRAM_GB`, `REDACTION_TORCH_THREADS` and `REDACTION_PII_WORKERS` variables
+  were removed in v0.8.0; remove them from an existing `.env` (they are ignored).
 - **Fast versus enhanced names.** Structured PII is always exact regex. GLiNER (admin opt-in, Settings,
   Privacy & Redaction, Redaction Policy) improves recall on diverse and uncommon names and also
   detects addresses; it affects new transcripts, and **Re-scan all files** applies it to existing ones.

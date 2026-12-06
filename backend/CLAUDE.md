@@ -151,8 +151,10 @@ it, so the pins cannot drift between the venv and that image.
 `RUN` line.** `en_core_web_sm` — the spaCy pipeline Presidio tokenizes with — was installed by
 `RUN python -m spacy download` in `Dockerfile.prod` alone. That resolved a version at BUILD time
 (unpinned), and `Dockerfile.blackwell` had no such step at all, so that image shipped PII
-redaction with no pipeline to tokenize with. It is now pinned by release URL in
-`requirements.txt`, because spaCy models are not published to PyPI.
+redaction with no pipeline to tokenize with. It was then pinned by release URL in
+`requirements.txt` (spaCy models are not published to PyPI). Since v0.8.0 (RF-R1) the backend
+has no spaCy at all: the engine reads the same `en_core_web_sm` 3.8.0 wheel through its own
+model manifest (`engine/models/manifest.toml`).
 
 `alembic upgrade head` is **production-only** — dev applies migrations automatically on
 backend startup via `app/db/migrations.py`.

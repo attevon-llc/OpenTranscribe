@@ -1,6 +1,6 @@
 {
   "schema": "ot-parity-thresholds/v1",
-  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting bank. are the speaker-bank rows (RC-1): bank.b3.* are family diar, scored from the stored v0.7.0 native hypotheses, gated with --family diar --key-prefix bank.b3.; cluster.b3.* are family cluster (scripts/score_cluster_parity.py), gated with --family cluster. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal). Keys starting sx1. are the voiceprint gender head rows G-1 to G-8 (family model), gated with parity_gate.py --family model --key-prefix sx1. on the scores gender_head/head.py evaluate writes; a row whose metric is not in the scores yet is an input error, never a pass.",
+  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting bank. are the speaker-bank rows (RC-1): bank.b3.* are family diar, scored from the stored v0.7.0 native hypotheses, gated with --family diar --key-prefix bank.b3.; cluster.b3.* are family cluster (scripts/score_cluster_parity.py), gated with --family cluster. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal). Keys starting sx1. are the voiceprint gender head rows G-1 to G-8 (family model), gated with parity_gate.py --family model --key-prefix sx1. on the scores gender_head/head.py evaluate writes; a row whose metric is not in the scores yet is an input error, never a pass. Keys starting sx2. are the VAD-source rows V-1 to V-6 (family whisper), gated with parity_gate.py --family whisper --key-prefix sx2. on the arm-minus-A0 deltas scripts/vad_source/regions.py compare writes from two run-baseline3.sh directories of the same leg; V-9 applies the same rows to the pooled AMI and ICSI sets.",
   "metrics": {
     "whisper.wer": {
       "metric": "wer", "family": "whisper", "direction": "lower_is_better",
@@ -637,6 +637,51 @@
       "metric": "jer", "family": "diar", "direction": "lower_is_better",
       "max_delta_abs": 0.005, "baseline": "docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json#jer",
       "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
+    },
+    "sx2.v1.wer_worst_file_minus_a0": {
+      "metric": "wer_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.003,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-1: the arm's WER minus A0's on the same decoder and run, worst of the three files; the VAD source may cost at most +0.3 pp on any file"
+    },
+    "sx2.v1.wer_pooled_minus_a0": {
+      "metric": "wer_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-1: pooled WER of the arm minus A0's; must be 0 or less"
+    },
+    "sx2.v2.insertion_rate_worst_file_minus_a0": {
+      "metric": "insertion_rate_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-2: insertions over reference words, arm minus A0, worst file; the literature predicts fewer false alarms from segmentation, so no file may insert more"
+    },
+    "sx2.v3.hallucination_rate_worst_file_minus_a0": {
+      "metric": "hallucination_rate_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-3: hypothesis words whose midpoint is over 1 s from any reference word, over reference words, arm minus A0, worst file"
+    },
+    "sx2.v4.missed_speech_pooled_minus_a0": {
+      "metric": "missed_speech_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.002,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-4: reference words whose midpoint is outside every window, over reference words, pooled, arm minus A0; at most +0.2 pp (V-2 and V-4 both hold because the two move in opposite directions)"
+    },
+    "sx2.v5.start_within_100ms_pooled_minus_a0": {
+      "metric": "start_within_100ms_pooled_minus_a0", "family": "whisper", "direction": "higher_is_better",
+      "bound": -0.01,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-5: share of matched words starting within 100 ms of the reference, arm minus A0; at most 1 pp lower"
+    },
+    "sx2.v5.start_median_abs_s_pooled_minus_a0": {
+      "metric": "start_median_abs_s_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.01,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-5: median absolute word start error in seconds, arm minus A0; at most +10 ms"
+    },
+    "sx2.v6.cpwer_pooled_minus_a0": {
+      "metric": "cpwer_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-6: speaker attribution, cpWER, arm minus A0"
+    },
+    "sx2.v6.wser_pooled_minus_a0": {
+      "metric": "wser_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-6: speaker attribution, WSER, arm minus A0"
     }
   }
 }

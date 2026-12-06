@@ -140,24 +140,17 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     # scripts/download-models.{py,sh}: shipped through the manifest and run by
     # the installer, NOT baked into the image, so a downloader-only patch has
     # no Dockerfile or requirements diff. Rehearsal Scenario D is the only
-    # thing that executes it; v0.6.0's pyannote group failed for every user
-    # with all of A-C green.
+    # thing that executes it from an empty cache.
     'download-models'
-    # ...which since the L08 split also lives in the scripts/model_download/ package.
+    # ...with the NLTK downloader's modules in the scripts/model_download/ package.
     'scripts/model_download/'
-    # ...and the backend modules download-models.py imports at run time, inside the image.
-    # A backend-only patch to one of them changes what the downloader does with no change
-    # to the script itself (the v0.6.0 pyannote break was exactly a library change).
-    # whisperx group: which repo WHISPER_MODEL resolves to.
-    'backend/app/core/local_asr_catalog.py'
-    # whisperx group: the snapshot download itself (download_blocking).
-    'backend/app/services/local_models/'
-    # nltk group: the data-dir permission repair before nltk.download.
+    # ...the data-dir permission repair the NLTK step runs inside the image before nltk.download.
     'backend/app/utils/nltk_offline.py'
-    # diar-native group: the provisioner it delegates to entirely.
-    'backend/app/transcription/native_provision.py'
-    # diar-native group: how that provisioner finds the HF token.
-    'backend/app/services/huggingface_token.py'
+    # ...and the engine's own provisioning: the manifest of pinned sets that download-models.sh
+    # pulls, converts, exports and verifies.
+    'engine/models/manifest.toml'
+    # ...and the code of `ot-engine models`, which runs inside the engine image under test.
+    'engine/crates/ot-engine-server/src/models'
 )
 
 # patch_rehearsal_waivable TO -> 0 + a reason on stdout when the rehearsal MAY

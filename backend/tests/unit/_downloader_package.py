@@ -1,9 +1,10 @@
 """Helpers for tests of ``scripts/download-models.py`` and its ``scripts/model_download`` package.
 
-The downloader's logic lives in ``scripts/model_download/*.py``; the hyphenated entry script keeps
-only ``main()``. Tests that exercise a function import the submodule that owns it (so a
-``monkeypatch`` lands where the function actually looks the name up); tests that assert on the
-downloader's source read it through :func:`downloader_source`, which spans the whole thing.
+The downloader fetches the NLTK corpora; its logic lives in ``scripts/model_download/*.py`` and
+the hyphenated entry script keeps only ``main()``. Tests that exercise a function import the
+submodule that owns it (so a ``monkeypatch`` lands where the function actually looks the name
+up); tests that assert on the downloader's source read it through :func:`downloader_source`,
+which spans the whole thing.
 """
 
 from __future__ import annotations
@@ -19,14 +20,10 @@ DOWNLOADER_PY = SCRIPTS_DIR / "download-models.py"
 PACKAGE_DIR = SCRIPTS_DIR / "model_download"
 
 
-def package_files() -> list[Path]:
-    """Every module of the downloader package, in a stable order."""
-    return sorted(PACKAGE_DIR.rglob("*.py"))
-
-
 def downloader_source() -> str:
     """The entry script plus every package module, as one string."""
-    return "\n".join(p.read_text(encoding="utf-8") for p in [DOWNLOADER_PY, *package_files()])
+    files = [DOWNLOADER_PY, *sorted(PACKAGE_DIR.rglob("*.py"))]
+    return "\n".join(p.read_text(encoding="utf-8") for p in files)
 
 
 def package_module(name: str) -> ModuleType:

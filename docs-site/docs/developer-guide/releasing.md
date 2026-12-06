@@ -306,68 +306,55 @@ other step does, that the overlay starts and serves on shipped bytes: the static
 frontend crash-looping on a Flower upstream scaled to 0. A run that wrote no verdict is
 `not-measured`, never a pass.
 
-### Scenario D: the downloader from an empty cache
+### Scenario D: model provisioning from an empty cache
 
 v0.6.0 shipped a `scripts/download-models.py` whose `pyannote` group exits 1 from an empty cache
-on every host, CPU and GPU alike: its warm-up transcribes synthetic sine-wave audio, VAD finds no
-speech, and transformers 5.10.4 indexes an empty batch (`IndexError: list index out of range`).
-A, B and C all passed, for two independent reasons. They install with
-`OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai_models` returns at
-its first line under that flag; and each then seeds its model cache from a warm shared copy, so
-even the app's lazy download never runs. The one command an interactive installer runs straight
-after install had never executed under any gate.
+on every host, CPU and GPU alike. A, B and C all passed, for two independent reasons. They install
+with `OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai_models` returns at
+its first line under that flag; and each then seeds its model cache from a warm shared copy. The
+one command an interactive installer runs straight after install had never executed under any
+gate. Provisioning is engine-only in v0.8.0 (`scripts/download-models.sh` runs `ot-engine models
+pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml`, then
+fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an empty cache.
 
-Scenario D runs it the way an installed user gets it: the image under test
-(`davidamacey/opentranscribe-backend:<VERSION>`, provenance checked exactly as Scenario A checks
-it) with this checkout's `scripts/download-models.py` mounted, the same mounts as
-`download-models.sh` (a unit test keeps them equal), **CPU-only** (no `--gpus`,
-`NVIDIA_VISIBLE_DEVICES=void`, and the container must report `torch.cuda.is_available() ==
-False`), against one empty cache. Each `--only` group runs in its own container so a failure
-names its group; the group list is read from the script's own `DOWNLOAD_GROUPS`, never listed.
+Scenario D runs this checkout's `download-models.sh` the way an installed user gets it, once,
+against one empty cache, with the images under test (`davidamacey/opentranscribe-backend:<VERSION>`
+and `davidamacey/opentranscribe-engine:<VERSION>`, provenance checked exactly as Scenario A checks
+it), **CPU-only** (no `--gpus`, `NVIDIA_VISIBLE_DEVICES=void`). Every `docker run` the script makes
+goes through a shim that labels the container, so a deadline stops exactly those.
 
 | Criterion | Passes when |
 |---|---|
-| `cold-cache-model-download` | every group exits 0 |
-| `cold-cache-weights-present` | an independent check of the cache finds each group's weights (the downloader reports `partial` and `skipped` as success, so exit codes alone are not enough) |
-| `cold-cache-nltk-hardlinks-fail-loudly` | the nltk group, run on a `cp -al` copy of what it produced, either fails naming nltk's pathsec refusal or exits 0 leaving a corpus nltk opens |
+| `cold-cache-model-download` | the script exits 0 and logs no `[ERROR]` line |
+| `cold-cache-weights-present` | an independent check of the cache finds every pulled file at its pinned size, the converted GLiNER-PII safetensors, the exported native Whisper layout, a marker entry per set at the pinned revision, and the NLTK resources (the engine's own `verify` is its own opinion of itself) |
+| `cold-cache-nltk-hardlinks-fail-loudly` | the NLTK downloader, run on a `cp -al` copy of what it produced, either fails naming nltk's pathsec refusal or exits 0 leaving a corpus nltk opens |
 
-A subset run (`OT_COLD_CACHE_GROUPS`), a missing `HUGGINGFACE_TOKEN`, or an image not shown to
-be the code under test (`DOWNLOADER_IMAGE=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=`) is
-**not-measured**, never a pass. A failure on such an image is still reported as a failure,
-which is how a historical image is re-examined:
-
-```bash
-DOWNLOADER_IMAGE=davidamacey/opentranscribe-backend:v0.6.0 \
-  ./scripts/release-tests/test-cold-model-download.sh     # exits 1: pyannote(rc=1)
-```
+A run on an image not shown to be the code under test (`DOWNLOADER_IMAGE=`, `OT_ENGINE_IMAGE=`,
+`DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=`) is **not-measured**, never a pass. A
+failure on such an image is still reported as a failure.
 
 Further guarantees:
 
 - **The root must be empty.** A reused `TEST_ROOT` (or a caller's `COLD_CACHE_ROOT`) is refused
-  as not-measured, so warm weights or an old `groups/<group>.row` can never stand in for a cold run.
-- **Every container is bounded:** `OT_COLD_CACHE_GROUP_TIMEOUT_S` (default 1800 s per group),
-  `OT_COLD_CACHE_PROBE_TIMEOUT_S` (300 s) and `OT_COLD_CACHE_DEADLINE_S` (5400 s for the run).
-  A deadline records rc 124 (fail) or leaves the group missing (not-measured), stops the
-  container with `docker stop`, and never produces a pass.
-- **A group that exits 0 but prints downloader error lines fails** (the redaction group's
-  `partial`). Weights are checked per repo against the files its loader opens (pyannote's
-  segmentation, embedding and PLDA files, every shard a `*.index.json` lists), each under the one
-  cache root the app reads it from.
-- **The script's provenance is recorded** (`git hash-object`), and an uncommitted
-  `download-models.py` is unverified.
+  as not-measured, so warm models or an old `groups/provision.row` can never stand in for a cold run.
+- **Every run is bounded:** `OT_COLD_CACHE_PROVISION_TIMEOUT_S` (default 3600 s),
+  `OT_COLD_CACHE_PROBE_TIMEOUT_S` (300 s, the hardlink leg) and `OT_COLD_CACHE_DEADLINE_S` (5400 s
+  for the run). A deadline records rc 124 (fail) or leaves the run missing (not-measured), stops
+  the labelled containers with `docker stop`, and never produces a pass.
+- **A run that exits 0 but logged `[ERROR]` lines fails.**
+- **The script's provenance is recorded** (`git hash-object` of the script and the manifest), and an
+  uncommitted downloader or manifest is unverified.
 - **D runs before the live stack is stopped** (after the stop is approved), so its minutes
   are not downtime. Under `release.sh run` it starts earlier still, beside `scan` (see
   [How `run` schedules the stages](#how-run-schedules-the-stages)). Its multi-GB cache is removed once Scenario A has seeded (and from the exit
   trap), using the image under test by image ID; `REPORT.md` and the TSVs are kept.
-- **CPU only.** A downloader regression that appears only on a GPU is not covered.
+- **CPU only.** The engine's GPU paths are not covered here.
 
 When D passes all three criteria, `rehearse` exports `OT_COLD_CACHE_SEED` and Scenario A seeds its model
-cache from D's output instead of the warm shared cache, so A transcribes on weights the shipped
+cache from D's output instead of the warm shared cache, so A runs on models the shipped
 downloader fetched. When D fails, A falls back to the shared cache and still measures the install
-on its own. `WHISPER_MODEL` and `OPENSEARCH_MODELS` default to the same values in both, which is
-what makes the hand-over complete. Lite (C) is not seeded from D: no lite install runs
-`download-models.py` (the engine's model sets come from `ot-engine models pull`).
-Evidence lands in `TEST_ROOT` (`groups.tsv`, `artifacts.tsv`, `hardlink.tsv`, `groups/<group>.log`,
+on its own. Lite (C) is not seeded from D.
+Evidence lands in `TEST_ROOT` (`groups.tsv`, `artifacts.tsv`, `hardlink.tsv`, `groups/provision.log`,
 `REPORT.md`); read it through `scripts/release-tests/lib/cold-model-download.py outcome`.
 
 Scenarios A and C install by **downloading** the `release-manifest.txt` files from the branch

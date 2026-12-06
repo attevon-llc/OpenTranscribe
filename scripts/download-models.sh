@@ -1,18 +1,36 @@
 #!/bin/bash
 # Exit on error is removed to allow graceful error handling
-# set -e  # DO NOT use - we need to handle partial download failures
+# set -e  # DO NOT use - the engine and NLTK steps report separately
 
-# OpenTranscribe Model Downloader
-# Downloads all required AI models before application startup
+# OpenTranscribe model provisioning
 #
 # Usage: ./scripts/download-models.sh [model_cache_dir]
 #
+# What it provisions, and nothing else (the Rust engine is the only processing path; there is no
+# Python speech or ML model to fetch):
+#
+#   1. The engine's pinned model sets (engine/models/manifest.toml): `ot-engine models list` names
+#      them, then one-shot containers of the engine image run `models pull` for each, `models
+#      convert` (a set whose upstream publishes only a PyTorch pickle, GLiNER-PII, is written as the
+#      manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set, and
+#      `models verify`, which writes the provisioning marker the engine reads at start. Every set is
+#      ungated and pinned by sha256; a re-run skips what is already on disk and verified.
+#   2. The NLTK corpora the backend's sentence splitting and keyphrase extraction read (the
+#      backend image runs scripts/download-models.py). An air-gapped install cannot fetch them at
+#      runtime.
+#
 # Environment Variables:
-#   WHISPER_MODEL              - Whisper model to download (default: large-v3-turbo)
+#   OT_ENGINE_IMAGE      - the engine image (default: opentranscribe-engine:dev when OT_IMAGE_TAG is
+#                          unset and that image exists, else davidamacey/opentranscribe-engine:<tag>)
+#   OT_ENGINE_MODELS     - false skips the engine sets (default: provision them)
+#   OT_IMAGE_TAG         - the deployment's image tag (also read from .env)
+#   DOWNLOADER_IMAGE     - the backend image that runs the NLTK step (default: this deployment's)
+#   CONTAINER_UID_GID    - the account the containers run as (default 1000:999)
+#   HF_ENDPOINT, HF_TOKEN - forwarded to `models pull` (a Hub mirror, or a private repository)
 #
 # Examples:
-#   # Download the models
 #   ./scripts/download-models.sh
+#   ./scripts/download-models.sh /data/opentranscribe-models
 #
 # Search embeddings come from the engine (SEARCH_EMBEDDING_PROVIDER=remote); no OpenSearch
 # neural model is downloaded.
@@ -99,10 +117,6 @@ print_info() {
     echo -e "${BLUE}[INFO]${NC} $1"
 }
 
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
-
 print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
@@ -130,139 +144,47 @@ nltk_data_present() {
     [ -n "$(find "$nltk_dir/tokenizers" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]
 }
 
-check_models_exist() {
-    print_info "Checking for existing models in $MODEL_CACHE_DIR..."
-
-    # Check if models directory exists and has content
-    if [ -d "$MODEL_CACHE_DIR/huggingface" ] && [ -d "$MODEL_CACHE_DIR/torch" ]; then
-        local hf_size
-        local torch_size
-        hf_size=$(du -sb "$MODEL_CACHE_DIR/huggingface" 2>/dev/null | cut -f1)
-        torch_size=$(du -sb "$MODEL_CACHE_DIR/torch" 2>/dev/null | cut -f1)
-
-        # 1 GB, not the old 100 MB. The failure path below treats anything under
-        # 10 GB as a PARTIAL download, so a 100 MB threshold meant a interrupted
-        # download was confidently reported as "models exist" and skipped — the
-        # user then hit missing weights at first transcription instead of here.
-        # 1 GB is still conservative (WhisperX alone exceeds it) but no longer
-        # contradicts the script's own definition of complete.
-        if [ "$((hf_size + torch_size))" -gt 1000000000 ]; then
-            # NLTK is checked SEPARATELY, and it has to be (issue #491). The size
-            # gate above sums huggingface + torch only, so a cache holding tens of
-            # gigabytes of model weights and an EMPTY nltk_data reported "models
-            # exist" and skipped the download entirely — the corpora were then
-            # fetched at runtime, from inside the transcription and topic
-            # pipelines, which is exactly what an airgapped install cannot do.
-            # nltk_data is ~50 MB against multi-GB weights, so it can never move
-            # the combined threshold; only its own emptiness is observable.
-            if ! nltk_data_present; then
-                print_info "Model weights are present but nltk_data is empty — fetching corpora"
-                return 1
-            fi
-
-            local total_size
-            total_size=$(get_dir_size "$MODEL_CACHE_DIR")
-            print_success "Found existing models ($total_size)"
-
-            # Unattended runs must not block on stdin. The installer supports
-            # OPENTRANSCRIBE_UNATTENDED and the release-test harness runs with no
-            # TTY at all; `read` here would hang the install forever, with no
-            # output explaining why. Reusing the cache is also the right default
-            # for an unattended run.
-            if [ -n "${OPENTRANSCRIBE_UNATTENDED:-}" ] || [ ! -t 0 ]; then
-                print_info "Non-interactive — reusing the existing model cache"
-                print_info "  (set FORCE_MODEL_REDOWNLOAD=1 to download again)"
-                [ -n "${FORCE_MODEL_REDOWNLOAD:-}" ] || return 0
-                print_info "FORCE_MODEL_REDOWNLOAD set — re-downloading"
-            else
-                echo -e "${YELLOW}Do you want to skip model download and use existing models? (Y/n)${NC}"
-                read -n 1 -r
-                echo
-                if [[ ! $REPLY =~ ^[Nn]$ ]]; then
-                    print_info "Skipping model download - using existing models"
-                    return 0
-                else
-                    print_info "Re-downloading models as requested"
-                fi
-            fi
-        fi
+# The engine image that does the pulling, resolved like the compose files do (docker-compose.yml:
+# opentranscribe-engine:dev, built by `./opentr.sh build`; docker-compose.prod.yml:
+# davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>). Explicit env > .env OT_ENGINE_IMAGE > the
+# published image at the deployment's tag when one is pinned > the local dev build when it exists
+# > the published :latest.
+resolve_engine_image() {
+    local image="${OT_ENGINE_IMAGE:-}" tag="${OT_IMAGE_TAG:-}"
+    local env_file
+    for env_file in "$REPO_ROOT/.env" ./.env; do
+        [ -f "$env_file" ] || continue
+        [ -n "$image" ] || image=$(read_env_value OT_ENGINE_IMAGE "$env_file")
+        [ -n "$tag" ] || tag=$(read_env_value OT_IMAGE_TAG "$env_file")
+    done
+    if [ -z "$image" ] && [ -z "$tag" ] && docker image inspect opentranscribe-engine:dev >/dev/null 2>&1; then
+        image="opentranscribe-engine:dev"
     fi
-
-    return 1
+    echo "${image:-${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-engine:${tag:-latest}}"
 }
 
-check_huggingface_token() {
-    print_info "Checking for HuggingFace token..."
-
-    # Check environment variable first
-    if [ -n "$HUGGINGFACE_TOKEN" ]; then
-        print_success "HuggingFace token found in environment"
+# The engine's pinned model sets, pulled and verified by one-shot containers of the engine image:
+# the only code of the engine that touches the network, never run in the serving container. The
+# order is pull (every set `models list` names), convert (a no-op for a set that makes no files),
+# export (each `<model>-native` set into the native runtime's layout), verify (re-hash, write the
+# marker). Every set is locked in the manifest, so a set that does not verify is a failure.
+download_engine_models() {
+    local mode="${OT_ENGINE_MODELS:-true}"
+    if [ "$mode" = "false" ]; then
+        print_warning "OT_ENGINE_MODELS=false: the engine's models are NOT provisioned; it will not become ready"
         return 0
     fi
-
-    # Check .env file
-    if [ -f "$REPO_ROOT/.env" ]; then
-        local token
-        # read_env_value, not env_reader.py -- this script ships to end users and
-        # env_reader.py does not (see the sourcing block above).
-        token=$(read_env_value HUGGINGFACE_TOKEN "$REPO_ROOT/.env")
-        if [ -n "$token" ]; then
-            export HUGGINGFACE_TOKEN="$token"
-            print_success "HuggingFace token loaded from .env file"
-            return 0
+    local image
+    image="$(resolve_engine_image)"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        print_info "Engine image $image not found locally - pulling it..."
+        if ! docker pull "$image" >/dev/null 2>&1; then
+            print_error "The engine image $image is not available (build it with ./opentr.sh build, or check the network and OT_IMAGE_TAG)"
+            return 1
         fi
     fi
-
-    print_error "HUGGINGFACE_TOKEN not found!"
-    echo ""
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo -e "${YELLOW}  HUGGINGFACE TOKEN REQUIRED FOR SPEAKER DIARIZATION${NC}"
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo ""
-    echo -e "${CYAN}To download PyAnnote speaker diarization models, you need:${NC}"
-    echo ""
-    echo "1. Create a FREE HuggingFace token:"
-    echo "   • Visit: https://huggingface.co/settings/tokens"
-    echo "   • Click 'New token'"
-    echo "   • Give it a name (e.g., 'OpenTranscribe')"
-    echo "   • Select 'Read' permissions"
-    echo "   • Copy the token"
-    echo ""
-    echo -e "${RED}2. Accept the gated model agreement (REQUIRED):${NC}"
-    echo -e "   ${YELLOW}• Speaker Diarization Model:${NC}"
-    echo "     https://huggingface.co/pyannote/speaker-diarization-community-1"
-    echo -e "     ${GREEN}→ Click 'Agree and access repository'${NC}"
-    echo ""
-    echo -e "   ${YELLOW}(Optional, internal last-resort fallback only — not required for${NC}"
-    echo -e "   ${YELLOW}normal diarization: pyannote/segmentation-3.0)${NC}"
-    echo ""
-    echo "3. Configure your token:"
-    echo "   • Export it: export HUGGINGFACE_TOKEN=your_token_here"
-    echo "   • Or add to .env file: HUGGINGFACE_TOKEN=your_token_here"
-    echo ""
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo ""
-    exit 1
-}
-
-# The engine's pinned model sets (engine/models/manifest.toml), pulled by `ot-engine models pull`
-# in one-shot containers of the engine image: the only code of the engine that touches the
-# network, and never run in the serving container. Every set the manifest lists is pulled
-# (`models list`: diarization, gender, the VAD, the text models, Whisper's checkpoint, Parakeet),
-# then each `<model>-native` set is exported into the native runtime's layout. Skipped when
-# OT_ENGINE_MODELS=false, or when the image is not built here (OT_ENGINE_MODELS=true makes that
-# an error). `verify` then writes the provisioning marker the engine reads at start; a set the
-# manifest does not lock yet fails closed, which is reported, not fatal.
-download_engine_models() {
-    local image="${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}" mode="${OT_ENGINE_MODELS:-auto}"
-    [ "$mode" = "false" ] && return 0
-    if ! docker image inspect "$image" >/dev/null 2>&1; then
-        [ "$mode" = "true" ] || return 0
-        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build)"
-        return 1
-    fi
     mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"
-    print_info "Pulling the engine's pinned models with $image (licence and revision are printed)"
+    print_info "Provisioning the engine's pinned models with $image (licence and revision are printed)"
     local models_dir sets set
     models_dir="$(realpath "$MODEL_CACHE_DIR/engine")"
     local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine")
@@ -271,241 +193,58 @@ download_engine_models() {
         "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
     done
     for set in $sets; do
+        "${run[@]}" "$image" models convert --set "$set" || return 1
+    done
+    for set in $sets; do
         case "$set" in
             *-native) "${run[@]}" "$image" models export-whisper --model "${set%-native}" || return 1 ;;
         esac
     done
+    local unverified=()
     for set in $sets; do
-        "${run[@]}" "$image" models verify --set "$set" ||
-            print_warning "engine set $set is downloaded but not verified (the manifest does not lock it yet): the engine will not serve it"
+        "${run[@]}" "$image" models verify --set "$set" || unverified+=("$set")
     done
-}
-
-download_models_docker() {
-    print_header "Downloading AI Models"
-
-    # Keep this list in step with the download_* functions in download-models.py.
-    # It had drifted: two categories (the chat reranker and the redaction models)
-    # were downloaded but never mentioned, and the "~2.9GB" total contradicted
-    # this script's own failure path, which treats anything under 10GB as a
-    # partial download.
-    print_info "This will download the model set below (several GB; the exact"
-    print_info "total depends on WHISPER_MODEL):"
-    print_info "  • WhisperX transcription models          (largest single item)"
-    print_info "  • PyAnnote speaker diarization models    (gated — see below)"
-    print_info "  • wav2vec2 gender classifier"
-    print_info "  • NLTK tokenizers"
-    print_info "  • Sentence-transformers embeddings"
-    print_info "  • Content-redaction models (PII / toxicity)"
-    print_info "  • Native diarizer (diar-server) ONNX/PLDA export"
-    echo ""
-    print_warning "This may take 10-30 minutes depending on your internet speed..."
-    echo ""
-
-    # Create model cache directories
-    mkdir -p "$MODEL_CACHE_DIR/huggingface"
-    mkdir -p "$MODEL_CACHE_DIR/torch"
-    mkdir -p "$MODEL_CACHE_DIR/nltk_data"
-    mkdir -p "$MODEL_CACHE_DIR/sentence-transformers"
-    # diar-native's export lands at the top level, not under huggingface/torch like the
-    # PyAnnote weights it is exported FROM — it is mounted at /models (DIAR_MODELS_DIR),
-    # the same convention the backend and the diar-native sidecar both read.
-    mkdir -p "$MODEL_CACHE_DIR/diar-native"
-
-    print_info "Starting model download using Docker..."
-    echo ""
-
-    # Get Whisper model: caller's env var > .env file > default
-    local whisper_model="${WHISPER_MODEL:-}"
-    if [ -z "$whisper_model" ] && [ -f "$REPO_ROOT/.env" ]; then
-        local env_model
-        # read_env_value, not env_reader.py -- this script ships to end users and
-        # env_reader.py does not (see the sourcing block above).
-        env_model=$(read_env_value WHISPER_MODEL "$REPO_ROOT/.env")
-        if [ -n "$env_model" ]; then
-            whisper_model="$env_model"
-        fi
-    fi
-    if [ -z "$whisper_model" ]; then
-        whisper_model="large-v3-turbo"
-    fi
-
-    # The downloader maps aliases (e.g. crisperwhisper) and refuses a model outside the model
-    # catalog (backend/app/core/local_asr_catalog.py); that is one implementation, so
-    # WHISPER_MODEL is passed through unchanged.
-
-    # Determine if GPU is available
-    local use_gpu="false"
-    local gpu_args=""
-    if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
-        use_gpu="true"
-        # Use specific GPU if GPU_DEVICE_ID is set, otherwise use all GPUs.
-        # Guarded with :- because nothing in this file assigns GPU_DEVICE_ID and
-        # the script is run standalone (`bash scripts/download-models.sh models`).
-        if [ -n "${GPU_DEVICE_ID:-}" ]; then
-            gpu_args="--gpus device=${GPU_DEVICE_ID}"
-            print_info "GPU detected - using GPU ${GPU_DEVICE_ID} for model initialization"
-        else
-            gpu_args="--gpus all"
-            print_info "GPU detected - using GPU for faster model initialization"
-        fi
-    else
-        print_info "No GPU detected - using CPU (this is fine, just slower)"
-    fi
-
-    # Run model download in Docker container with progress output
-    print_info "Downloading models (progress shown below)..."
-    echo ""
-
-    # Run the download with real-time output
-    # IMPORTANT: Backend runs as 'appuser' (UID 1000), so mount to /home/appuser/.cache
-    # When using --gpus device=X, Docker isolates that GPU and it appears as device 0 in the container
-    # Do NOT set CUDA_VISIBLE_DEVICES - PyTorch will automatically use the only available GPU
-    # shellcheck disable=SC2086
-    docker run --rm \
-        $gpu_args \
-        -e HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN}" \
-        -e WHISPER_MODEL="${whisper_model}" \
-        -e USE_GPU="${use_gpu}" \
-        -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
-        -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
-        -e DOWNLOAD_REDACTION_MODELS="${DOWNLOAD_REDACTION_MODELS:-true}" \
-        -v "$(realpath "$MODEL_CACHE_DIR/huggingface"):/home/appuser/.cache/huggingface" \
-        -v "$(realpath "$MODEL_CACHE_DIR/torch"):/home/appuser/.cache/torch" \
-        -v "$(realpath "$MODEL_CACHE_DIR/nltk_data"):/home/appuser/.cache/nltk_data" \
-        -v "$(realpath "$MODEL_CACHE_DIR/sentence-transformers"):/home/appuser/.cache/sentence-transformers" \
-        -v "$(realpath "$MODEL_CACHE_DIR/diar-native"):/models" \
-        -v "$SCRIPT_DIR/download-models.py:/app/download-models.py:ro" \
-        -v "$SCRIPT_DIR/model_download:/app/model_download:ro" \
-        "${DOWNLOADER_IMAGE}" \
-        python /app/download-models.py
-
-    local docker_exit_code=$?
-
-    echo ""
-
-    # Check if download succeeded
-    if [ $docker_exit_code -eq 0 ]; then
-        local total_size
-        total_size=$(get_dir_size "$MODEL_CACHE_DIR")
-        print_success "Models downloaded successfully ($total_size)"
-
-        # Create marker file to indicate successful download
-        date -u +"%Y-%m-%dT%H:%M:%SZ" >"$MODEL_CACHE_DIR/.download_complete"
-
-        download_engine_models || return 1
-        return 0
-    else
-        # Download failed - provide detailed error information
-        print_error "Model download failed (exit code: $docker_exit_code)"
-        echo ""
-
-        # Check if any models were partially downloaded
-        local hf_size
-        local torch_size
-        local partial_size
-        hf_size=$(du -sb "$MODEL_CACHE_DIR/huggingface" 2>/dev/null | cut -f1 || echo "0")
-        torch_size=$(du -sb "$MODEL_CACHE_DIR/torch" 2>/dev/null | cut -f1 || echo "0")
-        partial_size=$(get_dir_size "$MODEL_CACHE_DIR")
-
-        # Check if this is likely a gated model access issue
-        # Expected size with all models is ~11GB, partial download ~5-6GB suggests PyAnnote models missing
-        local expected_min_size=10000000000 # 10GB in bytes
-        local has_pyannote_models=false
-
-        if [ -d "$MODEL_CACHE_DIR/torch/pyannote" ]; then
-            # Check if PyAnnote models exist
-            if [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--segmentation-3.0" ] &&
-                { [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-community-1" ] ||
-                    [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-3.1" ]; }; then
-                has_pyannote_models=true
-            fi
-        fi
-
-        if [ "$((hf_size + torch_size))" -gt 1000000 ]; then
-            print_warning "Partial download detected ($partial_size)"
-            echo "Some models may have been downloaded successfully."
-
-            if [ "$has_pyannote_models" = false ] && [ "$((hf_size + torch_size))" -lt "$expected_min_size" ]; then
-                echo ""
-                echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-                echo -e "${RED}⚠️  MISSING PYANNOTE MODELS - LIKELY GATED ACCESS ISSUE!${NC}"
-                echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-                echo ""
-                echo "PyAnnote speaker diarization models were NOT downloaded."
-                echo "This usually means you haven't accepted the model agreements."
-                echo ""
-            fi
-
-            echo "Remaining models will be downloaded on first application use."
-        else
-            print_error "No models were downloaded"
-        fi
-
-        echo ""
-        echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-        echo -e "${RED}CRITICAL: PyAnnote Models Required for Transcription Pipeline${NC}"
-        echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-        echo ""
-        echo -e "${YELLOW}⚠️  WITHOUT THESE MODELS, ALL TRANSCRIPTIONS WILL FAIL!${NC}"
-        echo ""
-        echo "The OpenTranscribe pipeline requires speaker diarization models."
-        echo "Without them, the entire transcription process cannot complete."
-        echo ""
-        echo -e "${CYAN}═══════════════════════════════════════════════════════════════════${NC}"
-        echo -e "${CYAN}REQUIRED ACTION: Accept the Gated Model Agreement${NC}"
-        echo -e "${CYAN}═══════════════════════════════════════════════════════════════════${NC}"
-        echo ""
-        echo "You MUST accept this model agreement on HuggingFace:"
-        echo ""
-        echo "  Speaker Diarization Model:"
-        echo "     https://huggingface.co/pyannote/speaker-diarization-community-1"
-        echo -e "     ${GREEN}→ Click 'Agree and access repository'${NC}"
-        echo ""
-        echo "  (Optional, internal last-resort fallback only — not required for normal"
-        echo "  diarization: pyannote/segmentation-3.0)"
-        echo ""
-        echo -e "${CYAN}After accepting the agreement:${NC}"
-        echo "  • Wait 1-2 minutes for permissions to propagate"
-        echo "  • Run this script again: bash scripts/download-models.sh models"
-        echo ""
-        echo -e "${YELLOW}Other possible causes (less common):${NC}"
-        echo "  • Network connectivity issues"
-        echo "  • Invalid HuggingFace token (verify 'Read' permissions)"
-        echo "  • Docker image not available"
-        echo ""
-        echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-        echo ""
-
+    if [ "${#unverified[@]}" -gt 0 ]; then
+        print_error "engine set(s) did not verify: ${unverified[*]} (the engine will not serve them; re-run this script)"
         return 1
     fi
 }
 
+# The NLTK corpora (punkt_tab, stopwords, ...), fetched by scripts/download-models.py in a
+# one-shot container of the backend image: needs no GPU and no token (NLTK's own CDN).
+download_nltk_corpora() {
+    if nltk_data_present; then
+        print_info "NLTK corpora already present in $MODEL_CACHE_DIR/nltk_data"
+        return 0
+    fi
+    print_info "Fetching the NLTK corpora with $DOWNLOADER_IMAGE (~50 MB)"
+    mkdir -p "$MODEL_CACHE_DIR/nltk_data"
+    if ! docker image inspect "$DOWNLOADER_IMAGE" >/dev/null 2>&1; then
+        docker pull "$DOWNLOADER_IMAGE" >/dev/null 2>&1 || {
+            print_error "The backend image $DOWNLOADER_IMAGE is not available (check the network and OT_IMAGE_TAG)"
+            return 1
+        }
+    fi
+    # NLTK_DATA is passed explicitly and the downloader honours it, so the corpora land in the
+    # mounted directory whatever the image's $HOME is (Dockerfile.blackwell runs as `user`).
+    docker run --rm \
+        -u "${CONTAINER_UID_GID:-1000:999}" \
+        -e NLTK_DATA=/nltk_data \
+        -v "$(realpath "$MODEL_CACHE_DIR/nltk_data"):/nltk_data" \
+        -v "$SCRIPT_DIR/download-models.py:/app/download-models.py:ro" \
+        -v "$SCRIPT_DIR/model_download:/app/model_download:ro" \
+        "${DOWNLOADER_IMAGE}" \
+        python /app/download-models.py
+}
+
 show_summary() {
-    print_header "Model Download Summary"
-
-    local total_size
-    local hf_size
-    local torch_size
-    local nltk_size
-    local st_size
-    local diar_native_size
-    total_size=$(get_dir_size "$MODEL_CACHE_DIR")
-    hf_size=$(get_dir_size "$MODEL_CACHE_DIR/huggingface")
-    torch_size=$(get_dir_size "$MODEL_CACHE_DIR/torch")
-    nltk_size=$(get_dir_size "$MODEL_CACHE_DIR/nltk_data")
-    st_size=$(get_dir_size "$MODEL_CACHE_DIR/sentence-transformers")
-    diar_native_size=$(get_dir_size "$MODEL_CACHE_DIR/diar-native")
-
+    print_header "Model Provisioning Summary"
     echo -e "${GREEN}✅ Model cache ready!${NC}"
     echo ""
     echo "Cache location: $MODEL_CACHE_DIR"
-    echo "Total size: $total_size"
-    echo "  • HuggingFace models: $hf_size"
-    echo "  • Torch models: $torch_size"
-    echo "  • NLTK data: $nltk_size"
-    echo "  • Sentence-transformers: $st_size"
-    echo "  • Native diarizer (diar-server) export: $diar_native_size"
+    echo "Total size: $(get_dir_size "$MODEL_CACHE_DIR")"
+    echo "  • Engine models (verified): $(get_dir_size "$MODEL_CACHE_DIR/engine")"
+    echo "  • NLTK data: $(get_dir_size "$MODEL_CACHE_DIR/nltk_data")"
     echo ""
     print_info "Models are cached and will be available immediately when Docker starts"
     echo ""
@@ -516,32 +255,26 @@ show_summary() {
 #######################
 
 main() {
-    print_header "OpenTranscribe Model Downloader"
-
+    print_header "OpenTranscribe Model Provisioning"
     print_info "Model cache directory: $MODEL_CACHE_DIR"
+    print_info "Provisioning: the engine's pinned model sets, and the NLTK corpora"
+    print_warning "The engine models are several GB; this may take a while on a slow connection."
     echo ""
 
-    # Check if models already exist
-    if check_models_exist; then
+    local step_failed=0
+    download_engine_models || step_failed=1
+    download_nltk_corpora || step_failed=1
+
+    if [ "$step_failed" -eq 0 ]; then
+        date -u +"%Y-%m-%dT%H:%M:%SZ" >"$MODEL_CACHE_DIR/.download_complete"
         show_summary
         exit 0
     fi
-
-    # Check for HuggingFace token
-    check_huggingface_token
-
-    # Download models using Docker (recommended)
-    if download_models_docker; then
-        show_summary
-        exit 0
-    else
-        print_error "Model download failed"
-        echo ""
-        print_info "Models will be downloaded automatically when you first run the application,"
-        print_info "but this will cause a delay on first use."
-        echo ""
-        exit 1
-    fi
+    print_error "Model provisioning failed"
+    echo ""
+    print_info "Re-run this script: files already on disk with the pinned hash are kept, so it resumes."
+    print_info "Until the engine's models verify (engine-provision.json) it will not become ready."
+    exit 1
 }
 
 # Run main function

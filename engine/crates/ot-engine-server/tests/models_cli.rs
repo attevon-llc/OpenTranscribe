@@ -352,7 +352,7 @@ fn a_converted_file_is_verified_like_a_pulled_one_and_names_the_conversion() {
         .unwrap_err()
         .to_string();
     assert!(
-        err.contains("model.safetensors") && err.contains("convert_engine_set.py --set fixture"),
+        err.contains("model.safetensors") && err.contains("ot-engine models convert --set fixture"),
         "{err}"
     );
     let target = root
@@ -376,7 +376,7 @@ fn a_converted_file_is_verified_like_a_pulled_one_and_names_the_conversion() {
     let failed = provision::evaluate(root.path(), &manifest, "fixture");
     assert_eq!(failed.state, State::Failed);
     assert!(
-        failed.reason.contains("convert_engine_set.py"),
+        failed.reason.contains("ot-engine models convert"),
         "{}",
         failed.reason
     );

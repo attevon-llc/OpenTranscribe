@@ -1,26 +1,28 @@
-"""Rehearsal Scenario D — the model downloader from a cold cache — must be able to FAIL.
+"""Rehearsal Scenario D — model provisioning from a cold cache — must be able to FAIL.
 
 THE BUG IT EXISTS FOR
 
 v0.6.0 shipped `scripts/download-models.py` with a `pyannote` group that exits 1 from an
-empty cache on every host, CPU and GPU (measured 2026-11-01 on the published image:
-`IndexError: list index out of range` from transformers/pipelines/base.py, reached through
-whisperx transcribing synthetic sine-wave audio that VAD rejects). Every release gate passed:
-the rehearsal installs unattended, which skips the download, then seeds a warm cache.
+empty cache on every host, CPU and GPU. Every release gate passed: the rehearsal installs
+unattended, which skips the download, then seeds a warm cache. v0.8.0 provisions engine-only
+(`scripts/download-models.sh`: `ot-engine models pull | convert | export-whisper | verify` for
+every set of `engine/models/manifest.toml`, plus the NLTK corpora), and the same hole would open
+again if nothing ran that script from an empty cache.
 
 WHAT IS TESTED HERE (no docker, no network)
 
 * the oracle, `scripts/release-tests/lib/cold-model-download.py`, driven as bash drives it
-  (subprocess): group derivation, the per-group artifact check against real directory trees
-  (hardlinks, dangling hub symlinks, zero-byte weights), and the verdict mapping, including
-  the exact `groups.tsv` the v0.6.0 image produced;
-* that the scenario's container mounts equal `scripts/download-models.sh`'s, and that it can
-  only run CPU-only, against the versioned image, with the token passed by name;
+  (subprocess): the per-unit artifact check against real directory trees built from the shipped
+  manifest (wrong sizes, a missing converted output, a missing native export, a stale marker,
+  hardlinked nltk files), and the verdict mapping;
+* that the scenario runs the shipped script CPU-only against versioned images, with no token;
 * the REAL `65-rehearse.sh` in a scratch tree: Scenario D's evidence decides its three
-  criteria AND the stage's exit code, and only a passing D hands its cache to Scenario A.
+  criteria AND the stage's exit code, and only a passing D hands its cache to Scenario A;
+* the scenario itself against a fake docker that behaves like the engine image (it writes what
+  pull, convert, export-whisper and verify write), including a hung run and the nltk hardlink
+  leg.
 
-The live leg (the real image, real downloads) is the scenario itself; its red and green runs
-are recorded in docs/design/v060_release_runbook.md.
+The live leg (the real images, real downloads) is the scenario itself.
 """
 
 from __future__ import annotations
@@ -28,10 +30,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -39,33 +41,25 @@ from types import ModuleType
 import pytest
 import yaml
 
-from tests.unit._downloader_package import downloader_source
-
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ORACLE = REPO_ROOT / "scripts" / "release-tests" / "lib" / "cold-model-download.py"
 SCENARIO = REPO_ROOT / "scripts" / "release-tests" / "test-cold-model-download.sh"
-DOWNLOADER_PY = REPO_ROOT / "scripts" / "download-models.py"
-DOWNLOADER_SH = REPO_ROOT / "scripts" / "download-models.sh"
+MANIFEST = REPO_ROOT / "engine" / "models" / "manifest.toml"
 REHEARSE_SH = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
 CRITERIA_LIB_SH = REPO_ROOT / "scripts" / "release" / "criteria-lib.sh"
 CRITERIA_YAML = REPO_ROOT / "scripts" / "release" / "release-criteria.yaml"
 
-WHISPER_REPO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 COLD_CRITERIA = (
     "cold-cache-model-download",
     "cold-cache-weights-present",
     "cold-cache-nltk-hardlinks-fail-loudly",
 )
 
-#: The groups.tsv the v0.6.0 image + v0.6.0 downloader wrote from an empty cache on CPU
-#: (2026-11-01). Only the rc column matters to the oracle.
-V060_GROUPS_TSV = (
-    "whisperx\t0\t53\npyannote\t1\t47\nnltk\t0\t36\nsentence-transformers\t0\t49\n"
-    "reranker\t0\t40\nspeaker-attributes\t0\t45\nopensearch\t0\t41\nredaction\t0\t70\n"
-    "diar-native\t0\t120\n"
-)
+#: A provisioning run that failed (rc 1) and logged three error lines.
+FAILED_RUN_TSV = "provision\t1\t47\t3\n"
+CLEAN_RUN_TSV = "provision\t0\t612\t0\n"
 
 
 def _oracle_module() -> ModuleType:
@@ -82,151 +76,102 @@ def _oracle(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _downloader_groups() -> list[str]:
-    proc = _oracle("groups", str(DOWNLOADER_PY))
-    assert proc.returncode == 0, proc.stderr
-    return proc.stdout.split()
-
-
-# ─── group derivation ───────────────────────────────────────────────────────
-
-
-def test_groups_are_read_from_the_downloaders_own_table() -> None:
-    groups = _downloader_groups()
-    assert "pyannote" in groups, groups
-    assert len(groups) == len(set(groups))
-    oracle = _oracle_module()
-    assert set(groups) == set(oracle.KNOWN_GROUPS), (
-        "download-models.py's DOWNLOAD_GROUPS and the oracle's expectations disagree: "
-        f"no expectation for {sorted(set(groups) - oracle.KNOWN_GROUPS)}, stale expectation "
-        f"for {sorted(oracle.KNOWN_GROUPS - set(groups))}. Add the group's weights to "
-        "cold-model-download.py's check_group in the same commit as the group."
-    )
-
-
-@pytest.mark.parametrize(
-    "source",
-    ["DOWNLOAD_GROUPS = build_groups()\n", "OTHER = {'a': f}\n", "DOWNLOAD_GROUPS = {k: v}\n"],
-)
-def test_groups_reader_refuses_what_it_cannot_read_literally(tmp_path: Path, source: str) -> None:
-    script = tmp_path / "download-models.py"
-    script.write_text(source)
-    proc = _oracle("groups", str(script))
-    assert proc.returncode == 3, (proc.returncode, proc.stdout, proc.stderr)
-    assert proc.stdout == ""
-
-
-def test_every_model_the_oracle_names_is_named_by_the_downloader_and_its_consumer() -> None:
-    """The oracle is a second opinion, so it must not invent model ids — nor keep a stale one."""
-    oracle = _oracle_module()
-    downloader = downloader_source()
-    app_text = "\n".join(p.read_text() for p in (REPO_ROOT / "backend" / "app").rglob("*.py"))
-    names = [repo_id for repos in oracle.HF_REPOS.values() for repo_id, _, _ in repos]
-    assert len(names) >= 5  # the v0.7.0 set less the chat reranker, which the engine serves
-    not_downloaded = [n for n in names if n not in downloader]
-    not_consumed = [n for n in names if n not in app_text]
-    assert not not_downloaded, (
-        f"the oracle expects models the downloader never fetches: {not_downloaded}"
-    )
-    assert not not_consumed, f"the oracle expects models no backend code loads: {not_consumed}"
+def _manifest() -> dict:
+    return tomllib.loads(MANIFEST.read_text())
 
 
 # ─── artifact verification against real trees ──────────────────────────────
 
 
-def _hf_repo(cache: Path, repo_id: str, root: str, files: tuple[str, ...]) -> Path:
-    """A hub-layout repo: real bytes in blobs/, the named files as symlinks in a snapshot."""
-    repo = cache / root / ("models--" + repo_id.replace("/", "--"))
-    snap = repo / "snapshots" / "rev1"
-    for n, name in enumerate(files):
-        blob = repo / "blobs" / f"blob{n}"
-        blob.parent.mkdir(parents=True, exist_ok=True)
-        blob.write_bytes(b"w" * 64)
-        link = snap / name
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(os.path.relpath(blob, link.parent))
-    return repo
+def _sparse(path: Path, size: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as handle:
+        handle.truncate(size)
+
+
+def _provision_engine(cache: Path, manifest: dict) -> None:
+    """What pull, convert, export-whisper and verify leave under <cache>/engine."""
+    root = cache / "engine"
+    marker: dict = {"schema": 1, "sets": {}}
+    for name, model_set in manifest["sets"].items():
+        directory = root / model_set["dir"] / model_set["revision"]
+        for entry in [*model_set["files"], *model_set.get("converted", [])]:
+            _sparse(directory / entry["name"], entry["size"])
+        marker["sets"][name] = {
+            "revision": model_set["revision"],
+            "manifest_digest": "d",
+            "verified_at": 1,
+            "files": {},
+        }
+        if name.endswith("-native"):
+            layout = root / "whisper-native" / name.removesuffix("-native") / model_set["revision"]
+            for part in ("manifest.json", "weights.safetensors", "tokenizer.json"):
+                _sparse(layout / part, 8)
+    (root / "engine-provision.json").write_text(json.dumps(marker))
 
 
 def _complete_cache(root: Path) -> Path:
     oracle = _oracle_module()
     cache = root / "cache"
-    _hf_repo(cache, WHISPER_REPO, oracle.HUB, oracle.WHISPER_REQUIRED)
-    for repos in oracle.HF_REPOS.values():
-        for repo_id, repo_root, required in repos:
-            files = tuple("model.safetensors" if r == oracle.ANY_WEIGHT else r for r in required)
-            _hf_repo(cache, repo_id, repo_root, files)
+    _provision_engine(cache, _manifest())
     for res in oracle.NLTK_RESOURCES:
         d = cache / "nltk_data" / res
         d.mkdir(parents=True)
         (d / "data.txt").write_text("x")
-    dn = cache / "diar-native"
-    dn.mkdir(parents=True)
-    (dn / "segmentation.onnx").write_bytes(b"w")
     return cache
 
 
-def _verify(cache: Path, groups: list[str], whisper_repo: str = WHISPER_REPO) -> tuple[int, dict]:
+def _verify(cache: Path, units: list[str]) -> tuple[int, dict]:
     proc = _oracle(
-        "verify",
-        "--cache",
-        str(cache),
-        "--groups",
-        ",".join(groups),
-        "--whisper-repo",
-        whisper_repo,
+        "verify", "--cache", str(cache), "--manifest", str(MANIFEST), "--units", ",".join(units)
     )
     rows = {}
     for line in proc.stdout.splitlines():
-        group, verdict, detail = line.split("\t")
-        rows[group] = (verdict, detail)
+        unit, verdict, detail = line.split("\t")
+        rows[unit] = (verdict, detail)
     return proc.returncode, rows
 
 
-def test_a_complete_cache_passes_every_group(tmp_path: Path) -> None:
-    groups = _downloader_groups()
-    rc, rows = _verify(_complete_cache(tmp_path), groups)
+def test_a_complete_cache_passes_every_unit(tmp_path: Path) -> None:
+    rc, rows = _verify(_complete_cache(tmp_path), ["engine", "nltk"])
     assert rc == 0, rows
-    assert set(rows) == set(groups)
     assert {v for v, _ in rows.values()} == {"pass"}
 
 
-PYANNOTE = "huggingface/hub/models--pyannote--speaker-diarization-community-1/snapshots/rev1"
+def test_the_oracle_knows_exactly_the_units_the_scenario_checks() -> None:
+    oracle = _oracle_module()
+    assert set(oracle.KNOWN_UNITS) == {"engine", "nltk"}
+    assert "--units engine,nltk" in SCENARIO.read_text()
 
 
-def _drop_pyannote_blob(cache: Path) -> None:
-    # A dangling hub symlink is what an interrupted download leaves behind.
-    repo = cache / "huggingface/hub/models--pyannote--speaker-diarization-community-1"
-    shutil.rmtree(repo / "blobs")
+def _first_set(manifest: dict, suffix: str = "") -> tuple[str, dict]:
+    return next((n, s) for n, s in manifest["sets"].items() if n.endswith(suffix))
 
 
-def _pyannote_config_only(cache: Path) -> None:
-    # The pipeline config arrived, its sub-model weights did not: ANY-weight logic would pass.
-    for sub in ("segmentation", "embedding", "plda"):
-        shutil.rmtree(cache / PYANNOTE / sub)
-
-
-ST_EMBEDDER = "sentence-transformers/models--sentence-transformers--all-MiniLM-L6-v2"
-
-
-def _embedder_in_the_wrong_root(cache: Path) -> None:
-    # The app reads the embedder from the sentence-transformers home, nowhere else.
-    st = cache / ST_EMBEDDER
-    shutil.move(st, cache / "huggingface/hub" / st.name)
-
-
-def _missing_shard(cache: Path) -> None:
-    snap = cache / "huggingface/hub/models--unitary--toxic-bert/snapshots/rev1"
-    (snap / "model.safetensors.index.json").write_text(
-        '{"weight_map": {"a": "model-00001-of-00002.safetensors", '
-        '"b": "model-00002-of-00002.safetensors"}}'
+def _truncate_a_pulled_file(cache: Path) -> None:
+    name, model_set = _first_set(_manifest())
+    path = (
+        cache / "engine" / model_set["dir"] / model_set["revision"] / model_set["files"][0]["name"]
     )
-    (snap / "model-00001-of-00002.safetensors").write_bytes(b"w")
+    path.write_bytes(b"cut short")
 
 
-def _redaction_partial(cache: Path) -> None:
-    # download_redaction_models returns 'partial' (exit 0) when one model fails.
-    shutil.rmtree(cache / "huggingface/hub/models--unitary--multilingual-toxic-xlm-roberta")
+def _remove_the_converted_output(cache: Path) -> None:
+    gliner = _manifest()["sets"]["gliner-pii"]
+    (cache / "engine" / "gliner-pii" / gliner["revision"] / "model.safetensors").unlink()
+
+
+def _remove_the_native_export(cache: Path) -> None:
+    name, model_set = _first_set(_manifest(), "-native")
+    layout = cache / "engine" / "whisper-native" / name.removesuffix("-native")
+    shutil.rmtree(layout)
+
+
+def _stale_marker(cache: Path) -> None:
+    marker_path = cache / "engine" / "engine-provision.json"
+    marker = json.loads(marker_path.read_text())
+    marker["sets"]["diar"]["revision"] = "0" * 40
+    marker_path.write_text(json.dumps(marker))
 
 
 def _hardlink_nltk(cache: Path) -> None:
@@ -234,75 +179,56 @@ def _hardlink_nltk(cache: Path) -> None:
     os.link(src, cache / "nltk_data/corpora/stopwords/linked.txt")
 
 
-def _empty_embedder_weights(cache: Path) -> None:
-    repo = cache / ST_EMBEDDER
-    for blob in (repo / "blobs").iterdir():
-        blob.write_bytes(b"")
-
-
 DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
-    "dangling-hub-symlink": ("pyannote", _drop_pyannote_blob, "incomplete snapshot"),
-    "pyannote-config-only": ("pyannote", _pyannote_config_only, "segmentation/pytorch_model.bin"),
-    "embedder-wrong-root": (
-        "sentence-transformers",
-        _embedder_in_the_wrong_root,
-        "not in sentence-transformers",
+    "pulled-file-wrong-size": ("engine", _truncate_a_pulled_file, "not the pinned size"),
+    "converted-output-missing": ("engine", _remove_the_converted_output, "model.safetensors"),
+    "native-export-missing": ("engine", _remove_the_native_export, "exported layout lacks"),
+    "marker-at-another-revision": ("engine", _stale_marker, "no verified marker entry"),
+    "marker-missing": (
+        "engine",
+        lambda c: (c / "engine" / "engine-provision.json").unlink(),
+        "nothing was verified",
     ),
-    "missing-shard": ("redaction", _missing_shard, "model-00002-of-00002.safetensors"),
-    "redaction-partial": ("redaction", _redaction_partial, "multilingual-toxic-xlm-roberta"),
     "nltk-hardlinked": ("nltk", _hardlink_nltk, "multiply-linked"),
     "nltk-missing": (
         "nltk",
         lambda c: shutil.rmtree(c / "nltk_data/tokenizers/punkt_tab"),
         "punkt_tab missing",
     ),
-    "zero-byte-weights": ("sentence-transformers", _empty_embedder_weights, "non-empty weight"),
-    "sentence-transformers-empty": (
-        "sentence-transformers",
-        lambda c: shutil.rmtree(
-            c / "sentence-transformers/models--sentence-transformers--all-MiniLM-L6-v2"
-        ),
-        "not in sentence-transformers",
-    ),
-    "diar-native-no-onnx": (
-        "diar-native",
-        lambda c: (c / "diar-native/segmentation.onnx").unlink(),
-        "no .onnx",
-    ),
-    "whisper-not-downloaded": (
-        "whisperx",
-        lambda c: shutil.rmtree(
-            c / "huggingface/hub/models--mobiuslabsgmbh--faster-whisper-large-v3-turbo"
-        ),
-        "not in huggingface/hub",
-    ),
 }
 
 
 @pytest.mark.parametrize("case", sorted(DAMAGE))
-def test_each_kind_of_damage_fails_exactly_its_own_group(tmp_path: Path, case: str) -> None:
-    group, damage, needle = DAMAGE[case]
+def test_each_kind_of_damage_fails_exactly_its_own_unit(tmp_path: Path, case: str) -> None:
+    unit, damage, needle = DAMAGE[case]
     cache = _complete_cache(tmp_path)
     damage(cache)
-    rc, rows = _verify(cache, _downloader_groups())
+    rc, rows = _verify(cache, ["engine", "nltk"])
     assert rc == 1, rows
-    assert rows[group][0] == "fail", rows[group]
-    assert needle in rows[group][1], rows[group]
-    others = {g: v for g, (v, _) in rows.items() if g != group}
-    assert set(others.values()) == {"pass"}, f"damage to {group} leaked into {others}"
+    assert rows[unit][0] == "fail", rows[unit]
+    assert needle in rows[unit][1], rows[unit]
+    others = {u: v for u, (v, _) in rows.items() if u != unit}
+    assert set(others.values()) == {"pass"}, f"damage to {unit} leaked into {others}"
 
 
-def test_an_unresolved_whisper_repo_is_a_failure_not_a_skip(tmp_path: Path) -> None:
-    rc, rows = _verify(_complete_cache(tmp_path), ["whisperx"], whisper_repo="")
-    assert rc == 1
-    assert rows["whisperx"][0] == "fail" and "could not check" in rows["whisperx"][1]
+def test_the_gliner_conversion_is_part_of_what_the_oracle_demands() -> None:
+    gliner = _manifest()["sets"]["gliner-pii"]
+    assert [c["name"] for c in gliner["converted"]] == ["model.safetensors"]
 
 
-def test_verify_cannot_check_a_missing_cache_or_an_unknown_group(tmp_path: Path) -> None:
-    assert _oracle("verify", "--cache", str(tmp_path / "nope"), "--groups", "nltk").returncode == 3
-    rc, rows = _verify(_complete_cache(tmp_path), ["nltk", "brand-new-group"])
+def test_verify_cannot_check_a_missing_cache_manifest_or_unknown_unit(tmp_path: Path) -> None:
+    missing = _oracle(
+        "verify", "--cache", str(tmp_path / "nope"), "--manifest", str(MANIFEST), "--units", "nltk"
+    )
+    assert missing.returncode == 3
+    cache = _complete_cache(tmp_path)
+    no_manifest = _oracle(
+        "verify", "--cache", str(cache), "--manifest", str(tmp_path / "x.toml"), "--units", "nltk"
+    )
+    assert no_manifest.returncode == 3
+    rc, rows = _verify(cache, ["nltk", "brand-new-unit"])
     assert rc == 3
-    assert rows["brand-new-group"][0] == "fail"
+    assert rows["brand-new-unit"][0] == "fail"
 
 
 # ─── verdict mapping ────────────────────────────────────────────────────────
@@ -310,8 +236,6 @@ def test_verify_cannot_check_a_missing_cache_or_an_unknown_group(tmp_path: Path)
 
 def _evidence(root: Path, *, groups_tsv: str | None, provenance: str = "verified img") -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    expected = [line.split("\t")[0] for line in V060_GROUPS_TSV.splitlines()]
-    (root / "groups-expected.txt").write_text("\n".join(expected) + "\n")
     (root / "provenance.txt").write_text(provenance + "\n")
     if groups_tsv is not None:
         (root / "groups.tsv").write_text(groups_tsv)
@@ -325,42 +249,44 @@ def _outcome(root: Path, criterion: str) -> tuple[str, str]:
     return verdict, detail
 
 
-def test_the_v060_evidence_is_a_failure_that_names_pyannote(tmp_path: Path) -> None:
-    root = _evidence(tmp_path / "d", groups_tsv=V060_GROUPS_TSV)
-    verdict, detail = _outcome(root, "download")
+def test_a_failed_run_is_a_failure_that_names_it(tmp_path: Path) -> None:
+    verdict, detail = _outcome(_evidence(tmp_path / "d", groups_tsv=FAILED_RUN_TSV), "download")
     assert verdict == "fail"
-    assert "pyannote(rc=1)" in detail
-    assert "whisperx" not in detail
+    assert "provision(rc=1, 3 error line(s))" in detail
 
 
-def test_a_full_clean_run_on_a_verified_image_passes(tmp_path: Path) -> None:
-    clean = V060_GROUPS_TSV.replace("pyannote\t1", "pyannote\t0")
-    assert _outcome(_evidence(tmp_path / "d", groups_tsv=clean), "download")[0] == "pass"
+def test_a_clean_run_on_verified_images_passes(tmp_path: Path) -> None:
+    assert _outcome(_evidence(tmp_path / "d", groups_tsv=CLEAN_RUN_TSV), "download")[0] == "pass"
 
 
-def test_a_group_that_exits_zero_with_errors_logged_fails(tmp_path: Path) -> None:
-    """download_redaction_models returns 'partial' and the downloader exits 0."""
-    clean = V060_GROUPS_TSV.replace("pyannote\t1", "pyannote\t0")
-    partial = clean.replace("redaction\t0\t70", "redaction\t0\t70\t2")
-    verdict, detail = _outcome(_evidence(tmp_path / "d", groups_tsv=partial), "download")
+def test_a_run_that_exits_zero_with_errors_logged_fails(tmp_path: Path) -> None:
+    logged = "provision\t0\t612\t2\n"
+    verdict, detail = _outcome(_evidence(tmp_path / "d", groups_tsv=logged), "download")
     assert verdict == "fail"
-    assert "redaction(rc=0, 2 error line(s))" in detail
-    zero_errors = clean.replace("redaction\t0\t70", "redaction\t0\t70\t0")
-    assert _outcome(_evidence(tmp_path / "e", groups_tsv=zero_errors), "download")[0] == "pass"
+    assert "provision(rc=0, 2 error line(s))" in detail
 
 
-def test_a_subset_run_is_not_measured(tmp_path: Path) -> None:
-    subset = "nltk\t0\t3\nwhisperx\t0\t9\n"
-    verdict, detail = _outcome(_evidence(tmp_path / "d", groups_tsv=subset), "download")
+def test_a_run_that_never_reported_is_not_measured(tmp_path: Path) -> None:
+    verdict, detail = _outcome(_evidence(tmp_path / "d", groups_tsv="other\t0\t3\t0\n"), "download")
     assert verdict == "not-measured"
-    assert "pyannote" in detail
+    assert "provision" in detail
+
+
+def test_weights_pass_only_when_both_units_were_checked(tmp_path: Path) -> None:
+    root = _evidence(tmp_path / "d", groups_tsv=None)
+    (root / "artifacts.tsv").write_text("engine\tpass\t\n")
+    verdict, detail = _outcome(root, "weights")
+    assert verdict == "not-measured" and "nltk" in detail
+    (root / "artifacts.tsv").write_text("engine\tpass\t\nnltk\tpass\t\n")
+    assert _outcome(root, "weights")[0] == "pass"
+    (root / "artifacts.tsv").write_text("engine\tfail\tgliner-pii: missing\nnltk\tpass\t\n")
+    assert _outcome(root, "weights") == ("fail", "engine: gliner-pii: missing")
 
 
 def test_an_unverified_image_can_fail_but_never_pass(tmp_path: Path) -> None:
-    clean = V060_GROUPS_TSV.replace("pyannote\t1", "pyannote\t0")
-    unverified = "UNVERIFIED (DOWNLOADER_IMAGE override): davidamacey/x:v0.6.0"
-    passing = _evidence(tmp_path / "a", groups_tsv=clean, provenance=unverified)
-    failing = _evidence(tmp_path / "b", groups_tsv=V060_GROUPS_TSV, provenance=unverified)
+    unverified = "UNVERIFIED (image override): davidamacey/x:v0.8.0"
+    passing = _evidence(tmp_path / "a", groups_tsv=CLEAN_RUN_TSV, provenance=unverified)
+    failing = _evidence(tmp_path / "b", groups_tsv=FAILED_RUN_TSV, provenance=unverified)
     assert _outcome(passing, "download")[0] == "not-measured"
     assert _outcome(failing, "download")[0] == "fail"
 
@@ -388,39 +314,22 @@ def test_an_unrecognised_hardlink_verdict_is_not_a_pass(tmp_path: Path) -> None:
 # ─── the scenario script's static contract ──────────────────────────────────
 
 
-_MOUNT_TARGET = re.compile(r':(/[A-Za-z0-9_./-]+?)(?::ro)?"\s*\\?\s*$')
-
-
-def _mount_targets(text: str) -> set[str]:
-    return {
-        m.group(1)
-        for line in text.splitlines()
-        if line.lstrip().startswith("-v ") and (m := _MOUNT_TARGET.search(line))
-    }
-
-
-def test_the_scenario_mounts_exactly_what_download_models_sh_mounts() -> None:
-    sh = DOWNLOADER_SH.read_text()
-    body = sh[sh.index("download_models_docker() {") :]
-    body = body[: body.index("\n}\n")]
-    scenario = SCENARIO.read_text()
-    block = scenario[scenario.index("CACHE_MOUNTS=(") :]
-    block = block[: block.index("\n)\n")]
-    expected = _mount_targets(body)
-    assert "/home/appuser/.cache/huggingface" in expected and "/models" in expected, expected
-    assert _mount_targets(block) == expected
-
-
-def test_the_scenario_is_cpu_only_versioned_and_never_echoes_the_token() -> None:
+def test_the_scenario_runs_the_shipped_script_cpu_only_against_versioned_images() -> None:
     code = "\n".join(line.split("#", 1)[0] for line in SCENARIO.read_text().splitlines())
-    assert "docker run" in code
+    assert 'bash "$DOWNLOADER_SH" "$CACHE"' in code, "Scenario D must run download-models.sh itself"
+    assert '"$SHIM_DIR/docker" run' in code, "containers go through the labelling shim"
     assert "--gpus" not in code, "Scenario D must never request a GPU"
     assert "NVIDIA_VISIBLE_DEVICES=void" in code
-    assert "torch.cuda.is_available()" in code
-    assert re.search(r"-e HUGGINGFACE_TOKEN(\s|\\)", code), "pass the token by NAME"
-    assert "-e HUGGINGFACE_TOKEN=" not in code
+    assert "HUGGINGFACE_TOKEN" not in code, "the engine's sets are ungated: no token is passed"
     assert "opentranscribe-backend:${LOCAL_IMAGE_TAG}" in code
+    assert "opentranscribe-engine:${LOCAL_IMAGE_TAG}" in code
     assert ":latest" not in code
+
+
+def test_the_scenario_checks_the_manifest_the_engine_image_embeds() -> None:
+    code = SCENARIO.read_text()
+    assert 'MANIFEST="$REPO_ROOT/engine/models/manifest.toml"' in code
+    assert '--manifest "$MANIFEST" --units engine,nltk' in code
 
 
 def test_rehearse_declares_and_records_every_scenario_d_criterion() -> None:
@@ -493,23 +402,22 @@ def _rehearse(repo: Path, env_extra: dict[str, str] | None = None) -> tuple[int,
 
 _WRITE_EVIDENCE = """
 mkdir -p "$TEST_ROOT"
-printf 'whisperx\\npyannote\\n' > "$TEST_ROOT/groups-expected.txt"
-printf 'whisperx\\t0\\t1\\npyannote\\t{pyannote_rc}\\t1\\n' > "$TEST_ROOT/groups.tsv"
-printf 'whisperx\\tpass\\t\\npyannote\\tpass\\t\\n' > "$TEST_ROOT/artifacts.tsv"
+printf 'provision\\t{run_rc}\\t1\\t0\\n' > "$TEST_ROOT/groups.tsv"
+printf 'engine\\tpass\\t\\nnltk\\tpass\\t\\n' > "$TEST_ROOT/artifacts.tsv"
 printf 'pass\\tnamed pathsec\\n' > "$TEST_ROOT/hardlink.tsv"
 echo "verified img" > "$TEST_ROOT/provenance.txt"
 exit {rc}
 """
 
 
-def test_a_failing_group_fails_the_stage_even_when_the_scenario_exits_zero(
+def test_a_failing_run_fails_the_stage_even_when_the_scenario_exits_zero(
     tmp_path: Path,
 ) -> None:
-    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(pyannote_rc=1, rc=0))
+    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(run_rc=1, rc=0))
     rc, criteria, stderr = _rehearse(repo)
     assert rc == 1, stderr
     assert criteria["cold-cache-model-download"]["outcome"] == "fail"
-    assert "pyannote(rc=1)" in criteria["cold-cache-model-download"]["detail"]
+    assert "provision(rc=1)" in criteria["cold-cache-model-download"]["detail"]
     assert criteria["cold-cache-model-download"]["severity"] == "blocking"
     assert (markers / "fresh.log").read_text().startswith("seed= "), (
         "a failed cold download must not be handed to Scenario A as its model cache"
@@ -517,7 +425,7 @@ def test_a_failing_group_fails_the_stage_even_when_the_scenario_exits_zero(
 
 
 def test_a_passing_cold_download_seeds_scenario_a(tmp_path: Path) -> None:
-    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(pyannote_rc=0, rc=0))
+    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(run_rc=0, rc=0))
     rc, criteria, stderr = _rehearse(repo)
     assert rc == 0, stderr
     assert {criteria[c]["outcome"] for c in COLD_CRITERIA} == {"pass"}
@@ -535,8 +443,8 @@ def test_a_scenario_that_measured_nothing_is_a_precondition_not_a_pass(tmp_path:
 
 
 _WEIGHTS_FAIL = _WRITE_EVIDENCE.replace(
-    "printf 'whisperx\\tpass\\t\\npyannote\\tpass\\t\\n'",
-    "printf 'whisperx\\tpass\\t\\npyannote\\tfail\\tincomplete snapshot\\n'",
+    "printf 'engine\\tpass\\t\\nnltk\\tpass\\t\\n'",
+    "printf 'engine\\tfail\\tgliner-pii: missing model.safetensors\\nnltk\\tpass\\t\\n'",
 )
 
 
@@ -544,7 +452,7 @@ def test_a_cache_that_failed_the_weights_check_is_never_handed_to_scenario_a(
     tmp_path: Path,
 ) -> None:
     assert _WEIGHTS_FAIL != _WRITE_EVIDENCE
-    repo, markers = _scratch(tmp_path, _WEIGHTS_FAIL.format(pyannote_rc=0, rc=0))
+    repo, markers = _scratch(tmp_path, _WEIGHTS_FAIL.format(run_rc=0, rc=0))
     rc, criteria, stderr = _rehearse(repo)
     assert rc == 1, stderr
     assert criteria["cold-cache-model-download"]["outcome"] == "pass"
@@ -554,11 +462,11 @@ def test_a_cache_that_failed_the_weights_check_is_never_handed_to_scenario_a(
 
 def test_scenario_d_runs_before_the_live_stack_is_stopped(tmp_path: Path) -> None:
     """D binds nothing, so its ~10 minutes must not be downtime for the live stack."""
-    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(pyannote_rc=0, rc=0))
+    repo, markers = _scratch(tmp_path, _WRITE_EVIDENCE.format(run_rc=0, rc=0))
     order = markers / "order.log"
     stopped = tmp_path / "stopped"
     (repo / "scripts/release-tests/test-cold-model-download.sh").write_text(
-        f"#!/bin/bash\necho cold >> {order}\n" + _WRITE_EVIDENCE.format(pyannote_rc=0, rc=0)
+        f"#!/bin/bash\necho cold >> {order}\n" + _WRITE_EVIDENCE.format(run_rc=0, rc=0)
     )
     (repo / "opentr.sh").write_text(
         f'#!/bin/bash\necho "opentr $1" >> {order}\n[[ "$1" == stop ]] && touch {stopped}\nexit 0\n'
@@ -579,10 +487,13 @@ def test_scenario_d_runs_before_the_live_stack_is_stopped(tmp_path: Path) -> Non
 # ─── the scenario script itself, against a fake docker ──────────────────────
 
 _FAKE_DOCKER = r"""#!/usr/bin/env python3
-import os, sys, time
+# A docker that behaves like the engine and backend images for what download-models.sh and the
+# scenario ask of them. `models pull` writes the set's pinned files (sparse), `convert` the
+# converted outputs, `export-whisper` the native layout, `verify` the marker entry.
+import json, os, sys, time, tomllib
 from pathlib import Path
 a = sys.argv[1:]
-if not a or a[0] in ("stop", "ps"):
+if not a or a[0] in ("stop", "ps", "pull"):
     sys.exit(0)
 if a[:2] == ["image", "inspect"]:
     print("sha256:fake"); sys.exit(0)
@@ -594,18 +505,54 @@ for i, tok in enumerate(a):
     if tok == "-v":
         src, dst = a[i + 1].split(":")[:2]
         mounts[dst] = Path(src)
-nltk = mounts.get("/home/appuser/.cache/nltk_data")
-suffix = name.split("-", 4)[-1]
 log = Path(os.environ["FAKE_LOG"])
+manifest = tomllib.loads(Path(os.environ["FAKE_MANIFEST"]).read_text())
+
+def sparse(path, size):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as fh:
+        fh.truncate(size)
+
+if "models" in a:
+    k = a.index("models")
+    sub = a[k + 1]
+    arg = a[k + 3] if len(a) > k + 3 else ""
+    with log.open("a") as fh:
+        fh.write(f"models {sub} {arg}\n")
+    if os.environ.get("FAKE_HANG") == sub:
+        time.sleep(60)
+    if os.environ.get("FAKE_FAIL") == f"{sub}:{arg}":
+        print("[engine] simulated failure", file=sys.stderr); sys.exit(1)
+    root = mounts["/models/engine"]
+    if sub == "list":
+        print("\n".join(manifest["sets"]))
+        sys.exit(0)
+    if sub == "export-whisper":
+        revision = manifest["sets"][arg + "-native"]["revision"]
+        for part in ("manifest.json", "weights.safetensors", "tokenizer.json"):
+            sparse(root / "whisper-native" / arg / revision / part, 8)
+        sys.exit(0)
+    model_set = manifest["sets"][arg]
+    directory = root / model_set["dir"] / model_set["revision"]
+    if sub == "pull":
+        for entry in model_set["files"]:
+            sparse(directory / entry["name"], entry["size"])
+    elif sub == "convert":
+        for entry in model_set.get("converted", []):
+            sparse(directory / entry["name"], entry["size"])
+    elif sub == "verify":
+        marker_path = root / "engine-provision.json"
+        marker = json.loads(marker_path.read_text()) if marker_path.exists() else {"schema": 1, "sets": {}}
+        marker["sets"][arg] = {"revision": model_set["revision"], "manifest_digest": "d",
+                               "verified_at": 1, "files": {}}
+        marker_path.write_text(json.dumps(marker))
+    sys.exit(0)
+
+nltk = mounts.get("/nltk_data")
+suffix = name.split("-", 4)[-1] if name else "download-models"
 with log.open("a") as fh:
     fh.write(suffix + "\n")
-if suffix == "cuda-probe":
-    print("False"); sys.exit(0)
-if suffix == "catalog":
-    print("org/whisper"); sys.exit(0)
-if suffix in os.environ.get("FAKE_HANG", "").split(","):
-    time.sleep(60)
-if suffix == "nltk":
+if suffix == "download-models":
     for res in ("tokenizers/punkt_tab", "corpora/stopwords", "corpora/words",
                 "taggers/averaged_perceptron_tagger_eng", "chunkers/maxent_ne_chunker_tab"):
         (nltk / res).mkdir(parents=True, exist_ok=True)
@@ -613,15 +560,15 @@ if suffix == "nltk":
 if suffix == "nltk-hardlinked":
     mode = os.environ.get("FAKE_HARDLINK", "pathsec")
     refusal = ("Failed to download {p}: Security Violation [pathsec.open]: refusing "
-               "multiply-linked file '/home/appuser/.cache/nltk_data/x/{p}.zip' (st_nlink=2)")
+               "multiply-linked file '/nltk_data/x/{p}.zip' (st_nlink=2)")
     if mode == "repair":
         for f in nltk.rglob("*"):
             if f.is_file():
                 data = f.read_bytes(); f.unlink(); f.write_bytes(data)
         sys.exit(0)
-    print("❌   " + refusal.format(p="punkt_tab"))
+    print("[ERROR]   " + refusal.format(p="punkt_tab"))
     if mode == "mixed":
-        print("❌   Failed to download words: HTTP Error 503: Service Unavailable")
+        print("[ERROR]   Failed to download words: HTTP Error 503: Service Unavailable")
     sys.exit(1)
 sys.exit(0)
 """
@@ -639,41 +586,69 @@ def _run_scenario(tmp_path: Path, **env_extra: str) -> tuple[int, Path, str]:
         "TEST_ROOT": str(root),
         "OT_RELEASE_TEST_ALLOW_PATH": "1",
         "DOWNLOADER_IMAGE": "fake/backend:v9.9.9",
-        "HUGGINGFACE_TOKEN": "hf_fake",
-        "OT_COLD_CACHE_GROUPS": "whisperx,nltk",
+        "OT_ENGINE_IMAGE": "fake/engine:v9.9.9",
         "FAKE_LOG": str(tmp_path / "docker.log"),
+        "FAKE_MANIFEST": str(MANIFEST),
         **env_extra,
     }
     proc = subprocess.run(
-        [str(SCENARIO), "--yes"], env=env, capture_output=True, text=True, timeout=120
+        [str(SCENARIO), "--yes"], env=env, capture_output=True, text=True, timeout=180
     )
     return proc.returncode, root, proc.stdout + proc.stderr
+
+
+def test_a_cold_run_provisions_every_set_and_its_evidence_is_a_clean_pass_modulo_provenance(
+    tmp_path: Path,
+) -> None:
+    rc, root, out = _run_scenario(tmp_path)
+    # The image override makes the run UNVERIFIED, so the oracle can never call it a pass.
+    assert rc == 3, out
+    assert _outcome(root, "download")[0] == "not-measured"
+    row = (root / "groups.tsv").read_text().split("\t")
+    assert row[:2] == ["provision", "0"], row
+    artifacts = (root / "artifacts.tsv").read_text()
+    assert artifacts == "engine\tpass\t\nnltk\tpass\t\n", artifacts
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    for name in _manifest()["sets"]:
+        for sub in ("pull", "convert", "verify"):
+            assert f"models {sub} {name}" in calls, (sub, name)
+    assert "models export-whisper whisper-large-v3-turbo" in calls
+
+
+def test_a_set_that_fails_to_pull_fails_the_run_and_is_named(tmp_path: Path) -> None:
+    rc, root, out = _run_scenario(tmp_path, FAKE_FAIL="pull:gender")
+    assert rc == 1, out
+    row = (root / "groups.tsv").read_text().split("\t")
+    assert row[:2] == ["provision", "1"], row
+    assert int(row[3]) >= 1, "the script's [ERROR] lines are counted"
+    assert _outcome(root, "download")[0] == "fail"
+    assert (root / "artifacts.tsv").read_text().startswith("engine\tfail\t")
 
 
 def test_a_reused_root_is_refused_before_anything_runs(tmp_path: Path) -> None:
     root = tmp_path / "ot-reltest-coldcache-run"
     (root / "groups").mkdir(parents=True)
-    (root / "groups" / "diar-native.row").write_text("diar-native\t0\t1\n")
+    (root / "groups" / "provision.row").write_text("provision\t0\t1\t0\n")
     rc, _, out = _run_scenario(tmp_path)
     assert rc == 3, out
     assert "not empty" in out
     assert not (tmp_path / "docker.log").exists(), "a container ran against a warm root"
 
 
-def test_a_hung_group_hits_its_deadline_and_fails(tmp_path: Path) -> None:
-    rc, root, out = _run_scenario(tmp_path, FAKE_HANG="whisperx", OT_COLD_CACHE_GROUP_TIMEOUT_S="2")
+def test_a_hung_pull_hits_its_deadline_and_fails(tmp_path: Path) -> None:
+    rc, root, out = _run_scenario(tmp_path, FAKE_HANG="pull", OT_COLD_CACHE_PROVISION_TIMEOUT_S="2")
     assert rc == 1, out
-    row = (root / "groups.tsv").read_text().splitlines()[0].split("\t")
-    assert row[:2] == ["whisperx", "124"], row
+    row = (root / "groups.tsv").read_text().split("\t")
+    assert row[:2] == ["provision", "124"], row
     assert _outcome(root, "download")[0] == "fail"
 
 
 def test_the_hardlink_leg_never_links_the_cold_cache(tmp_path: Path) -> None:
-    rc, root, out = _run_scenario(tmp_path)
+    _, root, out = _run_scenario(tmp_path)
     assert (root / "hardlink.tsv").read_text().startswith("pass\t"), out
     nltk = root / "cache" / "nltk_data"
     files = [f for f in nltk.rglob("*") if f.is_file()]
-    assert files, "the fake nltk group wrote nothing"
+    assert files, "the fake downloader wrote nothing"
     assert all(f.stat().st_nlink == 1 for f in files)
     assert not (root / "hardlink").exists()
 

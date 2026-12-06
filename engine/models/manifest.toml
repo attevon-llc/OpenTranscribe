@@ -303,10 +303,13 @@ sha256 = "3ec8a90d8758fbc56d50831990c3a3a65660f020c5b06534adf43b04091ffa9e"
 
 # The native runtime reads safetensors; upstream publishes only the pickle. Converted on the
 # operator's machine after the pull (FD-4: download the original, convert locally), by
-# `python -I scripts/model_parity/convert_engine_set.py --set gliner-pii --root <models root>`,
-# which loads the pickle only once it hashes to the pin above (`torch.load(weights_only=True)`)
-# and moves the output into place only when it hashes to this pin. The bytes are the project
-# mirror's (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0).
+# `ot-engine models convert --set gliner-pii` (run by scripts/download-models.sh, in the engine
+# image, no Python or torch). It re-hashes the pickle against the pin above before reading it,
+# reads it with candle's pickle reader (data only, nothing in it is executed), writes
+# model.safetensors.partial and renames it only when it hashes to this pin. The bytes are the
+# project mirror's (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0):
+# the Rust conversion was checked byte for byte against them on the real file, so the pin did not
+# change.
 [[sets.gliner-pii.converted]]
 name = "model.safetensors"
 from = ["pytorch_model.bin"]

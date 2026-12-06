@@ -1,8 +1,8 @@
 """The one catalog of local ASR models (Whisper and Parakeet) a deployment can download and select.
 
 Stdlib only, on purpose: ``schemas/media.py`` (the per-file model validator), the ASR provider
-catalog, the discovery scan, the ``/asr-settings/local-model/set`` allow-list and
-``scripts/download-models.py`` all read it, and none of them may pay for an import of
+catalog, the discovery scan and the ``/asr-settings/local-model/set`` allow-list all read it,
+and none of them may pay for an import of
 ``app.services.asr`` (which pulls in every cloud provider) or of a model library.
 
 Sizes are the sum of the files each entry's ``files`` selects, measured from the Hugging Face

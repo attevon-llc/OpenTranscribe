@@ -9,24 +9,24 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   safety firewall and `lib/{compose-patch,api-client,assertions,versions,model-cache}.sh`.
 
   ⚠️ **Scenario D, `test-cold-model-download.sh`, is the ONLY thing that runs
-  `download-models.py` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
-  pyannote group that exits 1 for every user (CPU and GPU: synthetic warm-up audio, VAD finds no
-  speech, transformers 5.10.4 indexes an empty batch) while A-C passed, because they install with
+  `download-models.sh` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
+  pyannote group that exits 1 for every user while A-C passed, because they install with
   `OPENTRANSCRIBE_UNATTENDED=1` (the installer then skips `download_ai_models`) and seed a warm
-  cache. D runs every `DOWNLOAD_GROUPS` group (derived by AST, `lib/cold-model-download.py groups`)
-  in its own container, CPU-only, against the image under test with this checkout's script
-  mounted; `lib/cold-model-download.py verify` checks the weights independently (the downloader
-  calls `partial`/`skipped` success), and a `cp -al` nltk leg requires a loud failure or a
-  loadable corpus. A passing D exports `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs
-  `HUGGINGFACE_TOKEN` (env, or `OT_RELEASE_TEST_SECRETS`/`.env.test-secrets` — a worktree has no
-  copy of that gitignored file, so point `OT_RELEASE_TEST_SECRETS` at the main checkout's);
-  without it, or with `DOWNLOADER_IMAGE=`/`OT_RELEASE_TEST_ALLOW_STALE_IMAGE=`, it can fail but
+  cache. Provisioning is engine-only now: D runs this checkout's `download-models.sh` once (the
+  engine image's `models pull | convert | export-whisper | verify` for every manifest set, then the
+  NLTK corpora), CPU-only, against the backend and engine images under test; every `docker run` it
+  makes goes through a labelling shim on PATH so a deadline stops exactly those containers.
+  `lib/cold-model-download.py verify` checks the cache independently (pinned sizes, the converted
+  GLiNER-PII safetensors, the native Whisper export, a marker entry per set, the NLTK resources),
+  and a `cp -al` nltk leg requires a loud failure or a loadable corpus. A passing D exports
+  `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs no token; with `DOWNLOADER_IMAGE=`,
+  `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
   never pass. It replaced `scripts/test-model-download.sh` (`:latest`, `--gpus all`, wired into
   nothing), which was deleted. Tests: `backend/tests/unit/test_release_cold_model_download.py`.
   Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
-  refuses a non-empty root, bounds every container (`OT_COLD_CACHE_{GROUP,PROBE}_TIMEOUT_S`,
+  refuses a non-empty root, bounds the run (`OT_COLD_CACHE_{PROVISION,PROBE}_TIMEOUT_S`,
   `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), hardlinks a COPY
-  of nltk_data (never the cache A seeds from), and `--purge-cache` removes the weights with the
+  of nltk_data (never the cache A seeds from), and `--purge-cache` removes the cache with the
   image under test by ID. `rehearse` runs it BEFORE stopping the live stack and seeds A only when
   all three D criteria pass. CPU-only: a GPU-only downloader regression is not covered.
 

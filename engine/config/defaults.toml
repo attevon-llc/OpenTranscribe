@@ -321,7 +321,7 @@ rerank = ["rerank-en"]
 embed = ["embed-minilm-l6"]
 # Text.Ner and DetectPii's use_ner: GLiNER-PII, its DeBERTa backbone in FP32 on a card (the
 # plan's 2e-3 score bound against gliner; lane RF-E4). Its set needs the provisioning
-# conversion (`scripts/model_parity/convert_engine_set.py --set gliner-pii`) before it verifies.
+# conversion (`ot-engine models convert --set gliner-pii`) before it verifies.
 ner = ["gliner-pii"]
 # The spaCy set Ner and DetectPii run on ("" for none).
 spacy = "spacy"

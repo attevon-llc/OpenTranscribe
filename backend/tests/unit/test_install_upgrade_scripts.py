@@ -29,7 +29,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._downloader_package import downloader_source
 from tests.unit._shell_extract import COMMON
 from tests.unit._shell_extract import DOWNLOADER
 from tests.unit._shell_extract import INSTALLER
@@ -212,11 +211,16 @@ def test_installer_guards_every_interactive_section():
     )
 
 
-def test_downloader_does_not_block_without_a_tty():
-    """The model downloader is invoked by the installer and by the release harness."""
-    source = DOWNLOADER.read_text()
-    assert "OPENTRANSCRIBE_UNATTENDED" in source, "no unattended guard in download-models.sh"
-    assert "-t 0" in source, "must also detect a missing TTY, not just the env var"
+def test_downloader_never_prompts():
+    """The model downloader is invoked by the installer and by the release harness.
+
+    It is idempotent (a pull skips files already on disk with the pinned hash), so it has no
+    "skip the download?" question to ask, and a `read` would hang an unattended run for good.
+    """
+    code = "\n".join(
+        line.split("#", 1)[0] for line in DOWNLOADER.read_text().splitlines() if line.strip()
+    )
+    assert not re.search(r"(^|[;&|\s])read\s", code), "download-models.sh must not read stdin"
 
 
 # --------------------------------------------------------------------------- #
@@ -224,37 +228,19 @@ def test_downloader_does_not_block_without_a_tty():
 # --------------------------------------------------------------------------- #
 
 
-def test_every_model_category_is_announced():
-    """The user-facing list had drifted from the code by two whole categories.
+def test_the_downloader_provisions_the_engine_and_nltk_and_nothing_else():
+    """v0.8.0 has no Python ML pipeline: the wrapper feeds the engine and the NLTK corpora only.
 
-    download-models.py grew the chat reranker and the redaction models; the shell
-    wrapper still advertised six items and "~2.9GB", while its own failure path
-    treated anything under 10GB as a partial download.
+    A group of the old Python downloader coming back (a model for a stack that no longer runs)
+    would be a download nobody reads, so it is named here to fail the moment it returns.
     """
-    functions = set(re.findall(r"^def (download_\w+)", downloader_source(), re.MULTILINE))
-    announced = DOWNLOADER.read_text().lower()
-
-    # Map each downloader function to a word that must appear in the wrapper's list.
-    keywords = {
-        "download_whisperx_models": "whisperx",
-        "download_pyannote_models": "pyannote",
-        "download_nltk_data": "nltk",
-        "download_sentence_transformers": "sentence-transformers",
-        "download_speaker_attribute_models": "wav2vec2",
-        "download_redaction_models": "redaction",
-    }
-    missing = [fn for fn in functions if fn in keywords and keywords[fn] not in announced]
-    assert not missing, (
-        f"download-models.py downloads {missing} but download-models.sh never mentions "
-        "them — users cannot tell what they are waiting for, or what is missing"
-    )
-
-
-def test_redaction_toggle_reaches_the_container():
-    """download-models.py honours DOWNLOAD_REDACTION_MODELS; the wrapper must pass it."""
-    assert "DOWNLOAD_REDACTION_MODELS" in DOWNLOADER.read_text(), (
-        "the wrapper drops DOWNLOAD_REDACTION_MODELS, so a user cannot turn it off"
-    )
+    code = DOWNLOADER.read_text().lower()
+    for step in ("models pull", "models convert", "models export-whisper", "models verify"):
+        assert step in code, f"download-models.sh never runs `ot-engine {step}`"
+    assert "nltk" in code
+    for dead in ("pyannote", "whisperx", "sentence-transformers", "wav2vec2", "diar-native"):
+        assert dead not in code, f"download-models.sh still mentions the removed `{dead}` group"
+    assert "huggingface_token" not in code, "the engine's sets are ungated: no token is required"
 
 
 # --------------------------------------------------------------------------- #

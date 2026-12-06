@@ -20,13 +20,11 @@ The OpenTranscribe offline package provides a complete, self-contained deploymen
 
 - All Docker container images
 - Pre-downloaded AI models (~40GB)
-  - WhisperX transcription models (large-v3-turbo default + large-v3)
-  - PyAnnote speaker diarization models
-  - OpenSearch neural search models (semantic search embeddings)
+  - The engine's pinned model sets (transcription, speaker diarization, search embeddings,
+    chat reranking, content redaction), verified by `ot-engine models verify`
   - NLTK corpora (sentence splitting + topic-extraction stopwords). Fetched at
     runtime if absent, which an airgapped host cannot do — `download-models.sh`
     is what puts them in the package (issue #491)
-  - Word-level timestamps natively supported for all 100+ languages
 - Configuration files and templates
 - Installation and management scripts
 - Complete documentation

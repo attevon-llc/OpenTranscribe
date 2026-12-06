@@ -311,43 +311,45 @@ stages:
           frontend crash-looping on a Flower upstream scaled to 0).
         severity: blocking
 
-      # ─── Scenario D: the model downloader from an EMPTY cache ───────────
+      # ─── Scenario D: model provisioning from an EMPTY cache ──────────────
       # v0.6.0 shipped a scripts/download-models.py whose `pyannote` group
-      # exits 1 from a cold cache on EVERY host, CPU and GPU alike (synthetic
-      # sine-wave warm-up -> VAD finds no speech -> transformers 5.10.4 indexes
-      # an empty batch). A, B and C all passed: they install with
-      # OPENTRANSCRIBE_UNATTENDED=1, which skips the download outright, then
-      # seed a warm shared cache. So the command an interactive installer runs
-      # straight after install had never executed under any gate. Scenario D
-      # (scripts/release-tests/test-cold-model-download.sh) runs it from the
-      # IMAGE UNDER TEST, CPU-only, with this checkout's script mounted — the
+      # exits 1 from a cold cache on EVERY host, CPU and GPU alike. A, B and C
+      # all passed: they install with OPENTRANSCRIBE_UNATTENDED=1, which skips
+      # the download outright, then seed a warm shared cache. So the command an
+      # interactive installer runs straight after install had never executed
+      # under any gate. Provisioning is engine-only now (download-models.sh:
+      # `ot-engine models pull | convert | export-whisper | verify` for every
+      # manifest set, then the NLTK corpora). Scenario D
+      # (scripts/release-tests/test-cold-model-download.sh) runs that script
+      # from the IMAGES UNDER TEST, CPU-only, with this checkout's copy — the
       # exact pairing an installed user gets — and its evidence is read back
       # through scripts/release-tests/lib/cold-model-download.py.
       - id: cold-cache-model-download
         description: >-
-          Every DOWNLOAD_GROUPS group of download-models.py (read from the script,
-          never listed here) exits 0, each in its own container, from one empty
-          cache, CPU-only, in the image under test. Failing groups are named. A
-          subset run, a missing HUGGINGFACE_TOKEN, or an image not shown to be the
-          code under test is not-measured, never a pass.
+          scripts/download-models.sh exits 0 and logs no [ERROR] line, from one
+          empty cache, CPU-only, with the backend and engine images under test.
+          An image not shown to be the code under test is not-measured, never a
+          pass.
         severity: blocking
 
       - id: cold-cache-weights-present
         description: >-
-          An independent check of what that run left on disk: each group's weights
-          exist and are non-empty (HF hub snapshots, nltk corpora with no
-          multiply-linked file, sentence-transformers, the diar-native .onnx export). Exit codes alone are not
-          enough: the downloader treats 'partial' (redaction) and 'skipped'
-          (diar-native) as success.
+          An independent check of what that run left on disk: every pulled file
+          of every engine set at its pinned size, the converted GLiNER-PII
+          safetensors, the exported native Whisper layout, a verified marker
+          entry per set at the pinned revision, and the NLTK corpora with no
+          multiply-linked file. The engine's own `verify` is its own opinion of
+          itself; this is a second one.
         severity: blocking
 
       - id: cold-cache-nltk-hardlinks-fail-loudly
         description: >-
-          The nltk group run against a `cp -al` hardlink-seeded nltk_data either
-          exits non-zero NAMING the pathsec refusal, or exits 0 leaving a corpus nltk
-          opens. Exit 0 over multiply-linked files (which nltk >= 3.10 refuses at
-          runtime) is the silent shape that once failed every rehearsal
-          transcription with the cause visible only in a torn-down database.
+          The NLTK downloader run against a `cp -al` hardlink-seeded nltk_data
+          either exits non-zero NAMING the pathsec refusal, or exits 0 leaving a
+          corpus nltk opens. Exit 0 over multiply-linked files (which nltk >=
+          3.10 refuses at runtime) is the silent shape that once failed every
+          rehearsal transcription with the cause visible only in a torn-down
+          database.
         severity: blocking
 
       - id: arm64-web-legs-run

@@ -40,6 +40,7 @@ pub mod head;
 pub mod heads;
 pub mod layout;
 pub mod manifest;
+pub mod pair;
 pub mod parity;
 pub mod reference;
 pub mod weights;

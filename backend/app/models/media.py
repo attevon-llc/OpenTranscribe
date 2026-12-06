@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
+from sqlalchemy import ColumnElement
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy import Float
@@ -14,6 +15,8 @@ from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Text
+from sqlalchemy import exists
+from sqlalchemy import not_
 from sqlalchemy import text
 
 # ``TranscriptSegment`` declares a column literally named ``text``, which shadows
@@ -763,6 +766,22 @@ class Analytics(Base):
 
     # Relationships
     media_file: Mapped["MediaFile"] = relationship("MediaFile", back_populates="analytics")
+
+
+def exclude_open_live_files() -> ColumnElement[bool]:
+    """``media_file`` rows stuck-file recovery may look at: not a live file with a live session.
+
+    A file with ``live`` set whose session is not ``ended`` belongs to the live sweeper, which
+    finalises it from its checkpoints (plan section 6.6). A criterion, not a query, so the
+    recovery selectors of every layer can AND it in. ``media_file.live`` is read first (false for
+    almost every row), then the session is looked up by its unique ``media_file_id``.
+    """
+    from app.models.live_session import LiveSession  # live_session imports this module
+
+    open_session = exists().where(
+        LiveSession.media_file_id == MediaFile.id, LiveSession.state != "ended"
+    )
+    return not_(MediaFile.live.is_(True) & open_session)
 
 
 # Issue #1162: clear a file's infrastructure-requeue count on every terminal status write.

@@ -11,7 +11,7 @@
 //! on the [`Head`].
 
 use crate::audio::AudioDims;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
 use crate::manifest::Manifest;
 
@@ -63,6 +63,10 @@ pub const HEAD_CLS_W: &str = "head.cls.w";
 /// Classifier bias.
 pub const HEAD_CLS_B: &str = "head.cls.b";
 
+/// MPNet's relative attention bias, **transposed** against the checkpoint to `[heads][buckets]`
+/// (the `nattn_flash_relbias_h64` table; `relative_attention_bias.weight` is `[buckets, heads]`).
+pub const REL_BIAS: &str = "rel.bias";
+
 /// The name of a per-layer tensor.
 #[must_use]
 pub fn layer(index: usize, part: &str) -> String {
@@ -81,9 +85,14 @@ pub fn dense_b(k: usize) -> String {
     format!("head.dense.{k}.b")
 }
 
-/// Every tensor of a model, with its shape, in a fixed order.
+/// Every stored tensor of a model, with its shape, in a fixed order.
 #[must_use]
-pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_shapes(
+    family: Family,
+    dims: &Dims,
+    head: &Head,
+    relative: Option<&Relative>,
+) -> Vec<(String, Vec<usize>)> {
     use part::*;
     let (d, ffn) = (dims.hidden_size, dims.intermediate_size);
     let mut out: Vec<(String, Vec<usize>)> = vec![
@@ -112,6 +121,12 @@ pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, V
         ] {
             out.push((layer(i, p), shape));
         }
+    }
+    match relative {
+        Some(Relative::Buckets { buckets, .. }) => {
+            out.push((REL_BIAS.into(), vec![dims.num_heads, *buckets]));
+        }
+        None => {}
     }
     match head {
         Head::Classify { labels, .. } => {
@@ -191,7 +206,7 @@ pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(Stri
         out.push((name.to_string(), shape));
     }
     out.extend(
-        tensor_shapes(Family::Wav2vec2, dims, head)
+        tensor_shapes(Family::Wav2vec2, dims, head, None)
             .into_iter()
             .filter(|(n, _)| n.starts_with("layer.")),
     );
@@ -204,13 +219,18 @@ pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(Stri
     out
 }
 
-/// Every tensor a manifest's model has: [`wav2vec2_shapes`] for an audio model, else
+/// Every tensor a manifest's model stores: [`wav2vec2_shapes`] for an audio model, else
 /// [`tensor_shapes`].
 #[must_use]
 pub fn manifest_shapes(manifest: &Manifest) -> Vec<(String, Vec<usize>)> {
     match &manifest.audio {
         Some(audio) => wav2vec2_shapes(&manifest.dims, audio, &manifest.head),
-        None => tensor_shapes(manifest.family, &manifest.dims, &manifest.head),
+        None => tensor_shapes(
+            manifest.family,
+            &manifest.dims,
+            &manifest.head,
+            manifest.relative.as_ref(),
+        ),
     }
 }
 
@@ -237,7 +257,7 @@ mod tests {
             labels: vec!["a".into(), "b".into()],
             activation: Activation::Softmax,
         };
-        let shapes = tensor_shapes(Family::Distilbert, &dims, &head);
+        let shapes = tensor_shapes(Family::Distilbert, &dims, &head, None);
         assert!(shapes.iter().all(|(n, _)| n != EMB_TYPE));
         assert!(shapes.contains(&(layer(0, part::QKV_W), vec![24, 8])));
         assert!(shapes.contains(&(HEAD_CLS_W.to_string(), vec![2, 8])));

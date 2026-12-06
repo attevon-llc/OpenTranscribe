@@ -1,4 +1,5 @@
-//! Checkpoint tensors to the layout of [`crate::layout`]: renamed per family, Q/K/V fused.
+//! Checkpoint tensors to the layout of [`crate::layout`]: renamed per family, Q/K/V fused,
+//! MPNet's relative bias table transposed to the kernel's `[heads][buckets]`.
 
 use ot_whisper::st::MappedSafetensors;
 
@@ -6,7 +7,7 @@ use super::ExportError;
 use ot_whisper::export::snapshot::HfWeights;
 
 use super::hf::no_safetensors;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
 use crate::layout::{self, part};
 
@@ -41,6 +42,17 @@ const BERT_LAYER: LayerNames = LayerNames {
     mlp_ln: "output.LayerNorm",
 };
 
+const MPNET_LAYER: LayerNames = LayerNames {
+    q: "attention.attn.q",
+    k: "attention.attn.k",
+    v: "attention.attn.v",
+    out: "attention.attn.o",
+    attn_ln: "attention.LayerNorm",
+    fc1: "intermediate.dense",
+    fc2: "output.dense",
+    mlp_ln: "output.LayerNorm",
+};
+
 const DISTILBERT_LAYER: LayerNames = LayerNames {
     q: "attention.q_lin",
     k: "attention.k_lin",
@@ -52,18 +64,20 @@ const DISTILBERT_LAYER: LayerNames = LayerNames {
     mlp_ln: "output_layer_norm",
 };
 
+/// What the export converts: family, dimensions, head and relative attention.
+pub(super) type Model<'a> = (Family, &'a Dims, &'a Head, Option<&'a Relative>);
+
 /// Every tensor of the export, in layout order, each checked against the layout's shape.
 pub(super) fn convert(
-    family: Family,
-    dims: &Dims,
-    head: &Head,
+    (family, dims, head, relative): Model<'_>,
     weights: &HfWeights,
     dense_dirs: &[std::path::PathBuf],
 ) -> Result<Vec<Tensor>, ExportError> {
     let mut by_name = encoder_tensors(family, dims, weights)?;
+    by_name.extend(relative_tensors(relative, dims, weights)?);
     by_name.extend(head_tensors(family, head, weights, dense_dirs)?);
     let mut out = Vec::new();
-    for (name, shape) in layout::tensor_shapes(family, dims, head) {
+    for (name, shape) in layout::tensor_shapes(family, dims, head, relative) {
         let at = by_name
             .iter()
             .position(|(n, _, _)| *n == name)
@@ -102,6 +116,7 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
     let (stack, names) = match family {
         Family::Distilbert => ("transformer.layer", &DISTILBERT_LAYER),
         Family::Bert | Family::Roberta => ("encoder.layer", &BERT_LAYER),
+        Family::Mpnet => ("encoder.layer", &MPNET_LAYER),
         Family::Wav2vec2 => return Err(audio_family()),
     };
     for i in 0..dims.num_layers {
@@ -141,6 +156,31 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
         }
     }
     Ok(out)
+}
+
+/// MPNet's bias table, transposed from `[buckets, heads]` to `[heads, buckets]`.
+fn relative_tensors(
+    relative: Option<&Relative>,
+    dims: &Dims,
+    w: &HfWeights,
+) -> Result<Vec<Tensor>, ExportError> {
+    Ok(match relative {
+        None => Vec::new(),
+        Some(Relative::Buckets { buckets, .. }) => {
+            let (shape, values) = w.f32("encoder.relative_attention_bias.weight")?;
+            let heads = dims.num_heads;
+            if shape != [*buckets, heads] {
+                return Err(ExportError::Invalid(format!(
+                    "relative_attention_bias has shape {shape:?}, not [{buckets}, {heads}]"
+                )));
+            }
+            let transposed = (0..heads)
+                .flat_map(|h| (0..*buckets).map(move |b| (h, b)))
+                .map(|(h, b)| values[b * heads + h])
+                .collect();
+            vec![(layout::REL_BIAS.into(), vec![heads, *buckets], transposed)]
+        }
+    })
 }
 
 fn take_fused(out: &mut Vec<Tensor>, name: String, (shape, values): (Vec<usize>, Vec<f32>)) {
@@ -189,6 +229,11 @@ fn head_tensors(
                 Family::Bert => (bert_pool.as_str(), "classifier"),
                 Family::Roberta => ("classifier.dense", "classifier.out_proj"),
                 Family::Distilbert => ("pre_classifier", "classifier"),
+                Family::Mpnet => {
+                    return Err(ExportError::Unsupported(format!(
+                        "a {family:?} sequence classifier (no app model is one)"
+                    )));
+                }
                 Family::Wav2vec2 => return Err(audio_family()),
             };
             for (dst, src) in [

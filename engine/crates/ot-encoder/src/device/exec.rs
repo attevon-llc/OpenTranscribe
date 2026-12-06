@@ -127,7 +127,7 @@ impl Exec<'_> {
             Op::Linear { gemm, relu } => self.linear(gemm, *relu)?,
             Op::LinearF32(gemm) => self.classifier(gemm)?,
             Op::DenseF32(gemm) => self.dense(gemm)?,
-            Op::Attention { .. } => self.attention(op, key)?,
+            Op::Attention { .. } | Op::RelBiasAttention { .. } => self.attention(op, key)?,
             Op::AddLayerNorm { .. } => self.add_layernorm(op)?,
             Op::Gelu { x } | Op::Tanh { x } => {
                 let s = &mut self.arena.half[half_index(x.buf)?];
@@ -180,15 +180,30 @@ impl Exec<'_> {
     }
 
     fn attention(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
-        let Op::Attention {
-            qkv,
-            out,
-            d,
-            head_dim,
-            scale,
-        } = op
-        else {
-            return Err(EncoderError::Device("not an attention".into()));
+        let (qkv, out, d, head_dim, scale, table) = match op {
+            Op::Attention {
+                qkv,
+                out,
+                d,
+                head_dim,
+                scale,
+            } => (qkv, out, d, *head_dim, scale, None),
+            Op::RelBiasAttention {
+                qkv,
+                out,
+                d,
+                head_dim,
+                scale,
+                table,
+            } => (
+                qkv,
+                out,
+                d,
+                *head_dim,
+                scale,
+                Some(self.weights.float(table)?),
+            ),
+            _ => return Err(EncoderError::Device("not an attention".into())),
         };
         let a = &mut *self.arena;
         let (q, o) = split(&mut a.half, half_index(qkv.buf)?, half_index(out.buf)?)
@@ -199,15 +214,15 @@ impl Exec<'_> {
             batch: key.class,
             seq: key.bucket,
             d: *d,
-            head_dim: *head_dim,
+            head_dim,
             scale: *scale,
         };
-        self.device.kernels.attn.launch(
-            self.device.runtime.stream(),
-            (&q, &lens),
-            &mut o.slice_mut(..out.len),
-            shape,
-        )?;
+        let (attn, stream) = (&self.device.kernels.attn, self.device.runtime.stream());
+        let mut o = o.slice_mut(..out.len);
+        match table {
+            None => attn.launch(stream, (&q, &lens), &mut o, shape)?,
+            Some(bias) => attn.launch_relbias(stream, (&q, &lens, &bias), &mut o, shape)?,
+        }
         Ok(())
     }
 

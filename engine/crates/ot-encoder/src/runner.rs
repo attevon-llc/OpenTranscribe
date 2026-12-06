@@ -6,7 +6,7 @@
 use crate::backend::Output;
 use crate::batch::TokenBatch;
 use crate::error::EncoderError;
-use crate::families::bert;
+use crate::families;
 use crate::graph::{self, PassKey};
 use crate::heads::device::{TailWeights, concat, finish};
 use crate::manifest::Manifest;
@@ -21,8 +21,8 @@ pub struct Programs {
 }
 
 impl Programs {
-    /// The programs of `manifest`. The CUDA backend checks [`bert::support`] first; the host
-    /// emulation runs any width.
+    /// The programs of `manifest`. The CUDA backend checks [`families::support`] first; the
+    /// host emulation runs any width.
     ///
     /// # Errors
     ///
@@ -51,7 +51,7 @@ impl Programs {
             Some(i) => i,
             None => {
                 let program =
-                    bert::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
+                    families::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
                 self.built.push(program);
                 self.built.len() - 1
             }

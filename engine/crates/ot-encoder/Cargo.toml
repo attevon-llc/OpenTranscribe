@@ -1,6 +1,6 @@
 [package]
 name = "ot-encoder"
-description = "Native encoder runtime for the text and audio models (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2): weight export and loading, the FP32 host reference, heads, the wav2vec2 device path, and the backend traits the CPU and CUDA paths implement."
+description = "Native encoder runtime for the text and audio models (BERT, RoBERTa/XLM-R, DistilBERT, MPNet, wav2vec2): weight export and loading, the FP32 host reference, heads, the device paths, and the backend traits the CPU and CUDA paths implement."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

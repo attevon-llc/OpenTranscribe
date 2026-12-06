@@ -21,6 +21,7 @@ use std::sync::Mutex;
 
 use ot_nn::reference::attn::{LenAttention, masked};
 use ot_nn::reference::embed::{EmbedInputs, EmbedShape, embed_ln, sums};
+use ot_nn::reference::relbias;
 use ot_nn::reference::{head as nn_head, pool as nn_pool};
 use ot_whisper::reference::enc::round_f16;
 
@@ -82,7 +83,7 @@ impl Emulator {
     ) -> Result<Self, WeightsError> {
         let m: &Manifest = src.manifest();
         let mut weights = HashMap::new();
-        for (name, _) in layout::tensor_shapes(m.family, &m.dims, &m.head) {
+        for (name, _) in layout::manifest_shapes(m) {
             let mut values = src.tensor_f32(&name)?;
             if !keep_f32.contains(&name) {
                 precision.round_all(&mut values);
@@ -250,6 +251,7 @@ impl Emulator {
                 p.round_all(&mut y);
                 self.put(*out, &y)?;
             }
+            Op::RelBiasAttention { .. } => self.relbias(op, class)?,
             Op::AddLayerNorm { x, dx, w, b, eps } => {
                 let mut sum = self.get(*x)?;
                 add_inplace(&mut sum, &self.get(*dx)?);
@@ -310,6 +312,34 @@ impl Emulator {
             }
         }
         Ok(())
+    }
+}
+
+impl Emulator {
+    /// MPNet's attention with its relative position bias.
+    fn relbias(&mut self, op: &Op, class: usize) -> Result<(), EncoderError> {
+        let Op::RelBiasAttention {
+            qkv,
+            out,
+            d,
+            head_dim,
+            scale,
+            table,
+        } = op
+        else {
+            return Err(EncoderError::Device("not a relative-bias attention".into()));
+        };
+        let lens = self.inputs()?.lens.clone();
+        let shape = LenAttention {
+            batch: class,
+            seq: qkv.len / (3 * d * class).max(1),
+            d: *d,
+            head_dim: *head_dim,
+            scale: *scale,
+        };
+        let mut y = relbias::attention(&self.get(*qkv)?, &lens, self.weight(table)?, shape);
+        self.precision.round_all(&mut y);
+        self.put(*out, &y)
     }
 }
 

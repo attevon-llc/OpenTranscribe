@@ -6,8 +6,8 @@
 //!
 //! What lives here:
 //!
-//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2) and their
-//!   dimensions, read from a Hugging Face `config.json`.
+//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, MPNet, wav2vec2), their
+//!   dimensions and relative attention, read from a Hugging Face `config.json`.
 //! - [`audio`]: wav2vec2's front end dimensions and [`audio::AudioBatch`], the unpadded clips an
 //!   audio model takes instead of token ids.
 //! - [`head`]: what a model computes on top of the encoder: a sequence classifier (toxicity),

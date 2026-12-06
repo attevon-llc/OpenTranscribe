@@ -1,7 +1,7 @@
-//! The CUDA backend on the three real models against their Python oracles (the E-n leg, plan
+//! The CUDA backend on the real models against their Python oracles (the E-n leg, plan
 //! section 5.3; thresholds of section 3.1 rows 7, 12 and 14): toxic-bert's scores within 2e-3,
-//! the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's rows at cosine 0.9999 or
-//! better. Graph replays must equal the eager pass bit for bit, and a batch of several passes
+//! the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's and all-mpnet-base-v2's
+//! rows at cosine 0.9999 or better. Graph replays must equal the eager pass bit for bit, and a batch of several passes
 //! must give each row what it gets alone.
 //!
 //! Runs only with `OT_ENCODER_REQUIRE_GPU=1` (then it fails rather than skips without a GPU or
@@ -10,8 +10,12 @@
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \
 //! OT_ENCODER_REAL_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real \
-//!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture
+//! OT_ENCODER_RELPOS_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-relpos \
+//!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture --test-threads 1
 //! ```
+//!
+//! The MPNet oracle is `scripts/encoder_oracle/relpos_refs.py real`, checked against
+//! `tests/fixtures/real-relpos/MANIFEST.sha256` before it is read.
 
 #![expect(
     clippy::unwrap_used,
@@ -60,7 +64,29 @@ fn load(
     model: &str,
     launch: Launch,
 ) -> (CudaEncoder, TokenBatch, PathBuf) {
-    let dir = PathBuf::from(std::env::var("OT_ENCODER_REAL_DIR").unwrap()).join(model);
+    load_from(device, ("OT_ENCODER_REAL_DIR", model), launch)
+}
+
+/// all-mpnet-base-v2 at e8c3b32e: its `model.safetensors` blob.
+const MPNET_SHA256: &str = "78c0197b6159d92658e319bc1d72e4c73a9a03dd03815e70e555c5ef05615658";
+
+/// Fails unless `path` hashes to `sha`: the leg runs the pinned weights or none.
+fn pinned(path: &std::path::Path, sha: &str) {
+    use sha2::{Digest, Sha256};
+    let got: String = Sha256::digest(std::fs::read(path).unwrap())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(got, sha, "{}: not the pinned weights", path.display());
+}
+
+/// [`load`] from the directory `env` names.
+fn load_from(
+    device: &Arc<EncoderDevice>,
+    (env, model): (&str, &str),
+    launch: Launch,
+) -> (CudaEncoder, TokenBatch, PathBuf) {
+    let dir = PathBuf::from(std::env::var(env).unwrap()).join(model);
     let inputs: Inputs =
         serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json")).unwrap()).unwrap();
     let options = ExportOptions {
@@ -170,4 +196,87 @@ fn a_batch_of_several_passes_gives_each_row_its_own_result() {
             );
         }
     }
+}
+
+/// The relative-position oracles, checked against their committed manifest.
+fn relpos_dir() -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let dir = PathBuf::from(std::env::var("OT_ENCODER_RELPOS_DIR").unwrap());
+    let listing = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/real-relpos/MANIFEST.sha256"),
+    )
+    .unwrap();
+    for line in listing.lines() {
+        let (sha, path) = line.split_once("  ").unwrap();
+        let got: String = Sha256::digest(std::fs::read(dir.join(path)).unwrap())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(got, sha, "{path}: not the oracle the manifest names");
+    }
+    dir
+}
+
+/// Graphs, a replay and the eager pass of `model`'s oracle batch; the replay's output.
+fn replay_matches_eager(
+    device: &Arc<EncoderDevice>,
+    model: &str,
+) -> (CudaEncoder, TokenBatch, PathBuf, Output) {
+    let (graphs, batch, oracle) =
+        load_from(device, ("OT_ENCODER_RELPOS_DIR", model), Launch::Graphs);
+    let (eager, _, _) = load_from(device, ("OT_ENCODER_RELPOS_DIR", model), Launch::Eager);
+    let first = graphs.run(&batch).unwrap();
+    let start = std::time::Instant::now();
+    let replay = graphs.run(&batch).unwrap();
+    let ms = start.elapsed().as_secs_f64() * 1e3;
+    assert_eq!(
+        first, replay,
+        "{model}: the replay differs from the first run"
+    );
+    let start = std::time::Instant::now();
+    let eager_out = eager.run(&batch).unwrap();
+    let eager_ms = start.elapsed().as_secs_f64() * 1e3;
+    assert_eq!(eager_out, replay, "{model}: graphs differ from eager");
+    eprintln!(
+        "{model}: {} rows, lengths {}..{}, {} graphs; replay {ms:.2} ms, eager {eager_ms:.2} ms",
+        batch.rows(),
+        batch.lengths().iter().min().unwrap(),
+        batch.lengths().iter().max().unwrap(),
+        graphs.graphs().unwrap(),
+    );
+    (graphs, batch, oracle, replay)
+}
+
+/// all-mpnet-base-v2 at e8c3b32e in the parity sets' Hub cache.
+const MPNET_SNAPSHOT: &str = "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/hf-home/hub/models--sentence-transformers--all-mpnet-base-v2/snapshots/e8c3b32edf5434bc2275fc9bab85f82640a19130";
+
+/// all-mpnet-base-v2's embeddings against `SentenceTransformer.encode`.
+fn check_mpnet(model: &str) {
+    let Some(device) = device() else {
+        return;
+    };
+    relpos_dir();
+    pinned(
+        &PathBuf::from(MPNET_SNAPSHOT).join("model.safetensors"),
+        MPNET_SHA256,
+    );
+    let (_, _, oracle, replay) = replay_matches_eager(&device, model);
+    let want = oracle_output(&oracle, &replay).unwrap();
+    let a = compare_outputs(&replay, &want).unwrap();
+    eprintln!("{model}: {a:?}");
+    assert!(
+        a.min_cosine.is_some_and(|m| m >= 0.9999),
+        "{model} cosine: {a:?}"
+    );
+}
+
+#[test]
+fn all_mpnet_rows_at_the_128_token_window_reach_the_cosine_bar() {
+    check_mpnet("mpnet-w128");
+}
+
+#[test]
+fn all_mpnet_rows_at_its_384_token_limit_reach_the_cosine_bar() {
+    check_mpnet("mpnet-w384");
 }

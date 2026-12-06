@@ -1,9 +1,10 @@
-//! The FP32 host reference of the BERT family: BERT, RoBERTa/XLM-R and DistilBERT.
+//! The FP32 host reference of the token families: BERT, RoBERTa/XLM-R, DistilBERT and MPNet.
 //!
-//! One block for all three (`BertLayer`, `XLMRobertaLayer` and DistilBERT's `TransformerBlock`
-//! compute the same thing): fused QKV, masked self-attention, output projection, `LN(x + ·)`,
-//! GELU MLP, `LN(x + ·)`. The families differ in the embedding layer only
-//! ([`crate::config::position_ids`], token types or none) and in the head, which
+//! One block for all of them (`BertLayer`, `XLMRobertaLayer`, DistilBERT's `TransformerBlock`
+//! and `MPNetLayer` compute the same thing around their attention): fused QKV, masked
+//! self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)`. The families differ in
+//! the embedding layer ([`crate::config::position_ids`], token types or none), in the attention
+//! (plain, or MPNet's bucketed bias, [`super::relative`]) and in the head, which
 //! [`crate::heads`] computes. It reads the exported layout through [`TensorSource`], so it checks
 //! the exporter as well as the arithmetic.
 
@@ -17,6 +18,7 @@ use crate::layout::{self, part};
 use crate::manifest::Manifest;
 use crate::reference::Stages;
 use crate::reference::ops::{add_layer_norm, gelu_erf, layer_norm_eps, linear, self_attention};
+use crate::reference::relative::HostRelative;
 use crate::weights::{TensorSource, WeightsError};
 
 /// A weight matrix and its bias.
@@ -57,9 +59,22 @@ impl Layer {
 /// self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)` (`BertLayer`,
 /// `Wav2Vec2EncoderLayer`).
 pub(crate) fn post_ln_block(layer: &Layer, x: &mut [f32], seq: usize, len: usize, dims: &Dims) {
+    let heads = dims.num_heads;
+    post_ln_block_with(layer, x, dims, &|qkv| {
+        self_attention(qkv, seq, len, dims.hidden_size, heads)
+    });
+}
+
+/// [`post_ln_block`] with the attention `attend` (the fused `[seq][3d]` in, `[seq][d]` out).
+fn post_ln_block_with(
+    layer: &Layer,
+    x: &mut [f32],
+    dims: &Dims,
+    attend: &dyn Fn(&[f32]) -> Vec<f32>,
+) {
     let (d, eps) = (dims.hidden_size, dims.layer_norm_eps);
     let qkv = linear(x, d, &layer.qkv.0, Some(&layer.qkv.1));
-    let attended = self_attention(&qkv, seq, len, d, dims.num_heads);
+    let attended = attend(&qkv);
     let mut h = linear(&attended, d, &layer.out.0, Some(&layer.out.1));
     add_layer_norm(&mut h, x, d, (&layer.attn_ln.0, &layer.attn_ln.1), eps);
     let mut f = linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1));
@@ -78,6 +93,7 @@ pub struct HostEncoder {
     types: Option<Vec<f32>>,
     emb_ln: Linear,
     layers: Vec<Layer>,
+    relative: Option<HostRelative>,
     head: HeadWeights,
 }
 
@@ -102,6 +118,7 @@ impl HostEncoder {
         Ok(Self {
             word: get(layout::EMB_WORD)?,
             pos: get(layout::EMB_POS)?,
+            relative: HostRelative::new(src)?,
             types: if manifest.family.has_token_types() {
                 Some(get(layout::EMB_TYPE)?)
             } else {
@@ -134,7 +151,7 @@ impl HostEncoder {
         for (k, layer) in self.layers.iter().enumerate() {
             for (r, row) in x.chunks_exact_mut(seq * d).enumerate() {
                 let len = batch.lengths().get(r).copied().unwrap_or(seq);
-                self.block(layer, row, seq, len);
+                self.block(layer, row, (seq, len));
             }
             if let Some(s) = stages.as_deref_mut() {
                 s.insert(format!("layer{k}"), x.clone());
@@ -174,8 +191,14 @@ impl HostEncoder {
     }
 
     /// One post-LN block over one row `[seq][d]` with `len` valid keys.
-    fn block(&self, layer: &Layer, x: &mut [f32], seq: usize, len: usize) {
-        post_ln_block(layer, x, seq, len, &self.manifest.dims);
+    fn block(&self, layer: &Layer, x: &mut [f32], (seq, len): (usize, usize)) {
+        let dims = &self.manifest.dims;
+        match &self.relative {
+            None => post_ln_block(layer, x, seq, len, dims),
+            Some(relative) => post_ln_block_with(layer, x, dims, &|qkv| {
+                relative.attend(qkv, (seq, len), dims)
+            }),
+        }
     }
 
     /// The forward pass and the head, recording `stages` when given.

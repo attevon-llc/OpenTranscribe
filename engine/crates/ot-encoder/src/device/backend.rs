@@ -15,7 +15,7 @@ use super::weights::DeviceWeights;
 use crate::backend::{EncoderBackend, Output};
 use crate::batch::TokenBatch;
 use crate::error::EncoderError;
-use crate::families::bert;
+use crate::families;
 use crate::graph::GraphSlots;
 use crate::heads::device::{DenseWeights, TailWeights, tail_weights};
 use crate::manifest::Manifest;
@@ -48,7 +48,7 @@ impl CudaEncoder {
     /// # Errors
     ///
     /// [`EncoderError::Unsupported`] when the model does not fit the kernels
-    /// ([`bert::support`]); [`EncoderError::Weights`] or [`EncoderError::Device`] when a tensor
+    /// ([`families::support`]); [`EncoderError::Weights`] or [`EncoderError::Device`] when a tensor
     /// cannot be read or uploaded.
     pub fn new(
         device: Arc<EncoderDevice>,
@@ -56,7 +56,7 @@ impl CudaEncoder {
         launch: Launch,
     ) -> Result<Self, EncoderError> {
         let manifest = src.manifest().clone();
-        bert::support(&manifest).map_err(EncoderError::Unsupported)?;
+        families::support(&manifest).map_err(EncoderError::Unsupported)?;
         let mut programs = Programs::new(&manifest)?;
         device.reserve(programs.arena_sizes()?)?;
         let weights =

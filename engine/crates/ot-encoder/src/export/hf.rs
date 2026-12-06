@@ -3,7 +3,7 @@
 //! sentence-transformers model `modules.json` with its module folders.
 //!
 //! Field references: the `transformers` 5.10.4 configuration classes (`BertConfig`,
-//! `XLMRobertaConfig`, `DistilBertConfig`), the `model.safetensors.index.json` weight map the Hub
+//! `XLMRobertaConfig`, `DistilBertConfig`, `MPNetConfig`), the `model.safetensors.index.json` weight map the Hub
 //! writes for sharded checkpoints, and sentence-transformers 5.7.0's module files
 //! (`modules.json`; `Pooling`'s `config.json` in both the current `pooling_mode` form and the
 //! legacy `pooling_mode_*_tokens` booleans; `Dense`'s `config.json` and `model.safetensors`).
@@ -15,7 +15,7 @@ use ot_whisper::export::snapshot::{HfWeights, read_json};
 use serde::Deserialize;
 
 use super::ExportError;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::{Activation, DenseActivation, DenseLayer, Head, PoolerActivation, Pooling};
 
 /// `config.json`, the fields the runtime reads, under both naming schemes.
@@ -46,6 +46,8 @@ pub(super) struct HfConfig {
     problem_type: Option<String>,
     sbert_ce_default_activation_function: Option<String>,
     sentence_transformers: Option<HashMap<String, serde_json::Value>>,
+    // MPNet.
+    relative_attention_num_buckets: Option<usize>,
 }
 
 fn need(value: Option<usize>, name: &str) -> Result<usize, ExportError> {
@@ -58,7 +60,7 @@ impl HfConfig {
             .filter(|f| !f.is_audio())
             .ok_or_else(|| {
                 ExportError::Unsupported(format!(
-                    "model_type `{}` (bert, roberta, xlm-roberta, distilbert)",
+                    "model_type `{}` (bert, roberta, xlm-roberta, distilbert, mpnet)",
                     self.model_type
                 ))
             })
@@ -67,7 +69,7 @@ impl HfConfig {
     pub(super) fn dims(&self, family: Family) -> Result<Dims, ExportError> {
         let act = match family {
             Family::Distilbert => self.activation.as_deref(),
-            Family::Bert | Family::Roberta => self.hidden_act.as_deref(),
+            Family::Bert | Family::Roberta | Family::Mpnet => self.hidden_act.as_deref(),
             Family::Wav2vec2 => {
                 return Err(ExportError::Unsupported(
                     "wav2vec2 exports in export::wav2vec2".into(),
@@ -109,13 +111,40 @@ impl HfConfig {
                 intermediate_size: need(self.intermediate_size, "intermediate_size")?,
                 vocab_size: self.vocab_size,
                 max_position_embeddings: self.max_position_embeddings,
-                type_vocab_size: need(self.type_vocab_size, "type_vocab_size")?,
+                type_vocab_size: match family {
+                    // MPNetConfig has no token types.
+                    Family::Mpnet => 0,
+                    _ => need(self.type_vocab_size, "type_vocab_size")?,
+                },
                 layer_norm_eps: self.layer_norm_eps.unwrap_or(1e-12),
                 pad_token_id: self.pad_token_id.unwrap_or(0),
             }
         };
+        // `MPNetEmbeddings.padding_idx = 1` regardless of the config: positions and the mask
+        // follow id 1, so another pad id would disagree with the model.
+        if family == Family::Mpnet && dims.pad_token_id != 1 {
+            return Err(ExportError::Unsupported(format!(
+                "MPNet pad_token_id {} (the model hard-codes padding_idx 1)",
+                dims.pad_token_id
+            )));
+        }
         dims.validate(family).map_err(ExportError::Invalid)?;
         Ok(dims)
+    }
+
+    /// The relative attention of an MPNet config, `None` for any other family:
+    /// `compute_position_bias` always buckets 32 to distance 128, so the table must have 32 rows.
+    pub(super) fn relative(&self, family: Family) -> Result<Option<Relative>, ExportError> {
+        let refuse = |what: String| Err(ExportError::Unsupported(what));
+        match family {
+            Family::Mpnet => match self.relative_attention_num_buckets.unwrap_or(32) {
+                32 => Ok(Some(Relative::MPNET)),
+                n => refuse(format!(
+                    "MPNet with {n} relative buckets (the model buckets 32)"
+                )),
+            },
+            _ => Ok(None),
+        }
     }
 
     /// The classifier head of a `*ForSequenceClassification` checkpoint.
@@ -134,7 +163,9 @@ impl HfConfig {
         Ok(Head::Classify {
             pooler: match family {
                 Family::Distilbert => PoolerActivation::Relu,
-                Family::Bert | Family::Roberta | Family::Wav2vec2 => PoolerActivation::Tanh,
+                Family::Bert | Family::Roberta | Family::Mpnet | Family::Wav2vec2 => {
+                    PoolerActivation::Tanh
+                }
             },
             activation: self.activation_fn(labels.len())?,
             labels,
@@ -352,24 +383,30 @@ pub(super) fn st_max_seq_length(dir: &Path) -> Result<Option<usize>, ExportError
     Ok(cfg.max_seq_length)
 }
 
-/// Opens the snapshot's weights through `ot_whisper`'s shared reader, with the base model's
-/// prefix of a task checkpoint (`bert.`, `roberta.`, `distilbert.`) or none for a bare model
-/// save. A folder with pickle weights only is refused here, before anything is mapped.
-pub(super) fn open_weights(dir: &Path, family: Family) -> Result<HfWeights, ExportError> {
+/// The base model's prefix in a task checkpoint of `family` (`bert.`, `roberta.`, ...).
+pub(super) fn base_prefix(family: Family) -> &'static str {
+    match family {
+        Family::Bert => "bert.",
+        Family::Roberta => "roberta.",
+        Family::Distilbert => "distilbert.",
+        Family::Wav2vec2 => "wav2vec2.",
+        Family::Mpnet => "mpnet.",
+    }
+}
+
+/// Opens the snapshot's weights through `ot_whisper`'s shared reader, the encoder's tensors
+/// under the first of `prefixes` that has them (a task checkpoint's base prefix, `""` for a
+/// bare model save). A folder with pickle weights only is refused
+/// here, before anything is mapped.
+pub(super) fn open_weights(dir: &Path, prefixes: &[&str]) -> Result<HfWeights, ExportError> {
     if !dir.join("model.safetensors").is_file()
         && !dir.join("model.safetensors.index.json").is_file()
     {
         return Err(no_safetensors(dir));
     }
-    let base = match family {
-        Family::Bert => "bert.",
-        Family::Roberta => "roberta.",
-        Family::Distilbert => "distilbert.",
-        Family::Wav2vec2 => "wav2vec2.",
-    };
     Ok(HfWeights::open(
         dir,
-        &[base, ""],
+        prefixes,
         "embeddings.word_embeddings.weight",
     )?)
 }

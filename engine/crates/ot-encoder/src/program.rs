@@ -124,6 +124,22 @@ pub enum Op {
         /// Score scale.
         scale: f32,
     },
+    /// `nattn_flash_relbias_h64`: [`Op::Attention`] at heads of 64 with MPNet's relative
+    /// position bias, the FP32 `[heads][32]` table `table`, added to each scaled score.
+    RelBiasAttention {
+        /// Fused `[tokens][3d]`.
+        qkv: Region,
+        /// `[tokens][d]`.
+        out: Region,
+        /// Model width.
+        d: usize,
+        /// Head width (the kernel takes 64; the host emulation any).
+        head_dim: usize,
+        /// Score scale, `1 / sqrt(head_dim)`.
+        scale: f32,
+        /// The bias table's layout name ([`crate::layout::REL_BIAS`]).
+        table: String,
+    },
     /// `wenc_add_layernorm`: `x = x + dx`, then `dx = LN(x)`.
     AddLayerNorm {
         /// The residual, overwritten with the sum.
@@ -326,13 +342,16 @@ impl Program {
         s
     }
 
-    /// The weights the device keeps in FP32 (the classifier bias, `Dense` layers); every other
-    /// tensor is FP16.
+    /// The weights the device keeps in FP32 (the classifier bias, `Dense` layers, MPNet's bias
+    /// table); every other tensor is FP16.
     #[must_use]
     pub fn f32_weights(&self) -> Vec<String> {
         let mut out = Vec::new();
         for op in &self.ops {
             match op {
+                Op::RelBiasAttention { table, .. } if !out.contains(table) => {
+                    out.push(table.clone());
+                }
                 Op::LinearF32(g) => out.extend(g.b.iter().cloned()),
                 Op::DenseF32(g) => {
                     out.push(g.w.clone());
@@ -354,7 +373,9 @@ impl Op {
             Self::Linear { gemm, .. } | Self::LinearF32(gemm) | Self::DenseF32(gemm) => {
                 vec![gemm.x, gemm.y]
             }
-            Self::Attention { qkv, out, .. } => vec![*qkv, *out],
+            Self::Attention { qkv, out, .. } | Self::RelBiasAttention { qkv, out, .. } => {
+                vec![*qkv, *out]
+            }
             Self::AddLayerNorm { x, dx, .. } => vec![*x, *dx],
             Self::Gelu { x }
             | Self::Tanh { x }

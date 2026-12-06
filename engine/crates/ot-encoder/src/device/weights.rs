@@ -3,8 +3,8 @@
 //! Every tensor is FP16, rounded to nearest even from the export (an FP16 export round-trips
 //! exactly, an FP32 one is rounded as `ot_whisper::cuda::weights` rounds Whisper's), except the
 //! ones the heads keep in FP32 ([`crate::program::Program::f32_weights`]: the classifier bias the
-//! FP32-output product adds, the `Dense` layer's FP32 product). Each tensor is its own
-//! allocation, so each starts on cuBLASLt's 16-byte boundary.
+//! FP32-output product adds, the `Dense` layer's FP32 product, MPNet's relative bias table).
+//! Each tensor is its own allocation, so each starts on cuBLASLt's 16-byte boundary.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,7 +38,7 @@ impl DeviceWeights {
     ) -> Result<Self, EncoderError> {
         let m = src.manifest();
         let (mut half, mut float) = (HashMap::new(), HashMap::new());
-        for (name, _) in layout::tensor_shapes(m.family, &m.dims, &m.head) {
+        for (name, _) in layout::manifest_shapes(m) {
             let values = src.tensor_f32(&name)?;
             if keep_f32.contains(&name) {
                 float.insert(name, stream.clone_htod(&values).map_err(device_error)?);

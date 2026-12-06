@@ -24,6 +24,9 @@ pub enum Family {
     /// wav2vec2 with the post-LN encoder (`do_stable_layer_norm = false`): PCM in, no
     /// vocabulary, no position table (positions come from a convolution).
     Wav2vec2,
+    /// MPNet (`modeling_mpnet.py`): RoBERTa's positions (`padding_idx` 1), no token types, and
+    /// a relative position bias added to every layer's scores ([`Relative::Buckets`]).
+    Mpnet,
 }
 
 impl Family {
@@ -35,6 +38,7 @@ impl Family {
             "roberta" | "xlm-roberta" => Some(Self::Roberta),
             "distilbert" => Some(Self::Distilbert),
             "wav2vec2" => Some(Self::Wav2vec2),
+            "mpnet" => Some(Self::Mpnet),
             _ => None,
         }
     }
@@ -43,6 +47,12 @@ impl Family {
     #[must_use]
     pub fn has_token_types(self) -> bool {
         matches!(self, Self::Bert | Self::Roberta)
+    }
+
+    /// Whether a model's own attention is relative: the family has a [`Relative`] setting.
+    #[must_use]
+    pub fn is_relative(self) -> bool {
+        matches!(self, Self::Mpnet)
     }
 
     /// Whether the model takes PCM rather than token ids.
@@ -88,7 +98,7 @@ impl Dims {
     #[must_use]
     pub fn max_tokens(&self, family: Family) -> usize {
         match family {
-            Family::Roberta => self
+            Family::Roberta | Family::Mpnet => self
                 .max_position_embeddings
                 .saturating_sub(self.pad_token_id as usize + 1),
             Family::Bert | Family::Distilbert => self.max_position_embeddings,
@@ -149,6 +159,42 @@ impl Dims {
     }
 }
 
+/// A model's relative attention, as its `config.json` sets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Relative {
+    /// MPNet's T5-style bias: `key - query` bucketed (`relative_position_bucket`) and looked up
+    /// per head in `rel.bias` (`[heads][buckets]`), added to the scaled scores. Positions are
+    /// `0..seq`, padding included (`MPNetEncoder.compute_position_bias`).
+    Buckets {
+        /// Buckets (`relative_attention_num_buckets`; `compute_position_bias` uses 32).
+        buckets: usize,
+        /// Distance from which every pair shares the last bucket (`max_distance`, 128).
+        max_distance: usize,
+    },
+}
+
+impl Relative {
+    /// MPNet's only setting (`compute_position_bias(num_buckets=32)`, `max_distance=128`).
+    pub const MPNET: Self = Self::Buckets {
+        buckets: 32,
+        max_distance: 128,
+    };
+
+    /// Checks the setting belongs to `family`.
+    ///
+    /// # Errors
+    ///
+    /// A message naming the mismatch.
+    pub fn validate(relative: Option<Self>, family: Family) -> Result<(), String> {
+        match (family, relative) {
+            (Family::Mpnet, Some(Self::Buckets { buckets, .. })) if buckets > 0 => Ok(()),
+            (f, None) if !f.is_relative() => Ok(()),
+            (f, r) => Err(format!("family {f:?} with relative attention {r:?}")),
+        }
+    }
+}
+
 /// Position ids of one right-padded row, as `transformers` computes them when none are passed.
 ///
 /// BERT and DistilBERT: `0..seq` (`BertEmbeddings.position_ids`). RoBERTa/XLM-R: a running count
@@ -158,7 +204,8 @@ impl Dims {
 pub fn position_ids(family: Family, ids: &[u32], pad: u32) -> Vec<usize> {
     match family {
         Family::Bert | Family::Distilbert | Family::Wav2vec2 => (0..ids.len()).collect(),
-        Family::Roberta => {
+        // MPNet's `create_position_ids_from_input_ids` with its fixed `padding_idx` of 1.
+        Family::Roberta | Family::Mpnet => {
             let pad = pad as usize;
             let mut seen = 0usize;
             ids.iter()

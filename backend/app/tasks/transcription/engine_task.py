@@ -1,7 +1,7 @@
 """``transcription.engine_job``: the thin Celery client of the engine (plan section 8).
 
 Celery keeps the job layer (heartbeat, cancel, retry, recovery); the engine does the work. This
-task holds a ``Jobs.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
+task holds a ``JobsService.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
 database session per progress frame and writes nothing to the transcript. It returns the
 engine's result in the ``RawInferenceResult`` shape; ``transcription.engine_save`` (CPU queue)
 finalizes and saves it with the same functions the GPU task uses.

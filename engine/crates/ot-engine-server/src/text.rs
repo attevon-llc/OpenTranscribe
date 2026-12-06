@@ -5,7 +5,7 @@
 //! serves every capability this build has a backend for in this one process; a list of role
 //! names serves only those, so the same binary runs as an embedder (or reranker, or PII)
 //! service scaled on its own. The served roles are the advertised `text.*` features, so a
-//! client routes each call to an engine whose `Admin.Capacity` lists it.
+//! client routes each call to an engine whose `AdminService.Capacity` lists it.
 
 use std::path::Path;
 use std::sync::Arc;

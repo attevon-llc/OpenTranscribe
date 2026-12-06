@@ -44,7 +44,7 @@ def _same(message: str, fields: Iterable[str], feature: str | None) -> dict[str,
 #: capability of its own (``request_gender`` inside ``diarization``).
 FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same(
-        "JobRequest",
+        "SubmitRequest",
         (
             "job_id",
             "file_ref",
@@ -59,10 +59,10 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         ),
         None,
     ),
-    f"{_PKG}.JobRequest.diarization": "jobs.diarize",
-    f"{_PKG}.JobRequest.external_transcript": "jobs.external_transcript",
-    f"{_PKG}.JobRequest.assembly": "jobs.assembly",
-    f"{_PKG}.JobRequest.return_waveform": "result.waveform",
+    f"{_PKG}.SubmitRequest.diarization": "jobs.diarize",
+    f"{_PKG}.SubmitRequest.external_transcript": "jobs.external_transcript",
+    f"{_PKG}.SubmitRequest.assembly": "jobs.assembly",
+    f"{_PKG}.SubmitRequest.return_waveform": "result.waveform",
     **_same("Source", ("s3", "scratch_path", "presigned_url"), None),
     **_same("S3Object", ("bucket", "key", "version_id"), None),
     **_same("TimeSpan", ("start_s", "end_s"), None),
@@ -174,7 +174,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
 }
 
 EngineRequest = (
-    pb.JobRequest
+    pb.SubmitRequest
     | pb.EmbedRequest
     | pb.RedactRequest
     | pb.ClassifyRequest
@@ -207,11 +207,11 @@ class FeatureNotAdvertisedError(RuntimeError):
         self.missing = missing
 
 
-def check_capacity(reply: pb.CapacityReply) -> frozenset[str]:
+def check_capacity(reply: pb.CapacityResponse) -> frozenset[str]:
     """Return the engine's feature set; raise ``ContractMismatchError`` on another major.
 
     Args:
-        reply: The engine's ``Admin.Capacity`` answer.
+        reply: The engine's ``AdminService.Capacity`` answer.
 
     Returns:
         The features the engine serves.

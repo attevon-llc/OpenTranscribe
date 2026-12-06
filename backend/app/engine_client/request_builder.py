@@ -1,4 +1,4 @@
-"""``JobRequest`` from what the Python side knows about a job.
+"""``SubmitRequest`` from what the Python side knows about a job.
 
 The frozen ``config_snapshot`` (``EngineConfig.to_snapshot``) already carries every per-job
 setting the Python pipeline honours; this module is the one place those settings become the
@@ -75,19 +75,19 @@ def _source(inputs: EngineJobInputs) -> pb.Source:
 
 def build_job_request(
     inputs: EngineJobInputs, *, secret: str, engine_features: frozenset[str]
-) -> pb.JobRequest:
+) -> pb.SubmitRequest:
     """Build the request and write its ``required_features``.
 
     Args:
         inputs: The job.
         secret: The deployment's internal secret, which keys the fairness HMAC.
-        engine_features: What ``Admin.Capacity`` advertised.
+        engine_features: What ``AdminService.Capacity`` advertised.
 
     Raises:
         EngineFeatureMissingError: A populated field needs a feature the engine does not serve.
     """
     snap = inputs.snapshot
-    request = pb.JobRequest(
+    request = pb.SubmitRequest(
         job_id=inputs.job_id,
         file_ref=inputs.file_ref,
         source=_source(inputs),

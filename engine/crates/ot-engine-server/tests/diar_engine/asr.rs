@@ -1,4 +1,4 @@
-//! Speech recognition through `Jobs.Submit`: a Whisper request reaches the native backend (the
+//! Speech recognition through `JobsService.Submit`: a Whisper request reaches the native backend (the
 //! synthetic Whisper of `ot-whisper`'s fixtures on the FP32 host lane, its VAD the Silero
 //! probabilities recorded for the same audio), alone and beside diarization, through L1-D's real
 //! ingest of `backend/tests/fixtures/media/sample_short.wav`. The synthetic model's words are not
@@ -135,8 +135,8 @@ async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixtur
     }
 }
 
-fn whisper(path: &str, diarize: bool) -> pb::JobRequest {
-    pb::JobRequest {
+fn whisper(path: &str, diarize: bool) -> pb::SubmitRequest {
+    pb::SubmitRequest {
         job_id: new_id(),
         file_ref: "4d6f1c1e-62f5-4a53-9a31-2c8f0e7b9d10".into(),
         source: Some(pb::Source {
@@ -171,13 +171,16 @@ fn whisper(path: &str, diarize: bool) -> pb::JobRequest {
     }
 }
 
-async fn outcome(e: &DiarEngine, req: pb::JobRequest) -> pb::job_event::Kind {
-    let mut c = pb::jobs_client::JobsClient::with_interceptor(e.channel().await, Bearer(SECRET));
+async fn outcome(e: &DiarEngine, req: pb::SubmitRequest) -> pb::job_event::Kind {
+    let mut c = pb::jobs_service_client::JobsServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
     let ev = events(c.submit(req).await.expect("submit").into_inner()).await;
     ev.last().cloned().expect("an event")
 }
 
-async fn result(e: &DiarEngine, req: pb::JobRequest) -> pb::JobResult {
+async fn result(e: &DiarEngine, req: pb::SubmitRequest) -> pb::JobResult {
     match outcome(e, req).await {
         pb::job_event::Kind::Result(r) => *r,
         other => panic!("expected a result, got {other:?}"),
@@ -318,8 +321,10 @@ async fn a_family_this_engine_does_not_serve_is_rerouted_or_refused_as_asked() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn capacity_advertises_recognition_and_raw_assembly() {
     let f = engine().await;
-    let mut a =
-        pb::admin_client::AdminClient::with_interceptor(f.engine.channel().await, Bearer(SECRET));
+    let mut a = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        f.engine.channel().await,
+        Bearer(SECRET),
+    );
     let reply = a
         .capacity(pb::CapacityRequest {})
         .await

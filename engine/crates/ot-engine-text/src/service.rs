@@ -114,7 +114,7 @@ impl TextService {
         self.lanes.keys().copied().collect()
     }
 
-    /// The features to advertise in `Admin.Capacity` and `/healthz`.
+    /// The features to advertise in `AdminService.Capacity` and `/healthz`.
     #[must_use]
     pub fn features(&self) -> Vec<&'static str> {
         self.lanes.keys().map(|r| r.feature()).collect()

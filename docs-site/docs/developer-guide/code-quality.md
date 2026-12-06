@@ -87,16 +87,17 @@ committed PTX and cubins, and any edit invalidates them until they are rebuilt o
 
 ## Protobuf
 
-`engine/proto/buf.yaml` configures buf. `buf lint` reports 15 findings on contract v1, all naming rules
-(`SERVICE_SUFFIX`, `RPC_REQUEST_STANDARD_NAME`, `RPC_RESPONSE_STANDARD_NAME`,
-`RPC_REQUEST_RESPONSE_UNIQUE`). Fixing them renames wire-level services and messages, which is a breaking
-change of the contract itself, so they are frozen in `baselines/buf_lint.txt` until the owner decides
-whether to rename before 0.8.0 ships. `buf:lint:ignore` comments are deliberately not used: they hide the
-next finding of the same rule too.
+`engine/proto/buf.yaml` configures buf. `buf lint` (STANDARD) reports no findings on contract v1: the
+services, requests and responses were renamed to the STANDARD names (`JobsService`, `SubmitRequest`,
+`SubmitResponse`, one response type per RPC) before the contract was first published, so the baseline
+`baselines/buf_lint.txt` is empty and any new finding fails. `buf:lint:ignore` comments are deliberately
+not used: they hide the next finding of the same rule too.
 
-`scripts/buf-breaking.sh` compares the proto with its merge base. The base is `$BUF_BREAKING_BASE`, else
-`origin/$GITHUB_BASE_REF` on a pull request, else the branch upstream, else `origin/master`. When the base
-does not contain `engine/proto` yet it reports that and passes.
+The wire contract is first published with v0.8.0, so a rename made before then is not a compatibility
+concern. `scripts/buf-breaking.sh` therefore compares the proto with its merge base only once a release
+tag carries `engine/proto`; before that it reports that and passes. The base is `$BUF_BREAKING_BASE`
+(which also skips that check), else `origin/$GITHUB_BASE_REF` on a pull request, else the branch upstream,
+else `origin/master`.
 
 ## Shell
 
@@ -148,8 +149,7 @@ code, never in a baseline (a baseline freezes what existed when the gate arrived
     message can trip another clippy lint there, and that list is where it is acknowledged.
   - Never run a fixer over `engine/kernels/`; `cargo xtask kernels check` hashes those sources.
 - **Protobuf.** New services and messages follow the buf naming rules (`FooService`, `FooRequest` and
-  `FooResponse`, one response type per RPC); the baseline holds only the contract-v1 names that predate
-  the gate. Regenerate the stubs with `scripts/gen-engine-proto.sh`.
+  `FooResponse`, one response type per RPC); the baseline is empty and stays so. Regenerate the stubs with `scripts/gen-engine-proto.sh`.
 - **Shell.** `shfmt -i 4 -ci -w <file>` after quoting any hyphenated `[key-with-dash]=` array key, then
   compare the `[...]=` keys before and after.
 - **Python scripts.** Every public function, class and module needs a Google docstring: a summary line

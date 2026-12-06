@@ -33,14 +33,14 @@ pub struct EmbedService {
 pub fn service(
     embedder: Arc<Embedder>,
     max_message_bytes: usize,
-) -> pb::embed_server::EmbedServer<EmbedService> {
+) -> pb::embed_service_server::EmbedServiceServer<EmbedService> {
     // `SERVED` names are in the contract, so this cannot fail; an empty set would refuse every
     // request that lists a feature, which is the safe direction.
     let served = SERVED
         .into_iter()
         .chain(embedder.serves_gender().then_some("embed.gender"));
     let features = Features::new(served).unwrap_or_default();
-    pb::embed_server::EmbedServer::new(EmbedService { embedder, features })
+    pb::embed_service_server::EmbedServiceServer::new(EmbedService { embedder, features })
         .max_decoding_message_size(max_message_bytes)
         .max_encoding_message_size(max_message_bytes)
 }
@@ -53,7 +53,7 @@ fn skip_reason(s: Skip) -> pb::SkipReason {
     }
 }
 
-fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
+fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedResponse {
     let vectors = done
         .results
         .into_iter()
@@ -76,7 +76,7 @@ fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
             },
         })
         .collect();
-    pb::EmbedReply {
+    pb::EmbedResponse {
         vectors,
         provenance: Some(provenance),
     }
@@ -135,11 +135,11 @@ impl EmbedService {
 }
 
 #[tonic::async_trait]
-impl pb::embed_server::Embed for EmbedService {
+impl pb::embed_service_server::EmbedService for EmbedService {
     async fn embed(
         &self,
         request: Request<pb::EmbedRequest>,
-    ) -> Result<Response<pb::EmbedReply>, Status> {
+    ) -> Result<Response<pb::EmbedResponse>, Status> {
         let req = request.into_inner();
         self.features.require(&req.required_features)?;
         let class = class(req.priority()).map_err(|e| self.status(&e))?;

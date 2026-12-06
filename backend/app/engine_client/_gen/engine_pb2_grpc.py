@@ -25,7 +25,7 @@ if _version_not_supported:
     )
 
 
-class JobsStub:
+class JobsServiceStub:
     """Batch jobs: transcription, diarization and assembly of one recording.
     """
 
@@ -36,28 +36,28 @@ class JobsStub:
             channel: A grpc.Channel.
         """
         self.Submit = channel.unary_stream(
-                '/ot_engine.v1.Jobs/Submit',
-                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+                '/ot_engine.v1.JobsService/Submit',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitResponse.FromString,
                 _registered_method=True)
         self.Cancel = channel.unary_unary(
-                '/ot_engine.v1.Jobs/Cancel',
+                '/ot_engine.v1.JobsService/Cancel',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelResponse.FromString,
                 _registered_method=True)
         self.Get = channel.unary_stream(
-                '/ot_engine.v1.Jobs/Get',
+                '/ot_engine.v1.JobsService/Get',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetResponse.FromString,
                 _registered_method=True)
         self.Forget = channel.unary_unary(
-                '/ot_engine.v1.Jobs/Forget',
+                '/ot_engine.v1.JobsService/Forget',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.FromString,
                 _registered_method=True)
 
 
-class JobsServicer:
+class JobsServiceServicer:
     """Batch jobs: transcription, diarization and assembly of one recording.
     """
 
@@ -97,37 +97,37 @@ class JobsServicer:
         raise NotImplementedError('Method not implemented!')
 
 
-def add_JobsServicer_to_server(servicer, server):
+def add_JobsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Submit': grpc.unary_stream_rpc_method_handler(
                     servicer.Submit,
-                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.SerializeToString,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitResponse.SerializeToString,
             ),
             'Cancel': grpc.unary_unary_rpc_method_handler(
                     servicer.Cancel,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelResponse.SerializeToString,
             ),
             'Get': grpc.unary_stream_rpc_method_handler(
                     servicer.Get,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetResponse.SerializeToString,
             ),
             'Forget': grpc.unary_unary_rpc_method_handler(
                     servicer.Forget,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ot_engine.v1.Jobs', rpc_method_handlers)
+            'ot_engine.v1.JobsService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ot_engine.v1.Jobs', rpc_method_handlers)
+    server.add_registered_method_handlers('ot_engine.v1.JobsService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class Jobs:
+class JobsService:
     """Batch jobs: transcription, diarization and assembly of one recording.
     """
 
@@ -145,9 +145,9 @@ class Jobs:
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/ot_engine.v1.Jobs/Submit',
-            app_dot_engine__client_dot___gen_dot_engine__pb2.JobRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+            '/ot_engine.v1.JobsService/Submit',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SubmitResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -172,9 +172,9 @@ class Jobs:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Jobs/Cancel',
+            '/ot_engine.v1.JobsService/Cancel',
             app_dot_engine__client_dot___gen_dot_engine__pb2.CancelRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.CancelReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CancelResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -199,9 +199,9 @@ class Jobs:
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/ot_engine.v1.Jobs/Get',
+            '/ot_engine.v1.JobsService/Get',
             app_dot_engine__client_dot___gen_dot_engine__pb2.GetRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.GetResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -226,9 +226,9 @@ class Jobs:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Jobs/Forget',
+            '/ot_engine.v1.JobsService/Forget',
             app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -240,7 +240,7 @@ class Jobs:
             _registered_method=True)
 
 
-class EmbedStub:
+class EmbedServiceStub:
     """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
     """
 
@@ -251,13 +251,13 @@ class EmbedStub:
             channel: A grpc.Channel.
         """
         self.Embed = channel.unary_unary(
-                '/ot_engine.v1.Embed/Embed',
+                '/ot_engine.v1.EmbedService/Embed',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedResponse.FromString,
                 _registered_method=True)
 
 
-class EmbedServicer:
+class EmbedServiceServicer:
     """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
     """
 
@@ -269,22 +269,22 @@ class EmbedServicer:
         raise NotImplementedError('Method not implemented!')
 
 
-def add_EmbedServicer_to_server(servicer, server):
+def add_EmbedServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Embed': grpc.unary_unary_rpc_method_handler(
                     servicer.Embed,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ot_engine.v1.Embed', rpc_method_handlers)
+            'ot_engine.v1.EmbedService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ot_engine.v1.Embed', rpc_method_handlers)
+    server.add_registered_method_handlers('ot_engine.v1.EmbedService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class Embed:
+class EmbedService:
     """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
     """
 
@@ -302,9 +302,9 @@ class Embed:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Embed/Embed',
+            '/ot_engine.v1.EmbedService/Embed',
             app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -316,7 +316,7 @@ class Embed:
             _registered_method=True)
 
 
-class MediaStub:
+class MediaServiceStub:
     """Media rewriting (#1196 phase 2).
     """
 
@@ -327,13 +327,13 @@ class MediaStub:
             channel: A grpc.Channel.
         """
         self.Redact = channel.unary_stream(
-                '/ot_engine.v1.Media/Redact',
+                '/ot_engine.v1.MediaService/Redact',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
                 _registered_method=True)
 
 
-class MediaServicer:
+class MediaServiceServicer:
     """Media rewriting (#1196 phase 2).
     """
 
@@ -345,22 +345,22 @@ class MediaServicer:
         raise NotImplementedError('Method not implemented!')
 
 
-def add_MediaServicer_to_server(servicer, server):
+def add_MediaServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Redact': grpc.unary_stream_rpc_method_handler(
                     servicer.Redact,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ot_engine.v1.Media', rpc_method_handlers)
+            'ot_engine.v1.MediaService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ot_engine.v1.Media', rpc_method_handlers)
+    server.add_registered_method_handlers('ot_engine.v1.MediaService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class Media:
+class MediaService:
     """Media rewriting (#1196 phase 2).
     """
 
@@ -378,9 +378,9 @@ class Media:
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/ot_engine.v1.Media/Redact',
+            '/ot_engine.v1.MediaService/Redact',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -392,7 +392,7 @@ class Media:
             _registered_method=True)
 
 
-class AdminStub:
+class AdminServiceStub:
     """Registry and dispatch information.
     """
 
@@ -403,13 +403,13 @@ class AdminStub:
             channel: A grpc.Channel.
         """
         self.Capacity = channel.unary_unary(
-                '/ot_engine.v1.Admin/Capacity',
+                '/ot_engine.v1.AdminService/Capacity',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.FromString,
                 _registered_method=True)
 
 
-class AdminServicer:
+class AdminServiceServicer:
     """Registry and dispatch information.
     """
 
@@ -421,22 +421,22 @@ class AdminServicer:
         raise NotImplementedError('Method not implemented!')
 
 
-def add_AdminServicer_to_server(servicer, server):
+def add_AdminServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Capacity': grpc.unary_unary_rpc_method_handler(
                     servicer.Capacity,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ot_engine.v1.Admin', rpc_method_handlers)
+            'ot_engine.v1.AdminService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ot_engine.v1.Admin', rpc_method_handlers)
+    server.add_registered_method_handlers('ot_engine.v1.AdminService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class Admin:
+class AdminService:
     """Registry and dispatch information.
     """
 
@@ -454,9 +454,9 @@ class Admin:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Admin/Capacity',
+            '/ot_engine.v1.AdminService/Capacity',
             app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -478,7 +478,7 @@ class TextServiceStub:
     Each RPC is one role, advertised by its feature. An engine serves every role its build has a
     model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
     with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
-    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    an engine whose `AdminService.Capacity` lists the call's feature. A call to a role the engine does
     not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
 
     Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
@@ -537,7 +537,7 @@ class TextServiceServicer:
     Each RPC is one role, advertised by its feature. An engine serves every role its build has a
     model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
     with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
-    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    an engine whose `AdminService.Capacity` lists the call's feature. A call to a role the engine does
     not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
 
     Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
@@ -642,7 +642,7 @@ class TextService:
     Each RPC is one role, advertised by its feature. An engine serves every role its build has a
     model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
     with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
-    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    an engine whose `AdminService.Capacity` lists the call's feature. A call to a role the engine does
     not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
 
     Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;

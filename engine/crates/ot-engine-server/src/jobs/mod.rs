@@ -1,4 +1,4 @@
-//! The job pipeline `Jobs.Submit` runs, built from what the registrations loaded.
+//! The job pipeline `JobsService.Submit` runs, built from what the registrations loaded.
 //!
 //! One pipeline serves every job: request and ingest ([`request`]), then speech recognition
 //! beside diarization on the same decoded recording ([`work`]), then the `JobResult`

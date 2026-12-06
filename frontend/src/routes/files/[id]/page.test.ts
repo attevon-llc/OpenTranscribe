@@ -443,11 +443,13 @@ describe('files/[id]/+page — narrow-screen layout (plan F-f)', () => {
   ];
 
   it('renders each block as its own element so the narrow order can address them', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') return Promise.resolve(completeFileResponse());
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
+    const responses: Record<string, unknown> = {
+      '/files/file-1': completeFileResponse(),
+      '/speakers': { data: [] },
+    };
+    mockAxios.get.mockImplementation((url: string) =>
+      Promise.resolve(responses[url] ?? { data: {} })
+    );
 
     const { container } = render(Page, { props: { data: { id: 'file-1' } } });
     await waitFor(() => expect(document.title).toBe('meeting-notes.mp4'));

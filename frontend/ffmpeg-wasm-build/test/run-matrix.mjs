@@ -10,8 +10,7 @@ const coreJsPath = join(__dirname, '../dist/dist/esm/ffmpeg-core.js');
 const wasmPath = join(__dirname, '../dist/dist/esm/ffmpeg-core.wasm');
 const fixturesDir = join(__dirname, 'fixtures');
 // Bypass the fetch()-based wasm loader entirely (Node's fetch doesn't support file:// URLs,
-// and there's no HTTP server here) — pass the binary directly, same as browsers could via
-// Module.wasmBinary.
+// and there's no HTTP server here) — the binary is instantiated through Module.instantiateWasm.
 const wasmBinary = new Uint8Array(readFileSync(wasmPath));
 
 if (!existsSync(coreJsPath)) {
@@ -77,7 +76,19 @@ for (const { file, codec } of FIXTURES) {
   const data = readFileSync(path);
 
   const logs = [];
-  const core = await createFFmpegCore({ wasmBinary });
+  // The Module properties @ffmpeg/ffmpeg's worker passes (dist/esm/worker.js), so a core that
+  // aborts on them in the browser (an -O0 ASSERTIONS link) aborts here too.
+  // The -O3 core no longer reads Module.wasmBinary (only Module properties it uses survive the
+  // optimised link), so the binary is handed over through Emscripten's instantiateWasm hook.
+  const core = await createFFmpegCore({
+    instantiateWasm: (imports, receive) => {
+      WebAssembly.instantiate(wasmBinary, imports).then((r) => receive(r.instance, r.module));
+      return {};
+    },
+    mainScriptUrlOrBlob: `${pathToFileURL(coreJsPath).href}#${btoa(
+      JSON.stringify({ wasmURL: pathToFileURL(wasmPath).href, workerURL: '' })
+    )}`,
+  });
   core.setLogger(({ message }) => logs.push(message));
   core.FS.writeFile(file, new Uint8Array(data));
 

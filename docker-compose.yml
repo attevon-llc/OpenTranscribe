@@ -1328,6 +1328,9 @@ services:
       - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
+      # Live sessions burn each token id and hear revocations on the stack's Redis, which has a
+      # password whenever REDIS_PASSWORD is set; the same URL shape as CELERY_BROKER_URL.
+      - OT_ENGINE__LIVE__REDIS_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
     volumes:
       # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
       # the engine has no reason to write or unlink a worker's in-flight file.

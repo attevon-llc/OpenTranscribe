@@ -42,10 +42,25 @@ class _KeepOpen:
         pass
 
 
+class _LiveClusterGuard:
+    """Stands in for the client module's cluster handle: no purge test may reach a real cluster.
+
+    The fake above replaces the package re-export, which the purge reads; code that reads
+    ``opensearch_service.client`` directly bypasses it. Unpatched, such a write landed in the
+    live ``speakers_v5`` and outlived the rolled-back rows (orphan profile documents).
+    """
+
+    def __getattr__(self, name):
+        raise AssertionError(f"a purge test reached the live OpenSearch client ({name})")
+
+
 @pytest.fixture()
 def opensearch(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)
+    monkeypatch.setattr(
+        "app.services.opensearch_service.client.opensearch_client", _LiveClusterGuard()
+    )
     return fake
 
 

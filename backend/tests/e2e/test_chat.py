@@ -24,7 +24,6 @@ here is deleted in the same test, and no transcript is modified.
 from __future__ import annotations
 
 import re
-import socket
 import uuid as uuid_pkg
 
 import pytest
@@ -37,6 +36,10 @@ from playwright.sync_api import Page
 from playwright.sync_api import expect
 from privacy_ui import open_settings_section
 from timeouts import APP_SHELL_READY_MS
+
+from tests.fixtures.mock_llm import CONTAINER_HOSTNAME
+from tests.fixtures.mock_llm import CONTAINER_PORT
+from tests.fixtures.mock_llm import mock_llm_serving
 
 pytestmark = pytest.mark.chat
 
@@ -67,8 +70,10 @@ def cleanup_conversations(api_session: requests.Session, backend_url: str):
             pass
 
 
-MOCK_LLM_PORT = 5199
-MOCK_LLM_URL_FOR_BACKEND = f"http://mock-llm:{MOCK_LLM_PORT}/v1"
+# The backend reaches the mock inside the compose network; the test probes the HOST port, which a
+# --fresh stack offsets (tests/fixtures/mock_llm.py resolves it). Probing a fixed 5199 found no
+# mock on an offset stack, so every test here skipped as "Requires a configured LLM".
+MOCK_LLM_URL_FOR_BACKEND = f"http://{CONTAINER_HOSTNAME}:{CONTAINER_PORT}/v1"
 
 
 def _unique(label: str) -> str:
@@ -86,10 +91,8 @@ def _unique(label: str) -> str:
 
 
 def _mock_llm_running() -> bool:
-    """Whether the docker-compose mock LLM is up on the host."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.3)
-        return sock.connect_ex(("127.0.0.1", MOCK_LLM_PORT)) == 0
+    """Whether the compose mock LLM answers on its published host port (resolved per stack)."""
+    return mock_llm_serving()
 
 
 # Module-scoped to match api_session; a session-scoped fixture cannot depend

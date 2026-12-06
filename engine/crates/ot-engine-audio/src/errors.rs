@@ -89,6 +89,33 @@ pub mod text {
 }
 
 impl DecodeError {
+    /// The same error again, for a failure reported on two channels (a decode that fails before
+    /// its probe: the probe and the block stream). Not `Clone` because `Spool` holds an
+    /// `io::Error`, which is rebuilt from its kind and text. Exhaustive on purpose: a new variant
+    /// must decide here how it is repeated.
+    pub(crate) fn duplicate(&self) -> Self {
+        match self {
+            Self::EmptyInput => Self::EmptyInput,
+            Self::NoAudioStream => Self::NoAudioStream,
+            Self::TrackOutOfRange { requested } => Self::TrackOutOfRange {
+                requested: *requested,
+            },
+            Self::Corrupt => Self::Corrupt,
+            Self::Unsupported => Self::Unsupported,
+            Self::Drm => Self::Drm,
+            Self::ZeroDuration => Self::ZeroDuration,
+            Self::TooLong => Self::TooLong,
+            Self::Source(fetch) => Self::Source(fetch.clone()),
+            Self::Spool(SpoolError::Io(e)) => {
+                Self::Spool(SpoolError::Io(std::io::Error::new(e.kind(), e.to_string())))
+            }
+            Self::Spool(SpoolError::BudgetTimeout) => Self::Spool(SpoolError::BudgetTimeout),
+            Self::Spool(SpoolError::TooLarge) => Self::Spool(SpoolError::TooLarge),
+            Self::Child(reason) => Self::Child(*reason),
+            Self::Cancelled => Self::Cancelled,
+        }
+    }
+
     /// The coarse class.
     pub fn class(&self) -> ErrorClass {
         match self {

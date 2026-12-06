@@ -31,6 +31,7 @@ fonttools = "fontTools"
 pyexiftool = "exiftool"
 "pyannote.audio" = "pyannote"
 grpcio = "grpc"  # the generated engine stubs (app/engine_client/_gen/engine_pb2_grpc.py) import grpc
+grpcio-status = "grpc_status"  # app/engine_client/errors.py reads the engine's rich error details
 
 [tool.deptry.per_rule_ignores]
 # DEP002 (declared, never imported). requirements.txt doubles as a lock: it deliberately
@@ -59,7 +60,6 @@ DEP002 = [
   "onnxslim",  # ONNX export tooling invoked from app/transcription/native_provision.py
   "onnxconverter-common",  # ONNX export tooling invoked from app/transcription/native_provision.py
   "en_core_web_sm",  # spaCy model package loaded by name via spacy.load / Presidio NlpEngineProvider
-  "grpcio-status",  # google-api-core[grpc] extra (google-cloud-speech ASR provider)
   "brotli",  # yt-dlp[default] extra (content-encoding decode)
   "pycryptodomex",  # yt-dlp[default] extra (HLS AES decryption)
   "httptools",  # uvicorn[standard] extra, picked by uvicorn at startup

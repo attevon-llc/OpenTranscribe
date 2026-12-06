@@ -273,6 +273,11 @@ def auto_accept_through_the_matcher(gov, owner, speaker: Speaker, profile: Speak
     with (
         patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
         patch("app.services.opensearch_service.update_speaker_profile"),
+        # The auto-accept blends the voice into the profile centroid through the client module,
+        # which the `opensearch` fake does not replace: unpatched, it wrote profile_<uuid> into
+        # the live speakers_v5 and left it behind when the profile row rolled back.
+        patch("app.services.opensearch_service.get_profile_embedding", return_value=None),
+        patch("app.services.opensearch_service.store_profile_embedding", return_value=True),
         patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
         patch.object(SpeakerMatchingService, "_propagate_profile_assignment"),
         patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),

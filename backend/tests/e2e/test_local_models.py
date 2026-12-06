@@ -53,6 +53,11 @@ def _model(model_id: str, **over: Any) -> dict[str, Any]:
         "language_support": "multilingual",
         "supports_translation": True,
         "is_default": False,
+        # Required by LocalModelEntry; "Set active" is offered only for the whisper family.
+        "family": "whisper",
+        "language_count": 99,
+        "timestamp_grid_ms": 20,
+        "licence_id": "MIT",
         "downloaded": False,
         "partial": False,
         "present_bytes": 0,

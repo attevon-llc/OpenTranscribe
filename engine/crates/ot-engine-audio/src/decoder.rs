@@ -190,7 +190,9 @@ pub struct PcmBlock {
 pub struct DecodeSession {
     /// Resolves once, when the child has opened the stream.
     pub probe: oneshot::Receiver<Result<StreamProbe, DecodeError>>,
-    /// The blocks in order; ends with `None` on success or one `Err`.
+    /// The blocks in order; ends with `None` only after a complete decode (the child's `Done`
+    /// matched the samples delivered), otherwise with one `Err`, also when the decode failed
+    /// before its probe (the probe then carries the same error).
     pub blocks: mpsc::Receiver<Result<PcmBlock, DecodeError>>,
 }
 

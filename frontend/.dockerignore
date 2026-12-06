@@ -134,3 +134,6 @@ static/ffmpeg/
 ffmpeg-wasm-build/dist/
 ffmpeg-wasm-build/test/node_modules/
 .bundle-stats/
+
+# The host-compiled FFmpeg.wasm core: Dockerfile.prod compiles its own in a build stage.
+static/ffmpeg/

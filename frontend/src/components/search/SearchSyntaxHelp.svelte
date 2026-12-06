@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '$stores/locale';
+  import { anchoredPanel } from '$lib/actions/anchoredPanel';
 
   // The documented operators; the backend parser (services/search/query_syntax.py) is the
   // source of truth. Each row is a literal example plus its translated meaning.
@@ -17,10 +18,14 @@
 
   let open = false;
   let root: HTMLElement;
+  let button: HTMLButtonElement;
+  // Portaled to <body> by anchoredPanel, so outside `root`.
+  let panel: HTMLElement | null = null;
   const panelId = `search-syntax-help-${Math.random().toString(36).slice(2, 8)}`;
 
   function onWindowClick(event: MouseEvent) {
-    if (open && root && !root.contains(event.target as Node)) open = false;
+    const target = event.target as Node;
+    if (open && root && !root.contains(target) && !panel?.contains(target)) open = false;
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -37,6 +42,7 @@
   <button
     type="button"
     class="help-button"
+    bind:this={button}
     aria-expanded={open}
     aria-controls={panelId}
     aria-label={$t('searchSyntax.label')}
@@ -46,7 +52,14 @@
     ?
   </button>
   {#if open}
-    <div class="help-panel" id={panelId} role="region" aria-label={$t('searchSyntax.title')}>
+    <div
+      class="help-panel"
+      id={panelId}
+      role="region"
+      aria-label={$t('searchSyntax.title')}
+      bind:this={panel}
+      use:anchoredPanel={{ anchor: button, width: 'content', edge: 'end' }}
+    >
       <h2 class="help-title">{$t('searchSyntax.title')}</h2>
       <dl class="help-list">
         {#each ROWS as row (row.key)}
@@ -82,13 +95,10 @@
     border-color: var(--primary-color);
   }
 
+  /* Placed by anchoredPanel: fixed on <body>, flips above, scrolls when short on room. */
   .help-panel {
-    position: absolute;
-    inset-block-start: 100%;
-    inset-inline-end: 0;
-    z-index: var(--z-dropdown);
     inline-size: min(28rem, 90vw);
-    margin-block-start: var(--space-2);
+    overflow-y: auto;
     padding: var(--space-3) var(--space-4);
     background: var(--surface-color);
     color: var(--text-color);

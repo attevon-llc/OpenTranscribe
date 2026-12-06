@@ -19,7 +19,7 @@ pub use scratch::ScratchFileSource;
 use crate::ssrf::SsrfError;
 
 /// Why a ranged read failed.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum FetchError {
     /// The object or file does not exist.
     #[error("not found")]

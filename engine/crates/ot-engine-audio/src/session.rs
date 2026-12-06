@@ -236,20 +236,19 @@ impl Run {
         self.fail(error).await;
     }
 
-    /// Reports a failure: counted, then delivered on the probe if it has not arrived (a failure
-    /// before the probe is the probe's), otherwise on the block stream.
+    /// Reports a failure, counted once. A failure before the probe arrived is the probe's, and it
+    /// also ends the block stream: a consumer that reads only the blocks must see the error, never
+    /// a clean end without audio (a child that refused to run ended a session with 0
+    /// samples and no error). Before the probe no block can be queued (a `Pcm` frame before it is
+    /// a protocol failure), so that send finds room and does not wait.
     async fn fail(mut self, error: DecodeError) {
         if let DecodeError::Child(reason) = &error {
             self.metrics.failure(*reason);
         }
-        match self.probe_tx.take() {
-            Some(probe_tx) => {
-                let _ = probe_tx.send(Err(error));
-            }
-            None => {
-                let _ = self.blocks_tx.send(Err(error)).await;
-            }
+        if let Some(probe_tx) = self.probe_tx.take() {
+            let _ = probe_tx.send(Err(error.duplicate()));
         }
+        let _ = self.blocks_tx.send(Err(error)).await;
     }
 
     async fn converse(

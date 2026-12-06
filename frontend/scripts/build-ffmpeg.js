@@ -22,31 +22,88 @@
  * same core as its own build stage (kept in sync by hand, see the comment there). This
  * script exists for local/dev builds (`./opentr.sh start dev` bind-mounts source and never
  * runs `Dockerfile.prod`) and `npm run build` run directly on the host.
+ *
+ * An existing core is trusted only when it can load and was compiled from the current build
+ * inputs. On 2026-12-05 the -O3 link fix (f11913c6d) never reached the dev stack, because
+ * the gitignored core compiled at -O0 before it was still on disk and this script only checked
+ * that the files existed. An -O0 link keeps Emscripten's ASSERTIONS on, which aborts on the
+ * `mainScriptUrlOrBlob` that @ffmpeg/ffmpeg's worker always passes. So the core is rejected when
+ * it carries that abort, and rebuilt when the hash of its build inputs (stamped beside it, so
+ * CI's cache of `static/ffmpeg` carries the stamp too) no longer matches. `--check` only reports.
  */
-import { existsSync, mkdirSync, statSync, copyFileSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
+import { createHash } from 'crypto';
+import { dirname, join, relative } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ffmpegDir = join(__dirname, '../static/ffmpeg');
 const buildDir = join(__dirname, '../ffmpeg-wasm-build');
 const builtDir = join(buildDir, 'dist/dist/esm');
+const STAMP_NAME = '.build-inputs.sha256';
+// Everything ffmpeg-wasm-build/Dockerfile compiles the core from (dist/ is its output).
+const BUILD_INPUTS = ['Dockerfile', 'build-scripts', 'src'];
+// Emscripten emits ignoredModuleProp(<prop>) only in an ASSERTIONS build (the -O0 default) for
+// each Module property outside INCOMING_MODULE_JS_API, and aborts when that property is
+// supplied. @ffmpeg/ffmpeg's worker always supplies mainScriptUrlOrBlob (dist/esm/worker.js), so
+// a core carrying this call can never load in the browser.
+export const UNLOADABLE_MARKER = "ignoredModuleProp('mainScriptUrlOrBlob')";
 
-// Sized against the actual demux+mux-only build (~200 KB JS / ~2.2 MB wasm) — far smaller
-// than the old generic CDN build's ~31 MB, since we compile in zero external codec libs
-// and zero encoders/decoders (bar one native AAC decoder used only for probing). The floor
-// still exists to catch a truncated/partial build, same purpose as the old download check.
-const CORE_FILES = [
-  { name: 'ffmpeg-core.js', minBytes: 100_000 },
+// Sized against the actual demux+mux-only build — far smaller than the old generic CDN
+// build's ~31 MB, since we compile in zero external codec libs and zero encoders/decoders (bar
+// one native AAC decoder used only for probing). The floor still exists to catch a
+// truncated/partial build, same purpose as the old download check. The -O3 link (f11913c6d)
+// minifies the JS from ~190 KB to 68,520 B (measured 2026-12-05; wasm 1,607,111 B), so the old
+// 100 KB floor rejected every working core and passed only the -O0 one that cannot load.
+export const CORE_FILES = [
+  { name: 'ffmpeg-core.js', minBytes: 40_000 },
   { name: 'ffmpeg-core.wasm', minBytes: 1_500_000 },
 ];
 
-function isValid() {
-  return CORE_FILES.every(({ name, minBytes }) => {
-    const target = join(ffmpegDir, name);
-    return existsSync(target) && statSync(target).size >= minBytes;
-  });
+/** sha256 over the path and bytes of every build input under `root`. */
+export function buildInputsHash(root = buildDir) {
+  const files = BUILD_INPUTS.flatMap((entry) => {
+    const path = join(root, entry);
+    if (!statSync(path).isDirectory()) return [path];
+    return readdirSync(path, { recursive: true, withFileTypes: true })
+      .filter((d) => d.isFile())
+      .map((d) => join(d.parentPath, d.name));
+  }).sort();
+  const hash = createHash('sha256');
+  for (const file of files) {
+    hash.update(relative(root, file)).update('\0').update(readFileSync(file)).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+/** Why the core in `dir` cannot be served; empty when it can. */
+export function unusableReasons(dir = ffmpegDir) {
+  const reasons = [];
+  for (const { name, minBytes } of CORE_FILES) {
+    const target = join(dir, name);
+    if (!existsSync(target)) reasons.push(`${name} missing`);
+    else if (statSync(target).size < minBytes) reasons.push(`${name} under ${minBytes} bytes`);
+  }
+  const js = join(dir, 'ffmpeg-core.js');
+  if (existsSync(js) && readFileSync(js, 'utf8').includes(UNLOADABLE_MARKER)) {
+    reasons.push('ffmpeg-core.js is an ASSERTIONS (-O0) link that aborts on mainScriptUrlOrBlob');
+  }
+  return reasons;
+}
+
+/** Whether the core in `dir` was stamped with the hash of the build inputs under `root`. */
+export function isCurrent(dir = ffmpegDir, root = buildDir) {
+  const stamp = join(dir, STAMP_NAME);
+  return existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === buildInputsHash(root);
 }
 
 function hasDocker() {
@@ -63,19 +120,30 @@ function build() {
 }
 
 async function main() {
-  if (!existsSync(ffmpegDir)) {
-    mkdirSync(ffmpegDir, { recursive: true });
+  mkdirSync(ffmpegDir, { recursive: true });
+  const reasons = unusableReasons();
+  const current = reasons.length === 0 && isCurrent();
+  if (process.argv.includes('--check')) {
+    if (current) return;
+    const why = reasons.join('; ') || 'its build inputs changed since it was compiled';
+    console.error(`FFmpeg.wasm core in ${ffmpegDir} is stale or unusable: ${why}`);
+    process.exit(1);
   }
-
-  if (isValid()) {
+  if (current) {
     console.log(`FFmpeg.wasm core already present in ${ffmpegDir}`);
     return;
   }
 
   if (!hasDocker()) {
+    if (reasons.length === 0) {
+      // Dockerfile.prod compiles this core in its own stage from the same inputs (no stamp there).
+      console.log(`FFmpeg.wasm core present in ${ffmpegDir} (build inputs unverified: no Docker)`);
+      return;
+    }
     console.warn(
-      'Warning: Docker (with buildx) is required to compile the FFmpeg.wasm core and was ' +
-        'not found. Client-side audio extraction will be unavailable in this build.'
+      `Warning: the FFmpeg.wasm core is unusable (${reasons.join('; ')}) and Docker (with ` +
+        'buildx), needed to compile it, was not found. Client-side audio extraction will be ' +
+        'unavailable in this build.'
     );
     return;
   }
@@ -85,9 +153,10 @@ async function main() {
     for (const { name } of CORE_FILES) {
       copyFileSync(join(builtDir, name), join(ffmpegDir, name));
     }
-    if (!isValid()) {
-      throw new Error('build completed but output files are missing or under the size floor');
-    }
+    const after = unusableReasons();
+    if (after.length)
+      throw new Error(`build completed but the core is unusable: ${after.join('; ')}`);
+    writeFileSync(join(ffmpegDir, STAMP_NAME), `${buildInputsHash()}\n`);
     console.log(`FFmpeg.wasm core built and copied into ${ffmpegDir}`);
   } catch (error) {
     console.warn(
@@ -97,4 +166,5 @@ async function main() {
   }
 }
 
-main();
+// Importable by tests without side effects.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

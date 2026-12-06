@@ -68,3 +68,26 @@ describe('SearchAutocomplete clear behaviour (#742)', () => {
     expect(onClear).not.toHaveBeenCalled();
   });
 });
+
+describe('SearchAutocomplete Escape', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('keeps the panel closed when a suggestion fetch was still pending', async () => {
+    const axios = (await import('$lib/axios')).default as unknown as {
+      get: ReturnType<typeof vi.fn>;
+    };
+    axios.get.mockResolvedValue({ data: [{ type: 'title', text: 'acme quarterly' }] });
+    const { input } = renderInput('');
+
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'acme' } });
+    await fireEvent.keyDown(input, { key: 'Escape' });
+
+    // Past the 200 ms debounce: the dismissed panel must not come back with the late answer.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(document.querySelector('#search-suggestions-listbox')).toBeNull();
+  });
+});

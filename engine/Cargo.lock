@@ -2125,6 +2125,8 @@ name = "ot-encoder"
 version = "0.8.0"
 dependencies = [
  "half",
+ "hound",
+ "ot-nn",
  "ot-whisper",
  "safetensors",
  "serde",

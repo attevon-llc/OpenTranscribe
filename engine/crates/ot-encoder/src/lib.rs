@@ -6,8 +6,10 @@
 //!
 //! What lives here:
 //!
-//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT) and their dimensions,
-//!   read from a Hugging Face `config.json`.
+//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2) and their
+//!   dimensions, read from a Hugging Face `config.json`.
+//! - [`audio`]: wav2vec2's front end dimensions and [`audio::AudioBatch`], the unpadded clips an
+//!   audio model takes instead of token ids.
 //! - [`head`]: what a model computes on top of the encoder: a sequence classifier (toxicity),
 //!   a cross-encoder logit (reranker) or a sentence-transformers embedding (search).
 //! - [`layout`] and [`manifest`]: the exported tensor names and shapes (fused QKV `[3d, d]`, so
@@ -21,7 +23,7 @@
 //!   device path (RF-E2) and the starting point of the native CPU backend (RF-E6).
 //! - [`parity`]: the per-row cosine embeddings are judged by (element-wise metrics are
 //!   `ot_whisper::parity`'s).
-//! - [`backend`]: [`backend::EncoderBackend`], the one trait the reference, the CPU backend
+//! - [`backend`]: [`backend::EncoderBackend`] (and [`backend::AudioBackend`] for clips), the one trait the reference, the CPU backend
 //!   (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
 //!   deployment (GPU image or lite image) without a second code path.
 //!
@@ -30,6 +32,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod audio;
 pub mod backend;
 pub mod batch;
 pub mod config;
@@ -43,6 +46,6 @@ pub mod parity;
 pub mod reference;
 pub mod weights;
 
-pub use backend::{EncoderBackend, Output};
+pub use backend::{AudioBackend, EncoderBackend, Output};
 pub use batch::TokenBatch;
 pub use error::EncoderError;

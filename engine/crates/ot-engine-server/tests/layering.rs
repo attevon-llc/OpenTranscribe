@@ -73,9 +73,10 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             Some(&["ot-whisper", "ot-engine-asr"][..]),
         ),
         // RF-E1 (docs/design/v080_rust_full_pipeline_plan.md section 3.3): the encoder runtime
-        // reuses ot-whisper's safetensors mapping, parity metrics and operation references; it
-        // depends on no engine crate. ot-nn joins this list when RF-E2 moves it onto the device.
-        ("ot-encoder", Some(&["ot-whisper"][..])),
+        // reuses ot-whisper's safetensors mapping, parity metrics and operation references, and
+        // ot-nn's kernels and their references (RF-E5's wav2vec2 device path); it depends on no
+        // engine crate.
+        ("ot-encoder", Some(&["ot-whisper", "ot-nn"][..])),
         ("ot-encoder-bench", Some(&["ot-encoder"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),

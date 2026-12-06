@@ -13,6 +13,11 @@ use crate::layout::{self, part};
 /// One converted tensor: name, shape, values.
 pub(super) type Tensor = (String, Vec<usize>, Vec<f32>);
 
+/// The error for a text-model path handed an audio family.
+fn audio_family() -> ExportError {
+    ExportError::Unsupported("wav2vec2 converts in export::wav2vec2".into())
+}
+
 /// The checkpoint names of one layer's tensors, per family.
 struct LayerNames {
     q: &'static str,
@@ -97,6 +102,7 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
     let (stack, names) = match family {
         Family::Distilbert => ("transformer.layer", &DISTILBERT_LAYER),
         Family::Bert | Family::Roberta => ("encoder.layer", &BERT_LAYER),
+        Family::Wav2vec2 => return Err(audio_family()),
     };
     for i in 0..dims.num_layers {
         let src = |m: &str, p: &str| format!("{stack}.{i}.{m}.{p}");
@@ -143,7 +149,10 @@ fn take_fused(out: &mut Vec<Tensor>, name: String, (shape, values): (Vec<usize>,
 
 /// Q, K and V stacked along the output dimension: `[3d, d]` from three `[d, d]`, `[3d]` from
 /// three `[d]`.
-fn fuse(w: &HfWeights, names: &[&str; 3]) -> Result<(Vec<usize>, Vec<f32>), ExportError> {
+pub(super) fn fuse(
+    w: &HfWeights,
+    names: &[&str; 3],
+) -> Result<(Vec<usize>, Vec<f32>), ExportError> {
     let mut values = Vec::new();
     let mut shape: Option<Vec<usize>> = None;
     for name in names {
@@ -180,6 +189,7 @@ fn head_tensors(
                 Family::Bert => (bert_pool.as_str(), "classifier"),
                 Family::Roberta => ("classifier.dense", "classifier.out_proj"),
                 Family::Distilbert => ("pre_classifier", "classifier"),
+                Family::Wav2vec2 => return Err(audio_family()),
             };
             for (dst, src) in [
                 (layout::HEAD_POOL_W, format!("{pool}.weight")),
@@ -191,6 +201,7 @@ fn head_tensors(
                 out.push((dst.to_string(), shape, values));
             }
         }
+        Head::MeanClassify { .. } => return Err(audio_family()),
         Head::Embed { dense, .. } => {
             for (k, (layer, dir)) in dense.iter().zip(dense_dirs).enumerate() {
                 let path = dir.join("model.safetensors");

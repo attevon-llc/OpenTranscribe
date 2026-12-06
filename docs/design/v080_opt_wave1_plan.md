@@ -238,9 +238,9 @@ engine/
   module, LN-C4); no engine crate depends on the bench.
 - `ot-nn` depends on `ot-whisper` (the reused Whisper kernel areas, the parity metric and the
   reference primitives) and its own kernel artifact crates `ot-nn-ptx-sm75|sm80` only.
-- `ot-encoder` depends on `ot-whisper` only (its `st` mapping, `parity` metrics and
-  `reference::ops`; plan RF-E1), and on `ot-nn` once RF-E2 moves it onto the device; `ot-encoder-bench` depends on
-  `ot-encoder`.
+- `ot-encoder` depends on `ot-whisper` (its `st` mapping, `parity` metrics and
+  `reference::ops`; plan RF-E1) and on `ot-nn` (the kernels and their host references; RF-E5's
+  wav2vec2 device path first); `ot-encoder-bench` depends on `ot-encoder`.
 - `ot-spacy-nn` depends on no internal crate and names no CUDA crate (cudarc, cudakit): the spaCy
   models run on the CPU (v0.8.0 full Rust pipeline plan, sections 3.1 and 3.3).
 - `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate

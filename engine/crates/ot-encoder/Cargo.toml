@@ -1,6 +1,6 @@
 [package]
 name = "ot-encoder"
-description = "Native encoder runtime for the text and audio models (BERT, RoBERTa/XLM-R, DistilBERT first): weight export and loading, the FP32 host reference, heads, and the backend trait the CPU and CUDA paths implement."
+description = "Native encoder runtime for the text and audio models (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2): weight export and loading, the FP32 host reference, heads, and the backend traits the CPU and CUDA paths implement."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,9 @@ workspace = true
 
 [dependencies]
 half.workspace = true
+# The shared encoder kernels (plan section 3.3: ot-encoder -> ot-nn): their host references
+# (im2col, group norm, grouped convolution) in the FP32 reference, one implementation of each.
+ot-nn.workspace = true
 # Reused, not copied (plan section 3.3): the mapped safetensors reader (`st`), the manifest's
 # provenance and tensor types, the operation references (`reference::ops`) and the parity
 # metrics. Its `kernels` features stay off.
@@ -28,6 +31,9 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# The tiny wav2vec2 test reads its clips from the repository's own committed speech WAV.
+# Docs: https://docs.rs/hound/3.5.1/hound/struct.WavReader.html
+hound.workspace = true
 tempfile.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

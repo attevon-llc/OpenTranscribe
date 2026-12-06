@@ -17,6 +17,7 @@
 //! is shared across request threads (`Send + Sync`); a device backend that needs a stream per
 //! call serialises inside.
 
+use crate::audio::AudioBatch;
 use crate::batch::TokenBatch;
 use crate::error::EncoderError;
 use crate::manifest::Manifest;
@@ -55,4 +56,23 @@ pub trait EncoderBackend: Send + Sync {
     /// [`EncoderError`] when the batch does not fit the model (ids outside the vocabulary, rows
     /// too long, token types the family does not have) or the backend fails.
     fn run(&self, batch: &TokenBatch) -> Result<Output, EncoderError>;
+}
+
+/// A forward pass of one loaded audio model (wav2vec2): clips in, one row of scores per clip.
+///
+/// The host reference ([`crate::reference::wav2vec2::HostWav2vec2`]) and the CUDA path
+/// (`families::wav2vec2`) implement it, so the diarization runner
+/// (RF-G) holds a `Box<dyn AudioBackend>` and the parity harness compares the two by calling the
+/// same method.
+pub trait AudioBackend: Send + Sync {
+    /// The model's manifest: family, dimensions, front end, head and clip limit.
+    fn manifest(&self) -> &Manifest;
+
+    /// Runs the model and its head over every clip of `batch`.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError`] when a clip does not fit the model (too short for a frame, longer than
+    /// the manifest's limit, not finite) or the backend fails.
+    fn run(&self, batch: &AudioBatch) -> Result<Output, EncoderError>;
 }

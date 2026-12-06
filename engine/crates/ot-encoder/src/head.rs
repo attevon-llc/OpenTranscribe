@@ -85,6 +85,18 @@ pub enum Head {
         /// The activation applied to the logits.
         activation: Activation,
     },
+    /// An audio classifier (`Wav2Vec2ForSequenceClassification`): `projector` per frame, the mean
+    /// over frames, then the classifier and the activation. Its weights reuse the classifier's
+    /// names: `head.pool.*` is the projector `[proj, d]`, `head.cls.*` the classifier
+    /// `[labels, proj]`.
+    MeanClassify {
+        /// The projector's width (`classifier_proj_size`).
+        proj: usize,
+        /// Label names in logit order (`id2label`).
+        labels: Vec<String>,
+        /// The activation applied to the logits.
+        activation: Activation,
+    },
     /// A sentence-transformers embedding: one vector per row.
     Embed {
         /// The pooling mode.
@@ -101,7 +113,7 @@ impl Head {
     #[must_use]
     pub fn output_width(&self, hidden_size: usize) -> usize {
         match self {
-            Self::Classify { labels, .. } => labels.len(),
+            Self::Classify { labels, .. } | Self::MeanClassify { labels, .. } => labels.len(),
             Self::Embed { dense, .. } => dense.last().map_or(hidden_size, |l| l.out_features),
         }
     }
@@ -113,9 +125,13 @@ impl Head {
     /// A message naming the first inconsistency.
     pub fn validate(&self, hidden_size: usize) -> Result<(), String> {
         match self {
-            Self::Classify { labels, .. } if labels.is_empty() => {
+            Self::Classify { labels, .. } | Self::MeanClassify { labels, .. }
+                if labels.is_empty() =>
+            {
                 Err("a classifier with no labels".into())
             }
+            Self::MeanClassify { proj: 0, .. } => Err("a projector of width zero".into()),
+            Self::MeanClassify { .. } => Ok(()),
             Self::Classify { .. } => Ok(()),
             Self::Embed { dense, .. } => {
                 let mut width = hidden_size;

@@ -167,7 +167,7 @@ class TimeSpan(_message.Message):
     end_s: float
     def __init__(self, start_s: _Optional[float] = ..., end_s: _Optional[float] = ...) -> None: ...
 
-class JobRequest(_message.Message):
+class SubmitRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
@@ -308,6 +308,24 @@ class JobEvent(_message.Message):
     cancelled: Cancelled
     redact_result: RedactResult
     def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ..., redact_result: _Optional[_Union[RedactResult, _Mapping]] = ...) -> None: ...
+
+class SubmitResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+
+class GetResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+
+class RedactResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
 
 class Accepted(_message.Message):
     __slots__ = ("queue_position", "reattached")
@@ -570,7 +588,7 @@ class CancelRequest(_message.Message):
     job_id: str
     def __init__(self, job_id: _Optional[str] = ...) -> None: ...
 
-class CancelReply(_message.Message):
+class CancelResponse(_message.Message):
     __slots__ = ("found",)
     FOUND_FIELD_NUMBER: _ClassVar[int]
     found: bool
@@ -588,7 +606,7 @@ class ForgetRequest(_message.Message):
     file_ref: str
     def __init__(self, file_ref: _Optional[str] = ...) -> None: ...
 
-class ForgetReply(_message.Message):
+class ForgetResponse(_message.Message):
     __slots__ = ("results_dropped", "journal_entries_dropped", "spool_files_removed")
     RESULTS_DROPPED_FIELD_NUMBER: _ClassVar[int]
     JOURNAL_ENTRIES_DROPPED_FIELD_NUMBER: _ClassVar[int]
@@ -626,7 +644,7 @@ class EmbedItem(_message.Message):
     windows: _containers.RepeatedCompositeFieldContainer[TimeSpan]
     def __init__(self, item_id: _Optional[str] = ..., windows: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ...) -> None: ...
 
-class EmbedReply(_message.Message):
+class EmbedResponse(_message.Message):
     __slots__ = ("vectors", "provenance")
     VECTORS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
@@ -649,6 +667,68 @@ class EmbedVector(_message.Message):
     skipped: SkipReason
     gender: Gender
     def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ..., gender: _Optional[_Union[Gender, _Mapping]] = ...) -> None: ...
+
+class ClusterRequest(_message.Message):
+    __slots__ = ("options", "ids", "vectors_f32le")
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    IDS_FIELD_NUMBER: _ClassVar[int]
+    VECTORS_F32LE_FIELD_NUMBER: _ClassVar[int]
+    options: ClusterOptions
+    ids: _containers.RepeatedScalarFieldContainer[bytes]
+    vectors_f32le: bytes
+    def __init__(self, options: _Optional[_Union[ClusterOptions, _Mapping]] = ..., ids: _Optional[_Iterable[bytes]] = ..., vectors_f32le: _Optional[bytes] = ...) -> None: ...
+
+class ClusterOptions(_message.Message):
+    __slots__ = ("dim", "min_raw_cosine", "priority", "required_features")
+    DIM_FIELD_NUMBER: _ClassVar[int]
+    MIN_RAW_COSINE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    dim: int
+    min_raw_cosine: float
+    priority: Priority
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, dim: _Optional[int] = ..., min_raw_cosine: _Optional[float] = ..., priority: _Optional[_Union[Priority, str]] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ClusterResponse(_message.Message):
+    __slots__ = ("labels", "clusters", "diagnostics", "invalid_rows")
+    LABELS_FIELD_NUMBER: _ClassVar[int]
+    CLUSTERS_FIELD_NUMBER: _ClassVar[int]
+    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    INVALID_ROWS_FIELD_NUMBER: _ClassVar[int]
+    labels: _containers.RepeatedScalarFieldContainer[int]
+    clusters: _containers.RepeatedCompositeFieldContainer[ClusterGeometry]
+    diagnostics: ClusterDiagnostics
+    invalid_rows: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, labels: _Optional[_Iterable[int]] = ..., clusters: _Optional[_Iterable[_Union[ClusterGeometry, _Mapping]]] = ..., diagnostics: _Optional[_Union[ClusterDiagnostics, _Mapping]] = ..., invalid_rows: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class ClusterGeometry(_message.Message):
+    __slots__ = ("label", "size", "min_cosine", "mean_cosine_to_centroid")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    SIZE_FIELD_NUMBER: _ClassVar[int]
+    MIN_COSINE_FIELD_NUMBER: _ClassVar[int]
+    MEAN_COSINE_TO_CENTROID_FIELD_NUMBER: _ClassVar[int]
+    label: int
+    size: int
+    min_cosine: float
+    mean_cosine_to_centroid: float
+    def __init__(self, label: _Optional[int] = ..., size: _Optional[int] = ..., min_cosine: _Optional[float] = ..., mean_cosine_to_centroid: _Optional[float] = ...) -> None: ...
+
+class ClusterDiagnostics(_message.Message):
+    __slots__ = ("vectors", "components", "largest_component", "band_pairs", "backend", "seconds")
+    VECTORS_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    LARGEST_COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    BAND_PAIRS_FIELD_NUMBER: _ClassVar[int]
+    BACKEND_FIELD_NUMBER: _ClassVar[int]
+    SECONDS_FIELD_NUMBER: _ClassVar[int]
+    vectors: int
+    components: int
+    largest_component: int
+    band_pairs: int
+    backend: str
+    seconds: float
+    def __init__(self, vectors: _Optional[int] = ..., components: _Optional[int] = ..., largest_component: _Optional[int] = ..., band_pairs: _Optional[int] = ..., backend: _Optional[str] = ..., seconds: _Optional[float] = ...) -> None: ...
 
 class RedactRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")
@@ -714,7 +794,7 @@ class Gpu(_message.Message):
     profile: str
     def __init__(self, name: _Optional[str] = ..., total_mb: _Optional[int] = ..., profile: _Optional[str] = ...) -> None: ...
 
-class CapacityReply(_message.Message):
+class CapacityResponse(_message.Message):
     __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free")
     class QueueDepthEntry(_message.Message):
         __slots__ = ("key", "value")

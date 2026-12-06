@@ -18,9 +18,9 @@ files — see `app/core/celery.py`'s `task_routes`: the GDPR reconciliation swee
 audit-writing sweeps all route to the `utility`/`cpu` queues `celery-cpu-worker` consumes).
 
 This module runs the REAL `docker compose ... config` for each deployment shape that matters
-— never a manual YAML-merge simulation. `test_compose_sentence_splitter_mounts.py` already
-documents why: compose's `volumes` merge is by TARGET across files, not "the last file with a
-`volumes:` key wins", and a hand-rolled merge simulation got that backwards once already.
+— never a manual YAML-merge simulation: compose's `volumes` merge is by TARGET across files,
+not "the last file with a `volumes:` key wins", and a hand-rolled merge simulation got that
+backwards once already (the sentence-splitter mount test, since deleted, found it).
 
 A second, independent hazard (issue #878): the moment `DATA_DIR` is backed by a named volume
 in the BASE file, `docker-compose.bench.yml` inherits it like everything else does — same

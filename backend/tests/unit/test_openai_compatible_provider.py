@@ -6,7 +6,9 @@ SDK. DNS is stubbed by ``stub_public_dns``; nothing leaves the host.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx2 as httpx
 import openai
@@ -23,20 +25,12 @@ from tests.helpers import stub_public_dns
 _BASE = "https://asr.example.com"
 _KEY = "sk-live-secret-1234567890"  # gitleaks:allow
 
-_VERBOSE = {
-    "text": "hi there you",
-    "language": "english",
-    "duration": 2.0,
-    "segments": [
-        {"id": 0, "start": 0.0, "end": 1.0, "text": "hi there", "avg_logprob": -0.1},
-        {"id": 1, "start": 1.0, "end": 2.0, "text": "you", "speaker": "Speaker 1"},
-    ],
-    "words": [
-        {"word": "hi", "start": 0.0, "end": 0.4},
-        {"word": "there", "start": 0.5, "end": 0.9},
-        {"word": "you", "start": 1.2, "end": 1.8},
-    ],
-}
+# The OpenAI-compatible transcription facade of ot-engine (`engine/crates/ot-engine-server`)
+# serialises a fixed JobResult to exactly these bytes (its test
+# `verbose_json_equals_the_golden_fixture`), so the provider and the engine read one contract.
+_VERBOSE = json.loads(
+    (Path(__file__).parents[1] / "fixtures" / "asr" / "openai_verbose_json_words.json").read_text()
+)
 
 
 @pytest.fixture(autouse=True)

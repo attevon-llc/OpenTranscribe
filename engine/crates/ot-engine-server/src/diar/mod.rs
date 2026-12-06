@@ -1,5 +1,5 @@
 //! Diarization and `Embed` in the engine server (L1-E): the pipelines built over the model
-//! runner and the three ways in: `Jobs.Submit` for diarization-only jobs, the `Embed` RPC, and
+//! runner and the three ways in: `JobsService.Submit` for diarization-only jobs, the `Embed` RPC, and
 //! the diar-native compatible HTTP routes.
 //!
 //! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
@@ -162,6 +162,10 @@ pub fn install(
     ));
 
     components.features.extend(FEATURES);
+    // `Cluster` is served by the EmbedService registered below.
+    components
+        .features
+        .extend(crate::speakers::cluster::FEATURES);
     if gender.is_some() {
         components.features.extend(GENDER_FEATURES);
     }

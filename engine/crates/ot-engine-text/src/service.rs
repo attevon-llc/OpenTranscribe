@@ -17,7 +17,7 @@ use crate::backend::{
 use crate::checks::{check_ner_options, checked_spans, find, internal, same_count, spans_inside};
 use crate::error::TextError;
 use crate::lane::{AudioBacklog, Lane, LaneConfig, NoAudio};
-use crate::limits::{check_text, check_texts};
+use crate::limits::{check_documents, check_text, check_texts};
 use crate::roles::{MissingRoles, Role, RoleSelection};
 
 /// Who a call is for: its admission class and fairness key.
@@ -114,7 +114,7 @@ impl TextService {
         self.lanes.keys().copied().collect()
     }
 
-    /// The features to advertise in `Admin.Capacity` and `/healthz`.
+    /// The features to advertise in `AdminService.Capacity` and `/healthz`.
     #[must_use]
     pub fn features(&self) -> Vec<&'static str> {
         self.lanes.keys().map(|r| r.feature()).collect()
@@ -332,7 +332,7 @@ impl TextService {
         language: String,
     ) -> Result<Revised<Vec<Vec<CodePointRange>>>, TextError> {
         let lane = self.lane(Role::Sentences)?;
-        let cost = check_texts("texts", &texts)?;
+        let cost = check_documents("texts", &texts)?;
         let splitter = self
             .backends
             .sentences

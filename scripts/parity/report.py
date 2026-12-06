@@ -5,7 +5,8 @@
     {"schema": "ot-parity-score/v1", "kind": "asr" | "diar", "system": "...", "n_recordings": 16,
      "aggregate": {"<metric>": {"value": 0.0412, "n": 98321, ...}, ...},
      "recordings": {"ES2004a": {"<metric>": {...}}},
-     "regions": {"ES2004a": [0.0, 1049.2]}}
+     "regions": {"ES2004a": [0.0, 1049.2]},
+     "options": {"ref_turns": "words"}}      # only when a scorer option is not at its default
 
 ``aggregate`` is pooled over every word, error or second (never a mean of per-recording
 rates), so a long meeting weighs what it should. A gate addresses a number as
@@ -65,9 +66,12 @@ def score_document(
     aggregate: dict[str, Any],
     recordings: dict[str, dict[str, Any]],
     regions: dict[str, tuple[float, float]],
+    options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """``options`` records a non-default scorer choice (``ref_turns``, ``normalizer``); omitted otherwise."""
     return _rounded(
         {
+            **({'options': options} if options else {}),
             'schema': SCORE_SCHEMA,
             'kind': kind,
             'system': system,

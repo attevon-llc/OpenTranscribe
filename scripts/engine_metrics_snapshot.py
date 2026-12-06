@@ -238,7 +238,7 @@ def efficiency(after: Samples, before: Samples) -> dict[str, dict[str, Any]]:
     )
     object_bytes = _delta(after, before, 'ot_engine_decode_object_bytes_total')
     agg['eff.decode_bytes_read_per_object_byte'] = _ratio(
-        _delta(after, before, 'ot_engine_decode_bytes_read_total'), object_bytes, int(object_bytes)
+        _delta(after, before, 'ot_engine_decode_read_bytes_total'), object_bytes, int(object_bytes)
     )
     agg['eff.decode_wall_s_per_audio_hour'] = _ratio(
         _delta(after, before, 'ot_engine_decode_wall_seconds_total'), hours, n_audio

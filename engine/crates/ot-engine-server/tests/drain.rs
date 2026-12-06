@@ -96,6 +96,7 @@ async fn health_follows_readiness_and_the_healthcheck_command_reads_it() {
         healthcheck::get_status(e.http, "/readyz").await.unwrap(),
         hyper::StatusCode::OK
     );
+    assert_eq!(http_get(e.http, "/startupz", None).await.0, 200);
     let (_, metrics) = http_get(e.http, "/metrics", None).await;
     assert!(metrics.contains("ot_engine_config_info{"));
     // A draining engine is alive but not ready.
@@ -108,6 +109,11 @@ async fn health_follows_readiness_and_the_healthcheck_command_reads_it() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(http_get(e.http, "/healthz", None).await.0, 200);
     assert_eq!(http_get(e.http, "/readyz", None).await.0, 503);
+    assert_eq!(
+        http_get(e.http, "/startupz", None).await.0,
+        200,
+        "a draining engine has started: no restart"
+    );
     e.done.await.unwrap();
     assert!(
         healthcheck::get_status(e.http, "/healthz").await.is_err(),

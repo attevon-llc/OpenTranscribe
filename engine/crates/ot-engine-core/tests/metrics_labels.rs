@@ -1,6 +1,7 @@
 //! `metrics_have_fixed_label_sets`: the rendered metric names and label keys match the
 //! committed snapshot `tests/metrics_labels.snapshot`, so a renamed metric or a new label is a
-//! reviewed change (wave-1 plan §2.5, §5.5).
+//! reviewed change (wave-1 plan §2.5, §5.5). `metric_names_follow_the_prometheus_practices`:
+//! every name follows Prometheus' naming practices.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -14,8 +15,8 @@ use ot_engine_core::metrics::{
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 
-/// Renders with every lazily-created family touched once, and returns `name label,keys` lines.
-fn rendered_label_sets() -> Result<BTreeSet<String>, std::fmt::Error> {
+/// Renders with every lazily-created family touched once.
+fn rendered() -> Result<String, std::fmt::Error> {
     let metrics = Arc::new(EngineMetrics::default());
     let edge = EdgeLabels {
         edge: EdgeName {
@@ -68,8 +69,12 @@ fn rendered_label_sets() -> Result<BTreeSet<String>, std::fmt::Error> {
         .vram_lease_error_bytes
         .get_or_create(&ModelLabels { model })
         .set(0);
-    let text = metrics.render()?;
-    Ok(text
+    metrics.render()
+}
+
+/// The `name label,keys` lines of [`rendered`].
+fn rendered_label_sets() -> Result<BTreeSet<String>, std::fmt::Error> {
+    Ok(rendered()?
         .lines()
         .filter(|l| !l.starts_with('#') && !l.is_empty())
         .map(|line| {
@@ -130,7 +135,7 @@ fn every_metric_of_the_plan_is_registered() {
         "ot_engine_pcie_copies_total",
         "ot_engine_host_pcm_bytes",
         "ot_engine_decode_first_audio_seconds",
-        "ot_engine_decode_bytes_read_total",
+        "ot_engine_decode_read_bytes_total",
         "ot_engine_decode_object_bytes_total",
         "ot_engine_decode_audio_seconds_total",
         "ot_engine_decode_wall_seconds_total",
@@ -144,10 +149,79 @@ fn every_metric_of_the_plan_is_registered() {
         "ot_engine_model_loaded",
         "ot_engine_vram_bytes",
         "ot_engine_vram_lease_error_bytes",
-        "ot_engine_gpu_utilization",
+        "ot_engine_gpu_utilization_ratio",
         "ot_engine_gpu_memory_used_bytes",
         "ot_engine_config_info",
     ] {
         assert!(names.contains(name), "{name} is not registered");
+    }
+}
+
+/// The Prometheus naming practices (<https://prometheus.io/docs/practices/naming/>) and the text
+/// exposition format (<https://prometheus.io/docs/instrumenting/exposition_formats/>), checked on
+/// every family the engine renders:
+/// - one `ot_engine_` prefix, snake_case;
+/// - a `# HELP` and a `# TYPE` per family;
+/// - base units only (`seconds`, `bytes`; no milliseconds, kilobytes or percent), as the last
+///   word of the name before `_total`;
+/// - `_total` on counters and on nothing else;
+/// - a value from 0 to 1 (its help says so) is a ratio: `_ratio` suffix.
+#[test]
+fn metric_names_follow_the_prometheus_practices() {
+    let text = rendered().unwrap();
+    let mut help = BTreeSet::new();
+    let mut types = Vec::new();
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("# HELP ") {
+            let (name, doc) = rest.split_once(' ').unwrap_or((rest, ""));
+            help.insert((name.to_owned(), doc.to_owned()));
+        } else if let Some(rest) = line.strip_prefix("# TYPE ") {
+            let (name, kind) = rest.split_once(' ').unwrap_or((rest, ""));
+            types.push((name.to_owned(), kind.to_owned()));
+        }
+    }
+    assert!(!types.is_empty());
+    for (name, kind) in &types {
+        assert!(
+            name.starts_with("ot_engine_")
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+            "{name}: one ot_engine_ prefix, snake_case"
+        );
+        let doc = help
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, d)| d.as_str())
+            .unwrap_or_else(|| panic!("{name} has no # HELP"));
+        for bad in [
+            "_ms",
+            "millisecond",
+            "_kb",
+            "_mb",
+            "_kib",
+            "_mib",
+            "percent",
+            "_minutes",
+        ] {
+            assert!(!name.contains(bad), "{name}: base units only ({bad})");
+        }
+        let words: Vec<&str> = name.trim_end_matches("_total").split('_').collect();
+        for unit in ["seconds", "bytes"] {
+            if let Some(at) = words.iter().position(|w| *w == unit) {
+                assert_eq!(at, words.len() - 1, "{name}: the unit is the last word");
+            }
+        }
+        assert_eq!(
+            name.ends_with("_total"),
+            kind == "counter",
+            "{name} ({kind}): _total on counters and only on counters"
+        );
+        if doc.contains("0 to 1") {
+            assert!(
+                name.ends_with("_ratio"),
+                "{name}: a 0 to 1 value is a ratio"
+            );
+        }
     }
 }

@@ -80,7 +80,7 @@ fn gauge_value(bytes: u64) -> i64 {
     i64::try_from(bytes).unwrap_or(i64::MAX)
 }
 
-/// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization` and
+/// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio` and
 /// `ot_engine_gpu_memory_used_bytes`.
 #[derive(Debug, Clone)]
 pub struct MetricsSink(pub Arc<EngineMetrics>);
@@ -99,7 +99,7 @@ impl GpuMetricsSink for MetricsSink {
                 .get_or_create(&VramLabels { kind })
                 .set(gauge_value(bytes));
         }
-        m.gpu_utilization.set(s.utilization);
+        m.gpu_utilization_ratio.set(s.utilization);
         m.gpu_memory_used_bytes.set(gauge_value(s.nvml_used_bytes));
     }
 }
@@ -198,7 +198,7 @@ mod tests {
         let text = metrics.render().unwrap();
         assert!(text.contains("ot_engine_vram_bytes{kind=\"nvml_used\"} 3000"));
         assert!(text.contains("ot_engine_vram_bytes{kind=\"external\"} 700"));
-        assert!(text.contains("ot_engine_gpu_utilization 0.5"));
+        assert!(text.contains("ot_engine_gpu_utilization_ratio 0.5"));
         assert!(text.contains("ot_engine_gpu_memory_used_bytes 3000"));
     }
 

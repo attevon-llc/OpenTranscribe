@@ -44,12 +44,12 @@ pub fn class(priority: pb::Priority) -> Result<Class, EngineError> {
     }
 }
 
-/// What admission and the queue need from a `JobRequest`.
+/// What admission and the queue need from a `SubmitRequest`.
 ///
 /// # Errors
 ///
 /// `InvalidArgument` for a malformed id, file reference, priority or fairness key.
-pub fn job_spec(req: &pb::JobRequest) -> Result<JobSpec, EngineError> {
+pub fn job_spec(req: &pb::SubmitRequest) -> Result<JobSpec, EngineError> {
     let file_ref = if req.file_ref.is_empty() {
         uuid::Uuid::nil()
     } else {
@@ -175,8 +175,8 @@ pub fn wire_gender(g: &ot_engine_diar::types::Gender) -> pb::Gender {
 mod tests {
     use super::*;
 
-    fn request() -> pb::JobRequest {
-        pb::JobRequest {
+    fn request() -> pb::SubmitRequest {
+        pb::SubmitRequest {
             job_id: "6f1c1e0e-4a7b-4f4e-9d61-0d5e3c7b9a10".into(),
             file_ref: "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into(),
             priority: pb::Priority::Interactive.into(),
@@ -198,15 +198,15 @@ mod tests {
     #[test]
     fn malformed_fields_are_invalid_arguments() {
         for bad in [
-            pb::JobRequest {
+            pb::SubmitRequest {
                 job_id: "nope".into(),
                 ..request()
             },
-            pb::JobRequest {
+            pb::SubmitRequest {
                 priority: pb::Priority::Unspecified.into(),
                 ..request()
             },
-            pb::JobRequest {
+            pb::SubmitRequest {
                 fairness_key: vec![1; 3],
                 ..request()
             },

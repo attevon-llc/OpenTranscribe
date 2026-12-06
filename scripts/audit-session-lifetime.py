@@ -51,7 +51,7 @@ Detectors
         ``result(timeout=30)`` is decorative: one wedged child holds the block, and the
         transaction, indefinitely.
     session-engine
-        An ot-engine call (``Embed``, ``Admin.Capacity``) inside a session body: a decode
+        An ot-engine call (``Embed``, ``AdminService.Capacity``) inside a session body: a decode
         plus a model pass over a whole recording, bounded only by its gRPC deadline.
     session-param-slow-work
         **The interprocedural rule.** A function that both ACCEPTS a ``Session`` and performs

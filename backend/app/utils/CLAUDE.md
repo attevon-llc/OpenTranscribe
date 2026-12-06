@@ -201,7 +201,7 @@ from app.utils.nltk_offline import NLTK_CORPUS_UNAVAILABLE  # (LookupError, OSEr
 
 ### ⚠️ Repairing the corpus on disk needs a WORKER RESTART
 
-Two of the three sites cache their verdict for the life of the process, so fixing permissions
+One of the two sites caches its verdict for the life of the process, so fixing permissions
 or breaking hardlinks does **not** take effect until the worker restarts. "I fixed it and
 nothing changed" is the expected symptom, not a second bug:
 
@@ -209,13 +209,11 @@ nothing changed" is the expected symptom, not a second bug:
 |---|---|---|
 | `segment_dedup.split_sentences_nltk` | returns segments unsplit | **yes** — retried per call |
 | `text_preprocessing._get_stopwords` | empty stopword set | **no** — `@lru_cache(maxsize=1)` |
-| `search/sentence_splitter` | regex splitter | **no** — `_nltk_load_failed` latches (#449) |
 
-The chunking latch is **deliberate and must not be removed**: a retry lets one re-index chunk
-its early files with the regex and its later files with punkt, which disagree on abbreviations
-— one corpus chunked two ways in a single pass. `tests/state_resets.py::reset_sentence_splitter_state()` is for tests
-only. Restart with `./opentr.sh restart-backend` (Celery workers do **not** hot-reload the way
-the dev API does).
+Search chunking (`search/sentence_splitter`) is not a third site any more: it splits in the engine
+(`Text.Sentences`), which has no regex fallback to latch onto and fails the call when it cannot
+serve, so one re-index can never be chunked two ways. Restart with `./opentr.sh restart-backend`
+(Celery workers do **not** hot-reload the way the dev API does).
 
 ## Gotchas
 

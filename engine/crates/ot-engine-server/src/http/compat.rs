@@ -27,7 +27,7 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use ot_engine_core::job::StageTimings;
-use ot_engine_core::{Class, EngineError, FairnessKey};
+use ot_engine_core::{EngineError, FairnessKey};
 use ot_engine_diar::result::dense_centroid_rows;
 use ot_engine_diar::{DiarOptions, Diarization, EmbedItemSpec, Skip};
 use ot_engine_proto::v1 as pb;
@@ -43,7 +43,6 @@ pub const MAX_INLINE_SAMPLES: usize = 30 * 16_000;
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
 const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const X_DIAR_DEVICE: HeaderName = HeaderName::from_static("x-diar-device");
-const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
 
 /// What the handlers share.
 pub(crate) struct State {
@@ -180,23 +179,6 @@ fn request_id(headers: &HeaderMap) -> String {
     }
 }
 
-fn class_of(headers: &HeaderMap) -> Result<Class, Failure> {
-    match headers
-        .get(&X_PRIORITY)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        None | Some("interactive") => Ok(Class::Interactive),
-        Some("bulk") => Ok(Class::Bulk),
-        Some("backfill") => Ok(Class::Backfill),
-        Some(other) => Err(Failure::bad(
-            "invalid_input",
-            format!("x-ot-priority must be interactive, bulk or backfill, not {other:?}"),
-        )),
-    }
-}
-
 /// A failed request: status, the diar-native `error_class`, a message and an optional retry.
 struct Failure {
     status: StatusCode,
@@ -315,7 +297,7 @@ async fn run_diarize(
 ) -> Result<DiarizeReply, Failure> {
     let Json(body) = body?;
     check_device(state, body.device.as_deref())?;
-    let class = class_of(headers)?;
+    let class = crate::http::class_of(headers).map_err(|m| Failure::bad("invalid_input", m))?;
     let input = CompatDiarIn {
         source: pb::Source {
             location: Some(pb::source::Location::ScratchPath(body.wav_path)),
@@ -405,7 +387,7 @@ async fn run_embed(
 ) -> Result<Vec<f32>, Failure> {
     let Json(body) = body?;
     check_device(state, body.device.as_deref())?;
-    let class = class_of(headers)?;
+    let class = crate::http::class_of(headers).map_err(|m| Failure::bad("invalid_input", m))?;
     let (audio, span) = audio_of(body)?;
     let input = EmbedIn {
         audio,

@@ -1,4 +1,4 @@
-//! `JobRequest` to a decoded recording and what to run on it.
+//! `SubmitRequest` to a decoded recording and what to run on it.
 //!
 //! A request that needs a part this engine did not load (a recogniser, the diarizer, an
 //! external transcript, assigned assembly, a waveform) is refused with `FAILED_PRECONDITION`
@@ -115,7 +115,7 @@ impl RequestStage {
     }
 
     /// The recognition a request asks for, or `None` for a diarization-only job.
-    fn asr(&self, req: &pb::JobRequest) -> Result<Option<AsrAsk>, EngineError> {
+    fn asr(&self, req: &pb::SubmitRequest) -> Result<Option<AsrAsk>, EngineError> {
         let asr = req.asr.clone().unwrap_or_default();
         match asr.family() {
             pb::AsrFamily::Unspecified => Err(ingest::invalid("asr.family is unspecified")),
@@ -151,7 +151,7 @@ impl RequestStage {
         }
     }
 
-    fn diar(&self, ctx: &JobCtx, req: &pb::JobRequest) -> Result<Option<DiarAsk>, EngineError> {
+    fn diar(&self, ctx: &JobCtx, req: &pb::SubmitRequest) -> Result<Option<DiarAsk>, EngineError> {
         let Some(d) = req.diarization.as_ref().filter(|d| d.enabled) else {
             return Ok(None);
         };
@@ -173,14 +173,14 @@ impl RequestStage {
 }
 
 impl Stage for RequestStage {
-    type In = pb::JobRequest;
+    type In = pb::SubmitRequest;
     type Out = Planned;
 
     fn name(&self) -> StageName {
         StageName::Decode
     }
 
-    async fn run(&self, ctx: &JobCtx, req: pb::JobRequest) -> Result<Planned, StageError> {
+    async fn run(&self, ctx: &JobCtx, req: pb::SubmitRequest) -> Result<Planned, StageError> {
         let asr = self.asr(&req)?;
         if req.assembly.as_ref().map(pb::AssemblyOptions::mode) == Some(pb::AssemblyMode::Assigned)
         {

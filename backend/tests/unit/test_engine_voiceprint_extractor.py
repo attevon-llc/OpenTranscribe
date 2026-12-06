@@ -31,7 +31,7 @@ class _Engine:
         self.requests.append(request)
         if self.error is not None:
             raise self.error
-        return pb.EmbedReply(
+        return pb.EmbedResponse(
             vectors=[
                 pb.EmbedVector(item_id=i.item_id, vector=_UNIT, quality=0.8, windows_used=1)
                 for i in request.items

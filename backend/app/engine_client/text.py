@@ -1,20 +1,22 @@
-"""``Text.DetectPii``, ``Text.Classify`` and ``Text.Rerank``: the backend's calls to the engine.
+"""The backend's calls to the engine's ``Text`` roles: PII, classification, reranking, sentences.
 
-The one Python entry point to the ``Text`` roles redaction and chat use; nothing else builds a
-``DetectPiiRequest``, a ``ClassifyRequest`` or a ``RerankRequest``. The engine runs the models (the Presidio and spaCy
+The one Python entry point to the ``Text`` roles redaction, chat and search chunking use; nothing
+else builds a ``DetectPiiRequest``, a ``ClassifyRequest``, a ``RerankRequest`` or a
+``SentencesRequest``. The engine runs the models (the Presidio and spaCy
 ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module only sends texts
 and reads rows back.
 
 * **Two failure kinds, kept apart.** :class:`TextUnavailableError` means the engine could not
-  run the role at all: no engine registered, ``Admin.Capacity`` unreachable or of another
+  run the role at all: no engine registered, ``AdminService.Capacity`` unreachable or of another
   contract, the role's feature not advertised, the model not in ``loaded_models``, or the
   engine refusing with ``UNKNOWN_FEATURE`` / ``MODEL_NOT_SERVED`` (a restart with other
   roles). Nothing is ever substituted: the caller decides what "could not look" means. Any
   other failure of a call that was sent is the typed ``errors.EngineError`` and propagates.
 * **Bounds are the contract's** (``engine.proto``, ``service Text``): at most
-  :data:`MAX_TEXTS` texts per call, each at most :data:`MAX_CODE_POINTS` code points. Longer
-  lists are sent in several calls here; a longer text is the caller's to cut, because where
-  to cut it is the caller's rule (PII chunks, toxicity truncates).
+  :data:`MAX_TEXTS` texts per call, each at most :data:`MAX_CODE_POINTS` code points
+  (:data:`MAX_DOCUMENT_CODE_POINTS` for ``Sentences``, whose input is a whole speaker turn).
+  Longer lists are sent in several calls here; a longer text is the caller's to cut, because
+  where to cut it is the caller's rule (PII chunks, toxicity truncates).
 * **Raw rows.** ``detect_pii`` returns what the analyzer returned, Presidio's entity names
   and all; the app's entity mapping and filters stay with the caller, as they did when
   Presidio ran in this process.
@@ -40,6 +42,8 @@ from app.engine_client.errors import EnginePreconditionError
 MAX_TEXTS: Final = 64
 #: Code points per text (``engine.proto``: "each at most 2,000 Unicode code points").
 MAX_CODE_POINTS: Final = 2000
+#: Code points per text of ``Sentences`` (``engine.proto``: a speaker turn, not a model input).
+MAX_DOCUMENT_CODE_POINTS: Final = 1_000_000
 
 #: The admission class type (``engine.proto`` ``Priority``).
 Priority = pb.Priority
@@ -51,6 +55,7 @@ BULK: Final = pb.PRIORITY_BULK
 FEATURE_PII: Final = "text.pii"
 FEATURE_CLASSIFY: Final = "text.classify"
 FEATURE_RERANK: Final = "text.rerank"
+FEATURE_SENTENCES: Final = "text.sentences"
 
 #: ``ErrorReason`` names (without prefix) that mean "this engine does not serve that".
 _NOT_SERVED_REASONS: Final = frozenset({"UNKNOWN_FEATURE", "MODEL_NOT_SERVED"})
@@ -244,10 +249,49 @@ def rerank(
     return RerankResult(revision, logits)
 
 
-def _batches(texts: Sequence[str]) -> list[list[str]]:
+@dataclass(frozen=True)
+class SentencesResult:
+    """The sentences of each text as ``(start, end)`` code point ranges, and the splitter revision."""
+
+    revision: str
+    items: list[list[tuple[int, int]]]
+
+
+def sentences(
+    texts: Sequence[str], language: str | None, *, priority: Priority, timeout_s: float
+) -> SentencesResult:
+    """Sentence ranges of each text (``Text.Sentences``, NLTK's punkt models and their fallback).
+
+    Args:
+        texts: At most ``MAX_DOCUMENT_CODE_POINTS`` code points each; any number of them.
+        language: ISO 639-1 code of the text, or ``None`` when it is not known (never coerce an
+            unknown language to ``"en"``: the engine reads the script of an unlabelled text).
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        The ranges per text, in order; a blank text has none.
+
+    Raises:
+        TextUnavailableError: The engine does not serve sentence splitting.
+        EngineError: A call that was sent failed.
+    """
+    require(FEATURE_SENTENCES)
+    revision = ""
+    items: list[list[tuple[int, int]]] = []
+    for batch in _batches(texts, MAX_DOCUMENT_CODE_POINTS):
+        request = pb.SentencesRequest(texts=batch, language=language or "", priority=priority)
+        reply = _call(get_client().sentences, request, timeout_s)
+        _check_count(len(reply.items), len(batch), "Sentences")
+        revision = reply.splitter_revision
+        items.extend([(int(r.start), int(r.end)) for r in item.sentences] for item in reply.items)
+    return SentencesResult(revision, items)
+
+
+def _batches(texts: Sequence[str], limit: int = MAX_CODE_POINTS) -> list[list[str]]:
     for text in texts:
-        if len(text) > MAX_CODE_POINTS:
-            raise ValueError(f"a text of {len(text)} code points exceeds {MAX_CODE_POINTS}")
+        if len(text) > limit:
+            raise ValueError(f"a text of {len(text)} code points exceeds {limit}")
     return [list(texts[i : i + MAX_TEXTS]) for i in range(0, len(texts), MAX_TEXTS)]
 
 

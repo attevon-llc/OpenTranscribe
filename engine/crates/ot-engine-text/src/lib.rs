@@ -5,7 +5,7 @@
 //! encoders of `ot-encoder`, the CPU spaCy and Presidio ports, wired by RF-T2); this crate owns
 //! what every backend shares:
 //!
-//! - [`limits`]: at most 64 texts of at most 2,000 code points per call;
+//! - [`limits`]: at most 64 texts of at most 2,000 code points per call (`Sentences`: 1,000,000);
 //! - [`roles`]: which capabilities one process serves, so the same binary runs all in one on a
 //!   single GPU (`text.roles = ["all"]`) or as separately scaled roles (`["text.embed"]`);
 //! - [`lane`]: per role, a bounded class queue (interactive, bulk, backfill) and workers;
@@ -44,7 +44,7 @@ pub use backend::{
 };
 pub use error::TextError;
 pub use lane::{AudioBacklog, LaneConfig, NoAudio};
-pub use limits::{MAX_CODE_POINTS, MAX_TEXTS};
+pub use limits::{MAX_CODE_POINTS, MAX_DOCUMENT_CODE_POINTS, MAX_TEXTS};
 pub use offsets::CodePointIndex;
 pub use roles::{MissingRoles, Role, RoleSelection};
 pub use service::{Admit, Revised, TextService};

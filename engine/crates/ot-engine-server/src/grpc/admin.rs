@@ -24,11 +24,11 @@ impl AdminService {
 }
 
 #[tonic::async_trait]
-impl pb::admin_server::Admin for AdminService {
+impl pb::admin_service_server::AdminService for AdminService {
     async fn capacity(
         &self,
         _request: Request<pb::CapacityRequest>,
-    ) -> Result<Response<pb::CapacityReply>, Status> {
+    ) -> Result<Response<pb::CapacityResponse>, Status> {
         let s = &self.shared;
         let (major, minor) = ot_engine_proto::CONTRACT_VERSION;
         let queue_depth: HashMap<String, u32> = [Class::Interactive, Class::Bulk, Class::Backfill]
@@ -41,7 +41,7 @@ impl pb::admin_server::Admin for AdminService {
                 )
             })
             .collect();
-        Ok(Response::new(pb::CapacityReply {
+        Ok(Response::new(pb::CapacityResponse {
             contract_version: Some(pb::ContractVersion { major, minor }),
             features: s.features.names(),
             engine_id: s.info.engine_id.clone(),

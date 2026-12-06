@@ -12,7 +12,7 @@ const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
 
 /// The CPU-only model crates (v0.8.0 full Rust pipeline plan section 3.3): they never name a
 /// CUDA crate.
-const CUDA_BANNED_CRATES: [&str; 3] = ["ot-pii", "ot-spacy", "ot-spacy-nn"];
+const CUDA_BANNED_CRATES: [&str; 4] = ["ot-pii", "ot-spacy", "ot-spacy-nn", "ot-cluster"];
 const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
@@ -127,6 +127,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RF-P1: the Presidio pattern recognizers, CPU only. They read CPython's Unicode
         // predicates and `str.lower` from ot-spacy, which RF-P2 also wires in for the lemmas.
         ("ot-pii", Some(&["ot-spacy"][..])),
+        // RC-2: cross-file speaker clustering, CPU only; it depends on no engine crate and only
+        // ot-engine-server (the Cluster RPC) depends on it.
+        ("ot-cluster", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

@@ -623,16 +623,9 @@ services:
       # (Speaker gender is not one of them: ot-engine classifies it.)
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      # Sentence tokenizer corpora. THIS WORKER CHUNKS TRANSCRIPTS (issue #436) —
-      # without the mount, punkt is absent and every chunk it writes is cut by the
-      # regex fallback, which splits on abbreviations punkt keeps intact. The two
-      # splitters disagree, so a missing mount here silently produces different
-      # boundaries from any worker that has it. Two tasks depend on it:
-      # `reindex_transcripts` (cpu queue) re-chunks transcripts, and topic
-      # extraction needs the stopwords corpus from the same tree.
-      # This line was present TWICE, with two different justifying comments —
-      # harmless to compose, but a reader deleting "the duplicate" had a 50%
-      # chance of deleting the comment that explained the other reason.
+      # NLTK corpora (stopwords for topic extraction). Chunking splits sentences in ot-engine
+      # (`Text.Sentences`), which needs no mount here; the mount stays for the Python NLTK
+      # users that remain (`segment_dedup`, `text_preprocessing`) until they are deleted.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — writes the preprocessed WAV for GPU/embedding workers
       - pipeline_scratch:/scratch/opentranscribe
@@ -909,14 +902,9 @@ services:
     command: celery -A app.core.celery worker --loglevel=info -Q embedding --concurrency=1 --max-tasks-per-child=500 --hostname search-indexer@%h -E
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
-      # Sentence tokenizer corpora. THIS WORKER CHUNKS TRANSCRIPTS (issue #436) —
-      # `index_transcript_search` runs on the embedding queue and is the process
-      # that chunks every newly transcribed file. Without the mount, punkt is
-      # absent and every chunk it writes is cut by the regex fallback, which
-      # splits on abbreviations punkt keeps intact. The two splitters disagree, so
-      # a missing mount here silently produces different boundaries from any
-      # worker that has it — measured at 49 files / 226 chunks apart on the eval
-      # corpus, i.e. the live index and every test process disagreed.
+      # NLTK corpora. `index_transcript_search` chunks every newly transcribed file, and its
+      # sentences come from ot-engine (`Text.Sentences`), so this worker needs no punkt; the
+      # mount stays for the Python NLTK users that remain until they are deleted.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — so embedding worker can use the temp WAV if needed
       - pipeline_scratch:/scratch/opentranscribe
@@ -1323,6 +1311,9 @@ services:
     environment:
       # CPU unless docker-compose.engine-gpu.yml is loaded and sets `auto` (never in lite).
       - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
+      # "server" (every core, normal priority) or "desktop" (half the cores at niceness 10,
+      # background Text work one call at a time) on a laptop or desktop someone is using.
+      - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
     volumes:
@@ -1331,6 +1322,11 @@ services:
       - pipeline_scratch:/scratch/opentranscribe:ro
       - engine_spool:/var/lib/ot-engine/spool
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
+      # NLTK's punkt_tab models, which `Text.Sentences` (search chunking) reads from
+      # `text.punkt_dir`. Read-only: the engine only loads them. The download-models `nltk`
+      # group puts them there; until the engine's own provisioning pins them, a deployment
+      # without this tree serves no `text.sentences` and chunking refuses to run.
+      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/models/nltk_data:ro
     secrets:
       - ot_engine_internal_secret
     healthcheck:

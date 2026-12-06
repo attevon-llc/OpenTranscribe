@@ -38,14 +38,18 @@ pub(crate) struct Fake {
 }
 
 impl Stage for Fake {
-    type In = pb::JobRequest;
+    type In = pb::SubmitRequest;
     type Out = pb::JobResult;
 
     fn name(&self) -> StageName {
         StageName::Diarization
     }
 
-    async fn run(&self, _ctx: &JobCtx, req: pb::JobRequest) -> Result<pb::JobResult, StageError> {
+    async fn run(
+        &self,
+        _ctx: &JobCtx,
+        req: pb::SubmitRequest,
+    ) -> Result<pb::JobResult, StageError> {
         self.runs.fetch_add(1, Ordering::SeqCst);
         let cmd = req.asr.map(|a| a.model).unwrap_or_default();
         let mut language = format!("done {}", req.job_id);
@@ -185,19 +189,27 @@ impl tonic::service::Interceptor for Bearer {
     }
 }
 
-pub(crate) type Jobs = pb::jobs_client::JobsClient<InterceptedService<Channel, Bearer>>;
-pub(crate) type Admin = pb::admin_client::AdminClient<InterceptedService<Channel, Bearer>>;
+pub(crate) type Jobs =
+    pb::jobs_service_client::JobsServiceClient<InterceptedService<Channel, Bearer>>;
+pub(crate) type Admin =
+    pb::admin_service_client::AdminServiceClient<InterceptedService<Channel, Bearer>>;
 
 pub(crate) async fn jobs(engine: &Engine) -> Jobs {
-    pb::jobs_client::JobsClient::with_interceptor(engine.channel().await, Bearer(SECRET))
+    pb::jobs_service_client::JobsServiceClient::with_interceptor(
+        engine.channel().await,
+        Bearer(SECRET),
+    )
 }
 
 pub(crate) async fn admin(engine: &Engine) -> Admin {
-    pb::admin_client::AdminClient::with_interceptor(engine.channel().await, Bearer(SECRET))
+    pb::admin_service_client::AdminServiceClient::with_interceptor(
+        engine.channel().await,
+        Bearer(SECRET),
+    )
 }
 
-pub(crate) fn request(job_id: &str, cmd: &str) -> pb::JobRequest {
-    pb::JobRequest {
+pub(crate) fn request(job_id: &str, cmd: &str) -> pb::SubmitRequest {
+    pb::SubmitRequest {
         job_id: job_id.to_owned(),
         file_ref: "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into(),
         priority: pb::Priority::Bulk.into(),
@@ -215,11 +227,31 @@ pub(crate) fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// A stream element that wraps one job event (`SubmitResponse`, `GetResponse`).
+pub(crate) trait Wrapped: Send + 'static {
+    /// The wrapped event.
+    fn into_event(self) -> pb::JobEvent;
+}
+
+impl Wrapped for pb::SubmitResponse {
+    fn into_event(self) -> pb::JobEvent {
+        self.event.expect("response without event")
+    }
+}
+
+impl Wrapped for pb::GetResponse {
+    fn into_event(self) -> pb::JobEvent {
+        self.event.expect("response without event")
+    }
+}
+
 /// Every event of a stream until it ends.
-pub(crate) async fn events(mut stream: tonic::Streaming<pb::JobEvent>) -> Vec<pb::job_event::Kind> {
+pub(crate) async fn events<T: Wrapped>(
+    mut stream: tonic::Streaming<T>,
+) -> Vec<pb::job_event::Kind> {
     let mut out = Vec::new();
     while let Some(e) = stream.message().await.unwrap() {
-        out.push(e.kind.expect("event without kind"));
+        out.push(e.into_event().kind.expect("event without kind"));
     }
     out
 }
@@ -245,4 +277,44 @@ pub(crate) async fn http_get(addr: SocketAddr, path: &str, auth: Option<&str>) -
     let status = resp.status().as_u16();
     let body = resp.into_body().collect().await.unwrap().to_bytes();
     (status, String::from_utf8_lossy(&body).into_owned())
+}
+
+/// Sends one HTTP/1.1 request with a body and headers (`content-type` among them); returns
+/// status, headers and body.
+pub(crate) async fn http_send(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    body: Vec<u8>,
+    headers: &[(&str, &str)],
+) -> (u16, hyper::HeaderMap, Vec<u8>) {
+    use http_body_util::{BodyExt, Full};
+    use hyper::body::Bytes;
+    let stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let (mut sender, conn) =
+        hyper::client::conn::http1::handshake(hyper_util::rt::TokioIo::new(stream))
+            .await
+            .unwrap();
+    tokio::spawn(conn);
+    let mut req = hyper::Request::builder()
+        .method(method)
+        .uri(path)
+        .header("host", addr.to_string());
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let resp = sender
+        .send_request(req.body(Full::new(Bytes::from(body))).unwrap())
+        .await
+        .unwrap();
+    let status = resp.status().as_u16();
+    let headers = resp.headers().clone();
+    let body = resp
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec();
+    (status, headers, body)
 }

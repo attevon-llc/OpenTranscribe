@@ -17,6 +17,7 @@ use super::convert::{class, wire_gender};
 use super::status::to_status;
 use crate::diar::{EmbedAudio, EmbedIn, Embedder};
 use crate::ingest::{f32le_samples, invalid};
+use crate::speakers::cluster::ClusterService;
 use crate::state::Features;
 
 /// The features an `Embed` request may require.
@@ -26,6 +27,7 @@ const SERVED: [&str; 2] = ["embed.windows", "embed.quality"];
 pub struct EmbedService {
     embedder: Arc<Embedder>,
     features: Features,
+    cluster: ClusterService,
 }
 
 /// The tonic server for `embedder`, with message sizes set from `server.max_message_bytes`.
@@ -33,16 +35,20 @@ pub struct EmbedService {
 pub fn service(
     embedder: Arc<Embedder>,
     max_message_bytes: usize,
-) -> pb::embed_server::EmbedServer<EmbedService> {
+) -> pb::embed_service_server::EmbedServiceServer<EmbedService> {
     // `SERVED` names are in the contract, so this cannot fail; an empty set would refuse every
     // request that lists a feature, which is the safe direction.
     let served = SERVED
         .into_iter()
         .chain(embedder.serves_gender().then_some("embed.gender"));
     let features = Features::new(served).unwrap_or_default();
-    pb::embed_server::EmbedServer::new(EmbedService { embedder, features })
-        .max_decoding_message_size(max_message_bytes)
-        .max_encoding_message_size(max_message_bytes)
+    pb::embed_service_server::EmbedServiceServer::new(EmbedService {
+        embedder,
+        features,
+        cluster: ClusterService::default(),
+    })
+    .max_decoding_message_size(max_message_bytes)
+    .max_encoding_message_size(max_message_bytes)
 }
 
 fn skip_reason(s: Skip) -> pb::SkipReason {
@@ -53,7 +59,7 @@ fn skip_reason(s: Skip) -> pb::SkipReason {
     }
 }
 
-fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
+fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedResponse {
     let vectors = done
         .results
         .into_iter()
@@ -76,7 +82,7 @@ fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
             },
         })
         .collect();
-    pb::EmbedReply {
+    pb::EmbedResponse {
         vectors,
         provenance: Some(provenance),
     }
@@ -135,11 +141,11 @@ impl EmbedService {
 }
 
 #[tonic::async_trait]
-impl pb::embed_server::Embed for EmbedService {
+impl pb::embed_service_server::EmbedService for EmbedService {
     async fn embed(
         &self,
         request: Request<pb::EmbedRequest>,
-    ) -> Result<Response<pb::EmbedReply>, Status> {
+    ) -> Result<Response<pb::EmbedResponse>, Status> {
         let req = request.into_inner();
         self.features.require(&req.required_features)?;
         let class = class(req.priority()).map_err(|e| self.status(&e))?;
@@ -152,5 +158,13 @@ impl pb::embed_server::Embed for EmbedService {
             .await
             .map_err(|e| self.status(&e))?;
         Ok(Response::new(reply(done, self.embedder.provenance())))
+    }
+
+    async fn cluster(
+        &self,
+        request: Request<tonic::Streaming<pb::ClusterRequest>>,
+    ) -> Result<Response<pb::ClusterResponse>, Status> {
+        let reply = self.cluster.run(&mut request.into_inner()).await?;
+        Ok(Response::new(reply))
     }
 }

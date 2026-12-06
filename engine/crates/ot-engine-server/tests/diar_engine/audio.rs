@@ -125,8 +125,11 @@ async fn a_job_and_an_embed_request_read_the_same_recording_and_a_waveform_comes
     let source = pb::Source {
         location: Some(pb::source::Location::ScratchPath(path(&dir, "talk.wav"))),
     };
-    let mut jobs = pb::jobs_client::JobsClient::with_interceptor(e.channel().await, Bearer(SECRET));
-    let req = pb::JobRequest {
+    let mut jobs = pb::jobs_service_client::JobsServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
+    let req = pb::SubmitRequest {
         job_id: new_id(),
         file_ref: "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into(),
         source: Some(source.clone()),
@@ -165,8 +168,10 @@ async fn a_job_and_an_embed_request_read_the_same_recording_and_a_waveform_comes
         assert_eq!(w.samples as usize, w.data.len());
         assert_eq!(w.sample_rate, 22_050);
     }
-    let mut embed =
-        pb::embed_client::EmbedClient::with_interceptor(e.channel().await, Bearer(SECRET));
+    let mut embed = pb::embed_service_client::EmbedServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
     let reply = embed
         .embed(pb::EmbedRequest {
             input: Some(pb::embed_request::Input::Source(source)),

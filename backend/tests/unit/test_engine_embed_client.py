@@ -38,8 +38,8 @@ def engine(monkeypatch):
     server.stop(0)
 
 
-def _reply(*vectors: pb.EmbedVector) -> pb.EmbedReply:
-    return pb.EmbedReply(
+def _reply(*vectors: pb.EmbedVector) -> pb.EmbedResponse:
+    return pb.EmbedResponse(
         vectors=list(vectors),
         provenance=pb.Provenance(
             diarization_provider="ot-engine/speakrs",

@@ -68,7 +68,7 @@ def _consume(client, *, cancelled=lambda _t: False, shutting_down=lambda: False,
     frames: list = []
     return engine_stream.consume_job(
         client,
-        pb.JobRequest(job_id="job-1", file_ref="f"),
+        pb.SubmitRequest(job_id="job-1", file_ref="f"),
         task_id="task-1",
         throttle=ProgressThrottle(lambda *a: frames.append(a)),
         timeout_s=30,

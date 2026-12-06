@@ -267,6 +267,10 @@ def write_reports(
                 # Per-file speed, for scripts/bench_parallel/fairness.py.
                 'duration_s': fr.duration_s,
                 'wall_elapsed_s': round(fr.wall_elapsed, 3),
+                # Epoch window of the file, to attribute sampled VRAM, energy and CPU to it
+                # (scripts/paper_bench/results.py).
+                'start_epoch_s': round(fr.wall_start, 3),
+                'end_epoch_s': round(fr.wall_end, 3),
             }
             for batch in all_batches
             for fr in batch.file_results

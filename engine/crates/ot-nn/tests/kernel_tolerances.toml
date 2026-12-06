@@ -1,0 +1,87 @@
+# Kernel tolerances of ot-nn (full-pipeline plan section 3.1: "the first leg records the measured
+# agreement x 2", as ot-whisper's file does; WN plan section 3.2).
+#
+# Loaded by `ot_whisper::parity::ToleranceFile`: the same classes, metric (scaled excess, K-1) and
+# rules as ot-whisper/tests/kernel_tolerances.toml. A kernel that is not listed has no tolerance
+# and its parity test fails. An override looser than its class needs a `reason`. The reused
+# Whisper kernels (wenc_*, wgelu_erf, wattn_enc_flash_f16) are judged with ot-whisper's own file,
+# so they have one limit wherever they run.
+#
+# Every limit here is PROVISIONAL until the coordinator's E-1 leg: it replaces each with twice the
+# device's measured figure, and a planted defect in tests/kernel_numerics must still fail it by 2x.
+
+# Bit-equal copies (im2col).
+[classes.exact]
+max_ulp = 0
+
+# One FP32 operation rounded once to FP16 (tanh).
+[classes.one_rounding]
+max_ulp = 1
+max_differing_fraction = 0.0001
+
+# FP32 statistics or sums in another order than the f64 reference, FP16 out: embedding layer
+# norm, channel group norm, grouped convolution. The limits of ot-whisper's class.
+[classes.accumulation_order]
+max_scaled_excess = 9e-5
+max_rel_l2 = 1.1e-4
+max_differing_fraction = 0.036
+
+# Fused attention against the FP32 reference (as `wattn_enc_flash_f16`).
+[classes.fused]
+max_rel_l2 = 0.002
+
+# FP32 output of an FP32 reduction (mean pooling, L2 normalisation) against the f64 reference.
+[classes.fp32_reduction]
+max_rel_l2 = 2e-6
+max_abs = 1e-5
+
+# A probability in FP32 against its oracle (ot-whisper's class).
+[classes.probability]
+max_abs = 1e-4
+
+# Kernels, with the class that fits.
+
+# The fused BERT/RoBERTa/DeBERTa embedding: the layer norm is wenc_layernorm's arithmetic over
+# an FP32 sum (word + type + position), so wenc_layernorm's K-1 limits (ot-whisper's file).
+[kernels.nembed_ln]
+class = "accumulation_order"
+max_scaled_excess = 5e-8
+max_rel_l2 = 1.9e-5
+max_differing_fraction = 1.2e-3
+
+# Same algorithm and rounding points as wattn_enc_flash_f16, judged against reference::attn.
+[kernels.nattn_flash_lens_h64]
+class = "fused"
+
+[kernels.nattn_flash_lens_h32]
+class = "fused"
+
+[kernels.nconv_im2col1d]
+class = "exact"
+
+# Per-channel statistics over up to 64,000 frames in FP32: a longer sum than a layer norm's row,
+# so the class limits until E-1 measures it.
+[kernels.nconv_groupnorm_time]
+class = "accumulation_order"
+
+# 6,144 FP32 products per output (k 128 x 48 channels).
+[kernels.nconv_grouped]
+class = "accumulation_order"
+
+[kernels.npool_mean]
+class = "fp32_reduction"
+
+[kernels.npool_cls_tanh]
+class = "one_rounding"
+
+[kernels.npool_l2norm]
+class = "fp32_reduction"
+
+# libdevice expf against f64 exp: a few FP32 ulp, far inside the class's 1e-4.
+[kernels.nhead_sigmoid]
+class = "probability"
+max_abs = 2e-6
+
+[kernels.nhead_softmax]
+class = "probability"
+max_abs = 2e-6

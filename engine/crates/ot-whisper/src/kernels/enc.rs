@@ -7,7 +7,7 @@ use cudakit::cudarc::driver::{
 use cudakit::{Error, check_len, element_count};
 
 use super::launch::{elements, u32_of, words};
-use super::{WhisperKernels, WhisperRuntime};
+use super::{WhisperArea, WhisperKernels};
 use crate::xkv::XkvLayout;
 
 /// The `wenc` entry points the host looks up.
@@ -32,7 +32,8 @@ const XKV_PACK: &str = "wenc_xkv_pack";
 /// Threads per block of the layer-norm kernels (mimizuku's 128): one block per row.
 pub const ROW_THREADS: u32 = 128;
 
-/// The layer-norm epsilon of every Whisper `nn.LayerNorm`.
+/// The layer-norm epsilon of every Whisper `nn.LayerNorm`; other models pass their own
+/// ([`Norm::eps`]).
 pub const LN_EPS: f32 = 1e-5;
 
 /// A convolution's im2col: `batch` windows of `channels` input channels over `frames` frames.
@@ -46,13 +47,16 @@ pub struct Im2col {
     pub frames: usize,
 }
 
-/// A layer norm's FP16 weight and bias, `[d]` each.
+/// A layer norm's FP16 weight and bias, `[d]` each, and its epsilon.
 #[derive(Debug, Clone, Copy)]
 pub struct Norm<'a> {
     /// The weight.
     pub w: &'a CudaView<'a, u16>,
     /// The bias.
     pub b: &'a CudaView<'a, u16>,
+    /// The epsilon added to the variance: [`LN_EPS`] for Whisper, the model config's
+    /// `layer_norm_eps` otherwise (1e-12 for BERT, 1e-7 for DeBERTa-v2).
+    pub eps: f32,
 }
 
 /// One `wenc_xkv_pack` call: which decoder layer goes to which slots.
@@ -97,13 +101,13 @@ fn len_words(context: &'static str, len: usize) -> Result<u64, Error> {
 }
 
 impl EncoderGlue {
-    /// Loads the `wenc` area.
+    /// Loads the `wenc` area through any runtime that carries it ([`WhisperArea`]).
     ///
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or not built for this device.
-    pub fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
-        let kernels = runtime.load_embedded(WhisperKernels::Enc)?;
+    pub fn load<K: WhisperArea>(runtime: &cudakit::Runtime<K>) -> Result<Self, Error> {
+        let kernels = runtime.load_embedded(K::whisper(WhisperKernels::Enc))?;
         Ok(Self {
             im2col1: kernels.function(IM2COL1)?,
             im2col2: kernels.function(IM2COL2)?,
@@ -291,7 +295,7 @@ impl EncoderGlue {
             .arg(out)
             .arg(&x_words)
             .arg(&d32)
-            .arg(&LN_EPS);
+            .arg(&norm.eps);
         // SAFETY: `wenc_layernorm(x: &[u32], w: &[u32], b: &[u32], out: DisjointSlice<u32>,
         // d: u32, eps: f32)`, buffers in words; `x` and `out` are `rows` whole rows of even `d`,
         // `w` and `b` one row; one block of ROW_THREADS (a multiple of 32) per row.
@@ -333,7 +337,7 @@ impl EncoderGlue {
             .arg(norm.b)
             .arg(&d_words)
             .arg(&d32)
-            .arg(&LN_EPS);
+            .arg(&norm.eps);
         // SAFETY: `wenc_add_layernorm(x: DisjointSlice<u32>, dx: DisjointSlice<u32>, w: &[u32],
         // b: &[u32], d: u32, eps: f32)`, buffers in words; `x` and `dx` are distinct views (two
         // `&mut` borrows) of `rows` whole rows of even `d`; one block per row.
@@ -493,13 +497,13 @@ pub struct Gelu {
 }
 
 impl Gelu {
-    /// Loads the `wgelu` area.
+    /// Loads the `wgelu` area through any runtime that carries it ([`WhisperArea`]).
     ///
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or not built for this device.
-    pub fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
-        let kernels = runtime.load_embedded(WhisperKernels::Gelu)?;
+    pub fn load<K: WhisperArea>(runtime: &cudakit::Runtime<K>) -> Result<Self, Error> {
+        let kernels = runtime.load_embedded(K::whisper(WhisperKernels::Gelu))?;
         Ok(Self {
             function: kernels.function(GELU_ERF)?,
         })

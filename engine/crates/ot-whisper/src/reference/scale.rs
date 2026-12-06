@@ -15,6 +15,13 @@ use crate::xkv::Half;
 /// The scale of each output of `wenc_layernorm` over rows of `d`.
 #[must_use]
 pub fn layernorm(x: &[f32], d: usize, w: &[f32], b: &[f32]) -> Vec<f64> {
+    layernorm_eps(x, d, w, b, LAYER_NORM_EPS)
+}
+
+/// The scale of each output of a layer norm with epsilon `eps` over rows of `d`:
+/// `(|x - μ| + |μ|)·rstd·|w| + |b|`.
+#[must_use]
+pub fn layernorm_eps(x: &[f32], d: usize, w: &[f32], b: &[f32], eps: f64) -> Vec<f64> {
     let mut out = Vec::with_capacity(x.len());
     for row in x.chunks_exact(d) {
         let n = d as f64;
@@ -24,7 +31,7 @@ pub fn layernorm(x: &[f32], d: usize, w: &[f32], b: &[f32]) -> Vec<f64> {
             .map(|v| (f64::from(*v) - mean).powi(2))
             .sum::<f64>()
             / n;
-        let rstd = 1.0 / (var + LAYER_NORM_EPS).sqrt();
+        let rstd = 1.0 / (var + eps).sqrt();
         for ((v, w), b) in row.iter().zip(w).zip(b) {
             let centred = (f64::from(*v) - mean).abs() + mean.abs();
             out.push(centred * rstd * f64::from(*w).abs() + f64::from(*b).abs());

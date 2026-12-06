@@ -1,0 +1,51 @@
+[package]
+name = "ot-nn"
+description = "Shared encoder kernels: the nn kernel areas and the reused Whisper areas on one runtime, their launchers, host references and kernel parity."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10): Apache-2.0, upstream-able like
+# ot-whisper and the kernel crates.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "ot-nn-bench"
+path = "src/bin/ot-nn-bench.rs"
+
+[dependencies]
+# The CUDA driver through cudakit (guide sections 2-4): the area enum, its runtime and the
+# launchers. Loaded at run time, so the crate builds and its CPU tests run without a toolkit or
+# GPU. Docs: https://docs.rs/cudakit/0.3.0
+cudakit.workspace = true
+# The reused Whisper areas (FD-1), the parity metric and tolerance file (K-1), the leg helpers
+# and the reference primitives; no copy of any of them here.
+ot-whisper.workspace = true
+half.workspace = true
+thiserror.workspace = true
+# ot-nn-bench: its command line and JSON report.
+clap.workspace = true
+serde_json.workspace = true
+
+ot-nn-ptx-sm75 = { workspace = true, optional = true }
+ot-nn-ptx-sm80 = { workspace = true, optional = true }
+
+# The nn kernels plus the Whisper areas they reuse, per tier, as cudakit's guide lays out. Off by
+# default: `cargo xtask kernels check` fails if a default build turns them on while an nn area is
+# still source-only (engine/kernels/manifest.toml).
+[features]
+kernels = ["kernels-sm75", "kernels-sm80"]
+kernels-sm75 = ["dep:ot-nn-ptx-sm75", "ot-whisper/kernels-sm75"]
+kernels-sm80 = ["kernels-sm75", "dep:ot-nn-ptx-sm80", "ot-whisper/kernels-sm80"]
+
+[[test]]
+name = "kernels_gpu"
+required-features = ["kernels"]
+
+[dev-dependencies]
+safetensors.workspace = true
+toml.workspace = true

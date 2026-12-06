@@ -233,6 +233,8 @@ test_videos/
 # (WN plan 3.1).
 !engine/crates/ot-whisper/tests/fixtures/**/*.safetensors
 !engine/crates/ot-whisper/tests/fixtures/**/*.bin
+# Likewise the nn kernels' PyTorch references (scripts/encoder_oracle/kernel_refs.py).
+!engine/crates/ot-nn/tests/fixtures/**/*.safetensors
 *.gguf
 
 # Media upload testing

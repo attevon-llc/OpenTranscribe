@@ -1,0 +1,49 @@
+[package]
+name = "ot-nn-kernels"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "cuda-oxide device kernels of OpenTranscribe's shared encoder runtime (ot-nn), compiled offline to PTX and cubins"
+license = "Apache-2.0"
+
+# Standalone, like ot-whisper-kernels: cuda-oxide needs the pinned nightly (../rust-toolchain.toml)
+# and CUDA 13, so this crate is outside the engine workspace and is only built by
+# `cargo xtask kernels build --project nn` in the pinned builder image
+# (engine/docker/Dockerfile.kernel-builder). cudakit-build requires its own `[workspace]` table,
+# its own Cargo.lock and no path dependencies: the source hash of each area manifest covers this
+# directory only. The project's pins live in engine/xtask/src/kernels/projects.rs (`NN`).
+#
+# Only kernels no Whisper area already has live here (plan
+# docs/design/v080_rust_full_pipeline_plan.md section 3.2, decision FD-1): the encoders reuse
+# `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias`, `wgelu_erf` and `wattn_enc_flash_f16`
+# from the Whisper project's built PTX through `ot-nn`'s area enum.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+# One feature per kernel area (plan section 3.2, rows marked K0). `cargo xtask kernels build
+# --project nn` compiles the crate once per area and tier, so each area is its own PTX module.
+[features]
+# Embedding gather (word, position, token type) fused with the layer norm.
+nembed = []
+# Fused self-attention with a per-item key length, head widths 64 and 32; its kernels need
+# `mma.sync` and `cp.async`, so the sm75 variant only traps and the host never loads it.
+nattn = []
+# 1-D convolution glue: im2col for any kernel, stride and padding; per-channel group norm over
+# time; the grouped positional convolution of wav2vec2.
+nconv = []
+# Masked mean pooling, the pooler's tanh, L2 normalisation.
+npool = []
+# Per-row sigmoid and softmax of classifier logits.
+nhead = []
+# The sm_80 PTX tier, above the sm_75 baseline.
+tier-sm80 = []
+
+[dependencies]
+# Unrolls the attention's fragment loops so every array index is a constant and the accumulators
+# stay in registers; the same pin as ot-whisper-kernels and scriptrs.
+seq-macro = "=0.3.6"
+# Keep the rev equal to the `cuda_oxide_rev` pin in engine/xtask/src/kernels/projects.rs and the
+# CUDA_OXIDE_REV build argument of engine/docker/Dockerfile.kernel-builder.
+cuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "918bbde123671153b29a89542f1781f1c7494c14" }

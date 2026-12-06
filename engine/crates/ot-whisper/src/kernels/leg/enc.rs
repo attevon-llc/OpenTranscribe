@@ -9,7 +9,7 @@ use half::f16;
 
 use super::{LegError, LegRow, fp16_values, judge, judge_f16, upload};
 use crate::kernels::WhisperRuntime;
-use crate::kernels::enc::{EncoderGlue, Gelu, Im2col, Norm, Positions, XkvPack};
+use crate::kernels::enc::{EncoderGlue, Gelu, Im2col, LN_EPS, Norm, Positions, XkvPack};
 use crate::parity::{Scale, ToleranceFile, compare_f16};
 use crate::reference::enc as reference;
 use crate::reference::scale as reference_scale;
@@ -232,6 +232,7 @@ fn norm_rows(
     let norm = Norm {
         w: &w_view,
         b: &b_view,
+        eps: LN_EPS,
     };
     for (case, offset) in NORM_CASES {
         let x = norm_input(offset);

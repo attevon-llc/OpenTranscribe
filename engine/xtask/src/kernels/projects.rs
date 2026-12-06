@@ -133,8 +133,51 @@ like engine/kernels/",
     image_features: None,
 };
 
+/// The shared encoder kernels (`docs/design/v080_rust_full_pipeline_plan.md` section 3.2):
+/// `ot-nn-kernels`, tier crates `ot-nn-ptx-sm75|sm80`, embedded by `ot-nn`. Only what no Whisper
+/// area does is here; `ot-nn`'s area enum also loads the Whisper project's `wenc`, `wgelu` and
+/// `wattn` from their built PTX (decision FD-1), so those kernels exist once. Same pins and cubin
+/// architectures as [`ENGINE`] and [`WHISPER`].
+///
+/// Every area ships the sm75 baseline; `nattn` also ships sm80 for `mma.sync` and `cp.async`,
+/// and its trapping sm75 variant is never loaded (`ot_nn::kernels::NnKernels::variants`), as
+/// `wattn`'s.
+pub const NN: KernelProject = KernelProject {
+    build: Project {
+        name: "nn",
+        command: "cargo xtask kernels",
+        kernel_crate: "kernels/ot-nn-kernels",
+        kernel_package: "ot-nn-kernels",
+        manifest_dir: "kernels/manifests/nn",
+        host_kernels: "crates/ot-nn/src/kernels/embedded.rs",
+        host_feature: "kernels-{tier}",
+        targets: &[Tier::Sm75, Tier::Sm80],
+        tier_crate: TierCrate {
+            path: "crates/ot-nn-ptx-{tier}",
+            description: "Prebuilt {tier} tier CUDA kernels (PTX and cubins) of OpenTranscribe's shared encoder runtime
+
+ot-nn embeds these files through its `kernels-*` features. Licence: Apache-2.0,
+like engine/kernels/",
+            example_area: "nembed",
+        },
+        areas: &[
+            Area::new("nembed", &[Tier::Sm75]),
+            Area::new("nattn", &[Tier::Sm75, Tier::Sm80]),
+            Area::new("nconv", &[Tier::Sm75]),
+            Area::new("npool", &[Tier::Sm75]),
+            Area::new("nhead", &[Tier::Sm75]),
+        ],
+        pins: PINS,
+        cubin_arches: CUBIN_ARCHES,
+    },
+    host_crate: "ot-nn",
+    feature_prefix: "kernels",
+    // No image builds ot-nn until the encoder runtime is wired into the engine (RF-T2).
+    image_features: None,
+};
+
 /// Every kernel project, in the order `check` reports them.
-pub const PROJECTS: &[KernelProject] = &[ENGINE, WHISPER];
+pub const PROJECTS: &[KernelProject] = &[ENGINE, WHISPER, NN];
 
 /// The project called `name`.
 pub fn find(name: &str) -> Option<&'static KernelProject> {
@@ -145,7 +188,7 @@ pub fn find(name: &str) -> Option<&'static KernelProject> {
 mod tests {
     use cudakit_build::Tier;
 
-    use super::{ENGINE, PROJECTS, WHISPER, find};
+    use super::{ENGINE, NN, PROJECTS, WHISPER, find};
 
     #[test]
     fn projects_are_found_by_name_and_their_names_are_unique() {
@@ -205,5 +248,39 @@ mod tests {
             ]
         );
         assert!(names.contains(&WHISPER.build.tier_crate.example_area));
+    }
+
+    #[test]
+    fn the_nn_project_shares_the_toolchain_and_ships_the_planned_tiers() {
+        // One builder image serves every project, so the pins and cubin matrix are equal.
+        let (nn, engine) = (NN.build.pins, ENGINE.build.pins);
+        assert_eq!(nn.cuda_oxide_rev, engine.cuda_oxide_rev);
+        assert_eq!(nn.cuda_oxide_nightly, engine.cuda_oxide_nightly);
+        assert_eq!(nn.max_ptx_isa, engine.max_ptx_isa);
+        assert_eq!(nn.ptxas, engine.ptxas);
+        assert_eq!(NN.build.cubin_arches, ENGINE.build.cubin_arches);
+        assert!(find("nn").is_some(), "the E-1 leg builds `--project nn`");
+        // Plan section 3.2: every area is sm75 except the fused attention, which needs sm80.
+        let mut names = Vec::new();
+        for area in NN.build.areas {
+            let expected: &[Tier] = if area.name() == "nattn" {
+                &[Tier::Sm75, Tier::Sm80]
+            } else {
+                &[Tier::Sm75]
+            };
+            assert_eq!(area.tiers(), expected, "area {}", area.name());
+            assert!(
+                area.name().starts_with('n'),
+                "area {} lacks the nn prefix",
+                area.name()
+            );
+            names.push(area.name());
+        }
+        assert_eq!(names, ["nembed", "nattn", "nconv", "npool", "nhead"]);
+        assert!(names.contains(&NN.build.tier_crate.example_area));
+        // No area name may collide with the Whisper areas `ot-nn` also loads.
+        for whisper in WHISPER.build.areas {
+            assert!(!names.contains(&whisper.name()), "{}", whisper.name());
+        }
     }
 }

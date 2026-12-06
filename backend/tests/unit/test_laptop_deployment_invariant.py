@@ -11,8 +11,9 @@ import, a dependency, or a compose service nobody meant to make mandatory:
   ``chat/aggregation_service.py``) run on Postgres + OpenSearch (already-required infra) and
   plain Python rules -- never an LLM call, never a new model load. Their own module docstrings
   already say so in prose; this file makes it an AST-checked invariant.
-- The reranker (``chat/reranker.py``) is CPU-only by construction -- pinned by checking the
-  literal ``device="cpu"`` argument the code passes to ``CrossEncoder(...)``.
+- The reranker (``chat/reranker.py``) loads no model in the backend process: since v0.8.0
+  (RF-R2) it scores through the engine's ``Text.Rerank``, pinned by checking that it imports
+  no model library and does import ``app.engine_client.text``.
 - No CJK/Thai segmenter dependency (jieba, sudachipy, pythainlp, ...) has been added to any
   pinned requirements file -- ``chat/speaker_resolver.py`` documents this as a deliberate
   scope boundary (script-aware candidate extraction via maximal same-script runs + a
@@ -153,48 +154,35 @@ def test_aggregation_io_tier_has_no_llm_or_model_import(module):
 
 
 # --------------------------------------------------------------------------------------- #
-# The reranker: not absent (it IS part of the laptop tier), but CPU-only by construction.
+# The reranker: part of the laptop tier, scored by the engine, never by a model in this process.
 # --------------------------------------------------------------------------------------- #
 
-
-def _cross_encoder_devices(source: str) -> list[str]:
-    """Every literal ``device=`` value passed to a ``CrossEncoder(...)`` call in *source*."""
-    tree = ast.parse(source)
-    devices: list[str] = []
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "CrossEncoder"
-        ):
-            for kw in node.keywords:
-                if kw.arg == "device" and isinstance(kw.value, ast.Constant):
-                    value = kw.value.value
-                    assert isinstance(value, str), (
-                        f"CrossEncoder(device=...) is a non-string literal: {value!r}"
-                    )
-                    devices.append(value)
-    return devices
+#: Libraries that would mean a model is loaded in the backend process.
+_MODEL_LIBRARIES = frozenset({"sentence_transformers", "torch", "transformers", "onnxruntime"})
 
 
-def test_the_cross_encoder_device_detector_fires_on_a_deliberately_broken_sample():
-    broken_source = 'model = CrossEncoder(model_name, device="cuda", max_length=512)\n'
-    assert _cross_encoder_devices(broken_source) == ["cuda"]
+def _model_library_imports(source: str) -> set[str]:
+    """The model libraries *source* imports (top-level package of every imported name)."""
+    return {name.split(".")[0] for name in _imported_module_names(source)} & _MODEL_LIBRARIES
 
 
-def test_the_cross_encoder_device_detector_stays_clean_on_the_real_cpu_pin():
-    clean_source = 'model = CrossEncoder(model_name, device="cpu", max_length=512)\n'
-    assert _cross_encoder_devices(clean_source) == ["cpu"]
+def test_the_model_library_detector_fires_on_a_deliberately_broken_sample():
+    broken_source = "def load():\n    from sentence_transformers import CrossEncoder\n"
+    assert _model_library_imports(broken_source) == {"sentence_transformers"}
 
 
-def test_reranker_cross_encoder_is_pinned_to_cpu():
-    """The reranker is deliberately CPU-only and loaded in the backend container, never the
-    GPU worker (see reranker.py's module docstring) -- GPU 1 is the project's only GPU and is
-    reserved for transcription."""
-    devices = _cross_encoder_devices(inspect.getsource(reranker_module))
-    assert devices, "no CrossEncoder(...) call found at all -- detector or reranker.py moved"
-    assert devices == ["cpu"] * len(devices), (
-        f"CrossEncoder device kwarg(s): {devices!r} -- the reranker must stay CPU-only"
+def test_the_model_library_detector_stays_clean_on_an_engine_call():
+    clean_source = "from app.engine_client import text as engine_text\n"
+    assert _model_library_imports(clean_source) == set()
+
+
+def test_reranker_loads_no_model_and_scores_through_the_engine():
+    """The cross-encoder runs in the engine (``Text.Rerank``); the backend container loads no
+    weights and imports no model library for it."""
+    source = inspect.getsource(reranker_module)
+    assert _model_library_imports(source) == set()
+    assert "app.engine_client" in _imported_module_names(source), (
+        "chat/reranker.py no longer calls the engine client -- detector or reranker.py moved"
     )
 
 

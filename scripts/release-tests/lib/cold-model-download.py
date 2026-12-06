@@ -17,7 +17,7 @@ Subcommands:
   groups <download-models.py>   the downloader's own --only groups, read from its
                                 DOWNLOAD_GROUPS dict by AST. Derived, never transcribed: a new
                                 group is rehearsed the day it lands.
-  verify --cache DIR --groups a,b [--whisper-repo R] [--opensearch-models m1,m2]
+  verify --cache DIR --groups a,b [--whisper-repo R]
                                 independent artifact check per group, one TSV row each
                                 (group, pass|fail, detail). Exit 0 all pass, 1 any fail,
                                 3 could not check (no cache dir, unknown group).
@@ -44,9 +44,9 @@ from pathlib import Path
 #: presence is that repo's completeness signal. Every id here also appears in download-models.py
 #: AND in the backend code that loads it; the unit test enforces both.
 #:
-#: Roots are scoped per repo, never "any root": only CrossEncoder (the chat reranker) and
-#: SentenceTransformer write under the image's sentence-transformers cache home, and the backend
-#: reads them from there (measured on the v0.6.0 image: the reranker exists ONLY there).
+#: Roots are scoped per repo, never "any root": SentenceTransformer writes under the image's
+#: sentence-transformers cache home, and the backend reads it from there (measured on the v0.6.0
+#: image, where the since-removed CrossEncoder reranker existed ONLY there).
 #:
 #: Required files are the files the loader opens, measured from a real cold cache (2026-11-01).
 #: A partial snapshot (pyannote's pipeline config without its segmentation/embedding/plda
@@ -70,7 +70,6 @@ HF_REPOS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
             ),
         ),
     ),
-    'reranker': (('cross-encoder/ms-marco-MiniLM-L-6-v2', ST, ('config.json', ANY_WEIGHT)),),
     'redaction': (
         ('knowledgator/gliner-pii-base-v1.0', HUB, ('gliner_config.json', 'pytorch_model.bin')),
         ('unitary/toxic-bert', HUB, ('config.json', ANY_WEIGHT)),
@@ -91,12 +90,11 @@ NLTK_RESOURCES = (
     'chunkers/maxent_ne_chunker_tab',
 )
 
-DEFAULT_OPENSEARCH_MODELS = ('all-MiniLM-L6-v2',)
 WEIGHT_SUFFIXES = ('.safetensors', '.bin', '.onnx', '.pt', '.pth', '.ckpt', '.npy', '.zip')
 
 #: Every group this oracle knows how to check. The unit test asserts this EQUALS the
 #: downloader's DOWNLOAD_GROUPS, so a new group without an expectation fails the fast suite.
-KNOWN_GROUPS = frozenset({'whisperx', 'nltk', 'opensearch', 'diar-native', *HF_REPOS})
+KNOWN_GROUPS = frozenset({'whisperx', 'nltk', 'diar-native', *HF_REPOS})
 
 
 def downloader_groups(script: Path) -> list[str]:
@@ -189,9 +187,7 @@ def _nltk_check(cache: Path) -> list[str]:
     return problems
 
 
-def check_group(
-    cache: Path, group: str, whisper_repo: str | None, opensearch_models: tuple[str, ...]
-) -> list[str]:
+def check_group(cache: Path, group: str, whisper_repo: str | None) -> list[str]:
     """Return the problems found for one group (empty list = pass)."""
     problems: list[str] = []
     if group == 'whisperx':
@@ -205,16 +201,6 @@ def check_group(
             problems += [reason] if reason else []
     elif group == 'nltk':
         problems += _nltk_check(cache)
-    elif group == 'opensearch':
-        for model in opensearch_models:
-            model_dir = cache / 'opensearch-ml' / model
-            if not _weights_under(model_dir):
-                problems.append(f'opensearch-ml/{model}: no model artifact')
-            config = model_dir / 'config.json'
-            if not (config.is_file() and config.stat().st_size > 0):
-                problems.append(
-                    f'opensearch-ml/{model}/config.json missing (offline register 400s)'
-                )
     elif group == 'diar-native':
         onnx = [f for f in _weights_under(cache / 'diar-native') if f.suffix == '.onnx']
         if not onnx:
@@ -233,14 +219,13 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if not groups:
         print('no groups to verify', file=sys.stderr)
         return 3
-    models = tuple(m for m in args.opensearch_models.split(',') if m) or DEFAULT_OPENSEARCH_MODELS
     rc = 0
     for group in groups:
         if group not in KNOWN_GROUPS:
             print(f'{group}\tfail\tno expectation defined (could not check)')
             rc = max(rc, 3)
             continue
-        problems = check_group(cache, group, args.whisper_repo or None, models)
+        problems = check_group(cache, group, args.whisper_repo or None)
         print(f'{group}\t{"fail" if problems else "pass"}\t{"; ".join(problems)}')
         if problems:
             rc = max(rc, 1)
@@ -331,7 +316,6 @@ def main(argv: list[str] | None = None) -> int:
     p_verify.add_argument('--cache', required=True)
     p_verify.add_argument('--groups', required=True)
     p_verify.add_argument('--whisper-repo', default='')
-    p_verify.add_argument('--opensearch-models', default='')
     p_out = sub.add_parser('outcome')
     p_out.add_argument('--root', required=True)
     p_out.add_argument(

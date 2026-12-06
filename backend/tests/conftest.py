@@ -259,7 +259,7 @@ def _selection_may_run_gpu_tests(markexpr: str) -> bool:
     The default markexpr is `not integration and not gpu`, which CONTAINS the
     substring "gpu" — a naive `if "gpu" in markexpr` would disable the guard on
     every default run, invisibly. Two files are marked BOTH `integration` and
-    `gpu` (`test_diar_native_smoke_live.py`, `test_gpu_scale_smoke_live.py`), so
+    `gpu` (`test_engine_live.py`, `test_gpu_scale_smoke_live.py`), so
     the gate's `-m integration` phase legitimately selects gpu tests and must
     NOT be blinded either. Satisfiability — is there an assignment of the
     expression's own marker names (forcing gpu=True) that evaluates True — is

@@ -130,7 +130,7 @@ PY
 #
 # ⚠️ Enumerating the files by name is what broke the rehearsal on 2026-09-07. The three
 # scenarios patched `docker-compose.yml` and `docker-compose.prod.yml`; the `diar-native`
-# service lives in `docker-compose.diar-native.yml`, so its container was created with the
+# sidecar lived in its own overlay file (since deleted), so its container was created with the
 # stock compose-project label but WITHOUT the release-test label. `gr_cleanup` removes only
 # labelled containers, so `opentranscribe-diar-native-1` survived teardown, kept
 # `opentranscribe_default` alive, and scenario A's stack "did not go away" — which made

@@ -22,9 +22,9 @@ Two tests, one static and one real:
    a ``:-``/``:=``-style default, and requires each to be listed in the defaults
    block. This is the contract, and it is what fails when someone adds a new
    `.env` variable and forgets the block.
-2. :func:`test_ensure_opensearch_models_survives_an_absent_env` actually runs the
-   real ``ensure_opensearch_models`` under ``set -u`` with no `.env` and stubbed
-   ``docker``/``nvidia-smi``, and asserts the shell does not abort. The static
+2. :func:`test_ensure_nltk_corpora_survives_an_absent_env` actually runs the
+   real ``ensure_nltk_corpora`` under ``set -u`` with no `.env` and a stubbed
+   ``docker``, and asserts the shell does not abort. The static
    test encodes the rule; this one reproduces the bug.
 """
 
@@ -215,33 +215,31 @@ def _write_stub(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def test_ensure_opensearch_models_survives_an_absent_env(tmp_path):
+def test_ensure_nltk_corpora_survives_an_absent_env(tmp_path):
     """Run the real function under `set -u` with no .env — the original crash.
 
     Sandboxed so it is hermetic: a scratch cwd with no `.env`, an empty model
-    cache (so the early "models already present" return does not short-circuit
-    the GPU branch we care about), and stub `docker`/`nvidia-smi` on PATH so the
-    GPU branch is taken without touching a real daemon or GPU.
+    cache (so the early "corpora already present" return does not short-circuit
+    the download branch we care about), and a stub `docker` on PATH so that
+    branch is taken without touching a real daemon.
 
-    `ensure_opensearch_models` returning 1 is the *expected* outcome here — the
-    stub downloads nothing. The assertion is on the shell not aborting: before
-    the fix this run died at `[ -n "$GPU_DEVICE_ID" ]`.
+    `ensure_nltk_corpora` returning 1 is the *expected* outcome here — the stub
+    downloads nothing. The assertion is on the shell not aborting on an unbound
+    variable.
     """
     sandbox = tmp_path / "checkout"
     (sandbox / "scripts").mkdir(parents=True)
     (sandbox / "scripts" / "common.sh").write_text(COMMON.read_text())
-    # ensure_opensearch_models bails early unless the downloader is present.
+    # ensure_nltk_corpora bails early unless the downloader is present.
     (sandbox / "scripts" / "download-models.py").write_text("# stub\n")
     assert not (sandbox / ".env").exists()
 
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    # `nvidia-smi` succeeding is what selects the GPU branch containing the bug.
-    _write_stub(stubs / "nvidia-smi", "exit 0")
     _write_stub(stubs / "docker", "exit 0")
 
     proc = subprocess.run(
-        ["bash", "-c", "set -uo pipefail; source ./scripts/common.sh; ensure_opensearch_models"],
+        ["bash", "-c", "set -uo pipefail; source ./scripts/common.sh; ensure_nltk_corpora"],
         cwd=sandbox,
         capture_output=True,
         text=True,
@@ -256,4 +254,4 @@ def test_ensure_opensearch_models_survives_an_absent_env(tmp_path):
     )
     # Proof the run actually reached the download attempt rather than failing
     # earlier for an unrelated reason — otherwise the assertion above is vacuous.
-    assert "Downloading OpenSearch neural model" in combined, combined
+    assert "NLTK corpora not found" in combined, combined

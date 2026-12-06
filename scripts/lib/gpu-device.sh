@@ -13,8 +13,7 @@ GPU_DEVICE_VARS=(
     GPU_SCALE_DEVICE_ID      # --gpu-scale workers         (docker-compose.gpu-scale.yml)
     GPU_TRANSCRIBE_DEVICE_ID # --with-gpu-split transcribe (docker-compose.gpu-split.yml)
     GPU_DIARIZE_DEVICE_ID    # --with-gpu-split diarize    (docker-compose.gpu-split.yml)
-    DIAR_NATIVE_GPU          # diar-native sidecar         (docker-compose.diar-native.yml)
-    ENGINE_GPU_DEVICE_ID     # --with-engine engine        (docker-compose.engine-gpu.yml)
+    ENGINE_GPU_DEVICE_ID     # the engine                  (docker-compose.engine-gpu.yml)
 )
 
 # What the CALLER exported for each of them, captured before `source ./.env`
@@ -101,7 +100,7 @@ apply_gpu_device_override() {
 }
 
 # A GPU device id the caller exported but this stack will NOT use: .env (sourced
-# after the caller's environment) or a --gpu-device / --diar-native-gpu flag set
+# after the caller's environment) or a --gpu-device flag set
 # a different card. Call after every override has been applied, so the comparison
 # is against the value compose will actually interpolate.
 warn_ignored_gpu_device_exports() {
@@ -114,11 +113,7 @@ warn_ignored_gpu_device_exports() {
         [ "$pre" = "$effective" ] && continue
         echo "   ⚠️  ${var}=${pre} was exported, but this stack will use ${var}=${effective:-<unset>}:"
         echo "      .env is sourced after your environment and wins, so a pre-export cannot move a card."
-        if [ "$var" = "DIAR_NATIVE_GPU" ]; then
-            echo "      Use --diar-native-gpu ${pre} (the sidecar only) or --gpu-device ${pre} (every AI worker)."
-        else
-            echo "      Use --gpu-device ${pre} (moves every AI worker), or edit .env if only ${var} should differ."
-        fi
+        echo "      Use --gpu-device ${pre} (moves every AI worker), or edit .env if only ${var} should differ."
     done
 }
 
@@ -154,7 +149,7 @@ gpu_device_reservations() {
 # `--gpu-scale-default-worker 0|1` — whether the default celery-worker stays up next to the
 # --gpu-scale workers (docker-compose.gpu-scale.yml: `scale: ${GPU_SCALE_DEFAULT_WORKER:-0}`).
 # Applied AFTER .env for the same reason as --gpu-device: .env sets it (1 on some hosts) and
-# clobbers a caller's export, while the cross-card diar-native tests need 0 so the default
+# clobbers a caller's export, while the cross-card engine tests need 0 so the default
 # worker does not consume the gpu queue. Args: value, GPU_SCALE_FLAG. No-op when value is empty.
 apply_gpu_scale_default_worker_override() {
     local requested="$1" scale_flag="${2:-}"
@@ -169,17 +164,4 @@ apply_gpu_scale_default_worker_override() {
     fi
     export GPU_SCALE_DEFAULT_WORKER="$requested"
     echo "🎯 --gpu-scale-default-worker $requested: default celery-worker scale=$requested (overrides .env)"
-}
-
-# `--diar-native-gpu N` — moves only DIAR_NATIVE_GPU, after .env and after --gpu-device.
-# Shared by start and reset. No-op when value is empty.
-apply_diar_native_gpu_override() {
-    local requested="$1"
-    [ -n "$requested" ] || return 0
-    if ! [[ "$requested" =~ ^[0-9]+$ ]]; then
-        echo "❌ --diar-native-gpu must be a non-negative integer GPU index (got '$requested')"
-        exit 1
-    fi
-    export DIAR_NATIVE_GPU="$requested"
-    echo "🎯 --diar-native-gpu $requested: pinning the diar-native sidecar to host GPU $requested (overrides .env)"
 }

@@ -1,7 +1,7 @@
-"""``Text.DetectPii`` and ``Text.Classify``: the redaction detectors' calls to the engine.
+"""``Text.DetectPii``, ``Text.Classify`` and ``Text.Rerank``: the backend's calls to the engine.
 
-The one Python entry point to the two ``Text`` roles redaction uses; nothing else builds a
-``DetectPiiRequest`` or a ``ClassifyRequest``. The engine runs the models (the Presidio and spaCy
+The one Python entry point to the ``Text`` roles redaction and chat use; nothing else builds a
+``DetectPiiRequest``, a ``ClassifyRequest`` or a ``RerankRequest``. The engine runs the models (the Presidio and spaCy
 ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module only sends texts
 and reads rows back.
 
@@ -50,6 +50,7 @@ BULK: Final = pb.PRIORITY_BULK
 
 FEATURE_PII: Final = "text.pii"
 FEATURE_CLASSIFY: Final = "text.classify"
+FEATURE_RERANK: Final = "text.rerank"
 
 #: ``ErrorReason`` names (without prefix) that mean "this engine does not serve that".
 _NOT_SERVED_REASONS: Final = frozenset({"UNKNOWN_FEATURE", "MODEL_NOT_SERVED"})
@@ -193,6 +194,54 @@ def classify(
         revision = reply.model_revision
         items.extend({k: float(v) for k, v in item.scores.items()} for item in reply.items)
     return ClassifyResult(revision, items)
+
+
+@dataclass(frozen=True)
+class RerankResult:
+    """One raw logit per passage, in request order, and the model revision."""
+
+    revision: str
+    logits: list[float]
+
+
+def rerank(
+    model_id: str,
+    query: str,
+    passages: Sequence[str],
+    *,
+    priority: Priority,
+    timeout_s: float,
+) -> RerankResult:
+    """Cross-encoder logits of ``(query, passage)`` pairs (``Text.Rerank``).
+
+    Args:
+        model_id: The cross-encoder's Hugging Face repository id.
+        query: At most ``MAX_CODE_POINTS`` code points.
+        passages: At most ``MAX_CODE_POINTS`` code points each; any number of them, sent
+            ``MAX_TEXTS`` per call with the same query.
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        The logits, one per passage, in order.
+
+    Raises:
+        TextUnavailableError: The engine does not serve reranking or that model.
+        EngineError: A call that was sent failed.
+    """
+    require(FEATURE_RERANK, model_id)
+    _batches([query])
+    revision = ""
+    logits: list[float] = []
+    for batch in _batches(passages):
+        request = pb.RerankRequest(
+            model_id=model_id, query=query, passages=batch, priority=priority
+        )
+        reply = _call(get_client().rerank, request, timeout_s)
+        _check_count(len(reply.logits), len(batch), "Rerank")
+        revision = reply.model_revision
+        logits.extend(float(v) for v in reply.logits)
+    return RerankResult(revision, logits)
 
 
 def _batches(texts: Sequence[str]) -> list[list[str]]:

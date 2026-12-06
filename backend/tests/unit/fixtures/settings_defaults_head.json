@@ -9,7 +9,6 @@
   "_normalize_max_upload_bytes",
   "_validate_embedding_mode",
   "_validate_embedding_provider",
-  "_validate_reranker_torch_threads",
   "assemble_cors_origins"
  ],
  "fields": {
@@ -192,10 +191,6 @@
   "CHAT_MAX_CONCURRENT_STREAMS_GLOBAL": {
    "annotation": "<class 'int'>",
    "default": "64"
-  },
-  "CHAT_RERANKER_TORCH_THREADS": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
   },
   "CHAT_THREADPOOL_SIZE": {
    "annotation": "<class 'int'>",
@@ -1594,7 +1589,6 @@
   "_settings_warn_unused_config_keys",
   "_validate_embedding_mode",
   "_validate_embedding_provider",
-  "_validate_reranker_torch_threads",
   "assemble_cors_origins",
   "db_role_split_requested",
   "effective_batch_size",

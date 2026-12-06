@@ -38,5 +38,3 @@ services:
   opensearch:
     volumes:
       - ${OPENSEARCH_DATA_PATH:-/mnt/nvm/opentranscribe/os}:/usr/share/opensearch/data
-      # Pre-downloaded neural search models for offline deployments
-      - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models:ro

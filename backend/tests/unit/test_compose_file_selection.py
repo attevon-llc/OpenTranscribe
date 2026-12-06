@@ -50,12 +50,11 @@ GPU = "docker-compose.gpu.yml"
 BLACKWELL = "docker-compose.blackwell.yml"
 NGINX = "docker-compose.nginx.yml"
 BACKUP = "docker-compose.backup.yml"
-DIAR = "docker-compose.diar-native.yml"
+ENGINE_GPU = "docker-compose.engine-gpu.yml"
 GPU_SPLIT = "docker-compose.gpu-split.yml"
 LITE = "docker-compose.lite.yml"
 DB_ROLES = "docker-compose.db-roles.yml"
 
-DIAR_GPU = "docker-compose.diar-native-gpu.yml"
 DEMO = "docker-compose.demo.yml"
 DEMO_CLOUDFLARE = "docker-compose.demo-cloudflare.yml"
 ALL_OVERLAYS = (
@@ -65,8 +64,7 @@ ALL_OVERLAYS = (
     BLACKWELL,
     NGINX,
     BACKUP,
-    DIAR,
-    DIAR_GPU,
+    ENGINE_GPU,
     GPU_SPLIT,
     LITE,
     DB_ROLES,
@@ -81,7 +79,6 @@ def _make_deployment(
     overlays: tuple[str, ...] = ALL_OVERLAYS,
     env_lines: tuple[str, ...] = (),
     certs: bool = False,
-    diar_weights: bool = False,
 ) -> Path:
     """Lay out a directory shaped like a real curl install and drop the script in it."""
     install = tmp_path / "install"
@@ -96,11 +93,6 @@ def _make_deployment(
         ssl_dir.mkdir(parents=True)
         (ssl_dir / "server.crt").write_text("cert\n", encoding="utf-8")
         (ssl_dir / "server.key").write_text("key\n", encoding="utf-8")
-    if diar_weights:
-        # The default DIAR_NATIVE_MODELS_DIR, i.e. ${MODEL_CACHE_DIR:-./models}/diar-native.
-        weights = install / "models" / "diar-native"
-        weights.mkdir(parents=True)
-        (weights / "segmentation-3.0.onnx").write_text("onnx\n", encoding="utf-8")
     (install / "opentranscribe.sh").write_bytes(MANAGER.read_bytes())
     (install / "opentranscribe.sh").chmod(0o755)
     return install
@@ -141,7 +133,6 @@ def _resolve(
     overlays: tuple[str, ...] = ALL_OVERLAYS,
     env_lines: tuple[str, ...] = (),
     certs: bool = False,
-    diar_weights: bool = False,
     extra_env: dict[str, str] | None = None,
 ) -> tuple[str, str]:
     """Run `./opentranscribe.sh compose-files` and return (stdout chain, stderr banners)."""
@@ -150,7 +141,6 @@ def _resolve(
         overlays=overlays,
         env_lines=env_lines,
         certs=certs,
-        diar_weights=diar_weights,
     )
     bin_dir = _make_stubs(tmp_path, nvidia_runtime=nvidia_runtime, compute_cap=compute_cap)
     env = {
@@ -182,7 +172,7 @@ def _files(chain: str) -> list[str]:
 
 def test_ordinary_nvidia_gpu_selects_the_generic_overlay(tmp_path: Path):
     chain, stderr = _resolve(tmp_path, nvidia_runtime=True, compute_cap="8.6")
-    assert _files(chain) == [BASE, PROD, GPU], chain
+    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
     assert "GPU acceleration enabled" in stderr, stderr
 
 
@@ -194,7 +184,7 @@ def test_blackwell_gpu_selects_the_blackwell_overlay_not_the_generic_one(tmp_pat
     exercised it.
     """
     chain, stderr = _resolve(tmp_path, nvidia_runtime=True, compute_cap="12.1")
-    assert _files(chain) == [BASE, PROD, BLACKWELL], chain
+    assert _files(chain) == [BASE, PROD, BLACKWELL, ENGINE_GPU], chain
     assert GPU not in chain, f"generic GPU overlay must NOT be added alongside Blackwell: {chain}"
     assert "Blackwell GPU overlay enabled" in stderr, stderr
 
@@ -252,7 +242,7 @@ def test_force_cpu_mode_false_does_not_suppress_the_gpu_overlay(tmp_path: Path):
         compute_cap="8.6",
         env_lines=("FORCE_CPU_MODE=false",),
     )
-    assert _files(chain) == [BASE, PROD, GPU], chain
+    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
 
 
 def test_force_cpu_env_var_overrides_for_a_single_invocation(tmp_path: Path):
@@ -321,84 +311,39 @@ def test_backup_overlay_needs_its_own_toggle_not_just_a_backup_path(tmp_path: Pa
 
 
 # --------------------------------------------------------------------------- #
-# The native diarization sidecar (issue #639)
+# The engine's GPU reservation (the engine itself is in docker-compose.yml)
 # --------------------------------------------------------------------------- #
 
 
-def test_diar_native_does_not_start_with_neither_weights_nor_a_token(tmp_path: Path):
-    """.env.example ships ENGINE_DIARIZER_BACKEND=native and several DIAR_NATIVE_*
-    variables, so none of those can mean "run the sidecar" — every install has them.
-
-    It also must not start weightless: diar-server exits when it cannot load its models
-    and the service is `restart: unless-stopped`, so that combination is an endless
-    crash loop that ALSO fails `up --wait` for the entire stack. With no weights AND no
-    token, nothing can ever produce them, so falling back to the in-process PyAnnote
-    engine is the correct, working outcome.
-    """
-    chain, _ = _resolve(
-        tmp_path,
-        env_lines=(
-            "ENGINE_DIARIZER_BACKEND=native",
-            "DIAR_NATIVE_URL=http://diar-native:8701",
-            "DIAR_NATIVE_GPU=0",
-        ),
-        diar_weights=False,
-    )
-    assert DIAR not in _files(chain), chain
+def test_engine_gpu_reservation_rides_with_the_gpu_overlay(tmp_path: Path):
+    """`ot-engine` runs in every stack from docker-compose.yml; on a GPU chain its device
+    reservation is the one extra file, loaded right after the GPU overlay."""
+    chain, stderr = _resolve(tmp_path, nvidia_runtime=True)
+    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
+    assert "Engine GPU reservation enabled" in stderr, stderr
 
 
-def test_diar_native_starts_on_a_token_alone_before_any_export_exists(tmp_path: Path):
-    """A fresh install must converge in ONE start, not two.
-
-    The backend exports the model set from its own lifespan, so gating the overlay on the
-    export already existing meant the first start provisioned and the second finally
-    noticed. A configured HUGGINGFACE_TOKEN is what makes that export possible, so it
-    stands in for the weights until they exist.
-    """
-    chain, stderr = _resolve(
-        tmp_path,
-        env_lines=("ENGINE_DIARIZER_BACKEND=native", "HUGGINGFACE_TOKEN=hf_example"),
-        diar_weights=False,
-    )
-    assert DIAR in _files(chain), chain
-    assert "provision" in stderr.lower(), stderr
+def test_engine_gpu_reservation_is_omitted_without_an_nvidia_runtime(tmp_path: Path):
+    """The reservation lives in its own file so a GPU-less host never asks for a device
+    (`could not select device driver`, #660): the engine then runs on the CPU profile."""
+    chain, _ = _resolve(tmp_path, nvidia_runtime=False)
+    assert ENGINE_GPU not in _files(chain), chain
 
 
-def test_diar_native_starts_once_its_weights_have_been_exported(tmp_path: Path):
-    """The whole point of #639: a self-hosted deployment must have SOME path to the
-    engine its own config claims is the default. Before this, there was none.
-    """
-    chain, stderr = _resolve(tmp_path, diar_weights=True)
-    assert _files(chain) == [BASE, PROD, GPU, DIAR, DIAR_GPU], chain
-    assert "Native diarization sidecar enabled" in stderr, stderr
+def test_engine_gpu_reservation_is_omitted_under_force_cpu_mode(tmp_path: Path):
+    chain, _ = _resolve(tmp_path, nvidia_runtime=True, env_lines=("FORCE_CPU_MODE=true",))
+    assert ENGINE_GPU not in _files(chain), chain
 
 
-def test_diar_native_gpu_overlay_is_omitted_without_an_nvidia_runtime(tmp_path: Path):
-    """The reservation lives in its own file so the base overlay stays CPU-loadable.
-
-    If both were one file, a GPU-less or --lite host would fail `up` with "could not
-    select device driver" (#660). Splitting them only helps if the GPU half is genuinely
-    conditional, so this drives the no-nvidia path and asserts the sidecar still starts.
-    """
-    chain, stderr = _resolve(tmp_path, diar_weights=True, nvidia_runtime=False)
-    assert DIAR in _files(chain), "the sidecar must still run without a GPU"
-    assert DIAR_GPU not in _files(chain), chain
-    assert "CPU" in stderr, stderr
+def test_engine_gpu_reservation_is_omitted_for_a_lite_deployment(tmp_path: Path):
+    chain, _ = _resolve(tmp_path, nvidia_runtime=True, env_lines=("DEPLOYMENT_MODE=lite",))
+    assert ENGINE_GPU not in _files(chain), chain
+    assert LITE in _files(chain), chain
 
 
-def test_diar_native_weights_without_the_overlay_file_warns_loudly(tmp_path: Path):
-    """The Blackwell lesson (#640) applied to this overlay: a missing compose file must
-    not be a silent `[ -f ]` fallthrough when the operator went to the trouble of
-    exporting several hundred MB of weights."""
-    chain, stderr = _resolve(
-        tmp_path,
-        overlays=(BASE, PROD, GPU, BLACKWELL, NGINX, BACKUP),  # no DIAR on disk
-        diar_weights=True,
-    )
-    assert DIAR not in _files(chain), chain
-    assert "docker-compose.diar-native.yml is missing" in stderr, stderr
-    assert "PyAnnote" in stderr, "the operator must be told which engine actually runs"
-    assert "update-full" in stderr, "the warning must name the command that fetches it"
+def test_a_release_that_predates_the_overlay_file_resolves_without_it(tmp_path: Path):
+    chain, _ = _resolve(tmp_path, overlays=(BASE, PROD, GPU, BLACKWELL, NGINX, BACKUP))
+    assert _files(chain) == [BASE, PROD, GPU], chain
 
 
 # --------------------------------------------------------------------------- #
@@ -463,7 +408,7 @@ def test_gpu_split_overlay_loads_when_engine_gpu_split_is_true(tmp_path: Path):
         compute_cap="8.6",
         env_lines=("ENGINE_GPU_SPLIT=true",),
     )
-    assert _files(chain) == [BASE, PROD, GPU, GPU_SPLIT], chain
+    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU, GPU_SPLIT], chain
     assert "GPU split overlay enabled" in stderr, stderr
 
 
@@ -516,17 +461,15 @@ def test_gpu_split_toggle_without_the_overlay_file_falls_back_silently(tmp_path:
     assert _files(chain) == [BASE, PROD, GPU], chain
 
 
-def test_gpu_split_combines_with_the_native_diarization_sidecar(tmp_path: Path):
-    """The two overlays are independent selections; nothing about gpu-split should
-    suppress diar-native or vice versa."""
+def test_gpu_split_combines_with_the_engine_gpu_reservation(tmp_path: Path):
+    """The two overlays are independent selections; neither suppresses the other."""
     chain, _ = _resolve(
         tmp_path,
         nvidia_runtime=True,
         compute_cap="8.6",
         env_lines=("ENGINE_GPU_SPLIT=true",),
-        diar_weights=True,
     )
-    assert _files(chain) == [BASE, PROD, GPU, DIAR, DIAR_GPU, GPU_SPLIT], chain
+    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU, GPU_SPLIT], chain
 
 
 # --------------------------------------------------------------------------- #
@@ -562,9 +505,7 @@ _HAND_BUILT_BRINGUP_EXEMPTIONS = {
         "for test_the_hand_built_bringup_detector_actually_fires — a detector with no "
         "positive case silently stops detecting. Driving it through "
         "`DEPLOYMENT_MODE=lite ./opentranscribe.sh start` with FORCE_CPU_MODE is now "
-        "POSSIBLE and is the right follow-up; it needs its own change, not a drive-by. "
-        "Since issue #660 the chain also adds docker-compose.diar-native.yml (the "
-        "CPU-EP speaker-embedding sidecar)."
+        "POSSIBLE and is the right follow-up; it needs its own change, not a drive-by."
     ),
 }
 

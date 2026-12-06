@@ -19,7 +19,8 @@
 # otfresh-NAME project, own volumes; the live data is unreachable), is asserted with
 # scripts/lib/stack_target.py via stack-target.sh, and is stopped with ./opentr.sh stop.
 # MODEL_CACHE_DIR points at the host's shared cache, resolved by scripts/lib/model-cache-dir.sh
-# (no download), and the isolated diar-native models dir is seeded from that cache's export.
+# (no download; the engine reads its sets from <cache>/engine), and the isolated diar-native models
+# dir the backend mounts at /models is seeded from that cache's export.
 # The operator's .env is never read.
 #
 # Usage:
@@ -236,12 +237,11 @@ cd "$TREE" || exit 3
 # shellcheck source=scripts/lib/stack-target.sh
 source "$TREE/scripts/lib/stack-target.sh"
 
-# The isolated stack's own diar-native models dir (.fresh/NAME/diar-native-models) starts empty and
-# the generated .env has no HUGGINGFACE_TOKEN to provision it, so the sidecar would exit 8 forever
-# (restart: unless-stopped). Seed it from the host's verified export, the same copy the release
+# The isolated stack's own diar-native models dir (.fresh/NAME/diar-native-models), the backend's
+# /models mount, starts empty and the generated .env has no HUGGINGFACE_TOKEN to provision it. Seed it from the host's verified export, the same copy the release
 # `test` stage makes (fresh-stack-lib.sh); never DIAR_ALLOW_UNVERIFIED_MODELS. RELEASE_TEST_DIAR_MODELS_SRC
 # overrides the source. Not for the demo: the demo host has neither an export nor a token (it never
-# diarizes), so no sidecar runs there, and an empty dir keeps it out of this stack's chain too.
+# diarizes), and an empty dir keeps it out of this stack's chain too.
 if [[ "$MODE" == pki ]]; then
     DIAR_SRC="${RELEASE_TEST_DIAR_MODELS_SRC:-$(resolve_model_cache_dir "$REPO_ROOT")/diar-native}"
     if [[ -z "$(ls "$DIAR_SRC" 2>/dev/null)" ]]; then

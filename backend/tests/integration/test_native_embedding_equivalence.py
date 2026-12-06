@@ -120,8 +120,8 @@ def sidecar_url() -> str:
     url = _sidecar_url()
     if url is None:
         pytest.skip(
-            "diar-native sidecar not reachable from this process. Start it with "
-            "`./opentr.sh start dev --with-diar-native`, or set DIAR_NATIVE_URL."
+            "the engine's embedding route is not reachable from this process. Start the "
+            "stack with `./opentr.sh start dev` (the engine is in it), or set DIAR_NATIVE_URL."
         )
     assert url is not None  # pytest.skip above is NoReturn, but mypy cannot see that
     return url

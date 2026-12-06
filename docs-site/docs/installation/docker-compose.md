@@ -91,7 +91,7 @@ done
 chmod +x opentranscribe.sh
 ```
 
-`opentranscribe.sh` also layers optional overlays (GPU, Blackwell, lite, diar-native, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
+`opentranscribe.sh` also layers optional overlays (GPU, Blackwell, lite, engine GPU, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
 
 ### Step 3: Configure Environment
 
@@ -180,7 +180,7 @@ Either fetches the whole set (several GB; the total depends on `WHISPER_MODEL`).
 ./opentranscribe.sh start
 ```
 
-Use the script rather than a bare `docker compose up -d`: it assembles the right chain of compose files (base, production overlay, then GPU, lite, diar-native, NGINX and backup overlays as they apply). `./opentranscribe.sh compose-files` prints the chain it chose.
+Use the script rather than a bare `docker compose up -d`: it assembles the right chain of compose files (base, production overlay, then GPU, lite, engine GPU, NGINX and backup overlays as they apply). `./opentranscribe.sh compose-files` prints the chain it chose.
 
 ### Step 7: Verify Installation
 
@@ -194,7 +194,7 @@ Check that all services are running:
 ./opentranscribe.sh health
 ```
 
-Every container should show `Up`, and those with a health check should report `(healthy)`: `opentranscribe-postgres`, `-redis`, `-minio`, `-opensearch`, `-backend`, `-celery-worker` and the other `-celery-*` workers, `-flower`, `-frontend` and `-docs`. A deployment that runs the native diarization sidecar (the default for the full image) also runs a `diar-native` container.
+Every container should show `Up`, and those with a health check should report `(healthy)`: `opentranscribe-postgres`, `-redis`, `-minio`, `-opensearch`, `-backend`, `-celery-worker` and the other `-celery-*` workers, `-flower`, `-frontend` and `-docs`. Every deployment also runs an `ot-engine` container; check it with `./opentr.sh engine healthcheck --ready` (the engine models come from `./scripts/download-models.sh`).
 
 Check logs for any errors:
 
@@ -233,7 +233,7 @@ docker-compose.override.yml # Development overrides (auto-loaded; source checkou
 docker-compose.prod.yml     # Production overrides (Docker Hub images)
 docker-compose.gpu.yml      # NVIDIA GPU reservation (docker-compose.blackwell.yml for SM_12x cards)
 docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
-docker-compose.diar-native.yml # Native diarization sidecar (+ -gpu.yml for its GPU reservation)
+docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
 docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
 docker-compose.offline.yml  # Offline/airgapped overrides
 docker-compose.watch.yml    # Watch sources (see Watch Sources)
@@ -261,7 +261,7 @@ In a production install `./opentranscribe.sh` picks the overlays for you. `./ope
 
 **Multi-GPU** (parallel processing): see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md). From a source checkout it is `./opentr.sh start dev --gpu-scale`.
 
-`./opentr.sh` and `./opentranscribe.sh` build the compose file chain for you. Assembling it by hand with `docker compose -f ...` silently drops overlays (for example the GPU or diar-native ones), so only do that after checking `./opentranscribe.sh compose-files`.
+`./opentr.sh` and `./opentranscribe.sh` build the compose file chain for you. Assembling it by hand with `docker compose -f ...` silently drops overlays (for example the GPU or engine-GPU ones), so only do that after checking `./opentranscribe.sh compose-files`.
 
 ## Service Architecture
 
@@ -320,7 +320,7 @@ All workers run the backend image and differ by the queues they consume.
 - **celery-cloud-asr-worker** - cloud ASR provider calls
 - **celery-redaction** - content redaction
 - **celery-beat** - scheduled tasks
-- **diar-native** - the native diarization sidecar (the default speaker-detection engine of the full image), added by `docker-compose.diar-native.yml`
+- **ot-engine** - the Rust engine, the only processing path (diarization, embeddings); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
 
 The multi-GPU profiles add `celery-worker-gpu-scaled` (`--gpu-scale`) or `celery-worker-gpu-transcribe` / `celery-worker-gpu-diarize` (GPU split).
 

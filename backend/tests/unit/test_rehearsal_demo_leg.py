@@ -119,7 +119,7 @@ def test_the_chain_has_lite_demo_and_the_seam_overlays_despite_a_template_env(tm
     # .env.example's DEMO_MODE=false / DEPLOYMENT_MODE=full come first and read_env_value takes the
     # first match, so a key appended after them would be ignored and the demo overlay would drop out.
     _, _, docker = _drive(tmp_path, health="200", write_code="403", write_body=_REFUSED)
-    for ov in ("lite", "demo", "diar-native", "mock-asr", "mock-llm"):
+    for ov in ("lite", "demo", "mock-asr", "mock-llm"):
         assert f"docker-compose.{ov}.yml" in docker, ov
 
 

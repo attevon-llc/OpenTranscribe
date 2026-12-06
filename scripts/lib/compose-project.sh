@@ -37,7 +37,7 @@
 # The project names this repo's LIVE stack can legitimately run under, in preference order.
 #   `opentranscribe`  — every service with an explicit container_name
 #   `transcribe-app`  — the checkout directory's basename, which compose uses for services that
-#                       declare none (docker-compose.diar-native.yml's, notably)
+#                       declare none (the ot-engine service, notably)
 # These are the same two literals `opentr.sh`'s straggler-cleanup loop defaults to
 # (OPENTR_STOP_PROJECT_LABEL / _ALT), for the same reason: they are what "this project" means.
 # Overridable so a rename does not need an edit here.

@@ -128,6 +128,11 @@ services:
     pull_policy: always
     # No volumes needed - scheduler state lives in container only
 
+  # The engine (defined in docker-compose.yml): the published image, same tag as the backend.
+  ot-engine:
+    image: ${OT_ENGINE_IMAGE:-davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}}
+    pull_policy: always
+
   frontend:
     image: davidamacey/opentranscribe-frontend:${OT_IMAGE_TAG:-latest}
     build:

@@ -93,7 +93,7 @@ _CHANNEL_OPTIONS: Final = (
 
 
 def engine_registered() -> bool:
-    """Whether this deployment runs an engine (``--with-engine`` mounts the secret file)."""
+    """Whether this deployment runs an engine (docker-compose.yml mounts the secret file)."""
     return bool(env_str(AUTH_FILE_ENV).strip())
 
 
@@ -279,7 +279,15 @@ class EngineClient:
         reply: pb.DetectPiiResponse = self._unary(stub.DetectPii, request, timeout_s)
         return reply
 
-    def _stamped(self, request: pb.ClassifyRequest | pb.DetectPiiRequest) -> grpc.Channel:
+    def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankResponse:
+        """One ``Text.Rerank`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.RerankResponse = self._unary(stub.Rerank, request, timeout_s)
+        return reply
+
+    def _stamped(
+        self, request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest
+    ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:
             stamp_required_features(request, self.capacity())

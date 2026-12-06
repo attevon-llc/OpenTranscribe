@@ -198,19 +198,14 @@ services:
       - plugins.ml_commons.only_run_on_ml_node=false
       - plugins.ml_commons.native_memory_threshold=99
       - plugins.ml_commons.model_access_control_enabled=false
-      - plugins.ml_commons.allow_registering_model_via_url=true
-      # Required separately from the url permission above -- OpenSearch 3.4 refuses a
-      # file:// registration outright without this, independent of whether the backend
-      # can even reach the shared /ml-models path (issue #638).
-      - plugins.ml_commons.allow_registering_model_via_local_file=true
+      # No URL or local-file registration: the app never registers a model from an artifact
+      # (v0.8.0, FD-7; both settings default to false). It adopts one the cluster already has.
     ulimits:
       memlock:
         soft: -1
         hard: -1
     volumes:
       - opensearch_data:/usr/share/opensearch/data
-      # Pre-downloaded neural search models for offline deployments
-      - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models:ro
       # Instance-wide search synonyms (#1076 SQ-L). The chunk index's updatable
       # `synonym_graph` filter reads `config/analysis/ot_synonyms.txt`; the backend writes it
       # through the same host directory and reloads it with the Refresh Search Analyzer API
@@ -296,11 +291,6 @@ services:
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # RAG chat loads a CPU cross-encoder here to rerank retrieval results.
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      # Read-write access to the SAME host directory OpenSearch mounts read-only at
-      # /ml-models (issue #638) -- OpenSearch resolves a file:// model registration on
-      # its OWN filesystem, so a model the backend downloads must land in this shared
-      # path, not the backend's private cache, for OpenSearch to ever find it.
-      - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models
       # The synonym rule file OpenSearch reads (see the `opensearch` service). Read-write: only
       # this service's admin API writes it; SEARCH_SYNONYMS_DIR in core/constants.py.
       - ${SEARCH_SYNONYMS_HOST_DIR:-${MODEL_CACHE_DIR:-./models}/opensearch-synonyms}:/search-synonyms
@@ -340,7 +330,13 @@ services:
       # second `ports:` entry in an overlay — compose APPENDS port lists, so an
       # overlay would publish the wildcard binding as well (issue #343).
       - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-5174}:8080"
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -485,7 +481,14 @@ services:
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # Shared scratch — reads the preprocessed WAV that the CPU worker staged
       - pipeline_scratch:/scratch/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -551,7 +554,13 @@ services:
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -625,19 +634,6 @@ services:
       # harmless to compose, but a reader deleting "the duplicate" had a 50%
       # chance of deleting the comment that explained the other reason.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      # THIS WORKER CONSUMES THE `utility` QUEUE, so it runs `neural_search_bootstrap` —
-      # the every-10-minutes self-heal main.py relies on when its startup one-shot misses
-      # ("self-heals on the next beat tick instead of losing neural search permanently").
-      # Without this mount that promise is FALSE: the bootstrap writes the embedding model
-      # under /ml-models, the path does not exist here, and the non-root appuser cannot
-      # create it at /, so it fails `[Errno 13] Permission denied: '/ml-models'` and retries
-      # forever while search silently falls back to BM25. Measured 2026-09-08: it failed the
-      # lite rehearsal 1/17, and hid on fresh installs because there the one-shot lands.
-      # Read-write, like `backend`'s — the bootstrap DOWNLOADS the model when absent; the
-      # `:ro` form is correct only for `opensearch`, which merely reads it back via file://.
-      # Guarded by backend/tests/unit/test_neural_bootstrap_worker_has_model_mount.py, which
-      # derives the queue from celery.py so re-routing the task moves the requirement too.
-      - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models
       # Shared scratch — writes the preprocessed WAV for GPU/embedding workers
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870) and AUDIT_LOG_FALLBACK_PATH (issue #877). This worker
@@ -651,7 +647,13 @@ services:
       # `backend`'s comment above for the full rationale.
       - app_data:/app/data
       - audit_fallback_logs:/var/log/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -720,7 +722,13 @@ services:
     security_opt:
       - no-new-privileges:true
     command: nice -n ${REDACTION_NICE:-10} celery -A app.core.celery worker --loglevel=info -Q redaction --pool=${REDACTION_WORKER_POOL:-threads} --concurrency=${REDACTION_CONCURRENCY:-2} --max-tasks-per-child=${REDACTION_MAX_TASKS:-200} --hostname redaction@%h -E
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -774,7 +782,7 @@ services:
     # latency-sensitive postprocess / waveform / utility work on the main
     # CPU worker. Phase 2 of the timing audit plan — item 17.
     # Also consumes ``engine``: ``transcription.engine_job`` holds a gRPC stream to ot-engine
-    # (--with-engine) and is network-bound like a vendor call. The queue is empty without it.
+    # and is network-bound like a vendor call.
     container_name: opentranscribe-celery-cloud-asr-worker
     restart: always
     env_file:
@@ -786,7 +794,13 @@ services:
     volumes:
       # Shared scratch — cloud-ASR speaker embedding reads the temp WAV
       - pipeline_scratch:/scratch/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -835,7 +849,13 @@ services:
     command: celery -A app.core.celery worker --loglevel=info -Q nlp,celery --concurrency=${NLP_CONCURRENCY:-4} --max-tasks-per-child=${NLP_MAX_TASKS:-50} --hostname ai-nlp@%h -E
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -900,7 +920,13 @@ services:
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — so embedding worker can use the temp WAV if needed
       - pipeline_scratch:/scratch/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -1035,7 +1061,14 @@ services:
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -1107,7 +1140,14 @@ services:
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -1179,7 +1219,14 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
+    secrets:
+      - ot_engine_internal_secret
     environment:
+      # The engine (ot-engine below), the only processing path: its URL and the internal
+      # secret file. engine_client.client.engine_registered() reads the secret path.
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -1217,6 +1264,83 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # The v0.8.0 Rust engine: the ONLY media and ML processing path (owner decision 2026-12-06).
+  # Every default stack runs it; there is no flag to turn it off and no Python fallback. A stack
+  # whose engine is missing or not ready fails its jobs visibly.
+  #
+  # It serves gRPC (Jobs, Text, Embed) and the HTTP routes (`/diarize`, `/embed_window`,
+  # `/v1/embeddings`, `/healthz`, `/readyz`) on :8710. Every service that calls it takes
+  # DIAR_NATIVE_URL=http://ot-engine:8710 and the internal secret file (above).
+  #
+  # CPU-safe here: no device reservation and no `ports:`. The GPU reservation lives in
+  # docker-compose.engine-gpu.yml, which opentr.sh loads next to docker-compose.gpu.yml on a host
+  # with the nvidia runtime, never in lite (compose has no `if`; same reason as #660). No port is
+  # published: the host reaches it through `./opentr.sh engine <args>`.
+  #
+  # The internal secret is a compose file secret (top of the `secrets:` section below), never an
+  # environment variable. Every launcher creates it before `up` (32 random bytes, hex, mode 0600,
+  # never printed); `up` fails if the file is missing. The engine's
+  # `auth.compat_routes_require_secret` is true, so the HTTP routes refuse a call without it.
+  #
+  # `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and `ALLOWED_HOSTS=["minio:9000"]`: the engine
+  # fetches presigned URLs, and its SSRF fence refuses private addresses unless the operator opts
+  # in. This stack's MinIO is `minio:9000` on the compose network, so the allow-list names exactly
+  # that host:port; a forged URL still cannot reach any other private address, and link-local
+  # (the cloud metadata address) stays refused whatever this says.
+  #
+  # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/download-models.sh`
+  # (or `./opentr.sh engine models pull --set <s>`, a one-shot container) puts the pinned sets
+  # there; the serving container never downloads. Read-write: the engine writes the speakrs tune
+  # file, the CUDA kernel cache and the `models verify` marker under it.
+  ot-engine:
+    image: ${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}
+    # Built by `./opentr.sh build` / `start` in dev and `start prod --build`; prod pulls
+    # davidamacey/opentranscribe-engine (docker-compose.prod.yml).
+    # The build applies the upstream patches committed under engine/upstream/patches itself; a
+    # local clone replaces them only through scripts/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
+    build:
+      context: .
+      dockerfile: engine/docker/Dockerfile
+      args:
+        # Caps the build's rustc jobs on a shared host; empty = every core.
+        ENGINE_BUILD_JOBS: ${ENGINE_BUILD_JOBS:-}
+    # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and
+    # the models directory are writable by both. CONTAINER_UID_GID follows the rest of the stack.
+    user: "${CONTAINER_UID_GID:-1000:999}"
+    restart: unless-stopped
+    # The fault latch exits 75 and this policy starts a fresh process.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Shorter than nothing and longer than shutdown.drain_s (25 s): in-flight jobs finish or end
+    # with UNAVAILABLE before Docker sends SIGKILL, which must never reach a CUDA process.
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    environment:
+      # CPU unless docker-compose.engine-gpu.yml is loaded and sets `auto` (never in lite).
+      - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
+      - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
+      - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
+    volumes:
+      # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
+      # the engine has no reason to write or unlink a worker's in-flight file.
+      - pipeline_scratch:/scratch/opentranscribe:ro
+      - engine_spool:/var/lib/ot-engine/spool
+      - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
+    secrets:
+      - ot_engine_internal_secret
+    healthcheck:
+      # The process is serving. Readiness (models verified and loaded) is /readyz:
+      # `./opentr.sh engine healthcheck --ready`.
+      test: ["CMD", "ot-engine", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   frontend:
     container_name: opentranscribe-frontend
@@ -1370,6 +1494,15 @@ volumes:
   # fallback transiently holding both names).
   pipeline_scratch:
     driver: local
+  # The engine's decoded PCM spool (scratch.spool_dir). A named volume so it is disk-backed,
+  # bounded by scratch.spool_max_bytes, and re-pinned into a --fresh project for free.
+  engine_spool:
+
+secrets:
+  # The engine's internal secret (see the ot-engine service). A --fresh deployment points
+  # OT_ENGINE_SECRET_FILE at its own copy under .fresh/<name>/engine/.
+  ot_engine_internal_secret:
+    file: ${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}
 
 networks:
   default:

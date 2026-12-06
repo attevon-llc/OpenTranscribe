@@ -185,7 +185,6 @@ services:
     container_name: otbench-opensearch
     volumes:
       - opensearch_bench_data:/usr/share/opensearch/data
-      - ${MODEL_CACHE_DIR:-./models}/opensearch-ml:/ml-models:ro
 
 volumes:
   postgres_bench_data:

@@ -13,31 +13,21 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._fake_docker_ps import FAKE_DOCKER_HEAD
+
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "lite-smoke.sh"
 
-FAKE_DOCKER = r"""#!/usr/bin/env python3
-import json, os, sys
-cs = json.load(open(os.environ["FAKE_DOCKER_MODEL"]))
-a = sys.argv[1:]
-if a[0] == "ps":
-    proj = [x.split("=", 2)[2] for x in a if x.startswith("label=com.docker.compose.project=")]
-    rows = [c for c in cs if not proj or c["project"] == proj[0]]
-    fmt = a[a.index("--format") + 1] if "--format" in a else ""
-    for c in rows:
-        if "-q" in a:
-            print(c["name"])
-        elif "\t" in fmt:
-            print("\t".join([c["name"], c["project"], c["service"], "running", "/w", ""]))
-        else:
-            print(c["service"], c["name"])
-elif a[0] == "inspect" and "--format" in a:
+FAKE_DOCKER = (
+    FAKE_DOCKER_HEAD
+    + r"""elif a[0] == "inspect" and "--format" in a:
     print("healthy")
 elif a[0] == "inspect":
     print("[{}]")
 """
+)
 
 
 def _run(tmp_path: Path, containers: list[dict], *args: str) -> subprocess.CompletedProcess[str]:

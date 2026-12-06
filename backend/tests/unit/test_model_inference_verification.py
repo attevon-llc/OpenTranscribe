@@ -119,30 +119,28 @@ def test_a_request_failure_is_reported_not_raised(service, monkeypatch) -> None:
     assert "connection refused" in detail
 
 
-def test_ensure_model_deployed_refuses_a_model_that_cannot_embed(service, monkeypatch) -> None:
-    """The wiring: every return path of ensure_model_deployed goes through the check.
+def test_deploy_registered_refuses_a_model_that_cannot_embed(service, monkeypatch) -> None:
+    """The wiring: every return path of _deploy_registered goes through the check.
 
     Returning the id anyway is the dangerous outcome — the caller stores it as the
     active model and the ingest pipeline points at something that produces no vectors.
     """
-    monkeypatch.setattr(service, "find_model_by_name", lambda name: "model-1")
     monkeypatch.setattr(service, "get_model_status", lambda mid, **_: {"deployed": True})
     monkeypatch.setattr(
         service, "verify_model_can_embed", lambda mid, expected_dimension=None: (False, "nope")
     )
 
-    assert service.ensure_model_deployed("some/model") is None
+    assert service._deploy_registered("some/model", "model-1") is None
 
 
-def test_ensure_model_deployed_returns_a_model_that_can_embed(service, monkeypatch) -> None:
+def test_deploy_registered_returns_a_model_that_can_embed(service, monkeypatch) -> None:
     """The positive control for the wiring above."""
-    monkeypatch.setattr(service, "find_model_by_name", lambda name: "model-1")
     monkeypatch.setattr(service, "get_model_status", lambda mid, **_: {"deployed": True})
     monkeypatch.setattr(
         service, "verify_model_can_embed", lambda mid, expected_dimension=None: (True, "384-dim")
     )
 
-    assert service.ensure_model_deployed("some/model") == "model-1"
+    assert service._deploy_registered("some/model", "model-1") == "model-1"
 
 
 def test_a_settings_failure_does_not_break_deployment(service, monkeypatch) -> None:
@@ -157,7 +155,6 @@ def test_a_settings_failure_does_not_break_deployment(service, monkeypatch) -> N
         raise OperationalError("SELECT", {}, Exception("settings unavailable"))
 
     monkeypatch.setattr(settings_service, "get_search_embedding_dimension", _boom)
-    monkeypatch.setattr(service, "find_model_by_name", lambda name: "model-1")
     monkeypatch.setattr(service, "get_model_status", lambda mid, **_: {"deployed": True})
 
     seen: dict[str, Any] = {}
@@ -168,5 +165,5 @@ def test_a_settings_failure_does_not_break_deployment(service, monkeypatch) -> N
 
     monkeypatch.setattr(service, "verify_model_can_embed", _verify)
 
-    assert service.ensure_model_deployed("some/model") == "model-1"
+    assert service._deploy_registered("some/model", "model-1") == "model-1"
     assert seen["expected"] is None, "an unreadable setting must degrade to no dimension check"

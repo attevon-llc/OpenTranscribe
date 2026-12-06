@@ -7,14 +7,16 @@ cannot read and creating the chunk index fails, so the three facts are checked t
 
 from __future__ import annotations
 
+from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
 
 from app.core.constants import SEARCH_SYNONYMS_DIR
 from app.services.search.synonym_analysis import SYNONYMS_ANALYSIS_PATH
-from tests.unit.test_compose_speaker_attribute_model_mounts import BASE
-from tests.unit.test_compose_speaker_attribute_model_mounts import REPO_ROOT
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BASE = "docker-compose.yml"
 
 OPENSEARCH_CONFIG = PurePosixPath("/usr/share/opensearch/config")
 

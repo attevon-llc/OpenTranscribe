@@ -302,18 +302,23 @@ install_files() {
         print_info "  Copied docker-compose.gpu-scale.yml (multi-GPU support)"
     fi
 
-    # Native diarization sidecar. Both halves are needed: the base overlay is CPU-safe
-    # and carries the service, the -gpu one adds the device reservation. Copying only the
-    # first would give an air-gapped GPU host a silently CPU-bound diarizer — slower, but
-    # identical output, so nothing would ever surface the mistake. opentr-offline.sh loads
-    # them only when models/diar-native is populated, which an offline install cannot
-    # produce for itself (no HuggingFace access) — it must arrive in the package.
-    for _diar_overlay in docker-compose.diar-native.yml docker-compose.diar-native-gpu.yml; do
-        if [ -f "$SCRIPT_DIR/config/$_diar_overlay" ]; then
-            cp "$SCRIPT_DIR/config/$_diar_overlay" "$INSTALL_DIR/$_diar_overlay"
-            print_info "  Copied $_diar_overlay (native diarization sidecar)"
-        fi
-    done
+    # The engine's GPU reservation. docker-compose.yml already carries the engine service;
+    # opentr.sh loads this file next to the GPU overlay on a host with nvidia-smi.
+    if [ -f "$SCRIPT_DIR/config/docker-compose.engine-gpu.yml" ]; then
+        cp "$SCRIPT_DIR/config/docker-compose.engine-gpu.yml" "$INSTALL_DIR/docker-compose.engine-gpu.yml"
+        print_info "  Copied docker-compose.engine-gpu.yml (engine GPU reservation)"
+    fi
+
+    # The engine's internal secret FILE (compose secret ot_engine_internal_secret): 32 random
+    # bytes as hex, mode 0600, created once, never printed. `docker compose up` fails without it.
+    mkdir -p "$INSTALL_DIR/secrets"
+    if [ ! -s "$INSTALL_DIR/secrets/ot_engine_internal_secret" ]; then
+        (
+            umask 077
+            head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$INSTALL_DIR/secrets/ot_engine_internal_secret"
+        )
+        chmod 600 "$INSTALL_DIR/secrets/ot_engine_internal_secret"
+    fi
 
     cp "$SCRIPT_DIR/config/nginx.conf" "$INSTALL_DIR/config/"
 
@@ -352,13 +357,10 @@ install_models() {
     mkdir -p "$INSTALL_DIR/models/torch"
     mkdir -p "$INSTALL_DIR/models/nltk_data"
     mkdir -p "$INSTALL_DIR/models/sentence-transformers"
-    # opensearch-ml and diar-native were both absent here while the packager shipped them,
-    # so the artifacts reached the tarball and stopped. opensearch-ml holds the neural
-    # search models OpenSearch registers over file://; diar-native holds the ONNX/PLDA
-    # export, which an air-gapped host cannot produce for itself.
-    mkdir -p "$INSTALL_DIR/models/opensearch-ml"
+    # diar-native holds the ONNX/PLDA export, which an air-gapped host cannot produce for itself.
     mkdir -p "$INSTALL_DIR/models/diar-native"
     mkdir -p "$INSTALL_DIR/models/password-blocklist"
+    mkdir -p "$INSTALL_DIR/models/engine"
 
     # Copy models
     if [ -d "$model_dir/huggingface" ]; then
@@ -381,14 +383,18 @@ install_models() {
         cp -r "$model_dir/sentence-transformers" "$INSTALL_DIR/models/"
     fi
 
-    if [ -d "$model_dir/opensearch-ml" ]; then
-        print_info "Copying OpenSearch neural models..."
-        cp -r "$model_dir/opensearch-ml" "$INSTALL_DIR/models/"
-    fi
-
     if [ -d "$model_dir/diar-native" ]; then
         print_info "Copying native diarizer (diar-server) export..."
         cp -r "$model_dir/diar-native" "$INSTALL_DIR/models/"
+    fi
+
+    # The engine's verified model sets. An air-gapped engine without them never becomes ready.
+    if [ -s "$model_dir/engine/engine-provision.json" ]; then
+        print_info "Copying verified engine models..."
+        cp -r "$model_dir/engine"/. "$INSTALL_DIR/models/engine/"
+    else
+        print_warning "This package carries no verified engine models (models/engine/engine-provision.json)."
+        print_warning "The engine will NOT become ready and no media can be processed until they are added."
     fi
 
     if [ -d "$model_dir/password-blocklist" ]; then

@@ -1,4 +1,4 @@
-"""Sentence-transformers and chat reranker model download groups."""
+"""The sentence-transformers model download group."""
 
 import logging
 from pathlib import Path
@@ -15,7 +15,8 @@ def download_sentence_transformers():
     try:
         from sentence_transformers import SentenceTransformer
 
-        model_name = 'all-MiniLM-L6-v2'
+        # The full repo id the cache directory is keyed on; the bare name resolves to the same repo.
+        model_name = 'sentence-transformers/all-MiniLM-L6-v2'
         cache_path = Path.home() / '.cache' / 'sentence-transformers'
         cache_path.mkdir(parents=True, exist_ok=True)
 
@@ -48,48 +49,3 @@ def download_sentence_transformers():
         logger.exception('sentence-transformers download failed')
         print_error(f'Failed to download sentence-transformers model: {e}')
         return {'sentence_transformers': {'status': 'failed', 'error': str(e)}}
-
-
-def download_chat_reranker():
-    """Download the cross-encoder used to rerank RAG chat retrieval results.
-
-    ~90MB, Apache 2.0. Loaded lazily on CPU in the backend container the first
-    time someone chats; pre-downloading keeps that first message fast and makes
-    offline/air-gapped deployments work. Chat degrades gracefully without it
-    (reranking simply switches off), so a failure here is not fatal.
-    """
-    print_header('Downloading Chat Reranker Model')
-
-    try:
-        from sentence_transformers import CrossEncoder
-
-        model_name = 'cross-encoder/ms-marco-MiniLM-L-6-v2'
-        cache_path = Path.home() / '.cache' / 'huggingface'
-        cache_path.mkdir(parents=True, exist_ok=True)
-
-        print_info(f'Model: {model_name}')
-        print_info(f'Cache path: {cache_path}')
-        print_info('Loading cross-encoder (this will download if needed)...')
-
-        model = CrossEncoder(model_name, device='cpu', max_length=512)
-
-        # Score a trivial pair so a broken download surfaces here, not at runtime.
-        scores = model.predict([('what was decided', 'we agreed to ship on Tuesday')])
-        print_info(f'  Test relevance score: {float(scores[0]):.4f}')
-
-        print_success(f"Chat reranker '{model_name}' downloaded successfully")
-
-        del model
-
-        return {
-            'chat_reranker': {
-                'model': model_name,
-                'path': str(cache_path),
-                'status': 'downloaded',
-            }
-        }
-
-    except Exception as e:  # group boundary: recorded as status=failed, download-models.py exits 1
-        logger.exception('chat reranker download failed')
-        print_error(f'Failed to download chat reranker: {e}')
-        return {'chat_reranker': {'status': 'failed', 'error': str(e)}}

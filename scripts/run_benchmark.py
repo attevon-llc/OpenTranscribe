@@ -49,21 +49,19 @@ OUTROOT = Path(os.environ.get('BENCHMARK_OUTROOT', str(REPO / 'docs' / 'engine-b
 RESULTS_TSV = OUTROOT / 'results.tsv'
 PY = REPO / 'backend' / 'venv' / 'bin' / 'python'
 
-# Compose file sets (always prefixed with -p otbench). The diar-native overlays go LAST, the
-# order opentr.sh uses for every stack: without them celery-worker has no DIAR_NATIVE_URL and
-# the bench measures the PyAnnote fallback instead of v0.7.0's default native sidecar.
+# Compose file sets (always prefixed with -p otbench). ot-engine is a service of
+# docker-compose.yml; the engine's GPU reservation goes LAST, the order opentr.sh uses for every
+# stack, so the engine sits on the phase's card (ENGINE_GPU_DEVICE_ID) and never on GPU 0.
 _CORE_FILES = ['docker-compose.yml', 'docker-compose.gpu.yml', 'docker-compose.bench.yml']
-_DIAR_NATIVE_FILES = ['docker-compose.diar-native.yml', 'docker-compose.diar-native-gpu.yml']
-_ENGINE_FILES = ['docker-compose.engine.yml', 'docker-compose.engine-gpu.yml']
-BASE_FILES = _CORE_FILES + _DIAR_NATIVE_FILES
+_ENGINE_GPU_FILES = ['docker-compose.engine-gpu.yml']
+BASE_FILES = _CORE_FILES + _ENGINE_GPU_FILES
 GPU_SCALE_FILES = (
     _CORE_FILES
     + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
-    + _DIAR_NATIVE_FILES
+    + _ENGINE_GPU_FILES
 )
-GPU_SPLIT_FILES = _CORE_FILES + ['docker-compose.bench-gpu.yml'] + _DIAR_NATIVE_FILES
+GPU_SPLIT_FILES = _CORE_FILES + ['docker-compose.bench-gpu.yml'] + _ENGINE_GPU_FILES
 ALL_FILES = GPU_SCALE_FILES
-BENCH_IMAGE = 'opentranscribe-backend:bench'
 
 # VRAM ceilings (MB) used to pick the best stable concurrency per card.
 A6000_VRAM_CEILING = 47000
@@ -76,33 +74,8 @@ PRELOAD_TIMEOUT = 240
 MIN_FREE_GB = 30
 
 
-def diar_engine_from_env(environ: Mapping[str, str]) -> str:
-    """``BENCH_DIAR_ENGINE``: which diarization engine the bench stack runs (default ``sidecar``)."""
-    value = environ.get('BENCH_DIAR_ENGINE', 'sidecar') or 'sidecar'
-    if value not in ('engine', 'sidecar'):
-        sys.exit(f'BENCH_DIAR_ENGINE must be engine or sidecar, got {value!r}.')
-    return value
-
-
-#: ``engine`` benches the v0.8.0 Rust engine in place of the diar-native sidecar; the stack, the
-#: corpus and the provenance assertion follow the selection.
-DIAR_ENGINE = diar_engine_from_env(os.environ)
-#: What media_file.diarization_provider records for each engine (diarizer_native.py).
-EXPECTED_PROVIDERS = {'sidecar': 'native', 'engine': 'ot-engine/speakrs'}
-
-
-def select_pipeline(pipeline_backend: str) -> None:
-    """``--pipeline-backend engine`` implies the engine as the diarization engine (and its stack)."""
-    global DIAR_ENGINE
-    if pipeline_backend == 'engine':
-        DIAR_ENGINE = 'engine'
-
-
-def with_selected_engine(files: list[str]) -> list[str]:
-    """``files`` with the diar-native overlays swapped for the engine's when ``engine`` is chosen."""
-    if DIAR_ENGINE != 'engine':
-        return files
-    return [f for f in files if f not in _DIAR_NATIVE_FILES] + _ENGINE_FILES
+#: What media_file.diarization_provider records for the engine (diarizer_native.py).
+EXPECTED_PROVIDER = 'ot-engine/speakrs'
 
 
 #: The --pipeline-backend / --asr-* flags passed through to every benchmark_parallel run.
@@ -136,7 +109,7 @@ class Phase:
     # gpu-scale: scaled workers on scale_device_id, the default worker on default_device_id.
     scale_device_id: int = 2
     default_device_id: int = 1
-    # gpu-split: transcribe on one card, diarize (and the sidecar + redaction) on the other.
+    # gpu-split: transcribe on one card, diarize on the other.
     transcribe_device_id: int = 2
     diarize_device_id: int = 1
     # default_run=False -> only runs when explicitly named in --phases (GPU 2 is usable only
@@ -251,7 +224,7 @@ def teardown(env: dict) -> None:
     """Stop + wipe the bench stack. Safe: scoped to project otbench, *_bench_data only."""
     compose(
         ['down', '-v', '--remove-orphans'],
-        with_selected_engine(ALL_FILES),
+        ALL_FILES,
         env=env,
         profile='',
         check=False,
@@ -580,11 +553,10 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'GPU_SCALE_ENABLED': 'false',
         'GPU_SCALE_DEFAULT_WORKER': '0',
         'ENGINE_GPU_SPLIT': 'false',
-        'DIAR_NATIVE_IMAGE': BENCH_IMAGE,
         'DIAR_NATIVE_MODELS_DIR': resolve_diar_native_models_dir(os.environ, REPO),
     }
-    # The redaction worker and the diar-native sidecar are pinned to the phase's primary card
-    # (the diarize card for gpu-split) so neither falls back to its compose default of device 0.
+    # The engine is pinned to the phase's primary card (the diarize card for gpu-split) so it
+    # never falls back to its compose default.
     primary = phase.gpu_device
     if phase.mode == 'solo':
         env['GPU_DEVICE_ID'] = str(phase.gpu_device)
@@ -605,19 +577,21 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         env['GPU_DIARIZE_DEVICE_ID'] = str(phase.diarize_device_id)
         env['GPU_CONCURRENT_REQUESTS'] = str(conc)
         primary = phase.diarize_device_id
-    env['DIAR_NATIVE_GPU'] = str(primary)
-    if DIAR_ENGINE == 'engine':
-        # The engine runs on the diarize card too, and brings its own secret file and image.
-        env['ENGINE_GPU_DEVICE_ID'] = str(primary)
-        env['OT_ENGINE_SECRET_FILE'] = str(engine_secret_file())
+    env['ENGINE_GPU_DEVICE_ID'] = str(primary)
+    env['OT_ENGINE_SECRET_FILE'] = str(engine_secret_path())
     return env
 
 
-def engine_secret_file() -> Path:
-    """The internal secret of the bench stack, created once through the shared shell helper."""
-    path = Path(
+def engine_secret_path() -> Path:
+    """Return the path of the bench stack's internal engine secret (``OT_ENGINE_SECRET_FILE`` overrides)."""
+    return Path(
         os.environ.get('OT_ENGINE_SECRET_FILE', REPO / 'secrets' / 'ot_engine_internal_secret')
     )
+
+
+def ensure_engine_secret() -> None:
+    """Create the bench stack's internal secret through the shared shell helper (when missing)."""
+    path = engine_secret_path()
     subprocess.run(
         [
             'bash',
@@ -629,7 +603,6 @@ def engine_secret_file() -> Path:
         ],
         check=True,
     )
-    return path
 
 
 _DEVICE_ENV_KEYS = (
@@ -637,7 +610,6 @@ _DEVICE_ENV_KEYS = (
     'GPU_SCALE_DEVICE_ID',
     'GPU_TRANSCRIBE_DEVICE_ID',
     'GPU_DIARIZE_DEVICE_ID',
-    'DIAR_NATIVE_GPU',
     'ENGINE_GPU_DEVICE_ID',
 )
 
@@ -666,10 +638,10 @@ def check_forbidden(selected: list[Phase]) -> None:
 
 def files_and_profile(mode: str) -> tuple[list[str], str]:
     if mode == 'gpu-scale':
-        return with_selected_engine(GPU_SCALE_FILES), 'gpu-scale'
+        return GPU_SCALE_FILES, 'gpu-scale'
     if mode == 'gpu-split':
-        return with_selected_engine(GPU_SPLIT_FILES), 'gpu-split'
-    return with_selected_engine(BASE_FILES), ''
+        return GPU_SPLIT_FILES, 'gpu-split'
+    return BASE_FILES, ''
 
 
 def gpu_workers_for(mode: str) -> list[str]:
@@ -694,23 +666,22 @@ def oom_detected(gpu_workers: list[str]) -> bool:
     return False
 
 
-# media_file.diarization_provider records who served diarization (EXPECTED_PROVIDERS above);
+# media_file.diarization_provider records who served diarization (EXPECTED_PROVIDER above);
 # the PyAnnote fallback records "pyannote".
-# Levels whose files were not all served by the sidecar; main() exits non-zero if any.
+# Levels whose files were not all served by the engine; main() exits non-zero if any.
 FALLBACK_LEVELS: list[str] = []
 
 
 def provenance_verdict(rows: list[list[str]], expected: str | None = None) -> str:
-    """'yes' only if there is at least one row and every row names the selected engine.
+    """'yes' only if there is at least one row and every row names the engine.
 
-    ``expected`` defaults to the provider of ``BENCH_DIAR_ENGINE``'s choice: ``native`` for the
-    sidecar, ``ot-engine/speakrs`` for the engine. A level served by anything else, PyAnnote
-    included, is a fallback.
+    ``expected`` defaults to the engine's provider, ``ot-engine/speakrs``. A level served by
+    anything else, PyAnnote included, is a fallback.
 
     A NULL/empty provider and "no rows" both fail closed: a level whose engine cannot be
     proven is never mixed into the baseline.
     """
-    want = expected or EXPECTED_PROVIDERS[DIAR_ENGINE]
+    want = expected or EXPECTED_PROVIDER
     if rows and all(r and r[0] == want for r in rows):
         return 'yes'
     return 'fallback'
@@ -753,6 +724,7 @@ def run_level(
 
     files, profile = files_and_profile(phase.mode)
     env = phase_env(phase, conc, dual_a6000, dual_ti)
+    ensure_engine_secret()
     workers = gpu_workers_for(phase.mode)
 
     log(f'===== LEVEL {label} (mode={phase.mode} conc={conc}) =====')
@@ -814,10 +786,7 @@ def run_level(
             log(f'ABORT: benchmark_parallel exited {rc} for {label} — not recording.')
             return None
         if asr_fallback or provenance_verdict(fetch_provenance()) != 'yes':
-            log(
-                f'FALLBACK: {label} was not served entirely by the selected engine '
-                f'({DIAR_ENGINE}: {EXPECTED_PROVIDERS[DIAR_ENGINE]}).'
-            )
+            log(f'FALLBACK: {label} was not served entirely by the engine ({EXPECTED_PROVIDER}).')
             FALLBACK_LEVELS.append(label)
             if stable != 'oom':
                 stable = 'fallback'
@@ -940,7 +909,6 @@ def main() -> None:
     args = ap.parse_args()
     if args.pipeline_backend == 'engine' and os.environ.get('CUDA_DEVICE_ORDER') != 'PCI_BUS_ID':
         sys.exit('--pipeline-backend engine needs CUDA_DEVICE_ORDER=PCI_BUS_ID (issue #719).')
-    select_pipeline(args.pipeline_backend)
     PIPELINE_ARGS[:] = cli_args(args)
 
     tier_name = 'smoke' if args.smoke else 'full' if args.full else 'quick'

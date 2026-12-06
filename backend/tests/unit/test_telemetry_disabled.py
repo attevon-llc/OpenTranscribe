@@ -168,7 +168,7 @@ def test_compose_files_found() -> None:
 def test_backend_services_detected() -> None:
     """Guard the detector itself — an empty set would make the next test vacuous."""
     services = _backend_services()
-    for expected in ("backend", "celery-worker", "celery-beat", "flower", "diar-native"):
+    for expected in ("backend", "celery-worker", "celery-beat", "flower"):
         assert expected in services, f"{expected} not detected as a backend-image service"
 
 
@@ -310,10 +310,11 @@ COMBOS: dict[str, tuple[str, ...]] = {
         "docker-compose.prod.yml",
         "docker-compose.gpu-scale.yml",
     ),
-    "prod+diar-native": (
+    "prod+gpu+engine-gpu": (
         "docker-compose.yml",
         "docker-compose.prod.yml",
-        "docker-compose.diar-native.yml",
+        "docker-compose.gpu.yml",
+        "docker-compose.engine-gpu.yml",
     ),
     "offline": ("docker-compose.yml", "docker-compose.offline.yml"),
 }

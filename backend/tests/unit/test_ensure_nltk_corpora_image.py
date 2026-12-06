@@ -1,6 +1,6 @@
 """ensure_nltk_corpora must use resolve_backend_image, never pull the release :latest (EFFC).
 
-The release image is 9.6 GB; ensure_opensearch_models already resolves the deployment's image.
+The release image is 9.6 GB; `resolve_backend_image` already resolves the deployment's image.
 Run the real function against a fake ``docker`` that has only the resolved image and record
 every argument it was given.
 """

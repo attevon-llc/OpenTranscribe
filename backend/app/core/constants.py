@@ -893,8 +893,9 @@ SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
 # Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
 # =============================================================================
 # Both keys are DB-backed ``SystemSettings`` read with ``get_setting``; no environment variable
-# and no restart. The engine path is opt-in: the deployment must also run the engine
-# (``./opentr.sh start dev --with-engine``), or every family below falls back to Python.
+# and no restart. Every default deployment runs the engine (it is in docker-compose.yml); a
+# deployment without its secret mounted is not running one, and the families below then run on
+# the Python path.
 ENGINE_PIPELINE_BACKEND_KEY = "engine.pipeline_backend"
 ENGINE_PIPELINE_BACKEND_PYTHON = "python"
 ENGINE_PIPELINE_BACKEND_ENGINE = "engine"

@@ -98,7 +98,6 @@ class OpenSearchMLModelService(
                     "plugins.ml_commons.native_memory_threshold": 99,
                     "plugins.ml_commons.jvm_heap_memory_threshold": 95,
                     "plugins.ml_commons.model_access_control_enabled": False,
-                    "plugins.ml_commons.allow_registering_model_via_url": True,
                 }
             }
 

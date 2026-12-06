@@ -44,6 +44,7 @@ DEP002 = [
   "google-auth",  # via google-api-core
   "googleapis-common-protos",  # via google-api-core
   "protobuf",  # via google-api-core, opensearch-protobufs
+  "sentence-transformers",  # no module in backend/app imports it since engine default-on (cbf6de369) moved embeddings to the engine; still pinned in requirements, -lite, -ci and the image caches, so dropping it is a packaging decision for the release owner (v0.8.0 TODO)
   "transformers",  # transitive pin of sentence-transformers, whisperx and pyannote (hub 1.x pair, issue #1002); nothing in app/ imports it since RF-R3
   "pyannote.audio",  # git-pinned fork loaded by the diarization engine; lazy imports under `pyannote`
   "pyannote-metrics",  # via pyannote.audio

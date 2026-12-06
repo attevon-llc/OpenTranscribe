@@ -16,8 +16,8 @@
 # asking opentr.sh itself via `--dry-run` and parsing the chain it prints, so the
 # matrix cannot drift from the launcher. That is also why opentr.sh's dry-run had
 # to be made side-effect free first — it previously ran create_required_dirs,
-# fix_model_cache_permissions and ensure_opensearch_models before the
-# short-circuit, and the last will `docker pull` a multi-GB image on a cold cache.
+# fix_model_cache_permissions and the model-cache downloads before the
+# short-circuit, and the downloads will `docker pull` a multi-GB image on a cold cache.
 #
 # ANTI-STALENESS
 #
@@ -91,7 +91,6 @@ DEPLOYMENTS=(
     "dev-no-nas|start dev --no-nas"
     "dev-gpu-scale|start dev --gpu-scale"
     "dev-gpu-split|start dev --with-gpu-split"
-    "dev-diar-native|start dev --with-diar-native"
     "dev-monitoring|start dev --with-monitoring"
     "dev-watch|start dev --with-watch"
     "dev-backup|start dev --with-backup"
@@ -166,6 +165,12 @@ TMP_CERT_DIR="$(mktemp -d -t ot-validate-certs.XXXXXX)"
 : >"$TMP_CERT_DIR/server.crt"
 : >"$TMP_CERT_DIR/server.key"
 export NGINX_CERT_FILE="$TMP_CERT_DIR/server.crt" NGINX_CERT_KEY="$TMP_CERT_DIR/server.key"
+
+# The engine is in every chain, and opentr.sh refuses to put it on a card in OT_FORBIDDEN_GPUS
+# (default 0) on a host with the nvidia runtime. .env.example's GPU_DEVICE_ID=0 is that card, and
+# which card the engine reserves does not change the chain, so name a permitted one unless the
+# caller already did.
+export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-1}"
 
 cleanup() {
     rm -f "$TMP_CERT_DIR/server.crt" "$TMP_CERT_DIR/server.key"
@@ -265,7 +270,7 @@ check_documented_coverage() {
 
     # Flags appearing in the doc table's `./opentr.sh ...` command cells.
     local doc_flags uncovered=()
-    doc_flags="$(grep -o '`\./opentr\.sh[^`]*`' "$DOC_TABLE" |
+    doc_flags="$(grep -oE '`\./opentr\.sh (start|reset)[^`]*`' "$DOC_TABLE" |
         grep -o -- '--[a-z][a-z0-9-]*' |
         sort -u)"
 

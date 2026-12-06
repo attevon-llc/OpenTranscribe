@@ -130,12 +130,11 @@ if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
         [[ -n "$d" ]] && _gc_mount "$d" "$d"
     done
 fi
-# Same targets as the workers in docker-compose.yml (and the backend's /ml-models).
+# Same targets as the workers in docker-compose.yml.
 mcd=$OT_GC_MODEL_CACHE_DIR
 for sub in huggingface torch nltk_data sentence-transformers; do
     [[ -d "$mcd/$sub" ]] && _gc_mount "$mcd/$sub" "/home/appuser/.cache/$sub"
 done
-[[ -d "$mcd/opensearch-ml" ]] && _gc_mount "$mcd/opensearch-ml" /ml-models
 if [[ -S /var/run/docker.sock ]]; then
     _gc_mount /var/run/docker.sock /var/run/docker.sock
     [[ -n "${OT_GC_DOCKER_GID:-}" ]] && args+=(--group-add "$OT_GC_DOCKER_GID")

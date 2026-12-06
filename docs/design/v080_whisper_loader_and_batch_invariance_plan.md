@@ -91,7 +91,7 @@ The lanes share no file. Merge either one first: WL-B does not touch `ot-engine-
 
 ### 6.1 Threads and ownership
 
-```
+```text
  tokio workers ──submit()──► Feed / RunnerHandle (never blocks; per-job WorkGuard taken here)
                                    │
               R: ot-model-whisper  ▼  (ModelRunner::spawn_continuous, unchanged runner)

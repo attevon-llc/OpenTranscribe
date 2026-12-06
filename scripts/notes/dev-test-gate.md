@@ -23,27 +23,18 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   `test_ldap_oidc.py` provisions the Keycloak realm, client and users and configures the app
   itself, and is the one OIDC login suite; for a fresh stack run it with
   `scripts/run-auth-e2e.sh --fresh <name>`. `--all-overlays` also brings up
-  `--with-watch` (the only `all`-tier overlay; `mock-asr` and `diar-native` are `auto`-tier, started
+  `--with-watch` (the only `all`-tier overlay; `mock-asr` is `auto`-tier, started
   by the phase that needs them); `--with-gpu-scale` exercises the multi-GPU worker topology
   and auto-skips with a clear message on a single-GPU deployment (never auto-started under any
   other flag); `--no-overlays` is the escape hatch (stack already configured, skip all
   auto-detection); `--list-overlays`/`--dry-run` print the resolved plan without starting
   anything. Every `opentr.sh --with-*` flag is either in the overlay table or explicitly
   exempted with a written reason there — `test_run_dev_tests_overlay_coverage.py` fails the
-  build on any flag that's neither. **`--with-diar-native` is managed CONDITIONALLY**, the only
-  overlay that is: `OVERLAY_NEED_PREDICATE` names a function that must return 0 before the
-  overlay is considered needed at all, and diar-native's is `diar_native_sidecar_expected`
-  (`scripts/lib/diar-native-expected.sh`) — the *same* predicate `run-integration-tests.sh`'s
-  diar-native phase gates on, sourced rather than copied, so the overlay starts exactly when
-  that phase would otherwise **fail** for its absence. It was previously exempt on the grounds
-  that "no test selector this script drives needs it", which stopped being true when that phase
-  landed. It is also exempt from `teardown_overlays` (`OVERLAY_TEARDOWN_EXEMPT`, shared only with
-  `watch`, which has no container to stop): unlike a mock provider it is part of a native deployment's normal
-  operating configuration, so stopping it leaves a *running* stack silently falling back to
-  in-process PyAnnote — worse than never starting it, because the fallback is by design silent
-  and the tests have already reported green. `test_dev_test_diar_native_overlay.py` drives the
-  real bash resolver with the predicate stubbed both ways; a table entry nothing consults looks
-  identical to one that works. `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
+  build on any flag that's neither. **The engine is not an overlay any more** (v0.8.0): `ot-engine` is a service of
+  every stack, so no integration phase needs an extra flag for it, and the gate's GPU phase runs
+  `scripts/engine-smoke.sh` (readiness, verified model sets, device residency on a GPU profile)
+  where it used to run the diar-native smoke; an engine that is absent is a gate FAILURE, not a
+  skip. `OVERLAY_TEARDOWN_EXEMPT` now holds only `watch` (no container to stop). `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
   stack's actual compose project from a running `postgres` container's label, not
   `basename $REPO_ROOT` — the latter breaks when this script runs from a git worktree
   (`.claude/worktrees/<name>`), since `$REPO_ROOT` then resolves to the worktree's own
@@ -146,8 +137,7 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
     targets of the `.env` and `backend/venv` symlinks are mounted read-only at their own paths,
     so neither dangles (tests read paths under the venv; nothing runs it).
   - The model cache subdirs (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
-    mounted at `/home/appuser/.cache/*` as the workers mount them, and `opensearch-ml` at
-    `/ml-models`. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
+    mounted at `/home/appuser/.cache/*` as the workers mount them. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
     missing source is an error rather than a root-owned empty stub.
   - The docker socket plus `--group-add <its gid>`.
   - The host environment forwarded **by name** (`-e NAME`), so a password is never in argv. The

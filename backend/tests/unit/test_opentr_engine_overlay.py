@@ -1,4 +1,4 @@
-"""The v0.8.0 engine overlay (``--with-engine``): static compose guards and dry-run behaviour.
+"""The v0.8.0 engine (``ot-engine`` in docker-compose.yml): static compose guards and dry-run behaviour.
 
 Nothing here starts a container. The compose files are read as YAML; ``opentr.sh`` runs from a
 scratch copy of the checkout with ``docker`` and ``nvidia-smi`` stubbed on PATH, and only ever with
@@ -24,10 +24,9 @@ from tests.unit._opentr_stubbed import make_port_probe
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = ROOT / "docker-compose.engine.yml"
+BASE = ROOT / "docker-compose.yml"
 ENGINE_GPU = ROOT / "docker-compose.engine-gpu.yml"
 SWEEP = ROOT / "docker-compose.engine-sweep.yml"
-DIAR_NATIVE = ROOT / "docker-compose.diar-native.yml"
 DEFAULTS = ROOT / "engine" / "config" / "defaults.toml"
 
 
@@ -42,6 +41,22 @@ def _env(service: dict[str, Any]) -> dict[str, str]:
     if isinstance(raw, dict):
         return {k: str(v) for k, v in raw.items()}
     return {item.partition("=")[0]: item.partition("=")[2] for item in raw}
+
+
+def _engine() -> dict[str, Any]:
+    """The ``ot-engine`` service of the base file, alone."""
+    service: dict[str, Any] = _load(BASE)["services"]["ot-engine"]
+    return service
+
+
+def _callers() -> dict[str, dict[str, Any]]:
+    """The backend and every Celery worker of the base file (beat schedules, it never calls)."""
+    services = _load(BASE)["services"]
+    return {
+        n: s
+        for n, s in services.items()
+        if (n == "backend" or n.startswith("celery-")) and n != "celery-beat"
+    }
 
 
 def _defaults() -> dict[str, Any]:
@@ -62,8 +77,8 @@ def _cpu_safety_violation(doc: dict[str, Any]) -> str | None:
 # ---- the overlay files --------------------------------------------------------------------
 
 
-def test_engine_overlay_is_cpu_safe() -> None:
-    assert _cpu_safety_violation(_load(ENGINE)) is None
+def test_the_engine_service_is_cpu_safe() -> None:
+    assert _cpu_safety_violation({"services": {"ot-engine": _engine()}}) is None
 
 
 def test_the_cpu_safety_check_would_notice_a_published_port_or_a_device() -> None:
@@ -95,7 +110,7 @@ def test_engine_gpu_overlay_never_names_gpu_zero() -> None:
 
 
 def test_engine_service_is_hardened_and_drains_before_docker_kills_it() -> None:
-    service = _load(ENGINE)["services"]["ot-engine"]
+    service = _engine()
     assert service["user"].startswith("${CONTAINER_UID_GID:-1000:999}")
     assert service["read_only"] is True
     assert service["cap_drop"] == ["ALL"]
@@ -106,65 +121,57 @@ def test_engine_service_is_hardened_and_drains_before_docker_kills_it() -> None:
     assert grace > drain, f"stop_grace_period {grace}s must exceed shutdown.drain_s {drain}s"
     assert service["image"].startswith("${OT_ENGINE_IMAGE:-")
     assert service["build"]["dockerfile"] == "engine/docker/Dockerfile"
+    assert service["build"]["args"] == {"ENGINE_BUILD_JOBS": "${ENGINE_BUILD_JOBS:-}"}
 
 
 def test_engine_mounts_what_it_reads_and_writes() -> None:
-    volumes = _load(ENGINE)["services"]["ot-engine"]["volumes"]
+    volumes = _engine()["volumes"]
     assert "pipeline_scratch:/scratch/opentranscribe:ro" in volumes
     assert "engine_spool:/var/lib/ot-engine/spool" in volumes
     assert any(v.endswith(":/models/engine") and "MODEL_CACHE_DIR" in v for v in volumes)
     defaults = _defaults()
     assert defaults["scratch"]["root"] == "/scratch/opentranscribe"
     assert defaults["scratch"]["spool_dir"] == "/var/lib/ot-engine/spool"
-    assert "engine_spool" in _load(ENGINE)["volumes"]
+    assert "engine_spool" in _load(BASE)["volumes"]
 
 
 def test_the_secret_is_a_file_mounted_where_the_engine_reads_it_and_never_an_env_value() -> None:
-    doc = _load(ENGINE)
+    doc = _load(BASE)
     assert doc["secrets"]["ot_engine_internal_secret"]["file"].startswith(
         "${OT_ENGINE_SECRET_FILE:-"
     )
     assert _defaults()["auth"]["internal_secret_file"] == "/run/secrets/ot_engine_internal_secret"
     assert _defaults()["auth"]["compat_routes_require_secret"] is True
-    for name, service in doc["services"].items():
+    holders = {"ot-engine": _engine(), **_callers()}
+    for name, service in holders.items():
         assert "ot_engine_internal_secret" in service["secrets"], name
         for key, value in _env(service).items():
             assert "SECRET" not in key.upper() or key.endswith("_FILE"), (name, key)
             assert "secrets/" not in value or key.endswith("_FILE"), (name, key)
 
 
-def _patched(path: Path) -> set[str]:
-    return {
-        name
-        for name, service in _load(path)["services"].items()
-        if "DIAR_NATIVE_URL" in _env(service)
-    }
-
-
-def test_every_service_that_called_the_sidecar_calls_the_engine_with_the_secret() -> None:
-    engine = _load(ENGINE)["services"]
-    sidecar_callers = _patched(DIAR_NATIVE) - {"diar-native"}
-    assert sidecar_callers, "the diar-native overlay patches no caller: this test would be vacuous"
-    wanted = sidecar_callers | {"backend", "celery-cpu-worker", "celery-redaction"}
-    assert wanted <= _patched(ENGINE), sorted(wanted - _patched(ENGINE))
-    for name in wanted:
-        env = _env(engine[name])
+def test_every_caller_reaches_the_engine_with_the_secret() -> None:
+    callers = _callers()
+    assert len(callers) >= 8, sorted(callers)
+    for name, service in callers.items():
+        env = _env(service)
         assert env["DIAR_NATIVE_URL"] == "http://ot-engine:8710", name
         assert env["OT_ENGINE_INTERNAL_SECRET_FILE"] == "/run/secrets/ot_engine_internal_secret"
-    for name in sidecar_callers:
-        shared = _env(_load(DIAR_NATIVE)["services"][name])["DIAR_NATIVE_SHARED_DIR"]
-        assert _env(engine[name])["DIAR_NATIVE_SHARED_DIR"] == shared, name
+    # The workers that hand the engine a WAV share the diar/ namespace of pipeline_scratch.
+    for name in ("celery-worker", "celery-worker-gpu-scaled", "celery-worker-gpu-diarize"):
+        assert _env(callers[name])["DIAR_NATIVE_SHARED_DIR"] == "/scratch/opentranscribe/diar"
 
 
 def test_private_networks_are_opened_for_the_in_network_minio_and_nothing_else() -> None:
-    env = _env(_load(ENGINE)["services"]["ot-engine"])
+    env = _env(_engine())
     assert env["OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS"] == "true"
     assert env["OT_ENGINE__DECODE__ALLOWED_HOSTS"] == '["minio:9000"]'
     assert _defaults()["decode"]["allow_private_networks"] is False
     assert _defaults()["decode"]["allowed_hosts"] == []
     base = _load(ROOT / "docker-compose.yml")["services"]["minio"]
     assert any(p.endswith(":9000") for p in base["ports"]), "the host:port the allow-list names"
-    header = ENGINE.read_text(encoding="utf-8").split("\nservices:")[0]
+    text = BASE.read_text(encoding="utf-8")
+    header = text[: text.index("\n  ot-engine:\n")].rsplit("\n\n", 1)[-1]
     assert "SSRF" in header and "minio:9000" in header, "the opt-in must say why it is set"
 
 
@@ -176,7 +183,7 @@ def test_the_tune_file_and_cuda_cache_are_set_by_the_deployment() -> None:
     assert env["OT_ENGINE__GPU__PROFILE"].endswith("auto}")
     assert "OT_ENGINE__GPU__RESERVED_EXTERNAL_MB" in env
     assert env["OT_ENGINE__GPU__RESERVED_EXTERNAL_MB"] == "", "a bare entry: absent unless exported"
-    assert "OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}" in ENGINE.read_text()
+    assert "OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}" in BASE.read_text()
 
 
 def test_the_sweep_file_is_mounted_only_by_its_own_overlay() -> None:
@@ -191,10 +198,12 @@ def test_the_sweep_file_is_mounted_only_by_its_own_overlay() -> None:
         "./engine/config/operator.sweep.toml:/etc/ot-engine/operator.sweep.toml:ro"
     ]
     assert (ROOT / "engine" / "config" / "operator.sweep.toml").is_file()
-    for path in (ENGINE, ENGINE_GPU):
-        body = path.read_text(encoding="utf-8")
+    for name, body in (
+        ("ot-engine", yaml.safe_dump(_engine())),
+        (ENGINE_GPU.name, ENGINE_GPU.read_text(encoding="utf-8")),
+    ):
         code = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
-        assert "sweep" not in code, f"{path.name} must never mount the SWEEP-ONLY operator file"
+        assert "sweep" not in code, f"{name} must never mount the SWEEP-ONLY operator file"
     assert "SWEEP-ONLY" in SWEEP.read_text(encoding="utf-8")
 
 
@@ -274,83 +283,67 @@ def _run(root: Path, env: dict[str, str], *args: str) -> subprocess.CompletedPro
 
 
 def _files(stdout: str) -> list[str]:
-    return re.findall(r"^\s+- (docker-compose[\w.-]+\.yml)$", stdout, re.MULTILINE)
+    return re.findall(r"^\s+- (docker-compose[\w.-]*\.yml)$", stdout, re.MULTILINE)
 
 
-def test_with_engine_loads_the_engine_overlays_after_the_gpu_overlay_and_not_diar_native(
+def test_a_gpu_host_loads_the_engine_gpu_file_after_the_gpu_overlay_with_no_flag(
     tmp_path: Path,
 ) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
-    out = _run(root, env, "start", "dev", "--with-engine", "--gpu-device", "1", "--dry-run")
+    out = _run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert "docker-compose.engine.yml" in files and "docker-compose.gpu.yml" in files, files
-    assert (
-        files.index("docker-compose.engine-gpu.yml") == files.index("docker-compose.engine.yml") + 1
-    )
-    assert files.index("docker-compose.engine.yml") > files.index("docker-compose.gpu.yml")
+    assert "docker-compose.gpu.yml" in files, files
+    assert files.index("docker-compose.engine-gpu.yml") > files.index("docker-compose.gpu.yml")
     assert not [f for f in files if "diar-native" in f], files
     assert "docker-compose.engine-sweep.yml" not in files
     assert "ENGINE_GPU_DEVICE_ID=1" in out.stdout
     assert not (root / "secrets").exists(), "a dry run writes no secret"
 
 
-def test_with_engine_on_a_host_without_the_nvidia_runtime_loads_only_the_cpu_safe_file(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("nvidia", "extra"),
+    [(False, []), (True, ["--lite"]), (True, ["--cpu"])],
+    ids=["no-nvidia-runtime", "lite", "cpu"],
+)
+def test_the_engine_stays_on_the_cpu_profile_without_a_gpu_chain(
+    tmp_path: Path, nvidia: bool, extra: list[str]
 ) -> None:
-    root, env = _scratch(tmp_path)
-    out = _run(root, env, "start", "dev", "--with-engine", "--dry-run")
+    root, env = _scratch(tmp_path, nvidia=nvidia)
+    out = _run(root, env, "start", "dev", *extra, "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert "docker-compose.engine.yml" in files
+    assert files[0] == "docker-compose.yml", files
     assert "docker-compose.engine-gpu.yml" not in files
+    assert "engine on CPU" in out.stdout
 
 
 def test_the_sweep_overlay_loads_only_when_asked_and_only_with_the_engine(tmp_path: Path) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
-    out = _run(
-        root,
-        env,
-        "start",
-        "dev",
-        "--with-engine",
-        "--with-engine-sweep",
-        "--gpu-device",
-        "1",
-        "--dry-run",
-    )
+    plain = _run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run")
+    assert "docker-compose.engine-sweep.yml" not in _files(plain.stdout)
+    out = _run(root, env, "start", "dev", "--with-engine-sweep", "--gpu-device", "1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert files.index("docker-compose.engine-sweep.yml") > files.index("docker-compose.engine.yml")
+    assert files.index("docker-compose.engine-sweep.yml") > files.index(
+        "docker-compose.engine-gpu.yml"
+    )
     assert "SWEEP-ONLY" in out.stdout
-    alone = _run(root, env, "start", "dev", "--with-engine-sweep", "--dry-run")
-    assert alone.returncode == 2
-    assert "--with-engine" in alone.stdout
 
 
 @pytest.mark.parametrize(
-    "extra",
-    [["--with-diar-native"], ["--no-engine"]],
+    "flag", ["--with-engine", "--no-engine", "--with-diar-native", "--no-diar-native"]
 )
-def test_contradicting_flags_exit_2(tmp_path: Path, extra: list[str]) -> None:
+def test_the_removed_engine_and_sidecar_flags_are_refused(tmp_path: Path, flag: str) -> None:
     root, env = _scratch(tmp_path)
-    out = _run(root, env, "start", "dev", "--with-engine", *extra, "--dry-run")
+    out = _run(root, env, "start", "dev", flag, "--dry-run")
     assert out.returncode == 2, out.stdout + out.stderr
-    assert "docker compose" not in out.stdout.split("DRY RUN")[-1], "nothing may be planned"
-
-
-def test_with_engine_suppresses_the_sidecar_auto_load(tmp_path: Path) -> None:
-    root, env = _scratch(tmp_path)
-    env = {**env, "HUGGINGFACE_TOKEN": "x" * 8}  # the condition that auto-loads the sidecar
-    plain = _run(root, env, "start", "dev", "--dry-run")
-    assert "docker-compose.diar-native.yml" in _files(plain.stdout), "premise: it auto-loads"
-    engine = _run(root, env, "start", "dev", "--with-engine", "--dry-run")
-    assert "docker-compose.diar-native.yml" not in _files(engine.stdout)
+    assert f"Unknown flag: {flag}" in out.stderr
 
 
 def test_the_engine_refuses_a_forbidden_gpu(tmp_path: Path) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
-    out = _run(root, env, "start", "dev", "--with-engine", "--gpu-device", "0", "--dry-run")
+    out = _run(root, env, "start", "dev", "--gpu-device", "0", "--dry-run")
     assert out.returncode == 2, out.stdout + out.stderr
     assert "OT_FORBIDDEN_GPUS" in out.stdout
     allowed = _run(
@@ -358,7 +351,6 @@ def test_the_engine_refuses_a_forbidden_gpu(tmp_path: Path) -> None:
         {**env, "OT_FORBIDDEN_GPUS": "3"},
         "start",
         "dev",
-        "--with-engine",
         "--gpu-device",
         "0",
         "--dry-run",
@@ -368,7 +360,7 @@ def test_the_engine_refuses_a_forbidden_gpu(tmp_path: Path) -> None:
 
 def test_gpu_device_moves_the_engine_with_the_rest_of_the_stack(tmp_path: Path) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
-    out = _run(root, env, "start", "dev", "--with-engine", "--gpu-device", "2", "--dry-run")
+    out = _run(root, env, "start", "dev", "--gpu-device", "2", "--dry-run")
     assert out.returncode == 0, out.stdout
     assert "ENGINE_GPU_DEVICE_ID=2" in out.stdout and "GPU_DEVICE_ID=2" in out.stdout
 
@@ -378,12 +370,12 @@ def test_the_engine_subcommand_targets_the_fresh_project(tmp_path: Path) -> None
     fresh = root / ".fresh"
     fresh.mkdir()
     (fresh / "x.yml").write_text("services: {}\n")
-    (fresh / "x.aux").write_text("docker-compose.engine.yml\n")
+    (fresh / "x.aux").write_text("")
     out = _run(root, env, "engine", "--fresh", "x", "--dry-run", "selftest")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "COMPOSE_PROJECT_NAME=otfresh-x " in out.stdout
     assert "docker compose" in out.stdout and " exec -T ot-engine ot-engine selftest" in out.stdout
-    assert "docker-compose.engine.yml" in out.stdout
+    assert "-f docker-compose.yml" in out.stdout
 
 
 def test_models_pull_and_lock_run_in_a_one_shot_container_never_in_the_serving_one(
@@ -412,7 +404,7 @@ def test_a_fresh_start_pins_the_secret_models_directory_and_image_to_the_deploym
     tmp_path: Path,
 ) -> None:
     root, env = _scratch(tmp_path)
-    out = _run(root, env, "start", "dev", "--fresh", "e1", "--with-engine", "--dry-run")
+    out = _run(root, env, "start", "dev", "--fresh", "e1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     assert not (root / ".fresh").exists(), "a dry run writes nothing"
     pinned = subprocess.run(
@@ -506,56 +498,33 @@ def test_the_gpu_overlay_passes_the_card_identity_through_unset_when_absent() ->
         assert name in env and env[name] == "", f"{name}: a bare entry, absent unless exported"
 
 
-# ---- rebuild-backend keeps the engine overlay ---------------------------------------------
+# ---- rebuild-backend keeps the engine ----------------------------------------------------
 
 
-def _rebuild(
-    tmp_path: Path, *args: str, engine_deployed: bool
-) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run ``rebuild-backend`` with a docker stub that answers the engine-container probe."""
-    root, env = _scratch(tmp_path)
-    log = tmp_path / "docker.log"
-    docker = tmp_path / "bin" / "docker"
-    docker.write_text(
-        "#!/bin/bash\n"
-        f'echo "$@" >> "{log}"\n'
-        'if [ "$1" = ps ] && [[ "$*" == *"com.docker.compose.service=ot-engine"* ]]'
-        f" && [ {1 if engine_deployed else 0} = 1 ]; then echo deadbeefcafe; fi\n"
-        "exit 0\n"
-    )
-    out = _run(root, env, "rebuild-backend", *args)
-    calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-    return out, calls
-
-
-def _rebuild_chain(calls: list[str]) -> list[str]:
-    (up,) = [c for c in calls if c.startswith("compose ") and " up -d --build --no-deps" in c]
-    return re.findall(r"-f\s+(\S+)", up)
-
-
-def test_rebuild_backend_keeps_the_engine_overlay_of_a_deployment_that_has_the_engine(
+def test_rebuild_backend_creates_the_secret_and_never_loads_a_removed_overlay(
     tmp_path: Path,
 ) -> None:
-    out, calls = _rebuild(tmp_path, engine_deployed=True)
+    """The recreated workers mount the secret file, so a rebuild must create it first."""
+    root, env = _scratch(tmp_path, nvidia=True)
+    log = tmp_path / "docker.log"
+    out = _run(root, env, "rebuild-backend")
     assert out.returncode == 0, out.stdout + out.stderr
-    chain = _rebuild_chain(calls)
-    assert "docker-compose.engine.yml" in chain, chain
-    assert not [f for f in chain if "diar-native" in f], chain
-    assert any("com.docker.compose.project=proj" in c for c in calls), "probes this project"
+    (up,) = [
+        c
+        for c in log.read_text(encoding="utf-8").splitlines()
+        if c.startswith("compose ") and " up -d --build --no-deps" in c
+    ]
+    chain = re.findall(r"-f\s+(\S+)", up)
+    assert chain[:2] == ["docker-compose.yml", "docker-compose.override.yml"], chain
+    assert "docker-compose.engine-gpu.yml" in chain, chain
+    assert not [f for f in chain if "diar-native" in f or f == "docker-compose.engine.yml"]
+    assert re.fullmatch(
+        r"[0-9a-f]{64}", (root / "secrets" / "ot_engine_internal_secret").read_text()
+    )
 
 
-def test_rebuild_backend_never_starts_an_engine_nobody_asked_for(tmp_path: Path) -> None:
-    out, calls = _rebuild(tmp_path, engine_deployed=False)
-    assert out.returncode == 0, out.stdout + out.stderr
-    assert "docker-compose.engine.yml" not in _rebuild_chain(calls)
-
-
-def test_rebuild_backend_honours_the_explicit_engine_flags(tmp_path: Path) -> None:
-    forced, calls = _rebuild(tmp_path, "--with-engine", engine_deployed=False)
-    assert forced.returncode == 0, forced.stdout + forced.stderr
-    assert "docker-compose.engine.yml" in _rebuild_chain(calls)
-    off = tmp_path / "off"
-    off.mkdir()
-    suppressed, calls = _rebuild(off, "--no-engine", engine_deployed=True)
-    assert suppressed.returncode == 0, suppressed.stdout + suppressed.stderr
-    assert "docker-compose.engine.yml" not in _rebuild_chain(calls)
+@pytest.mark.parametrize("flag", ["--with-engine", "--no-engine", "--with-diar-native"])
+def test_rebuild_backend_refuses_the_removed_flags(tmp_path: Path, flag: str) -> None:
+    root, env = _scratch(tmp_path)
+    out = _run(root, env, "rebuild-backend", flag)
+    assert out.returncode == 2, out.stdout + out.stderr

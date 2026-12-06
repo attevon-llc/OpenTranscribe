@@ -1,4 +1,4 @@
-"""Cross-encoder reranking for retrieved chunks.
+"""Cross-encoder reranking for retrieved chunks, scored by the engine's ``Text.Rerank``.
 
 Retrieval (BM25 + vector, RRF-fused) optimizes recall: it casts a wide net and
 ranks by signals computed independently for query and document. A cross-encoder
@@ -6,56 +6,32 @@ scores the *pair* jointly, which is markedly better at judging whether a specifi
 transcript passage actually answers the question — the difference between "this
 chunk mentions the budget" and "this chunk states the budget decision".
 
-Deliberately CPU-only and loaded in the **backend** container, never the GPU
-worker: the GPU is the project's single transcription resource and must not be
-occupied by interactive requests. The model is ~90MB; first use adds roughly
-350-500MB RSS, so operators who don't want that can turn it off with
-``chat.rag.rerank_enabled``. If the model isn't in the cache, reranking disables
-itself with a warning rather than failing the chat, and retries periodically so a
-cache that appears later is picked up.
+Since v0.8.0 (RF-R2) the model runs in the Rust engine (``ot-engine``), never in this
+process: the pairs go to ``engine_client.text.rerank`` at the interactive admission class,
+at most 64 passages per call (the engine's bound). Each passage, and the query, is cut to
+2,000 code points here, because the engine answers a longer text with INVALID_ARGUMENT
+instead of truncating; the cross-encoder reads 512 tokens, so the cut never removes text
+the model would have seen.
 
-The API process loads it at startup on a background thread (``reranker_warmup.py``,
-issue #1269) so the first chat does not pay the cold load; that warm-up goes through
-:func:`get_reranker` like any request does.
-
-Scoring goes through :func:`app.services.chat.reranker_threads.score_pairs`, which runs
-``model.predict`` on a small pool whose threads carry the deployment's torch thread cap
-(``CHAT_RERANKER_TORCH_THREADS``, issue #1270). Code that calls ``get_reranker(...).predict``
-directly bypasses that cap and should call ``score_pairs`` instead.
+When the engine is absent, unreachable, or does not serve the role or the model, the pool
+keeps its retrieval order and a WARNING names why. The start-up probe
+(``reranker_probe.py``) reports the same condition at ERROR once, before any chat meets it.
 """
 
 from __future__ import annotations
 
 import logging
-import threading
-import time
-from typing import Any
+from typing import Final
 
 from app.core import chat_defaults
-from app.services.chat import reranker_threads
+from app.engine_client import text as engine_text
+from app.engine_client.errors import EngineError
 
 logger = logging.getLogger(__name__)
 
-#: Keyed by model name so the English arm (:data:`C.CHAT_RERANKER_MODEL`) and the
-#: multilingual arm (:data:`C.CHAT_RERANKER_MODEL_MULTILINGUAL`) can be loaded
-#: independently — a deployment that enables the multilingual arm must not evict
-#: the English model it still uses for English pools, and vice versa.
-_rerankers: dict[str, Any] = {}
-_lock = threading.Lock()
-# When the next load may be attempted, per model name. Absent = now. Set into the
-# future after a failure so a broken load is not retried on every single chat message.
-_retry_after: dict[str, float] = {}
-
-# How long to wait before retrying a failed load. Long enough that a genuinely
-# missing model costs one attempt every few minutes rather than one per request,
-# short enough that a container which starts before its model-cache mount is
-# ready recovers on its own within a few chats.
-RETRY_COOLDOWN_S = 300.0
-
-# The model is ~90MB and served from a local disk cache in the normal case; this
-# bounds a stalled Hub round trip (DNS retry storms observed against
-# huggingface.co, ~23-30s per retry cycle) rather than the load itself.
-_LOAD_TIMEOUT_S = 30.0
+#: Per-call deadline of a rerank. A chat turn is waiting; 64 short pairs score in well under a
+#: second on the engine, so this bounds a stuck engine, not the work.
+RERANK_TIMEOUT_S: Final = 30.0
 
 #: The cross-encoder is ``ms-marco-MiniLM-L-6-v2`` — English MS MARCO. Reranking a
 #: predominantly non-English pool with it does not merely fail to help: it REPLACES
@@ -95,83 +71,6 @@ def _is_mostly_non_english(hits: list) -> bool:
     return non_english > len(voting) * _MAX_NON_ENGLISH_SHARE
 
 
-def get_reranker(
-    model_name: str = chat_defaults.CHAT_RERANKER_MODEL, *, start_cooldown_on_failure: bool = True
-) -> Any:
-    """Return the lazily-loaded CrossEncoder for ``model_name``, or None when unavailable.
-
-    Double-checked locking: several concurrent first-chats must not each load a
-    copy of the weights. Loaded models are cached per ``model_name`` (see
-    :data:`_rerankers`), so calling this for the English model and the
-    multilingual arm in the same process keeps both loaded independently.
-
-    A failed load is retried after :data:`RETRY_COOLDOWN_S` rather than latched
-    off for the life of the process. The load can fail for reasons that fix
-    themselves — the model cache volume not mounted yet when the container
-    starts, a transient error fetching weights — and latching turned any one of
-    those into permanently degraded retrieval quality with no signal beyond a
-    single startup warning. Silent, and invisible in every later log line.
-
-    Args:
-        model_name: HuggingFace model id. Defaults to the shipped English arm
-            (:data:`C.CHAT_RERANKER_MODEL`); pass
-            :data:`C.CHAT_RERANKER_MODEL_MULTILINGUAL` for the multilingual arm.
-        start_cooldown_on_failure: False for the startup warm-up
-            (``reranker_warmup.py``, issue #1269). A failed warm-up must leave the
-            next real request free to attempt its own load, as it could before
-            warm-up existed, instead of skipping reranking for the cooldown.
-    """
-    if model_name in _rerankers:
-        return _rerankers[model_name]
-    if time.monotonic() < _retry_after.get(model_name, 0.0):
-        return None
-
-    with _lock:
-        # Re-check both conditions: another thread may have loaded it, or lost
-        # the same race and just started a fresh cooldown.
-        if model_name in _rerankers:
-            return _rerankers[model_name]
-        if time.monotonic() < _retry_after.get(model_name, 0.0):
-            return None
-        try:
-            # Heavy optional import — kept inside the function so CPU-only and
-            # model-less deployments can still import this module.
-            from sentence_transformers import CrossEncoder
-
-            from app.utils.hf_hub_offline import hf_offline_requested
-            from app.utils.hf_hub_offline import load_with_timeout
-
-            extra_kwargs: dict[str, Any] = {}
-            if hf_offline_requested():
-                extra_kwargs["local_files_only"] = True
-
-            # device="cpu" stays a literal keyword (not folded into extra_kwargs) so it
-            # remains visible to test_laptop_deployment_invariant.py's AST scan, which
-            # pins the reranker to CPU-only by checking for this exact literal.
-            model = load_with_timeout(
-                lambda: CrossEncoder(model_name, device="cpu", max_length=512, **extra_kwargs),
-                timeout=_LOAD_TIMEOUT_S,
-                label=f"Chat reranker ({model_name})",
-            )
-            _rerankers[model_name] = model
-            logger.info(f"Chat reranker loaded on CPU: {model_name}")
-        except (OSError, ImportError, RuntimeError, ValueError) as exc:
-            if start_cooldown_on_failure:
-                _retry_after[model_name] = time.monotonic() + RETRY_COOLDOWN_S
-                retry_note = f"Retrying in {int(RETRY_COOLDOWN_S)}s. "
-            else:
-                retry_note = "The next request will retry. "
-            logger.warning(
-                f"Chat reranker unavailable ({model_name}): {exc}. "
-                f"Reranking is disabled; retrieval order will be used as-is. "
-                f"{retry_note}"
-                "Run scripts/download-models.py to pre-fetch the model.",
-                exc_info=True,
-            )
-            return None
-    return _rerankers.get(model_name)
-
-
 def rerank(
     query: str,
     hits: list,
@@ -197,8 +96,10 @@ def rerank(
             skipped; an English-majority pool is unaffected either way.
 
     Returns:
-        Hits reordered best-first. Returns the input unchanged when the model is
-        unavailable or scoring fails — degraded ranking beats a failed answer.
+        Hits reordered best-first, each carrying its engine logit as ``score``. Returns the
+        input unchanged (the "no rerank" degrade, logged at WARNING) when the engine is
+        absent, does not serve the role or the model, or the call fails — degraded ranking
+        beats a failed answer.
     """
     if not hits or len(hits) == 1:
         return hits
@@ -217,25 +118,36 @@ def rerank(
         )
         return hits
 
-    model_name = (
+    model_id = (
         chat_defaults.CHAT_RERANKER_MODEL_MULTILINGUAL
         if non_english_head
         else chat_defaults.CHAT_RERANKER_MODEL
     )
-    model = get_reranker(model_name)
-    if model is None:
-        return hits
-
     try:
-        pairs = [(query, hit.content) for hit in head]
-        scores = reranker_threads.score_pairs(model, pairs)
-    except (RuntimeError, ValueError, TypeError):
-        logger.warning("Chat reranking failed, keeping retrieval order", exc_info=True)
+        result = engine_text.rerank(
+            model_id,
+            _cut(query),
+            [_cut(hit.content) for hit in head],
+            priority=engine_text.INTERACTIVE,
+            timeout_s=RERANK_TIMEOUT_S,
+        )
+    except engine_text.TextUnavailableError as exc:
+        logger.warning("Chat reranking skipped, keeping retrieval order: %s", exc)
+        return hits
+    except EngineError:
+        logger.warning(
+            "Chat reranking failed on the engine, keeping retrieval order", exc_info=True
+        )
         return hits
 
-    scored = sorted(zip(head, scores, strict=False), key=lambda pair: float(pair[1]), reverse=True)
+    scored = sorted(zip(head, result.logits, strict=True), key=lambda pair: pair[1], reverse=True)
     reordered = []
     for hit, score in scored:
-        hit.score = float(score)
+        hit.score = score
         reordered.append(hit)
     return reordered + tail
+
+
+def _cut(text: str) -> str:
+    """At most ``MAX_CODE_POINTS`` code points (a ``str`` slice counts code points)."""
+    return text[: engine_text.MAX_CODE_POINTS]

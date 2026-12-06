@@ -43,7 +43,6 @@ from tests.unit._opentr_stubbed import make_port_probe
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 OVERRIDE = REPO_ROOT / "docker-compose.override.yml"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
@@ -139,21 +138,12 @@ def test_ot_dev_image_tag_export_sits_in_the_same_block_as_compose_project_name(
     )
 
 
-def test_diar_native_dev_default_reads_the_same_tag_variable(opentr_source):
-    """The diar-native sidecar's dev-default image must track OT_DEV_IMAGE_TAG too, or a
-    fresh deployment's implicitly-built sidecar pairs against the MAIN stack's :latest
-    while the workers it serves pair against the fresh tag (issue: the diar_native/lite
-    pairing bug, same shape, different plane)."""
-    match = re.search(
-        r'export DIAR_NATIVE_IMAGE="\$\{DIAR_NATIVE_IMAGE:-opentranscribe-backend:(.*)\}"$',
-        opentr_source,
-        re.MULTILINE,
-    )
-    assert match, "could not find the dev-mode DIAR_NATIVE_IMAGE default in opentr.sh"
-    assert match.group(1) == "${OT_DEV_IMAGE_TAG:-latest}", (
-        f"DIAR_NATIVE_IMAGE's dev default must resolve through OT_DEV_IMAGE_TAG, got: "
-        f"{match.group(1)!r}"
-    )
+def test_the_fresh_engine_image_is_scoped_to_the_deployment_too(opentr_source):
+    """The engine image a fresh deployment builds must not re-tag the main stack's either:
+    engine_fresh_pin pins OT_ENGINE_IMAGE to the deployment's own tag."""
+    lib = (OPENTR.parent / "scripts" / "lib" / "engine-overlay.sh").read_text(encoding="utf-8")
+    assert 'OT_ENGINE_IMAGE="${OT_ENGINE_IMAGE:-opentranscribe-engine:otfresh-' in lib
+    assert 'engine_fresh_pin "$FRESH_NAME"' in opentr_source
 
 
 # --------------------------------------------------------------------------- #
@@ -195,13 +185,14 @@ BASE_OVERLAYS = (
 
 def _make_checkout(tmp_path: Path) -> Path:
     checkout = tmp_path / "checkout"
-    (checkout / "scripts").mkdir(parents=True)
+    checkout.mkdir(parents=True)
+    # Every library opentr.sh sources, read-only: a dry run writes nothing under scripts/.
+    (checkout / "scripts").symlink_to(OPENTR.parent / "scripts")
     for name in BASE_OVERLAYS:
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     (checkout / "opentr.sh").chmod(0o755)
-    shutil.copy2(COMMON, checkout / "scripts" / "common.sh")
     return checkout
 
 

@@ -36,7 +36,7 @@ Meeting and interview transcripts, podcast show notes, lecture and research anal
                             ▼                    ▼
                     ┌──────────────┐     ┌─────────────┐
                     │  PostgreSQL  │     │  WhisperX   │
-                    │ Object store │     │ diar-native │
+                    │ Object store │     │  ot-engine  │
                     │ OpenSearch   │     │     LLM     │
                     └──────────────┘     └─────────────┘
 ```

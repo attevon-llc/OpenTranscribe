@@ -124,11 +124,6 @@ def test_search_mixin_topology_clamp_fires():
     assert _make(OPENSEARCH_CHUNKS_INDEX_SHARDS=-4).OPENSEARCH_CHUNKS_INDEX_SHARDS == 1
 
 
-def test_search_mixin_reranker_threads_validator_fires():
-    with pytest.raises(ValidationError, match="CHAT_RERANKER_TORCH_THREADS"):
-        _make(CHAT_RERANKER_TORCH_THREADS="banana")
-
-
 def test_settings_level_pool_floor_validator_fires():
     assert _make(DB_POOL_SIZE=-9).DB_POOL_SIZE == 1
 

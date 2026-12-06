@@ -269,6 +269,16 @@ phase_01_build_local_images() {
             -f "$REPO_ROOT/frontend/Dockerfile.prod" \
             "$REPO_ROOT/frontend"
     fi
+    # The engine image is part of the release and a service of every stack (docker-compose.yml);
+    # docker-compose.prod.yml names davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}, which the
+    # .env pin in phase 03 resolves to this tag.
+    if docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
+        gr_ok "engine image davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG} already present"
+    else
+        gr_log "building the engine image"
+        "$REPO_ROOT/scripts/engine-image-build.sh" \
+            --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}"
+    fi
     # The docs image is part of the release (scripts/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), and docker-compose.prod.yml runs it as
     # a first-class service. It was missing here, which combined with the .env pin below
@@ -297,6 +307,8 @@ phase_01_build_local_images() {
         --format 'frontend digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
     docker image inspect "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" \
         --format 'docs digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
+    docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" \
+        --format 'engine digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
 }
 
 phase_02_run_one_liner() {
@@ -321,7 +333,6 @@ phase_02_run_one_liner() {
     OPENTRANSCRIBE_UNATTENDED=1 \
     HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
     WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
-    OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-all-MiniLM-L6-v2}" \
     GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
     bash "$REPO_ROOT/setup-opentranscribe.sh" "${installer_args[@]+"${installer_args[@]}"}" \
         || gr_die "one-liner failed"
@@ -371,6 +382,7 @@ phase_03_pin_local_image() {
             "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" \
             "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \
             "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" \
+            "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" \
             "davidamacey/opentranscribe-backend:latest" \
             "davidamacey/opentranscribe-frontend:latest" \
             "davidamacey/opentranscribe-docs:latest" 2>/dev/null || true
@@ -402,7 +414,7 @@ phase_03_pin_local_image() {
     model_cache_dir=$(awk -F= '/^MODEL_CACHE_DIR=/{print $2; exit}' "$target/.env")
     [[ -z "$model_cache_dir" || "$model_cache_dir" == "./models" ]] && model_cache_dir="$target/models"
     [[ "$model_cache_dir" != /* ]] && model_cache_dir="$target/${model_cache_dir#./}"
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,sentence-transformers,opensearch-ml,diar-native}
+    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,sentence-transformers,diar-native,engine}
 
     # In hub mode (USE_HUB_IMAGES=true) we intentionally skip the shared cache
     # so models download from HuggingFace exactly as a fresh user would experience.
@@ -425,7 +437,7 @@ phase_03_pin_local_image() {
         # the downloader, and filling it from the live cache would hide it.
         gr_log "seeding model cache from Scenario D's cold download ($OT_COLD_CACHE_SEED) …"
         mc_seed_cache "$OT_COLD_CACHE_SEED" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers opensearch-ml diar-native
+            huggingface torch nltk_data sentence-transformers diar-native engine
         echo "cold-download:$OT_COLD_CACHE_SEED" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from the cold-cache downloader run"
     elif [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
@@ -436,7 +448,7 @@ phase_03_pin_local_image() {
         # to remove. Deliberately inside this branch, not above it: hub mode leaves the cache
         # empty ON PURPOSE, to rehearse the fresh-user download path.
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
-            huggingface torch nltk_data sentence-transformers pyannote diar-native
+            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
         gr_log "seeding model cache from shared cache …"
         # Hardlinks for the big trees; a real copy for nltk_data (nltk >=3.10
         # pathsec refuses multiply-linked files) and for diar-native (its
@@ -448,7 +460,7 @@ phase_03_pin_local_image() {
         # backend startup; ac_diar_engine_verdict below is what actually
         # proves diarization worked, seeded or not.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers pyannote opensearch-ml diar-native
+            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"
     else
@@ -650,20 +662,14 @@ phase_06_api_smoke() {
         as_assert_http "backend /api/docs NOT exposed by default (hardened)" 404 "$api_code"
     fi
 
-    # Neural search must be DEPLOYED before anything is uploaded. A file indexed while the model is
-    # still registering keeps text-only chunks by design (#625/#626: no automatic re-embed, an
-    # operator re-embeds), so uploading first made fc_check_neural_index judge a file that was
-    # never meant to be embedded (the 2026-12-02 rehearsal: 9 of 9 chunks text-only).
-    #
-    # Polled, not checked once: registration+deployment of a ~92MB model is an async
-    # background task, and a one-shot check here measured a real v0.5.0 run failing
-    # at ~35s elapsed while the model was still mid-registration -- hybrid search
-    # itself passed via BM25 fallback the whole time. Without this check the
-    # heap-too-small bug from v0.3.x can ship undetected. The budget lives in
-    # ML_DEPLOY_TIMEOUT_S (lib/api-client.sh) with its own derivation.
-    local ml_deployed=0
-    ml_deployed=$(ac_wait_for_ml_model_deployed) || true
-    as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
+    # The engine must be READY (models verified and loaded) before anything is uploaded: it
+    # produces the search embeddings, so a file indexed before it serves keeps text-only chunks by
+    # design (#625/#626: no automatic re-embed, an operator re-embeds), and fc_check_neural_index
+    # would judge a file never meant to be embedded. Polled, not checked once; the budget and its
+    # derivation live in ENGINE_READY_TIMEOUT_S (lib/api-client.sh).
+    local engine_sets_verified=0
+    engine_sets_verified=$(ac_wait_for_engine_ready) || true
+    as_assert_ge "ot-engine ready, model sets verified (neural search active)" "$engine_sets_verified" 1
 
     if [[ ! -d "$TEST_MEDIA_DIR" ]]; then
         as_record FAIL "TEST_MEDIA_DIR missing: $TEST_MEDIA_DIR"
@@ -706,40 +712,29 @@ phase_06_api_smoke() {
                 fi
             done
 
-            # Which engine actually diarized these files? "completed" above proves
-            # nothing — the fallback to in-process PyAnnote is SILENT BY DESIGN, so a
-            # stack whose diarizer is dead can still pass every assertion above
-            # (issue #670). Two independent, non-redundant signals — see
-            # diar-native-smoke.sh's and ac_diar_engine_verdict's own headers for why
-            # neither is sufficient alone.
+            # Which engine actually diarized these files? "completed" above proves nothing on its
+            # own, so the per-file verdict below reads the file's diarization_provider (issue
+            # #670). The engine's model readiness is asserted before the upload
+            # (ac_wait_for_engine_ready).
             #
-            # GPU residency is only meaningful when this run actually asked for a GPU
-            # deployment: TEST_USE_GPU=false (--cpu) legitimately runs diar-native in
-            # CPU mode, holding zero device memory, which diar-native-smoke.sh would
-            # correctly but unhelpfully report as FAIL.
+            # Engine readiness is asserted before the upload (ac_wait_for_engine_ready); this adds
+            # the independent half: no restarts, and on a GPU deployment the engine process holds
+            # device memory. Aimed at THIS scenario's own compose project (GR_SCENARIO_PROJECT),
+            # never the developer's dev stack. Wrapped in `if`, never called bare: it exits
+            # non-zero on FAIL (1) and NOT MEASURED (4) and this script runs under
+            # `set -euo pipefail` (issues #617/#618).
             if [[ "$TEST_USE_GPU" == "true" ]]; then
-                # Wrapped in `if`, never called bare: diar-native-smoke.sh exits
-                # non-zero on both FAIL (1) and NOT MEASURED (4), and this script runs
-                # under `set -euo pipefail` — an unwrapped non-fatal-by-design helper
-                # call here would silently truncate every phase after it (issues
-                # #617/#618; see scripts/CLAUDE.md's "bare helper call" gotcha).
-                local diar_smoke_rc=0 diar_smoke_out=""
-                # ENV_FILE must name THIS run's installed deployment, not the repo's
-                # own .env — the sidecar under test was configured from the former.
-                # Without it the assertion compares the test stack's GPU against the
-                # developer's dev-stack setting and fails whenever they differ.
-                local diar_env_file="$TEST_ROOT/install/opentranscribe/.env"
-                [[ -f "$diar_env_file" ]] || diar_env_file="$TEST_ROOT/install/.env"
-                if diar_smoke_out=$(ENV_FILE="$diar_env_file" \
-                        "$REPO_ROOT/scripts/diar-native-smoke.sh" --json 2>&1); then
-                    diar_smoke_rc=0
+                local engine_smoke_rc=0 engine_smoke_out=""
+                if engine_smoke_out=$("$REPO_ROOT/scripts/engine-smoke.sh" --json \
+                        --project "$GR_SCENARIO_PROJECT" 2>&1); then
+                    engine_smoke_rc=0
                 else
-                    diar_smoke_rc=$?
+                    engine_smoke_rc=$?
                 fi
-                case "$diar_smoke_rc" in
-                    0) as_record PASS "diar-native sidecar GPU residency (diar-native-smoke.sh)" ;;
-                    4) as_record SKIP "diar-native sidecar GPU residency" "NOT MEASURED: $diar_smoke_out" ;;
-                    *) as_record FAIL "diar-native sidecar GPU residency" "$diar_smoke_out" ;;
+                case "$engine_smoke_rc" in
+                    0) as_record PASS "engine ready, verified and GPU-resident (engine-smoke.sh)" ;;
+                    4) as_record SKIP "engine GPU residency" "NOT MEASURED: $engine_smoke_out" ;;
+                    *) as_record FAIL "engine ready, verified and GPU-resident" "$engine_smoke_out" ;;
                 esac
             fi
 

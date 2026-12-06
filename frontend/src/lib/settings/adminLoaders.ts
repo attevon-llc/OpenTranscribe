@@ -72,7 +72,6 @@ export interface SystemStats {
     whisper_model?: string;
     device_mode?: string;
     force_cpu_mode?: boolean;
-    chat_reranker_threads?: { threads: number | null; source: string; setting?: string };
   };
   throughput: {
     total_completed: number;

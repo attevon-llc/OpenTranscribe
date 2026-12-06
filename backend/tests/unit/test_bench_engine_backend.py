@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import importlib
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -34,11 +33,8 @@ def eb() -> Any:
 
 
 @pytest.fixture
-def rb() -> Iterator[Any]:
-    module: Any = _load("run_benchmark")
-    saved = module.DIAR_ENGINE
-    yield module
-    module.DIAR_ENGINE = saved
+def rb() -> Any:
+    return _load("run_benchmark")
 
 
 def test_engine_selection_writes_the_three_settings(eb):
@@ -78,20 +74,6 @@ def test_bad_combinations_are_refused(eb, args):
         eb.Selection(*args)
 
 
-def test_engine_flag_implies_the_engine_as_diarization_engine(rb):
-    assert rb.DIAR_ENGINE == "sidecar"
-    rb.select_pipeline("engine")
-    assert rb.DIAR_ENGINE == "engine"
-    files, _ = rb.files_and_profile("solo")
-    assert "docker-compose.engine.yml" in files
-    assert "docker-compose.diar-native.yml" not in files
-
-
-def test_python_flag_leaves_the_sidecar_selected(rb):
-    rb.select_pipeline("python")
-    assert rb.DIAR_ENGINE == "sidecar"
-
-
 def test_flags_are_passed_through_to_every_benchmark_parallel_run(eb):
     import argparse
 
@@ -105,13 +87,3 @@ def test_flags_are_passed_through_to_every_benchmark_parallel_run(eb):
     ]  # fmt: skip
     assert eb.selection_from(args).record()["asr_runtime"] == "ct2"
     assert eb.cli_args(parser.parse_args([])) == []
-
-
-def test_engine_phases_never_reserve_gpu_zero_and_carry_the_engine_device(rb):
-    rb.select_pipeline("engine")
-    phases = [p for p in rb.PHASES if p.default_run]
-    assert phases, "no default phase left, so this test would assert nothing"
-    for phase in phases:
-        env = rb.phase_env(phase, 1, 1, 1)
-        assert "ENGINE_GPU_DEVICE_ID" in env, phase.name
-        assert 0 not in rb.phase_devices(phase, 1), phase.name

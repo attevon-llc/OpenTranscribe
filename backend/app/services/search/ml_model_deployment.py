@@ -1,4 +1,4 @@
-"""ML Commons model deployment, post-deploy inference verification and ensure-deployed flow.
+"""ML Commons model deployment and post-deploy inference verification.
 
 Mixed into :class:`~app.services.search.ml_model_service.OpenSearchMLModelService`.
 """
@@ -142,7 +142,7 @@ class MLModelDeploymentMixin(MLModelRegistrationMixin):
     def _verified_or_none(self, model_name: str, model_id: str) -> str | None:
         """Return the id only if the model can ACTUALLY embed (#503).
 
-        Every return path of :meth:`ensure_model_deployed` goes through here, because a
+        Every return path of :meth:`_deploy_registered` goes through here, because a
         model that reports deployed and cannot embed is worse than one that failed to
         deploy: the caller stores it as the active model, the ingest pipeline points at
         it, and every document indexed afterwards silently carries no vector.
@@ -321,52 +321,4 @@ class MLModelDeploymentMixin(MLModelRegistrationMixin):
         # Deploy if registered but not deployed
         if self.deploy_model(model_id):
             return self._verified_or_none(model_name, model_id)
-        return None
-
-    def ensure_model_deployed(self, model_name: str) -> str | None:
-        """Ensure a model is registered and deployed.
-
-        For offline/air-gapped deployments, tries to register from local files first.
-        Falls back to remote registration (HuggingFace) if local file not available.
-
-        Args:
-            model_name: HuggingFace model name.
-
-        Returns:
-            Model ID if successful, None on error.
-        """
-        # Check if already registered
-        model_id = self.find_model_by_name(model_name)
-
-        if model_id:
-            return self._deploy_registered(model_name, model_id)
-
-        # Not registered - try local first (for offline deployments)
-        local_path = self.get_local_model_path(model_name)
-        if local_path:
-            logger.info(f"Registering model from local file: {model_name}")
-            model_id = self.register_model_from_local(model_name)
-            if model_id and self.deploy_model(model_id):
-                return self._verified_or_none(model_name, model_id)
-            # A registration whose task outlived its wait still completes on the server. Look
-            # the name up again before registering a second, duplicate model.
-            late_id = self.find_model_by_name(model_name)
-            if late_id:
-                logger.warning(
-                    f"Local registration of {model_name} reported failure but {late_id} "
-                    "exists; adopting it instead of registering a duplicate"
-                )
-                return self._deploy_registered(model_name, late_id)
-            # Local registration failed, continue to try remote
-            logger.warning(f"Local model registration failed for {model_name}, trying remote")
-
-        # Try remote registration (requires internet)
-        logger.info(f"Registering model from remote: {model_name}")
-        model_id = self.register_model(model_name)
-        if not model_id:
-            return None
-
-        if self.deploy_model(model_id):
-            return self._verified_or_none(model_name, model_id)
-
         return None

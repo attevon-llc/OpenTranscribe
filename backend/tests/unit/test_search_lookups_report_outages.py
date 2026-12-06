@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -13,7 +12,6 @@ from opensearchpy.exceptions import NotFoundError
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.search import model_downloader
 from app.services.search import neural_bootstrap
 from app.services.search import pipelines
 from app.services.search import settings_service
@@ -99,40 +97,6 @@ def test_list_models_keeps_its_soft_empty_answer_for_polling_callers():
     client.transport.perform_request.side_effect = OSConnectionError("N/A", "down", Exception("x"))
     service._client = client
     assert service.list_models() == []
-
-
-# --- model manifest ----------------------------------------------------------------
-
-
-def test_unreadable_manifest_is_left_untouched_not_rewritten_without_the_other_models(tmp_path):
-    manifest = tmp_path / "model_manifest.json"
-    manifest.write_text(json.dumps({"models": [{"name": "other"}]}))
-    before = manifest.read_text()
-    opened: list[tuple] = []
-
-    def failing_open(*args, **kwargs):
-        opened.append(args)
-        raise PermissionError("denied")
-
-    with patch("builtins.open", failing_open):
-        model_downloader._update_manifest(
-            tmp_path, "new/model", {"short_name": "n", "version": "1", "dimension": 384}
-        )
-
-    assert len(opened) == 1  # the read; no rewrite was attempted from an empty manifest
-    assert manifest.read_text() == before
-
-
-def test_valid_manifest_keeps_other_entries_when_a_model_is_added(tmp_path):
-    manifest = tmp_path / "model_manifest.json"
-    manifest.write_text(json.dumps({"models": [{"name": "other"}]}))
-
-    model_downloader._update_manifest(
-        tmp_path, "new/model", {"short_name": "n", "version": "1", "dimension": 384}
-    )
-
-    names = [m["name"] for m in json.loads(manifest.read_text())["models"]]
-    assert names == ["other", "new/model"]
 
 
 # --- bootstrap report --------------------------------------------------------------

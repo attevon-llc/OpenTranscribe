@@ -23,7 +23,6 @@
 #   PROJECT_DIR                Where to install (default: ./opentranscribe)
 #   HUGGINGFACE_TOKEN          PyAnnote HuggingFace token
 #   WHISPER_MODEL              Whisper model id (e.g. large-v3-turbo)
-#   OPENSEARCH_MODELS          OpenSearch embedding model id
 #   GPU_DEVICE_ID              CUDA device index to pin (default: 0)
 #   LLM_PROVIDER               vllm|openai|ollama|anthropic|openrouter (default: vllm, no-op)
 #   NGINX_SERVER_NAME          If set, enables HTTPS/NGINX setup; else skipped
@@ -1242,7 +1241,7 @@ _set_frontend_bind_host() {
     grep -qE '^FRONTEND_BIND_HOST=.+' .env 2>/dev/null || _upsert_env FRONTEND_BIND_HOST "$1"
 }
 
-# The engine's internal secret is a FILE, not a .env value (docker-compose.engine.yml mounts it as
+# The engine's internal secret is a FILE, not a .env value (docker-compose.yml mounts it as
 # a compose secret): 32 random bytes as hex, mode 0600, created once and never printed.
 # scripts/lib/engine-overlay.sh does the same for a git checkout; this script is fetched and run
 # on its own, so it carries its own copy.
@@ -1260,7 +1259,6 @@ _create_initial_env() {
     # `cp` inherits the umask (0644 on a default host), and the sed backup copy made by
     # _sed_env_inplace is created at the same mode for the duration of each call.
     ensure_env_permissions .env
-    _create_engine_secret
 
     _replace_env_value POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
     _replace_env_value MINIO_ROOT_PASSWORD "$MINIO_ROOT_PASSWORD"
@@ -1406,10 +1404,12 @@ configure_environment() {
         echo "ℹ️  Existing .env found - checking for missing configuration..."
     fi
 
+    # Fresh install or re-run: `docker compose up` fails without the engine secret file.
+    _create_engine_secret
+
     # Prompt functions self-guard: each reads .env and skips if already set
     prompt_huggingface_token
     select_whisper_model
-    select_opensearch_models
     select_gpu_device
     configure_llm_settings
 
@@ -1692,163 +1692,6 @@ select_whisper_model() {
     # Write immediately so the selection is saved even if the script is interrupted
     if [ -f .env ]; then
         _replace_env_value WHISPER_MODEL "$WHISPER_MODEL"
-    fi
-}
-
-# Show the neural search model tiers and the quality-level menu.
-print_opensearch_model_menu() {
-    local RECOMMENDED_MODEL="$1" RECOMMENDATION_REASON="$2"
-    # Display available models
-    echo -e "${BLUE}Available Neural Search Models (for semantic/vector search):${NC}"
-    echo ""
-    echo "Quality Tier       Model                    Dims  Size   Languages    Use Case"
-    echo "───────────────────────────────────────────────────────────────────────────────────────────────────"
-    echo "FAST (Default)     all-MiniLM-L6-v2         384   80MB   English      Fast baseline, keyword-heavy"
-    echo "FAST (Multi)       multilingual-MiniLM      384   420MB  50+ langs    Fast multilingual"
-    echo "BALANCED           all-mpnet-base-v2        768   420MB  English      Better semantic understanding"
-    echo "BALANCED (Multi)   multilingual-mpnet       768   1.1GB  50+ langs    Quality multilingual"
-    echo "BEST               all-distilroberta-v1     768   290MB  English      Best retrieval quality"
-    echo "BEST (Multi)       multilingual-cased       512   480MB  15 langs     Best for common languages"
-    echo ""
-    echo -e "${GREEN}Recommendation: ${RECOMMENDED_MODEL}${NC}"
-    echo "  Reason: ${RECOMMENDATION_REASON}"
-    echo ""
-    echo "Note: Higher quality models provide better semantic search but are larger."
-    echo "      You can change this later via Admin UI (Settings → Search → Model)."
-    echo ""
-
-    # Simplified options
-    echo "Select model quality level:"
-    echo "  1) fast         - all-MiniLM-L6-v2 (80MB, English only) [DEFAULT]"
-    echo "  2) balanced     - all-mpnet-base-v2 (420MB, English, better quality)"
-    echo "  3) best         - all-distilroberta-v1 (290MB, English, highest quality)"
-    echo "  4) multilingual-fast      - paraphrase-multilingual-MiniLM-L12-v2 (420MB, 50+ langs)"
-    echo "  5) retrieval    - multi-qa-MiniLM-L6-cos-v1 (80MB, English, search-tuned)"
-    echo "  6) multilingual-best      - distiluse-base-multilingual-cased-v1 (480MB, 15 langs)"
-    echo "  7) all-models   - Download all 6 models (~2.6GB total, complete offline support)"
-    echo "  8) skip         - Don't download now (download on first use)"
-    echo ""
-}
-
-# Ask for a quality level until the answer is valid; sets OPENSEARCH_MODELS / OPENSEARCH_NEURAL_MODEL.
-# Choosing "skip" sets OPENSEARCH_SKIPPED=true so the caller returns before writing .env.
-choose_opensearch_model() {
-    OPENSEARCH_SKIPPED=false
-    # Prompt user for model selection
-    while true; do
-        read -r -p "Select model quality [1-8, default=1]: " user_choice </dev/tty
-
-        # Use default if user just presses Enter
-        if [ -z "$user_choice" ] || [ "$user_choice" = "1" ]; then
-            OPENSEARCH_MODELS="all-MiniLM-L6-v2"
-            OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-MiniLM-L6-v2"
-            break
-        fi
-
-        # Validate input
-        case "$user_choice" in
-            2)
-                OPENSEARCH_MODELS="all-mpnet-base-v2"
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-mpnet-base-v2"
-                break
-                ;;
-            3)
-                OPENSEARCH_MODELS="all-distilroberta-v1"
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-distilroberta-v1"
-                break
-                ;;
-            4)
-                OPENSEARCH_MODELS="paraphrase-multilingual-MiniLM-L12-v2"
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-                break
-                ;;
-            5)
-                OPENSEARCH_MODELS="multi-qa-MiniLM-L6-cos-v1"
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/multi-qa-MiniLM-L6-cos-v1"
-                break
-                ;;
-            6)
-                OPENSEARCH_MODELS="distiluse-base-multilingual-cased-v1"
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/distiluse-base-multilingual-cased-v1"
-                break
-                ;;
-            7)
-                # Download all models for complete offline support
-                export DOWNLOAD_ALL_OPENSEARCH_MODELS=true
-                OPENSEARCH_MODELS=""  # Empty means all models will be downloaded
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-MiniLM-L6-v2"
-                echo ""
-                echo -e "${GREEN}✓ Will download all 6 models (~2.6GB)${NC}"
-                echo "This provides complete offline support with all quality tiers"
-                echo ""
-                break
-                ;;
-            8)
-                OPENSEARCH_MODELS=""
-                OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-MiniLM-L6-v2"
-                echo ""
-                echo -e "${YELLOW}⚠️  Skipping OpenSearch model download${NC}"
-                echo "Model will download automatically on first use (causes delay)"
-                echo ""
-                OPENSEARCH_SKIPPED=true
-                return 0
-                ;;
-            *)
-                echo -e "${RED}Invalid choice. Please enter 1-8.${NC}"
-                ;;
-        esac
-    done
-}
-
-select_opensearch_models() {
-    # Re-run guard: skip if already configured in .env (only on re-runs)
-    if [[ "$_FRESH_INSTALL" == "false" ]]; then
-        local _existing_os_model
-        _existing_os_model=$(grep '^OPENSEARCH_NEURAL_MODEL=' .env 2>/dev/null | cut -d= -f2-)
-        if [[ -n "$_existing_os_model" ]]; then
-            OPENSEARCH_NEURAL_MODEL="$_existing_os_model"
-            # Derive short name for display
-            OPENSEARCH_MODELS=$(basename "$OPENSEARCH_NEURAL_MODEL")
-            echo "✓ OpenSearch neural model already configured: $OPENSEARCH_MODELS"
-            return 0
-        fi
-    fi
-
-    echo -e "${YELLOW}🔍 Selecting OpenSearch Neural Search Models...${NC}"
-    echo ""
-
-    # Auto-select optimal model based on use case
-    local RECOMMENDED_MODEL="all-MiniLM-L6-v2"
-    local RECOMMENDATION_REASON="Fast, lightweight, good for English keyword-heavy searches"
-
-    print_opensearch_model_menu "$RECOMMENDED_MODEL" "$RECOMMENDATION_REASON"
-
-    # Unattended: honor OPENSEARCH_MODELS env var if set, else default to fast model
-    if is_unattended; then
-        if [[ -n "${OPENSEARCH_MODELS:-}" ]]; then
-            OPENSEARCH_NEURAL_MODEL="${OPENSEARCH_NEURAL_MODEL:-huggingface/sentence-transformers/${OPENSEARCH_MODELS}}"
-            ot_log_unattended "Using OPENSEARCH_MODELS=${OPENSEARCH_MODELS} from environment"
-        else
-            OPENSEARCH_MODELS="all-MiniLM-L6-v2"
-            OPENSEARCH_NEURAL_MODEL="huggingface/sentence-transformers/all-MiniLM-L6-v2"
-            ot_log_unattended "OPENSEARCH_MODELS defaulted to ${OPENSEARCH_MODELS}"
-        fi
-        echo ""
-        return 0
-    fi
-
-    choose_opensearch_model
-    if [[ "$OPENSEARCH_SKIPPED" == "true" ]]; then
-        return 0
-    fi
-
-    echo ""
-    echo -e "${GREEN}✓ Selected model: ${OPENSEARCH_MODELS}${NC}"
-    echo ""
-
-    # Write immediately so the selection is saved even if the script is interrupted
-    if [ -f .env ] && [[ -n "$OPENSEARCH_NEURAL_MODEL" ]]; then
-        _replace_env_value OPENSEARCH_NEURAL_MODEL "$OPENSEARCH_NEURAL_MODEL"
     fi
 }
 
@@ -2361,7 +2204,7 @@ prepare_model_cache_dirs() {
     # scripts/download-models.sh's own mkdir block for why it is included here anyway:
     # `bash scripts/download-models.sh models` below runs the diar-native download group
     # too, and its bind-mount source must exist and be owned correctly before that runs.
-    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-ml models/opensearch-synonyms models/diar-native models/password-blocklist
+    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist models/engine
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible
@@ -2387,7 +2230,7 @@ prepare_model_cache_dirs() {
     fi
 
     # Verify directories are writable
-    if [ -w models/huggingface ] && [ -w models/torch ] && [ -w models/nltk_data ] && [ -w models/sentence-transformers ] && [ -w models/opensearch-ml ] && [ -w models/opensearch-synonyms ] && [ -w models/diar-native ] && [ -w models/password-blocklist ]; then
+    if [ -w models/huggingface ] && [ -w models/torch ] && [ -w models/nltk_data ] && [ -w models/sentence-transformers ] && [ -w models/opensearch-synonyms ] && [ -w models/diar-native ] && [ -w models/password-blocklist ] && [ -w models/engine ]; then
         echo "✓ Model cache directories created with proper permissions"
     else
         print_warning "Model directories exist but may not be writable"
@@ -2525,8 +2368,6 @@ download_ai_models() {
     export COMPUTE_TYPE
     export DETECTED_DEVICE
     export GPU_DEVICE_ID
-    export OPENSEARCH_MODELS
-    export OPENSEARCH_NEURAL_MODEL
 
     prepare_model_cache_dirs
 

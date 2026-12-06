@@ -247,8 +247,8 @@ service's existing `LD_LIBRARY_PATH`. It was rejected on evidence:
   `LD_LIBRARY_PATH` names only the torch CUDA wheel directories. That subprocess is what
   **exports the ONNX/PLDA model set the sidecar later serves**, so an env-only fix would have
   left *model creation* on the unvalidated library while the serving path looked fixed.
-  `scripts/diar-native-smoke.sh`, `scripts/release/85-smoke.sh` and
-  `tests/integration/test_export_toolchain_in_shipped_images.py` are three more call sites
+  `scripts/release/85-smoke.sh` and
+  `tests/integration/test_export_toolchain_in_shipped_images.py` are two more call sites
   that get no compose environment.
 - **Image-wide is not available.** One shared backend image runs the API, every Celery worker
   and the sidecar (deliberately — one homelab should not maintain two CUDA base images), so an

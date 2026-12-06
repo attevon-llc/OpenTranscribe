@@ -160,22 +160,6 @@ def _detect_hardware(script: Path, stubs: Path) -> tuple[str, str]:
     return runtime, combined
 
 
-def _sidecar_probe(script: Path, stubs: Path) -> tuple[int, str]:
-    """Run the real ``diar_native_container_present`` under ``set -uo pipefail``."""
-    text = script.read_text(encoding="utf-8")
-    body = (
-        "set -uo pipefail\n"
-        f"{_function_source(text, 'diar_native_container_present')}\n"
-        "diar_native_container_present\n"
-        'printf "RESULT_RC=[%s]\\n" "$?"\n'
-    )
-    proc = _run_bash(body, stubs)
-    combined = proc.stdout + proc.stderr
-    marker = "RESULT_RC=["
-    assert marker in combined, f"diar_native_container_present did not complete:\n{combined}"
-    return int(combined.split(marker, 1)[1].split("]", 1)[0]), combined
-
-
 # --------------------------------------------------------------------------- #
 # docker info -> DOCKER_RUNTIME
 # --------------------------------------------------------------------------- #
@@ -276,49 +260,6 @@ def test_a_daemon_that_cannot_answer_reads_as_could_not_check_not_as_no_toolkit(
 
 
 # --------------------------------------------------------------------------- #
-# docker ps -> diar_native_container_present
-# --------------------------------------------------------------------------- #
-
-
-def test_the_sidecar_probe_survives_a_docker_ps_that_outwrites_a_pipe_buffer(
-    tmp_path: Path,
-) -> None:
-    """MUST-FIRE case for the sibling probe.
-
-    ``diar_native_container_present`` used ``| grep -q .`` -- the same shape, and
-    ``docker ps`` on a busy host writes plenty. Inverted, it reads as "this
-    deployment has no sidecar", which drops the overlay from ``rebuild-backend``
-    and silently hands celery-worker back to the in-process PyAnnote fallback the
-    probe exists to prevent.
-    """
-    payload = _overflow_payload(tmp_path)
-    stubs = _stub_dir(
-        tmp_path,
-        'if [ "${1:-}" = "ps" ]; then\n'
-        "  printf 'deadbeefcafe\\n'\n"
-        f'  exec cat "{payload}"\n'
-        "fi\n"
-        "exit 0",
-    )
-
-    rc, output = _sidecar_probe(OPENTR, stubs)
-
-    assert rc == 0, (
-        "docker ps listed a diar-native container, but the probe reported none -- "
-        f"the `grep -q` + pipefail SIGPIPE inversion again.\n{output}"
-    )
-
-
-def test_the_sidecar_probe_is_false_when_docker_ps_matches_nothing(tmp_path: Path) -> None:
-    """MUST-STAY-CLEAN control: an absent sidecar must still read as absent."""
-    stubs = _stub_dir(tmp_path, "exit 0")
-
-    rc, output = _sidecar_probe(OPENTR, stubs)
-
-    assert rc == 1, output
-
-
-# --------------------------------------------------------------------------- #
 # the SHAPE, not just this call site
 # --------------------------------------------------------------------------- #
 #
@@ -350,7 +291,6 @@ def test_the_sidecar_probe_is_false_when_docker_ps_matches_nothing(tmp_path: Pat
 _OWNED_SCRIPTS = (
     REPO_ROOT / "opentr.sh",
     REPO_ROOT / "setup-opentranscribe.sh",
-    REPO_ROOT / "scripts" / "diar-native-smoke.sh",
     REPO_ROOT / "scripts" / "lib" / "dev-test-overlays.sh",
     # `gh_api "$url" | grep -m1 ... | sed ...` -- real, MEASURED instance of this exact
     # shape (v0.5.1 dependency maintenance, #940): grep -m1 matches GitHub's "tag_name"
@@ -1143,20 +1083,19 @@ def test_the_widened_producer_list_is_what_finds_the_upgrade_rehearsals_abort_sh
     )
 
 
-def test_the_extraction_this_file_depends_on_still_finds_both_probes() -> None:
-    """Guard the guard: if either function is renamed or restructured, every test
+def test_the_extraction_this_file_depends_on_still_finds_the_probe() -> None:
+    """Guard the guard: if the function is renamed or restructured, every test
     above would error at extraction rather than reporting on the probe -- and an
     error in a file nobody reads is how a dead guard survives."""
     text = OPENTR.read_text(encoding="utf-8")
     assert _has_function(text, "detect_and_configure_hardware")
-    assert _has_function(text, "diar_native_container_present")
     assert _has_function(text, "docker_runtime_has_nvidia"), (
         "the runtime probe was inlined back into detect_and_configure_hardware; keep it a "
         "named function so its SIGPIPE contract stays testable in isolation"
     )
 
 
-@pytest.mark.parametrize("name", ["detect_and_configure_hardware", "diar_native_container_present"])
+@pytest.mark.parametrize("name", ["detect_and_configure_hardware", "docker_runtime_has_nvidia"])
 def test_the_extracted_source_is_the_whole_function(name: str) -> None:
     """Guard the guard, part two: ``_function_source`` slices on ``\\n}\\n``, so a
     nested block closing at column 0 would silently truncate the extraction and the

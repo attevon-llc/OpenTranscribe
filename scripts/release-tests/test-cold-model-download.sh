@@ -56,7 +56,7 @@
 #      provenance is then recorded UNVERIFIED and the run can never report a pass),
 #      DOWNLOADER_PY (a different download-models.py, e.g. an unmerged fix; also UNVERIFIED),
 #      WHISPER_MODEL (default large-v3-turbo — Scenario A's install default, so A can seed from
-#      this cache), OPENSEARCH_MODELS (default all-MiniLM-L6-v2, also A's), TEST_ROOT,
+#      this cache), TEST_ROOT,
 #      HUGGINGFACE_TOKEN (else read from OT_RELEASE_TEST_SECRETS / .env.test-secrets),
 #      OT_COLD_CACHE_GROUPS (comma list, iteration only: a subset run is never a pass),
 #      OT_COLD_CACHE_GROUP_TIMEOUT_S (per group, default 1800), OT_COLD_CACHE_PROBE_TIMEOUT_S
@@ -85,7 +85,6 @@ TEST_ROOT="${TEST_ROOT:-$OT_TEST_RUNS_DIR/${TEST_PROJECT_NAME}-$(date +%Y%m%d-%H
 TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 LOCAL_IMAGE_TAG="${LOCAL_IMAGE_TAG:-}"
 WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}"
-OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-all-MiniLM-L6-v2}"
 SCRIPT_OVERRIDDEN=0
 [[ -n "${DOWNLOADER_PY:-}" ]] && SCRIPT_OVERRIDDEN=1
 DOWNLOADER_PY="${DOWNLOADER_PY:-$REPO_ROOT/scripts/download-models.py}"
@@ -211,7 +210,7 @@ fi
 mkdir -p "$TEST_ROOT/groups" "$TEST_ROOT/cache"
 printf '%s\n' "$all_groups" >"$TEST_ROOT/groups-expected.txt"
 CACHE="$TEST_ROOT/cache"
-SUBDIRS=(huggingface torch nltk_data sentence-transformers opensearch-ml diar-native)
+SUBDIRS=(huggingface torch nltk_data sentence-transformers diar-native)
 for sub in "${SUBDIRS[@]}"; do mkdir -p "$CACHE/$sub"; done
 
 # ─── Preconditions (exit 3: nothing about the release was measured) ──────────
@@ -254,7 +253,7 @@ if [[ -z "${HUGGINGFACE_TOKEN:-}" ]]; then
     gr_warn "no HUGGINGFACE_TOKEN (env or ${OT_RELEASE_TEST_SECRETS:-$SCRIPT_DIR/.env.test-secrets}) — the gated pyannote groups cannot run; NOT MEASURED"
     exit 3
 fi
-export HUGGINGFACE_TOKEN WHISPER_MODEL OPENSEARCH_MODELS
+export HUGGINGFACE_TOKEN WHISPER_MODEL
 
 # Passed by NAME (-e VAR), never `-e VAR=value`: the token must not appear in `ps` output.
 # NVIDIA_VISIBLE_DEVICES=void and CUDA_VISIBLE_DEVICES='' keep a host whose daemon defaults to
@@ -282,10 +281,10 @@ run_in_image() {
         docker run --rm --no-healthcheck --name "$cname" --label "$TEST_LABEL" \
         ${blank[@]+"${blank[@]}"} \
         -e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES= \
-        -e HUGGINGFACE_TOKEN -e WHISPER_MODEL -e OPENSEARCH_MODELS \
+        -e HUGGINGFACE_TOKEN -e WHISPER_MODEL \
         -e USE_GPU=false -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
-        -e DOWNLOAD_ALL_OPENSEARCH_MODELS=false -e DOWNLOAD_REDACTION_MODELS=true \
+        -e DOWNLOAD_REDACTION_MODELS=true \
         "$@" || rc=$?
     if ((rc == 124 || rc == 137)); then
         echo "[cold-cache] $name exceeded ${limit}s — stopping its container" >&2
@@ -320,7 +319,6 @@ CACHE_MOUNTS=(
     -v "$CACHE/torch:/home/appuser/.cache/torch"
     -v "$CACHE/nltk_data:/home/appuser/.cache/nltk_data"
     -v "$CACHE/sentence-transformers:/home/appuser/.cache/sentence-transformers"
-    -v "$CACHE/opensearch-ml:/home/appuser/.cache/opensearch-ml"
     -v "$CACHE/diar-native:/models"
     -v "$DOWNLOADER_PY:/app/download-models.py:ro"
     -v "$(dirname "$DOWNLOADER_PY")/model_download:/app/model_download:ro"
@@ -398,7 +396,7 @@ selected_csv="$(
 )"
 verify_rc=0
 python3 "$ORACLE" verify --cache "$CACHE" --groups "$selected_csv" \
-    --whisper-repo "$whisper_repo" --opensearch-models "$OPENSEARCH_MODELS" \
+    --whisper-repo "$whisper_repo" \
     >"$TEST_ROOT/artifacts.tsv" || verify_rc=$?
 while IFS=$'\t' read -r g verdict detail; do
     if [[ "$verdict" == "pass" ]]; then gr_ok "artifacts: $g"; else gr_warn "artifacts: $g — $detail"; fi

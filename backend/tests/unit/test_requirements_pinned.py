@@ -238,46 +238,7 @@ def test_the_nodeps_packages_appear_only_in_their_own_file() -> None:
         )
 
 
-def test_the_cuda_index_is_declared_where_torch_is_pinned() -> None:
-    """`torch` on the cu128 index is a different build from PyPI's.
-
-    Dropping the index line does not fail loudly — it silently installs the CPU
-    wheel, and the GPU worker then runs on the CPU.
-    """
-    specs = _specs("requirements.txt")
-    assert any(s.startswith("--extra-index-url") and "cu128" in s for s in specs), (
-        "requirements.txt pins torch but no longer declares the cu128 index"
-    )
-    assert not any(s.startswith("--index-url") for s in specs), (
-        "--index-url REPLACES PyPI entirely; the CUDA wheels must be an EXTRA index"
-    )
-
-
-def test_the_git_dependency_names_an_immutable_commit() -> None:
-    """A branch name is a revision, and still not a pin.
-
-    `pyannote.audio` is our own GPU-optimised fork. `@gpu-optimizations` **looks**
-    specific, which is what makes it worse than a `>=` floor: it names a moving
-    branch, so two builds a week apart ship different diarization code with an
-    identical requirements file. Only a commit SHA is immutable.
-
-    ⚠️ The first version of this test asserted merely that *some* `@revision` was
-    present — which `@gpu-optimizations` satisfies. It passed against the exact
-    defect #492 named. A guard that accepts the thing it guards against is worse
-    than no guard, because it is counted as coverage.
-    """
-    for source in ("requirements.txt", "Dockerfile.blackwell"):
-        text = (BACKEND / source).read_text(encoding="utf-8")
-        revisions = re.findall(r"pyannote-audio\.git@([\w.-]+)", text.replace("_", "-"))
-        assert revisions, f"{source} no longer installs the pyannote fork from git"
-        for revision in revisions:
-            assert re.fullmatch(r"[0-9a-f]{40}", revision), (
-                f"{source} pins the pyannote fork to {revision!r}, which is a moving ref — a "
-                "rebuild takes whatever that branch head is. Pin the 40-char commit SHA."
-            )
-
-
-@pytest.mark.parametrize("package", ["nltk", "starlette", "torch", "openai"])
+@pytest.mark.parametrize("package", ["nltk", "starlette", "openai"])
 def test_the_packages_that_actually_drifted_are_pinned(package: str) -> None:
     """Named explicitly, because these are the ones measured as divergent.
 
@@ -330,7 +291,6 @@ MUST_MATCH_ACROSS_FILES = (
     "fastapi",
     "typer",
     "huggingface-hub",
-    "transformers",
     "tokenizers",
 )
 

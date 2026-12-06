@@ -58,6 +58,24 @@ pub trait SpanModel: Send + Sync {
         labels: &[String],
         options: &SpanOptions,
     ) -> Result<Vec<SpanPrediction>, Error>;
+
+    /// [`SpanModel::predict_entities`] for each of `texts`, in order: a model that batches
+    /// (the native GLiNER) runs them together; each text's result must not depend on the others.
+    ///
+    /// # Errors
+    ///
+    /// As [`SpanModel::predict_entities`].
+    fn predict_batch(
+        &self,
+        texts: &[&str],
+        labels: &[String],
+        options: &SpanOptions,
+    ) -> Result<Vec<Vec<SpanPrediction>>, Error> {
+        texts
+            .iter()
+            .map(|t| self.predict_entities(t, labels, options))
+            .collect()
+    }
 }
 
 /// A shared model (one set of weights behind several recognizers or threads).
@@ -69,6 +87,15 @@ impl<T: SpanModel + ?Sized> SpanModel for std::sync::Arc<T> {
         options: &SpanOptions,
     ) -> Result<Vec<SpanPrediction>, Error> {
         (**self).predict_entities(text, labels, options)
+    }
+
+    fn predict_batch(
+        &self,
+        texts: &[&str],
+        labels: &[String],
+        options: &SpanOptions,
+    ) -> Result<Vec<Vec<SpanPrediction>>, Error> {
+        (**self).predict_batch(texts, labels, options)
     }
 }
 
@@ -198,12 +225,27 @@ impl GlinerRecognizer {
             [] => Ok(Vec::new()),
             [_] => self.predict(text, &labels, requested),
             _ => {
+                let pieces: Vec<String> = chunks
+                    .iter()
+                    .map(|c| {
+                        chars
+                            .get(c.start..c.end)
+                            .unwrap_or_default()
+                            .iter()
+                            .collect()
+                    })
+                    .collect();
+                let texts: Vec<&str> = pieces.iter().map(String::as_str).collect();
+                let predicted = self
+                    .model
+                    .predict_batch(&texts, &labels, &self.config.options)?;
                 let mut all = Vec::new();
                 let mut at_edge = Vec::new();
-                for (idx, &Chunk { start, end }) in chunks.iter().enumerate() {
+                for (idx, (&Chunk { start, end }, predictions)) in
+                    chunks.iter().zip(predicted).enumerate()
+                {
                     let piece = chars.get(start..end).unwrap_or_default();
-                    let piece_text: String = piece.iter().collect();
-                    for mut r in self.predict(&piece_text, &labels, requested)? {
+                    for mut r in self.results(predictions, requested) {
                         at_edge.push(chunker::edges(piece, idx, chunks.len(), r.start, r.end));
                         r.start += start;
                         r.end += start;
@@ -224,7 +266,16 @@ impl GlinerRecognizer {
         let predictions = self
             .model
             .predict_entities(text, labels, &self.config.options)?;
-        Ok(predictions
+        Ok(self.results(predictions, requested))
+    }
+
+    /// `predict_func`'s conversion: the label mapped to its entity, the requested entities kept.
+    fn results(
+        &self,
+        predictions: Vec<SpanPrediction>,
+        requested: &BTreeSet<String>,
+    ) -> Vec<RecognizerResult> {
+        predictions
             .into_iter()
             .filter_map(|p| {
                 let entity = self
@@ -241,6 +292,6 @@ impl GlinerRecognizer {
                     recognizer: self.config.name.clone(),
                 })
             })
-            .collect())
+            .collect()
     }
 }

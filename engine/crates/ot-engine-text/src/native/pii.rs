@@ -14,7 +14,7 @@
 //!   must never read as clean.
 //! - **GLiNER.** With `use_ner`, the request's span model is wrapped as an `ot_pii::SpanModel`
 //!   and registered as `GLiNERRecognizer` (v0.7.0's `use_gliner=True` settings). The span model
-//!   is RF-E4's; any [`SpanNer`] plugs in.
+//!   is RF-E4's ([`crate::gliner::GlinerModel`]); any [`SpanNer`] plugs in.
 //! - **English.** The app analyses every text as English (`language="en"`); so does this.
 
 use std::sync::Arc;
@@ -40,25 +40,50 @@ impl SpanModel for SpanNerModel {
         labels: &[String],
         options: &SpanOptions,
     ) -> Result<Vec<SpanPrediction>, ot_pii::Error> {
+        Ok(self
+            .predict_batch(&[text], labels, options)?
+            .pop()
+            .unwrap_or_default())
+    }
+
+    /// The pieces GLiNER's recognizer cuts a long text into, as one call (one batch on a
+    /// batching model).
+    fn predict_batch(
+        &self,
+        texts: &[&str],
+        labels: &[String],
+        options: &SpanOptions,
+    ) -> Result<Vec<Vec<SpanPrediction>>, ot_pii::Error> {
         let options = NerOptions {
             labels: labels.to_vec(),
             threshold: options.threshold,
             flat_ner: options.flat_ner,
             multi_label: options.multi_label,
         };
-        let mut found = self
+        let texts: Vec<String> = texts.iter().map(|t| (*t).to_owned()).collect();
+        let found = self
             .ner
-            .ner(self.class, &[text.to_owned()], &options)
+            .ner(self.class, &texts, &options)
             .map_err(|e| ot_pii::Error::Model(e.to_string()))?;
+        if found.len() != texts.len() {
+            return Err(ot_pii::Error::Model(format!(
+                "{} span lists for {} texts",
+                found.len(),
+                texts.len()
+            )));
+        }
         Ok(found
-            .pop()
-            .unwrap_or_default()
             .into_iter()
-            .map(|s| SpanPrediction {
-                label: s.entity,
-                start: s.start as usize,
-                end: s.end as usize,
-                score: s.score,
+            .map(|spans| {
+                spans
+                    .into_iter()
+                    .map(|s| SpanPrediction {
+                        label: s.entity,
+                        start: s.start as usize,
+                        end: s.end as usize,
+                        score: s.score,
+                    })
+                    .collect()
             })
             .collect())
     }
@@ -198,6 +223,53 @@ mod tests {
                 score: 0.9,
             }]
         );
+    }
+
+    /// Records how many texts each call carried; no spans.
+    struct Batches(ModelInfo, std::sync::Mutex<Vec<usize>>);
+
+    impl SpanNer for Batches {
+        fn model(&self) -> &ModelInfo {
+            &self.0
+        }
+        fn ner(
+            &self,
+            _class: Class,
+            texts: &[String],
+            _options: &NerOptions,
+        ) -> Result<Vec<Vec<TextSpan>>, EngineError> {
+            self.1
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(texts.len());
+            Ok(vec![Vec::new(); texts.len()])
+        }
+    }
+
+    #[test]
+    fn the_pieces_of_a_long_text_reach_the_span_ner_in_one_call() {
+        let ner = Arc::new(Batches(
+            ModelInfo {
+                id: "batches".into(),
+                revision: "1".into(),
+            },
+            std::sync::Mutex::default(),
+        ));
+        let model = SpanNerModel {
+            ner: Arc::clone(&ner) as Arc<dyn SpanNer>,
+            class: Class::Backfill,
+        };
+        let options = GlinerConfig::app().options;
+        let got = model
+            .predict_batch(&["a", "b", "c"], &["person".into()], &options)
+            .unwrap_or_default();
+        assert_eq!(got.len(), 3);
+        let calls = ner
+            .1
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        assert_eq!(calls, [3]);
     }
 
     #[test]

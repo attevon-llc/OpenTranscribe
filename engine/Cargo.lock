@@ -2231,6 +2231,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
+name = "ot-cluster"
+version = "0.8.0"
+dependencies = [
+ "kodama",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ot-demux"
 version = "0.8.0"
 

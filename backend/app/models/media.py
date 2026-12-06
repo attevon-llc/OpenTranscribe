@@ -398,6 +398,11 @@ class MediaFile(OwnerSinceMixin, Base):
     voiceprint_consent_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
+    # A recording that is still being made over a live session (v480, issue #69). While its
+    # ``live_session`` is not ``ended`` the live sweeper, not stuck-file recovery, owns the row.
+    live: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
 
     # Trash state (issue #1101, v463). NULL ``deleted_at`` = live. Read only through
     # ``app.services.file_availability`` (``tests/unit/test_file_availability_single_source.py``):
@@ -459,6 +464,8 @@ class MediaFile(OwnerSinceMixin, Base):
             unique=True,
             postgresql_where=text("playback_path IS NOT NULL AND playback_path <> ''"),
         ),
+        # The recovery exclusion and the sweeper read live files only (v480).
+        Index("ix_media_file_live", "id", postgresql_where=text("live")),
         CheckConstraint(
             "voiceprint_consent IN ('unspecified', 'granted', 'declined')",
             name="ck_media_file_voiceprint_consent",

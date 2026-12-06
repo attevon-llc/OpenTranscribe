@@ -20,6 +20,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tokio-util.workspace = true
+# The Parakeet backend (feature `parakeet-backend`): L2-C's model registry and runner. scriptrs
+# itself is only the feature `parakeet`.
+ot-engine-gpu = { workspace = true, optional = true }
+scriptrs = { workspace = true, optional = true, features = ["cuda", "long-form"] }
 # The fakes build their job contexts with a nil id (feature `test-fakes`).
 uuid = { workspace = true, optional = true }
 
@@ -42,8 +46,13 @@ required-features = ["test-fakes"]
 
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
-# Parakeet through scriptrs (L2-A).
-parakeet = []
+# Everything of the Parakeet path except scriptrs: the slice rotation, the runner and the
+# registry loader over a `SliceScheduler`, so CI (which builds against crates.io and cannot see
+# the U1 patch) and the fake-scheduler tests cover it (L2-A).
+parakeet-backend = ["dep:ot-engine-gpu"]
+# Parakeet through scriptrs' native CUDA kernels: the `SliceScheduler` over scriptrs' scheduler.
+# Needs the patched clone (U1, `with_cache_budget`).
+parakeet = ["parakeet-backend", "dep:scriptrs"]
 # Whisper on CTranslate2, CPU (L2-B).
 ct2 = []
 # Whisper on CTranslate2 with CUDA (L2-B).

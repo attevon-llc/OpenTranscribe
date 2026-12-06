@@ -30,6 +30,14 @@ from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
 from app.services.search import neural_bootstrap as nb
 
 
+@pytest.fixture(autouse=True)
+def _legacy_opensearch_provider(monkeypatch):
+    """This module pins the legacy ML Commons path; the shipped default is now ``remote``."""
+    from app.core.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "SEARCH_EMBEDDING_PROVIDER", "opensearch")
+
+
 class _FakeRedis:
     """Minimal in-memory stand-in for the redis calls ``run_bootstrap_tick`` makes."""
 

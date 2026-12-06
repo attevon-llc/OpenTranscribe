@@ -116,9 +116,9 @@ The chunk plane in this package carries no voiceprint and is not gated.
   created before the field existed gets the `organization_id: integer` mapping on bootstrap
   (`opensearch_service/indices.py:ensure_transcript_tenant_mapping`, #1115) — additive
   `put_mapping`, no reindex; run the backfill after that deploy.
-- Embeddings: `SEARCH_EMBEDDING_PROVIDER` (#1232, `../embeddings/CLAUDE.md`). Default `opensearch` = server-side
-  (pipeline + `neural`); `remote` = app-side (`indexing/vectors.py`, `knn`). The semantic leg is built
-  ONLY by `semantic_clause.semantic_clause`; pass `filters=` (ACL INSIDE the clause, not a post-filter, #1076). Vector spaces (#978): `../embeddings/CLAUDE.md`.
+- Embeddings: `SEARCH_EMBEDDING_PROVIDER` (#1232, `../embeddings/CLAUDE.md`). Default `remote` = app-side (`indexing/vectors.py`,
+  `knn`; the engine's `/v1/embeddings`); `opensearch` = legacy ML Commons (pipeline + `neural`), kept until parity accepts `remote`.
+  The semantic leg is built ONLY by `semantic_clause.semantic_clause`; pass `filters=` (ACL INSIDE the clause, not a post-filter, #1076). Vector spaces (#978): `../embeddings/CLAUDE.md`.
 
 ## How it connects
 

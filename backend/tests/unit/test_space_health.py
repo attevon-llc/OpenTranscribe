@@ -60,8 +60,25 @@ def test_an_index_pinned_to_another_revision_is_a_mismatch(plane):
     assert registry.mismatched_spaces() == {check.space_key: "not_served"}
 
 
-def test_no_remote_url_publishes_nothing(plane, monkeypatch):
+def test_no_remote_url_checks_the_engines_embedding_endpoint(plane, monkeypatch):
+    """Blank URLs mean the engine (the default embedder), so its endpoint is what is compared."""
     monkeypatch.setattr(settings, "SEARCH_EMBEDDING_REMOTE_URLS", "")
+    monkeypatch.setenv("DIAR_NATIVE_URL", "http://ot-engine:8710/")
+    asked: list[tuple[str, ...]] = []
+
+    def discover(urls, probe, tokenizer_sha):
+        asked.append(tuple(urls))
+        return registry.ServedRegistry([registry.ServedSpace(SERVED, tuple(urls))])
+
+    monkeypatch.setattr(registry, "discover", discover)
+    [check] = space_health.run_space_checks()
+    assert asked == [("http://ot-engine:8710",)]
+    assert check.ok
+
+
+def test_an_unusable_engine_secret_publishes_nothing(plane, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "SEARCH_EMBEDDING_REMOTE_URLS", "")
+    monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", str(tmp_path / "missing"))
     assert space_health.run_space_checks() == []
 
 

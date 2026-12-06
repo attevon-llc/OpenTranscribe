@@ -1271,7 +1271,7 @@
   },
   "SEARCH_EMBEDDING_PROVIDER": {
    "annotation": "<class 'str'>",
-   "default": "'opensearch'"
+   "default": "'remote'"
   },
   "SEARCH_EMBEDDING_REMOTE_API_KEY": {
    "annotation": "<class 'str'>",

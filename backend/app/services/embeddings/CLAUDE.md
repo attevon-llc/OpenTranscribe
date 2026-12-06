@@ -1,9 +1,13 @@
 # app/services/embeddings — where search vectors are computed (#1232)
 
 `SEARCH_EMBEDDING_PROVIDER` (env-only, deployment topology) picks one of two adapters behind
-one protocol (`base.py`): `opensearch` (default, unchanged: ingest pipeline + `neural` query
-inside OpenSearch) or `remote` (an OpenAI-compatible `/v1/embeddings` server; HF
-text-embeddings-inference is the reference, API 1.10.1). A server on this host or compose
+one protocol (`base.py`): `remote` (default since v0.8.0, FD-7: an OpenAI-compatible
+`/v1/embeddings` server, the engine's own unless `SEARCH_EMBEDDING_REMOTE_URLS` names another;
+`endpoint.py` resolves URLs and bearer token, and sends the engine's internal secret ONLY to the
+engine's URL) or `opensearch` (the legacy ingest pipeline + `neural` query inside OpenSearch, which
+nothing registers any more: an upgraded install keeps its already-deployed model as the parity
+reference and the fallback until `remote` is accepted). HF text-embeddings-inference stays a
+supported operator choice (API 1.10.1). A server on this host or compose
 network is `remote` with a loopback/compose URL. There is no in-process provider: PyTorch is
 not in the images (owner ruling D21), and `local` is refused at startup. The model CHOICE
 stays DB-backed (`search.embedding_model`); `factory.spec_for` turns it into an `EmbeddingSpec`. Callers never branch on the name: they read `provider.server_side`.

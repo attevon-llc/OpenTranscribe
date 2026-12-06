@@ -10,8 +10,10 @@ engine and the app never keep two lists of models.
 
 ``--check`` fails when the file differs from what the catalog generates, when a catalog entry's
 ``repo_id`` or ``revision`` differs from the ``engine/models/manifest.toml`` set of the same
-``engine_id``, or when an entry the engine serves (``engine_served``) has no set. The file
-hashes are the manifest's job and are not read here.
+``engine_id``, or when an entry the engine serves (``engine_served``) has no set. An entry the
+native runtime serves (``native_source``) is checked the same way against the set
+``<engine_id>-native``, which pins the checkpoint ``ot-engine models export-whisper`` converts.
+The file hashes are the manifest's job and are not read here.
 
 The output is the standard-library ``json`` module with sorted keys and a fixed indent, so it is
 byte-stable and no serialiser is hand-written. Needs no running stack and no installed packages.
@@ -91,6 +93,31 @@ def manifest_problems(models: tuple[Any, ...], manifest: dict) -> list[str]:
                 found.append(
                     f'{model.engine_id}: manifest {field} {section.get(field)!r} differs '
                     f"from the catalog's {wanted!r}"
+                )
+    return found + native_problems(models, sets)
+
+
+def native_problems(models: tuple[Any, ...], sets: dict) -> list[str]:
+    """Disagreements between each ``native_source`` and its ``<engine_id>-native`` set."""
+    found: list[str] = []
+    for model in models:
+        source = getattr(model, 'native_source', None)
+        name = f'{model.engine_id}-native'
+        if source is None:
+            if name in sets:
+                found.append(
+                    f'{name}: a manifest set for a model the catalog does not serve natively'
+                )
+            continue
+        section = sets.get(name)
+        if section is None:
+            found.append(f'{model.engine_id}: served natively but has no manifest set {name}')
+            continue
+        for field, wanted in zip(('repository', 'revision'), source, strict=True):
+            if section.get(field) != wanted:
+                found.append(
+                    f'{name}: manifest {field} {section.get(field)!r} differs '
+                    f"from the catalog's native source {wanted!r}"
                 )
     return found
 

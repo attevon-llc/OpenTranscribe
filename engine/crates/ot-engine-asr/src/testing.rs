@@ -96,6 +96,16 @@ impl FakePcm {
     }
 }
 
+/// The whole recording, readable yet or not: what a test hands a consumer that takes the
+/// recording as `&[f32]` (the diarization runner).
+impl std::ops::Deref for FakePcm {
+    type Target = [f32];
+
+    fn deref(&self) -> &[f32] {
+        &self.samples
+    }
+}
+
 impl PcmRead for FakePcm {
     fn watermark(&self) -> u64 {
         self.watermark.load(Ordering::Acquire) as u64

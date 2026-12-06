@@ -3,6 +3,8 @@
 
 use std::time::{Duration, Instant};
 
+use ot_engine_core::Class;
+
 use super::{Entries, Entry, ModelState, RegistryError, Shared, can_evict_for, lease_weights};
 use crate::governor::{Governor, Lease, ModelId, Residency};
 
@@ -184,17 +186,15 @@ pub(super) fn evict(
         }
     }
     let min_residency = shared.settings.min_residency;
-    let mut lazy: Vec<(Instant, ModelId)> = entries
-        .iter()
-        .filter(|(k, e)| {
-            Some(*k) != exclude
-                && is_idle_lazy(e)
-                && (waived || now.saturating_duration_since(e.last_used) >= min_residency)
+    let lazy: Vec<ModelId> = idle_lazy_in_order(entries, exclude)
+        .into_iter()
+        .filter(|k| {
+            entries.get(k).is_some_and(|e| {
+                waived || now.saturating_duration_since(e.last_used) >= min_residency
+            })
         })
-        .map(|(k, e)| (e.last_used, k.clone()))
         .collect();
-    lazy.sort();
-    for (_, k) in lazy {
+    for k in lazy {
         if room(shared) {
             return true;
         }
@@ -203,8 +203,30 @@ pub(super) fn evict(
     room(shared)
 }
 
+/// The idle lazy models other than `exclude`, in eviction order (plan section 6): the lowest
+/// class first (backfill, bulk, interactive, live), the least recently used first within it.
+pub(super) fn idle_lazy_in_order(entries: &Entries, exclude: Option<&ModelId>) -> Vec<ModelId> {
+    let mut lazy: Vec<(usize, Instant, ModelId)> = entries
+        .iter()
+        .filter(|(k, e)| Some(*k) != exclude && is_idle_lazy(e))
+        .map(|(k, e)| (eviction_rank(e.class), e.last_used, k.clone()))
+        .collect();
+    lazy.sort();
+    lazy.into_iter().map(|(_, _, k)| k).collect()
+}
+
+/// Evicted first at 0: backfill, then bulk, interactive and live.
+const fn eviction_rank(class: Class) -> usize {
+    match class {
+        Class::Backfill => 0,
+        Class::Bulk => 1,
+        Class::Interactive => 2,
+        Class::Live => 3,
+    }
+}
+
 /// Unload one idle model: the adapter frees its memory, then its leases are given back.
-fn unload(shared: &Shared, entries: &mut Entries, id: &ModelId) {
+pub(super) fn unload(shared: &Shared, entries: &mut Entries, id: &ModelId) {
     let Some(e) = entries.get_mut(id) else { return };
     e.state = ModelState::Evicting;
     let model = e.model.take();

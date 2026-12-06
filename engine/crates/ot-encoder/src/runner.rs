@@ -94,6 +94,41 @@ impl Programs {
     }
 }
 
+/// What a model takes on the device, known before it loads: what the VRAM governor leases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Footprint {
+    /// Bytes of its weights as [`crate::device::weights::DeviceWeights::upload`] stores them: two
+    /// per value, four for the tensors the heads keep in FP32.
+    pub weights_bytes: u64,
+    /// The arena its largest pass needs.
+    pub arena: ArenaSizes,
+}
+
+/// The device footprint of `manifest`'s model. The manifest's tensor table may be empty
+/// ([`crate::export::describe_encoder`]): only the family, dimensions, head and row limit count.
+/// The position tables a relative-attention model (MPNet, DeBERTa-v2) derives at upload are
+/// not counted: they are known only from the weights. Every BERT, RoBERTa/XLM-R and DistilBERT
+/// model has none.
+///
+/// # Errors
+///
+/// [`EncoderError::Unsupported`] as [`Programs::new`].
+pub fn footprint(manifest: &Manifest) -> Result<Footprint, EncoderError> {
+    let mut programs = Programs::new(manifest)?;
+    let keep_f32 = programs.f32_weights()?;
+    let weights_bytes = crate::layout::manifest_shapes(manifest)
+        .iter()
+        .map(|(name, shape)| {
+            let width = if keep_f32.contains(name) { 4 } else { 2 };
+            shape.iter().product::<usize>() as u64 * width
+        })
+        .sum();
+    Ok(Footprint {
+        weights_bytes,
+        arena: programs.arena_sizes()?,
+    })
+}
+
 /// The batch's passes, or [`EncoderError::TooLong`] for a row past the largest bucket.
 pub(crate) fn plan(batch: &TokenBatch) -> Result<Vec<graph::Pass>, EncoderError> {
     graph::passes(batch.lengths()).ok_or_else(|| EncoderError::TooLong {

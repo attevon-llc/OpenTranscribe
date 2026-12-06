@@ -248,6 +248,7 @@ mod tests {
             max_new_tokens: Some(4),
             max_initial_timestamp_index: 50,
             num_hypotheses: 1,
+            detect_language: false,
         }
     }
 

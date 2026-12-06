@@ -32,8 +32,18 @@ pub struct EngineConfig {
     pub registry: RegistryConfig,
     /// Per-model placement and batching.
     pub models: ModelsConfig,
+    /// The voice activity model every ASR job is windowed with.
+    pub vad: VadConfig,
     /// The `Text` service: roles and admission.
     pub text: TextConfig,
+}
+
+/// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VadConfig {
+    /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
+    pub model: String,
 }
 
 /// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
@@ -47,6 +57,40 @@ pub struct TextConfig {
     pub queue_size: u32,
     /// Calls each role runs at once.
     pub workers: u32,
+    /// The models root the text sets were pulled into (`<models_dir>/<set dir>/<revision>/`).
+    pub models_dir: String,
+    /// Model sets (as named in the model manifest) served by `Text.Classify`.
+    pub classify: Vec<String>,
+    /// Model sets served by `Text.Rerank`.
+    pub rerank: Vec<String>,
+    /// Model sets served by `Text.EmbedText` and `POST /v1/embeddings`.
+    pub embed: Vec<String>,
+    /// The spaCy set `Text.Ner` and `Text.DetectPii` run on; empty for none.
+    pub spacy: String,
+    /// NLTK's `punkt_tab/english` directory `Text.Sentences` reads; empty for none.
+    pub punkt_dir: String,
+    /// Where the encoders run.
+    pub device: TextDevice,
+    /// Calls one encoder forward pass may join (the dynamic batcher's cap).
+    pub max_batch: u32,
+    /// How long the oldest queued call waits for others to join its batch, in microseconds.
+    pub max_queue_delay_us: u32,
+    /// An encoder unused this long gives its memory back, in seconds; 0 keeps it until another
+    /// model needs the room.
+    pub idle_evict_s: u64,
+    /// Threads of the CPU pool spaCy and the PII analyzer run on.
+    pub cpu_threads: u32,
+}
+
+/// Where the `Text` encoders run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextDevice {
+    /// The card the process sees as ordinal 0, FP16 weights on the engine's kernels.
+    #[serde(rename = "cuda")]
+    Cuda,
+    /// The host, FP32 weights.
+    #[serde(rename = "cpu")]
+    Cpu,
 }
 
 /// A `Text` role, named by its contract feature, or `all`.
@@ -266,7 +310,7 @@ pub struct ModelsConfig {
     pub gender: GenderModelConfig,
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
-    pub whisper_large_v3_turbo: AsrModelConfig,
+    pub whisper_large_v3_turbo: WhisperModelConfig,
     /// Parakeet TDT 0.6B v3 (the default Parakeet model).
     #[serde(rename = "parakeet-tdt-0_6b-v3")]
     pub parakeet_tdt_0_6b_v3: ParakeetModelConfig,
@@ -321,6 +365,64 @@ pub struct AsrModelConfig {
     pub vram: VramLease,
     /// The model's dynamic batcher.
     pub batching: BatchingConfig,
+}
+
+/// A Whisper model table: what every ASR model has, and the native runtime's own sub-table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhisperModelConfig {
+    /// Pinned or lazy.
+    pub residency: Residency,
+    /// The runtime that serves it: `native` (track WN) or `ct2` (the CTranslate2 bridge,
+    /// which this engine does not build).
+    pub backend: AsrRuntime,
+    /// VRAM this model holds.
+    pub vram: VramLease,
+    /// The model's dynamic batcher (the windows of every job queue here).
+    pub batching: BatchingConfig,
+    /// The native runtime (`backend = "native"`).
+    pub native: NativeWhisperConfig,
+}
+
+/// The native Whisper runtime of a model (WN plan section 5.11): where its exported weights
+/// are and the decode lane's geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeWhisperConfig {
+    /// The exported model (`ot-engine models export-whisper`): `manifest.json`,
+    /// `weights.safetensors` and `tokenizer.json`.
+    pub dir: String,
+    /// Where the model runs.
+    pub device: NativeDevice,
+    /// The models volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
+    /// empty takes cuBLASLt's first heuristic at every start and stores nothing.
+    pub tune_volume: String,
+    /// Decode steps launched as captured CUDA graphs.
+    pub graphs: bool,
+    /// Decode steps between two host checks of the lane.
+    pub steps_per_check: u32,
+    /// The decode lane.
+    pub lane: NativeLaneConfig,
+}
+
+/// Where a native Whisper model runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NativeDevice {
+    /// The CUDA lane on the engine's card (FP16 weights, the GPU baseline's arithmetic).
+    Cuda,
+    /// The FP32 host reference: exact and slow, for checks on a machine without a card.
+    Cpu,
+}
+
+/// The decode lane: `groups` windows decode at once, each on `width` rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeLaneConfig {
+    /// Windows in the lane at once.
+    pub groups: u32,
+    /// Rows per window: the widest beam a request may ask for.
+    pub width: u32,
 }
 
 /// A Parakeet model table: what every ASR model has, scriptrs' own scheduler and the way a

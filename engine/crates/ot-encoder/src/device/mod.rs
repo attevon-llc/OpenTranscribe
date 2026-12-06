@@ -22,17 +22,20 @@ pub mod exec;
 pub mod span;
 pub mod weights;
 
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
-use cudakit::{Gpu, Library, MatmulCache, MatmulPlan, Options, Scale};
+use cudakit::{Gpu, Library, MatmulPlan, Options, Scale};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::attn::LenFlashAttention;
 use ot_nn::kernels::deberta::DebertaUnfused;
 use ot_nn::kernels::embed::EmbedNorm;
 use ot_nn::kernels::head::HeadKernels;
 use ot_nn::kernels::pool::PoolKernels;
+use ot_whisper::cuda::tune::TunedPlans;
 use ot_whisper::kernels::enc::{EncoderGlue, Gelu};
+use ot_whisper::tune::{TuneKey, TuneTable};
 
 pub use backend::CudaEncoder;
 pub use exec::Launch;
@@ -41,6 +44,9 @@ pub use span::CudaSpan;
 use crate::arena::DeviceArena;
 use crate::error::EncoderError;
 use crate::program::ArenaSizes;
+
+/// The `model` of the encoders' tune key: one table for every encoder on a card.
+const TUNE_MODEL: &str = "ot-encoder";
 
 /// Warps per block of the length-masked attention (`ot-whisper`'s encoder uses 4).
 const ATTN_WARPS: usize = 4;
@@ -100,7 +106,7 @@ pub struct Kernels {
 pub struct EncoderDevice {
     pub(crate) runtime: NnRuntime,
     pub(crate) kernels: Kernels,
-    pub(crate) plans: MatmulCache,
+    pub(crate) plans: TunedPlans,
     pub(crate) arena: Mutex<DeviceArena>,
 }
 
@@ -113,11 +119,33 @@ impl EncoderDevice {
     /// [`EncoderError::Device`] when the device, a kernel area (not built, or a device older
     /// than sm_80 for the attention) or the library cannot be loaded.
     pub fn open(ordinal: usize) -> Result<Arc<Self>, EncoderError> {
+        Self::open_tuned(ordinal, None)
+    }
+
+    /// [`Self::open`], with the product algorithms persisted under the models volume `models`
+    /// (`<models>/engine/tune/<device>-<cuBLASLt version>-ot-encoder.json`, `ot_whisper::tune`'s
+    /// file): one table per card and library version for every encoder, since an algorithm
+    /// belongs to a product shape, not to a model. A product the file lacks takes the
+    /// heuristic's first algorithm and is recorded, so the next process runs the same bits.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub fn open_tuned(ordinal: usize, models: Option<&Path>) -> Result<Arc<Self>, EncoderError> {
         let runtime = NnRuntime::open(ordinal, Options::default()).map_err(device_error)?;
-        runtime
-            .gpu()
-            .prepare(Library::CublasLt)
-            .map_err(device_error)?;
+        let gpu = runtime.gpu();
+        gpu.prepare(Library::CublasLt).map_err(device_error)?;
+        let plans = match models {
+            None => TunedPlans::heuristic(),
+            Some(models) => {
+                let key = TuneKey {
+                    device: gpu.context().name().map_err(device_error)?,
+                    cublaslt_version: gpu.cublaslt_version().map_err(device_error)?,
+                    model: TUNE_MODEL.to_owned(),
+                };
+                TunedPlans::persisted(TuneTable::open(models, key), None)
+            }
+        };
         let kernels = Kernels {
             glue: EncoderGlue::load(&runtime).map_err(device_error)?,
             gelu: Gelu::load(&runtime).map_err(device_error)?,
@@ -132,7 +160,7 @@ impl EncoderDevice {
         Ok(Arc::new(Self {
             runtime,
             kernels,
-            plans: MatmulCache::new(None),
+            plans,
             arena: Mutex::new(arena),
         }))
     }
@@ -151,6 +179,17 @@ impl EncoderDevice {
             .reserve(self.runtime.stream(), need)
             .map_err(device_error)?;
         Ok(())
+    }
+
+    /// Writes the tune file when a product was planned since the device opened (after a
+    /// model's first passes); whether it wrote. A device opened without a models volume writes
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Device`] when the file cannot be written.
+    pub fn save_tuning(&self) -> Result<bool, EncoderError> {
+        self.plans.save().map_err(device_error)
     }
 
     /// Bytes of the shared arena.

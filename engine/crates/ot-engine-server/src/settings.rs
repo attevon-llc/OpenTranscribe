@@ -133,3 +133,17 @@ impl Settings {
         })
     }
 }
+
+/// The value of a configuration key, or why it cannot be used yet.
+///
+/// # Errors
+///
+/// The key is still pending its measurement row.
+pub fn need<T: Copy>(key: &str, value: &ot_engine_config::Resolvable<T>) -> Result<T, String> {
+    match value {
+        ot_engine_config::Resolvable::Value(v) => Ok(*v),
+        ot_engine_config::Resolvable::Pending(row) => Err(format!(
+            "{key} is still pending the measurement row {row}; fill it in the profile"
+        )),
+    }
+}

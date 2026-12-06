@@ -103,6 +103,7 @@ fn decode(inputs: Vec<WindowSource>) -> TestResult<Vec<Vec<u32>>> {
         max_new_tokens: Some(6),
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     };
     let shape = LaneShape {
         groups: 2,

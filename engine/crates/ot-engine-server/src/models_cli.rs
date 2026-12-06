@@ -29,6 +29,11 @@ pub enum ModelsCommand {
     Lock(LockArgs),
     /// Print the provisioning state of a set; exit 0 only when it is `verified`.
     Status(SetArgs),
+    /// Re-hash a model's pulled native checkpoint (set `<model>-native`) against the manifest
+    /// and convert it into the native runtime's layout
+    /// (`<models root>/whisper-native/<model>/<revision>/`).
+    #[cfg(feature = "native-whisper")]
+    ExportWhisper(ExportArgs),
 }
 
 /// What every `models` subcommand needs.
@@ -37,6 +42,21 @@ pub struct SetArgs {
     /// The set, as named in the manifest.
     #[arg(long, default_value = "diar")]
     set: String,
+    /// The models root (`<models volume>/engine`).
+    #[arg(long, default_value = DEFAULT_ROOT)]
+    models_dir: PathBuf,
+    /// Read this manifest instead of the one compiled into the binary.
+    #[arg(long)]
+    manifest: Option<PathBuf>,
+}
+
+/// Arguments of `models export-whisper`.
+#[cfg(feature = "native-whisper")]
+#[derive(Debug, Args)]
+pub struct ExportArgs {
+    /// The model's engine id.
+    #[arg(long, default_value = "whisper-large-v3-turbo")]
+    model: String,
     /// The models root (`<models volume>/engine`).
     #[arg(long, default_value = DEFAULT_ROOT)]
     models_dir: PathBuf,
@@ -78,6 +98,8 @@ pub fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
         ModelsCommand::Verify(a) => verify_set(a, out),
         ModelsCommand::Lock(a) => lock_set(a, out),
         ModelsCommand::Status(a) => return status(a, out),
+        #[cfg(feature = "native-whisper")]
+        ModelsCommand::ExportWhisper(a) => export_set(a, out),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -153,6 +175,20 @@ fn lock_set(args: &LockArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
             let _ = write!(out, "{locked}");
         }
     }
+    Ok(())
+}
+
+#[cfg(feature = "native-whisper")]
+fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let text = match &args.manifest {
+        Some(path) => std::fs::read_to_string(path)
+            .map_err(|e| ModelsError::io(format!("reading {}", path.display()), e))?,
+        None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
+    };
+    let manifest = Manifest::parse(&text)?;
+    let dir =
+        ot_engine_server::models::export::export_whisper(&args.models_dir, &manifest, &args.model)?;
+    let _ = writeln!(out, "exported {} to {}", args.model, dir.display());
     Ok(())
 }
 

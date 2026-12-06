@@ -1,0 +1,159 @@
+//! Speech recognition in the engine server (LN-D): the native Whisper model of the
+//! configuration, loaded once on its runner thread and shared by every job, the Silero VAD its
+//! windows are planned from, and the [`Recogniser`] the job pipeline runs.
+//!
+//! [`register`] loads it from `[models.whisper-large-v3-turbo]` and `[vad]`; [`install`] adds a
+//! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A model
+//! that cannot load leaves the engine without `jobs.asr`, and `/healthz` says why; with
+//! `residency = "pinned"` it also leaves the engine not ready.
+
+mod load;
+mod recognise;
+mod route;
+mod vad;
+
+use std::sync::Arc;
+
+use ot_engine_config::{EngineConfig, Residency};
+
+pub use load::load_from_config;
+pub use recognise::{Recogniser, Transcript};
+pub use route::{Routed, route};
+pub use vad::{SileroFile, VadPool, VadSource};
+
+use crate::diar::PipelineSizes;
+use crate::ingest::Ingest;
+use crate::ingest::audio::AudioIngest;
+use crate::jobs::AsrPart;
+use crate::routes::{Components, RouteCtx, RouteError};
+use crate::settings::need;
+
+/// The one recogniser model of this lane.
+pub const ENGINE_ID: &str = "whisper-large-v3-turbo";
+/// `Provenance.asr_provider`.
+pub const PROVIDER: &str = "ot-engine/whisper-native";
+
+/// A loaded recogniser and what the job pipeline needs with it.
+pub struct AsrWiring {
+    /// The recogniser.
+    pub recogniser: Arc<Recogniser>,
+    /// `Provenance.asr_model`: `<engine id>@<revision of the weights>`.
+    pub model: String,
+    /// Fetch and decode, used when no other registration brought one.
+    pub ingest: Option<Arc<dyn Ingest>>,
+    /// Pipeline sizes, used when no other registration set them.
+    pub sizes: PipelineSizes,
+}
+
+/// Adds a loaded recogniser to the job pipeline's parts and to `/healthz`.
+pub fn install(components: &mut Components, wiring: AsrWiring) {
+    let AsrWiring {
+        recogniser,
+        model,
+        ingest,
+        sizes,
+    } = wiring;
+    let engine_id = recogniser.descriptor().engine_id.clone();
+    components.loaded_models.push(engine_id);
+    components
+        .health
+        .insert("asr_state".into(), serde_json::json!("ready"));
+    components
+        .health
+        .insert("asr_model".into(), serde_json::json!(model));
+    let parts = &mut components.jobs;
+    if parts.ingest.is_none() {
+        parts.ingest = ingest;
+    }
+    if parts.sizes.is_none() {
+        parts.sizes = Some(sizes);
+    }
+    if parts.base.engine_version.is_empty() {
+        parts.base.engine_version = env!("CARGO_PKG_VERSION").to_owned();
+    }
+    parts.asr = Some(AsrPart {
+        recogniser,
+        provider: PROVIDER.to_owned(),
+        model,
+    });
+}
+
+fn count(key: &str, v: u32) -> Result<usize, String> {
+    usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
+}
+
+/// The job pipeline's sizes from the configuration, for an engine whose diarizer did not set
+/// them: the pipeline edges, the decode concurrency, and as many jobs recognising at once as
+/// the diarizer would take.
+///
+/// # Errors
+///
+/// A value that is still pending.
+pub fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
+    let e = &cfg.pipeline.edges;
+    Ok(PipelineSizes {
+        head: count("pipeline.edges.fetch_decode", e.fetch_decode)?,
+        decode_diar: count("pipeline.edges.decode_diar", e.decode_diar)?,
+        diar_post: count("pipeline.edges.diar_post", e.diar_post)?,
+        diar_workers: count(
+            "models.speakrs-community1.diar.queue_size",
+            cfg.models.speakrs_community1.diar.queue_size,
+        )?,
+        embed_workers: 0,
+        ingest_workers: count(
+            "decode.concurrency",
+            need("decode.concurrency", &cfg.decode.concurrency)?,
+        )?,
+    })
+}
+
+/// The registration `routes::register` calls: loads the recogniser and installs it, or reports
+/// why it is not served.
+///
+/// # Errors
+///
+/// The real ingest cannot be built (its scratch directory cannot be created).
+pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    let cfg = &ctx.settings.config;
+    let loaded = load_from_config(ctx, components.card.clone())
+        .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));
+    match loaded {
+        Ok((recogniser, model, card, sizes)) => {
+            if components.card.is_none() {
+                components.card = card;
+            }
+            let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_none() {
+                Some(Arc::new(AudioIngest::from_config(
+                    cfg,
+                    Arc::clone(ctx.metrics),
+                )?))
+            } else {
+                None
+            };
+            install(
+                components,
+                AsrWiring {
+                    recogniser: Arc::new(recogniser),
+                    model,
+                    ingest,
+                    sizes,
+                },
+            );
+        }
+        Err(reason) => {
+            let reason = format!("models.{ENGINE_ID}: {reason}");
+            tracing::error!(%reason, "speech recognition is not served");
+            components
+                .health
+                .insert("asr_state".into(), serde_json::json!("unavailable"));
+            components
+                .health
+                .insert("asr_reason".into(), serde_json::json!(reason));
+            let pinned = cfg.models.whisper_large_v3_turbo.residency == Residency::Pinned;
+            if pinned && components.not_ready.is_none() {
+                components.not_ready = Some(reason);
+            }
+        }
+    }
+    Ok(())
+}

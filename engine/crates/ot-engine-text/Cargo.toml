@@ -12,8 +12,18 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# RF-T2: the real backends. The encoders (ot-encoder; its CUDA path is loaded at run time, so a
+# CPU build compiles and tests it on the host reference), the model registry and VRAM governor
+# (ot-engine-gpu), spaCy (ot-spacy), the Punkt splitter (ot-engine-assemble).
+ot-encoder.workspace = true
+ot-engine-assemble.workspace = true
 ot-engine-config.workspace = true
 ot-engine-core.workspace = true
+ot-engine-gpu.workspace = true
+# RF-T2: Text.DetectPii on the Presidio port (RF-P1, RF-P2) over the same spaCy load as Ner.
+ot-pii.workspace = true
+ot-spacy.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 # Python fast-tokenizer parity (ids, masks, code point offsets); the pin the Whisper bench uses.
 # https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html
@@ -32,5 +42,12 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros", "rt-multi-thread", "test-util"] }
 
 [features]
+# The encoders' kernels embedded per tier (ot-encoder's `kernels`): the CUDA placement needs them.
+kernels = ["ot-encoder/kernels"]
 # Deterministic fake backends (src/fake.rs) for the contract, admission and role tests.
-test-fakes = []
+test-fakes = ["ot-engine-gpu/test-support"]
+
+# The GPU leg: one model set through the Text service on the card (examples/text_leg.rs).
+[[example]]
+name = "text_leg"
+required-features = ["kernels", "test-fakes"]

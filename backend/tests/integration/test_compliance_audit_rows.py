@@ -13,8 +13,10 @@ way a month of production events share one index. Then it reads the event back t
 * its target (the file, hold, grant or person acted on) is the right one;
 * an organization's event is visible to that organization's admin through the org scope.
 
-A write OpenSearch rejects (a mapping conflict between two event shapes) falls back to a file
-and never reaches the index, so it fails here instead of vanishing.
+Every event goes the way the API sends it: committed to the audit outbox, then delivered by the
+relay's bulk request (run inline here). A write OpenSearch rejects (a mapping conflict between
+two event shapes) is marked rejected and never reaches the index, so it fails here instead of
+vanishing.
 
 Quarantine/release are asserted on actor + target + event name ONLY: their payload is being
 reshaped on another branch, and the target is accepted from ``resource_uuid`` or
@@ -67,16 +69,8 @@ ALL_ON = {
 }
 #: What this module allows the calls AROUND the write: creating, refreshing and deleting the
 #: throwaway index. Measured 2026-11-01 on a loaded host (load average 40-80): creating one empty
-#: index took 29 s while the cluster manager worked through queued put-mapping tasks. The audit
-#: WRITE keeps the production 2 s deadline (``_AUDIT_WRITE_TIMEOUT_SECONDS``): it is the thing
-#: under test, and a write that misses it lands in the fallback file in production too.
+#: index took 29 s while the cluster manager worked through queued put-mapping tasks.
 OPENSEARCH_CALL_SECONDS = 180
-#: The write deadline the test runs the writer with: the production value unless an operator
-#: on an overloaded host says otherwise. Measured 2026-11-01 at load average 45: 38 of ~40
-#: writes missed the 2 s deadline (ConnectionTimeout, read timeout=2) and every case failed
-#: for the host, not the code. Raising it here never hides a type clash or a missing emitter:
-#: those are a 400 or no call at all, and the negative control still has to find nothing.
-WRITE_TIMEOUT_OVERRIDE = os.environ.get("OT_TEST_AUDIT_WRITE_TIMEOUT_SECONDS")
 HOLD_REASON = "Litigation matter 2026-77 (compliance audit test)"
 
 
@@ -109,7 +103,15 @@ def audited(audit_index, monkeypatch, db_session):
     see this test's savepoint transaction, so the relay found nothing and the event never
     reached the index; its sessions join the test's connection instead, as production's
     sessions see the committed row.
+
+    Plain ``audit_logger.log`` events (quarantine, release) take the API's path too: the API
+    process installs the outbox recorder (``services/audit_spool``), so they are committed to
+    the outbox and the relay's bulk client indexes them. Without it they were indexed on the
+    request with the 2 s writer, the fallback the API uses only when the outbox is down, and a
+    loaded host dropped them (org-release: read timeout=2, no row).
     """
+    from sqlalchemy import insert
+
     from app.auth import audit
     from app.core.capabilities import COMMUNITY_CAPABILITIES
     from app.core.capabilities import reset_capability_resolver
@@ -117,7 +119,9 @@ def audited(audit_index, monkeypatch, db_session):
     from app.core.config import settings
     from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
     from app.db.base import SessionLocal
+    from app.models.audit_outbox import AuditOutbox
     from app.services import audit_outbox
+    from app.services import audit_spool
     from app.services import content_audit
     from app.services.system_settings_service import set_setting
 
@@ -129,16 +133,28 @@ def audited(audit_index, monkeypatch, db_session):
     monkeypatch.setattr(audit, "_audit_index_name", lambda at=None: audit_index)
     # The fixture already ran the production ``_ensure_index``; the writer need not repeat it.
     monkeypatch.setattr(audit.audit_logger, "_known_indices", {audit_index})
-    if WRITE_TIMEOUT_OVERRIDE:
-        monkeypatch.setattr(audit, "_AUDIT_WRITE_TIMEOUT_SECONDS", int(WRITE_TIMEOUT_OVERRIDE))
     monkeypatch.setattr(content_audit, "capability_enabled", lambda key, request=None: True)
-    monkeypatch.setattr(
-        audit_outbox,
-        "_default_session_factory",
-        lambda: SessionLocal(
-            bind=db_session.connection(), join_transaction_mode="create_savepoint"
-        ),
-    )
+
+    def in_test_transaction():
+        return SessionLocal(bind=db_session.connection(), join_transaction_mode="create_savepoint")
+
+    def spool_in_test_transaction(event: dict[str, Any]) -> bool:
+        # audit_spool.spool_event, with the row in the test transaction and the relay run
+        # inline, as audit_outbox.deliver does in a process with no drainer.
+        values = audit_spool.spool_values(event)
+        db = in_test_transaction()
+        try:
+            db.execute(insert(AuditOutbox).values(**values))
+            db.commit()
+        finally:
+            db.close()
+        audit_outbox.deliver([str(values["event_uuid"])])
+        return True
+
+    monkeypatch.setattr(audit_outbox, "_default_session_factory", in_test_transaction)
+    monkeypatch.setattr(audit_outbox, "after_commit_wake", None)
+    monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
+    monkeypatch.setattr(audit.audit_logger, "async_recorder", spool_in_test_transaction)
     set_capability_resolver(lambda _r: {**COMMUNITY_CAPABILITIES, **ALL_ON})
     set_setting(db_session, AUDIT_CONTENT_ACCESS_SETTING_KEY, True)
     try:

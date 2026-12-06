@@ -1,12 +1,14 @@
 //! `LemmaContextAwareEnhancer` (Presidio 2.2.366 `context_aware_enhancers/`) and the keyword
 //! list `NlpArtifacts.set_keywords` derives from the lemmas.
 //!
-//! The tokens, their offsets and lemmas come from the caller (spaCy `en_core_web_sm`; RF-P2
-//! wires `ot-spacy`), so this module holds no language data of its own.
+//! The tokens, their offsets and lemmas come from the caller: `ot-spacy` through
+//! [`crate::Pipeline`], or recorded ones in the parity tests. This module holds no language
+//! data of its own.
 
 use ot_spacy::unicode::lower;
 
 use crate::Error;
+use crate::ner::NerEntity;
 
 /// One spaCy token as Presidio reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,11 +21,13 @@ pub struct Token {
     pub lemma: String,
 }
 
-/// The NLP results the enhancer reads (Presidio's `NlpArtifacts`, minus the entities).
+/// The NLP results the recognizers read (Presidio's `NlpArtifacts`): tokens, lemmas, the
+/// keywords derived from them, and spaCy's entities.
 #[derive(Debug, Clone, Default)]
 pub struct NlpArtifacts {
     tokens: Vec<Token>,
     keywords: Vec<String>,
+    entities: Vec<NerEntity>,
 }
 
 impl NlpArtifacts {
@@ -39,7 +43,23 @@ impl NlpArtifacts {
             .filter(|k| !is_stop_or_punct(k) && *k != "-PRON-" && *k != "be")
             .flat_map(|k| lower(k).split(':').map(str::to_owned).collect::<Vec<_>>())
             .collect();
-        Self { tokens, keywords }
+        Self {
+            tokens,
+            keywords,
+            entities: Vec::new(),
+        }
+    }
+
+    /// The same artifacts with spaCy's entities (`doc.ents`, the model's own labels).
+    #[must_use]
+    pub fn with_entities(mut self, entities: Vec<NerEntity>) -> Self {
+        self.entities = entities;
+        self
+    }
+
+    /// spaCy's entities.
+    pub fn entities(&self) -> &[NerEntity] {
+        &self.entities
     }
 
     /// The tokens.

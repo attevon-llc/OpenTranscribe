@@ -1,11 +1,13 @@
-ot-pii reproduces the behaviour of Microsoft Presidio's pattern recognizers as OpenTranscribe
-v0.7.0 configures them, and of the libraries they call (python-phonenumbers, tldextract). No
-source file is copied; the cited functions are reimplemented and tested against recorded runs of
-the originals (scripts/pii_oracle/). The data the recognizers carry is recorded from the Python
-packages by scripts/pii_oracle/gen_data.py into data/:
+ot-pii reproduces the behaviour of Microsoft Presidio's analyzer (its pattern recognizers and
+its spaCy NER recognizer) as OpenTranscribe v0.7.0 configures them, and of the libraries they
+call (python-phonenumbers, tldextract). No source file is copied; the cited functions are
+reimplemented and tested against recorded runs of the originals (scripts/pii_oracle/). The
+data the recognizers carry is recorded from the Python packages by
+scripts/pii_oracle/gen_data.py into data/:
 
-  data/presidio.json         patterns, scores, context words, flags and IBAN country formats of
-                             presidio-analyzer 2.2.366 (MIT)
+  data/presidio.json         patterns, scores, context words, flags and IBAN country formats,
+                             the NER label mapping and entity lists of presidio-analyzer
+                             2.2.366 (MIT)
   data/phone_metadata.json   libphonenumber metadata and module patterns as python-phonenumbers
                              9.0.43 loads them (Apache-2.0)
   data/public_suffix_list.dat  the Public Suffix List snapshot bundled with tldextract 5.4.0,
@@ -19,7 +21,9 @@ Presidio 2.2.366 (https://github.com/microsoft/presidio, presidio-analyzer)
   analyzer_engine.py, entity_recognizer.py (remove_duplicates), pattern_recognizer.py,
   context_aware_enhancers/lemma_context_aware_enhancer.py, nlp_engine/nlp_artifacts.py,
   predefined_recognizers/generic/{credit_card,email,iban,ip,phone}_recognizer.py,
-  predefined_recognizers/country_specific/us/{us_bank,us_ssn}_recognizer.py
+  predefined_recognizers/country_specific/us/{us_bank,us_ssn}_recognizer.py,
+  nlp_engine/{spacy_nlp_engine,ner_model_configuration}.py,
+  predefined_recognizers/nlp_engine_recognizers/spacy_recognizer.py
 
   MIT License
 

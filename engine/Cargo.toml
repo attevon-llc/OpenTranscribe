@@ -138,11 +138,6 @@ seccompiler = { version = "=0.5.0", default-features = false }
 landlock = "=0.4.8"
 libc = "=0.2.191"
 
-# L2-0: the Silero VAD on ONNX Runtime, CPU only. `load-dynamic` opens libonnxruntime at run
-# time, so the build neither downloads nor links it; `api-17` accepts ONNX Runtime 1.17 or newer.
-# Docs: https://docs.rs/ort/2.0.0-rc.15/ort/ (load-dynamic, init_from, Session, TensorRef)
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-17"] }
-
 # L1-E: diarization and Embed. speakrs 0.8.1 with no default features: `online` (Hugging Face
 # downloads) stays off, so the serving path has no download code at all (D2). The backend
 # feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.

@@ -17,10 +17,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ot_engine_audio::spool::{PcmError, PcmRead, check_range};
-use ot_engine_vad::native::{SILERO_V6_FILE, SileroNative};
-use ot_engine_vad::silero::{SileroOptions, SileroV6};
+use ot_engine_vad::silero::{SILERO_V6_FILE, SileroV6};
 use ot_engine_vad::{
-    DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, RegionParams, VadFrames, VadModel, VadScan, regions,
+    DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, RegionParams, VadFrames, VadScan, regions,
 };
 use serde_json::json;
 
@@ -82,18 +81,10 @@ fn flag(args: &[String], name: &str) -> Result<PathBuf, Box<dyn Error>> {
     ))
 }
 
-/// `OT_VAD_BACKEND=ort` runs the ONNX Runtime session (`ORT_DYLIB_PATH`) for the comparison.
-fn model(models: &Path) -> Result<Box<dyn VadModel>, Box<dyn Error>> {
-    if std::env::var("OT_VAD_BACKEND").is_ok_and(|b| b == "ort") {
-        let file = models.join(ot_engine_vad::silero::SILERO_V6_FILE);
-        return Ok(Box::new(SileroV6::load(&file, &SileroOptions::default())?));
-    }
-    Ok(Box::new(SileroNative::load(&models.join(SILERO_V6_FILE))?))
-}
-
 fn scan(audio: Vec<f32>, models: &Path) -> Result<serde_json::Value, Box<dyn Error>> {
     let samples = audio.len() as u64;
-    let mut scan = VadScan::new(model(models)?, DEFAULT_BLOCK_FRAMES);
+    let model = SileroV6::load(&models.join(SILERO_V6_FILE))?;
+    let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
     let started = Instant::now();
     scan.advance(&Whole(audio))?;
     let seconds = started.elapsed().as_secs_f64();

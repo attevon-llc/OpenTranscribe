@@ -14,10 +14,7 @@ workspace = true
 [dependencies]
 ot-engine-audio.workspace = true
 thiserror.workspace = true
-# Silero v6 on ONNX Runtime (feature `vad-ort`), loaded at run time: no download and no link at
-# build time. https://docs.rs/ort/2.0.0-rc.15/ort/#how-to-get-binaries
-ort = { workspace = true, optional = true }
-# The native Silero (src/native.rs): the weights are read from the ONNX protobuf with prost, the matrix
+# The Silero model (src/silero.rs): the weights are read from the ONNX protobuf with prost, the matrix
 # products go through ndarray's matrixmultiply. Docs: https://docs.rs/prost/0.14.6/prost/trait.Message.html ;
 # https://docs.rs/ndarray/0.17.2/ndarray/linalg/fn.general_mat_mul.html
 ndarray.workspace = true
@@ -25,16 +22,13 @@ prost.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-# Turns on both features for this crate's own tests, so `cargo test --workspace` builds the
-# Silero module (its model test is #[ignore]d) and the scripted models.
-ot-engine-vad = { path = ".", features = ["vad-ort", "test-fakes"] }
+# Turns the scripted models on for this crate's own tests.
+ot-engine-vad = { path = ".", features = ["test-fakes"] }
 serde = { workspace = true }
 serde_json.workspace = true
 hound.workspace = true
 tempfile.workspace = true
 
 [features]
-# Silero v6 through ONNX Runtime on the CPU; on in every image (Wave 2 plan section 4.3).
-vad-ort = ["dep:ort"]
 # Scripted VAD models for the tests of this crate and of the crates above it.
 test-fakes = []

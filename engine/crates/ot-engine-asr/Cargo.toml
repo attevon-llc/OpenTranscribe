@@ -31,7 +31,7 @@ tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 # hypothesis's audio hash.
 clap.workspace = true
 hound.workspace = true
-ot-engine-vad = { workspace = true, features = ["vad-ort", "test-fakes"] }
+ot-engine-vad = { workspace = true, features = ["test-fakes"] }
 sha2.workspace = true
 
 # One backend on one file -> ot-parity-hyp/v1 (Wave 2 plan section 4.3); real backends register

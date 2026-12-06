@@ -6,17 +6,17 @@
 //! faster-whisper's own window rules to it, Parakeet's planner cuts slices at silences, and
 //! Wave 4's endpointing reads the regions. Everything here runs on the CPU, on a blocking pool.
 //!
-//! # The VAD implementation decision (Wave 2 plan section 4.3, Wave 1 plan section 22)
+//! # The VAD implementation decision (RF-V; Wave 2 plan section 4.3, superseded)
 //!
-//! 1. scriptrs 0.5.1 (the pinned tag) keeps its Silero scan `pub(crate)`
-//!    (`src/long_form/vad.rs`), and the upstream proposal to expose it (U8) is not merged, so it
-//!    cannot be wrapped.
-//! 2. Therefore Silero **v6** runs on the CPU through ONNX Runtime (`ort`, loaded at run time)
-//!    behind the feature `vad-ort`, which `ot-engine-server` turns on in every image. It is the
-//!    model file faster-whisper 1.2.1 ships, so Whisper's windows can equal the baseline's. No
-//!    maintained Silero crate runs that file (see the `silero` module); the session wrapper is ours.
-//! 3. Adding the scan to the scriptrs fork would extend the ruled patch list (D6a, D16) and
-//!    waits for the owner (plan section 23, Q1).
+//! 1. scriptrs 0.5.1 (the pinned tag) keeps its native Silero `pub(crate)`, behind its `cuda`
+//!    feature, with an `unsafe` AVX path, and the upstream proposal to expose it (U8) is not
+//!    merged, so it cannot be wrapped.
+//! 2. Carrying a patch for it would extend the ruled patch list (D6a, D16) for one 700-line
+//!    module, so [`silero`] ports its arithmetic (Apache-2.0, `NOTICE`) in safe Rust: Silero
+//!    **v6** on the CPU, no ONNX Runtime and no runtime library to ship.
+//! 3. The weights are the model file faster-whisper 1.2.1 ships (`silero_vad_v6.onnx`), read from
+//!    its protobuf, so Whisper's windows equal the baseline's. The `silero-vad` 6.2.x weights that
+//!    scriptrs and its safetensors repository carry differ in every layer and are not used.
 //!
 //! The model file is not committed: it goes into the model volume, checked against
 //! `silero::SILERO_V6_SHA256` at load.
@@ -26,10 +26,8 @@
 pub mod error;
 pub mod frames;
 pub mod model;
-pub mod native;
 pub mod regions;
 pub mod scan;
-#[cfg(feature = "vad-ort")]
 pub mod silero;
 #[cfg(feature = "test-fakes")]
 pub mod testing;

@@ -20322,6 +20322,11 @@ export interface components {
              */
             recorded: "full" | "legacy" | "none";
             /**
+             * Routing
+             * @description Transcription only, on the engine path: why this model family ran (for example lid_unsupported_language: the language is not Parakeet's, so Whisper)
+             */
+            routing?: ("user_choice" | "auto_speed" | "auto_task_translate" | "auto_language_not_supported" | "lid_unsupported_language" | "lid_low_confidence" | "lid_recheck" | "parakeet_not_served") | null;
+            /**
              * Status
              * @description done: the step ran (see provider/model/where); off: skipped by choice; not_run: recorded run, this step has not completed; not_recorded: the file was processed before this was tracked
              * @enum {string}

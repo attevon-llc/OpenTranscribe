@@ -5819,6 +5819,8 @@
   "asrRouting.notice.lid_unsupported_language": "此文件的语言不受 Parakeet 支持,因此由 Whisper 转写。",
   "asrRouting.notice.lid_low_confidence": "无法确定语言,因此由 Whisper 转写。",
   "asrRouting.notice.lid_recheck": "后续对音频的检查发现了另一种语言,因此文件已改由 Whisper 处理。",
+  "asrRouting.notice.auto_language_not_supported": "您设置的语言不受 Parakeet 支持,因此此文件由 Whisper 转写。",
+  "asrRouting.notice.auto_task_translate": "翻译成英语需要 Whisper,因此此文件由 Whisper 转写。",
   "firstRunWizard.stepTerms": "条款与责任",
   "firstRunWizard.termsIntro": "您即将以运营者身份对此部署承担责任。请阅读下方的确认声明并接受后继续。",
   "firstRunWizard.termsNoSkip": "此步骤无法跳过。您可以关闭此对话框稍后再回来；只有完成设置才会被记录为已完成。后续步骤中提供“跳过”。",

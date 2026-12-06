@@ -287,6 +287,15 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
             "[models.parakeet-tdt-0_6b-v3]\nbackend = \"native\"\n",
             "models.parakeet-tdt-0_6b-v3.backend",
         ),
+        (
+            "[models.parakeet-tdt-0_6b-v2]\nbackend = \"native\"\n",
+            "models.parakeet-tdt-0_6b-v2.backend",
+        ),
+        (
+            "[models.parakeet-tdt-0_6b-v2.batching]\nmax_batch = 8\n\
+             [models.parakeet-tdt-0_6b-v2.scriptrs]\ndecoder_rows = 4\n",
+            "models.parakeet-tdt-0_6b-v2.scriptrs.decoder_rows",
+        ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();
         assert!(
@@ -294,6 +303,27 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
             "{key}: {err}"
         );
     }
+}
+
+#[test]
+fn the_language_id_thresholds_are_a_probability_and_a_small_probe_count() {
+    let loaded = check_file(operator("").path()).unwrap();
+    assert!((loaded.config.lid.min_confidence - 0.5).abs() < f32::EPSILON);
+    assert_eq!(loaded.config.lid.verify_probes, 3);
+    for (text, key) in [
+        ("[lid]\nmin_confidence = 0.0\n", "lid.min_confidence"),
+        ("[lid]\nmin_confidence = 1.5\n", "lid.min_confidence"),
+        ("[lid]\nverify_probes = 9\n", "lid.verify_probes"),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    assert!(
+        check_file(operator("[lid]\nverify_probes = 0\nmin_confidence = 1.0\n").path()).is_ok()
+    );
 }
 
 #[test]

@@ -220,7 +220,7 @@ async fn a_whisper_job_runs_on_the_native_backend() {
     assert!(r.diarize_records.is_empty());
     let p = r.provenance.as_ref().expect("provenance");
     assert!(p.diarization_provider.is_empty(), "{p:?}");
-    assert!(p.asr_routing_reason.is_empty(), "{p:?}");
+    assert_eq!(p.asr_routing_reason, "user_choice", "{p:?}");
     let t = r.stage_timings.as_ref().expect("timings");
     assert!(!t.seconds.contains_key("diarization"), "{t:?}");
     f.engine.stop().await;
@@ -296,7 +296,7 @@ async fn a_family_this_engine_does_not_serve_is_rerouted_or_refused_as_asked() {
     ] {
         let asr = req.asr.as_mut().expect("asr");
         asr.family = pb::AsrFamily::Parakeet.into();
-        asr.model = "parakeet-tdt-0.6b-v3".into();
+        asr.model = "parakeet-tdt-0_6b-v3".into();
         asr.on_unsupported = policy.into();
     }
     let r = result(&f.engine, rerouted).await;
@@ -307,7 +307,7 @@ async fn a_family_this_engine_does_not_serve_is_rerouted_or_refused_as_asked() {
         .expect("provenance")
         .asr_routing_reason;
     assert!(
-        reason.contains("Parakeet") && reason.contains("whisper-large-v3-turbo"),
+        reason.contains("parakeet-tdt-0_6b-v3") && reason.contains("whisper-large-v3-turbo"),
         "{reason}"
     );
     match outcome(&f.engine, refused).await {

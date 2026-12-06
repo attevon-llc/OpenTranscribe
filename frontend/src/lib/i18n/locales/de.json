@@ -5906,6 +5906,8 @@
   "asrRouting.notice.lid_unsupported_language": "Die Sprache dieser Datei wird von Parakeet nicht unterstützt, daher hat Whisper sie transkribiert.",
   "asrRouting.notice.lid_low_confidence": "Die Sprache konnte nicht sicher erkannt werden, daher hat Whisper transkribiert.",
   "asrRouting.notice.lid_recheck": "Eine spätere Prüfung des Audios ergab eine andere Sprache, daher wechselte die Datei zu Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "Die von Ihnen gewählte Sprache wird von Parakeet nicht unterstützt, daher hat Whisper diese Datei transkribiert.",
+  "asrRouting.notice.auto_task_translate": "Die Übersetzung ins Englische erfordert Whisper, daher hat Whisper diese Datei transkribiert.",
   "firstRunWizard.stepTerms": "Bedingungen und Verantwortung",
   "firstRunWizard.termsIntro": "Sie übernehmen als Betreiber die Verantwortung für diese Installation. Lesen Sie die folgende Bestätigung und akzeptieren Sie sie, um fortzufahren.",
   "firstRunWizard.termsNoSkip": "Dieser Schritt kann nicht übersprungen werden. Sie können dieses Fenster schließen und später zurückkehren; die Einrichtung gilt erst als abgeschlossen, wenn Sie sie beendet haben. „Überspringen“ steht in den späteren Schritten zur Verfügung.",

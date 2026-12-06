@@ -5906,6 +5906,8 @@
   "asrRouting.notice.lid_unsupported_language": "The language of this file is not supported by Parakeet, so Whisper transcribed it.",
   "asrRouting.notice.lid_low_confidence": "The language could not be identified with confidence, so Whisper transcribed it.",
   "asrRouting.notice.lid_recheck": "A later check of the audio found a different language, so the file moved to Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "You set a language that Parakeet does not support, so Whisper transcribed this file.",
+  "asrRouting.notice.auto_task_translate": "Translating to English needs Whisper, so Whisper transcribed this file.",
   "firstRunWizard.stepTerms": "Terms and responsibilities",
   "firstRunWizard.termsIntro": "You are about to take responsibility for this deployment as its operator. Read the acknowledgment below, then accept it to continue.",
   "firstRunWizard.termsNoSkip": "This step cannot be skipped. You can close this dialog and return later; setup is only recorded as complete when you finish it. Skip is available from the later steps.",

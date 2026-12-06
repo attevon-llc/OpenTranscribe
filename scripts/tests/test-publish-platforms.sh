@@ -230,25 +230,25 @@ fi
 echo "== 9. every FROM ...@sha256: in Dockerfile.prod/Dockerfile.lite is multi-arch or per-TARGETARCH =="
 check_dockerfile_arch_safety() {
     local dockerfile="$1"
-    # A single bare `FROM x@sha256:... AS diar-native-bin` with no TARGETARCH
-    # selection anywhere in the file is the RED state issue #680 found: BuildKit
-    # accepts a --platform linux/arm64 build against a single-arch amd64 base with
-    # only a warning, and ships an amd64 ELF under an arm64 tag.
+    # A single bare `FROM x@sha256:...` with no TARGETARCH selection anywhere in the file is
+    # the RED state issue #680 found: BuildKit accepts a --platform linux/arm64 build against
+    # a single-arch amd64 base with only a warning, and ships an amd64 ELF under an arm64 tag.
+    # A file with no digest-pinned base at all (the diar-native stage left in v0.8.0) is safe.
+    if ! grep -qE '^FROM [^ ]+@sha256:' "$dockerfile"; then
+        return 0
+    fi
     if grep -q 'ARG TARGETARCH' "$dockerfile" && grep -qE 'FROM .*-\$\{TARGETARCH\}' "$dockerfile"; then
         return 0
     fi
     return 1
 }
-if check_dockerfile_arch_safety "$REPO_ROOT/backend/Dockerfile.lite"; then
-    ok "Dockerfile.lite selects diar-native-bin per TARGETARCH"
-else
-    bad "Dockerfile.lite has no per-TARGETARCH diar-native selection"
-fi
-if check_dockerfile_arch_safety "$REPO_ROOT/backend/Dockerfile.prod"; then
-    ok "Dockerfile.prod selects diar-native-bin per TARGETARCH (arm64 leg intentionally unresolvable)"
-else
-    bad "Dockerfile.prod has no per-TARGETARCH diar-native selection"
-fi
+for _df in Dockerfile.lite Dockerfile.prod; do
+    if check_dockerfile_arch_safety "$REPO_ROOT/backend/$_df"; then
+        ok "$_df has no digest-pinned base that ignores TARGETARCH"
+    else
+        bad "$_df pins a single-arch base by digest with no per-TARGETARCH selection"
+    fi
+done
 # RED: reverting to the pre-#680 single bare FROM (no ARG TARGETARCH, no per-arch
 # stage) must fail the same check — proves the assertion actually distinguishes them.
 cat >"$TMP_ROOT/Dockerfile.pre680" <<'EOF'

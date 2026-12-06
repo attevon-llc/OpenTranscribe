@@ -655,7 +655,6 @@ else
         tests/integration/test_dbs_wait_for_table_settled.py
         tests/integration/test_scheduled_backup_restore_roundtrip.py
         tests/integration/test_opentr_restore_roundtrip.py
-        tests/integration/test_dockerfile_targetarch_build.py
         tests/integration/test_image_hygiene_real_docker.py
         tests/integration/test_cleanup_test_data_isolated.py
         tests/integration/test_cleanup_test_users_isolated_db.py

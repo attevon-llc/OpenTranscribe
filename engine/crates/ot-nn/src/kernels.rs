@@ -73,7 +73,8 @@ pub static PROFILE: Profile = Profile {
 pub enum NnKernels {
     /// Embedding gather fused with the layer norm.
     Embed,
-    /// Length-masked fused attention, head widths 64 and 32; sm_80 and newer only.
+    /// Length-masked fused attention, head widths 64 and 32, and MPNet's relative-bias variant;
+    /// sm_80 and newer only.
     Attn,
     /// 1-D im2col, per-channel group norm over time, grouped positional convolution.
     Conv,

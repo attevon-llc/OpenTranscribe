@@ -12,6 +12,7 @@ pub mod conv;
 pub mod embed;
 pub mod head;
 pub mod pool;
+pub mod relattn;
 pub mod shared;
 
 use std::path::Path;
@@ -55,7 +56,7 @@ pub enum Area {
     Shared,
     /// `nembed`.
     Embed,
-    /// `nattn`.
+    /// `nattn`: the length-masked flash entries and MPNet's relative bias.
     Attn,
     /// `nconv`.
     Conv,
@@ -92,7 +93,11 @@ pub fn run_areas(
         rows.extend(match area {
             Area::Shared => shared::rows(runtime, &tolerances.whisper)?,
             Area::Embed => embed::rows(runtime, &tolerances.nn)?,
-            Area::Attn => attn::rows(runtime, &tolerances.nn)?,
+            Area::Attn => {
+                let mut rows = attn::rows(runtime, &tolerances.nn)?;
+                rows.extend(relattn::relbias_rows(runtime, &tolerances.nn)?);
+                rows
+            }
             Area::Conv => conv::rows(runtime, &tolerances.nn)?,
             Area::Pool => pool::rows(runtime, &tolerances.nn)?,
             Area::Head => head::rows(runtime, &tolerances.nn)?,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The sm_80 body of [`super::nattn_flash_lens_h64`] and [`super::nattn_flash_lens_h32`]; see
-//! the module docs there.
+//! The sm_80 body of [`super::nattn_flash_lens_h64`], [`super::nattn_flash_lens_h32`] and
+//! [`super::nattn_flash_relbias_h64`]; see the module docs there.
 //!
 //! Line for line `ot-whisper-kernels/src/wattn/flash.rs` (fragment layouts of
 //! `mma.m16n8k16.row.col`, PTX ISA "Matrix Fragments for mma.m16n8k16"), generic over the head
@@ -16,6 +16,42 @@ use cuda_device::{DisjointSlice, DynamicSharedArray, thread, warp};
 use seq_macro::seq;
 
 use super::KEY_TILE;
+
+/// What the online softmax adds to each scaled score: nothing ([`NoBias`]), or MPNet's bucketed
+/// relative position bias ([`BucketBias`]). Static dispatch, so the lengths-only entries compile
+/// exactly as before.
+pub(super) trait ScoreBias: Copy {
+    /// The score of `query` against `key` in head `head`, given its scaled dot product.
+    fn apply(self, scaled: f32, head: usize, query: usize, key: usize) -> f32;
+}
+
+/// No bias: the scaled score as it is.
+#[derive(Clone, Copy)]
+pub(super) struct NoBias;
+
+impl ScoreBias for NoBias {
+    #[inline(always)]
+    fn apply(self, scaled: f32, _head: usize, _query: usize, _key: usize) -> f32 {
+        scaled
+    }
+}
+
+/// MPNet's bias: `table[head][bucket(query, key)]` added in FP32, `table` the `[heads][32]`
+/// transposed `relative_attention_bias` weight.
+#[derive(Clone, Copy)]
+pub(super) struct BucketBias {
+    pub(super) table: *const f32,
+}
+
+impl ScoreBias for BucketBias {
+    #[inline(always)]
+    fn apply(self, scaled: f32, head: usize, query: usize, key: usize) -> f32 {
+        let at = head * super::BUCKETS + super::mpnet_bucket(query, key);
+        // SAFETY: the launcher checks the table holds `heads · 32` values and the grid has
+        // `heads` heads; a bucket is below 32.
+        scaled + unsafe { *self.table.add(at) }
+    }
+}
 
 /// Queues 16-byte `cp.async` copies of `rows` rows of `$hd` halves into a staged tile of row
 /// stride `$hd + 8`: tile row `r` takes `src[(first + r) · stride ..]` when `first + r < limit`,
@@ -58,9 +94,10 @@ macro_rules! stage_tile {
     clippy::too_many_lines,
     reason = "`seq!` unrolls each fragment loop with literal indices, so `0 * 8` or `2 * 0 + 1` read as constant arithmetic; the body stays one function because the shared pointer cannot cross a call"
 )]
-pub(super) fn run<const HD: usize>(
+pub(super) fn run<const HD: usize, B: ScoreBias>(
     qkv: &[u16],
     lens: &[u32],
+    bias: B,
     out: &mut DisjointSlice<u16>,
     d: usize,
     seq: usize,
@@ -172,7 +209,12 @@ pub(super) fn run<const HD: usize>(
         seq!(NT in 0..8 {{
             seq!(E in 0..4 {{
                 let key = kt * KEY_TILE + NT * 8 + 2 * tq + E % 2;
-                sc[NT][E] = if key < valid { sc[NT][E] * scale } else { f32::NEG_INFINITY };
+                let query = q0 + w * 16 + gr + (E / 2) * 8;
+                sc[NT][E] = if key < valid {
+                    bias.apply(sc[NT][E] * scale, head, query, key)
+                } else {
+                    f32::NEG_INFINITY
+                };
                 tmax[E / 2] = tmax[E / 2].max(sc[NT][E]);
             }});
         }});

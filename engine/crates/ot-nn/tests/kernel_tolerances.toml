@@ -85,3 +85,10 @@ max_abs = 2e-6
 [kernels.nhead_softmax]
 class = "probability"
 max_abs = 2e-6
+
+# Relative-position attention (lane RF-K1), provisional until E-1 like every row above.
+
+# MPNet: the length-masked kernel with the bucketed bias added to each scaled FP32 score; same
+# rounding points, so the same class.
+[kernels.nattn_flash_relbias_h64]
+class = "fused"

@@ -13,4 +13,5 @@ pub mod conv;
 pub mod embed;
 pub mod head;
 pub mod pool;
+pub mod relbias;
 pub mod scale;

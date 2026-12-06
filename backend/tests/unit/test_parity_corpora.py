@@ -102,12 +102,12 @@ def test_thresholds_file_is_well_formed():
     for key, rule in thresholds["metrics"].items():
         assert rule["family"] in _gate_families()
         # The native Whisper groups are `wn.<set>.<mode>.<metric>`, family whisper (gated with
-        # parity_gate.py --key-prefix) and the per-model rows `mp.<target>.<metric>`, family model; every
-        # other rule is keyed `<family>.<metric>`.
+        # parity_gate.py --key-prefix), the per-model rows `mp.<target>.<metric>` and the voiceprint
+        # gender head rows `sx1.<row>`, both family model; every other rule is keyed `<family>.<metric>`.
         assert (
             key.startswith(rule["family"] + ".")
             or (rule["family"] == "whisper" and key.startswith("wn."))
-            or (rule["family"] == "model" and key.startswith("mp."))
+            or (rule["family"] == "model" and key.startswith(("mp.", "sx1.")))
         )
         assert rule["direction"] in {"lower_is_better", "higher_is_better"}
         assert ("max_delta_abs" in rule) or ("bound" in rule)

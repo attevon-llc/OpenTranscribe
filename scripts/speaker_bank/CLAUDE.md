@@ -10,6 +10,7 @@ there); the stdlib `python3` lacks them.
 
 ```text
 labels/<dataset>/<recording_id>.labels.jsonl      reference turns, written once, producer-independent
+labels/attributes/<dataset>.participants.jsonl    sex per participant (AMI, ICSI), written once by attributes.py
 sets/<key_id>/KEY.json                            identity (hashed) + stages + provenance (not hashed)
 sets/<key_id>/<dataset>/<recording_id>.{safetensors,rows.jsonl}   vectors + one JSON row per vector
 sets/<key_id>/<dataset>/<recording_id>.{rttm,full.rttm,hyp.json}  system chunk keys only
@@ -42,6 +43,10 @@ backend/venv/bin/python scripts/speaker_bank/bank.py export --set small --produc
 backend/venv/bin/python scripts/speaker_bank/bank.py verify --write-manifest   # pin NEW files only
 scripts/speaker_bank/run-bank.sh --gpu 1 --set small --producers reference,rust-speakrs ...   # GPU legs
 ```
+
+`attributes.py build|verify` writes and re-checks the sex labels (AMI `participants.xml`; the 40 `TS`
+meeting ids it has no row for take the id's first letter, recorded as `source: global_id_letter`; ICSI
+`speakers.xml`, `xe902` excluded). Pin them with `bank.py verify --write-manifest`.
 
 `export` computes only missing keys, refuses when a pinned file changed (exit 1) and never replaces
 a file (`store.publish` links a staged file into place). `verify` names each file that `MISMATCH`es,

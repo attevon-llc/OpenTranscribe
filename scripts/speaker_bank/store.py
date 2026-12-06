@@ -101,6 +101,10 @@ class Layout:
     def labels(self, dataset: str, recording_id: str) -> Path:
         return self.root / 'labels' / dataset / f'{recording_id}.labels.jsonl'
 
+    def attributes(self, dataset: str) -> Path:
+        """Per-participant attributes (sex), one file per dataset, written once."""
+        return self.root / 'labels' / 'attributes' / f'{dataset}.participants.jsonl'
+
     def key_dir(self, key_id: str) -> Path:
         return self.root / 'sets' / key_id
 

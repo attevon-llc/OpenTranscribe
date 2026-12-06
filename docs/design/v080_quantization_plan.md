@@ -117,8 +117,8 @@ Reference pages for the techniques below:
   transformer models.
 - cuBLAS, cuBLASLt `cublasLtMatmul` IMMA kernels: `CUDA_R_8I` operands, `CUBLAS_COMPUTE_32I`,
   regular (TN) ordering or the COL32 orders on Turing/Ampere
-  (https://docs.nvidia.com/cuda/cublas/#cublasltmatmul). §5.6 step 1 confirms the exact layout
-  rules against the cuBLAS version the engine image links before any kernel is written.
+  (https://docs.nvidia.com/cuda/cublas/#cublasltmatmul). Checked against the docs of the
+  library the engine links in §5.2.1 (QZ-W step 1).
 - scriptrs 0.5.1 `Precision` docs (`src/models.rs:167-240`): measured INT8 and FP8 trade-offs
   for Parakeet.
 
@@ -198,6 +198,56 @@ once §5.5 passes. Host FP32 stays the oracle. CPU/lite stays CT2 int8 (D19).
 
 Weight-only W8A16 is **not** used in the encoder: it saves bandwidth, not FLOPs. scriptrs'
 dequantize-then-FP16 `Int8` is the measured counter-example: it is slower than FP16.
+
+### 5.2.1 cuBLASLt INT8 facts, checked against NVIDIA's documentation (QZ-W step 1)
+
+**Which library.** The engine image opens `libcublasLt.so.13` from NVIDIA's `nvidia-cublas`
+wheel **13.10.0.20** (`engine/docker/Dockerfile`, stage 1b, pinned by sha256). The host
+toolkit the parity runs use is CUDA **13.5.0** with the same cuBLAS **13.10.0.20**
+(`/usr/local/cuda-13.5/version.json`). The documentation of that toolkit is "cuBLAS 13.5
+documentation", https://docs.nvidia.com/cuda/cublas/index.html (read 2026-12-06). The
+section numbers below are that page's.
+
+| # | Fact (quoted or closely paraphrased) | Section | What it means for QZ-W |
+|---|---|---|---|
+| C1 | Table 1, "regular column- or row-major matrices": computeType `CUBLAS_COMPUTE_32I` or `CUBLAS_COMPUTE_32I_PEDANTIC`, scaleType `CUDA_R_32I`, Atype/Btype `CUDA_R_8I`, Ctype `CUDA_R_32I`: "Epilogue is not supported". The other INT8 row is scaleType `CUDA_R_32F` with Ctype `CUDA_R_8I`, also without epilogue. | 3.4.17 `cublasLtMatmul()` | The product is INT8 × INT8 → **INT32 with no bias and no fused dequantization**. The dequant + bias step is our own kernel (`wq8`), as §5.2 already assumed. INT8 output is not an option: it would requantize every output. |
+| C2 | "To use IMMA kernels, one of the following sets of requirements, **with the first being the preferred one**, must be met: Using a regular data ordering: all matrix pointers must be 4-byte aligned (for even better performance, 16 instead of 4); leading dimensions of matrices A, B, C must be multiples of 4; only the "TN" format is supported, A must be transposed and B non-transposed; pointer mode `HOST`, `DEVICE` or `ALPHA_DEVICE_VECTOR_BETA_HOST`; dimensions m and k must be multiples of 4." No compute capability is named for this set. | 3.4.17 | Regular (row/column-major) ordering, the preferred set, works on sm_86 and on later cards. |
+| C3 | The second set, "IMMA-specific data ordering on Ampere (compute capability 8.0) or Turing (7.5) (but not Hopper, 9.0, or later)": `CUBLASLT_ORDER_COL32` for A, C, D and `COL4_4R2_8C` or (Ampere) `COL32_2R_4R4` for B; "NT" only; "If scaleType `CUDA_R_32I` is used, the only supported values for alpha and beta are 0 or 1." Table 2: Ctype `CUDA_R_32I`, "Non-default epilogue not supported". | 3.4.17, `cublasLtOrder_t` | **Not used.** It needs a `cublasLtMatrixTransform` of every activation into COL32 per call, and it does not exist on sm_90+, so a profile for a later card would need a second path. |
+| C4 | `cublasLtMatmulDescCreate(desc, computeType, scaleType)`; `CUBLASLT_MATMUL_DESC_SCALE_TYPE` "defines the data type of the scaling factors alpha and beta". | 3.4.27, `cublasLtMatmulDescAttributes_t` | With scaleType `CUDA_R_32I`, `alpha` and `beta` are host `int32_t`, not the FP32 scalars cudakit passes today. The patch passes `1`/`0` as `i32` and accepts only α ∈ {0, 1}, β ∈ {0, 1} (the only values C3 documents for this scale type). |
+| C5 | Tensor Core Usage: best performance when `(lda·Atype) % 16 == 0`, `(ldb·Btype) % 16 == 0`, `(ldc·Ctype) % 16 == 0` and the pointers are 16-byte aligned. | 2.1.11 | cudakit already asks the heuristic for 16-byte alignment (`MATMUL_ALIGNMENT`); every encoder shape meets the byte rules (below). |
+| C6 | "All cuBLAS API routines from a given toolkit version generate the same bit-wise results at every run when executed on GPUs with the same architecture and the same number of SMs." | 2.1.4 | Run-to-run identity holds per library version, as for FP16. Solo vs concurrent identity comes from §5.4 (exact INT32 sums), not from this sentence. |
+
+**Mapping our products onto C2.** cudakit computes a row-major `c [m×n] = a [m×k] · bᵀ` (a
+PyTorch `Linear`, `Matmul::linear`) as the column-major `cᵀ = op(b)ᵀ · op(a)ᵀ`, with the
+weight `b` as cuBLAS's A and `CUBLAS_OP_T`, and the activations as cuBLAS's B and
+`CUBLAS_OP_N` (`cudakit-0.3.0/src/matmul.rs:707-747`). That is exactly the "TN" format.
+cuBLAS's m is our **outputs** and its k our **inputs**; our row count is cuBLAS's n, which C2
+does not constrain. The turbo encoder's INT8 products:
+
+| product | outputs (cuBLAS m) | inputs (cuBLAS k) | lda = ldb (INT8 bytes) | ldc (INT32 bytes) |
+|---|---|---|---|---|
+| fused QKV | 3840 | 1280 | 1280 | 15360 |
+| out | 1280 | 1280 | 1280 | 5120 |
+| fc1 | 5120 | 1280 | 1280 | 20480 |
+| fc2 | 1280 | 5120 | 5120 | 5120 |
+| cross K/V (per decoder layer) | 2560 | 1280 | 1280 | 10240 |
+
+All are multiples of 4 (C2) and of 16 bytes (C5). The cudakit patch refuses an INT8 spec that
+breaks C2 (non-TN, outputs or inputs not a multiple of 4, an epilogue, a non-INT32 output)
+before cuBLASLt sees it.
+
+**Consequences for the scheme.** (1) The epilogue is a separate `wq8` kernel reading INT32:
+`y = round_f16(f32(acc) · s_x[row] · s_w[col] + bias[col])`. Today's FP16 path already moves 6 bytes per
+output element (`wenc_fill_bias` writes the bias, the β = 1 product reads it and writes the
+result); the INT8 path moves 10 (INT32 written, INT32 read, FP16 written), and the quantize
+pass adds 3 bytes per input element (FP16 read, INT8 written). Over 32 turbo layers that is
+about 3.5 GB more per window, ~4 ms at the 3080 Ti's 912 GB/s, against ~34 ms of FP16 GEMM
+per window today (§1.1: 0.807 s / 24 windows). The
+§5.6 step 1 smoke therefore times **IMMA plus both passes**, not IMMA alone. (2) Where a kernel
+already writes the row (LayerNorm before QKV and fc1, GELU before fc2, the attention output
+before `out`), the quantize pass can later be fused into it; the plain pass comes first so the
+kernel leg has one reference. (3) Split-K reductions of an INT32 output are exact, so cudakit
+allows every reduction scheme for `Output::I32`, as for FP32.
 
 ### 5.3 Files (follow-up lane)
 

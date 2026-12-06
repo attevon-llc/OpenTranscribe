@@ -53,14 +53,6 @@ def reset_readiness_state() -> None:
     probe_engine._schema_ok_at = None
 
 
-def reset_sentence_splitter_state() -> None:
-    """Clear the latched splitter decision and the tokenizer cache."""
-    from app.services.search import sentence_splitter as ss
-
-    ss._nltk_load_failed = False
-    ss._nltk_tokenizers.clear()
-
-
 def reset_chat_leg_executor() -> None:
     """Drop the chat-leg executor singleton so a test can rebuild it with a different size."""
     from app.services.chat import legs

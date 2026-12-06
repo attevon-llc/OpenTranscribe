@@ -1,8 +1,8 @@
 """An unreadable NLTK corpus must degrade, never fail the transcription.
 
-NLTK is **not** in the ASR or diarization path. It powers sentence splitting,
-RAG chunking and topic extraction — every one of which has a working degraded
-mode (coarser segments, regex splitting, regex tokens). So a corpus that cannot
+NLTK is **not** in the ASR or diarization path. It powers transcript sentence splitting and
+topic extraction — each of which has a working degraded mode (coarser segments, regex
+tokens). Search chunking's splitter is in the engine and no longer reads NLTK in Python. So a corpus that cannot
 be read is a reason to produce a slightly worse transcript, never a reason to
 produce none.
 
@@ -32,7 +32,6 @@ from unittest.mock import patch
 import pytest
 
 from app.utils.nltk_offline import NLTK_CORPUS_UNAVAILABLE
-from tests import state_resets
 
 #: The real message nltk >=3.10 pathsec raises. Reproduced verbatim so a test
 #: failure is recognisable as the production symptom.
@@ -141,63 +140,3 @@ def test_tokenize_falls_back_to_regex(raised):
 
     assert tokens, "regex fallback produced no tokens"
     assert "budget" in tokens, f"regex fallback lost content: {tokens}"
-
-
-@pytest.mark.parametrize(
-    "raised",
-    [PermissionError(PATHSEC_MESSAGE), LookupError("Resource punkt_tab not found")],
-    ids=["pathsec-unreadable", "corpus-missing"],
-)
-def test_chunking_reaches_its_punkt_fallback_when_punkt_tab_is_unreadable(raised):
-    """``_load_punkt_model`` must try the second location, not bail on the first.
-
-    With the old ``except LookupError`` an unreadable ``punkt_tab`` escaped the
-    function outright, so the ``punkt`` fallback below it was dead code for that
-    failure mode even when it would have loaded fine.
-    """
-    from app.services.search import sentence_splitter
-
-    sentinel = object()
-    calls: list[str] = []
-
-    class _FakeNltkData:
-        def load(self, path: str):
-            calls.append(path)
-            if "punkt_tab" in path:
-                raise raised
-            return sentinel
-
-    result = sentence_splitter._load_punkt_model(_FakeNltkData(), "english")
-
-    assert len(calls) == 2, f"the punkt fallback was never attempted; calls={calls}"
-    assert result is sentinel, "the working fallback tokenizer was not returned"
-
-
-def test_chunking_latches_and_degrades_rather_than_raising():
-    """A wholly unreadable corpus yields the regex splitter, not an exception.
-
-    Also pins the latch (issue #449): once failed, the process stays on regex so
-    one re-index cannot chunk its corpus two different ways. That is why
-    repairing the corpus on disk needs a WORKER RESTART.
-    """
-    from app.services.search import sentence_splitter
-
-    state_resets.reset_sentence_splitter_state()
-    try:
-        with patch.object(
-            sentence_splitter,
-            "_load_punkt_model",
-            side_effect=PermissionError(PATHSEC_MESSAGE),
-        ):
-            first = sentence_splitter._get_nltk_tokenizer("english")
-        assert first is None, "expected the regex fallback signal (None)"
-        assert sentence_splitter._nltk_load_failed is True, "the failure did not latch"
-
-        # Latched: even a now-working corpus is not retried this process.
-        with patch.object(sentence_splitter, "_load_punkt_model", return_value=object()):
-            second = sentence_splitter._get_nltk_tokenizer("english")
-        assert second is None, (
-            "the latch was not honoured — chunk boundaries could change mid-reindex (#449)"
-        )
-    finally:
-        state_resets.reset_sentence_splitter_state()

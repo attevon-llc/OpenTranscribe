@@ -136,6 +136,11 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "
 speakrs = { version = "=0.8.1", default-features = false }
 base64 = "=0.22.1"
 
+# RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
+# spaCy's StringStore hash is MurmurHash64A, seed 1:
+# https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html
+murmur2 = "=0.1.0"
+
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
 ot-engine-core = { path = "crates/ot-engine-core" }

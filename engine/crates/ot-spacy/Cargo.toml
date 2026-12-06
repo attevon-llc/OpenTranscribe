@@ -12,3 +12,12 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+murmur2.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+serde.workspace = true
+serde_json.workspace = true

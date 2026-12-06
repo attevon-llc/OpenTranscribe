@@ -136,6 +136,9 @@
         selectedIndex = Math.max(selectedIndex - 1, -1);
         break;
       case 'Escape':
+        // A pending or in-flight fetch must not reopen the panel the user just dismissed.
+        debouncedFetch.cleanup();
+        abortController?.abort();
         showSuggestions = false;
         selectedIndex = -1;
         break;

@@ -193,9 +193,10 @@ def test_autocomplete_suggests_for_an_indexed_title_and_navigates_by_keyboard(
     box.press_sequentially(title[:9], delay=40)
 
     listbox = search_input.locator(SUGGESTIONS)
-    expect(listbox).to_be_visible(timeout=15000)
-    options = listbox.get_by_role("option")
-    assert options.count() >= 1
+    # Wait for the title suggestion itself: focusing the box already opens the recent-search
+    # hints in the same listbox, so its visibility alone does not mean the fetch answered.
+    options = listbox.get_by_role("option").filter(has_text=title[:9])
+    expect(options.first).to_be_visible(timeout=15000)
     expect(box).to_have_attribute("aria-expanded", "true")
     expect(options.first).to_have_attribute("aria-selected", "false")
 

@@ -94,11 +94,11 @@ If the model cannot be prepared, the page shows a **Neural search is degraded** 
 
 The Settings page no longer has a single model dropdown with **Apply & Re-index**. A model change is a *move* of one tenant, shown in the **Runs** panel, and it needs a model that an embedding server serves:
 
-1. Set `SEARCH_EMBEDDING_PROVIDER=remote` and list the servers in `SEARCH_EMBEDDING_REMOTE_URLS`, for example by starting the stack with `./opentr.sh start dev --with-embeddings=a,b` (see [Computing Embeddings Outside OpenSearch](#computing-embeddings-outside-opensearch) and [TEI embedding server](../operations/embeddings-server.md)). Without it, the page shows a banner and every move is refused.
+1. Keep `SEARCH_EMBEDDING_PROVIDER=remote` (the default) and list the servers in `SEARCH_EMBEDDING_REMOTE_URLS`, for example by starting the stack with `./opentr.sh start dev --with-embeddings=a,b` (see [Computing Embeddings Outside OpenSearch](#computing-embeddings-outside-opensearch) and [TEI embedding server](../operations/embeddings-server.md)). Without it, the page shows a banner and every move is refused.
 2. Under **Personal scope model**, pick a served model and click **Move to this model**, then confirm. Search keeps using the current model until the move finishes.
 3. To let organization administrators choose their own model, tick the models under **Models organizations may choose** and save. Until a list is saved they can only keep the personal scope's model.
 
-Under the default `opensearch` provider the deployment has one space and the page offers no model change. A whole-deployment rebuild with another model, once that model is registered and deployed in OpenSearch, remains an administrator API call (`POST /api/search/rebuild` with `model_name`; the neural model endpoints are under `/api/search/models/neural`).
+Under the legacy `opensearch` provider the deployment has one space and the page offers no model change. A whole-deployment rebuild with another model, once that model is registered and deployed in OpenSearch, remains an administrator API call (`POST /api/search/rebuild` with `model_name`; the neural model endpoints are under `/api/search/models/neural`).
 
 :::note[Initial setup]
 Fetching and deploying a model can take several minutes depending on its size and the connection. Monitor the OpenSearch and backend logs (`./opentr.sh logs opensearch`) if it seems stuck.
@@ -386,17 +386,24 @@ Only the seven models listed under Available Models can be selected. A model tha
 
 ### Computing Embeddings Outside OpenSearch
 
-`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. The default, `opensearch`, is
-everything above. `remote` sends text to an OpenAI-compatible `/v1/embeddings` server
-([text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference) is the
-reference; list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS`). The app then sends precomputed
+`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. Since v0.8.0 the default is
+`remote`, and with `SEARCH_EMBEDDING_REMOTE_URLS` left blank the server is the engine's own
+OpenAI-compatible `POST /v1/embeddings` (the engine at `DIAR_NATIVE_URL`, authenticated with the
+engine's internal secret file; no ML Commons model is registered and no libtorch model is
+downloaded). `opensearch` is the legacy path described above, kept for an install that chooses
+it. To use your own server instead, list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS` (and its key
+in `SEARCH_EMBEDDING_REMOTE_API_KEY`); the engine's secret is never sent to it.
+[text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference) stays a
+supported operator choice (`./opentr.sh start dev --with-embeddings`). The app then sends precomputed
 vectors and queries with `knn`, so indexing throughput scales with embedding servers instead of
 the OpenSearch node. A server on the same host or compose network is the normal case.
 
-Switching an existing index between `opensearch` and `remote` needs no re-embedding, and the app checks that: at startup it embeds
+Switching an existing index between `opensearch` and `remote` needs no re-embedding, and the app checks that: at startup (and on every bootstrap tick until it passes) it embeds
 a fixed probe set with the new provider and with the deployed OpenSearch model, and uses the new
-provider only if every pair reaches cosine 0.9999. Otherwise it stays on `opensearch` and logs an
-error. To pass, run text-embeddings-inference with `--dtype float32`; the app truncates each text
+provider only if every pair reaches cosine 0.9999. So an install upgraded from v0.7.x keeps its ML
+Commons model until the engine's vectors are accepted, then switches on its own; otherwise it
+stays on `opensearch` and logs an error. A fresh install has no ML Commons model, so there is
+nothing to compare and the engine is used from the first file. With text-embeddings-inference, run it with `--dtype float32`; the app truncates each text
 to the same 128-token window OpenSearch embeds.
 
 Embedding sees unredacted transcript text. A remote URL outside loopback, private (RFC1918),

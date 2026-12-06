@@ -508,8 +508,18 @@ resolve_backend_image() {
   echo "${DOCKERHUB_USERNAME:-davidamacey}/${repo}:${tag:-latest}"
 }
 
-# Ensure OpenSearch neural models are downloaded for offline capability
+# Ensure OpenSearch neural models are downloaded for offline capability.
+# v0.8.0 (FD-7): the engine embeds search text, so this libtorch artifact is fetched only for an
+# operator who chose the legacy ML Commons model (SEARCH_EMBEDDING_PROVIDER=opensearch).
 ensure_opensearch_models() {
+  local embedding_provider="${SEARCH_EMBEDDING_PROVIDER:-}"
+  if [ -z "$embedding_provider" ] && [ -f .env ]; then
+    embedding_provider=$(read_env_value SEARCH_EMBEDDING_PROVIDER .env)
+  fi
+  if [ "${embedding_provider:-remote}" != "opensearch" ]; then
+    echo "ℹ️  Search embeddings come from the engine; skipping the OpenSearch neural model download"
+    return 0
+  fi
   # Read MODEL_CACHE_DIR from .env if it exists
   local MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-}"
   if [ -z "$MODEL_CACHE_DIR" ] && [ -f .env ]; then

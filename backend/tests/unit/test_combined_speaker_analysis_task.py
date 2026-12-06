@@ -2,8 +2,8 @@
 
 Live caller confirmed: dispatched from the admin "reprocess all speakers" migration flow
 and from the online-ASR per-file path (module docstring); it is the batch/orchestrator
-pair that runs both the embedding model and the gender model over the same extracted
-audio in one pass, so a file's segments are only decoded once instead of twice.
+pair that runs the embedding model over the extracted audio and asks the engine for the
+file's genders in the same pass.
 
 Three things covered, following the ``test_speaker_attribute_migration_task.py``
 convention of driving real DB state and a structural Redis fake rather than asserting
@@ -11,7 +11,7 @@ only on mock call args:
 
 1. ``_combined_result_writer``'s own job — failure isolation between the two
    independent writers, and the two writers' counts summed — proven against a REAL
-   ``Speaker`` row for the gender half (the real ``_gender_result_writer``, unpatched)
+   ``Speaker`` row for the gender half (the real ``write_prepared_gender``, with the engine call faked)
    while the embedding half is stubbed (OpenSearch is out of scope for this module).
 2. ``migrate_speakers_combined_task`` — the orchestrator: already-running / lock-contention
    short-circuits, the zero-files skip, batch splitting (``_BATCH_SIZE = 25``) with the
@@ -40,7 +40,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services import migration_admin_notify
-from app.services.speaker_analysis_models import SegmentResult
+from app.services.speaker_gender import GenderVerdict
 from app.tasks import combined_speaker_analysis_task as cst
 from app.tasks import embedding_migration_v4_writer as emv4
 from app.tasks import speaker_attribute_migration_task as sat
@@ -219,13 +219,11 @@ def test_both_writers_succeed_and_their_counts_are_summed(monkeypatch, db_sessio
     monkeypatch.setattr(emv4, "_embedding_result_writer", lambda prepared, results: 3)
     monkeypatch.setattr(sat, "session_scope", lambda: _scope_yielding(db_session))
 
-    results = {
-        "gender": [
-            SegmentResult(model_name="gender", speaker_id=sp.id, value=("female", 0.8)),
-        ]
-    }
+    monkeypatch.setattr(
+        sat, "classify_speakers", lambda **kw: {sp.id: GenderVerdict("female", 0.8)}
+    )
 
-    total = cst._combined_result_writer(_prepared(mf, normal_user), results)
+    total = cst._combined_result_writer(_prepared(mf, normal_user), {})
 
     assert total == 3 + 1  # embedding stub count + one real gender prediction written
     db_session.expire_all()
@@ -246,12 +244,10 @@ def test_embedding_writer_failure_does_not_prevent_the_gender_write(
     monkeypatch.setattr(emv4, "_embedding_result_writer", _boom_embedding)
     monkeypatch.setattr(sat, "session_scope", lambda: _scope_yielding(db_session))
 
-    results = {
-        "gender": [SegmentResult(model_name="gender", speaker_id=sp.id, value=("male", 0.9))]
-    }
+    monkeypatch.setattr(sat, "classify_speakers", lambda **kw: {sp.id: GenderVerdict("male", 0.9)})
 
     with caplog.at_level(logging.ERROR, logger=cst.__name__):
-        total = cst._combined_result_writer(_prepared(mf, normal_user), results)
+        total = cst._combined_result_writer(_prepared(mf, normal_user), {})
 
     # Only the gender writer's count -- the embedding failure contributed nothing, but did
     # not raise out of _combined_result_writer either.
@@ -275,10 +271,10 @@ def test_gender_writer_failure_does_not_prevent_the_embedding_count(
 
     monkeypatch.setattr(emv4, "_embedding_result_writer", lambda prepared, results: 5)
 
-    def _boom_gender(prepared, results):
+    def _boom_gender(prepared):
         raise RuntimeError("db unavailable")
 
-    monkeypatch.setattr(sat, "_gender_result_writer", _boom_gender)
+    monkeypatch.setattr(sat, "write_prepared_gender", _boom_gender)
 
     with caplog.at_level(logging.ERROR, logger=cst.__name__):
         total = cst._combined_result_writer(_prepared(mf, normal_user), {"gender": []})
@@ -521,7 +517,6 @@ def test_batch_task_marks_complete_and_sends_the_completion_event_once_all_files
     mf_with_speakers = _media_file(db_session, normal_user)
     cst.combined_migration_progress.start_migration(total_files=2, task_id="t")
 
-    import app.services.speaker_attribute_service as attr_svc
     import app.services.speaker_embedding_service as embedding_svc
     import app.tasks.migration_pipeline as mp
 
@@ -532,10 +527,9 @@ def test_batch_task_marks_complete_and_sends_the_completion_event_once_all_files
 
     monkeypatch.setattr(mp, "prepare_file", _fake_prepare)
     monkeypatch.setattr(embedding_svc, "get_cached_embedding_service", lambda: object())
-    monkeypatch.setattr(attr_svc, "get_cached_attribute_service", lambda: object())
 
     def _fake_pipeline(**kwargs):
-        assert kwargs["runner"].model_names == ["embedding", "gender"]
+        assert kwargs["runner"].model_names == ["embedding"]
         assert kwargs["min_duration"] == cst.SPEAKER_SHORT_SEGMENT_MIN_DURATION
         for fuuid, _prepared_file in kwargs["prepared_files"]:
             kwargs["on_file_success"](fuuid)

@@ -2,13 +2,9 @@
 Protocol, adapters, and multi-model runner for speaker analysis pipelines.
 
 Provides a unified interface for running one or more speaker analysis models
-(embedding extraction, gender detection) on the same audio segments. Audio
-is loaded once by I/O threads and fed to each model back-to-back.
-
-Three operational modes:
-  Mode 1 — Embedding only: MultiModelRunner([EmbeddingModelAdapter(...)])
-  Mode 2 — Gender only:    MultiModelRunner([GenderModelAdapter(...)])
-  Mode 3 — Combined:       MultiModelRunner([EmbeddingModelAdapter(...), GenderModelAdapter(...)])
+(embedding extraction) on the same audio segments. Audio is loaded once by I/O
+threads and fed to each model back-to-back. Gender is not a model here: the engine
+classifies it (``services/speaker_gender.py``).
 """
 
 import logging
@@ -29,17 +25,13 @@ class SegmentResult:
 
     model_name: str
     speaker_id: int
-    value: Any  # np.ndarray for embeddings, tuple[str, float] for gender
+    value: Any  # np.ndarray for embeddings
 
 
 @runtime_checkable
 class SpeakerAnalysisModel(Protocol):
-    """Interface for speaker analysis models.
-
-    Both embedding and gender models accept the same input (1-D float32
-    numpy audio at 16kHz) and produce per-speaker results. The only
-    difference is the output shape.
-    """
+    """Interface for speaker analysis models: 1-D float32 numpy audio at 16kHz in, a
+    per-speaker result out."""
 
     name: str
     min_segment_duration: float
@@ -86,38 +78,6 @@ class EmbeddingModelAdapter:
             )
         except (RuntimeError, ValueError, TypeError) as e:
             logger.warning("Embedding extraction failed: %s", e, exc_info=True)
-            return None
-
-    def cleanup(self) -> None:
-        self._service.cleanup()
-
-
-class GenderModelAdapter:
-    """Wraps SpeakerAttributeService for the SpeakerAnalysisModel protocol.
-
-    Feeds numpy audio directly to wav2vec2 feature extractor → gender
-    classification.
-    """
-
-    name = "gender"
-    min_segment_duration = 1.0
-
-    def __init__(self, attribute_service: Any) -> None:
-        self._service = attribute_service
-
-    def process_audio(self, audio_np: np.ndarray, sample_rate: int) -> tuple[str, float] | None:
-        """Run gender classification on audio segment.
-
-        Returns:
-            (gender, confidence) tuple or None on failure.
-        """
-        if len(audio_np) < sample_rate:  # Skip clips under 1s
-            return None
-        try:
-            result: tuple[str, float] | None = self._service._run_inference(audio_np)
-            return result
-        except (RuntimeError, ValueError, TypeError) as e:
-            logger.warning("Gender inference failed: %s", e, exc_info=True)
             return None
 
     def cleanup(self) -> None:

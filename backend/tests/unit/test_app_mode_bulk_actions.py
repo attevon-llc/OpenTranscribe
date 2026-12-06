@@ -25,6 +25,15 @@ from app.services.search.indexing.bulk import BulkIndexMixin
 
 pytestmark = pytest.mark.unit
 
+
+@pytest.fixture(autouse=True)
+def _legacy_opensearch_provider(monkeypatch):
+    """This module pins the legacy ML Commons path; the shipped default is now ``remote``."""
+    from app.core.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "SEARCH_EMBEDDING_PROVIDER", "opensearch")
+
+
 _SPEC = EmbeddingSpec(
     model="sentence-transformers/all-MiniLM-L6-v2",
     revision="abc123",

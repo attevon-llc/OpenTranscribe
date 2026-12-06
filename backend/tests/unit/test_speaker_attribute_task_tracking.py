@@ -23,8 +23,8 @@ needs and the direct-call form does not provide.
 from __future__ import annotations
 
 import datetime
-import time
 
+from app.engine_client.errors import EngineDeadlineError
 from app.models.media import MediaFile
 from app.tasks import speaker_attribute_task as sat
 from tests.fixtures.redis_fakes import RedisDownExceptFor
@@ -71,9 +71,9 @@ def test_already_predicted_skip_path_creates_skipped_task_row(
 
     def fake_inference(*args, **kwargs):
         called["inference"] = True
-        return {}, {}
+        return {}
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", fake_inference)
+    monkeypatch.setattr(sat, "classify_speakers", fake_inference)
 
     result = sat.detect_speaker_attributes_task.apply(
         args=[str(media_file.uuid), normal_user.id]
@@ -116,9 +116,9 @@ def test_duplicate_in_progress_skip_path_creates_skipped_task_row(
 
     def fake_inference(*args, **kwargs):
         called["inference"] = True
-        return {}, {}
+        return {}
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", fake_inference)
+    monkeypatch.setattr(sat, "classify_speakers", fake_inference)
 
     result = sat.detect_speaker_attributes_task.apply(
         args=[str(media_file.uuid), normal_user.id]
@@ -138,9 +138,9 @@ def test_failure_path_creates_failed_task_row(db_session, normal_user, tracking_
     media_file, _ = make_file_with_speech(db_session, normal_user)
 
     def boom(*args, **kwargs):
-        raise RuntimeError("ffmpeg segment fetch failed")
+        raise RuntimeError("segment selection failed")
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", boom)
+    monkeypatch.setattr(sat, "classify_speakers", boom)
 
     result = sat.detect_speaker_attributes_task.apply(
         args=[str(media_file.uuid), normal_user.id]
@@ -151,46 +151,34 @@ def test_failure_path_creates_failed_task_row(db_session, normal_user, tracking_
     task = task_row_for(db_session, media_file.id)
     assert task is not None, "a failed run left no Task row"
     assert task.status == "failed"
-    assert task.error_message and "ffmpeg segment fetch failed" in task.error_message
+    assert task.error_message and "segment selection failed" in task.error_message
     assert task.completed_at is not None
 
 
-def test_stalled_model_load_fails_fast_instead_of_hanging(
+def test_an_engine_call_past_its_deadline_fails_the_task_with_the_timeout_message(
     db_session, normal_user, tracking_env, monkeypatch
 ):
-    """A wedged HuggingFace Hub call must surface as a bounded, clear error.
+    """A stalled engine surfaces as a bounded, clear error (issue #622's stall class).
 
-    ``Wav2Vec2*.from_pretrained`` has no wall-clock bound of its own (see
-    ``_load_models_with_timeout``'s docstring) — this is the defensive fix for
-    the live stall observed in issue #622: 0% CPU for 8+ minutes before the
-    task's hard `time_limit` killed it with no useful signal. The fake service
-    below stands in for that stall with a `time.sleep`, and the test proves
-    the task gives up in roughly the (patched, short) timeout window rather
-    than anywhere near the sleep duration or the real 60s default.
+    The gRPC deadline replaces the old model-load timeout: the call cannot outlive it, and
+    the failure is recorded with the engine's own words instead of a task that sits at 0% CPU
+    until the Celery hard time limit.
     """
     media_file, _ = make_file_with_speech(db_session, normal_user)
-    monkeypatch.setattr(sat, "_MODEL_LOAD_TIMEOUT_SECONDS", 1)
 
-    class _HangingService:
-        def load_models(self):
-            time.sleep(5)  # stands in for a stalled network call
+    def deadline(*args, **kwargs):
+        raise EngineDeadlineError("Deadline Exceeded", status="DEADLINE_EXCEEDED")
 
-    monkeypatch.setattr(
-        "app.services.speaker_attribute_service.get_cached_attribute_service",
-        lambda: _HangingService(),
-    )
+    monkeypatch.setattr(sat, "classify_speakers", deadline)
 
-    started = time.monotonic()
     result = sat.detect_speaker_attributes_task.apply(
         args=[str(media_file.uuid), normal_user.id]
     ).get()
-    elapsed = time.monotonic() - started
 
     assert result["status"] == "error"
-    assert "did not complete within" in result["message"]
-    assert elapsed < 4, f"the timeout did not bound the wait: took {elapsed:.1f}s"
+    assert "Deadline Exceeded" in result["message"]
 
     task = task_row_for(db_session, media_file.id)
     assert task is not None
     assert task.status == "failed"
-    assert task.error_message and "did not complete within" in task.error_message
+    assert task.error_message and "Deadline Exceeded" in task.error_message

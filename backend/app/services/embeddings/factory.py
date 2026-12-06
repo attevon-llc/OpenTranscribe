@@ -19,9 +19,9 @@ from app.services.ingest_artifacts.sizing import EMBEDDING_MAX_WORDPIECES
 from . import parity_state
 from .base import EmbeddingProvider
 from .egress import assert_endpoints_allowed
+from .endpoint import remote_endpoints
 from .opensearch_adapter import OpenSearchEmbeddingProvider
 from .remote_adapter import RemoteEmbeddingProvider
-from .remote_adapter import parse_urls
 from .types import PROVIDER_OPENSEARCH
 from .types import PROVIDER_REMOTE
 from .types import SPACE_TYPE
@@ -74,14 +74,14 @@ def build_provider(name: str, spec: EmbeddingSpec) -> EmbeddingProvider:
 
     Raises:
         EmbeddingEgressRefusedError: A remote URL is public and egress is not allowed.
-        ValueError: ``remote`` with no URL configured.
+        ValueError: The engine secret file is named but unusable.
     """
     if name == PROVIDER_REMOTE:
-        urls = parse_urls(settings.SEARCH_EMBEDDING_REMOTE_URLS)
-        if not urls:
-            raise ValueError("SEARCH_EMBEDDING_PROVIDER=remote needs SEARCH_EMBEDDING_REMOTE_URLS")
-        assert_endpoints_allowed(urls, allow_remote=settings.SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS)
-        return RemoteEmbeddingProvider(spec, urls, settings.SEARCH_EMBEDDING_REMOTE_API_KEY)
+        endpoints = remote_endpoints()
+        assert_endpoints_allowed(
+            endpoints.urls, allow_remote=settings.SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS
+        )
+        return RemoteEmbeddingProvider(spec, endpoints.urls, endpoints.api_key)
     return OpenSearchEmbeddingProvider(spec)
 
 

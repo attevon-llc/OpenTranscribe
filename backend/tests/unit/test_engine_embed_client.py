@@ -122,6 +122,42 @@ def test_a_single_window_has_no_quality_figure(engine):
     assert results[0].status == "ok" and results[0].quality is None
 
 
+def test_gender_is_requested_only_when_asked_and_comes_back_per_item(engine):
+    engine.embed_script = lambda r, c: _reply(
+        pb.EmbedVector(
+            item_id="a",
+            vector=[1.0],
+            windows_used=2,
+            gender=pb.Gender(label="female", confidence=0.91, windows=2),
+        ),
+        pb.EmbedVector(item_id="b", vector=[1.0], windows_used=1),
+    )
+    results, _ = _call(
+        [EmbedItem("a", ((0.0, 2.0),)), EmbedItem("b", ((0.0, 2.0),))], request_gender=True
+    )
+    (request,) = engine.embed_requests
+    assert request.request_gender and "embed.gender" in request.required_features
+    gender = results[0].gender
+    assert gender is not None and (gender.label, gender.windows) == ("female", 2)
+    assert gender.confidence == pytest.approx(0.91)
+    assert results[1].gender is None, "no verdict for an item the engine could not classify"
+
+
+def test_a_plain_embed_never_asks_for_gender(engine):
+    engine.embed_script = lambda r, c: _reply(pb.EmbedVector(item_id="a", vector=[1.0]))
+    results, _ = _call([EmbedItem("a", ((0.0, 2.0),))])
+    (request,) = engine.embed_requests
+    assert not request.request_gender and "embed.gender" not in request.required_features
+    assert results[0].gender is None
+
+
+def test_gender_against_an_engine_without_the_feature_is_refused_before_the_call(engine):
+    engine.features = [f for f in engine.features if f != "embed.gender"]
+    with pytest.raises(errors.EngineFeatureMissingError):
+        _call([EmbedItem("a", ((0.0, 2.0),))], request_gender=True)
+    assert engine.embed_requests == []
+
+
 def _abort(code: grpc.StatusCode, retry_s: int | None):
     def script(request, context):
         details = []

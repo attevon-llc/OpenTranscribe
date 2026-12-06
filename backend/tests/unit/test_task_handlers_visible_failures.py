@@ -113,7 +113,7 @@ def test_combined_writer_embedding_failure_logs_traceback_and_gender_still_runs(
         raise OSError("opensearch down")
 
     monkeypatch.setattr(embedding_migration_v4_writer, "_embedding_result_writer", _boom)
-    monkeypatch.setattr(speaker_attribute_migration_task, "_gender_result_writer", lambda p, r: 3)
+    monkeypatch.setattr(speaker_attribute_migration_task, "write_prepared_gender", lambda p: 3)
     prepared = PreparedFile(
         file_uuid="abcdef0123456789",
         audio_source="audio-not-read-by-this-test.wav",

@@ -20,6 +20,17 @@ from __future__ import annotations
 import logging
 import subprocess
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _legacy_opensearch_provider(monkeypatch):
+    """This module pins the legacy ML Commons path; the shipped default is now ``remote``."""
+    from app.core.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "SEARCH_EMBEDDING_PROVIDER", "opensearch")
+
+
 #: A pg_dump stderr shape carrying PGHOST/PGUSER/the database name.
 PG_DUMP_SENTINEL = "PGHOST=db-internal.corp PGUSER=postgres_admin dbname=opentranscribe_prod"
 #: A host filesystem / mount path.

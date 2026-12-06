@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import uuid as uuid_mod
 from contextlib import contextmanager
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -19,6 +18,7 @@ from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.services import system_settings_service
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
+from app.services.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_task as sat
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 
@@ -191,20 +191,14 @@ def task_env(db_session, monkeypatch):
         "app.services.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
-    minio = MagicMock()
-    minio.presigned_get_object.return_value = "http://minio.invalid/a.mp4"
-    monkeypatch.setattr("app.services.minio_service.minio_client", minio)
-    monkeypatch.setattr(
-        "app.services.speaker_attribute_service.get_cached_attribute_service",
-        lambda: MagicMock(),
-    )
     calls = {"inference": 0}
 
-    def fake_inference(audio_source, work_items, service, audio_stream_index=None):
+    def fake_inference(**kwargs):
         calls["inference"] += 1
-        return {work_items[0][0]: {"male": 0.9, "female": 0.1}}, {work_items[0][0]: 1}
+        speaker_id = next(iter(kwargs["segments"]))[0]
+        return {speaker_id: GenderVerdict("male", 0.9)}
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", fake_inference)
+    monkeypatch.setattr(sat, "classify_speakers", fake_inference)
     return calls
 
 

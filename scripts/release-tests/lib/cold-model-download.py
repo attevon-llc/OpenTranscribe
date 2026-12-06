@@ -71,9 +71,6 @@ HF_REPOS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
         ),
     ),
     'reranker': (('cross-encoder/ms-marco-MiniLM-L-6-v2', ST, ('config.json', ANY_WEIGHT)),),
-    'speaker-attributes': (
-        ('prithivMLmods/Common-Voice-Gender-Detection', HUB, ('config.json', ANY_WEIGHT)),
-    ),
     'redaction': (
         ('knowledgator/gliner-pii-base-v1.0', HUB, ('gliner_config.json', 'pytorch_model.bin')),
         ('unitary/toxic-bert', HUB, ('config.json', ANY_WEIGHT)),

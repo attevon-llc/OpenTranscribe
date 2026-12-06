@@ -308,7 +308,6 @@ PLDA weights bundled together — **~500MB total**.
 Plus, downloaded by `scripts/download-models.sh`:
 - WhisperX transcription models — the largest single item, and the one that
   varies most with `WHISPER_MODEL`
-- The wav2vec2 gender classifier (speaker attributes; OpenTranscribe runs no alignment model)
 - NLTK tokenizers and sentence-transformers embeddings
 - Chat reranker (cross-encoder, used by RAG chat)
 - OpenSearch neural-search models

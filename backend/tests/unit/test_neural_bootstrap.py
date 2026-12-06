@@ -30,6 +30,14 @@ from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
 from app.services.search import neural_bootstrap as nb
 
 
+@pytest.fixture(autouse=True)
+def _legacy_opensearch_provider(monkeypatch):
+    """This module pins the legacy ML Commons path; the shipped default is now ``remote``."""
+    from app.core.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "SEARCH_EMBEDDING_PROVIDER", "opensearch")
+
+
 class _FakeRedis:
     """Minimal in-memory stand-in for the redis calls ``run_bootstrap_tick`` makes."""
 
@@ -325,3 +333,40 @@ def test_managed_mode_short_circuits(monkeypatch):
     ml_service.set_active_model_id.assert_called_once_with("abc123")
     ml_service.configure_ml_settings.assert_not_called()
     ml_service.ensure_model_deployed.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# The app provider (the engine, by default): space health only after acceptance
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("accepted", "state", "space_checks"), [(True, "ok", 1), (False, "degraded", 0)]
+)
+def test_space_health_runs_only_for_an_accepted_app_provider(
+    monkeypatch, accepted, state, space_checks
+):
+    """A refused provider leaves the ML Commons fallback serving; its index must not be flagged.
+
+    The space check compares the live index with what the configured server serves, and it
+    publishes a mismatch that turns that space's semantic leg off. Run against an engine that
+    parity refused, it would switch off the very index the fallback is still answering from.
+    """
+    from app.services.embeddings.parity_state import PARITY_OK
+    from app.services.embeddings.parity_state import PARITY_REFUSED
+    from app.services.embeddings.parity_state import ParityVerdict
+
+    verdict = ParityVerdict(PARITY_OK if accepted else PARITY_REFUSED, accepted, None, "x")
+    calls: list[int] = []
+
+    def fake_space_checks() -> list:
+        calls.append(1)
+        return []
+
+    monkeypatch.setattr("app.services.embeddings.parity.run_startup_check", lambda: verdict)
+    monkeypatch.setattr("app.services.search.space_health.run_space_checks", fake_space_checks)
+
+    result = nb._bootstrap_app_provider()
+
+    assert result.state == state
+    assert len(calls) == space_checks

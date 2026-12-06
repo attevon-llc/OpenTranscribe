@@ -18,9 +18,8 @@ import logging
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.config import settings
 from app.services.embeddings import registry
-from app.services.embeddings.remote_adapter import parse_urls
+from app.services.embeddings.endpoint import remote_endpoints
 from app.services.embeddings.space import SpaceIdentity
 from app.services.embeddings.space import identity_from_meta
 from app.services.embeddings.truncation import tokenizer_sha256
@@ -46,16 +45,14 @@ def run_space_checks() -> list[registry.SpaceCheck]:
     """Compare every live index's recorded identity with what is served; publish the verdicts.
 
     Returns:
-        The published checks; empty when nothing was published (no remote URL, or an index or
-        the database could not be read).
+        The published checks; empty when nothing was published (the endpoint could not be resolved, or an index
+        or the database could not be read).
     """
-    urls = parse_urls(settings.SEARCH_EMBEDDING_REMOTE_URLS)
-    if not urls:
-        return []
     try:
+        endpoints = remote_endpoints()
         served = registry.discover(
-            urls,
-            probe=registry.HttpServerProbe(settings.SEARCH_EMBEDDING_REMOTE_API_KEY),
+            list(endpoints.urls),
+            probe=registry.HttpServerProbe(endpoints.api_key),
             tokenizer_sha=tokenizer_sha256,
         )
         checks: list[registry.SpaceCheck] = []
@@ -66,7 +63,7 @@ def run_space_checks() -> list[registry.SpaceCheck]:
             if topology.live_index(space_key=space_key) is None:
                 continue  # no family under this name (the original family's space)
             checks.append(registry.check_space(space_key, _live_identity(space_key), served))
-    except (OpenSearchException, SQLAlchemyError):
+    except (OpenSearchException, SQLAlchemyError, ValueError):
         logger.warning(
             "Space health check could not read its inputs; verdicts unchanged", exc_info=True
         )

@@ -35,3 +35,6 @@ pub mod scheduler;
 
 #[cfg(feature = "parakeet-backend")]
 pub use backend::ParakeetBackend;
+
+#[cfg(feature = "parakeet")]
+pub mod scriptrs_glue;

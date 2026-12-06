@@ -12,8 +12,11 @@
 //!     --out /tmp/sample_short.hyp.json
 //! ```
 //!
-//! Real backends register in [`backend_for`]: Parakeet behind the feature `parakeet`, Whisper
-//! behind `ct2` / `ct2-cuda`. `--vad silero` needs `--silero-model` (faster-whisper 1.2.1's
+//! Real backends register in [`backend_for`]: Parakeet behind the feature `parakeet`
+//! (`--backend parakeet-tdt-0_6b-v3`, with `--model-dir`: the pinned `model.safetensors` and its
+//! vocabulary), Whisper behind `ct2` / `ct2-cuda`. Parakeet is loaded through L2-C's registry
+//! under a VRAM governor whose budget is `--vram-budget-mb`; it needs the patched scriptrs
+//! (engine/README.md, "Patched upstream crates"). `--vad silero` needs `--silero-model` (faster-whisper 1.2.1's
 //! `silero_vad_v6.onnx`) and ONNX Runtime (`--ort-library` or `ORT_DYLIB_PATH`).
 
 use std::path::{Path, PathBuf};
@@ -23,7 +26,7 @@ use std::time::Duration;
 use clap::{Parser, ValueEnum};
 use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx, word_per_second};
 use ot_engine_asr::{
-    AsrBackend, AsrError, AsrOptions, PcmRead, PcmSource, Segment, Submission, Task, WindowPlanner,
+    AsrBackend, AsrError, AsrOptions, PcmRead, Segment, Submission, Task, WindowPlanner,
     WindowResult, WindowSpec, validate_words, window_channel,
 };
 use ot_engine_vad::silero::{SileroOptions, SileroV6};
@@ -75,6 +78,18 @@ struct Args {
     /// Seconds of audio made readable per step, as a decoder would.
     #[arg(long, default_value_t = 30)]
     step_s: u32,
+    /// Parakeet: the directory holding `model.safetensors` and the vocabulary file.
+    #[arg(long)]
+    model_dir: Option<PathBuf>,
+    /// Parakeet: where scriptrs' expected layout is staged as symlinks.
+    #[arg(long)]
+    stage_dir: Option<PathBuf>,
+    /// Parakeet: the VRAM governor's budget, MB.
+    #[arg(long, default_value_t = 10_000)]
+    vram_budget_mb: u64,
+    /// Parakeet: the timing offset to calibrate with, ms; default the descriptor's.
+    #[arg(long)]
+    timing_offset_ms: Option<i32>,
 }
 
 fn options(pairs: &[String]) -> Result<AsrOptions, BoxError> {
@@ -106,19 +121,91 @@ fn options(pairs: &[String]) -> Result<AsrOptions, BoxError> {
 }
 
 /// The backends this binary was built with.
-fn backend_for(id: &str) -> Result<Box<dyn AsrBackend>, BoxError> {
+fn backend_for(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
+    // Only the Parakeet arm reads the arguments.
+    #[cfg(not(feature = "parakeet"))]
+    let _ = args;
     match id {
         "fake" => Ok(Box::new(FakeBackend::new(
             Arc::new(word_per_second),
             64,
             Duration::ZERO,
         ))),
+        #[cfg(feature = "parakeet")]
+        "parakeet-tdt-0_6b-v2" | "parakeet-tdt-0_6b-v3" => parakeet(id, args),
         other => Err(format!(
             "backend {other:?} is not built into this binary (Parakeet needs the feature \
              `parakeet`, Whisper `ct2` or `ct2-cuda`)"
         )
         .into()),
     }
+}
+
+/// Parakeet through the registry and a governor with `--vram-budget-mb` to give out.
+#[cfg(feature = "parakeet")]
+fn parakeet(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
+    use ot_engine_asr::Descriptors;
+    use ot_engine_asr::parakeet::ParakeetBackend;
+    use ot_engine_asr::parakeet::config::ParakeetConfig;
+    use ot_engine_asr::parakeet::scriptrs_glue::{ScriptrsFactory, Version};
+    use ot_engine_gpu::fake::FakeProbe;
+    use ot_engine_gpu::{
+        EvictingGovernor, ModelRegistry, RegistrySettings, Residency, SystemClock, VramBudget,
+    };
+
+    let mut descriptor = Descriptors::embedded()?.by_engine_id(id)?.clone();
+    if let Some(offset) = args.timing_offset_ms {
+        descriptor.timing_offset_ms = offset;
+    }
+    let model_dir = args
+        .model_dir
+        .clone()
+        .ok_or("--model-dir is required for Parakeet")?;
+    let stage_dir = args
+        .stage_dir
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("ot-parakeet-stage"));
+    let version = Version::from_engine_id(id).ok_or("not a Parakeet id")?;
+    let mut config = ParakeetConfig::new(model_dir, stage_dir, 1200);
+    for pair in &args.family_opts {
+        if let Some((key, value)) = pair.split_once('=') {
+            match key {
+                "max_batch" => config.scheduler.max_batch = value.parse()?,
+                "decoder_rows" => config.scheduler.decoder_rows = value.parse()?,
+                "cache_budget_mb" => config.scheduler.cache_budget_mb = value.parse()?,
+                "max_slices_in_flight" => config.max_slices_in_flight = value.parse()?,
+                _ => {}
+            }
+        }
+    }
+    let budget = VramBudget {
+        vram_budget_mb: args.vram_budget_mb,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let gib = 1u64 << 30;
+    let governor = Arc::new(EvictingGovernor::new(
+        budget,
+        Arc::new(FakeProbe::new(64 * gib, 64 * gib)),
+    )?);
+    let registry = ModelRegistry::new(
+        governor,
+        Arc::new(SystemClock),
+        RegistrySettings {
+            min_residency: Duration::ZERO,
+            load_wait: Duration::from_secs(60),
+            load_order: Vec::new(),
+        },
+    );
+    let factory = Arc::new(ScriptrsFactory::new(version, config.clone()));
+    Ok(Box::new(ParakeetBackend::start(
+        descriptor,
+        config,
+        registry,
+        Residency::Lazy,
+        factory,
+    )?))
 }
 
 fn read_wav(path: &Path) -> Result<Vec<f32>, BoxError> {
@@ -157,7 +244,7 @@ fn vad_model(args: &Args) -> Result<Box<dyn VadModel>, BoxError> {
 /// Submits `windows`, waiting out `Busy` by collecting results that are already done.
 fn submit_all(
     backend: &dyn AsrBackend,
-    run: &mut Run<'_>,
+    run: &mut Run,
     windows: Vec<WindowSpec>,
 ) -> Result<(), BoxError> {
     if windows.is_empty() {
@@ -169,7 +256,7 @@ fn submit_all(
             windows: pending.clone(),
             sink: run.sink.clone(),
         };
-        match backend.submit(&run.ctx, PcmSource::Host(run.pcm), &run.opts, work) {
+        match backend.submit_shared(&run.ctx, run.pcm.clone(), &run.opts, work) {
             Ok(()) => {
                 run.submitted += pending.len();
                 return Ok(());
@@ -185,9 +272,9 @@ fn submit_all(
     }
 }
 
-struct Run<'a> {
+struct Run {
     ctx: ot_engine_core::JobCtx,
-    pcm: &'a FakePcm,
+    pcm: Arc<FakePcm>,
     opts: AsrOptions,
     sink: ot_engine_asr::WindowSink,
     stream: ot_engine_asr::WindowStream,
@@ -196,7 +283,7 @@ struct Run<'a> {
     received: usize,
 }
 
-impl Run<'_> {
+impl Run {
     fn receive_one(&mut self) -> Result<(), BoxError> {
         let outcome = self
             .stream
@@ -258,7 +345,7 @@ fn hypothesis(
 fn main() -> Result<(), BoxError> {
     let args = Args::parse();
     let opts = options(&args.family_opts)?;
-    let backend = backend_for(&args.backend)?;
+    let backend = backend_for(&args.backend, &args)?;
     let samples = read_wav(&args.audio)?;
     let total = samples.len();
     #[expect(
@@ -266,12 +353,12 @@ fn main() -> Result<(), BoxError> {
         reason = "sample counts stay far below 2^52"
     )]
     let audio_len_s = total as f64 / f64::from(SAMPLE_RATE);
-    let pcm = FakePcm::growing(samples);
+    let pcm = Arc::new(FakePcm::growing(samples));
     let (ctx, _permit) = job_ctx(CancellationToken::new())?;
     let (sink, stream) = window_channel(64);
     let mut run = Run {
         ctx,
-        pcm: &pcm,
+        pcm: Arc::clone(&pcm),
         opts,
         sink,
         stream,
@@ -280,12 +367,16 @@ fn main() -> Result<(), BoxError> {
         received: 0,
     };
 
+    let began = std::time::Instant::now();
+    let mut scan_time = Duration::ZERO;
     let mut planner: Box<dyn WindowPlanner> = backend.planner(&run.opts);
     let mut scan = VadScan::new(vad_model(&args)?, DEFAULT_BLOCK_FRAMES);
     let step = usize::try_from(args.step_s.max(1) * SAMPLE_RATE)?;
     while !scan.is_finished() {
         pcm.advance(step);
-        scan.advance(&pcm)?;
+        let scanning = std::time::Instant::now();
+        scan.advance(pcm.as_ref())?;
+        scan_time += scanning.elapsed();
         let windows = planner.push(scan.frames(), pcm.watermark());
         submit_all(backend.as_ref(), &mut run, windows)?;
     }
@@ -295,6 +386,19 @@ fn main() -> Result<(), BoxError> {
         run.receive_one()?;
     }
 
+    let wall = began.elapsed();
+    let (queue_s, compute_s) = run.results.iter().fold((0.0, 0.0), |(q, c), r| {
+        (q + r.stats.queue_s, c + r.stats.compute_s)
+    });
+    println!(
+        "{}",
+        json!({"wall_s": wall.as_secs_f64(), "vad_scan_s": scan_time.as_secs_f64(),
+               "audio_s": audio_len_s, "rtf": audio_len_s / wall.as_secs_f64(),
+               "rtf_without_vad_scan": audio_len_s / (wall - scan_time).as_secs_f64(),
+               "windows": run.results.len(), "sum_queue_s": queue_s, "sum_compute_s": compute_s,
+               "h2d_bytes": run.results.iter().map(|r| r.stats.h2d_bytes).sum::<u64>(),
+               "d2h_bytes": run.results.iter().map(|r| r.stats.d2h_bytes).sum::<u64>()})
+    );
     run.results.sort_by_key(|r| r.index);
     let segments: Vec<Segment> = run
         .results

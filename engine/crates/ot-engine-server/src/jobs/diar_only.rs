@@ -15,7 +15,7 @@ use ot_engine_core::{EngineError, JobCtx, Stage, StageError, StageName};
 use ot_engine_diar::{DiarDone, DiarJob, DiarOptions, Diarization};
 use ot_engine_proto::v1 as pb;
 
-use crate::grpc::convert::stage_timings;
+use crate::grpc::convert::{stage_timings, wire_gender};
 use crate::ingest::{self, Ingest};
 
 /// The shortest overlap region returned when the request names none (the Python default).
@@ -168,16 +168,7 @@ pub(crate) fn speaker_gender(d: &Diarization) -> std::collections::HashMap<Strin
     d.gender
         .iter()
         .flatten()
-        .map(|(label, g)| {
-            (
-                label.to_string(),
-                pb::Gender {
-                    label: g.label.clone(),
-                    confidence: g.confidence,
-                    windows: g.windows,
-                },
-            )
-        })
+        .map(|(label, g)| (label.to_string(), wire_gender(g)))
         .collect()
 }
 

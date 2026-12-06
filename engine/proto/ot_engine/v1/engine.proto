@@ -711,6 +711,9 @@ message EmbedRequest {
   bytes fairness_key = 6;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 7;
+  // Classify each item's gender from its windows (biometric data; the caller's privacy gates
+  // apply first). Needs `embed.gender`; an engine without a gender model returns no genders.
+  bool request_gender = 8;
 }
 
 // One vector to compute.
@@ -753,6 +756,8 @@ message EmbedVector {
   uint32 windows_used = 4;
   // Why there is no vector; UNSPECIFIED when there is one.
   SkipReason skipped = 5;
+  // The item's gender, when requested, a gender model is loaded and a window was long enough.
+  optional Gender gender = 6;
 }
 
 // ---------------------------------------------------------------------------------------------

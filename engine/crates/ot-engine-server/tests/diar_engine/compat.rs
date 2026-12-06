@@ -117,7 +117,7 @@ async fn health_and_capacity_report_the_gender_model_only_when_it_is_loaded() {
     let j: Value = serde_json::from_str(&body).expect("json");
     assert_eq!(j["models_gender"], true);
     let features = j["features"].as_array().expect("features");
-    assert!(features.contains(&json!("jobs.gender")));
+    assert!(features.contains(&json!("jobs.gender")) && features.contains(&json!("embed.gender")));
     e.stop().await;
 }
 
@@ -390,7 +390,7 @@ async fn health_carries_the_fields_the_client_reads_and_readyz_is_ready() {
     assert_eq!(j["models_gender"], false);
     let features = j["features"].as_array().expect("features");
     assert!(
-        !features.contains(&json!("jobs.gender")),
+        !features.contains(&json!("jobs.gender")) && !features.contains(&json!("embed.gender")),
         "no model, no gender features"
     );
     assert_eq!(j["engine"], "ot-engine");

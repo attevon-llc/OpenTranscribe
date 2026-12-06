@@ -29,6 +29,7 @@ pub const CONTRACT_VERSION: (u32, u32) = (1, 0);
 /// whose tests check it against this list).
 pub const FEATURES: &[&str] = &[
     "admin.capacity",
+    "embed.gender",
     "embed.quality",
     "embed.windows",
     "jobs.asr",

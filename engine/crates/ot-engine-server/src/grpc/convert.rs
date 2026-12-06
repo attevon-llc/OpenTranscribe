@@ -161,6 +161,16 @@ pub fn wire_events(
     }
 }
 
+/// A gender verdict as the wire's `Gender`.
+#[must_use]
+pub fn wire_gender(g: &ot_engine_diar::types::Gender) -> pb::Gender {
+    pb::Gender {
+        label: g.label.clone(),
+        confidence: g.confidence,
+        windows: g.windows,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

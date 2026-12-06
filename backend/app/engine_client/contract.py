@@ -121,6 +121,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         None,
     ),
     **_same("EmbedRequest", ("source", "samples_f32le", "items"), "embed.windows"),
+    f"{_PKG}.EmbedRequest.request_gender": "embed.gender",
     **_same(
         "EmbedRequest",
         ("audio_stream_index", "priority", "fairness_key", "required_features"),

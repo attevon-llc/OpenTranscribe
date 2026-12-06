@@ -36,7 +36,7 @@ pub const PROVIDER: &str = "ot-engine/speakrs";
 /// The features the diarization wiring serves.
 pub const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality"];
 /// The features served only while a gender model is loaded.
-pub const GENDER_FEATURES: [&str; 1] = ["jobs.gender"];
+pub const GENDER_FEATURES: [&str; 2] = ["jobs.gender", "embed.gender"];
 
 /// Bounds of `Embed`, from `[models.speakrs-community1.embed]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

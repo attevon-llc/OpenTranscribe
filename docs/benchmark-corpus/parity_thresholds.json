@@ -1,6 +1,6 @@
 {
   "schema": "ot-parity-thresholds/v1",
-  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal).",
+  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting bank. are the speaker-bank rows (RC-1): bank.b3.* are family diar, scored from the stored v0.7.0 native hypotheses, gated with --family diar --key-prefix bank.b3.; cluster.b3.* are family cluster (scripts/score_cluster_parity.py), gated with --family cluster. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal).",
   "metrics": {
     "whisper.wer": {
       "metric": "wer", "family": "whisper", "direction": "lower_is_better",
@@ -497,6 +497,61 @@
       "metric": "equal", "family": "model", "direction": "higher_is_better",
       "bound": 1,
       "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: identical speech regions (app defaults) against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "cluster.b3.bcubed_precision": {
+      "metric": "bcubed_precision", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_precision",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.bcubed_recall": {
+      "metric": "bcubed_recall", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_recall",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.bcubed_f1": {
+      "metric": "bcubed_f1", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_f1",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.bcubed_precision_speech": {
+      "metric": "bcubed_precision_speech", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_precision_speech",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.bcubed_recall_speech": {
+      "metric": "bcubed_recall_speech", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_recall_speech",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.bcubed_f1_speech": {
+      "metric": "bcubed_f1_speech", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_f1_speech",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.purity": {
+      "metric": "purity", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#purity",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.coverage": {
+      "metric": "coverage", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#coverage",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "cluster.b3.ari": {
+      "metric": "ari", "family": "cluster", "direction": "higher_is_better",
+      "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#ari",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+    },
+    "bank.b3.der_collar_0.25": {
+      "metric": "der_collar_0.25", "family": "diar", "direction": "lower_is_better",
+      "max_delta_abs": 0.005, "baseline": "docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json#der_collar_0.25",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
+    },
+    "bank.b3.jer": {
+      "metric": "jer", "family": "diar", "direction": "lower_is_better",
+      "max_delta_abs": 0.005, "baseline": "docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json#jer",
+      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
     }
   }
 }

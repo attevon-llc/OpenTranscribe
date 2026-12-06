@@ -1,0 +1,145 @@
+{
+  "aggregate": {
+    "ari": {
+      "n": 498,
+      "value": 0.128411
+    },
+    "bcubed_f1": {
+      "n": 498,
+      "value": 0.179317
+    },
+    "bcubed_f1_speech": {
+      "n": 4839.935,
+      "value": 0.420975
+    },
+    "bcubed_precision": {
+      "n": 498,
+      "value": 1.0
+    },
+    "bcubed_precision_speech": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "bcubed_recall": {
+      "n": 498,
+      "value": 0.098489
+    },
+    "bcubed_recall_speech": {
+      "n": 4839.935,
+      "value": 0.266605
+    },
+    "cluster_count_ratio": {
+      "n": 10,
+      "value": 22.3
+    },
+    "coverage": {
+      "n": 4839.935,
+      "value": 0.45346
+    },
+    "n_clusters": {
+      "n": 498,
+      "value": 223.0
+    },
+    "n_participants": {
+      "n": 498,
+      "value": 10.0
+    },
+    "purity": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "singleton_rate": {
+      "n": 223,
+      "value": 0.73991
+    },
+    "unlabelled_rows": {
+      "n": 498,
+      "value": 0.0
+    }
+  },
+  "kind": "cluster",
+  "n_recordings": 3,
+  "recordings": {
+    "ES2004a": {
+      "bcubed_f1": {
+        "n": 95,
+        "value": 0.216264
+      },
+      "bcubed_f1_speech": {
+        "n": 624.713,
+        "value": 0.474254
+      },
+      "bcubed_precision": {
+        "n": 95,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 624.713,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 95,
+        "value": 0.121242
+      },
+      "bcubed_recall_speech": {
+        "n": 624.713,
+        "value": 0.310834
+      }
+    },
+    "IS1009a": {
+      "bcubed_f1": {
+        "n": 78,
+        "value": 0.204374
+      },
+      "bcubed_f1_speech": {
+        "n": 498.192,
+        "value": 0.386809
+      },
+      "bcubed_precision": {
+        "n": 78,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 498.192,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 78,
+        "value": 0.113818
+      },
+      "bcubed_recall_speech": {
+        "n": 498.192,
+        "value": 0.239779
+      }
+    },
+    "karpathy_full": {
+      "bcubed_f1": {
+        "n": 325,
+        "value": 0.162033
+      },
+      "bcubed_f1_speech": {
+        "n": 3717.03,
+        "value": 0.416176
+      },
+      "bcubed_precision": {
+        "n": 325,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 3717.03,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 325,
+        "value": 0.088159
+      },
+      "bcubed_recall_speech": {
+        "n": 3717.03,
+        "value": 0.262766
+      }
+    }
+  },
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "reference_turn/complete-fp32-0.75"
+}

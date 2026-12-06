@@ -99,6 +99,23 @@ float32 accumulation, half output), `nearest-centroid` is the upload-time `find_
 rule in recording order, without the cross-gender bar or verified-member weights (the bank has neither).
 The fp16 report gives pairs that cross the threshold and items that change cluster against float32.
 
+## Gates over the bank's scores
+
+`docs/benchmark-results/v080/bank/` holds the one-time baselines (aggregate numbers only, no vectors):
+`scores_diar_b3_v070_{native,pyannote}.json` (row W-1: `score_diar_parity.py` on the stored `hyp.json` of
+Karpathy full, ES2004a, IS1009a) and `scores_cluster_b3_*.json` (v0.7.0's complete-linkage rule at 0.75
+over the B3 vectors: `v070_native`, `v070_pyannote`, `reference_speaker`, `reference_turn`). The rules live in
+`docs/benchmark-corpus/parity_thresholds.json`: `bank.b3.{der_collar_0.25,jer}` (family `diar`, within 0.005
+of the native baseline) and `cluster.b3.*` (family `cluster`, no allowance below the native baseline):
+
+```bash
+backend/venv/bin/python scripts/parity_gate.py --scores <diar scores> --thresholds docs/benchmark-corpus/parity_thresholds.json --family diar --key-prefix bank.b3.
+backend/venv/bin/python scripts/parity_gate.py --scores <cluster scores> --thresholds docs/benchmark-corpus/parity_thresholds.json --family cluster --key-prefix cluster.b3.
+```
+
+B3 has no participant who recurs across recordings, so its cluster recall is vacuous; repeat the rules for XS-8
+and AMI test-16 once those key sets are exported. A metric missing from the scores exits 2, never passes.
+
 ## Engine producer (Rust)
 
 `engine/crates/ot-engine-diar/src/bank.rs` is the safetensors container, JSONL rows and key id in

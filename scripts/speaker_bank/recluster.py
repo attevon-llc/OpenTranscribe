@@ -82,6 +82,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument('--precision', choices=('fp32', 'fp16'), default='fp32')
     ap.add_argument('--threshold', type=float, default=THRESHOLD, help='raw cosine (default 0.75)')
     ap.add_argument('--recordings', help='comma-separated recording ids (default: every one)')
+    ap.add_argument(
+        '--system', help='system label in the clustering (default app-<rule>-<precision>)'
+    )
     ap.add_argument('--out', type=Path, help='ot-parity-cluster-hyp/v1 file to write')
     ap.add_argument('--report', type=Path, help='JSON with cluster counts (and the fp16 effect)')
     ap.add_argument('--root', type=Path, help='bank root (default: the main checkout)')
@@ -110,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f'recluster: {exc}', file=sys.stderr)
         return 1
     if args.out:
-        system = f'app-{args.rule}-{args.precision}'
+        system = args.system or f'app-{args.rule}-{args.precision}'
         doc = cluster_io.hypothesis_document(
             system,
             args.key,

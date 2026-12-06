@@ -71,6 +71,19 @@ class TranscriptSegment(TranscriptSegmentBase, UUIDBaseSchema):
     toxicity: dict | None = None  # Segment-level toxicity scores (for badge/flag UI)
 
 
+class TranscriptSegmentWithWords(TranscriptSegment):
+    """A segment plus its word timings, served by ``segments?include=words``.
+
+    Attributes:
+        words: ``[start_s, end_s, char_start, char_end]`` per word, the character range
+            indexing ``text`` exactly as returned (after redaction). Null when not asked for,
+            or when the stored words cannot be located in the text (for example after an
+            edit).
+    """
+
+    words: list[tuple[float, float, int, int]] | None = None
+
+
 class GroupedTranscriptSegment(BaseModel):
     """A display group of transcript segments, referencing them by UUID.
 
@@ -124,7 +137,7 @@ class TranscriptSegmentsPage(BaseModel):
         redaction_status: Redaction pipeline status, when withheld.
     """
 
-    transcript_segments: list[TranscriptSegment] = []
+    transcript_segments: list[TranscriptSegmentWithWords] = []
     grouped_segments: list[GroupedTranscriptSegment] = []
     total_segments: int = 0
     redaction_pending: bool = False

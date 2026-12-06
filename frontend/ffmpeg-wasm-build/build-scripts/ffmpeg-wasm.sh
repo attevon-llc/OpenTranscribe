@@ -33,6 +33,10 @@ CONF_FLAGS=(
   -lswscale
   -Wno-deprecated-declarations
   "${LDFLAGS_ARR[@]}"
+  # The link was unoptimised (-O0), which keeps ASSERTIONS on; since emsdk 4 an assertion rejects
+  # the mainScriptUrlOrBlob that @ffmpeg/ffmpeg passes ("not included in INCOMING_MODULE_JS_API"),
+  # so every extraction failed at load. -O3 is what upstream ffmpeg.wasm links with.
+  -O3
   -sENVIRONMENT=worker
   -sWASM_BIGINT                            # enable big int support
   -sUSE_SDL=2                              # use emscripten SDL2 lib port

@@ -3,7 +3,7 @@
 
 # Local Transcription Models
 
-A super admin can download and switch the local Whisper model from **Settings → Transcription → Provider & Model → Local models**, without stopping the stack. The same list of models is used by the Settings screen, by the server's checks, and by `scripts/download-models.py` for first-time setup, so they cannot disagree.
+A super admin can download and switch the local Whisper model from **Settings → Transcription → Provider & Model → Local models**, without stopping the stack. The same list of models is used by the Settings screen and by the server's checks, so they cannot disagree.
 
 ## The model list
 
@@ -54,4 +54,4 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 ## First-time setup from the command line
 
-`scripts/download-models.py` (called by `scripts/download-models.sh`) remains the way to pre-populate the cache before the first start, for example on an offline host. It uses the same downloader and the same model list as the Settings screen, and refuses a model that is not on the list.
+`scripts/download-models.sh` pre-populates the engine's pinned model sets (which include the Whisper checkpoint the engine runs) before the first start, for example on an offline host. It does not read `WHISPER_MODEL`: every set of the engine manifest is fetched.

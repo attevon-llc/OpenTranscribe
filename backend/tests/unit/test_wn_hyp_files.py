@@ -75,39 +75,65 @@ def test_pcm_refuses_audio_that_is_not_s16(bad: list[float]) -> None:
         files.pcm_s16(np.array(bad, dtype=np.float32))
 
 
+def _seek(offset: float) -> int:
+    """``Segment.seek`` of a window: ``int(offset * frames_per_second)`` (``transcribe.py`` forward)."""
+    return int(offset * files.FRAMES_PER_SECOND)
+
+
 def test_one_segment_per_window_maps_to_its_tokens() -> None:
-    got = files.tokens_by_window([(0.5, (1, 2)), (2.123, [3])], _meta(0.5, 2.12345))
+    meta = _meta(0.5, 2.12345)
+    got = files.tokens_by_window([(_seek(0.5), (1, 2)), (_seek(2.12345), [3])], meta)
     assert got == [[1, 2], [3]]
 
 
 @pytest.mark.parametrize(
     "segments",
     [
-        [(0.5, [1])],  # a window without its segment
-        [(0.5, [1]), (2.0, [2]), (3.0, [3])],  # a split window
-        [(0.5, [1]), (2.5, [2])],  # a segment of another window
+        [(50, [1])],  # a window without its segment
+        [(50, [1]), (200, [2]), (300, [3])],  # a split window
+        [(50, [1]), (250, [2])],  # a segment of another window
+        [(51, [1]), (200, [2])],  # one frame off: the window is not the one dumped
     ],
 )
 def test_segments_that_are_not_the_dumped_windows_are_refused(
-    segments: list[tuple[float, list[int]]],
+    segments: list[tuple[int, list[int]]],
 ) -> None:
     with pytest.raises(ValueError):
         files.tokens_by_window(segments, _meta(0.5, 2.0))
 
 
-def test_a_word_aligned_segment_may_start_at_its_first_word_inside_the_window() -> None:
-    # faster-whisper 1.2.1 with word_timestamps=True: restore_speech_timestamps moves a
-    # segment's start to its first word; window 1 of karpathy_full opens 6 s before its first word.
+def test_a_first_word_moved_before_its_window_still_identifies_the_window() -> None:
+    """faster-whisper 1.2.1 can start a window's first word before the window's first chunk.
+
+    ``add_word_timestamps`` sets the first word after a pause to ``end - 2 * median duration``
+    (``transcribe.py``), which can reach into the silence before the window, and
+    ``restore_speech_timestamps`` maps it with its chunk's silence. This is the shape of
+    ES2004a window 1 of arm A1/fw: window at 22.272 s of the packed audio, first chunk at 80.08 s
+    of the file, first word restored to 79.84 s. The word start is word timing, not window
+    identity; ``Segment.seek`` is the window identity and ``restore_speech_timestamps`` leaves it.
+    """
+    from faster_whisper.transcribe import Segment
+    from faster_whisper.transcribe import Word
+    from faster_whisper.transcribe import restore_speech_timestamps
+
+    chunks = [{"start": 168_192, "end": 248_832}, {"start": 1_281_280, "end": 1_516_288}]
+    # packed audio: chunk 0 is 5.04 s, so window 1 opens at 5.04 s of packed time
+    offset = (chunks[0]["end"] - chunks[0]["start"]) / files.SAMPLE_RATE
+    word = Word(start=offset - 0.24, end=offset + 0.64, word=" Okay.", probability=0.9)
+    segment = Segment(
+        id=1, seek=_seek(offset), start=word.start, end=word.end, text=" Okay.",
+        tokens=[7], avg_logprob=0.0, compression_ratio=1.0, no_speech_prob=0.0,
+        words=[word], temperature=0.0,
+    )  # fmt: skip
+    (restored,) = restore_speech_timestamps([segment], chunks, files.SAMPLE_RATE)
+    first_chunk = chunks[1]["start"] / files.SAMPLE_RATE
+    assert restored.start < first_chunk, "the restored start lies before the window's first chunk"
     meta = [
-        {"offset": 0.5, "duration": 1.0, "ranges": [[8000, 24000]]},
-        {"offset": 28.56, "duration": 10.0, "ranges": [[456960, 640000]]},
+        {"offset": 0.0, "duration": offset},
+        {"offset": offset, "duration": 14.688, "ranges": [[chunks[1]["start"], chunks[1]["end"]]]},
     ]
-    got = files.tokens_by_window([(0.5, [1]), (34.54, [2])], meta)
-    assert got == [[1], [2]]
-    # A first word on the first sample, rounded down to 2 decimals (karpathy_full window 5).
-    assert files.tokens_by_window([(0.49, [1]), (34.54, [2])], meta) == [[1], [2]]
-    with pytest.raises(ValueError):
-        files.tokens_by_window([(0.5, [1]), (40.1, [2])], meta)  # past the window's last sample
+    got = files.tokens_by_window([(0, [1]), (restored.seek, restored.tokens)], meta)
+    assert got == [[1], [7]]
 
 
 def test_side_files_merge_by_recording_outside_the_scored_directory(tmp_path: Path) -> None:

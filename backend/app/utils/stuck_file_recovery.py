@@ -53,6 +53,8 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
                 MediaFile.status,
                 MediaFile.active_task_id,
                 MediaFile.retry_count,
+                # Read by apply_processing_status when a SUCCESS is promoted.
+                MediaFile.is_quarantined,
             )
         )
         .filter(
@@ -92,11 +94,11 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
                 if task_result.state in ["FAILURE", "REVOKED", "RETRY"]:
                     stuck_file_ids.append(int(file.id))
                 elif task_result.state == "SUCCESS":
-                    # Task completed but file status wasn't updated
-                    file.status = FileStatus.COMPLETED
-                    file.active_task_id = None
-                    file.task_started_at = None
-                    db.commit()
+                    if _promote_if_transcribed(db, file):
+                        continue
+                    # SUCCESS of whatever task last made a row is not a transcript: several
+                    # return a plain dict on cancel, supersede or error. Recovery takes it.
+                    stuck_file_ids.append(int(file.id))
             except (RedisError, KombuOperationalError, SQLAlchemyError) as e:
                 logger.warning(
                     f"Could not check task status for {active_task_id}: {e}", exc_info=True
@@ -106,6 +108,28 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
             stuck_file_ids.append(int(file.id))
 
     return stuck_file_ids
+
+
+def _promote_if_transcribed(db: Session, file: MediaFile) -> bool:
+    """Mark ``file`` COMPLETED when its task succeeded AND its transcript exists; commits.
+
+    The write goes through ``apply_processing_status`` so a file under takedown keeps showing
+    QUARANTINED. Returns False, changing nothing, when there is no transcript.
+    """
+    from sqlalchemy import exists
+    from sqlalchemy import select
+
+    from app.models.media import TranscriptSegment
+    from app.services.takedown_service import apply_processing_status
+
+    has_transcript = db.scalar(select(exists().where(TranscriptSegment.media_file_id == file.id)))
+    if not has_transcript:
+        return False
+    apply_processing_status(file, FileStatus.COMPLETED)
+    file.active_task_id = None
+    file.task_started_at = None
+    db.commit()
+    return True
 
 
 def _start_transcription_task(file_uuid: str, file_id: int, task_description: str) -> None:

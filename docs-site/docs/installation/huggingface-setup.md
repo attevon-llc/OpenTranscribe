@@ -305,14 +305,11 @@ model the app downloads.
 `speaker-diarization-community-1` is a single self-contained repo — segmentation, embedding, and
 PLDA weights bundled together — **~500MB total**.
 
-Plus, downloaded by `scripts/download-models.sh`:
-- WhisperX transcription models — the largest single item, and the one that
-  varies most with `WHISPER_MODEL`
-- NLTK tokenizers and sentence-transformers embeddings
-- Content-redaction models (PII / toxicity)
+Plus, provisioned by `scripts/download-models.sh` (the engine's pinned model sets, which need no token, and the NLTK corpora):
+- Whisper transcription weights — the largest single item
+- Speaker diarization, search embedding, reranking and content-redaction (PII / toxicity) models
 
-**Total: several GB.** See [Hardware Requirements](./hardware-requirements.md#model-cache). It is not a fixed number — it depends on `WHISPER_MODEL`, so budget disk
-generously rather than to a specific figure.
+**Total: several GB.** See [Hardware Requirements](./hardware-requirements.md#model-cache). Budget disk generously rather than to a specific figure.
 
 ### Offline Use
 

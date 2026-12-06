@@ -2127,71 +2127,13 @@ configure_https_settings() {
 
 # Describe what will be downloaded and the configuration it is based on.
 print_model_download_summary() {
-    echo "OpenTranscribe requires several GB of AI models for transcription, speaker"
-    echo "diarization, semantic search, chat reranking, and content redaction."
-    echo "The exact size depends on WHISPER_MODEL and how many neural search models you enable."
+    echo "OpenTranscribe provisions the engine's pinned models (transcription, speaker"
+    echo "diarization, search embeddings, chat reranking, content redaction) and the NLTK"
+    echo "corpora. Several GB; every model is ungated, so no account or token is needed."
     echo ""
     echo "Configuration summary:"
     echo "  • Hardware: $DETECTED_DEVICE ($COMPUTE_TYPE precision)"
-    echo "  • Whisper Model: $WHISPER_MODEL"
-    echo "  • HuggingFace Token: $([[ -n "$HUGGINGFACE_TOKEN" ]] && echo "✓ Configured" || echo "✗ Not configured")"
     echo ""
-
-    # If HuggingFace token not set, offer one more chance to enter it
-}
-
-# No token yet: show the reminder and offer to take one now (it is saved to .env).
-offer_hf_token_entry() {
-    if [ -z "$HUGGINGFACE_TOKEN" ]; then
-        print_warning "HuggingFace token not configured"
-        echo ""
-        echo "Without a token, speaker diarization will not work and models cannot be pre-downloaded."
-        echo ""
-        echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-        echo -e "${RED}REMINDER: You need BOTH steps completed:${NC}"
-        echo "  1. HuggingFace token (Read permissions)"
-        echo "  2. Accept the gated model agreement:"
-        echo "     • https://huggingface.co/pyannote/speaker-diarization-community-1"
-        echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-        echo ""
-        read -p "Would you like to enter your HuggingFace token now? (y/N) " -n 1 -r </dev/tty
-        echo
-        echo
-
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-            echo "Please enter your HuggingFace token:"
-            echo "(Token will be hidden for security)"
-            read -r -s HUGGINGFACE_TOKEN </dev/tty
-            echo
-
-            # Strip any 'HUGGINGFACE_TOKEN=' prefix if user pasted it
-            HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN#HUGGINGFACE_TOKEN=}"
-
-            # Validate and update .env file
-            if [[ -n "$HUGGINGFACE_TOKEN" ]]; then
-                # Update the token in .env file
-                _replace_env_value HUGGINGFACE_TOKEN "$HUGGINGFACE_TOKEN"
-
-                if [[ "$HUGGINGFACE_TOKEN" =~ ^hf_ ]]; then
-                    print_success "HuggingFace token configured and saved to .env!"
-                    echo ""
-                    echo -e "${YELLOW}⚠️  FINAL REMINDER:${NC} Ensure you accepted the model agreement:"
-                    echo "   • pyannote/speaker-diarization-community-1"
-                    echo ""
-                else
-                    print_warning "Token doesn't start with 'hf_' - this may not be valid"
-                    echo "Continuing anyway..."
-                    echo ""
-                fi
-            else
-                print_warning "No token entered - skipping model pre-download"
-                echo ""
-                HUGGINGFACE_TOKEN=""
-            fi
-        fi
-    fi
-
-    # If still no token, skip download
 }
 
 # Create models/ with the ownership the non-root containers need and warn when it is not writable.
@@ -2199,11 +2141,9 @@ prepare_model_cache_dirs() {
     # Create models directory structure with proper permissions
     print_info "Creating model cache directories with proper permissions..."
 
-    # Create main directory and subdirectories. diar-native lands at the top level
-    # (mounted at /models, not under ~/.cache like the others) — see
-    # scripts/download-models.sh's own mkdir block for why it is included here anyway:
-    # `bash scripts/download-models.sh models` below runs the diar-native download group
-    # too, and its bind-mount source must exist and be owned correctly before that runs.
+    # Create main directory and subdirectories. The compose files bind-mount every one of them,
+    # so each source must exist and be owned correctly before `docker compose up` (dockerd would
+    # create it root-owned).
     mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist models/engine
 
     # Set ownership to prevent permission issues in non-root containers
@@ -2238,73 +2178,46 @@ prepare_model_cache_dirs() {
     fi
 }
 
-# The pyannote download failed: explain why and ask whether to continue without models (exit 1 if not).
+# Provisioning failed: explain the consequence and ask whether to continue without models (exit 1 if not).
 model_download_failed_prompt() {
-    print_error "⚠️  ⚠️  CRITICAL: Model download failed"
+    print_error "⚠️  Model provisioning failed"
     echo ""
     echo -e "${RED}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${RED}║  WITHOUT PYANNOTE MODELS, TRANSCRIPTION WILL NOT WORK!           ║${NC}"
+    echo -e "${RED}║  WITHOUT THE ENGINE'S MODELS, TRANSCRIPTION WILL NOT WORK!       ║${NC}"
     echo -e "${RED}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     echo -e "${YELLOW}What this means:${NC}"
-    echo -e "  ${RED}• The transcription pipeline REQUIRES speaker diarization models${NC}"
-    echo -e "  ${RED}• Without PyAnnote models, ALL transcriptions will FAIL${NC}"
-    echo "  • Models will auto-download on first use (10-30 minute delay)"
-    echo "  • First transcription attempt may fail if models can't download"
+    echo "  • The engine is the only processing path, and it does not become ready until"
+    echo "    its models are downloaded and verified (engine-provision.json)"
+    echo "  • Nothing downloads them later by itself: every job fails until you do"
     echo ""
-    echo -e "${YELLOW}Most common cause: Missing gated model access${NC}"
-    echo "  You likely have NOT accepted the PyAnnote model agreement"
-    echo ""
-    echo -e "${CYAN}To fix before starting:${NC}"
-    echo "  1. Accept the model agreement (URL shown above)"
-    echo "  2. Wait 1-2 minutes for permissions to propagate"
-    echo "  3. Run: cd $PROJECT_DIR && bash scripts/download-models.sh models"
-    echo ""
-    echo -e "${YELLOW}Or continue and fix later:${NC}"
-    echo "  • Models will download when you first transcribe a file"
-    echo "  • Ensure you've accepted model agreements before first use"
+    echo -e "${CYAN}To fix:${NC}"
+    echo "  1. Check the network (the models come from huggingface.co) and the engine image"
+    echo "  2. Run: cd $PROJECT_DIR && bash scripts/download-models.sh"
+    echo "     (it resumes: files already on disk with the pinned hash are kept)"
     echo ""
 
     # Ask if user wants to continue or abort with default to NO
     read -r -p "Continue setup WITHOUT models? (y/N): " continue_choice </dev/tty
     if [[ ! $continue_choice =~ ^[Yy]$ ]]; then
-        print_error "Setup aborted - please fix model access and run setup again"
-        echo ""
-        echo "Quick fix steps:"
-        echo "  1. Accept: https://huggingface.co/pyannote/speaker-diarization-community-1"
-        echo "  2. Wait 1-2 minutes"
-        echo "  3. Run setup again"
+        print_error "Setup aborted - please fix the download and run setup again"
         exit 1
     fi
 
-    print_warning "⚠️  Continuing WITHOUT models - transcription will not work until models download"
+    print_warning "⚠️  Continuing WITHOUT models - transcription will not work until they are provisioned"
     echo ""
     return 0  # Return success to allow setup to continue
 }
 
-# Re-run case: take the token and Whisper model from .env when the shell variables are empty.
-load_model_settings_from_env() {
-    # Load token from .env if the shell var is empty (handles re-run case)
-    if [[ -z "$HUGGINGFACE_TOKEN" ]]; then
-        HUGGINGFACE_TOKEN=$(grep '^HUGGINGFACE_TOKEN=' .env 2>/dev/null | cut -d= -f2-)
-    fi
-
-    # Load whisper model from .env if shell var is empty (re-run case)
-    if [[ -z "$WHISPER_MODEL" ]]; then
-        WHISPER_MODEL=$(grep '^WHISPER_MODEL=' .env 2>/dev/null | cut -d= -f2-)
-    fi
-}
-
 download_ai_models() {
-    print_header "AI Model Pre-Download"
+    print_header "AI Model Provisioning"
 
-    # Unattended: skip all model downloads and let them fetch at first use
+    # Unattended: the installer does not provision models. The engine does not become ready until
+    # they are verified, so say what to run rather than promise a download that never comes.
     if is_unattended; then
-        ot_log_unattended "Skipping model pre-download (models will lazy-download on first use)"
+        ot_log_unattended "Skipping model provisioning; run scripts/download-models.sh before the first job (the engine is not ready until its models are verified)"
         return 0
     fi
-
-    load_model_settings_from_env
 
     # Skip if models were already successfully downloaded
     local _model_cache
@@ -2316,24 +2229,7 @@ download_ai_models() {
     fi
 
     print_model_download_summary
-    offer_hf_token_entry
 
-    if [ -z "$HUGGINGFACE_TOKEN" ]; then
-        print_info "Skipping model pre-download"
-        echo ""
-        echo "Models will be downloaded automatically when you first run the application."
-        echo "This will cause a 10-30 minute delay on first use."
-        echo ""
-        echo "To pre-download models later:"
-        echo "  1. Add your HuggingFace token to .env file"
-        echo "  2. Run: cd $PROJECT_DIR && bash scripts/download-models.sh"
-        echo ""
-        read -p "Press Enter to continue setup..." -r </dev/tty
-        echo
-        return 0
-    fi
-
-    # Token is configured - proceed with download
     echo -e "${YELLOW}Ready to download AI models (several GB — see the list above)${NC}"
     echo "This will take 10-30 minutes depending on your internet speed."
     echo ""
@@ -2342,8 +2238,8 @@ download_ai_models() {
     echo
 
     if [[ $REPLY =~ ^[Nn]$ ]]; then
-        print_info "Skipping model pre-download"
-        echo "Models will be downloaded automatically when you first run the application."
+        print_info "Skipping model download"
+        echo "The engine will not become ready until its models are downloaded and verified."
         echo ""
         echo "To download models later, run:"
         echo "  cd $PROJECT_DIR && bash scripts/download-models.sh"
@@ -2353,8 +2249,8 @@ download_ai_models() {
 
     # Check if scripts exist
     if [ ! -f "scripts/download-models.sh" ]; then
-        print_warning "Model download script not found - skipping pre-download"
-        echo "Models will be downloaded automatically when you first run the application."
+        print_warning "Model download script not found - skipping model download"
+        echo "Run ./opentranscribe.sh update-full to fetch it, then bash scripts/download-models.sh"
         echo ""
         return 0
     fi
@@ -2362,19 +2258,12 @@ download_ai_models() {
     print_info "Starting model download..."
     echo ""
 
-    # Export necessary environment variables
-    export HUGGINGFACE_TOKEN
-    export WHISPER_MODEL
-    export COMPUTE_TYPE
-    export DETECTED_DEVICE
-    export GPU_DEVICE_ID
-
     prepare_model_cache_dirs
 
     # Run the download script and capture exit status
     # Important: Use || true to prevent script exit on download failure
     set +e  # Temporarily disable exit on error
-    bash scripts/download-models.sh models
+    bash scripts/download-models.sh "$_model_cache"
     local download_exit_code=$?
     set -e  # Re-enable exit on error
 

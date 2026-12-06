@@ -8,10 +8,12 @@
 #![forbid(unsafe_code)]
 
 mod determinism;
+mod determinism_cuda;
 mod gpu;
 mod kernels;
 mod lane_run;
 mod mel;
+mod products;
 mod transcribe;
 
 use std::path::PathBuf;
@@ -74,31 +76,28 @@ enum Command {
         #[arg(long)]
         report: PathBuf,
     },
-    /// Decode an oracle window set through the decode lane at several group counts and refill
-    /// orders and report how many windows keep their tokens (WN plan section 3.2)
-    Determinism {
+    /// Decode a window set through the decode lane at several group counts and refill orders and
+    /// report how many windows keep their results (WN plan section 3.2). `--device host` takes an
+    /// O-real-T oracle and compares tokens; `--device cuda` takes a recording's window dump and
+    /// compares tokens, scores and alignments bit for bit, also with the features computed on the
+    /// host as when the PCM arena is full (GPU: set CUDA_DEVICE_ORDER=PCI_BUS_ID and
+    /// CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Determinism(DeterminismCli),
+    /// What batch invariance costs per product: every Whisper product at the rows a lane presents
+    /// it with, the key's one algorithm against the best algorithm for that row count (GPU: set
+    /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Products {
         /// Exported model directory (export-whisper output)
         #[arg(long)]
         model: PathBuf,
-        /// O-real-T directory: reference.json and reference.safetensors
+        /// Models volume of the persisted algorithms; the products are tuned by timing and the
+        /// file written there
         #[arg(long)]
-        oracle: PathBuf,
-        /// Group counts, comma separated
-        #[arg(long, value_delimiter = ',', default_value = "1,8")]
-        groups: Vec<usize>,
-        /// Beam widths, comma separated (1 is greedy)
-        #[arg(long, value_delimiter = ',', default_value = "1,5")]
-        beam: Vec<usize>,
-        /// New-token limit per window
-        #[arg(long)]
-        max_new_tokens: Option<u32>,
-        /// Decode only the first N windows
-        #[arg(long)]
-        limit: Option<usize>,
-        /// Decode steps per check
-        #[arg(long, default_value_t = 8)]
-        steps_per_check: usize,
-        /// Where to write determinism.json
+        tune_dir: Option<PathBuf>,
+        /// Candidates the per-row-count best is searched among
+        #[arg(long, default_value_t = 16)]
+        candidates: usize,
+        /// Where to write products.json
         #[arg(long)]
         report: PathBuf,
     },
@@ -124,6 +123,44 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+}
+
+/// The arguments of `determinism`.
+#[derive(Debug, clap::Args)]
+struct DeterminismCli {
+    /// Exported model directory (export-whisper output)
+    #[arg(long)]
+    model: PathBuf,
+    /// host: the O-real-T directory (reference.json and reference.safetensors)
+    #[arg(long)]
+    oracle: Option<PathBuf>,
+    /// cuda: the oracle's `windows/` directory, one dump per recording
+    #[arg(long)]
+    windows: Option<PathBuf>,
+    /// cuda: the recording to decode
+    #[arg(long)]
+    recording: Option<String>,
+    /// host: the FP32 host reference; cuda: the CUDA lane
+    #[arg(long, value_enum, default_value_t = LaneDevice::Host)]
+    device: LaneDevice,
+    /// Group counts, comma separated; the first is the reference run
+    #[arg(long, value_delimiter = ',', default_value = "1,8")]
+    groups: Vec<usize>,
+    /// Beam widths, comma separated (1 is greedy)
+    #[arg(long, value_delimiter = ',', default_value = "1,5")]
+    beam: Vec<usize>,
+    /// New-token limit per window (host only)
+    #[arg(long)]
+    max_new_tokens: Option<u32>,
+    /// Decode only the first N windows
+    #[arg(long)]
+    limit: Option<usize>,
+    /// Decode steps per check
+    #[arg(long, default_value_t = 8)]
+    steps_per_check: usize,
+    /// Where to write determinism.json
+    #[arg(long)]
+    report: PathBuf,
 }
 
 /// The arguments of `transcribe`.
@@ -236,6 +273,8 @@ enum BenchError {
     Transcribe(#[from] transcribe::TranscribeError),
     #[error(transparent)]
     Kernels(#[from] kernels::KernelsError),
+    #[error(transparent)]
+    Products(#[from] products::ProductsError),
     #[error("{0} kernel cases are outside their tolerance; see the report")]
     KernelsFailed(usize),
 }
@@ -272,41 +311,25 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 out.display()
             );
         }
-        Command::Determinism {
-            model,
-            oracle,
-            groups,
-            beam,
-            max_new_tokens,
-            limit,
-            steps_per_check,
-            report,
-        } => {
-            let args = determinism::Args {
-                model,
-                oracle,
-                groups,
-                beams: beam,
-                max_new_tokens,
-                limit,
-                steps_per_check,
-            };
-            let doc = determinism::run(&args)?;
-            write_json(&report, &doc)?;
-            let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
-            println!(
-                "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
-                doc.rows.len(),
-                doc.windows,
-                doc.device,
-                report.display()
-            );
-        }
+        Command::Determinism(cli) => run_determinism(cli)?,
         Command::Kernels {
             all: _,
             tolerances,
             report,
         } => run_kernels(&tolerances, &report)?,
+        Command::Products {
+            model,
+            tune_dir,
+            candidates,
+            report,
+        } => run_products(
+            &products::Args {
+                model,
+                tune_dir,
+                candidates,
+            },
+            &report,
+        )?,
         Command::Transcribe(cli) => {
             let args = cli.into_args();
             let system = transcribe::run(&args)?;
@@ -329,6 +352,61 @@ fn run(cli: Cli) -> Result<(), BenchError> {
             out,
         })?,
     }
+    Ok(())
+}
+
+/// The determinism leg: writes the report and prints the lowest identical share.
+fn run_determinism(cli: DeterminismCli) -> Result<(), BenchError> {
+    let report = cli.report;
+    let doc = match cli.device {
+        LaneDevice::Host => determinism::run(&determinism::Args {
+            model: cli.model,
+            oracle: cli.oracle.ok_or(determinism::DeterminismError::Usage(
+                "--device host needs --oracle",
+            ))?,
+            groups: cli.groups,
+            beams: cli.beam,
+            max_new_tokens: cli.max_new_tokens,
+            limit: cli.limit,
+            steps_per_check: cli.steps_per_check,
+        })?,
+        LaneDevice::Cuda => determinism_cuda::run(&determinism_cuda::Args {
+            model: cli.model,
+            windows: cli.windows.ok_or(determinism::DeterminismError::Usage(
+                "--device cuda needs --windows and --recording",
+            ))?,
+            recording: cli.recording.ok_or(determinism::DeterminismError::Usage(
+                "--device cuda needs --windows and --recording",
+            ))?,
+            groups: cli.groups,
+            beams: cli.beam,
+            limit: cli.limit,
+            steps_per_check: cli.steps_per_check,
+        })?,
+    };
+    write_json(&report, &doc)?;
+    let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
+    println!(
+        "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
+        doc.rows.len(),
+        doc.windows,
+        doc.device,
+        report.display()
+    );
+    Ok(())
+}
+
+/// The cost leg: prints each pass's ratio and writes the per-product table.
+fn run_products(args: &products::Args, report: &std::path::Path) -> Result<(), BenchError> {
+    let doc = products::run(args)?;
+    write_json(report, &doc)?;
+    for t in &doc.totals {
+        println!(
+            "{} at {}: {:.3} ms invariant, {:.3} ms per-row best, ratio {:.4}",
+            t.pass, t.scenario, t.invariant_ms, t.best_ms, t.ratio
+        );
+    }
+    println!("{} products -> {}", doc.rows.len(), report.display());
     Ok(())
 }
 

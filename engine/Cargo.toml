@@ -34,6 +34,7 @@ members = [
   "crates/ot-spacy",
   "crates/ot-pii",
   "crates/ot-engine-text",
+  "crates/ot-cluster",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -89,6 +90,13 @@ tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 
+# RF-PROV: `ot-engine models convert` reads a PyTorch pickle checkpoint (GLiNER-PII ships only
+# pytorch_model.bin) with candle's pickle reader, which interprets the opcodes as data and never
+# runs them (it is Rust, not CPython: a `GLOBAL` is a pair of strings, a `REDUCE` an inert node).
+# Docs: https://docs.rs/candle-core/0.11.1/candle_core/pickle/index.html ;
+# https://docs.rs/candle-core/0.11.1/candle_core/pickle/fn.read_all.html ; default features off,
+# so no CUDA, Metal or MKL.
+candle-core = { version = "=0.11.1", default-features = false }
 # LN-C1: Whisper weight export and loading, and the FP32 host reference's exact-erf GELU.
 # Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/memmap2/0.9.12/memmap2/struct.Mmap.html ;
 # https://docs.rs/libm/0.2.16/libm/fn.erf.html
@@ -161,6 +169,10 @@ base64 = "=0.22.1"
 # https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/
 rmpv = "=1.3.1"
 ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
+# RC-2: complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
+# brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
+# Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
+kodama = "=0.3.0"
 # RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
 # spaCy's StringStore hash is MurmurHash64A, seed 1:
 # https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html
@@ -207,6 +219,7 @@ ot-spacy = { path = "crates/ot-spacy" }
 ot-pii = { path = "crates/ot-pii" }
 ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-text = { path = "crates/ot-engine-text" }
+ot-cluster = { path = "crates/ot-cluster" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -272,6 +285,17 @@ opt-level = 3
 
 # The same for ot-encoder: its CPU tests run toxic-bert (12 layers, 768 wide) on the host reference.
 [profile.dev.package.ot-encoder]
+opt-level = 3
+
+# The cross-file clustering's pair pass (ndarray's dot on matrixmultiply) and its f64 distance
+# fill run thousands of vectors in the crate's own tests; unoptimised they take minutes.
+[profile.dev.package.ot-cluster]
+opt-level = 3
+
+[profile.dev.package.matrixmultiply]
+opt-level = 3
+
+[profile.dev.package.kodama]
 opt-level = 3
 
 [profile.release]

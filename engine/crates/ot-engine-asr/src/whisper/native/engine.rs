@@ -4,17 +4,16 @@
 //!   `ot_engine_model_*{model="whisper-large-v3-turbo",op}`, each copy as
 //!   `ot_engine_{h2d,d2h}_bytes_total{kind}` (the adapter `ot-whisper/tests/model_metrics.rs`
 //!   checks against the engine's metrics).
-//! - [`GovernorLeases`]: a lane's parts leased from the engine's one VRAM governor as the model's
-//!   workspace, so Whisper and the diarization models are counted in one budget.
+//! - [`CoveredLeases`]: a lane's parts out of the model's resident lease from the card's
+//!   registry, so Whisper and the diarization models are counted in one budget.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     EngineMetrics, ModelLabel, ModelOp as EngineOp, ModelOpLabels, ModelOpPhaseLabels, ModelPhase,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
-use ot_engine_gpu::{Governor, Lease, ModelId};
 use ot_whisper::observe::{Direction, ModelObserver, ModelOp, TransferKind};
 use ot_whisper::residency::{LeasePart, Leases, Refused};
 
@@ -85,37 +84,71 @@ impl ModelObserver for EngineObserver {
     }
 }
 
-/// A model's leases from the engine's governor: every lane part is workspace of `model`.
-pub struct GovernorLeases {
-    /// The governor.
-    pub governor: Arc<dyn Governor>,
-    /// The model the leases are booked to.
-    pub model: ModelId,
+/// A model's lane parts carved out of the one lease the card's registry holds for the whole
+/// resident model (plan `v080_whisper_loader_and_batch_invariance` section 6.4): the registry
+/// leased `ot_whisper::residency::resident_bytes` before the load, evicting other models for all
+/// of it, and the lanes are built inside that lease. A part past what is left is refused, which
+/// makes `lease_lane` retry once at half the groups.
+#[derive(Debug, Clone)]
+pub struct CoveredLeases {
+    left: Arc<Mutex<u64>>,
 }
 
-impl std::fmt::Debug for GovernorLeases {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GovernorLeases")
-            .field("model", &self.model)
-            .finish_non_exhaustive()
+impl CoveredLeases {
+    /// Leases out of `bytes`.
+    #[must_use]
+    pub fn new(bytes: u64) -> Self {
+        Self {
+            left: Arc::new(Mutex::new(bytes)),
+        }
+    }
+
+    /// Bytes not granted now.
+    #[must_use]
+    pub fn left(&self) -> u64 {
+        *lock(&self.left)
     }
 }
 
-impl Leases for GovernorLeases {
-    type Lease = Lease;
+/// A part granted by [`CoveredLeases`]; dropping it gives its bytes back.
+#[derive(Debug)]
+pub struct Covered {
+    bytes: u64,
+    left: Arc<Mutex<u64>>,
+}
 
-    fn lease(&self, part: LeasePart, bytes: u64) -> Result<Lease, Refused> {
-        self.governor
-            .lease_workspace(&self.model, bytes)
-            .map_err(|e| Refused {
+impl Drop for Covered {
+    fn drop(&mut self) {
+        *lock(&self.left) += self.bytes;
+    }
+}
+
+fn lock(left: &Mutex<u64>) -> MutexGuard<'_, u64> {
+    left.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Leases for CoveredLeases {
+    type Lease = Covered;
+
+    fn lease(&self, part: LeasePart, bytes: u64) -> Result<Covered, Refused> {
+        let mut left = lock(&self.left);
+        if bytes > *left {
+            return Err(Refused {
                 part,
                 bytes,
-                reason: e.to_string(),
-            })
+                reason: format!("{} bytes of the model's resident lease are left", *left),
+            });
+        }
+        *left -= bytes;
+        Ok(Covered {
+            bytes,
+            left: Arc::clone(&self.left),
+        })
     }
 }
 
-/// No governor (the host lane, or an engine without a card budget): every lease is granted.
+/// A model outside the card's registry (`NativeResidence::Fixed`: the host lane, or an engine
+/// without a card budget): every lease is granted.
 #[derive(Debug)]
 pub struct Unbudgeted;
 

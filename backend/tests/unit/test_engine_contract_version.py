@@ -27,6 +27,7 @@ _PROTO_CRATE_LIB = (
 _REQUESTS = (
     pb.JobRequest.DESCRIPTOR,
     pb.EmbedRequest.DESCRIPTOR,
+    pb.ClusterRequest.DESCRIPTOR,
     pb.RedactRequest.DESCRIPTOR,
     pb.ClassifyRequest.DESCRIPTOR,
     pb.RerankRequest.DESCRIPTOR,
@@ -110,6 +111,18 @@ def test_embed_request_needs_embed_windows() -> None:
     request.items.add(item_id="a").windows.add(start_s=0.0, end_s=1.0)
 
     assert contract.required_features(request) == ["embed.windows"]
+
+
+def test_cluster_options_need_speakers_cluster_and_the_chunk_carries_them() -> None:
+    options = pb.ClusterOptions(dim=256, min_raw_cosine=0.75, priority=pb.PRIORITY_BULK)
+
+    assert contract.required_features(options) == ["speakers.cluster"]
+    chunk = pb.ClusterRequest(options=options, ids=[b"a"], vectors_f32le=b"\x00" * 1024)
+    assert contract.required_features(chunk) == ["speakers.cluster"]
+    assert contract.stamp_required_features(options, frozenset({"speakers.cluster"})) == [
+        "speakers.cluster"
+    ]
+    assert list(options.required_features) == ["speakers.cluster"]
 
 
 @pytest.mark.parametrize(

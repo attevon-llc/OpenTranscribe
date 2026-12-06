@@ -9,18 +9,10 @@ set -e
 #   version    Package version, with or without a leading v (default: git short hash)
 #   --local    Use locally built Docker images instead of pulling from Docker Hub
 
-# Source shared functions (colors, print helpers, model selection, GPU selection)
+# Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/offline-common.sh
 source "${SCRIPT_DIR}/offline-common.sh"
-
-# Load .env file if it exists and HUGGINGFACE_TOKEN is not already set
-if [ -z "$HUGGINGFACE_TOKEN" ] && [ -f .env ]; then
-    # python-dotenv, not grep/cut (issue #590) -- see gpu-scale-smoke.sh's read_env
-    # for the inline-comment corruption class this replaces.
-    HUGGINGFACE_TOKEN=$(python3 "${SCRIPT_DIR}/lib/env_reader.py" .env HUGGINGFACE_TOKEN)
-    export HUGGINGFACE_TOKEN
-fi
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh
@@ -211,117 +203,41 @@ setup_directories() {
 # AI MODELS
 #######################
 
-# select_whisper_model_for_offline(),
-# select_gpu_device_for_build() are provided by offline-common.sh
+# select_whisper_model_for_offline() is provided by offline-common.sh
 
 download_models() {
-    print_header "Downloading AI Models"
+    print_header "Provisioning AI Models"
 
-    # Check for HuggingFace token
-    if [ -z "$HUGGINGFACE_TOKEN" ]; then
-        print_error "HUGGINGFACE_TOKEN environment variable not set"
-        print_info "Get your token at: https://huggingface.co/settings/tokens"
-        print_info "Export it: export HUGGINGFACE_TOKEN=your_token_here"
+    # One provisioning path for every install: scripts/download-models.sh pulls, converts, exports
+    # and verifies the engine's pinned model sets (`ot-engine models ...`, in the engine image)
+    # and fetches the NLTK corpora. It runs against the build machine's own model cache and is
+    # idempotent, so a cache provisioned earlier is only re-verified. No Hugging Face token is
+    # needed: every set is ungated.
+    local model_cache="${MODEL_CACHE_DIR:-./models}"
+    print_info "Provisioning the engine's models into ${model_cache} (several GB on a first run)..."
+    if ! bash "$(pwd)/scripts/download-models.sh" "${model_cache}"; then
+        print_error "Model provisioning failed; an offline package without verified engine models never becomes ready"
         exit 1
     fi
 
-    print_info "Starting model download container..."
-    print_info "Downloading Whisper model: ${WHISPER_MODEL}"
-    print_info "This will download approximately 5-40GB depending on model selection"
-    print_warning "This may take 10-60 minutes depending on your internet speed..."
-
-    # Create temporary model cache directory
-    local temp_model_cache="${BUILD_DIR}/temp_models"
-    mkdir -p "${temp_model_cache}/huggingface"
-    mkdir -p "${temp_model_cache}/torch"
-    mkdir -p "${temp_model_cache}/nltk_data"
-    mkdir -p "${temp_model_cache}/sentence-transformers"
-    mkdir -p "${temp_model_cache}/diar-native"
-
-    # Run backend container with model download script
-    print_info "Running model download in Docker container..."
-
-    # Determine GPU arguments
-    local gpu_args="--gpus all"
-    if [ -n "$GPU_DEVICE_ID" ]; then
-        gpu_args="--gpus device=${GPU_DEVICE_ID}"
-        print_info "Using GPU ${GPU_DEVICE_ID} for model downloads"
-    fi
-
-    # Run as appuser (non-root) matching container security configuration
-    # IMPORTANT: When using --gpus device=X, Docker isolates that GPU and it appears as the only GPU in the container
-    # Do NOT set CUDA_VISIBLE_DEVICES as it conflicts with Docker's GPU isolation and causes CUDA errors
-    # PyTorch will automatically use the only available GPU
-    # shellcheck disable=SC2086
-    docker run --rm \
-        $gpu_args \
-        -e HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN}" \
-        -e WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
-        -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
-        -e USE_GPU="${USE_GPU:-true}" \
-        -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
-        -v "${temp_model_cache}/huggingface:/home/appuser/.cache/huggingface" \
-        -v "${temp_model_cache}/torch:/home/appuser/.cache/torch" \
-        -v "${temp_model_cache}/nltk_data:/home/appuser/.cache/nltk_data" \
-        -v "${temp_model_cache}/sentence-transformers:/home/appuser/.cache/sentence-transformers" \
-        -v "${temp_model_cache}/diar-native:/models" \
-        -v "$(pwd)/scripts/download-models.py:/app/download-models.py" \
-        -v "$(pwd)/scripts/model_download:/app/model_download" \
-        davidamacey/opentranscribe-backend:latest \
-        python /app/download-models.py
-
-    # Copy models to package (files created as appuser UID 1000)
+    # engine-provision.json is what `models verify` writes; without it the air-gapped engine never
+    # becomes ready and there is no other pipeline to fall back to.
     print_info "Copying models to package..."
-    if [ -d "${temp_model_cache}/huggingface" ] && [ "$(ls -A ${temp_model_cache}/huggingface 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/huggingface"/* "${PACKAGE_DIR}/models/huggingface/"
-        print_info "  Copied HuggingFace models"
-    else
-        print_warning "No HuggingFace models found to copy"
+    if [ ! -s "${model_cache}/engine/engine-provision.json" ]; then
+        print_error "No verified engine models at ${model_cache}/engine (engine-provision.json missing)"
+        exit 1
     fi
+    cp -r "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
+    print_info "  Copied verified engine models"
 
-    if [ -d "${temp_model_cache}/torch" ] && [ "$(ls -A ${temp_model_cache}/torch 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/torch"/* "${PACKAGE_DIR}/models/torch/"
-        print_info "  Copied PyTorch/PyAnnote models"
-    else
-        print_warning "No PyTorch models found to copy"
-    fi
-
-    if [ -d "${temp_model_cache}/nltk_data" ] && [ "$(ls -A ${temp_model_cache}/nltk_data 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/nltk_data"/* "${PACKAGE_DIR}/models/nltk_data/"
+    if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then
+        cp -r "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
         print_info "  Copied NLTK data files"
     else
         print_warning "No NLTK data found to copy"
     fi
 
-    if [ -d "${temp_model_cache}/sentence-transformers" ] && [ "$(ls -A ${temp_model_cache}/sentence-transformers 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/sentence-transformers"/* "${PACKAGE_DIR}/models/sentence-transformers/"
-        print_info "  Copied sentence-transformers models"
-    else
-        print_warning "No sentence-transformers models found to copy"
-    fi
-
-    if [ -d "${temp_model_cache}/diar-native" ] && [ "$(ls -A ${temp_model_cache}/diar-native 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/diar-native"/* "${PACKAGE_DIR}/models/diar-native/"
-        print_info "  Copied native diarizer (diar-server) export"
-    else
-        print_warning "No native diarizer export found to copy — DIAR_NATIVE_MODEL_SET may be"
-        print_warning "unset, HUGGINGFACE_TOKEN may lack access, or this backend image predates it"
-    fi
-
-    # Engine models. Produced by `./opentranscribe.sh download-models` / scripts/download-models.sh
-    # (download_engine_models: pull, export, verify), not by the container above, so they come
-    # from the build machine's own cache. engine-provision.json is what `verify` writes; without
-    # it the air-gapped engine never becomes ready and there is no fallback to another pipeline.
-    local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
-    if [ -s "${engine_cache}/engine-provision.json" ]; then
-        cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
-        print_info "  Copied verified engine models from ${engine_cache}"
-    else
-        print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."
-        print_warning "This package will NOT be able to process media: an air-gapped engine without"
-        print_warning "verified models never becomes ready. Run scripts/download-models.sh on this"
-        print_warning "machine first, then rebuild the package."
-    fi
+    local temp_model_cache="${BUILD_DIR}/temp_models"
 
     # Breached-password list. Optional (set INCLUDE_PASSWORD_BLOCKLIST=false to skip): it
     # needs a few hours of API calls, and an air-gapped host cannot fetch it for itself.
@@ -346,20 +262,11 @@ download_models() {
         print_info "Skipping breached-password list (INCLUDE_PASSWORD_BLOCKLIST=false)"
     fi
 
-    # Check if model manifest was created (it's inside the huggingface cache dir)
-    if [ -f "${temp_model_cache}/huggingface/model_manifest.json" ]; then
-        cp "${temp_model_cache}/huggingface/model_manifest.json" "${PACKAGE_DIR}/models/"
-    else
-        print_warning "Model manifest not found"
-    fi
-
-    # Clean up temp directory
-    print_info "Cleaning up temporary files..."
     rm -rf "${temp_model_cache}"
 
     local model_size
     model_size=$(get_dir_size "${PACKAGE_DIR}/models")
-    print_success "Models downloaded and packaged ($model_size)"
+    print_success "Models provisioned and packaged ($model_size)"
 }
 
 #######################
@@ -611,7 +518,6 @@ main() {
     extract_docker_images
     setup_directories
     select_whisper_model_for_offline
-    select_gpu_device_for_build
     pull_and_save_images
     download_models
     copy_configuration

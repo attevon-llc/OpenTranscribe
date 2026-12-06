@@ -2105,8 +2105,8 @@ parse_stack_options() {
 
 
 start_app() {
-  ENVIRONMENT=${1:-dev}
-  shift || true  # Remove first argument
+  start_resolve_environment "${1:-}"
+  shift "$START_ENV_SHIFT"
 
   parse_stack_options start "$@"
 
@@ -3588,7 +3588,7 @@ case "$1" in
   data-paths|help|--help|-h) ;;
   start)
     case " $* " in
-      *" --dry-run "*) ;;
+      *" --dry-run "*|*" --help "*|*" -h "*) ;;
       *) check_docker ;;
     esac
     ;;

@@ -1,4 +1,4 @@
-"""Console output helpers shared by every download group."""
+"""Console output helpers of the NLTK downloader."""
 
 
 def print_header(text):

@@ -26,7 +26,6 @@ from app.core.queues import gpu_preferred_queue
 GPU_PREFERRED_TASKS: tuple[str, ...] = (
     "rediarize",
     "update_speaker_embedding_on_reassignment",
-    "speaker.recluster_all",
     "detect_speaker_attributes_batch",
 )
 
@@ -61,6 +60,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # the set and its routing rule cannot drift apart.
     **{name: {"queue": _GPU_PREFERRED_QUEUE} for name in GPU_PREFERRED_TASKS},
     "speaker.cluster_for_file": {"queue": CeleryQueues.CPU},
+    # The engine computes the clusters (Embed.Cluster); the task only orchestrates.
+    "speaker.recluster_all": {"queue": CeleryQueues.CPU},
     # Download Queue - Network I/O tasks (concurrency=3, no GPU)
     "download.media_url": {"queue": CeleryQueues.DOWNLOAD},
     "download.media_playlist": {"queue": CeleryQueues.DOWNLOAD},

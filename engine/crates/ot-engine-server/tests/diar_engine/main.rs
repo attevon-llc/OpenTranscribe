@@ -5,6 +5,7 @@
 mod asr;
 mod audio;
 mod client;
+mod cluster;
 #[path = "../common/mod.rs"]
 mod common;
 mod compat;

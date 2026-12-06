@@ -19,6 +19,18 @@ more speech but let Whisper write more words where there is none; step 4 (`sx2-b
 The offline region study (no decode) is in `benchmark/results/v080/sx2/20261206/regions.json`
 (git-ignored); its pooled rows: missed words A0 0.45%, A1/fw 0.10%, A3 pad100/sil160 0.43%.
 
-**Caveat: rows V-6 (`cpwer`, `wser`) are vacuous in these files.** The decoded hypotheses carry no
-speaker labels, so both sides score 1.0 and the delta is 0; those two rows measured nothing and
-their "pass" means nothing. A fix is in progress (the compare must refuse rather than report).
+**V-6 (speaker attribution), measured.** The decoded words carry no speaker labels, so an earlier
+version of these files scored cpWER and WSER 1.0 on both sides (a delta of 0, a vacuous pass). The
+compare now assigns speakers to both sides' words with the app's own `assign_speakers` over the same
+v0.7.0 app turns (`benchmark/results/v080/baseline3/v070-app/hyp`, `compare --turns-from`), so the
+delta isolates the VAD change; without turns it omits the rows and lists them under `not_measured`,
+and the gate refuses the file. The `*.compare.json` files here are the re-scored ones.
+
+| Arm | cpWER pooled minus A0 | WSER pooled minus A0 | V-6 |
+|---|---|---|---|
+| A1/fw | +0.28 pp | +0.04 pp | fail |
+| A3 pad100/sil160 | +0.49 pp | +0.05 pp | fail |
+| A0' (control) | -0.26 pp | -0.01 pp | pass |
+
+The V-6 failures agree with V-1: more words written, more of them attributed wrongly. The decision
+above is unchanged.

@@ -26,32 +26,21 @@ export HUGGINGFACE_TOKEN=hf_your_token_here
 ./scripts/build-offline-package.sh            # add --local to package locally built images
 ```
 
-It pulls the images, downloads every model group (including the native diarizer export), and writes `offline-package-build/linux/opentranscribe-offline-v<version>.tar.xz` with a `.sha256` file (the package is tens of GB). On the air-gapped machine, extract it and run `sudo ./install.sh`; the installer loads the images, installs to `/opt/opentranscribe/` and copies the models. Then edit `/opt/opentranscribe/.env` and manage the stack with `sudo ./opentr.sh start` from `/opt/opentranscribe/` (that file is `scripts/opentr-offline.sh`, which builds the base plus offline compose chain for you). The repository's `README-OFFLINE.md` documents the package build, install, usage and maintenance in full.
+It pulls the images, provisions the models with `scripts/download-models.sh`, and writes `offline-package-build/linux/opentranscribe-offline-v<version>.tar.xz` with a `.sha256` file (the package is tens of GB). On the air-gapped machine, extract it and run `sudo ./install.sh`; the installer loads the images, installs to `/opt/opentranscribe/` and copies the models. Then edit `/opt/opentranscribe/.env` and manage the stack with `sudo ./opentr.sh start` from `/opt/opentranscribe/` (that file is `scripts/opentr-offline.sh`, which builds the base plus offline compose chain for you). The repository's `README-OFFLINE.md` documents the package build, install, usage and maintenance in full.
 
 ## What the package contains
 
 - The Docker images the stack needs. The list comes from your compose files, so it never goes stale: on the build machine run `docker compose -f docker-compose.yml config --images` (the object-store image is a digest-pinned Silo image; see [Object Storage](../operations/object-storage.md)).
-- The AI models, fetched with `./scripts/download-models.sh ./models` (transcription, speaker detection, NLTK corpora, embeddings, redaction). Set `WHISPER_MODEL` first if you want a specific Whisper model. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
+- The AI models, fetched with `./scripts/download-models.sh ./models`: the engine's pinned sets (transcription, speaker detection, embeddings, reranking, redaction; no Hugging Face token needed) and the NLTK corpora. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
 - The compose files, `.env.example`, helper scripts and `docker-compose.offline.yml`.
 
 :::warning[Do not assemble the model cache by hand]
-Fetching only the Whisper and PyAnnote weights yourself **omits the NLTK corpora** that the sentence splitter and topic extraction load at runtime. On an airgapped host those fetches do not fail fast, so transcripts are chunked by a regex fallback and keyword extraction keeps common words. It also skips the native diarizer export described below. To fetch just the corpora: `python3 scripts/download-models.py --only nltk`.
+Fetching only the engine's weights yourself **omits the NLTK corpora** that the sentence splitter and topic extraction load at runtime. On an airgapped host those fetches do not fail fast, so transcripts are chunked by a regex fallback and keyword extraction keeps common words. Run `./scripts/download-models.sh` instead: it does both.
 :::
 
 :::warning[Copy `nltk_data` as real files, never as hardlinks]
-NLTK 3.10 and later refuse to read any corpus file with more than one hardlink (`Security Violation [pathsec.open]: refusing multiply-linked file`), so a cache seeded with `cp -al`, `rsync --link-dest` or a deduplicating copy breaks the NLTK corpora (the large Hugging Face and torch caches are fine to hardlink). `download-models.py` and `./opentr.sh start` give each linked file its own copy. On a read-only directory, the NLTK step fails and prints the command to run. Restart the backend and workers afterwards.
+NLTK 3.10 and later refuse to read any corpus file with more than one hardlink (`Security Violation [pathsec.open]: refusing multiply-linked file`), so a cache seeded with `cp -al`, `rsync --link-dest` or a deduplicating copy breaks the NLTK corpora (the engine's `models/engine` tree is rewritten in place, so copy it too). `download-models.py` and `./opentr.sh start` give each linked file its own copy. On a read-only directory, the NLTK step fails and prints the command to run. Restart the backend and workers afterwards.
 :::
-
-### Which speaker models are fetched
-
-The PyAnnote step fetches every model the backend can load in-process, without running them:
-`pyannote/speaker-diarization-community-1` (diarization) and
-`pyannote/wespeaker-voxceleb-resnet34-LM` (voiceprints, used whenever the native sidecar is
-unavailable) are required. `pyannote/speaker-diarization-3.1` (a last-resort diarization
-fallback, plus the `pyannote/segmentation-3.0` repo it names) and `pyannote/embedding` (only
-for installs still on 512-dimension voiceprints) are fetched when your token has accepted
-their agreements on Hugging Face; if not, the download still succeeds and the summary lists
-them under `optional_unavailable`.
 
 ### Including the engine
 

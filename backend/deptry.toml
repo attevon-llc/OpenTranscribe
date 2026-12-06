@@ -49,7 +49,7 @@ DEP002 = [
   "pyannote.audio",  # git-pinned fork loaded by the diarization engine; lazy imports under `pyannote`
   "pyannote-metrics",  # via pyannote.audio
   "pyannote-pipeline",  # via pyannote.audio
-  "whisperx",  # installed --no-deps from requirements-nodeps.txt; imported lazily via model_download / worker engine
+  "whisperx",  # installed --no-deps from requirements-nodeps.txt; no module imports it since the downloader's whisperx group went (still pinned: a packaging decision for the release owner, v0.8.0 TODO)
   "python-multipart",  # FastAPI form/upload parsing imports it at request time (module name `multipart`)
   "uharfbuzz",  # optional text-shaping backend loaded by fpdf2 for transcript PDFs
   "bcrypt",  # passlib bcrypt backend, selected by scheme name at runtime; pinned <5 (see requirements.txt)

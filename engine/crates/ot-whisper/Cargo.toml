@@ -61,6 +61,10 @@ required-features = ["kernels"]
 name = "device_input_gpu"
 required-features = ["kernels"]
 
+[[test]]
+name = "batch_invariance_gpu"
+required-features = ["kernels"]
+
 [dev-dependencies]
 # The engine's admission types, to prove the pipeline runs on them (tests/pipeline.rs); a
 # dev-dependency only, so WN-10's layering (no engine crate) holds for the library.

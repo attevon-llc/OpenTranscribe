@@ -20,7 +20,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use ot_engine_gpu::batcher::Batch;
-use ot_engine_gpu::{LoadedModel, ModelHandle, ModelId, ModelRegistry, RegistryError, UnitError};
+use ot_engine_gpu::{LoadedModel, ModelHandle, ModelId, ModelRegistry, UnitError};
 
 use crate::backend::{WindowFailure, WindowOutcome};
 use crate::calibration::finish_segments;
@@ -226,7 +226,7 @@ impl Executor {
             })
             .map_err(|e| match e {
                 ot_engine_gpu::RunError::Failed(m) => AsrError::Backend(m),
-                ot_engine_gpu::RunError::Registry(r) => registry_error(r),
+                ot_engine_gpu::RunError::Registry(r) => r.into(),
             })?;
         Ok((pending, handle))
     }
@@ -234,29 +234,9 @@ impl Executor {
     /// The model, loading it if it is absent; a load that has to wait is asked again after the
     /// registry's hint until the registry gives up (`admission.load_wait_s`).
     fn acquire(&self, waiting_since: Instant) -> Result<ModelHandle, AsrError> {
-        loop {
-            match self.registry.acquire(&self.model, waiting_since) {
-                Ok(handle) => return Ok(handle),
-                Err(RegistryError::Wait { retry_after, .. }) => {
-                    std::thread::sleep(retry_after.min(LOAD_RETRY_CAP));
-                }
-                Err(other) => return Err(registry_error(other)),
-            }
-        }
-    }
-}
-
-fn registry_error(e: RegistryError) -> AsrError {
-    match e {
-        RegistryError::ResourceExhausted { retry_after, .. }
-        | RegistryError::Wait { retry_after, .. } => AsrError::Busy {
-            retry_after_ms: u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
-        },
-        RegistryError::UnitOutOfMemory { .. } | RegistryError::Shrink { .. } => {
-            AsrError::Oom(e.to_string())
-        }
-        RegistryError::Load { error, .. } => AsrError::ModelMissing(error.to_string()),
-        other => AsrError::Backend(other.to_string()),
+        self.registry
+            .acquire_waiting(&self.model, waiting_since, LOAD_RETRY_CAP)
+            .map_err(AsrError::from)
     }
 }
 

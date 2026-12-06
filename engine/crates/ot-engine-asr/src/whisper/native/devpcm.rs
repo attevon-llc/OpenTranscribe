@@ -1,6 +1,6 @@
 //! A job's PCM on the device for native Whisper's front end (D16, WN plan section 5.10): each
 //! 30 s page of the job's spool crosses PCIe once, as s16, and every window cut from it is
-//! featurised on the device ([`WindowSource::Pcm`]), so no feature is uploaded.
+//! featurised on the device ([`ot_whisper::input::WindowSource::Pcm`]), so no feature is uploaded.
 //!
 //! - Pages are uploaded on the model's own stream, the stream the lane runs on, so the lane
 //!   needs no event to order itself after them (the same arrangement as `ot-whisper-bench

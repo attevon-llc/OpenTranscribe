@@ -11,6 +11,15 @@
 # be taken), `verify` fails closed. The coordinator runs `./opentr.sh engine models lock --set
 # diar` once after a pull and commits the result (`chore(engine): lock the speakrs model hashes`).
 #
+# Two kinds of set. A Hub set (the default) is fetched from the Hugging Face Hub and its
+# `revision` must be a 40-hex commit, because a branch or tag can move. A `source = "url"` set
+# names each file's own https `url` (an upstream release asset or a raw file at a commit) and its
+# `revision` is a plain release name or commit; the URL can be re-pointed, so the guarantee is the
+# pin, not the name: every file of a URL set must carry a non-zero size and a sha256 (the loader
+# refuses an unlocked URL set), and `pull` refuses bytes that hash differently. A moved tag
+# therefore cannot change what is installed. Both rules are checked by `Manifest::validate`
+# (Rust) and tests/unit/test_engine_provision_manifest.py (Python).
+#
 # Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
 # the operator's own deployment and never redistributed by this project.
 
@@ -303,10 +312,13 @@ sha256 = "3ec8a90d8758fbc56d50831990c3a3a65660f020c5b06534adf43b04091ffa9e"
 
 # The native runtime reads safetensors; upstream publishes only the pickle. Converted on the
 # operator's machine after the pull (FD-4: download the original, convert locally), by
-# `python -I scripts/model_parity/convert_engine_set.py --set gliner-pii --root <models root>`,
-# which loads the pickle only once it hashes to the pin above (`torch.load(weights_only=True)`)
-# and moves the output into place only when it hashes to this pin. The bytes are the project
-# mirror's (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0).
+# `ot-engine models convert --set gliner-pii` (run by scripts/download-models.sh, in the engine
+# image, no Python or torch). It re-hashes the pickle against the pin above before reading it,
+# reads it with candle's pickle reader (data only, nothing in it is executed), writes
+# model.safetensors.partial and renames it only when it hashes to this pin. The bytes are the
+# project mirror's (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0):
+# the Rust conversion was checked byte for byte against them on the real file, so the pin did not
+# change.
 [[sets.gliner-pii.converted]]
 name = "model.safetensors"
 from = ["pytorch_model.bin"]

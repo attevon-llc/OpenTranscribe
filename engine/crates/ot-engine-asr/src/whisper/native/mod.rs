@@ -3,20 +3,25 @@
 //! batched pipeline on CTranslate2: beam 5, the batched VAD windows, language detection, word
 //! timestamps from the cross-attention alignment, v0.7.0's segment clean-up).
 //!
-//! **One model, every job.** [`NativeWhisper::start`] loads the model once, on one L2-C model
-//! runner thread ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]). Every job's
-//! windows go through that runner's dynamic batcher (class priority, fairness, bounded) into
-//! one decode lane, and a window takes the rows another window frees while the rest keep
-//! decoding, so concurrent files share the weights and the lane (continuous batching).
+//! **One model, every job.** The model lives on its device thread (`resident`), which owns every
+//! CUDA object and builds the model when it is placed: by the card's model registry on CUDA
+//! (pinned at start, or lazy on its first window and evictable once idle), or once at start
+//! ([`NativeResidence`]). One L2-C model runner thread
+//! ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]) drives it through a `proxy`.
+//! Every job's windows go through that runner's dynamic batcher (class priority, fairness,
+//! bounded) into one decode lane, and a window takes the rows another window frees while the rest
+//! keep decoding, so concurrent files share the weights and the lane (continuous batching).
 //! `submit` never blocks; results arrive on the job's sink in window order. A job with more
-//! windows than the batcher's queue holds waits in the [`feed`] and enters as room frees.
+//! windows than the batcher's queue holds waits in the `feed` and enters as room frees.
 //!
 //! Modules:
 //!
 //! - [`text`]: tokenizer, prompt, suppression.
 //! - [`segments`]: a decoded window to its segments on the file's timeline.
-//! - [`exec`]: the executor on the runner thread.
-//! - [`device`]: the CUDA or host lanes it drives.
+//! - [`exec`]: the executor over the lanes.
+//! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
+//! - `resident`: the device thread and the link to it.
+//! - `proxy`: the runner thread's side of that link.
 //!
 //! What v0.7.0's pipeline ignores this backend ignores too: `hallucination_silence_threshold`
 //! (the batched pipeline overwrites it with `None`, plan F12). Temperature fallback is not run,
@@ -27,6 +32,12 @@ pub mod devpcm;
 pub mod engine;
 pub mod exec;
 mod feed;
+mod launch;
+mod loader;
+#[cfg(feature = "test-fakes")]
+mod probe;
+mod proxy;
+mod resident;
 pub mod segments;
 pub mod text;
 
@@ -37,10 +48,10 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ot_engine_core::{AudioSeconds, JobCtx};
-use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore, Submission as BatcherSubmission};
-use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerHandle, SubmitError};
-use ot_engine_gpu::{ClassCap, ModelId, SystemClock};
+use ot_engine_core::{AudioSeconds, Class, JobCtx};
+use ot_engine_gpu::batcher::{BatcherConfig, Submission as BatcherSubmission};
+use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
+use ot_engine_gpu::{ModelId, ModelRegistry, Residency, WorkGuard};
 use ot_whisper::lane::LaneRules;
 use ot_whisper::lid::{language_rules, language_search};
 use ot_whisper::mel::{HOP, PadMode};
@@ -49,11 +60,17 @@ use ot_whisper::search::DecodeOptions;
 use ot_whisper::weights::ModelWeights;
 
 pub use device::{Budget, LaneSizes, NativeDevice};
-pub use engine::{EngineObserver, GovernorLeases};
-pub use exec::{Featurize, JobPlan, Kind, WindowAudio, Work, read_spans};
+pub use engine::{Covered, CoveredLeases, EngineObserver};
+pub use exec::{Featurize, JobPlan, Kind, OnFault, WindowAudio, Work, read_spans};
 pub use text::{Prompt, WhisperText};
 
+#[cfg(feature = "test-fakes")]
+pub use probe::DeviceProbe;
+
+use device::WhisperDevice;
 use feed::Feed;
+use launch::{Launched, launch};
+use resident::{Device, DeviceLink, DeviceThread};
 
 use crate::PcmRead;
 use crate::backend::{AsrBackend, LanguageIdentifier, PcmSource, Submission, WindowPlanner};
@@ -65,9 +82,6 @@ use crate::whisper::plan::{SpeechRules, WhisperPlanner, speech_offsets};
 
 /// The file the exported model directory carries the tokenizer in.
 pub const TOKENIZER_FILE: &str = "tokenizer.json";
-
-/// How long [`NativeWhisper::start`] waits for the runner thread to load the model.
-const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How long a language detection may take once queued.
 const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
@@ -86,8 +100,30 @@ pub struct NativeConfig {
     pub sizes: LaneSizes,
     /// The runner's dynamic batcher (`[models.<id>.batching]`).
     pub batcher: BatcherConfig,
-    /// Metrics, tuning and the VRAM governor.
+    /// Metrics, tuning and the DevicePcm arena.
     pub budget: Budget,
+    /// Who decides when the model is on the card.
+    pub residence: NativeResidence,
+}
+
+/// Who decides when the model is on the card (plan `v080_whisper_loader_and_batch_invariance`
+/// section 6.3).
+#[derive(Debug, Clone)]
+pub enum NativeResidence {
+    /// Register with the card's registry, which leases the whole resident footprint and evicts
+    /// for it: a pinned model loads now and stays; a lazy one loads on its first batch and may be
+    /// evicted once nothing of it is queued or in flight.
+    Registry {
+        /// The card's registry.
+        registry: ModelRegistry,
+        /// Pinned or lazy (`models.<id>.residency`).
+        residency: Residency,
+        /// The class it serves, which orders its eviction against the other lazy models.
+        class: Class,
+    },
+    /// Load now and keep until shutdown, outside any registry (the host lane, or an engine
+    /// without a card).
+    Fixed,
 }
 
 /// The native Whisper backend of one model (module docs).
@@ -100,7 +136,10 @@ pub struct NativeWhisper {
     width: usize,
     handle: RunnerHandle<Work, Kind>,
     runner: Mutex<Option<ModelRunner<Work, Kind>>>,
+    link: Arc<DeviceLink>,
+    device: Mutex<Option<DeviceThread>>,
     feed: Arc<Feed>,
+    registry: Option<(ModelRegistry, ModelId)>,
     next_job: AtomicU64,
 }
 
@@ -117,19 +156,47 @@ fn missing(what: impl std::fmt::Display) -> AsrError {
 }
 
 impl NativeWhisper {
-    /// Loads the model of `descriptor` from `config.dir` on a new runner thread and waits until
-    /// it is ready. `on_fault` is called once if the device later fails (the engine trips its
-    /// fault latch there).
+    /// Verifies the model of `descriptor` in `config.dir`, starts its device thread, places it
+    /// (`config.residence`: a fixed or pinned model is loaded before this returns, a lazy one on
+    /// its first batch) and starts its runner. `on_fault` is called when the device later fails or
+    /// stops answering (the engine trips its fault latch there).
     ///
     /// # Errors
     ///
     /// [`AsrError::ModelMissing`] when the files do not load or verify, the descriptor is not a
-    /// Whisper model, or the device cannot run it; [`AsrError::Backend`] when the thread cannot
-    /// start.
+    /// Whisper model, or the device cannot run it; [`AsrError::Busy`] when a pinned model found
+    /// no room within `admission.load_wait_s`; [`AsrError::Backend`] when a thread cannot start
+    /// or the model is already registered.
     pub fn start(
         descriptor: ModelDescriptor,
         config: &NativeConfig,
-        on_fault: Box<dyn Fn(&str) + Send>,
+        on_fault: OnFault,
+    ) -> Result<Self, AsrError> {
+        Self::start_with(descriptor, config, on_fault, |device| device)
+    }
+
+    /// [`Self::start`] with the device thread's builds behind `probe`'s test seams.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::start`].
+    #[cfg(feature = "test-fakes")]
+    pub fn start_probed(
+        descriptor: ModelDescriptor,
+        config: &NativeConfig,
+        on_fault: OnFault,
+        probe: DeviceProbe,
+    ) -> Result<Self, AsrError> {
+        Self::start_with(descriptor, config, on_fault, |device| {
+            probe::Probed::new(device, probe)
+        })
+    }
+
+    fn start_with<D: Device>(
+        descriptor: ModelDescriptor,
+        config: &NativeConfig,
+        on_fault: OnFault,
+        wrap: impl FnOnce(WhisperDevice) -> D,
     ) -> Result<Self, AsrError> {
         if descriptor.family != Family::Whisper {
             return Err(missing(format!(
@@ -166,7 +233,6 @@ impl NativeWhisper {
             cpu: config.device == NativeDevice::Host,
             cuda: config.device != NativeDevice::Host,
         };
-        let (ready, loaded) = mpsc::sync_channel(1);
         let feed = Arc::new(Feed::default());
         let setup = device::Setup {
             weights,
@@ -176,25 +242,22 @@ impl NativeWhisper {
             lid_search,
             sizes: config.sizes,
             device: config.device,
-            ready,
-            on_fault,
+            on_fault: Arc::clone(&on_fault),
             feed: Arc::clone(&feed),
             budget: config.budget.clone(),
         };
-        let runner = ModelRunner::spawn_continuous(
+        let Launched {
+            link,
+            device,
+            runner,
+            registry,
+        } = launch(
             ModelId::new(&descriptor.engine_id),
-            BatcherCore::new(config.batcher.clone(), ClassCap::default()),
-            Arc::new(Gate::default()),
-            Arc::new(SystemClock),
-            move |driver| device::run(driver, setup),
-        )
-        .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
-        feed.attach(runner.handle());
-        match loaded.recv_timeout(LOAD_TIMEOUT) {
-            Ok(Ok(())) => {}
-            Ok(Err(reason)) => return Err(missing(reason)),
-            Err(_) => return Err(missing("the model did not load in time")),
-        }
+            config,
+            setup,
+            wrap,
+            on_fault,
+        )?;
         Ok(Self {
             descriptor,
             capabilities,
@@ -204,27 +267,42 @@ impl NativeWhisper {
             width: config.sizes.width,
             handle: runner.handle(),
             runner: Mutex::new(Some(runner)),
+            link,
+            device: Mutex::new(Some(device)),
             feed,
+            registry,
             next_job: AtomicU64::new(0),
         })
     }
 
-    /// Stops the runner: finishes what is queued and in flight, then joins it, waiting at most
-    /// `timeout`.
+    /// Stops the runner: finishes what is queued and in flight, then stops the device thread,
+    /// waiting at most `timeout` for each.
     ///
     /// # Errors
     ///
-    /// The runner's error when it does not stop in time.
+    /// The runner's or the device thread's error when it does not stop in time; it is left to
+    /// finish on its own, never killed.
     pub fn shutdown(&self, timeout: Duration) -> Result<(), AsrError> {
         let runner = self
             .runner
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        match runner {
-            Some(r) => r
-                .shutdown(timeout)
-                .map_err(|e| AsrError::Backend(e.to_string())),
+        if let Some(r) = runner {
+            r.shutdown(timeout)
+                .map_err(|e| AsrError::Backend(e.to_string()))?;
+        }
+        let device = self
+            .device
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        match device {
+            Some(d) => {
+                self.link.stop();
+                d.join(timeout)
+                    .map_err(|e| AsrError::Backend(format!("the Whisper device thread: {e}")))
+            }
             None => Ok(()),
         }
     }
@@ -278,6 +356,16 @@ impl NativeWhisper {
                 "no language: detect it first (LanguageIdentifier::detect)".into(),
             )),
         }
+    }
+
+    /// One item of work of the model in the card's registry, so it is not evicted while the item
+    /// is queued or in flight; `None` outside the registry. A short lock: never blocks the caller.
+    fn work(&self) -> Result<Option<WorkGuard>, AsrError> {
+        self.registry
+            .as_ref()
+            .map(|(registry, id)| registry.work(id))
+            .transpose()
+            .map_err(AsrError::from)
     }
 
     fn queue(&self, ctx: &JobCtx, cost: f64, kind: Kind, work: Work) -> Result<(), AsrError> {
@@ -430,6 +518,7 @@ impl NativeWhisper {
             fairness: ctx.fairness,
             backlog: Mutex::new(VecDeque::new()),
             source: shared.clone(),
+            work: self.work()?,
         });
         let mut work = Vec::with_capacity(windows.len());
         for w in &windows {
@@ -493,7 +582,12 @@ impl NativeWhisper {
             audio.push(p);
         }
         let (reply, answer) = mpsc::sync_channel(1);
-        self.queue(ctx, 30.0, Kind::Detect, Work::Detect { pcm: audio, reply })?;
+        let detect = Work::Detect {
+            pcm: audio,
+            reply,
+            work: self.work()?,
+        };
+        self.queue(ctx, 30.0, Kind::Detect, detect)?;
         let wait = ctx
             .deadline
             .saturating_duration_since(tokio::time::Instant::now())

@@ -6,9 +6,12 @@
 //!   runs from the model-download step in a one-shot container, never in the serving container.
 //! - `export` (feature `native-whisper`): `ot-engine models export-whisper`, a pulled Whisper set
 //!   converted into the native runtime's layout.
+//! - [`convert`]: `ot-engine models convert`, the files a set makes at provisioning from pulled
+//!   ones (a PyTorch pickle to safetensors), written only as the manifest's pinned bytes.
 //! - [`provision`]: `verify` (re-hash, write `engine-provision.json`) and [`provision::evaluate`],
 //!   the cheap read the serving process does at start.
 
+pub mod convert;
 #[cfg(feature = "native-whisper")]
 pub mod export;
 pub mod manifest;
@@ -40,6 +43,9 @@ pub enum ModelsError {
         /// What differs.
         what: String,
     },
+    /// A conversion failed after its sources verified, or produced bytes the manifest does not pin.
+    #[error("convert: {0}")]
+    Convert(String),
     /// A file the set needs is not on disk.
     #[error("{} is missing; run `ot-engine models pull --set {set}`", path.display())]
     Missing {

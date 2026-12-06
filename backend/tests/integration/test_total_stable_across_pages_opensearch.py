@@ -7,13 +7,14 @@ page-1 over-fetch window, so a total derived from the window would grow while pa
   every page, and the union of all pages is exactly that set, with no duplicate;
 * the same with ``SEARCH_MAX_OVERFETCH`` below the match count: the total still counts every
   match, ``results_capped`` is set and the pages walk exactly ``reachable_files`` files;
-* hybrid (needs ``OPENSEARCH_TEST_MODEL_ID``): the total is identical on every page, is at least
-  the keyword ground truth, and is flagged as an estimate.
+* hybrid (needs the engine's embeddings, ``tests/fixtures/search_embedder.py``; it FAILS with the
+  reason without them, never skips): the total is identical on every page, is at least the
+  keyword ground truth, and is flagged as an estimate.
 
 The unit-level twin is ``tests/unit/test_search_total_stable_across_pages.py``. Run against a
 throwaway cluster, never the shared dev one::
 
-    OPENSEARCH_PORT=55691 [OPENSEARCH_TEST_MODEL_ID=<id>] pytest \\
+    OPENSEARCH_PORT=55691 pytest \\
         tests/integration/test_total_stable_across_pages_opensearch.py -m integration \\
         -o addopts= -p no:xdist
 """
@@ -28,12 +29,13 @@ from typing import Any
 import pytest
 
 from tests.fixtures.chunks_plane import point_chunks_plane
-from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.search_embedder import embed_in_place
+from tests.fixtures.search_embedder import probe_app_embedder
+from tests.fixtures.search_embedder import require_embedder
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-_MODEL_ID = os.environ.get("OPENSEARCH_TEST_MODEL_ID", "")
 
 pytestmark = [
     pytest.mark.integration,
@@ -44,9 +46,6 @@ pytestmark = [
         "export OPENSEARCH_PORT — see the module docstring.",
     ),
 ]
-_needs_model = pytest.mark.skipif(
-    not _MODEL_ID, reason="Hybrid needs a deployed embedding model: set OPENSEARCH_TEST_MODEL_ID."
-)
 
 USER_ID = 1076
 PAGE_SIZE = 20
@@ -54,7 +53,6 @@ N_FILES = 2000
 CHUNKS_PER_FILE = 2
 #: One file in three mentions the query word, so ~667 files match: past the page-1 window (200).
 QUERY = "quarterly"
-PIPELINE = f"test-total-ingest-{uuid.uuid4().hex[:8]}"
 
 
 def _docs() -> list[tuple[str, dict[str, Any]]]:
@@ -94,7 +92,19 @@ def _docs() -> list[tuple[str, dict[str, Any]]]:
 
 
 @pytest.fixture(scope="module")
-def corpus():
+def embedder():
+    """The app's embedder, or why it cannot embed: the keyword tests need neither."""
+    return probe_app_embedder()
+
+
+@pytest.fixture
+def hybrid_ready(embedder):
+    """The embedder for a hybrid test; fails with the reason rather than skipping."""
+    return require_embedder(embedder)
+
+
+@pytest.fixture(scope="module")
+def corpus(embedder):
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import index_admin
 
@@ -102,28 +112,15 @@ def corpus():
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
     name = f"test_total_stable_{uuid.uuid4().hex[:12]}"
     try:
-        if _MODEL_ID:
-            client.ingest.put_pipeline(
-                id=PIPELINE,
-                body={
-                    "processors": [
-                        {
-                            "text_embedding": {
-                                "model_id": _MODEL_ID,
-                                "field_map": {"embedding_text": "embedding"},
-                            }
-                        }
-                    ]
-                },
-                request_timeout=TEST_INDEX_REQUEST_TIMEOUT_S,
-            )
-        create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
+        provider = embedder[0]
+        dimension = provider.spec.dimension if provider is not None else 384
+        create_test_index(client, name, index_admin._get_index_body_with_dimension(dimension))
+        docs = _docs()
+        if provider is not None:
+            embed_in_place(provider, [doc for _, doc in docs])
         actions: list[dict[str, Any]] = []
-        for doc_id, doc in _docs():
-            action: dict[str, Any] = {"_index": name, "_id": doc_id}
-            if _MODEL_ID:
-                action["pipeline"] = PIPELINE
-            actions += [{"index": action}, doc]
+        for doc_id, doc in docs:
+            actions += [{"index": {"_index": name, "_id": doc_id}}, doc]
         resp = client.bulk(body=actions, refresh=True, request_timeout=600)
         assert not resp.get("errors"), "bulk seed reported errors"
         client.indices.forcemerge(index=name, max_num_segments=1, request_timeout=600)
@@ -131,19 +128,15 @@ def corpus():
         yield client, name
     finally:
         delete_test_index(client, name)
-        if _MODEL_ID:
-            client.ingest.delete_pipeline(id=PIPELINE, ignore=[404])
 
 
 @pytest.fixture
-def wired(corpus, monkeypatch):
+def wired(corpus, embedder, monkeypatch):
     from app.core.config import settings
-    from app.services.search import hybrid_search_service as hss
 
     client, name = corpus
     point_chunks_plane(monkeypatch, name, client=client)
-    monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", bool(_MODEL_ID))
-    monkeypatch.setattr(hss.HybridSearchService, "_get_neural_model_id", lambda self: _MODEL_ID)
+    monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", embedder[0] is not None)
     return client, name
 
 
@@ -215,8 +208,7 @@ def test_a_list_past_the_cap_counts_every_match_and_walks_the_cap(wired, monkeyp
     assert len(seen) == len(set(seen)) == 200
 
 
-@_needs_model
-def test_the_hybrid_total_is_the_same_on_every_page(wired):
+def test_the_hybrid_total_is_the_same_on_every_page(wired, hybrid_ready):
     client, name = wired
     truth = _ground_truth(client, name)
 

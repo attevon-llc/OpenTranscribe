@@ -70,3 +70,53 @@ def test_start_agreement_counts_shared_words_at_both_tolerances() -> None:
 def test_start_agreement_of_nothing_shared_is_zero() -> None:
     got = engine_baseline3.start_agreement([_w(" a", 0.0)], [_w(" b", 0.0)])
     assert got == {"words": 0, "within_20ms": 0.0, "within_100ms": 0.0}
+
+
+# What `hyp` recorded for the engine at 630d0065f (run r2, benchmark/results/v080/baseline3/
+# ln-d-engine-630d0065f-r2/identity.json): solo and concurrent transcripts differed on all three.
+_R2 = {
+    "ES2004a": {
+        "identical": False,
+        "text_identical": True,
+        "words": 2026,
+        "words_moved": 8,
+        "max_start_shift_s": 0.04,
+    },
+    "ES2004a:stage_s": {"asr": 3.39},
+    "IS1009a": {
+        "identical": False,
+        "text_identical": True,
+        "words": 1563,
+        "words_moved": 1,
+        "max_start_shift_s": 0.04,
+    },
+    "IS1009a:stage_s": {"asr": 2.91},
+    "karpathy_full": {
+        "identical": False,
+        "text_identical": False,
+        "words": 14968,
+        "words_moved": 6072,
+        "max_start_shift_s": 3.02,
+    },
+    "karpathy_full:stage_s": {"asr": 20.1},
+}
+
+
+def test_the_recorded_r2_identity_fails_on_all_three_recordings() -> None:
+    failures = engine_baseline3.identity_failures(_R2)
+    assert [f.split(":")[0] for f in failures] == ["ES2004a", "IS1009a", "karpathy_full"]
+    assert "6072 of 14968 words moved" in failures[2]
+    assert "text differs" in failures[2]
+    assert "text differs" not in failures[0]
+
+
+def test_identical_recordings_pass_and_timings_are_not_recordings() -> None:
+    identity = {k: ({**v, "identical": True} if ":" not in k else v) for k, v in _R2.items()}
+    assert engine_baseline3.identity_failures(identity) == []
+
+
+def test_a_recording_without_a_concurrent_result_or_an_empty_run_fails() -> None:
+    assert engine_baseline3.identity_failures({"a": None}) == [
+        "a: no concurrent transcript to compare"
+    ]
+    assert engine_baseline3.identity_failures({}) == ["no recording was compared"]

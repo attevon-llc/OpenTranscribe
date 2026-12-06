@@ -1,4 +1,4 @@
-"""The NLTK data download group, including the hardlinked-cache repair."""
+"""The NLTK corpora download, including the hardlinked-cache repair."""
 
 import logging
 import os
@@ -66,7 +66,7 @@ def break_nltk_hardlinks(root):
     nltk >= 3.10 (``nltk/pathsec.py``, CWE-59) refuses to open any file whose ``st_nlink``
     exceeds one, and ``nltk.download`` reads the existing package zips before deciding
     whether to fetch. A cache seeded with ``cp -al``, ``rsync --link-dest`` or a dedup tool
-    therefore failed every package in the group -- one linked ``punkt_tab.zip`` failed both
+    therefore failed every package -- one linked ``punkt_tab.zip`` failed both
     ``punkt_tab`` and ``punkt``. The refusal is intended, so the data is made to comply:
     each linked file is copied and atomically renamed over the original
     (``_rewrite_as_own_inode``), leaving any other name for the old inode untouched.
@@ -74,9 +74,8 @@ def break_nltk_hardlinks(root):
     torch caches, which are left alone). Symlinks are skipped: nltk judges a link itself.
 
     Only the standard library is used, so this does not depend on the image's ``app``
-    package. (The rest of this script does: the NLTK group imports
-    ``app.utils.nltk_offline``, the PyAnnote group ``app.transcription.diarizer`` and
-    ``app.services.embedding_mode_service``, from the image it runs in.)
+    package. (``download_nltk_data`` does: it imports ``app.utils.nltk_offline`` from the image
+    it runs in.)
     ``scripts/common.sh``'s ``ensure_nltk_data_unlinked`` does the same on the host for
     ``./opentr.sh start``, which runs this downloader only when the corpora are missing.
 
@@ -109,7 +108,7 @@ def break_nltk_hardlinks(root):
 
 
 def download_nltk_data():
-    """Download NLTK data files required by transformers/whisperx"""
+    """Download the NLTK corpora the backend reads (sentence splitting, keyphrases, topics)."""
     print_header('Downloading NLTK Data')
 
     try:
@@ -214,7 +213,7 @@ def download_nltk_data():
             'nltk': {'packages': downloaded, 'path': str(nltk_data_path), 'status': 'downloaded'}
         }
 
-    except Exception as e:  # group boundary: recorded as status=failed, download-models.py exits 1
+    except Exception as e:  # recorded as status=failed; download-models.py exits 1
         logger.exception('NLTK data download failed')
         print_error(f'Failed to download NLTK data: {e}')
         return {'nltk': {'status': 'failed', 'error': str(e)}}

@@ -162,6 +162,10 @@ pub fn install(
     ));
 
     components.features.extend(FEATURES);
+    // `Cluster` is served by the Embed service registered below.
+    components
+        .features
+        .extend(crate::speakers::cluster::FEATURES);
     if gender.is_some() {
         components.features.extend(GENDER_FEATURES);
     }

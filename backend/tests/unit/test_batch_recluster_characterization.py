@@ -189,9 +189,8 @@ def test_progress_is_reported_in_order(full_pass):
         (1, 5, "Clearing old clusters...", 0.05),
         (2, 5, "Grouping by verified profiles...", 0.15),
         (3, 5, "Loading unlabeled embeddings...", 0.25),
-        (4, 5, "Computing cosine similarities...", 0.4),
-        (4, 5, "Computing cosine similarities...", pytest.approx(0.7)),
-        (4, 5, "Clustering with AHC (complete linkage)...", 0.75),
+        (4, 5, "Clustering voiceprints...", 0.4),
+        (4, 5, "Clustering voiceprints...", 0.75),
         (5, 5, "Creating cluster records...", 0.9),
     ]
 

@@ -221,8 +221,8 @@ preflight → bump → verify → test → build → scan → rehearse
   ledger — not a pass.
 - **Ledger** lives in `.release/<version>/steps/` (gitignored). Rehearsal history
   reads as current until you `reset`, so reset before a real run.
-- `rehearse` runs **four** scenarios: **D** the model downloader from an empty cache, CPU-only,
-  in the built image (the only gate that runs `download-models.py`; v0.6.0 shipped a pyannote
+- `rehearse` runs **four** scenarios: **D** model provisioning from an empty cache, CPU-only,
+  with the built images (the only gate that runs `download-models.sh`; v0.6.0 shipped a pyannote
   group that failed for every user while A-C passed, `scripts/CLAUDE.md`), then fresh install,
   upgrade, lite. It **requires the live
   stack stopped**: without approval it refuses (exit 3) and prints the command; with `--yes` or

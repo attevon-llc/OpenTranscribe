@@ -463,15 +463,7 @@ impl EncoderModel {
 /// The model, loading it if needed; a load that must wait for room sleeps and asks again until
 /// the registry's `admission.load_wait_s` turns the wait into `RESOURCE_EXHAUSTED`.
 pub(super) fn acquire(ctx: &ExecCtx, since: Instant) -> Result<ModelHandle, EngineError> {
-    loop {
-        match ctx.registry.acquire(&ctx.id, since) {
-            Ok(handle) => return Ok(handle),
-            Err(RegistryError::Wait { retry_after, .. }) => {
-                std::thread::sleep(retry_after.min(LOAD_POLL));
-            }
-            Err(e) => return Err(e.into()),
-        }
-    }
+    Ok(ctx.registry.acquire_waiting(&ctx.id, since, LOAD_POLL)?)
 }
 
 pub(super) fn unit_error(e: EncoderError) -> UnitError<String> {

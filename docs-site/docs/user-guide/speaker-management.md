@@ -97,7 +97,7 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 - Delete or merge speakers
 
 ### Clusters Tab
-- **GPU-accelerated pre-clustering** groups unnamed speakers by voice similarity
+- **Pre-clustering** (computed by the engine) groups unnamed speakers by voice similarity
 - Review suggested clusters and **Promote to Profile**, **Merge**, **Split** or **Delete** them
 - **Play/pause audio** directly from cluster cards to verify speaker identity
 - **Unassign and blacklist** -- remove a mis-clustered segment and prevent it from being re-assigned

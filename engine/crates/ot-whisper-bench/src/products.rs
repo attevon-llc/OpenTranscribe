@@ -1,0 +1,385 @@
+//! `ot-whisper-bench products`: what batch invariance costs per product (plan section 7.4, the
+//! cost table of section 11).
+//!
+//! Every Whisper product is timed at the rows a serving lane presents it with, twice: with the
+//! one algorithm its key runs at every row count (`DeviceModel::product_plan`), and with the best
+//! of cuBLASLt's top candidates for that exact row count, which is what the per-row-count plans
+//! this replaces would have used. The ratio is the cost; the sums per decoder step and encoder
+//! pass weight each product by how often a pass launches it. Run it on an idle card: timings
+//! come from whatever else shares the GPU (cudakit `Gpu::tune_matmul`).
+
+use std::path::PathBuf;
+
+use cudakit::cudarc::driver::sys::CUevent_flags;
+use cudakit::cudarc::driver::{DeviceRepr, ValidAsZeroBits};
+use cudakit::{Gpu, Math, Matmul, MatmulElement, MatmulPlan, Operands, Output, Scale, Tuning};
+use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
+use ot_whisper::cuda::rows::Site;
+use ot_whisper::cuda::{DeviceError, DeviceModel};
+use ot_whisper::layout::{self, part};
+use ot_whisper::mel::bank::BASIS_ROWS;
+use ot_whisper::mel::{N_FFT, ROWS_PER_WINDOW};
+use ot_whisper::weights::ModelWeights;
+use serde::Serialize;
+
+/// What the leg asks for.
+#[derive(Debug, Clone)]
+pub(crate) struct Args {
+    /// Exported model directory.
+    pub model: PathBuf,
+    /// Models volume of the persisted algorithms; the products are tuned by timing when set.
+    pub tune_dir: Option<PathBuf>,
+    /// Candidates the per-row-count best is searched among.
+    pub candidates: usize,
+}
+
+/// Why the leg failed.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ProductsError {
+    /// The model could not be read.
+    #[error("{0}: {1}")]
+    Model(PathBuf, String),
+    /// The card guard refused or the runtime did not open.
+    #[error(transparent)]
+    Gpu(#[from] crate::gpu::GpuError),
+    /// A device call failed.
+    #[error(transparent)]
+    Device(#[from] DeviceError),
+    /// A cudakit call failed.
+    #[error(transparent)]
+    Cuda(#[from] cudakit::Error),
+    /// A driver call failed.
+    #[error(transparent)]
+    Driver(#[from] cudakit::cudarc::driver::DriverError),
+    /// The weights could not be read.
+    #[error(transparent)]
+    Weights(#[from] ot_whisper::weights::WeightsError),
+}
+
+/// One product at one row count.
+#[derive(Debug, Serialize)]
+pub(crate) struct Row {
+    /// `mel`, `encoder`, `decoder` or `logits`.
+    pub site: &'static str,
+    /// The product's name.
+    pub product: String,
+    /// Output columns.
+    pub n: usize,
+    /// Reduced dimension.
+    pub k: usize,
+    /// The scenario: windows for the encoder and the mel, rows for the decoder.
+    pub scenario: usize,
+    /// Rows of the product.
+    pub rows: usize,
+    /// Milliseconds per launch of the key's one algorithm.
+    pub invariant_ms: f32,
+    /// Milliseconds per launch of the best of the top candidates for these rows.
+    pub best_ms: f32,
+    /// `invariant_ms / best_ms`.
+    pub ratio: f32,
+    /// The key's algorithm.
+    pub invariant_config: String,
+    /// The per-row-count best.
+    pub best_config: String,
+}
+
+/// The time of a whole pass at one scenario.
+#[derive(Debug, Serialize)]
+pub(crate) struct Total {
+    /// The pass: `decoder step` or `encoder pass`.
+    pub pass: &'static str,
+    /// The scenario.
+    pub scenario: usize,
+    /// Milliseconds of products with the key's algorithms.
+    pub invariant_ms: f32,
+    /// Milliseconds with the per-row-count best.
+    pub best_ms: f32,
+    /// `invariant_ms / best_ms`.
+    pub ratio: f32,
+}
+
+/// The `products.json` document.
+#[derive(Debug, Serialize)]
+pub(crate) struct Report {
+    /// `ot-wn-products/v1`.
+    pub schema: &'static str,
+    /// The model directory.
+    pub model: String,
+    /// Whether the algorithms were tuned by timing (else the heuristic's first accepted).
+    pub tuned: bool,
+    /// Every product at every scenario.
+    pub rows: Vec<Row>,
+    /// Pass totals.
+    pub totals: Vec<Total>,
+}
+
+/// A product to time: where it runs, its shape, and how many rows a scenario gives it.
+struct Product {
+    site: Site,
+    name: String,
+    n: usize,
+    k: usize,
+    /// Rows per unit of the scenario (a window's positions or frames, 1 for a decoder row).
+    unit: usize,
+    /// Launches of this product in one pass (layers).
+    launches: usize,
+    f32_out: bool,
+    mel: bool,
+}
+
+impl Product {
+    fn spec(&self, rows: usize) -> Matmul {
+        if self.mel {
+            return Matmul::linear(rows, self.n, self.k, Operands::F32(Math::Fp32));
+        }
+        let out = if self.f32_out {
+            Output::F32
+        } else {
+            Output::F16
+        };
+        Matmul::linear(rows, self.n, self.k, Operands::F16).with_output(out)
+    }
+}
+
+/// Scenarios, in windows for the encoder and the mel and in rows for the decoder: a lone window,
+/// the engine's default lane (8 groups of beam 5 and its spans), and the widest batch.
+const WINDOWS: [usize; 3] = [1, 8, 16];
+const DECODER_ROWS: [usize; 6] = [1, 5, 8, 10, 20, 40];
+
+/// Best milliseconds per launch of `plan` over three rounds of 50 launches.
+fn time_ms<T, U>(gpu: &Gpu, plan: &MatmulPlan) -> Result<f32, ProductsError>
+where
+    T: MatmulElement + DeviceRepr + ValidAsZeroBits,
+    U: MatmulElement + DeviceRepr + ValidAsZeroBits,
+{
+    let spec = plan.spec();
+    let stream = gpu.stream();
+    let a = stream.alloc_zeros::<T>(spec.m * spec.k)?;
+    let b = stream.alloc_zeros::<T>(spec.n * spec.k)?;
+    let mut c = stream.alloc_zeros::<U>(spec.m * spec.n)?;
+    let flags = Some(CUevent_flags::CU_EVENT_DEFAULT);
+    let (start, end) = (
+        gpu.context().new_event(flags)?,
+        gpu.context().new_event(flags)?,
+    );
+    for _ in 0..3 {
+        gpu.matmul(plan, Scale::OVERWRITE, &a, &b, &mut c)?;
+    }
+    let mut best = f32::INFINITY;
+    for _ in 0..3 {
+        start.record(stream)?;
+        for _ in 0..50 {
+            gpu.matmul(plan, Scale::OVERWRITE, &a, &b, &mut c)?;
+        }
+        end.record(stream)?;
+        end.synchronize()?;
+        best = best.min(start.elapsed_ms(&end)? / 50.0);
+    }
+    Ok(best)
+}
+
+fn time_plan(gpu: &Gpu, plan: &MatmulPlan, p: &Product) -> Result<f32, ProductsError> {
+    if p.mel {
+        time_ms::<f32, f32>(gpu, plan)
+    } else if p.f32_out {
+        time_ms::<u16, f32>(gpu, plan)
+    } else {
+        time_ms::<u16, u16>(gpu, plan)
+    }
+}
+
+fn config(gpu: &Gpu, plan: &MatmulPlan) -> String {
+    gpu.matmul_algo_config(plan.algo())
+        .map_or_else(|e| format!("({e})"), |c| c.to_string())
+}
+
+fn products(model: &DeviceModel<'_>) -> Result<Vec<Product>, ProductsError> {
+    let w = model.weights();
+    let dims = model.dims();
+    let shape = |site, name: &str, (wt, bias): (usize, usize), unit, launches| Product {
+        site,
+        name: name.to_owned(),
+        n: bias,
+        k: wt / bias,
+        unit,
+        launches,
+        f32_out: false,
+        mel: false,
+    };
+    let len = |view: Result<cudakit::cudarc::driver::CudaView<'_, u16>, DeviceError>| {
+        view.map(|v| v.len())
+    };
+    let mut out = Vec::new();
+    let (positions, frames) = (dims.max_source_positions, dims.input_frames());
+    for (name, weight, bias, unit, launches) in [
+        ("conv1", layout::CONV1_W, layout::CONV1_B, frames, 1),
+        ("conv2", layout::CONV2_W, layout::CONV2_B, positions, 1),
+    ] {
+        out.push(shape(
+            Site::Encoder,
+            name,
+            (len(w.get(weight))?, len(w.get(bias))?),
+            unit,
+            launches,
+        ));
+    }
+    for name in ["qkv", "out", "fc1", "fc2"] {
+        let sizes = (
+            len(w.enc(0, &format!("{name}.w")))?,
+            len(w.enc(0, &format!("{name}.b")))?,
+        );
+        out.push(shape(
+            Site::Encoder,
+            &format!("enc {name}"),
+            sizes,
+            positions,
+            dims.encoder_layers,
+        ));
+    }
+    let xkv = (len(w.dec(0, part::XKV_W))?, len(w.dec(0, part::XKV_B))?);
+    out.push(shape(
+        Site::Encoder,
+        "xkv",
+        xkv,
+        positions,
+        dims.decoder_layers,
+    ));
+    for name in ["qkv", "out", "xq", "xout", "fc1", "fc2"] {
+        let sizes = (
+            len(w.dec(0, &format!("{name}.w")))?,
+            len(w.dec(0, &format!("{name}.b")))?,
+        );
+        out.push(shape(
+            Site::Decoder,
+            &format!("dec {name}"),
+            sizes,
+            1,
+            dims.decoder_layers,
+        ));
+    }
+    let vocab = len(w.get(layout::DEC_EMBED))? / dims.d_model;
+    out.push(Product {
+        site: Site::Logits,
+        name: "logits".to_owned(),
+        n: vocab,
+        k: dims.d_model,
+        unit: 1,
+        launches: 1,
+        f32_out: true,
+        mel: false,
+    });
+    out.push(Product {
+        site: Site::Mel,
+        name: "mel dft".to_owned(),
+        n: BASIS_ROWS,
+        k: N_FFT,
+        unit: ROWS_PER_WINDOW,
+        launches: 1,
+        f32_out: true,
+        mel: true,
+    });
+    Ok(out)
+}
+
+/// Runs the leg.
+///
+/// # Errors
+///
+/// [`ProductsError`] for an unreadable model, a refused card or a failed device call.
+pub(crate) fn run(args: &Args) -> Result<Report, ProductsError> {
+    let weights = ModelWeights::open(&args.model)
+        .map_err(|e| ProductsError::Model(args.model.clone(), e.to_string()))?;
+    let runtime = crate::gpu::open_runtime()?;
+    let options = ModelOptions {
+        tune: args.tune_dir.clone().map(|models| TuneOptions {
+            models,
+            tuning: Some(Tuning::default()),
+        }),
+        ..ModelOptions::default()
+    };
+    let model = DeviceModel::with_options(&runtime, &weights, options)?;
+    let gpu = runtime.gpu();
+    let mut rows = Vec::new();
+    for p in products(&model)? {
+        let scenarios: &[usize] = match p.site {
+            Site::Decoder | Site::Logits => &DECODER_ROWS,
+            Site::Encoder | Site::Mel => &WINDOWS,
+        };
+        for &scenario in scenarios {
+            let spec = p.spec(scenario * p.unit);
+            let plan = model.product_plan(p.site, spec)?;
+            let invariant_ms = time_plan(gpu, &plan, &p)?;
+            let mut best: Option<(f32, String)> = None;
+            for c in gpu.matmul_candidates(spec, args.candidates)? {
+                let Ok(candidate) = gpu.matmul_plan_with(spec, c.algo) else {
+                    continue;
+                };
+                let ms = time_plan(gpu, &candidate, &p)?;
+                if best.as_ref().is_none_or(|(b, _)| ms < *b) {
+                    best = Some((ms, config(gpu, &candidate)));
+                }
+            }
+            let (best_ms, best_config) = best.unwrap_or((invariant_ms, String::new()));
+            rows.push(Row {
+                site: p.site.name(),
+                product: p.name.clone(),
+                n: p.n,
+                k: p.k,
+                scenario,
+                rows: scenario * p.unit,
+                invariant_ms,
+                best_ms,
+                ratio: invariant_ms / best_ms,
+                invariant_config: config(gpu, &plan),
+                best_config,
+            });
+        }
+    }
+    let totals = totals(&products(&model)?, &rows);
+    Ok(Report {
+        schema: "ot-wn-products/v1",
+        model: args.model.display().to_string(),
+        tuned: args.tune_dir.is_some(),
+        rows,
+        totals,
+    })
+}
+
+/// The products of one pass at one scenario, weighted by the launches of a pass.
+fn totals(products: &[Product], rows: &[Row]) -> Vec<Total> {
+    let mut out = Vec::new();
+    let passes = [
+        (
+            "decoder step",
+            [Site::Decoder, Site::Logits],
+            DECODER_ROWS.to_vec(),
+        ),
+        (
+            "encoder pass",
+            [Site::Encoder, Site::Encoder],
+            WINDOWS.to_vec(),
+        ),
+    ];
+    for (pass, sites, scenarios) in passes {
+        for scenario in scenarios {
+            let (mut invariant, mut best) = (0.0, 0.0);
+            for p in products.iter().filter(|p| sites.contains(&p.site)) {
+                let found = rows.iter().find(|r| {
+                    r.product == p.name && r.site == p.site.name() && r.scenario == scenario
+                });
+                if let Some(r) = found {
+                    invariant += r.invariant_ms * p.launches as f32;
+                    best += r.best_ms * p.launches as f32;
+                }
+            }
+            out.push(Total {
+                pass,
+                scenario,
+                invariant_ms: invariant,
+                best_ms: best,
+                ratio: invariant / best,
+            });
+        }
+    }
+    out
+}

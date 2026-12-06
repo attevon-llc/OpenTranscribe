@@ -4,8 +4,12 @@
 //! - [`weights`]: every tensor of an exported model as FP16 on the device, uploaded once.
 //! - [`model`]: [`model::DeviceModel`], the weights, the product plans and the kernels the
 //!   encoder and the decoder share.
-//! - [`tune`]: the model's product plans with persisted algorithms (WN-9).
-//! - [`gemm`]: the linear layers as cuBLASLt `MatmulPlan`s through one `MatmulCache`.
+//! - [`invariant`]: the model's product plans: one persisted cuBLASLt algorithm per product for
+//!   every row count, so a result does not depend on its batch (contract BI-1, WN-9).
+//! - [`rows`]: the row counts each product site can present, which the algorithms are chosen over.
+//! - [`tune`]: product plans with one algorithm per row count, for models that need not be batch
+//!   invariant.
+//! - [`gemm`]: the linear layers as cuBLASLt products, each at its [`rows::Site`].
 //! - [`input`]: the device front end: device PCM gathered per window and its log-mel (D16).
 //! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
@@ -27,12 +31,14 @@ pub mod gemm;
     reason = "device s16 PCM bytes viewed as samples; its SAFETY note states the alignment"
 )]
 pub mod input;
+pub mod invariant;
 #[expect(
     unsafe_code,
     reason = "the step graphs' capture; its SAFETY note states the buffer contract"
 )]
 pub mod lane;
 pub mod model;
+pub mod rows;
 pub mod state;
 pub mod tune;
 pub mod weights;

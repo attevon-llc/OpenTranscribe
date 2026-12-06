@@ -1,13 +1,13 @@
 """The app's two speaker-placement rules, restated in numpy over bank vectors (plan rows X-2, X-4).
 
-Neither rule can be imported on the host (they live behind ``app.services.clustering`` and torch),
-so each is restated here from its source and pinned by tests:
+Neither v0.7.0 rule can be imported on the host any more (the batch rule now runs in the engine's
+``Embed.Cluster``), so each is restated here from its v0.7.0 source and pinned by tests:
 
-* **Batch rule** (``compute_similarity_groups`` in ``backend/app/services/clustering/similarity.py``):
+* **Batch rule** (v0.7.0's ``compute_similarity_groups``, ``services/clustering/similarity.py``):
   unit-normalise, full cosine similarity matrix, ``dist = clip(1 - sim, 0, 2)``, scipy
   ``linkage(method="complete")``, ``fcluster(t = 1 - threshold, criterion="distance")``. v0.7.0
   computed the matrix in float32 on the CPU below 500 speakers and in **float16 on the GPU from
-  500 up** (``queues.SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS``); ``precision="fp16"`` emulates the
+  500 up** (v0.7.0's ``SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS``); ``precision="fp16"`` emulates the
   second on the CPU: half-precision normalisation, a half-precision product accumulated in float32
   (cuBLAS half GEMM with a float32 compute type) and rounded to half. The emulation is an
   assumption about the accumulator width, so the result bounds the effect and does not reproduce a
@@ -53,21 +53,27 @@ def similarity_matrix(vectors: np.ndarray, precision: Precision = 'fp32') -> np.
     raise ValueError(f'unknown precision {precision!r}; expected fp32 or fp16')
 
 
-def complete_linkage_groups(similarity: np.ndarray, threshold: float) -> np.ndarray:
-    """Cluster labels ``0..k-1`` of the batch rule for a precomputed similarity matrix."""
-    n = similarity.shape[0]
-    if n < 2:
-        return np.zeros(n, dtype=np.int64)
+def distance_matrix(similarity: np.ndarray) -> np.ndarray:
+    """The app's float32 distance matrix: symmetrised, ``clip(1 - sim, 0, 2)``, zero diagonal."""
     sim = similarity.astype(np.float32, copy=True)
     np.fill_diagonal(sim, 1.0)
     sim = np.maximum(sim, sim.T)
     dist = np.clip(1.0 - sim, 0.0, 2.0)
     np.fill_diagonal(dist, 0.0)
-    labels = fcluster(
-        linkage(squareform(dist, checks=False), method='complete'),
-        t=1.0 - threshold,
-        criterion='distance',
-    )
+    return dist
+
+
+def complete_linkage(similarity: np.ndarray) -> np.ndarray:
+    """Return scipy's complete-linkage matrix ``Z`` of the app's distances (two rows or more)."""
+    return linkage(squareform(distance_matrix(similarity), checks=False), method='complete')
+
+
+def complete_linkage_groups(similarity: np.ndarray, threshold: float) -> np.ndarray:
+    """Cluster labels ``0..k-1`` of the batch rule for a precomputed similarity matrix."""
+    n = similarity.shape[0]
+    if n < 2:
+        return np.zeros(n, dtype=np.int64)
+    labels = fcluster(complete_linkage(similarity), t=1.0 - threshold, criterion='distance')
     return np.unique(labels, return_inverse=True)[1].astype(np.int64)
 
 

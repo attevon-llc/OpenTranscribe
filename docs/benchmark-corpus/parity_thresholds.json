@@ -229,7 +229,23 @@
     },
     "wn.determinism.g1_vs_g8_identity": {
       "metric": "g1_vs_g8_identity", "family": "whisper", "direction": "higher_is_better",
-      "bound": 0.99
+      "bound": 1.0,
+      "why": "BI-1: a window's tokens, score and alignment are bit-identical at 1 and at 8 groups (one cuBLASLt algorithm per product, whatever the row count); 0.99 allowed a window in a hundred to move"
+    },
+    "wn.determinism.refill_identity": {
+      "metric": "refill_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0,
+      "why": "BI-1: the order windows are admitted in, which fixes their group slot and neighbours, does not change a bit of their result; from ot-whisper-bench determinism --device cuda"
+    },
+    "wn.determinism.fallback_identity": {
+      "metric": "fallback_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0,
+      "why": "BI-1: a window featurised on the host because the PCM arena is full decodes bit-identically to one featurised on the device; from ot-whisper-bench determinism --device cuda"
+    },
+    "wn.determinism.solo_vs_concurrent_identity": {
+      "metric": "solo_vs_concurrent_identity", "family": "whisper", "direction": "higher_is_better",
+      "bound": 1.0,
+      "why": "BI-1 on baseline-3 through the engine: each of Karpathy full, ES2004a and IS1009a is byte-identical alone and with the others running (r2 at 630d0065f: 6072 of 14968 Karpathy words moved); decided by identity_failures in scripts/wn_oracle/engine_baseline3.py"
     },
     "wn.determinism.run_to_run_identity": {
       "metric": "run_to_run_identity", "family": "whisper", "direction": "higher_is_better",

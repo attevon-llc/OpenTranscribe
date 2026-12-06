@@ -166,7 +166,7 @@ Pre-download models to avoid first-use delays:
 bash scripts/download-models.sh         # source checkout
 ```
 
-Either fetches the whole set (several GB; the total depends on `WHISPER_MODEL`). See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
+Either fetches the whole set: the engine's pinned model sets (several GB, ungated, no Hugging Face token) and the NLTK corpora. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
 
 ### Step 6: Start OpenTranscribe
 

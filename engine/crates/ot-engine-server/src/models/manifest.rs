@@ -62,7 +62,7 @@ pub struct ModelSet {
     pub converted: Vec<ConvertedFile>,
 }
 
-/// A file `scripts/model_parity/convert_engine_set.py` makes from pulled files of its set.
+/// A file `ot-engine models convert` makes from pulled files of its set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConvertedFile {
@@ -70,7 +70,7 @@ pub struct ConvertedFile {
     pub name: String,
     /// The pulled files it is made from.
     pub from: Vec<String>,
-    /// The conversion (`pickle-to-safetensors`).
+    /// The conversion ([`PICKLE_TO_SAFETENSORS`]).
     pub kind: String,
     /// Size in bytes.
     pub size: u64,
@@ -78,10 +78,13 @@ pub struct ConvertedFile {
     pub sha256: String,
 }
 
+/// The one conversion kind there is: a PyTorch pickle of tensors to safetensors.
+pub const PICKLE_TO_SAFETENSORS: &str = "pickle-to-safetensors";
+
 /// The command that writes a set's converted files.
 #[must_use]
 pub fn convert_command(set: &str) -> String {
-    format!("python -I scripts/model_parity/convert_engine_set.py --set {set} --root <models root>")
+    format!("ot-engine models convert --set {set}")
 }
 
 /// One file with its expected size and hash.
@@ -269,6 +272,12 @@ fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
             return bad(format!(
                 "set `{name}`: converted `{}` needs a safe name, a size and a sha256",
                 c.name
+            ));
+        }
+        if c.kind != PICKLE_TO_SAFETENSORS {
+            return bad(format!(
+                "set `{name}`: converted `{}` has unknown kind `{}`",
+                c.name, c.kind
             ));
         }
         if c.from.is_empty()

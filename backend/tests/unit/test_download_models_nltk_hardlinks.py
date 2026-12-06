@@ -1,4 +1,4 @@
-"""The NLTK group of download-models.py must survive a hardlinked cache (v0.6.0 fix).
+"""The NLTK download of download-models.py must survive a hardlinked cache (v0.6.0 fix).
 
 nltk 3.10.4's pathsec refuses any file with ``st_nlink > 1`` (CWE-59), and ``nltk.download``
 reads the already-installed package zip before deciding whether to fetch. A model cache

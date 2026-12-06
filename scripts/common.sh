@@ -519,8 +519,7 @@ resolve_backend_image() {
 # corpus still missing one line later.
 #
 # Probe, one-shot container, verify. It needs no GPU and no Hugging Face token (the
-# corpora come from NLTK's own CDN), which is why the `--only nltk` selector exists on
-# the downloader.
+# corpora come from NLTK's own CDN); scripts/download-models.py fetches nothing else.
 ensure_nltk_corpora() {
   # Read MODEL_CACHE_DIR from .env if it exists
   local MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-}"
@@ -571,7 +570,7 @@ ensure_nltk_corpora() {
       -v "./scripts/download-models.py:/app/download-models.py:ro" \
       -v "./scripts/model_download:/app/model_download:ro" \
       "$(resolve_backend_image)" \
-      python /app/download-models.py --only nltk 2>&1 | { grep -E "(Downloading|Downloaded|ERROR|WARNING|Success)" || true; } || _nltk_rc="${PIPESTATUS[0]}"
+      python /app/download-models.py 2>&1 | { grep -E "(Downloading|Downloaded|ERROR|WARNING|Success)" || true; } || _nltk_rc="${PIPESTATUS[0]}"
 
   if [ "$_nltk_rc" -ne 0 ]; then
     echo "⚠️  NLTK downloader exited ${_nltk_rc}."

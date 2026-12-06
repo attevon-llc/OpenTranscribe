@@ -135,15 +135,14 @@ OPENAI_API_KEY=
 OPENAI_MODEL_NAME=
 ```
 
-`HUGGINGFACE_TOKEN` is the only required key; without it the PyAnnote diarization model cannot download and the test will fail at the first transcription. LLM keys are optional — AI-summary assertions are skipped when absent.
+No Hugging Face token is required: every engine model set is ungated. LLM keys are optional — AI-summary assertions are skipped when absent.
 
 ## Running the scenarios
 
 ```bash
-# Scenario D — download-models.py from an EMPTY cache, CPU-only, in the image under test.
+# Scenario D — download-models.sh from an EMPTY cache, CPU-only, with the images under test.
 # Binds nothing and needs no stopped stack; rehearse runs it first and seeds A from it.
 ./scripts/release-tests/test-cold-model-download.sh
-./scripts/release-tests/test-cold-model-download.sh --list-groups   # derived from DOWNLOAD_GROUPS
 
 # Scenario A — fresh install via the one-liner
 ./scripts/release-tests/test-fresh-install.sh

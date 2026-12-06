@@ -47,8 +47,9 @@ struct Call {
 
 /// A scheduler that records its calls and answers each only when the test says so.
 struct FakeScheduler {
-    calls: Mutex<Vec<Call>>,
-    answers: Mutex<Vec<Sender<Answer>>>,
+    /// Each call with its answer channel, pushed together under one lock: a test that has seen
+    /// call `n` can always answer it (two locks let it see the call before its channel).
+    recorded: Mutex<Vec<(Call, Sender<Answer>)>>,
     tokens: fn(Call, f64) -> Vec<Token>,
 }
 
@@ -76,8 +77,7 @@ impl SliceScheduler for FakeScheduler {
             slice: (audio.len() as u64 / RATE) as u32 - 1,
         };
         let (tx, rx) = mpsc::channel();
-        lock(&self.calls).push(call);
-        lock(&self.answers).push(tx);
+        lock(&self.recorded).push((call, tx));
         Ok(Box::new(FakePending(rx)))
     }
 }
@@ -88,18 +88,19 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl FakeScheduler {
     fn calls(&self) -> Vec<Call> {
-        lock(&self.calls).clone()
+        lock(&self.recorded).iter().map(|(call, _)| *call).collect()
     }
 
     /// Answers the `n`th call (in the order they were made) with its tokens.
     fn answer(&self, n: usize) {
-        let call = self.calls()[n];
-        let tokens = (self.tokens)(call, f64::from(call.slice + 1));
-        lock(&self.answers)[n].send(Ok(tokens)).unwrap();
+        let recorded = lock(&self.recorded);
+        let (call, tx) = &recorded[n];
+        let tokens = (self.tokens)(*call, f64::from(call.slice + 1));
+        tx.send(Ok(tokens)).unwrap();
     }
 
     fn fail(&self, n: usize, e: SliceError) {
-        lock(&self.answers)[n].send(Err(e)).unwrap();
+        lock(&self.recorded)[n].1.send(Err(e)).unwrap();
     }
 
     fn wait_for_calls(&self, n: usize) {
@@ -186,8 +187,7 @@ fn rig_with(
         },
     );
     let scheduler = Arc::new(FakeScheduler {
-        calls: Mutex::default(),
-        answers: Mutex::default(),
+        recorded: Mutex::default(),
         tokens,
     });
     let factory = Arc::new(Factory {

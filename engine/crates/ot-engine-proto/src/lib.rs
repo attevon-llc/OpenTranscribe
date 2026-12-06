@@ -45,6 +45,7 @@ pub const FEATURES: &[&str] = &[
     "media.redact",
     "result.chunked",
     "result.waveform",
+    "speakers.cluster",
     "text.classify",
     "text.embed",
     "text.ner",

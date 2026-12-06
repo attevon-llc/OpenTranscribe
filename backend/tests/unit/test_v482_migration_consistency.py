@@ -126,3 +126,38 @@ def test_detection_stamps_lower_without_the_marker(db_session):
     order = _chain_order()
     assert order.index(detected) < order.index(REVISION)
     assert order.index(DOWN_REVISION) <= order.index(detected)
+
+
+def test_clearing_the_profile_through_the_orm_writes_sql_null_not_json_null(
+    db_session, normal_user
+):
+    """SQLAlchemy writes a Python ``None`` as JSON ``null`` unless the column says otherwise.
+
+    JSON ``null`` is not SQL NULL: the object-only CHECK refuses it, and ``playback_profile IS NULL``
+    (the backfill's filter) would never match the row.
+    """
+    from app.models.media import MediaFile
+    from app.services.playback import queries
+
+    row = MediaFile(
+        filename="f",
+        storage_path="k-clear",
+        content_type="audio/mpeg",
+        file_size=1,
+        status="completed",
+        user_id=normal_user.id,
+        playback_profile={"v": 1},
+    )
+    db_session.add(row)
+    db_session.commit()
+
+    queries.store_profile(db_session, row.id, None)
+    row.playback_profile = None
+    db_session.commit()
+
+    assert (
+        db_session.execute(
+            text("SELECT playback_profile IS NULL FROM media_file WHERE id = :i"), {"i": row.id}
+        ).scalar()
+        is True
+    )

@@ -1,0 +1,523 @@
+//! The Parakeet backend on a fake scriptrs scheduler (Wave 2 plan section 10.4): the registry
+//! loads one model for every job, the rotation interleaves jobs by slice, the in-flight bounds
+//! hold, calibration is applied once and the results pass the word rules.
+
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "the helpers of a test file assert by panicking, as its tests do"
+)]
+
+use std::ops::Range;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use ot_engine_asr::parakeet::ParakeetBackend;
+use ot_engine_asr::parakeet::config::ParakeetConfig;
+use ot_engine_asr::parakeet::scheduler::{
+    PendingSlice, SchedulerFactory, SliceError, SliceScheduler,
+};
+use ot_engine_asr::parakeet::words::Token;
+use ot_engine_asr::testing::{FakePcm, fake_descriptor, job_ctx_for};
+use ot_engine_asr::{
+    AsrBackend, AsrError, AsrOptions, Family, LanguageSet, ModelDescriptor, PcmSource, Runtime,
+    Submission, Tier, WindowOutcome, WindowSpec, WindowStream, window_channel,
+};
+use ot_engine_core::{Class, FairnessKey};
+use ot_engine_gpu::fake::FakeProbe;
+use ot_engine_gpu::{
+    EvictingGovernor, Lease, LoadError, ModelId, ModelRegistry, ModelState, RegistrySettings,
+    Residency, SystemClock, VramBudget,
+};
+use tokio_util::sync::CancellationToken;
+
+const RATE: u64 = 16_000;
+const GIB: u64 = 1 << 30;
+const WAIT: Duration = Duration::from_secs(20);
+
+/// One slice the fake scheduler was given: which job (the first sample) and which slice (its
+/// length in seconds, one more than its index).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Call {
+    job: u32,
+    slice: u32,
+}
+
+/// A scheduler that records its calls and answers each only when the test says so.
+struct FakeScheduler {
+    calls: Mutex<Vec<Call>>,
+    answers: Mutex<Vec<Sender<Answer>>>,
+    tokens: fn(Call, f64) -> Vec<Token>,
+}
+
+type Answer = Result<Vec<Token>, SliceError>;
+
+struct FakePending(Receiver<Answer>);
+
+impl PendingSlice for FakePending {
+    fn wait(self: Box<Self>) -> Result<Vec<Token>, SliceError> {
+        self.0
+            .recv_timeout(WAIT)
+            .unwrap_or_else(|_| Err(SliceError::Failed("the test never answered".into())))
+    }
+}
+
+impl SliceScheduler for FakeScheduler {
+    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the test encodes small integers in samples"
+        )]
+        let call = Call {
+            job: (audio[0] * 100.0).round() as u32,
+            slice: (audio.len() as u64 / RATE) as u32 - 1,
+        };
+        let (tx, rx) = mpsc::channel();
+        lock(&self.calls).push(call);
+        lock(&self.answers).push(tx);
+        Ok(Box::new(FakePending(rx)))
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl FakeScheduler {
+    fn calls(&self) -> Vec<Call> {
+        lock(&self.calls).clone()
+    }
+
+    /// Answers the `n`th call (in the order they were made) with its tokens.
+    fn answer(&self, n: usize) {
+        let call = self.calls()[n];
+        let tokens = (self.tokens)(call, f64::from(call.slice + 1));
+        lock(&self.answers)[n].send(Ok(tokens)).unwrap();
+    }
+
+    fn fail(&self, n: usize, e: SliceError) {
+        lock(&self.answers)[n].send(Err(e)).unwrap();
+    }
+
+    fn wait_for_calls(&self, n: usize) {
+        let deadline = std::time::Instant::now() + WAIT;
+        while self.calls().len() < n {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "calls: {:?}",
+                self.calls()
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+
+struct Factory {
+    scheduler: Arc<FakeScheduler>,
+    starts: AtomicUsize,
+}
+
+impl SchedulerFactory for Factory {
+    fn start(&self, _weights: &Lease) -> Result<Arc<dyn SliceScheduler>, LoadError> {
+        self.starts.fetch_add(1, Ordering::SeqCst);
+        Ok(Arc::clone(&self.scheduler) as Arc<dyn SliceScheduler>)
+    }
+}
+
+fn token(text: &str, start: f64) -> Token {
+    Token {
+        text: text.to_owned(),
+        start_s: start,
+        end_s: start + 0.08,
+        confidence: 0.9,
+    }
+}
+
+/// One word one second into the slice.
+fn one_word(_: Call, _len_s: f64) -> Vec<Token> {
+    vec![token(" hello", 1.0)]
+}
+
+fn descriptor(offset_ms: i32) -> ModelDescriptor {
+    ModelDescriptor {
+        engine_id: "parakeet-tdt-0_6b-v3".to_owned(),
+        family: Family::Parakeet,
+        runtimes: vec![Runtime::Scriptrs],
+        tier: Tier::Default,
+        languages: LanguageSet::Codes(vec!["en".to_owned(), "de".to_owned()]),
+        english_only: false,
+        timestamp_grid_ms: 80,
+        timing_offset_ms: offset_ms,
+        ..fake_descriptor()
+    }
+}
+
+struct Rig {
+    backend: ParakeetBackend,
+    scheduler: Arc<FakeScheduler>,
+    factory: Arc<Factory>,
+    registry: ModelRegistry,
+}
+
+fn rig_with(
+    offset_ms: i32,
+    tokens: fn(Call, f64) -> Vec<Token>,
+    tune: impl FnOnce(&mut ParakeetConfig),
+) -> Rig {
+    let budget = VramBudget {
+        vram_budget_mb: 10_000,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let gov = Arc::new(
+        EvictingGovernor::new(budget, Arc::new(FakeProbe::new(64 * GIB, 64 * GIB))).unwrap(),
+    );
+    let registry = ModelRegistry::new(
+        gov,
+        Arc::new(SystemClock),
+        RegistrySettings {
+            min_residency: Duration::ZERO,
+            load_wait: Duration::from_secs(30),
+            load_order: vec![],
+        },
+    );
+    let scheduler = Arc::new(FakeScheduler {
+        calls: Mutex::default(),
+        answers: Mutex::default(),
+        tokens,
+    });
+    let factory = Arc::new(Factory {
+        scheduler: Arc::clone(&scheduler),
+        starts: AtomicUsize::new(0),
+    });
+    let mut config = ParakeetConfig::new("/m".into(), "/s".into(), 1200);
+    tune(&mut config);
+    let backend = ParakeetBackend::start(
+        descriptor(offset_ms),
+        config,
+        registry.clone(),
+        Residency::Lazy,
+        Arc::clone(&factory) as Arc<dyn SchedulerFactory>,
+    )
+    .unwrap();
+    Rig {
+        backend,
+        scheduler,
+        factory,
+        registry,
+    }
+}
+
+fn rig() -> Rig {
+    rig_with(0, one_word, |_| {})
+}
+
+/// A job's audio: `n` slices of 1, 2, ... seconds laid end to end, every sample `tag / 100`.
+fn audio(tag: u32, n: u32) -> (Arc<FakePcm>, Vec<WindowSpec>) {
+    let mut at = 0u64;
+    let mut windows = Vec::new();
+    for i in 0..n {
+        let len = u64::from(i + 1) * RATE;
+        windows.push(WindowSpec {
+            index: i,
+            spans: vec![Range {
+                start: at,
+                end: at + len,
+            }],
+        });
+        at += len;
+    }
+    #[expect(clippy::cast_possible_truncation, reason = "test sizes")]
+    let samples = vec![tag as f32 / 100.0; at as usize];
+    (Arc::new(FakePcm::complete(samples)), windows)
+}
+
+struct Job {
+    stream: WindowStream,
+    _permit: ot_engine_core::Permit,
+}
+
+fn submit(rig: &Rig, id: u128, tag: u32, n: u32, fairness: u8) -> Job {
+    submit_with(rig, (id, tag, n, fairness), CancellationToken::new())
+}
+
+/// `shape` is the job's id, its tag, its number of slices and its fairness key.
+fn submit_with(rig: &Rig, shape: (u128, u32, u32, u8), cancel: CancellationToken) -> Job {
+    let (id, tag, n, fairness) = shape;
+    let (ctx, permit) = job_ctx_for(id, Class::Bulk, FairnessKey([fairness; 16]), cancel).unwrap();
+    let (pcm, windows) = audio(tag, n);
+    let (sink, stream) = window_channel(64);
+    rig.backend
+        .submit_shared(
+            &ctx,
+            pcm,
+            &AsrOptions::default(),
+            Submission { windows, sink },
+        )
+        .unwrap();
+    Job {
+        stream,
+        _permit: permit,
+    }
+}
+
+fn next(job: &mut Job) -> WindowOutcome {
+    let (tx, rx) = mpsc::channel();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let _ = tx.send(job.stream.blocking_recv());
+        });
+        rx.recv_timeout(WAIT)
+            .expect("no window result in time")
+            .expect("the window channel closed")
+    })
+}
+
+#[test]
+fn slice_offsets_restore_file_times_and_calibration_is_applied_exactly_once() {
+    let plain = rig_with(0, one_word, |_| {});
+    let shifted = rig_with(110, one_word, |_| {});
+    let mut starts = Vec::new();
+    for r in [&plain, &shifted] {
+        let mut job = submit(r, 1, 7, 3, 1);
+        r.scheduler.wait_for_calls(2);
+        for n in 0..3 {
+            r.scheduler.wait_for_calls(n + 1);
+            r.scheduler.answer(n);
+        }
+        let mut got = Vec::new();
+        for _ in 0..3 {
+            got.push(next(&mut job).unwrap());
+        }
+        got.sort_by_key(|g| g.index);
+        // Slice 2 starts at 1 s + 2 s = 3 s of the file; its word is 1 s in.
+        starts.push(got[2].segments.as_slice()[0].words[0].start_s);
+    }
+    assert!((starts[0] - 4.0).abs() < 1e-9, "file time: {}", starts[0]);
+    assert!(
+        (starts[1] - starts[0] - 0.110).abs() < 1e-9,
+        "a 110 ms offset moves words by 110 ms, not 220: {starts:?}"
+    );
+}
+
+#[test]
+fn a_token_past_the_end_of_the_audio_fails_its_window_not_the_job() {
+    fn past_end(c: Call, _len_s: f64) -> Vec<Token> {
+        if c.slice == 0 {
+            vec![token(" late", 30.0)]
+        } else {
+            one_word(c, 0.0)
+        }
+    }
+    let r = rig_with(0, past_end, |_| {});
+    let mut job = submit(&r, 1, 7, 2, 1);
+    r.scheduler.wait_for_calls(2);
+    r.scheduler.answer(0);
+    r.scheduler.answer(1);
+    let mut outcomes = [next(&mut job), next(&mut job)];
+    outcomes.sort_by_key(|o| o.as_ref().map_or_else(|f| f.index, |w| w.index));
+    assert!(matches!(
+        outcomes[0].as_ref().unwrap_err().error,
+        AsrError::Words(_)
+    ));
+    assert!(outcomes[1].is_ok());
+}
+
+#[test]
+fn one_model_instance_serves_concurrent_jobs() {
+    let r = rig();
+    let mut jobs: Vec<Job> = (1..=3)
+        .map(|i| submit(&r, u128::from(i), i, 2, i as u8))
+        .collect();
+    r.scheduler.wait_for_calls(4);
+    assert_eq!(
+        r.registry.state(&ModelId::new("parakeet-tdt-0_6b-v3")),
+        Some(ModelState::Ready)
+    );
+    for n in 0..6 {
+        r.scheduler.wait_for_calls(n + 1);
+        r.scheduler.answer(n);
+    }
+    for j in &mut jobs {
+        next(j).unwrap();
+        next(j).unwrap();
+    }
+    assert_eq!(
+        r.factory.starts.load(Ordering::SeqCst),
+        1,
+        "one load for three jobs"
+    );
+}
+
+#[test]
+fn in_flight_cap_bounds_host_pcm_bytes() {
+    // Four in flight over all jobs, two per job: with nothing answered, a job of eight slices
+    // has two on the device however many it has.
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _a = submit(&r, 1, 1, 8, 1);
+    r.scheduler.wait_for_calls(2);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(r.scheduler.calls().len(), 2, "per-job cap");
+    let _b = submit(&r, 2, 2, 8, 2);
+    r.scheduler.wait_for_calls(4);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(r.scheduler.calls().len(), 4, "global cap");
+    r.scheduler.answer(0);
+    r.scheduler.wait_for_calls(5);
+}
+
+#[test]
+fn four_hour_job_and_thirty_second_job_interleave() {
+    // One in flight at a time, one fairness key for both: only the per-job cap lets the short
+    // job's slice in before the long job's third.
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 1;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _long = submit(&r, 1, 1, 12, 9);
+    r.scheduler.wait_for_calls(1);
+    let _short = submit(&r, 2, 2, 1, 9);
+    for n in 0..4 {
+        r.scheduler.wait_for_calls(n + 1);
+        r.scheduler.answer(n);
+    }
+    r.scheduler.wait_for_calls(4);
+    let order = r.scheduler.calls();
+    let short_at = order
+        .iter()
+        .position(|c| c.job == 2)
+        .expect("short job dispatched");
+    let third_long = order
+        .iter()
+        .position(|c| c.job == 1 && c.slice == 2)
+        .expect("long's third");
+    assert!(short_at < third_long, "dispatch order: {order:?}");
+}
+
+#[test]
+fn fairness_keys_alternate_within_a_class() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 1;
+        c.slices_in_flight_per_job = 3;
+    });
+    let _a = submit(&r, 1, 1, 6, 1);
+    r.scheduler.wait_for_calls(1);
+    let _b = submit(&r, 2, 2, 6, 2);
+    for n in 0..7 {
+        r.scheduler.wait_for_calls(n + 1);
+        r.scheduler.answer(n);
+    }
+    r.scheduler.wait_for_calls(8);
+    let jobs: Vec<u32> = r.scheduler.calls().iter().take(8).map(|c| c.job).collect();
+    // After the first slice of A, the queue holds A's and B's slices: the keys take turns.
+    let switches = jobs.windows(2).filter(|w| w[0] != w[1]).count();
+    assert!(switches >= 5, "jobs did not alternate: {jobs:?}");
+}
+
+#[test]
+fn cancel_drops_pending_and_stops_the_cursor() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 1;
+        c.slices_in_flight_per_job = 2;
+    });
+    let cancel = CancellationToken::new();
+    let _job = submit_with(&r, (1, 1, 8, 1), cancel.clone());
+    r.scheduler.wait_for_calls(1);
+    cancel.cancel();
+    r.scheduler.answer(0);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        r.scheduler.calls().len(),
+        1,
+        "no slice after the cancel: {:?}",
+        r.scheduler.calls()
+    );
+}
+
+#[test]
+fn a_failed_slice_reports_its_index_and_frees_its_place() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 1;
+        c.slices_in_flight_per_job = 1;
+    });
+    let mut job = submit(&r, 1, 1, 2, 1);
+    r.scheduler.wait_for_calls(1);
+    r.scheduler
+        .fail(0, SliceError::Failed("kernel launch".into()));
+    let failure = next(&mut job).unwrap_err();
+    assert_eq!(failure.index, 0);
+    assert!(matches!(failure.error, AsrError::Backend(_)));
+    r.scheduler.wait_for_calls(2);
+    r.scheduler.answer(1);
+    assert_eq!(next(&mut job).unwrap().index, 1);
+}
+
+#[test]
+fn a_borrowed_reader_and_a_translate_request_are_refused() {
+    let r = rig();
+    let (ctx, _p) = job_ctx_for(
+        1,
+        Class::Bulk,
+        FairnessKey::default(),
+        CancellationToken::new(),
+    )
+    .unwrap();
+    let (pcm, windows) = audio(1, 1);
+    let (sink, _stream) = window_channel(4);
+    let err = r
+        .backend
+        .submit(
+            &ctx,
+            PcmSource::Host(&*pcm),
+            &AsrOptions::default(),
+            Submission {
+                windows: windows.clone(),
+                sink: sink.clone(),
+            },
+        )
+        .unwrap_err();
+    assert!(matches!(err, AsrError::Unsupported(_)), "{err}");
+    let opts = AsrOptions {
+        task: ot_engine_asr::Task::Translate,
+        ..AsrOptions::default()
+    };
+    let err = r
+        .backend
+        .submit_shared(
+            &ctx,
+            pcm.clone(),
+            &opts,
+            Submission {
+                windows: windows.clone(),
+                sink: sink.clone(),
+            },
+        )
+        .unwrap_err();
+    assert!(matches!(err, AsrError::Unsupported(_)), "{err}");
+    let opts = AsrOptions {
+        language: Some("fr".to_owned()),
+        ..AsrOptions::default()
+    };
+    let err = r
+        .backend
+        .submit_shared(&ctx, pcm, &opts, Submission { windows, sink })
+        .unwrap_err();
+    assert!(matches!(err, AsrError::Unsupported(_)), "{err}");
+}
+
+#[test]
+fn shutdown_stops_the_runner_and_the_waiters() {
+    let r = rig();
+    let mut job = submit(&r, 1, 1, 1, 1);
+    r.scheduler.wait_for_calls(1);
+    r.scheduler.answer(0);
+    next(&mut job).unwrap();
+    r.backend.shutdown(Duration::from_secs(10)).unwrap();
+}

@@ -1,0 +1,327 @@
+//! [`ParakeetBackend`]: one shared model per GPU behind [`AsrBackend`] (Wave 2 plan section 10.3).
+//!
+//! The pieces, in the order a slice meets them:
+//!
+//! - [`SlicePlanner`] (the backend's `planner`) cuts the VAD stream into slices.
+//! - [`Feed`] keeps each job's slices in its own backlog and queues at most
+//!   `slices_in_flight_per_job` of them.
+//! - L2-C's [`ModelRunner`] orders the queued slices by class, backfill share, fairness key and
+//!   arrival (`max_batch = 1`: scriptrs' scheduler is the batcher that packs windows, the runner
+//!   is the one place that decides whose slice goes next).
+//! - [`Executor`] takes the model from L2-C's [`ModelRegistry`] (loading it under the VRAM
+//!   governor on first use, so every job shares one copy), leases the workspace, reads the slice
+//!   and submits it to scriptrs.
+//! - Waiter threads collect tokens, build words, calibrate and send the window result.
+
+use std::sync::atomic::AtomicU64;
+use std::sync::mpsc::sync_channel;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use ot_engine_core::JobCtx;
+use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
+use ot_engine_gpu::runner::{Gate, ModelRunner};
+use ot_engine_gpu::{
+    ClassCap, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
+    Residency, SystemClock,
+};
+
+use crate::PcmRead;
+use crate::backend::{AsrBackend, PcmSource, Submission, WindowPlanner};
+use crate::descriptors::{LanguageSet, ModelDescriptor};
+use crate::error::AsrError;
+use crate::options::AsrOptions;
+use crate::parakeet::config::ParakeetConfig;
+use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, Permits, wait_loop};
+use crate::parakeet::rotation::{Feed, SliceJob};
+use crate::parakeet::scheduler::SchedulerFactory;
+use crate::parakeet::slices::SlicePlanner;
+use crate::types::{AsrCapabilities, Family, Task, WindowSpec};
+
+const MIB: u64 = 1 << 20;
+
+/// What the registry calls to place the model: the weights lease from the profile, the
+/// workspace lease sized by the cache budget, and the factory that builds the scheduler.
+struct ParakeetLoader {
+    factory: Arc<dyn SchedulerFactory>,
+    weights_bytes: u64,
+    workspace_bytes: u64,
+}
+
+impl ModelLoader for ParakeetLoader {
+    fn weights_bytes(&self) -> u64 {
+        self.weights_bytes
+    }
+
+    fn workspace_bytes(&self, _class: u32) -> u64 {
+        // scriptrs allocates its shape caches up to the budget whatever the batch: one size.
+        self.workspace_bytes
+    }
+
+    fn load(&self, weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
+        let scheduler = self.factory.start(weights)?;
+        Ok(Arc::new(LoadedParakeet { scheduler }))
+    }
+
+    fn unload(&self, model: Arc<dyn LoadedModel>) {
+        // Dropping the last handle stops scriptrs' threads and frees its caches.
+        drop(model);
+    }
+}
+
+/// The Parakeet backend of one model (module docs).
+pub struct ParakeetBackend {
+    descriptor: ModelDescriptor,
+    capabilities: AsrCapabilities,
+    config: ParakeetConfig,
+    feed: Arc<Feed>,
+    seams: Arc<AtomicU64>,
+    runner: Mutex<Option<ModelRunner<crate::parakeet::rotation::Slice, ()>>>,
+    waiters: Mutex<Vec<JoinHandle<()>>>,
+}
+
+impl std::fmt::Debug for ParakeetBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParakeetBackend")
+            .field("model", &self.descriptor.engine_id)
+            .finish_non_exhaustive()
+    }
+}
+
+fn config_error(e: impl std::fmt::Display) -> AsrError {
+    AsrError::Unsupported(e.to_string())
+}
+
+impl ParakeetBackend {
+    /// Registers the model with `registry` (absent until the first slice, or until the caller
+    /// loads it) and starts its runner and waiter threads. The weights load on the runner's
+    /// thread, never here.
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::Unsupported`] for a descriptor that is not Parakeet or a configuration that
+    /// breaks a rule; [`AsrError::Backend`] when a thread cannot start or the model id is
+    /// already registered.
+    pub fn start(
+        descriptor: ModelDescriptor,
+        config: ParakeetConfig,
+        registry: ModelRegistry,
+        residency: Residency,
+        factory: Arc<dyn SchedulerFactory>,
+    ) -> Result<Self, AsrError> {
+        if descriptor.family != Family::Parakeet {
+            return Err(config_error(format!(
+                "{} is not a Parakeet model",
+                descriptor.engine_id
+            )));
+        }
+        config.validate().map_err(config_error)?;
+        let model = ModelId::new(&descriptor.engine_id);
+        let loader = ParakeetLoader {
+            factory,
+            weights_bytes: config.weights_mb * MIB,
+            workspace_bytes: u64::from(config.scheduler.cache_budget_mb) * MIB,
+        };
+        registry
+            .register(ModelSpec {
+                id: model.clone(),
+                residency,
+                loader: Arc::new(loader),
+            })
+            .map_err(|e| AsrError::Backend(e.to_string()))?;
+        let feed = Arc::new(Feed::new(
+            registry.clone(),
+            model.clone(),
+            config.slices_in_flight_per_job,
+        ));
+        let permits = Permits::new(config.max_slices_in_flight);
+        let (tx, rx) = sync_channel::<Dispatched>(config.max_slices_in_flight as usize);
+        let exec = Executor {
+            registry,
+            model: model.clone(),
+            feed: Arc::clone(&feed),
+            permits,
+            waiters: tx,
+        };
+        let runner = ModelRunner::spawn(
+            model,
+            BatcherCore::new(runner_batching(&config), ClassCap::default()),
+            Arc::new(Gate::default()),
+            Arc::new(SystemClock),
+            move |batch| exec.run(batch),
+        )
+        .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
+        feed.attach(runner.handle());
+        let waiters = spawn_waiters(&config, rx, &feed)?;
+        let capabilities = AsrCapabilities {
+            family: Family::Parakeet,
+            languages: descriptor.languages.clone(),
+            translate: false,
+            vocabulary_boost: false,
+            timestamp_grid_ms: descriptor.timestamp_grid_ms,
+            max_window_s: config.slices.max_s as f32,
+            cpu: false,
+            cuda: true,
+        };
+        Ok(Self {
+            descriptor,
+            capabilities,
+            config,
+            feed,
+            seams: Arc::default(),
+            runner: Mutex::new(Some(runner)),
+            waiters: Mutex::new(waiters),
+        })
+    }
+
+    /// Hard cuts made by every job's planner so far (`ot_engine_parakeet_hard_seams_total`).
+    #[must_use]
+    pub fn hard_seams(&self) -> u64 {
+        self.seams.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Stops the runner after it has run what is queued, then the waiters, waiting at most
+    /// `timeout` for the runner.
+    ///
+    /// # Errors
+    ///
+    /// The runner's error when it does not stop in time.
+    pub fn shutdown(&self, timeout: Duration) -> Result<(), AsrError> {
+        let runner = self
+            .runner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(r) = runner {
+            r.shutdown(timeout)
+                .map_err(|e| AsrError::Backend(e.to_string()))?;
+        }
+        let waiters =
+            std::mem::take(&mut *self.waiters.lock().unwrap_or_else(PoisonError::into_inner));
+        for w in waiters {
+            let _ = w.join();
+        }
+        Ok(())
+    }
+
+    fn accepts(&self, opts: &AsrOptions) -> Result<(), AsrError> {
+        opts.validate()?;
+        if opts.task == Task::Translate {
+            return Err(AsrError::Unsupported(format!(
+                "translate: {} only transcribes",
+                self.descriptor.engine_id
+            )));
+        }
+        if !language_served(&self.descriptor.languages, opts.language.as_deref()) {
+            return Err(AsrError::Unsupported(format!(
+                "language {:?} is not one of {}'s",
+                opts.language, self.descriptor.engine_id
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Whether the model serves `language`; no language means scriptrs picks one inside the
+/// model's allow-list.
+fn language_served(set: &LanguageSet, language: Option<&str>) -> bool {
+    match (language, set) {
+        (None, _) => true,
+        (Some(code), LanguageSet::Codes(codes)) => codes.iter().any(|c| c == code),
+        (Some(_), LanguageSet::Named(_)) => false,
+    }
+}
+
+/// The runner's batcher: one slice at a time, no waiting for a fuller batch.
+fn runner_batching(c: &ParakeetConfig) -> BatcherConfig {
+    BatcherConfig {
+        preferred_batch_sizes: vec![1],
+        max_batch: 1,
+        max_queue_delay: Duration::ZERO,
+        max_queue_size: c.max_queue_size as usize,
+        live_open_max_batch: 1,
+        backfill_min_share: c.backfill_min_share,
+    }
+}
+
+fn spawn_waiters(
+    c: &ParakeetConfig,
+    rx: std::sync::mpsc::Receiver<Dispatched>,
+    feed: &Arc<Feed>,
+) -> Result<Vec<JoinHandle<()>>, AsrError> {
+    let rx = Arc::new(Mutex::new(rx));
+    (0..c.max_slices_in_flight)
+        .map(|i| {
+            let (rx, feed) = (Arc::clone(&rx), Arc::clone(feed));
+            std::thread::Builder::new()
+                .name(format!("ot-parakeet-wait-{i}"))
+                .spawn(move || wait_loop(&rx, &feed))
+                .map_err(|e| AsrError::Backend(format!("a waiter thread did not start: {e}")))
+        })
+        .collect()
+}
+
+impl AsrBackend for ParakeetBackend {
+    fn descriptor(&self) -> &ModelDescriptor {
+        &self.descriptor
+    }
+
+    fn capabilities(&self) -> &AsrCapabilities {
+        &self.capabilities
+    }
+
+    fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
+        Box::new(SlicePlanner::new(
+            self.config.slices.for_request(&opts.vad),
+            Arc::clone(&self.seams),
+        ))
+    }
+
+    /// Parakeet reads each slice when it is dispatched, long after `submit` returns, so a
+    /// borrowed reader is of no use: callers use [`AsrBackend::submit_shared`].
+    fn submit(
+        &self,
+        _ctx: &JobCtx,
+        _pcm: PcmSource<'_>,
+        _opts: &AsrOptions,
+        _work: Submission,
+    ) -> Result<(), AsrError> {
+        Err(AsrError::Unsupported(
+            "Parakeet reads the spool while the slices run: submit with submit_shared".into(),
+        ))
+    }
+
+    fn submit_shared(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        self.accepts(opts)?;
+        if ctx.cancel.is_cancelled() {
+            return Err(AsrError::Cancelled);
+        }
+        let Submission { windows, sink } = work;
+        check_slices(&windows)?;
+        let offset = self.descriptor.timing_offset_ms;
+        let job = self
+            .feed
+            .job(ctx.id, || SliceJob::new(ctx.id, pcm, sink, ctx, offset));
+        self.feed.submit(&job, windows);
+        Ok(())
+    }
+}
+
+/// Parakeet windows are single contiguous spans.
+fn check_slices(windows: &[WindowSpec]) -> Result<(), AsrError> {
+    match windows.iter().find(|w| w.spans.len() != 1) {
+        Some(w) => Err(AsrError::Unsupported(format!(
+            "window {}: a Parakeet slice is one span, not {}",
+            w.index,
+            w.spans.len()
+        ))),
+        None => Ok(()),
+    }
+}

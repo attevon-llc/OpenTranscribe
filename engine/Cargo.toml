@@ -144,6 +144,12 @@ libc = "=0.2.191"
 # downloads) stays off, so the serving path has no download code at all (D2). The backend
 # feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.
 speakrs = { version = "=0.8.1", default-features = false }
+# L2-A: Parakeet TDT on scriptrs' native CUDA kernels. `online` (Hub downloads) stays off for the
+# same reason; the weights are pinned in models/manifest.toml and pulled by `ot-engine models`.
+# `ModelBundle::with_cache_budget` is the U1 patch (engine/upstream), so the feature that uses it
+# builds against the patched clone only (engine/README.md, "Patched upstream crates").
+# Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
+scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
 
 # RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic

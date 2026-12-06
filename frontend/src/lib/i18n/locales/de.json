@@ -2723,7 +2723,7 @@
   "videoPlayer.captionsLabel": "Automatisch generierte Untertitel",
   "videoPlayer.loadingProgress": "Video wird geladen... {{progress}}%",
   "videoPlayer.notAvailable": "Video nicht verfügbar.",
-  "videoPlayer.audioOnlyPreview": "Für dieses Format ist keine Videovorschau verfügbar. Es wird nur die Tonspur abgespielt.",
+  "videoPlayer.audioOnlyPreview": "Dieser Browser kann das Video nicht abspielen, daher hören Sie nur den Ton.",
   "videoPlayer.retryLoading": "Laden des Videos erneut versuchen",
   "videoPlayer.retryLoadingTitle": "Laden der Videodatei erneut versuchen",
   "videoPlayer.videoNotSupported": "Ihr Browser unterstützt das Videoelement nicht.",
@@ -6516,5 +6516,15 @@
   "notifications.voiceprintUpgrade": "Voiceprint-Upgrade",
   "notifications.progress.voiceprintUpgradeComplete": "Voiceprint-Upgrade abgeschlossen",
   "notifications.progress.voiceprintUpgradePaused": "Das Voiceprint-Upgrade wartet auf einen Admin",
-  "notifications.progress.voiceprintUpgradeProgress": "{{count}} von {{total}} Stimmen aktualisiert"
+  "notifications.progress.voiceprintUpgradeProgress": "{{count}} von {{total}} Stimmen aktualisiert",
+  "videoPlayer.preparingPlayback": "Wiedergabe wird vorbereitet…",
+  "videoPlayer.preparingPlaybackLong": "Bei langen Videos kann das einen Moment dauern",
+  "videoPlayer.playbackBusy": "Die Wiedergabe ist gerade ausgelastet. Versuchen Sie es gleich erneut.",
+  "videoPlayer.playbackUnavailable": "Diese Datei kann hier nicht abgespielt werden.",
+  "videoPlayer.transcodedNotice": "Es wird eine konvertierte Version dieses Videos abgespielt.",
+  "speakerTimeline.label": "Sprecher-Zeitleiste",
+  "speakerTimeline.hint": "Mit den Pfeiltasten links und rechts springen Sie zwischen Redebeiträgen, mit Pos1 und Ende zum ersten und letzten.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Sprecher {{n}}"
 }

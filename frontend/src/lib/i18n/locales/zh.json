@@ -2618,7 +2618,7 @@
   "videoPlayer.retryLoading": "重试加载",
   "videoPlayer.retryLoadingTitle": "重试加载媒体",
   "videoPlayer.notAvailable": "不可用",
-  "videoPlayer.audioOnlyPreview": "此格式无法预览视频，仅播放音轨。",
+  "videoPlayer.audioOnlyPreview": "此浏览器无法播放该视频，因此您听到的是音频。",
   "transcriptModal.title": "完整转录 - {{fileName}}",
   "transcriptModal.copy": "复制",
   "transcriptModal.copying": "正在复制…",
@@ -6426,5 +6426,15 @@
   "notifications.voiceprintUpgrade": "声纹升级",
   "notifications.progress.voiceprintUpgradeComplete": "声纹升级已完成",
   "notifications.progress.voiceprintUpgradePaused": "声纹升级正在等待管理员处理",
-  "notifications.progress.voiceprintUpgradeProgress": "已升级 {{count}} / {{total}} 条声音"
+  "notifications.progress.voiceprintUpgradeProgress": "已升级 {{count}} / {{total}} 条声音",
+  "videoPlayer.preparingPlayback": "正在准备播放…",
+  "videoPlayer.preparingPlaybackLong": "较长的视频可能需要一些时间",
+  "videoPlayer.playbackBusy": "播放服务当前繁忙，请稍后重试。",
+  "videoPlayer.playbackUnavailable": "此文件无法在此处播放。",
+  "videoPlayer.transcodedNotice": "正在播放此视频的转换版本。",
+  "speakerTimeline.label": "发言人时间线",
+  "speakerTimeline.hint": "使用左右方向键在发言之间跳转，Home 和 End 跳到第一段和最后一段。",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}，{{time}}",
+  "speakerTimeline.speakerN": "发言人 {{n}}"
 }

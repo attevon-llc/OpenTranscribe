@@ -2744,7 +2744,7 @@
   "videoPlayer.retryLoading": "Riprova a caricare il video",
   "videoPlayer.retryLoadingTitle": "Riprova a caricare il file video",
   "videoPlayer.notAvailable": "Video non disponibile.",
-  "videoPlayer.audioOnlyPreview": "L'anteprima video non è disponibile per questo formato. Viene riprodotta solo la traccia audio.",
+  "videoPlayer.audioOnlyPreview": "Questo browser non può riprodurre il video, quindi senti solo l'audio.",
   "transcriptModal.title": "Trascrizione completa - {{fileName}}",
   "transcriptModal.copy": "Copia",
   "transcriptModal.copying": "Copia in corso…",
@@ -6606,5 +6606,15 @@
   "notifications.voiceprintUpgrade": "Aggiornamento delle impronte vocali",
   "notifications.progress.voiceprintUpgradeComplete": "Aggiornamento delle impronte vocali completato",
   "notifications.progress.voiceprintUpgradePaused": "L'aggiornamento delle impronte vocali attende un amministratore",
-  "notifications.progress.voiceprintUpgradeProgress": "{{count}} voci su {{total}} aggiornate"
+  "notifications.progress.voiceprintUpgradeProgress": "{{count}} voci su {{total}} aggiornate",
+  "videoPlayer.preparingPlayback": "Preparazione della riproduzione…",
+  "videoPlayer.preparingPlaybackLong": "Per i video lunghi potrebbe volerci un momento",
+  "videoPlayer.playbackBusy": "La riproduzione è occupata al momento. Riprova tra un attimo.",
+  "videoPlayer.playbackUnavailable": "Questo file non può essere riprodotto qui.",
+  "videoPlayer.transcodedNotice": "Riproduzione di una versione convertita di questo video.",
+  "speakerTimeline.label": "Cronologia degli speaker",
+  "speakerTimeline.hint": "Usa le frecce sinistra e destra per saltare tra gli interventi, Home e Fine per il primo e l'ultimo.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Speaker {{n}}"
 }

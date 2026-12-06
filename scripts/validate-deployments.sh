@@ -16,8 +16,8 @@
 # asking opentr.sh itself via `--dry-run` and parsing the chain it prints, so the
 # matrix cannot drift from the launcher. That is also why opentr.sh's dry-run had
 # to be made side-effect free first — it previously ran create_required_dirs,
-# fix_model_cache_permissions and ensure_opensearch_models before the
-# short-circuit, and the last will `docker pull` a multi-GB image on a cold cache.
+# fix_model_cache_permissions and the model-cache downloads before the
+# short-circuit, and the downloads will `docker pull` a multi-GB image on a cold cache.
 #
 # ANTI-STALENESS
 #

@@ -321,7 +321,6 @@ phase_02_run_one_liner() {
     OPENTRANSCRIBE_UNATTENDED=1 \
     HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
     WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
-    OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-all-MiniLM-L6-v2}" \
     GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
     bash "$REPO_ROOT/setup-opentranscribe.sh" "${installer_args[@]+"${installer_args[@]}"}" \
         || gr_die "one-liner failed"
@@ -402,7 +401,7 @@ phase_03_pin_local_image() {
     model_cache_dir=$(awk -F= '/^MODEL_CACHE_DIR=/{print $2; exit}' "$target/.env")
     [[ -z "$model_cache_dir" || "$model_cache_dir" == "./models" ]] && model_cache_dir="$target/models"
     [[ "$model_cache_dir" != /* ]] && model_cache_dir="$target/${model_cache_dir#./}"
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,sentence-transformers,opensearch-ml,diar-native}
+    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,sentence-transformers,diar-native}
 
     # In hub mode (USE_HUB_IMAGES=true) we intentionally skip the shared cache
     # so models download from HuggingFace exactly as a fresh user would experience.
@@ -425,7 +424,7 @@ phase_03_pin_local_image() {
         # the downloader, and filling it from the live cache would hide it.
         gr_log "seeding model cache from Scenario D's cold download ($OT_COLD_CACHE_SEED) …"
         mc_seed_cache "$OT_COLD_CACHE_SEED" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers opensearch-ml diar-native
+            huggingface torch nltk_data sentence-transformers diar-native
         echo "cold-download:$OT_COLD_CACHE_SEED" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from the cold-cache downloader run"
     elif [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
@@ -448,7 +447,7 @@ phase_03_pin_local_image() {
         # backend startup; ac_diar_engine_verdict below is what actually
         # proves diarization worked, seeded or not.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers pyannote opensearch-ml diar-native
+            huggingface torch nltk_data sentence-transformers pyannote diar-native
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"
     else

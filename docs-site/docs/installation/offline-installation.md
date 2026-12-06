@@ -34,7 +34,7 @@ It pulls the images, downloads every model group (including the native diarizer 
 ## What the package contains
 
 - The Docker images the stack needs. The list comes from your compose files, so it never goes stale: on the build machine run `docker compose -f docker-compose.yml config --images` (the object-store image is a digest-pinned Silo image; see [Object Storage](../operations/object-storage.md)).
-- The AI models, fetched with `./scripts/download-models.sh ./models` (transcription, speaker detection, NLTK corpora, embeddings, neural search, redaction). Set `WHISPER_MODEL` and `DOWNLOAD_ALL_OPENSEARCH_MODELS=true` first if you want a specific Whisper model or all neural-search models.
+- The AI models, fetched with `./scripts/download-models.sh ./models` (transcription, speaker detection, NLTK corpora, embeddings, redaction). Set `WHISPER_MODEL` first if you want a specific Whisper model. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
 - The compose files, `.env.example`, helper scripts and `docker-compose.offline.yml`.
 
 :::warning[Do not assemble the model cache by hand]

@@ -3,7 +3,6 @@
 from model_download.diar_native import download_diar_native_models
 from model_download.embeddings import download_sentence_transformers
 from model_download.nltk import download_nltk_data
-from model_download.opensearch import download_opensearch_neural_models
 from model_download.pyannote import download_pyannote_models
 from model_download.redaction import download_redaction_models
 from model_download.whisper import download_whisperx_models
@@ -20,7 +19,6 @@ DOWNLOAD_GROUPS = {
     'pyannote': download_pyannote_models,
     'nltk': download_nltk_data,
     'sentence-transformers': download_sentence_transformers,
-    'opensearch': download_opensearch_neural_models,
     'redaction': download_redaction_models,
     'diar-native': download_diar_native_models,
 }
@@ -28,7 +26,5 @@ DOWNLOAD_GROUPS = {
 
 #: Groups that need no Hugging Face credential. NLTK corpora come from NLTK's own
 #: CDN, so requiring the token would make the airgap prefetch this selector exists
-#: for fail on a deployment that has not configured one yet. The OpenSearch neural
-#: models come from artifacts.opensearch.org, and ensure_opensearch_models runs
-#: `--only opensearch` on installs that may have no token.
-GROUPS_WITHOUT_HF_TOKEN = frozenset({'nltk', 'opensearch'})
+#: for fail on a deployment that has not configured one yet.
+GROUPS_WITHOUT_HF_TOKEN = frozenset({'nltk'})

@@ -192,7 +192,7 @@ mc_seed_subdir() {
     # not depend on HuggingFace mid-rehearsal.
     #
     # `gr_warn`, not `gr_die`: a subdir a particular source genuinely does not have
-    # (`opensearch-ml` is container-specific; `onnx` only exists on newer releases) must not
+    # (`onnx` only exists on newer releases) must not
     # abort a rehearsal. But it must be in the log, because "it will download on first start"
     # is a fact about the run's duration and its network dependence.
     if [[ ! -d "$src" ]]; then

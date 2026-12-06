@@ -902,7 +902,6 @@ OpenTranscribe automatically downloads and caches AI models for optimal performa
 ├── torch/                # PyTorch cache (PyAnnote diarization models)
 ├── nltk_data/
 ├── sentence-transformers/
-├── opensearch-ml/        # neural-search embedding models (also mounted read-only into OpenSearch)
 └── diar-native/          # native diarization engine artifacts
 ```
 

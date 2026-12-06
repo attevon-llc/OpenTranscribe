@@ -197,8 +197,8 @@ OVERLAYS = (BASE, OVERRIDE, DIAR, "docker-compose.gpu.yml", "docker-compose.nas.
 #: `detect_and_configure_hardware`). `compose` logs the ARGV and the ENV that would be
 #: interpolated into the compose files, then exits 0 -- no real containers, no real daemon.
 #: Every other subcommand (`image inspect`, `run`, `volume ls`, `pull`) reaches the fall-through
-#: `exit 0`: `ensure_opensearch_models`/`ensure_nltk_corpora` treat that as "nothing downloaded"
-#: and degrade with a warning, which is fine -- this test is about DIAR_NATIVE_MODELS_DIR, not
+#: `exit 0`: `ensure_nltk_corpora` treats that as "nothing downloaded"
+#: and degrades with a warning, which is fine -- this test is about DIAR_NATIVE_MODELS_DIR, not
 #: about actually provisioning models.
 DOCKER_STUB = r"""#!/bin/bash
 printf 'ARGV: %s\n' "$*" >> "$OT_DOCKER_LOG"

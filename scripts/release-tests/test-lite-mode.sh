@@ -294,7 +294,6 @@ phase_02_run_one_liner() {
     OPENTRANSCRIBE_BRANCH="$TO_BRANCH" \
     OPENTRANSCRIBE_UNATTENDED=1 \
     HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
-    OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-all-MiniLM-L6-v2}" \
     bash "$REPO_ROOT/setup-opentranscribe.sh" || gr_die "one-liner failed"
 
     popd >/dev/null
@@ -389,7 +388,7 @@ phase_03_pin_and_layer_overlays() {
     # its `docker compose up` instead of going through `opentranscribe.sh start` (which pre-creates
     # and chowns them), so any missing one was created ROOT-owned by dockerd and the CPU worker's
     # speaker-attribute task died with PermissionError on ~/.cache/huggingface (v0.6.0 rehearsal).
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,opensearch-ml,diar-native}
+    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,diar-native}
 
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
@@ -399,8 +398,8 @@ phase_03_pin_and_layer_overlays() {
         # dependency the pre-seed below exists to remove.
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
             sentence-transformers diar-native
-        gr_log "seeding embedding/opensearch-ml/diar-native model cache from shared cache …"
-        mc_seed_cache "$shared_cache" "$model_cache_dir" sentence-transformers opensearch-ml diar-native
+        gr_log "seeding embedding/diar-native model cache from shared cache …"
+        mc_seed_cache "$shared_cache" "$model_cache_dir" sentence-transformers diar-native
         gr_ok "model cache seeded from $shared_cache"
     else
         gr_warn "shared model cache not found at $shared_cache — first start will download the embedding model"

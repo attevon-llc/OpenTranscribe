@@ -784,7 +784,7 @@ phase_03_prepare_v033_compose() {
     local model_cache="$shared_cache"
     mkdir -p "$model_cache/huggingface" "$model_cache/torch" \
              "$model_cache/nltk_data" "$model_cache/sentence-transformers" \
-             "$model_cache/opensearch-ml" "$model_cache/pyannote" \
+             "$model_cache/pyannote" \
              "$model_cache/diar-native"
 
     local live_cache="/mnt/nvm/repos/transcribe-app/models"
@@ -807,7 +807,7 @@ phase_03_prepare_v033_compose() {
             # backend startup) rather than depending on that export
             # succeeding every run. ac_diar_engine_verdict in phase 11 is
             # what actually proves diarization worked, seeded or not.
-            # Skip opensearch-ml (container-specific) and onnx (newer releases only).
+            # Skip onnx (newer releases only).
             mc_seed_cache "$live_cache" "$model_cache" \
                 huggingface torch nltk_data sentence-transformers pyannote diar-native
             touch "$model_cache/.seeded-from-live"

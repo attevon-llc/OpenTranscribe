@@ -2361,7 +2361,7 @@ prepare_model_cache_dirs() {
     # scripts/download-models.sh's own mkdir block for why it is included here anyway:
     # `bash scripts/download-models.sh models` below runs the diar-native download group
     # too, and its bind-mount source must exist and be owned correctly before that runs.
-    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-ml models/opensearch-synonyms models/diar-native models/password-blocklist
+    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible
@@ -2387,7 +2387,7 @@ prepare_model_cache_dirs() {
     fi
 
     # Verify directories are writable
-    if [ -w models/huggingface ] && [ -w models/torch ] && [ -w models/nltk_data ] && [ -w models/sentence-transformers ] && [ -w models/opensearch-ml ] && [ -w models/opensearch-synonyms ] && [ -w models/diar-native ] && [ -w models/password-blocklist ]; then
+    if [ -w models/huggingface ] && [ -w models/torch ] && [ -w models/nltk_data ] && [ -w models/sentence-transformers ] && [ -w models/opensearch-synonyms ] && [ -w models/diar-native ] && [ -w models/password-blocklist ]; then
         echo "✓ Model cache directories created with proper permissions"
     else
         print_warning "Model directories exist but may not be writable"
@@ -2525,7 +2525,6 @@ download_ai_models() {
     export COMPUTE_TYPE
     export DETECTED_DEVICE
     export GPU_DEVICE_ID
-    export OPENSEARCH_MODELS
     export OPENSEARCH_NEURAL_MODEL
 
     prepare_model_cache_dirs

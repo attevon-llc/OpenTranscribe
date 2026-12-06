@@ -160,10 +160,6 @@ def _complete_cache(root: Path) -> Path:
         d = cache / "nltk_data" / res
         d.mkdir(parents=True)
         (d / "data.txt").write_text("x")
-    os_model = cache / "opensearch-ml" / "all-MiniLM-L6-v2"
-    os_model.mkdir(parents=True)
-    (os_model / "all-MiniLM-L6-v2.zip").write_bytes(b"w")
-    (os_model / "config.json").write_text("{}")
     dn = cache / "diar-native"
     dn.mkdir(parents=True)
     (dn / "segmentation.onnx").write_bytes(b"w")
@@ -267,11 +263,6 @@ DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
             c / "sentence-transformers/models--sentence-transformers--all-MiniLM-L6-v2"
         ),
         "not in sentence-transformers",
-    ),
-    "opensearch-no-config": (
-        "opensearch",
-        lambda c: (c / "opensearch-ml/all-MiniLM-L6-v2/config.json").unlink(),
-        "config.json missing",
     ),
     "diar-native-no-onnx": (
         "diar-native",

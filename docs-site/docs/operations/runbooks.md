@@ -931,8 +931,6 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/diar-native/
 # Clear sentence transformer models
 rm -rf ${MODEL_CACHE_DIR:-./models}/sentence-transformers/
 
-# Clear OpenSearch neural models
-rm -rf ${MODEL_CACHE_DIR:-./models}/opensearch-ml/
 ```
 
 *Re-download all models:*

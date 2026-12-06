@@ -122,7 +122,6 @@ scripts/model_download/embeddings.py
 scripts/model_download/groups.py
 scripts/model_download/manifest.py
 scripts/model_download/nltk.py
-scripts/model_download/opensearch.py
 scripts/model_download/pyannote.py
 scripts/model_download/redaction.py
 scripts/model_download/torch_compat.py

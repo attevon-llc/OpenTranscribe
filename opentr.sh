@@ -2664,8 +2664,8 @@ start_app() {
 
   # Side-effecting host preparation. Skipped under --dry-run so the compose chain
   # can be resolved and validated cheaply (scripts/validate-deployments.sh runs this
-  # ~20 times). ensure_opensearch_models in particular will `docker pull` a multi-GB
-  # backend image when the model cache is cold, which a validation loop must never do.
+  # ~20 times). The model-cache steps in particular will `docker pull` a multi-GB
+  # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
   # and exports DOCKER_RUNTIME, which add_gpu_overlay() below uses to decide whether
   # docker-compose.gpu.yml (and its Blackwell variant) gets added to COMPOSE_FILES —
@@ -2707,9 +2707,6 @@ start_app() {
 
     # NLTK >= 3.10 refuses multiply-linked files (issue #491)
     ensure_nltk_data_unlinked
-
-    # Ensure OpenSearch neural models are downloaded for offline capability
-    ensure_opensearch_models
   fi
 
   # Build compose file list based on environment and flags
@@ -3429,9 +3426,6 @@ reset_and_init() {
 
   # NLTK >= 3.10 refuses multiply-linked files (issue #491)
   ensure_nltk_data_unlinked
-
-  # Ensure OpenSearch neural models are downloaded for offline capability
-  ensure_opensearch_models
 
   # Start all services - docker compose handles dependency ordering via depends_on.
   # --wait blocks until healthy (or timeout) so a failed startup is a non-zero

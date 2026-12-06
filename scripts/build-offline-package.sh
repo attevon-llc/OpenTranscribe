@@ -183,7 +183,6 @@ setup_directories() {
     mkdir -p "${PACKAGE_DIR}/models/torch"
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
     mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
-    mkdir -p "${PACKAGE_DIR}/models/opensearch-ml"
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
@@ -208,7 +207,7 @@ setup_directories() {
 # AI MODELS
 #######################
 
-# select_whisper_model_for_offline(), select_opensearch_models_for_offline(),
+# select_whisper_model_for_offline(),
 # select_gpu_device_for_build() are provided by offline-common.sh
 
 download_models() {
@@ -224,13 +223,6 @@ download_models() {
 
     print_info "Starting model download container..."
     print_info "Downloading Whisper model: ${WHISPER_MODEL}"
-    if [ -n "$OPENSEARCH_MODELS" ]; then
-        print_info "Downloading OpenSearch models: ${OPENSEARCH_MODELS}"
-    elif [ "$DOWNLOAD_ALL_OPENSEARCH_MODELS" = "true" ]; then
-        print_info "Downloading OpenSearch models: ALL (6 models)"
-    else
-        print_info "Downloading OpenSearch models: default (all-MiniLM-L6-v2)"
-    fi
     print_info "This will download approximately 5-40GB depending on model selection"
     print_warning "This may take 10-60 minutes depending on your internet speed..."
 
@@ -240,7 +232,6 @@ download_models() {
     mkdir -p "${temp_model_cache}/torch"
     mkdir -p "${temp_model_cache}/nltk_data"
     mkdir -p "${temp_model_cache}/sentence-transformers"
-    mkdir -p "${temp_model_cache}/opensearch-ml"
     mkdir -p "${temp_model_cache}/diar-native"
 
     # Run backend container with model download script
@@ -265,13 +256,10 @@ download_models() {
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
         -e USE_GPU="${USE_GPU:-true}" \
         -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
-        -e OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-}" \
-        -e DOWNLOAD_ALL_OPENSEARCH_MODELS="${DOWNLOAD_ALL_OPENSEARCH_MODELS:-false}" \
         -v "${temp_model_cache}/huggingface:/home/appuser/.cache/huggingface" \
         -v "${temp_model_cache}/torch:/home/appuser/.cache/torch" \
         -v "${temp_model_cache}/nltk_data:/home/appuser/.cache/nltk_data" \
         -v "${temp_model_cache}/sentence-transformers:/home/appuser/.cache/sentence-transformers" \
-        -v "${temp_model_cache}/opensearch-ml:/home/appuser/.cache/opensearch-ml" \
         -v "${temp_model_cache}/diar-native:/models" \
         -v "$(pwd)/scripts/download-models.py:/app/download-models.py" \
         -v "$(pwd)/scripts/model_download:/app/model_download" \
@@ -306,13 +294,6 @@ download_models() {
         print_info "  Copied sentence-transformers models"
     else
         print_warning "No sentence-transformers models found to copy"
-    fi
-
-    if [ -d "${temp_model_cache}/opensearch-ml" ] && [ "$(ls -A ${temp_model_cache}/opensearch-ml 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/opensearch-ml"/* "${PACKAGE_DIR}/models/opensearch-ml/"
-        print_info "  Copied OpenSearch neural search models"
-    else
-        print_warning "No OpenSearch neural models found to copy"
     fi
 
     if [ -d "${temp_model_cache}/diar-native" ] && [ "$(ls -A ${temp_model_cache}/diar-native 2>/dev/null)" ]; then
@@ -620,7 +601,6 @@ main() {
     extract_docker_images
     setup_directories
     select_whisper_model_for_offline
-    select_opensearch_models_for_offline
     select_gpu_device_for_build
     pull_and_save_images
     download_models

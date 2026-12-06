@@ -15,7 +15,8 @@ def download_sentence_transformers():
     try:
         from sentence_transformers import SentenceTransformer
 
-        model_name = 'all-MiniLM-L6-v2'
+        # The full repo id the cache directory is keyed on; the bare name resolves to the same repo.
+        model_name = 'sentence-transformers/all-MiniLM-L6-v2'
         cache_path = Path.home() / '.cache' / 'sentence-transformers'
         cache_path.mkdir(parents=True, exist_ok=True)
 

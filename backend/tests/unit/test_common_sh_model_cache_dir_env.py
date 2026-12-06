@@ -51,9 +51,6 @@ def _populate(main: Path, kind: str) -> None:
     if kind == "nltk":
         (models / "nltk_data" / "tokenizers").mkdir(parents=True)
         (models / "nltk_data" / "tokenizers" / "punkt").write_text("x")
-    elif kind == "opensearch":
-        (models / "opensearch-ml" / "all-MiniLM-L6-v2").mkdir(parents=True)
-        (models / "opensearch-ml" / "all-MiniLM-L6-v2" / "m").write_text("x")
     elif kind == "linked":
         (models / "nltk_data").mkdir(parents=True)
         (models / "nltk_data" / "a").write_text("x")
@@ -64,7 +61,6 @@ def _populate(main: Path, kind: str) -> None:
 CASES = [
     ("fix_model_cache_permissions", "none", None),
     ("ensure_nltk_corpora", "nltk", None),
-    ("ensure_opensearch_models", "opensearch", "neural models found"),
     ("ensure_nltk_data_unlinked", "linked", "De-hardlinking"),
 ]
 

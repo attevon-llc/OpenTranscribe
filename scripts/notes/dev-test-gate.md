@@ -146,8 +146,7 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
     targets of the `.env` and `backend/venv` symlinks are mounted read-only at their own paths,
     so neither dangles (tests read paths under the venv; nothing runs it).
   - The model cache subdirs (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
-    mounted at `/home/appuser/.cache/*` as the workers mount them, and `opensearch-ml` at
-    `/ml-models`. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
+    mounted at `/home/appuser/.cache/*` as the workers mount them. Every mount uses `--mount`, never `-v`: per Docker's bind-mount docs a
     missing source is an error rather than a root-owned empty stub.
   - The docker socket plus `--group-add <its gid>`.
   - The host environment forwarded **by name** (`-e NAME`), so a password is never in argv. The

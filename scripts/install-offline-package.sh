@@ -352,11 +352,7 @@ install_models() {
     mkdir -p "$INSTALL_DIR/models/torch"
     mkdir -p "$INSTALL_DIR/models/nltk_data"
     mkdir -p "$INSTALL_DIR/models/sentence-transformers"
-    # opensearch-ml and diar-native were both absent here while the packager shipped them,
-    # so the artifacts reached the tarball and stopped. opensearch-ml holds the neural
-    # search models OpenSearch registers over file://; diar-native holds the ONNX/PLDA
-    # export, which an air-gapped host cannot produce for itself.
-    mkdir -p "$INSTALL_DIR/models/opensearch-ml"
+    # diar-native holds the ONNX/PLDA export, which an air-gapped host cannot produce for itself.
     mkdir -p "$INSTALL_DIR/models/diar-native"
     mkdir -p "$INSTALL_DIR/models/password-blocklist"
 
@@ -379,11 +375,6 @@ install_models() {
     if [ -d "$model_dir/sentence-transformers" ]; then
         print_info "Copying sentence-transformers models..."
         cp -r "$model_dir/sentence-transformers" "$INSTALL_DIR/models/"
-    fi
-
-    if [ -d "$model_dir/opensearch-ml" ]; then
-        print_info "Copying OpenSearch neural models..."
-        cp -r "$model_dir/opensearch-ml" "$INSTALL_DIR/models/"
     fi
 
     if [ -d "$model_dir/diar-native" ]; then

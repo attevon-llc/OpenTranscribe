@@ -237,7 +237,7 @@ opentranscribe-offline-v{version}/
 ├── docker-images/                      # one <image>.tar per image ('/' and ':' become '_'), plus metadata.json
 ├── models/                             # Pre-downloaded AI models
 │   ├── huggingface/  torch/  nltk_data/  sentence-transformers/
-│   ├── opensearch-ml/  diar-native/  password-blocklist/
+│   ├── diar-native/  password-blocklist/
 │   └── model_manifest.json
 ├── config/
 │   ├── docker-compose.yml
@@ -411,9 +411,7 @@ wrapper, which runs `download-models.py` inside the backend image for you:
 
 ```bash
 ./scripts/download-models.sh [model_cache_dir]          # default ./models
-WHISPER_MODEL=large-v3-turbo OPENSEARCH_MODELS="all-MiniLM-L6-v2,all-mpnet-base-v2" \
-    ./scripts/download-models.sh ./models
-DOWNLOAD_ALL_OPENSEARCH_MODELS=true ./scripts/download-models.sh ./models
+WHISPER_MODEL=large-v3-turbo ./scripts/download-models.sh ./models
 ```
 
 `HUGGINGFACE_TOKEN` is required for every group except `nltk`. To run the Python script by
@@ -432,7 +430,6 @@ docker run --rm \
     -v ./models/torch:/home/appuser/.cache/torch \
     -v ./models/nltk_data:/home/appuser/.cache/nltk_data \
     -v ./models/sentence-transformers:/home/appuser/.cache/sentence-transformers \
-    -v ./models/opensearch-ml:/home/appuser/.cache/opensearch-ml \
     -v ./models/diar-native:/models \
     -v ./scripts/download-models.py:/app/download-models.py:ro \
     davidamacey/opentranscribe-backend:latest \

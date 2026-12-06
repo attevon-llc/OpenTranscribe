@@ -339,7 +339,9 @@ def remove_profile_embedding(profile_uuid: str) -> bool:
         profile_uuid: UUID of the speaker profile
 
     Returns:
-        True if the main index deletion succeeded, False otherwise
+        True when the document is gone from the main index (deleted now, or already absent),
+        False when the cluster could not be asked. A caller that must prove erasure treats
+        False as a failure; "absent" is the erased state, so a re-run stays idempotent.
     """
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized")
@@ -353,6 +355,7 @@ def remove_profile_embedding(profile_uuid: str) -> bool:
         success = True
     except NotFoundError:
         logger.debug(f"Profile {profile_uuid} not present in the main speaker index")
+        success = True
     except CLUSTER_UNAVAILABLE_ERRORS as e:
         logger.warning(f"Error removing profile {profile_uuid} embedding from main index: {e}")
 

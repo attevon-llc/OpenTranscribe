@@ -315,6 +315,10 @@ def count_speaker_docs_by_ids(
 def _erase_profile_embedding(profile_uuid: str, errors: list[dict[str, Any]]) -> None:
     """Remove one speaker profile's embedding doc, recording a failure. Never raises.
 
+    A ``False`` from the delete (cluster unreachable, client absent) is a failure too: the
+    document is still there, so the erasure is partial and the ledger entry stays deferred for
+    the reconciliation sweep to retry. An already-absent document returns ``True``.
+
     This used to be ``contextlib.suppress(Exception)`` at all three call sites, which is
     the same defect already fixed for the transcript document: a biometric embedding
     that could not be deleted made the erasure report SUCCESS, and the DB row naming
@@ -324,7 +328,17 @@ def _erase_profile_embedding(profile_uuid: str, errors: list[dict[str, Any]]) ->
     try:
         from app.services.opensearch_service import remove_profile_embedding
 
-        remove_profile_embedding(profile_uuid)
+        removed = remove_profile_embedding(profile_uuid)
     except Exception as e:  # record, never abort the relational delete
         logger.exception(f"Profile embedding removal failed for {profile_uuid}: {e}")
         errors.append({"stage": "profile_embedding", "profile_uuid": profile_uuid, "error": str(e)})
+        return
+    if not removed:
+        logger.error(f"Profile embedding {profile_uuid} could not be removed from OpenSearch")
+        errors.append(
+            {
+                "stage": "profile_embedding",
+                "profile_uuid": profile_uuid,
+                "error": "the OpenSearch delete did not run",
+            }
+        )

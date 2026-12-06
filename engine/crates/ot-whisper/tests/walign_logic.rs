@@ -5,13 +5,16 @@
 //!   padding against CTranslate2's formula.
 //! - `reference::align` against O-synth-C (`fixtures/synth/ct2/align.json`, CTranslate2 4.8.4
 //!   FP32 `align` on the synthetic model): the host model's teacher-forced attention through
-//!   [`post`] gives the same DTW path, and [`token_prob`] the same text-token probabilities.
+//!   [`post`] and the runtime's DTW ([`negative_dtw`]) gives the same path, and [`token_prob`]
+//!   the same text-token probabilities.
 
 #[path = "../../../kernels/ot-whisper-kernels/src/walign/median.rs"]
 mod median;
 
 use std::path::{Path, PathBuf};
 
+use ot_whisper::align::AlignMatrix;
+use ot_whisper::align::dtw::negative_dtw;
 use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 use ot_whisper::reference::align::{AlignItem, post, token_prob};
@@ -110,44 +113,6 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth")
 }
 
-/// CTranslate2's `negative_dtw` (`src/dtw.cc` at v4.8.4) over a `[n][m]` matrix. A test port:
-/// LN-C4's `dtw.rs` is the runtime's.
-fn negative_dtw(x: &[f32], n: usize, m: usize) -> Vec<[usize; 2]> {
-    let mut cost = vec![vec![f32::INFINITY; m + 1]; n + 1];
-    let mut trace = vec![vec![-1i8; m + 1]; n + 1];
-    cost[0][0] = 0.0;
-    for j in 1..=m {
-        for i in 1..=n {
-            let (c0, c1, c2) = (cost[i - 1][j - 1], cost[i - 1][j], cost[i][j - 1]);
-            let (c, t) = if c0 < c1 && c0 < c2 {
-                (c0, 0)
-            } else if c1 < c0 && c1 < c2 {
-                (c1, 1)
-            } else {
-                (c2, 2)
-            };
-            cost[i][j] = -x[(i - 1) * m + (j - 1)] + c;
-            trace[i][j] = t;
-        }
-    }
-    trace[0].fill(2);
-    for row in &mut trace {
-        row[0] = 1;
-    }
-    let (mut i, mut j) = (n, m);
-    let mut path = Vec::new();
-    while i > 0 || j > 0 {
-        path.push([i.wrapping_sub(1), j.wrapping_sub(1)]);
-        match trace[i][j] {
-            0 => (i, j) = (i - 1, j - 1),
-            1 => i -= 1,
-            _ => j -= 1,
-        }
-    }
-    path.reverse();
-    path
-}
-
 #[test]
 fn the_reference_gives_ctranslate2s_alignment_path_and_token_probabilities() {
     let dir = tempfile::tempdir().unwrap();
@@ -203,11 +168,11 @@ fn the_reference_gives_ctranslate2s_alignment_path_and_token_probabilities() {
         };
         let matrix = post(&probs, heads, frames_total, item, Arithmetic::F32).unwrap();
         assert_eq!(item.rows(), case.text_tokens.len() + 1);
-        let path = negative_dtw(&matrix, item.rows(), item.frames);
+        let path = negative_dtw(&matrix, item.rows(), item.frames).unwrap();
         let differing = path
             .iter()
             .zip(&case.alignments)
-            .filter(|(a, b)| a != b)
+            .filter(|(a, b)| [a.0 as usize, a.1 as usize] != **b)
             .count();
         let allowed = KNOWN_TIES
             .iter()
@@ -262,4 +227,19 @@ fn a_window_without_frames_aligns_nothing_and_a_short_one_skips_the_filter() {
     let probs: Vec<f32> = (0..5 * 2 * 8).map(|i| ((i * 7 % 11) + 1) as f32).collect();
     let out = post(&probs, 2, 8, item, Arithmetic::F32).unwrap();
     assert_eq!(out.len(), item.rows() * 3);
+}
+
+#[test]
+fn a_window_of_fewer_than_two_mel_frames_has_an_empty_alignment() {
+    // CTranslate2 4.8.1 and later (`src/models/whisper.cc:516-521` at v4.8.4): `num_frames / 2`
+    // is 0, so the window aligns nothing and keeps its token probabilities.
+    let matrix = AlignMatrix {
+        rows: 3,
+        frames: 0,
+        values: Vec::new(),
+        text_token_probs: vec![0.5, 0.25],
+    };
+    let alignment = matrix.alignment().unwrap();
+    assert!(alignment.pairs.is_empty());
+    assert_eq!(alignment.text_token_probs, [0.5, 0.25]);
 }

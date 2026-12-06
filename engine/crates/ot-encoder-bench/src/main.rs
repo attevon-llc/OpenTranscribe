@@ -1,17 +1,22 @@
 //! `ot-encoder-bench`: the measurement binary of `ot-encoder` (plan section 3.3).
 //!
 //! The coordinator runs it in the E- and P-legs (plan section 5.3); lanes never run it on a GPU.
-//! RF-E1 adds `export` (CPU only); RF-E2 adds `stages`, `run` and `sweep` on the device path.
+//! RF-E1 adds `export` and `reference` (CPU only); RF-E2 adds `stages`, `run` and `sweep` on the
+//! device path.
 
 #![forbid(unsafe_code)]
+
+mod ids;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use ot_encoder::EncoderBackend;
 use ot_encoder::export::{ExportError, ExportOptions, export_encoder};
 use ot_encoder::manifest::WeightDtype;
-use ot_encoder::weights::TensorSource;
+use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::weights::{EncoderWeights, TensorSource};
 
 /// Measurement legs of the native encoder runtime
 #[derive(Debug, Parser)]
@@ -45,6 +50,20 @@ enum Command {
         #[arg(long)]
         revision: Option<String>,
     },
+    /// Run the FP32 host reference over token ids and print the head's output as JSON
+    Reference {
+        /// An exported model directory (manifest.json), or a Hugging Face snapshot, which is
+        /// exported in memory at FP32
+        #[arg(long)]
+        model: PathBuf,
+        /// JSON file: {"ids": [[...], ...], "type_ids"?: [[...]], "lengths"?: [...]}; without
+        /// lengths the rows are unpadded and padded here with the model's pad id
+        #[arg(long)]
+        ids: PathBuf,
+        /// Write the JSON here instead of stdout
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -67,6 +86,12 @@ impl From<Dtype> for WeightDtype {
 enum BenchError {
     #[error(transparent)]
     Export(#[from] ExportError),
+    #[error(transparent)]
+    Weights(#[from] ot_encoder::weights::WeightsError),
+    #[error(transparent)]
+    Encoder(#[from] ot_encoder::EncoderError),
+    #[error("{path}: {message}")]
+    Input { path: PathBuf, message: String },
 }
 
 fn main() -> ExitCode {
@@ -89,6 +114,7 @@ fn main() -> ExitCode {
                 license,
             },
         ),
+        Command::Reference { model, ids, out } => reference(&model, &ids, out.as_deref()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -112,4 +138,32 @@ fn export(snapshot: &Path, out: &Path, options: ExportOptions) -> Result<(), Ben
         out.display()
     );
     Ok(())
+}
+
+fn reference(model: &Path, ids: &Path, out: Option<&Path>) -> Result<(), BenchError> {
+    let host = if model.join(ot_encoder::manifest::MANIFEST_FILE).is_file() {
+        HostEncoder::new(&EncoderWeights::open(model)?)?
+    } else {
+        let options = ExportOptions {
+            dtype: WeightDtype::F32,
+            repository: Some(model.display().to_string()),
+            revision: Some("local".into()),
+            license: "NOASSERTION".into(),
+        };
+        HostEncoder::new(&export_encoder(model, &options)?)?
+    };
+    let batch = ids::read_batch(ids, host.manifest().dims.pad_token_id)?;
+    let output = host.run(&batch)?;
+    let json = ids::output_json(&output, batch.rows());
+    let text = format!("{json}\n");
+    match out {
+        Some(path) => std::fs::write(path, text).map_err(|e| BenchError::Input {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        }),
+        None => {
+            print!("{text}");
+            Ok(())
+        }
+    }
 }

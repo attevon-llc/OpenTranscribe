@@ -16,24 +16,33 @@
 //! - [`weights`]: the verified loader, and [`weights::TensorSource`], what the reference and the
 //!   backends read weights through.
 //! - [`batch`]: the input every backend takes, right-padded ids with a length per row.
-//! - [`mod@reference`]: the FP32 host reference of the encoder, built from
+//! - [`mod@reference`] and [`heads`]: the FP32 host reference of the whole model, built from
 //!   `ot_whisper::reference::ops` where the operation is identical. It is the oracle of the
 //!   device path (RF-E2) and the starting point of the native CPU backend (RF-E6).
+//! - [`parity`]: the per-row cosine embeddings are judged by (element-wise metrics are
+//!   `ot_whisper::parity`'s).
+//! - [`backend`]: [`backend::EncoderBackend`], the one trait the reference, the CPU backend
+//!   (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
+//!   deployment (GPU image or lite image) without a second code path.
 //!
 //! Semantics are ported from `transformers` 5.10.4 and `sentence-transformers` 5.7.0 (both
 //! Apache-2.0); `NOTICE` names the files. Where a rule is subtle the item's docs cite the file.
 
 #![forbid(unsafe_code)]
 
+pub mod backend;
 pub mod batch;
 pub mod config;
 pub mod error;
 pub mod export;
 pub mod head;
+pub mod heads;
 pub mod layout;
 pub mod manifest;
+pub mod parity;
 pub mod reference;
 pub mod weights;
 
+pub use backend::{EncoderBackend, Output};
 pub use batch::TokenBatch;
 pub use error::EncoderError;

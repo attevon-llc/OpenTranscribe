@@ -3,13 +3,15 @@
 //! One block for all three (`BertLayer`, `XLMRobertaLayer` and DistilBERT's `TransformerBlock`
 //! compute the same thing): fused QKV, masked self-attention, output projection, `LN(x + ·)`,
 //! GELU MLP, `LN(x + ·)`. The families differ in the embedding layer only
-//! ([`crate::config::position_ids`], token types or none) and in the head. It reads the
-//! exported layout through [`TensorSource`], so it checks
+//! ([`crate::config::position_ids`], token types or none) and in the head, which
+//! [`crate::heads`] computes. It reads the exported layout through [`TensorSource`], so it checks
 //! the exporter as well as the arithmetic.
 
+use crate::backend::{EncoderBackend, Output};
 use crate::batch::TokenBatch;
 use crate::config::position_ids;
 use crate::error::EncoderError;
+use crate::heads::{self, HeadWeights};
 use crate::layout::{self, part};
 use crate::manifest::Manifest;
 use crate::reference::Stages;
@@ -39,6 +41,7 @@ pub struct HostEncoder {
     types: Option<Vec<f32>>,
     emb_ln: Linear,
     layers: Vec<Layer>,
+    head: HeadWeights,
 }
 
 impl HostEncoder {
@@ -74,6 +77,7 @@ impl HostEncoder {
             },
             emb_ln: pair(layout::EMB_LN_W, layout::EMB_LN_B)?,
             layers,
+            head: HeadWeights::new(src, &manifest.head)?,
             manifest,
         })
     }
@@ -150,5 +154,29 @@ impl HostEncoder {
         let mut out = linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1));
         add_layer_norm(&mut out, &h, d, (&layer.mlp_ln.0, &layer.mlp_ln.1), eps);
         x.copy_from_slice(&out);
+    }
+
+    /// The forward pass and the head, recording `stages` when given.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError`] when the batch does not fit the model.
+    pub fn run_with_stages(
+        &self,
+        batch: &TokenBatch,
+        stages: Option<&mut Stages>,
+    ) -> Result<Output, EncoderError> {
+        let hidden = self.hidden(batch, stages)?;
+        Ok(heads::apply(&self.manifest, &self.head, &hidden, batch))
+    }
+}
+
+impl EncoderBackend for HostEncoder {
+    fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    fn run(&self, batch: &TokenBatch) -> Result<Output, EncoderError> {
+        self.run_with_stages(batch, None)
     }
 }

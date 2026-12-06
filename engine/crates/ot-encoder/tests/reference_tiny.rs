@@ -2,12 +2,17 @@
 //! on seven seeded tiny models (`scripts/encoder_oracle/tiny_bert.py`), layer by layer.
 //!
 //! The models are exported in FP32 by the real exporter, so these tests check the layout (fused
-//! QKV, family renames) as well as the arithmetic. Every layer's output must agree to a relative
-//! L2 of [`REL_L2`] (plan section 11.3).
+//! QKV, head renames) as well as the arithmetic. Every layer's output and the embedding must
+//! agree to a relative L2 of [`REL_L2`] (plan section 11.3), the embedding also row by row by
+//! cosine; logits and scores, a handful of values each, to [`LOGIT_ABS`], the brief's logit
+//! bound (a relative L2 over three logits is one relative error, and PyTorch's own FP32
+//! accumulation reaches 1.0e-6 of it on `bert-ce` while every layer stays under 5e-7).
 
 mod common;
 
 use common::{TINY, TestResult, export_tiny, tiny_batch, tiny_dir};
+use ot_encoder::Output;
+use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
 use ot_encoder::reference::bert::HostEncoder;
 use ot_encoder::weights::TensorSource;
@@ -18,6 +23,8 @@ use ot_whisper::st::MappedSafetensors;
 /// error gives order one: a post-LN applied before the residual measured 0.91 to 1.06 at layer 0,
 /// RoBERTa positions without the `pad + 1` offset 0.64 to 0.74 at the embeddings.
 const REL_L2: f64 = 1e-6;
+/// Logits and scores: absolute difference.
+const LOGIT_ABS: f64 = 1e-5;
 
 fn check(model: &str, stage: &str, ours: &[f32], want: &[f32]) -> TestResult {
     let agreement = compare_f32(ours, want)?;
@@ -35,13 +42,26 @@ fn check(model: &str, stage: &str, ours: &[f32], want: &[f32]) -> TestResult {
     Ok(())
 }
 
+fn check_abs(model: &str, what: &str, ours: &[f32], want: &[f32]) -> TestResult {
+    let agreement = compare_f32(ours, want)?;
+    eprintln!("{model:>15} {what:>9}: max_abs {:.3e}", agreement.max_abs);
+    if agreement.max_abs > LOGIT_ABS {
+        return Err(format!(
+            "{model} {what}: max |Δ| {:.3e} > {LOGIT_ABS:e}",
+            agreement.max_abs
+        )
+        .into());
+    }
+    Ok(())
+}
+
 fn check_model(name: &str) -> TestResult {
     let exported = export_tiny(name)?;
     let host = HostEncoder::new(&exported)?;
     let batch = tiny_batch(name)?;
     let oracle = MappedSafetensors::open(&tiny_dir(name).join("oracle/activations.safetensors"))?;
     let mut stages = Stages::new();
-    host.hidden(&batch, Some(&mut stages))?;
+    let output = host.run_with_stages(&batch, Some(&mut stages))?;
     assert_eq!(
         stages.len(),
         exported.manifest().dims.num_layers + 1,
@@ -49,6 +69,26 @@ fn check_model(name: &str) -> TestResult {
     );
     for (stage, ours) in &stages {
         check(name, stage, ours, &oracle.f32(stage)?.1)?;
+    }
+    match output {
+        Output::Scores { logits, scores, .. } => {
+            check_abs(name, "logits", &logits, &oracle.f32("logits")?.1)?;
+            if name == "bert-ce" {
+                // A cross-encoder scores as `CrossEncoder.predict` does, here with the
+                // checkpoint's `Identity`: the raw logit, not the pipeline's sigmoid that the
+                // oracle's `scores` holds for one label.
+                check_abs(name, "predict", &scores, &oracle.f32("predict")?.1)?;
+            } else {
+                check_abs(name, "scores", &scores, &oracle.f32("scores")?.1)?;
+            }
+        }
+        Output::Embeddings { dim, values } => {
+            let want = oracle.f32("embedding")?.1;
+            check(name, "embedding", &values, &want)?;
+            for (r, cosine) in row_cosines(&values, &want, dim)?.into_iter().enumerate() {
+                assert!(cosine >= 0.999_999_9, "{name} row {r}: cosine {cosine}");
+            }
+        }
     }
     Ok(())
 }

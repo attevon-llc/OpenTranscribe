@@ -238,7 +238,7 @@ impl Run {
 
     /// Reports a failure, counted once. A failure before the probe arrived is the probe's, and it
     /// also ends the block stream: a consumer that reads only the blocks must see the error, never
-    /// a clean end without audio (wave 6: a child that refused to run ended a session with 0
+    /// a clean end without audio (a child that refused to run ended a session with 0
     /// samples and no error). Before the probe no block can be queued (a `Pcm` frame before it is
     /// a protocol failure), so that send finds room and does not wait.
     async fn fail(mut self, error: DecodeError) {

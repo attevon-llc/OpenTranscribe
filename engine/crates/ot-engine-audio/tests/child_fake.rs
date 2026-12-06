@@ -346,7 +346,7 @@ async fn a_child_that_sandboxed_itself_passes_the_parents_check() {
             Arc::new(MemorySource(pattern(50_000))),
         )
         .unwrap();
-    // Awaited first so a failure names its cause instead of only an empty stream (wave 6).
+    // Awaited first so a failure names its cause instead of only an empty stream.
     let probe = (&mut session.probe).await.unwrap();
     assert!(probe.is_ok(), "{probe:?}");
     let (blocks, error) = drain(&mut session).await;
@@ -357,7 +357,7 @@ async fn a_child_that_sandboxed_itself_passes_the_parents_check() {
     );
 }
 
-/// Wave 6: the gate ran cargo under `flock`, whose lock descriptor every process below it inherits
+/// The test gate ran cargo under `flock`, whose lock descriptor every process below it inherits
 /// without close-on-exec. The sandboxed child refused it (a descriptor above 2) and every decode
 /// failed. The parent must hand the child only its channel, whatever the engine inherited.
 #[tokio::test]
@@ -394,7 +394,7 @@ async fn a_descriptor_the_engine_inherited_does_not_reach_the_child() {
     drop(stray);
 }
 
-/// Wave 6, under load: a decode that failed before its probe ended the block stream cleanly, so a
+/// A decode that failed before its probe ended the block stream cleanly, so a
 /// consumer that read only the blocks saw 0 samples and no error. Each case fails before or at
 /// the first frame; the block stream must end with the error, and the probe must carry it too.
 #[tokio::test]

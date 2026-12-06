@@ -129,8 +129,8 @@ pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
 /// What this process opens itself is already close-on-exec (std and tokio open with `O_CLOEXEC`);
 /// what is not was inherited from whatever started the process: a `flock` wrapper's lock file, a
 /// supervisor's pipe. The decoder child refuses to run with any descriptor above 2
-/// (`sandbox::verify_descriptors`), so one stray inherited descriptor failed every decode (wave
-/// 6, where the gate ran under `flock`). Run before each spawn rather than once, so a descriptor
+/// (`sandbox::verify_descriptors`), so one stray inherited descriptor failed every decode (the
+/// test gate ran under `flock`). Run before each spawn rather than once, so a descriptor
 /// a library opened without the flag since is caught too. A descriptor opened without the flag by
 /// another thread between this sweep and the fork can still leak; the child then refuses to run,
 /// which fails that decode with an error and never runs it unsandboxed.

@@ -21,6 +21,12 @@
 //!   device path (RF-E2) and the starting point of the native CPU backend (RF-E6).
 //! - [`parity`]: the per-row cosine embeddings are judged by (element-wise metrics are
 //!   `ot_whisper::parity`'s).
+//! - [`program`], [`families`], [`heads::device`]: the device pass written once as data, a
+//!   [`program::Program`] of kernel launches and products over the shared arena per pass
+//!   shape ([`graph`]: batch class × length bucket), and [`runner`], which cuts a batch into
+//!   passes and reassembles the rows. [`pair`] lays out a cross-encoder's query and passage.
+//! - [`emulate`]: those programs on the host with the kernels' references, at FP16 or in the FP32
+//!   oracle mode (the CPU tests' fake device).
 //! - [`backend`]: [`backend::EncoderBackend`], the one trait the reference, the CPU backend
 //!   (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
 //!   deployment (GPU image or lite image) without a second code path.
@@ -33,8 +39,10 @@
 pub mod backend;
 pub mod batch;
 pub mod config;
+pub mod emulate;
 pub mod error;
 pub mod export;
+pub mod families;
 pub mod graph;
 pub mod head;
 pub mod heads;
@@ -42,7 +50,9 @@ pub mod layout;
 pub mod manifest;
 pub mod pair;
 pub mod parity;
+pub mod program;
 pub mod reference;
+pub mod runner;
 pub mod weights;
 
 pub use backend::{EncoderBackend, Output};

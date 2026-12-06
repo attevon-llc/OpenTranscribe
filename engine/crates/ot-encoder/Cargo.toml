@@ -15,7 +15,14 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# The device path (RF-E2): the CUDA driver through cudakit (graphs, cuBLASLt plans; guide
+# sections 4-6), loaded at run time, so the crate builds and its CPU tests run without a toolkit
+# or GPU. Docs: https://docs.rs/cudakit/0.3.0
+cudakit = { workspace = true, features = ["libraries"] }
 half.workspace = true
+# The shared encoder kernels, their launchers and host references (plan section 3.2). The host
+# emulation of the device pass runs the references; the CUDA path launches the kernels.
+ot-nn.workspace = true
 # Reused, not copied (plan section 3.3): the mapped safetensors reader (`st`), the manifest's
 # provenance and tensor types, the operation references (`reference::ops`) and the parity
 # metrics. Its `kernels` features stay off.
@@ -26,6 +33,11 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+
+# The nn kernels and the Whisper areas they reuse, embedded per tier (ot-nn's features). Off by
+# default, as ot-nn's and ot-whisper's.
+[features]
+kernels = ["ot-nn/kernels"]
 
 [dev-dependencies]
 tempfile.workspace = true

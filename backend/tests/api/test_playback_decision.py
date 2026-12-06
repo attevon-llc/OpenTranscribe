@@ -211,3 +211,15 @@ def test_build_profile_records_both_settings_and_the_facts(media):
     assert (profile["width"], profile["height"]) == (64, 48)
     assert profile["duration"] == pytest.approx(0.6, abs=0.2)
     assert profile["audio_stream_index"] is None
+
+
+def test_the_admin_setting_picks_the_route_without_a_reprobe(media):
+    profile = d.build_profile(_probe(media["v.avi"]))
+    assert d.effective_route(profile, "auto") is d.PlaybackRoute.HLS_VIDEO
+    assert d.effective_route(profile, "off") is d.PlaybackRoute.HLS_AUDIO
+
+
+@pytest.mark.parametrize("profile", [None, {}, {"v": 1, "route": "nonsense"}])
+def test_a_missing_or_broken_profile_plays_direct(profile):
+    assert d.effective_route(profile, "auto") is d.PlaybackRoute.DIRECT
+    assert d.effective_route(profile, "off") is d.PlaybackRoute.DIRECT

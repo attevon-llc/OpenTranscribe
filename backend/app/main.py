@@ -117,6 +117,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     configure_api_threadpool()
 
+    from app.engine_client.playback import close_async_client as close_playback_proxy_client
     from app.services import audit_spool
 
     # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
@@ -267,6 +268,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     await _drain_websockets()
     await asyncio.to_thread(audit_spool.shutdown)
+    await close_playback_proxy_client()
 
     for task in [
         minio_task,

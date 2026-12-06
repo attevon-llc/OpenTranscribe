@@ -1,0 +1,73 @@
+"""The playback settings card: defaults, partial updates, validation and who may change them.
+
+DEFECT THIS CATCHES: an admin setting that silently accepts a value the player cannot honour
+(a height no encoder preset exists for), or that a plain user can change.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.services import system_settings_service
+from app.services.playback import settings as playback_settings
+
+pytestmark = pytest.mark.unit
+
+_URL = "/api/admin/settings/playback"
+
+
+def test_an_admin_reads_the_coded_defaults(client, admin_token_headers):
+    response = client.get(_URL, headers=admin_token_headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"video_transcode": "auto", "max_height": 720}
+
+
+def test_a_partial_update_changes_only_what_it_names_and_persists(
+    client, admin_token_headers, db_session
+):
+    first = client.put(_URL, json={"max_height": 480}, headers=admin_token_headers)
+    second = client.put(_URL, json={"video_transcode": "off"}, headers=admin_token_headers)
+
+    assert first.json() == {"video_transcode": "auto", "max_height": 480}
+    assert second.json() == {"video_transcode": "off", "max_height": 480}
+    stored = playback_settings.get_settings(db_session)
+    assert (stored.video_transcode, stored.max_height) == ("off", 480)
+    assert client.get(_URL, headers=admin_token_headers).json() == second.json()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"max_height": 360}, {"max_height": "720p"}, {"video_transcode": "always"}, {"max_height": 0}],
+)
+def test_a_value_outside_the_allowed_set_is_a_422_and_changes_nothing(
+    client, admin_token_headers, body
+):
+    response = client.put(_URL, json=body, headers=admin_token_headers)
+
+    assert response.status_code == 422
+    assert client.get(_URL, headers=admin_token_headers).json() == {
+        "video_transcode": "auto",
+        "max_height": 720,
+    }
+
+
+def test_a_plain_user_can_neither_read_nor_change_the_settings(client, user_token_headers):
+    assert client.get(_URL, headers=user_token_headers).status_code == 403
+    assert client.put(_URL, json={"max_height": 480}, headers=user_token_headers).status_code == 403
+
+
+def test_an_unrecognised_stored_value_reads_as_the_default(db_session):
+    system_settings_service.set_setting(db_session, playback_settings.KEY_VIDEO_TRANSCODE, "bogus")
+    system_settings_service.set_setting(db_session, playback_settings.KEY_MAX_HEIGHT, "999")
+
+    stored = playback_settings.get_settings(db_session)
+
+    assert (stored.video_transcode, stored.max_height) == ("auto", 720)
+
+
+def test_the_service_refuses_a_value_the_schema_would_have_refused(db_session):
+    with pytest.raises(ValueError, match="max_height"):
+        playback_settings.update_settings(db_session, max_height=360)
+    with pytest.raises(ValueError, match="video_transcode"):
+        playback_settings.update_settings(db_session, video_transcode="always")

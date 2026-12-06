@@ -317,6 +317,23 @@ def build_profile(probe: MediaProbe, audio_stream_index: int | None = None) -> d
     }
 
 
+def effective_route(
+    profile: dict[str, Any] | None, video_transcode: VideoTranscode
+) -> PlaybackRoute:
+    """The route a stored profile plays by under the current admin setting.
+
+    A NULL profile (a row from before the backfill) plays ``direct``, which is what it did before
+    this document existed; the client's media-error fallback covers the files that need more.
+    """
+    if not profile:
+        return PlaybackRoute.DIRECT
+    key = "route_no_video" if video_transcode == "off" else "route"
+    try:
+        return PlaybackRoute(profile.get(key) or profile["route"])
+    except (KeyError, ValueError):
+        return PlaybackRoute.DIRECT
+
+
 # --- ffprobe ----------------------------------------------------------------------------------
 
 

@@ -61,6 +61,7 @@ from . import hidden
 from . import listing
 from . import media_delivery
 from . import multipart
+from . import playback
 from . import prepare_upload
 from . import single_file
 from . import trash
@@ -146,6 +147,7 @@ router.include_router(cancel_upload.router, prefix="", tags=["files"])
 router.include_router(prepare_upload.router, prefix="", tags=["files"])
 router.include_router(voiceprint_consent.router, prefix="", tags=["files"])
 router.include_router(hidden.router, prefix="", tags=["files"])
+router.include_router(playback.router, prefix="", tags=["files"])
 router.include_router(complete_upload.router, prefix="", tags=["files"])
 router.include_router(multipart.router, prefix="", tags=["files"])
 router.include_router(subtitles_router, prefix="", tags=["subtitles"])

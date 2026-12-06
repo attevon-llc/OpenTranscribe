@@ -8,17 +8,24 @@
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
 //! - [`state`]: the lane's device state of plan section 5.0 and the copies of a check.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
+//! - [`lane`]: [`CudaLane`], the [`crate::lane::LaneDevice`] on CUDA, with a step graph per span.
 //!
 //! The layout follows scriptrs' `src/cuda/` (`fdc42fd`): one module per piece of device work, the
-//! launchers' checks before every launch.
+//! launchers' checks before every launch, and graph captures confined to the lane.
 
 pub mod decoder;
 pub mod encoder;
 pub mod gemm;
+#[expect(
+    unsafe_code,
+    reason = "the step graphs' capture; its SAFETY note states the buffer contract"
+)]
+pub mod lane;
 pub mod model;
 pub mod state;
 pub mod weights;
 
+pub use lane::{CudaLane, StepLaunch};
 pub use model::DeviceModel;
 
 use thiserror::Error;

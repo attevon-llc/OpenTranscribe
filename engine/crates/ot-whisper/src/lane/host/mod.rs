@@ -57,7 +57,7 @@ pub struct LaneArrays {
 }
 
 impl LaneArrays {
-    fn new(shape: LaneShape) -> Self {
+    pub(crate) fn new(shape: LaneShape) -> Self {
         let (r, g, t, f) = (
             shape.rows(),
             shape.groups,
@@ -83,7 +83,7 @@ impl LaneArrays {
         }
     }
 
-    fn start(&mut self, s: &GroupStart) -> Result<(), LaneError> {
+    pub(crate) fn start(&mut self, s: &GroupStart) -> Result<(), LaneError> {
         let (w, t, f) = (
             self.shape.width,
             self.shape.positions,
@@ -113,7 +113,7 @@ impl LaneArrays {
         Ok(())
     }
 
-    fn clear(&mut self, g: usize) {
+    pub(crate) fn clear(&mut self, g: usize) {
         let w = self.shape.width;
         if g < self.shape.groups {
             self.flags[g * w..(g + 1) * w].fill(0);

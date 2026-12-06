@@ -12,34 +12,14 @@
 
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     reason = "helpers outside #[test] fns: any failure must fail the test"
 )]
 
-use cudakit::Options;
-use ot_whisper::kernels::WhisperRuntime;
+mod gpu;
+
+use gpu::runtime;
 use ot_whisper::kernels::leg::{self, LegOracles};
 use ot_whisper::parity::ToleranceFile;
-
-/// The runtime on the one allowed card, or `None` when the leg was not asked for.
-fn runtime() -> Option<WhisperRuntime> {
-    if std::env::var("OT_WHISPER_REQUIRE_GPU").as_deref() != Ok("1") {
-        eprintln!("skipped: set OT_WHISPER_REQUIRE_GPU=1 to run the GPU kernel parity tests");
-        return None;
-    }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    let cards: Vec<&str> = visible.split(',').map(str::trim).collect();
-    if visible.trim().is_empty()
-        || cards
-            .iter()
-            .any(|card| *card == "0" || card.parse::<u32>().is_err())
-    {
-        panic!(
-            "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
-        );
-    }
-    Some(WhisperRuntime::open(0, Options::default()).unwrap())
-}
 
 fn tolerances() -> ToleranceFile {
     ToleranceFile::load(

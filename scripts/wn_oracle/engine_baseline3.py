@@ -84,7 +84,7 @@ class VramPeak(threading.Thread):
     def __init__(self, gpu: int, pid: int) -> None:
         super().__init__(daemon=True)
         self.gpu, self.pid, self.peak_mib = gpu, pid, 0
-        self._stop = threading.Event()
+        self._done = threading.Event()
 
     def run(self) -> None:
         cmd = [
@@ -94,7 +94,7 @@ class VramPeak(threading.Thread):
             '--query-compute-apps=pid,used_memory',
             '--format=csv,noheader,nounits',
         ]
-        while not self._stop.wait(0.25):
+        while not self._done.wait(0.25):
             out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
             for line in out.splitlines():
                 pid, _, mib = line.partition(',')
@@ -102,7 +102,7 @@ class VramPeak(threading.Thread):
                     self.peak_mib = max(self.peak_mib, int(mib))
 
     def stop(self) -> int:
-        self._stop.set()
+        self._done.set()
         self.join(timeout=15)
         return self.peak_mib
 
@@ -213,6 +213,25 @@ def _doc(rid: str, result: Any, words: list, turns: list, meta: dict) -> dict:
     }
 
 
+def _same(solo: Any, together: Any) -> dict[str, Any]:
+    """Whether a concurrent result equals its solo run: identical text, and how many words moved
+    and by how much (times are rounded to 10 ms)."""
+    a = [w for s in solo.segments for w in s.words]
+    b = [w for s in together.segments for w in s.words]
+    texts = [s.text for s in solo.segments] == [s.text for s in together.segments]
+    same_words = [w.word for w in a] == [w.word for w in b]
+    moved = [
+        abs(x.start_s - y.start_s) for x, y in zip(a, b, strict=False) if x.start_s != y.start_s
+    ]
+    return {
+        'identical': list(solo.segments) == list(together.segments),
+        'text_identical': texts and same_words,
+        'words': len(a),
+        'words_moved': len(moved),
+        'max_start_shift_s': max(moved, default=0.0),
+    }
+
+
 def cmd_hyp(a: argparse.Namespace) -> int:
     _app()
     from export_hypotheses import _turns, _words
@@ -225,7 +244,7 @@ def cmd_hyp(a: argparse.Namespace) -> int:
         rid = path.stem
         solo = _load(path)
         together = a.out / 'results' / 'concurrent' / path.name
-        identity[rid] = together.is_file() and list(_load(together).segments) == list(solo.segments)
+        identity[rid] = _same(solo, _load(together)) if together.is_file() else None
         segments = _finalized(solo, rid)
         words = _words(segments)
         raw_turns = [
@@ -240,7 +259,8 @@ def cmd_hyp(a: argparse.Namespace) -> int:
         identity[f'{rid}:stage_s'] = timings
     (a.out / 'identity.json').write_text(json.dumps(identity, indent=1) + '\n')
     print(json.dumps(identity, indent=1))
-    return 0 if all(v for k, v in identity.items() if ':' not in k) else 1
+    same = [v for k, v in identity.items() if ':' not in k]
+    return 0 if all(v and v['identical'] for v in same) else 1
 
 
 def _norm(w: str) -> str:

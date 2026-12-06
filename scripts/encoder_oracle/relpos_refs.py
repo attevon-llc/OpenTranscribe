@@ -57,7 +57,6 @@ sha256 lines of what it writes go to ``--manifest``, the committed file:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 import sys
@@ -65,6 +64,7 @@ from pathlib import Path
 
 # The shared helpers: under -I the script's own directory is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import real_refs as rr
 import tiny_bert as tb
 
 SEED = 20261206
@@ -305,8 +305,6 @@ def gliner_real(texts: list[str]) -> tuple[dict, dict]:
 
 
 def real(args) -> None:
-    from safetensors.torch import save_file
-
     embed = json.loads((INPUTS / 'embed_inputs.json').read_text())
     long_chunks = [c['text'] for c in embed['chunks'][:8]]
     jobs = [
@@ -318,20 +316,11 @@ def real(args) -> None:
     lines = []
     for name, run in jobs:
         doc, tensors = run()
-        target = args.out / name
-        target.mkdir(parents=True, exist_ok=True)
-        (target / 'inputs.json').write_text(json.dumps(doc, sort_keys=True) + '\n')
-        out = target / 'outputs.safetensors'
-        save_file({k: v.detach().float().contiguous() for k, v in tensors.items()}, str(out))
-        for path in (target / 'inputs.json', out):
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            lines.append(f'{digest}  {path.relative_to(args.out).as_posix()}')
+        lines += rr.write_case(args.out, name, doc, tensors)
         print(
             f'{name}: {len(doc["lengths"])} rows, lengths {min(doc["lengths"])}..{max(doc["lengths"])}'
         )
-    if args.manifest:
-        args.manifest.parent.mkdir(parents=True, exist_ok=True)
-        args.manifest.write_text('\n'.join(lines) + '\n')
+    rr.write_manifest(args.manifest, lines)
 
 
 def main() -> None:

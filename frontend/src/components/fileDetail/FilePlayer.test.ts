@@ -6,6 +6,20 @@ vi.mock('$components/VideoPlayer.svelte', async () => ({
 }));
 vi.mock('$components/WaveformPlayer.svelte', () => ({ default: () => {} }));
 
+vi.mock('$stores/locale', async () => {
+  const { readable } = await import('svelte/store');
+  return { t: readable((key: string) => key), locale: readable('en') };
+});
+vi.mock('$lib/fileDetail/speakerTimeline', async (importActual) => ({
+  ...(await importActual<typeof import('$lib/fileDetail/speakerTimeline')>()),
+  fetchSpeakerTimeline: vi.fn(),
+}));
+vi.mock('./SpeakerTimeline.svelte', async () => ({
+  default: (await import('./SpeakerTimelineTestStub.svelte')).default,
+}));
+
+import { fetchSpeakerTimeline } from '$lib/fileDetail/speakerTimeline';
+import { timelineSeek } from './SpeakerTimelineTestStub.svelte';
 import FilePlayer from './FilePlayer.svelte';
 import { seeks } from './VideoPlayerTestStub.svelte';
 import type { MediaFileDetail } from '$lib/types/media';
@@ -69,5 +83,56 @@ describe('FilePlayer', () => {
     { ...FILE, content_type: 'application/pdf' },
   ])('hides the waveform for %o', (file) => {
     expect(setup({ file }).container.querySelector('.waveform-section')).toBeNull();
+  });
+
+  it('queues a seek while playback is preparing and applies it when ready', async () => {
+    const { api, rerender } = setup({ transport: 'preparing' });
+    api.seekToTime(60);
+    expect(seeks).toEqual([]);
+    await rerender({ transport: 'ready' });
+    await waitFor(() => expect(seeks).toEqual([59.5]));
+  });
+
+  it('keeps only the latest seek asked for while preparing', async () => {
+    const { api, rerender } = setup({ transport: 'preparing' });
+    api.seekToTime(10);
+    api.seekToTime(20);
+    await rerender({ transport: 'ready' });
+    await waitFor(() => expect(seeks).toEqual([19.5]));
+  });
+
+  it('shows the preparing overlay only while preparing', async () => {
+    const { container, rerender } = setup({ transport: 'preparing' });
+    expect(container.querySelector('[data-status="preparing"]')?.textContent).toContain(
+      'videoPlayer.preparingPlayback'
+    );
+    await rerender({ transport: 'ready' });
+    expect(container.querySelector('[data-status]')).toBeNull();
+  });
+
+  it('shows the audio-only notice for the audio_only playback mode', () => {
+    const { container } = setup({ playbackMode: 'audio_only' });
+    expect(container.querySelector('[data-status="audioOnly"]')?.textContent).toContain(
+      'videoPlayer.audioOnlyPreview'
+    );
+  });
+
+  it('renders the speaker timeline for a completed file and seeks to the turn start', async () => {
+    vi.mocked(fetchSpeakerTimeline).mockResolvedValue({
+      duration_s: 60,
+      speakers: [],
+      turns: [[12, 20, 1]],
+    });
+    const { container } = setup();
+    await waitFor(() => expect(container.querySelector('[data-testid="timeline"]')).not.toBeNull());
+    timelineSeek(12);
+    expect(seeks).toEqual([12]);
+  });
+
+  it('renders no timeline when the endpoint fails', async () => {
+    vi.mocked(fetchSpeakerTimeline).mockRejectedValue(new Error('500'));
+    const { container } = setup();
+    await waitFor(() => expect(fetchSpeakerTimeline).toHaveBeenCalled());
+    expect(container.querySelector('[data-testid="timeline"]')).toBeNull();
   });
 });

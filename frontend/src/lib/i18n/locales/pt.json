@@ -2714,7 +2714,7 @@
   "videoPlayer.retryLoading": "Tentar Carregar Vídeo Novamente",
   "videoPlayer.retryLoadingTitle": "Tentar carregar o arquivo de vídeo novamente",
   "videoPlayer.notAvailable": "Vídeo não disponível.",
-  "videoPlayer.audioOnlyPreview": "A pré-visualização de vídeo não está disponível para este formato. Apenas a faixa de áudio é reproduzida.",
+  "videoPlayer.audioOnlyPreview": "Este navegador não consegue reproduzir este vídeo, então você ouve apenas o áudio.",
   "transcriptModal.title": "Transcrição Completa - {{fileName}}",
   "transcriptModal.copy": "Copiar",
   "transcriptModal.copying": "Copiando…",
@@ -6606,5 +6606,15 @@
   "notifications.voiceprintUpgrade": "Atualização de impressões de voz",
   "notifications.progress.voiceprintUpgradeComplete": "Atualização de impressões de voz concluída",
   "notifications.progress.voiceprintUpgradePaused": "A atualização de impressões de voz aguarda um administrador",
-  "notifications.progress.voiceprintUpgradeProgress": "{{count}} de {{total}} vozes atualizadas"
+  "notifications.progress.voiceprintUpgradeProgress": "{{count}} de {{total}} vozes atualizadas",
+  "videoPlayer.preparingPlayback": "Preparando a reprodução…",
+  "videoPlayer.preparingPlaybackLong": "Pode levar um momento para vídeos longos",
+  "videoPlayer.playbackBusy": "A reprodução está ocupada no momento. Tente novamente em instantes.",
+  "videoPlayer.playbackUnavailable": "Este arquivo não pode ser reproduzido aqui.",
+  "videoPlayer.transcodedNotice": "Reproduzindo uma versão convertida deste vídeo.",
+  "speakerTimeline.label": "Linha do tempo dos falantes",
+  "speakerTimeline.hint": "Use as setas esquerda e direita para pular entre falas, e Home e End para a primeira e a última.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Falante {{n}}"
 }

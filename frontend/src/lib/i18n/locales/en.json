@@ -2696,7 +2696,7 @@
   "videoPlayer.retryLoading": "Retry Loading Video",
   "videoPlayer.retryLoadingTitle": "Retry loading the video file",
   "videoPlayer.notAvailable": "Video not available.",
-  "videoPlayer.audioOnlyPreview": "Video preview isn't available for this format. Playing the audio track only.",
+  "videoPlayer.audioOnlyPreview": "This browser can't play this video, so you're hearing the audio.",
   "transcriptModal.title": "Full Transcript - {{fileName}}",
   "transcriptModal.copy": "Copy",
   "transcriptModal.copying": "Copying…",
@@ -6516,5 +6516,15 @@
   "notifications.voiceprintUpgrade": "Voiceprint upgrade",
   "notifications.progress.voiceprintUpgradeComplete": "Voiceprint upgrade complete",
   "notifications.progress.voiceprintUpgradePaused": "Voiceprint upgrade is waiting for an admin",
-  "notifications.progress.voiceprintUpgradeProgress": "Upgraded {{count}} of {{total}} voices"
+  "notifications.progress.voiceprintUpgradeProgress": "Upgraded {{count}} of {{total}} voices",
+  "videoPlayer.preparingPlayback": "Preparing playback…",
+  "videoPlayer.preparingPlaybackLong": "This can take a moment for long videos",
+  "videoPlayer.playbackBusy": "Playback is busy right now. Try again in a moment.",
+  "videoPlayer.playbackUnavailable": "This file can't be played here.",
+  "videoPlayer.transcodedNotice": "Playing a converted version of this video.",
+  "speakerTimeline.label": "Speakers timeline",
+  "speakerTimeline.hint": "Use the left and right arrow keys to jump between turns, Home and End for the first and last.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Speaker {{n}}"
 }

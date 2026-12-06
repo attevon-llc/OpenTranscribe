@@ -2792,7 +2792,7 @@
   "videoPlayer.retryLoading": "Загрузить видео ещё раз",
   "videoPlayer.retryLoadingTitle": "Загрузить видеофайл ещё раз",
   "videoPlayer.notAvailable": "Это видео недоступно.",
-  "videoPlayer.audioOnlyPreview": "Предпросмотр видео для этого формата недоступен. Воспроизводится только аудиодорожка.",
+  "videoPlayer.audioOnlyPreview": "Этот браузер не может воспроизвести видео, поэтому вы слышите только звук.",
   "transcriptModal.title": "Полная расшифровка — {{fileName}}",
   "transcriptModal.copy": "Скопировать",
   "transcriptModal.copying": "Копирование…",
@@ -6696,5 +6696,15 @@
   "notifications.voiceprintUpgrade": "Обновление голосовых отпечатков",
   "notifications.progress.voiceprintUpgradeComplete": "Обновление голосовых отпечатков завершено",
   "notifications.progress.voiceprintUpgradePaused": "Обновление голосовых отпечатков ожидает администратора",
-  "notifications.progress.voiceprintUpgradeProgress": "Обновлено голосов: {{count}} из {{total}}"
+  "notifications.progress.voiceprintUpgradeProgress": "Обновлено голосов: {{count}} из {{total}}",
+  "videoPlayer.preparingPlayback": "Подготовка воспроизведения…",
+  "videoPlayer.preparingPlaybackLong": "Для длинных видео это может занять некоторое время",
+  "videoPlayer.playbackBusy": "Воспроизведение сейчас занято. Повторите попытку через минуту.",
+  "videoPlayer.playbackUnavailable": "Этот файл нельзя воспроизвести здесь.",
+  "videoPlayer.transcodedNotice": "Воспроизводится преобразованная версия этого видео.",
+  "speakerTimeline.label": "Шкала спикеров",
+  "speakerTimeline.hint": "Стрелки влево и вправо переходят между репликами, Home и End — к первой и последней.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Спикер {{n}}"
 }

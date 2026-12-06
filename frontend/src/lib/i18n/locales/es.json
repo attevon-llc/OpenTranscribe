@@ -2771,7 +2771,7 @@
   "videoPlayer.captionsLabel": "Subtítulos",
   "videoPlayer.loadingProgress": "Cargando video... {{progress}}%",
   "videoPlayer.notAvailable": "Video no disponible",
-  "videoPlayer.audioOnlyPreview": "La vista previa de vídeo no está disponible para este formato. Solo se reproduce la pista de audio.",
+  "videoPlayer.audioOnlyPreview": "Este navegador no puede reproducir este vídeo, así que solo oyes el audio.",
   "videoPlayer.retryLoading": "Reintentar carga",
   "videoPlayer.retryLoadingTitle": "Reintentar carga del archivo de video",
   "videoPlayer.videoNotSupported": "Video no soportado",
@@ -6606,5 +6606,15 @@
   "notifications.voiceprintUpgrade": "Actualización de huellas de voz",
   "notifications.progress.voiceprintUpgradeComplete": "Actualización de huellas de voz completada",
   "notifications.progress.voiceprintUpgradePaused": "La actualización de huellas de voz espera a un administrador",
-  "notifications.progress.voiceprintUpgradeProgress": "{{count}} de {{total}} voces actualizadas"
+  "notifications.progress.voiceprintUpgradeProgress": "{{count}} de {{total}} voces actualizadas",
+  "videoPlayer.preparingPlayback": "Preparando la reproducción…",
+  "videoPlayer.preparingPlaybackLong": "Puede tardar un momento en vídeos largos",
+  "videoPlayer.playbackBusy": "La reproducción está ocupada ahora mismo. Inténtalo de nuevo en un momento.",
+  "videoPlayer.playbackUnavailable": "Este archivo no se puede reproducir aquí.",
+  "videoPlayer.transcodedNotice": "Se reproduce una versión convertida de este vídeo.",
+  "speakerTimeline.label": "Cronología de hablantes",
+  "speakerTimeline.hint": "Usa las flechas izquierda y derecha para saltar entre intervenciones, e Inicio y Fin para la primera y la última.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Hablante {{n}}"
 }

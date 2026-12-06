@@ -72,7 +72,7 @@ def _apt_installed_tokens(instructions: list[str]) -> set[str]:
 
 
 def test_the_script_pins_a_release_its_checksum_and_the_signing_key() -> None:
-    assert re.fullmatch(r"\d+\.\d+\.\d+", _script_value("FFMPEG_VERSION"))
+    assert re.fullmatch(r"\d+\.\d+(\.\d+)?", _script_value("FFMPEG_VERSION"))
     assert re.fullmatch(r"[0-9a-f]{64}", _script_value("FFMPEG_SHA256"))
     assert re.fullmatch(r"[0-9A-F]{40}", _script_value("FFMPEG_SIGNING_KEY_FPR").replace(" ", ""))
     assert "sha256sum -c" in _script_text(), "the build no longer checks the pinned sha256"
@@ -88,9 +88,9 @@ def test_the_nvenc_headers_are_pinned_by_checksum_and_commit() -> None:
 
 
 def test_the_pinned_release_carries_the_cve_fixes() -> None:
-    """8.1.4 is the first release with the vf_deband and af_dynaudnorm fixes."""
+    """9.1 is the first release of the master line with the vf_deband and af_dynaudnorm fixes."""
     version = tuple(int(part) for part in _script_value("FFMPEG_VERSION").split("."))
-    assert version >= (8, 1, 4)
+    assert version >= (9, 1)
 
 
 def test_help_lists_every_subcommand() -> None:

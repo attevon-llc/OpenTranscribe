@@ -167,16 +167,17 @@ Docker takes the clone as a build context: the branch must be checked out and cl
 ## Open items
 
 1. **How CI and other machines get the patched code.** **Decided: local repos + build contexts,
-   2026-12-05.** Local builds patch the clone at `/mnt/nvm/repos/<crate>` through a Cargo
-   `[patch]` (path); the engine image takes each clone as a named Docker build context
-   (`scripts/engine-image-build.sh`, one `ENGINE_PATCH_<CRATE>` variable per crate), and records
-   the branch and commit as an image label. No fork is published and nothing is pushed. CI cannot
-   see the clones, so it builds against crates.io and skips anything that needs a patched API;
-   the checker's `--online` mode proves in CI that the patch files alone reproduce the branch from
-   `upstream_commit`. How: `engine/README.md`, "Patched upstream crates". The fork rule above
-   still applies if a patch is unmerged by its "fork by" date. Nothing in `engine/` may depend on
-   a patched API until L2-A wires one; Wave 1 does not.
+   2026-12-05; the image changed to the committed patch files, 2026-12-06.** The engine image
+   applies the patch files in `patches/` to the crates.io package itself (`cargo xtask upstream
+   vendor`, in `engine/docker/Dockerfile`), so `docker build`, `scripts/engine-image-build.sh` and
+   compose build it on any machine with no host path. A local clone at `/mnt/nvm/repos/<crate>`
+   is only for developing a patch: `ENGINE_PATCH_<CRATE>=<clone>` passes it as a named build
+   context instead, and the image label records its branch and commit. No fork is published and
+   nothing is pushed. CI builds against crates.io and skips anything that needs a patched API;
+   the checker's `--online` mode proves in CI that the patch files alone reproduce the branch
+   from `upstream_commit`. How: `engine/README.md`, "Patched upstream crates". The fork rule
+   above still applies if a patch is unmerged by its "fork by" date.
 2. **The clone location.** Resolved: the clone is at `/mnt/nvm/repos/scriptrs`, branch
    `ot/v080-explicit-cache-budget`, commit `fdc42fd`, the same commit and so the same patch sha256.
-   The clone must have that branch checked out for the Docker build and `cargo xtask upstream
-   check --local`.
+   The clone must have that branch checked out for `cargo xtask upstream check --local` (and for
+   an image built from it with `ENGINE_PATCH_SCRIPTRS`).

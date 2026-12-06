@@ -10,7 +10,8 @@ engine and the app never keep two lists of models.
 
 ``--check`` fails when the file differs from what the catalog generates, when a catalog entry's
 ``repo_id`` or ``revision`` differs from the ``engine/models/manifest.toml`` set of the same
-``engine_id``, or when an entry the engine serves (``engine_served``) has no set. An entry the
+``engine_id``, or when an entry the engine serves (``engine_served``) has no set (its own, or
+for a natively served model its ``-native`` set). An entry the
 native runtime serves (``native_source``) is checked the same way against the set
 ``<engine_id>-native``, which pins the checkpoint ``ot-engine models export-whisper`` converts.
 The file hashes are the manifest's job and are not read here.
@@ -82,7 +83,10 @@ def manifest_problems(models: tuple[Any, ...], manifest: dict) -> list[str]:
     for model in models:
         section = sets.get(model.engine_id)
         if section is None:
-            if model.engine_served:
+            # A model the native runtime serves is served from its `-native` set, which
+            # native_problems checks; it needs no CTranslate2 set of its own.
+            native = getattr(model, 'native_source', None) is not None
+            if model.engine_served and not (native and f'{model.engine_id}-native' in sets):
                 found.append(
                     f'{model.engine_id}: served by the engine but has no manifest set '
                     f'in {MANIFEST.relative_to(REPO)}'

@@ -260,12 +260,14 @@ check_huggingface_token() {
     exit 1
 }
 
-# The engine's pinned model set (engine/models/manifest.toml), pulled by `ot-engine models pull`
-# in a one-shot container of the engine image: the only code of the engine that touches the
-# network, and never run in the serving container. Skipped when OT_ENGINE_MODELS=false, or when
-# the image is not built here (OT_ENGINE_MODELS=true makes that an error). `verify` then writes
-# the provisioning marker the engine reads at start; it fails closed until the manifest carries
-# the sets' hashes, which is reported, not fatal.
+# The engine's pinned model sets (engine/models/manifest.toml), pulled by `ot-engine models pull`
+# in one-shot containers of the engine image: the only code of the engine that touches the
+# network, and never run in the serving container. Every set the manifest lists is pulled
+# (`models list`: diarization, gender, the VAD, the text models, Whisper's checkpoint, Parakeet),
+# then each `<model>-native` set is exported into the native runtime's layout. Skipped when
+# OT_ENGINE_MODELS=false, or when the image is not built here (OT_ENGINE_MODELS=true makes that
+# an error). `verify` then writes the provisioning marker the engine reads at start; a set the
+# manifest does not lock yet fails closed, which is reported, not fatal.
 download_engine_models() {
     local image="${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}" mode="${OT_ENGINE_MODELS:-auto}"
     [ "$mode" = "false" ] && return 0
@@ -276,13 +278,22 @@ download_engine_models() {
     fi
     mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"
     print_info "Pulling the engine's pinned models with $image (licence and revision are printed)"
-    local models_dir
+    local models_dir sets set
     models_dir="$(realpath "$MODEL_CACHE_DIR/engine")"
-    docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -e HF_ENDPOINT -e HF_TOKEN \
-        -v "$models_dir:/models/engine" "$image" models pull --set diar || return 1
-    docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine" \
-        "$image" models verify --set diar \
-        || print_warning "engine models are downloaded but not verified yet (the manifest is not locked): the engine will report models_state=unverified"
+    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine")
+    sets="$("${run[@]}" "$image" models list)" || return 1
+    for set in $sets; do
+        "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
+    done
+    for set in $sets; do
+        case "$set" in
+            *-native) "${run[@]}" "$image" models export-whisper --model "${set%-native}" || return 1 ;;
+        esac
+    done
+    for set in $sets; do
+        "${run[@]}" "$image" models verify --set "$set" \
+            || print_warning "engine set $set is downloaded but not verified (the manifest does not lock it yet): the engine will not serve it"
+    done
 }
 
 download_models_docker() {

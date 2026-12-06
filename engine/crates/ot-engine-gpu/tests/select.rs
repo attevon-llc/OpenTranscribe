@@ -324,6 +324,23 @@ fn missing_or_hidden_devices_are_reported() {
     ));
 }
 
+/// Docker's `--gpus` / compose `devices` with the NVIDIA Container Toolkit's CDI injection sets
+/// `NVIDIA_VISIBLE_DEVICES=void` in the container: the toolkit's "do nothing through this
+/// variable", not "no device" (CUDA never reads it). The card the device request injected is
+/// CUDA's ordinal 0 and must be selected, by the PCI ids the deployment declares.
+#[test]
+fn void_from_the_container_toolkit_hides_no_device() {
+    let sel = DeviceSelection {
+        declared: Some(CardRef::Pci(pci(0x04))),
+        forbidden: Some(CardRef::Pci(pci(0x03))),
+        ..DeviceSelection::new(0)
+    };
+    let d = run(&sel, &container("void"), &cuda(&[1]), &nvml(&[1])).unwrap();
+    assert_eq!(d.card().uuid, TI_04);
+    // In a container NVML numbers only the given card, so no host index is claimed.
+    assert_eq!(d.host_index(), None);
+}
+
 #[test]
 fn refusal_is_off_when_config_turns_it_off() {
     let open = DeviceSelection {

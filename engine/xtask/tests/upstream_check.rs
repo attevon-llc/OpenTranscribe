@@ -152,6 +152,44 @@ impl World {
         );
         assert!(stderr.contains(needle), "{needle:?} not in: {stderr}");
     }
+
+    /// `registry/index.example/demo-1/`: the tag's files as `cargo fetch` extracts a package.
+    fn registry(&self) -> PathBuf {
+        let package = self.root.join("registry/index.example/demo-1");
+        write(
+            &package.join("Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n",
+        );
+        write(&package.join("lib.txt"), "one\ntwo\n");
+        write(&package.join(".cargo-ok"), "{\"v\":1}");
+        self.root.join("registry")
+    }
+
+    fn vendor(&self, registry: &Path) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(["upstream", "vendor", "--engine-dir"])
+            .arg(self.root.join("engine"))
+            .arg("--registry-src")
+            .arg(registry)
+            .arg("--out")
+            .arg(self.root.join("vendored"))
+            .output()
+            .expect("xtask runs")
+    }
+
+    fn vendor_fails_with(&self, registry: &Path, needle: &str) {
+        let out = self.vendor(registry);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success(),
+            "expected a failure mentioning {needle:?}"
+        );
+        assert!(stderr.contains(needle), "{needle:?} not in: {stderr}");
+        assert!(
+            !self.root.join("vendored/demo/lib.txt").exists(),
+            "a refused vendor left a crate behind"
+        );
+    }
 }
 
 #[test]
@@ -300,4 +338,60 @@ fn online_fails_when_the_patch_no_longer_applies() {
         &text.replace(&old, &format!("upstream_commit = \"{commit}\"")),
     );
     world.fails_with(&["--online"], "fresh tag");
+}
+
+#[test]
+fn vendor_applies_the_listed_patches_to_the_crates_io_package() {
+    let world = World::new("vendor");
+    let registry = world.registry();
+    let out = world.vendor(&registry);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("demo"));
+    let vendored = world.root.join("vendored/demo");
+    assert_eq!(
+        std::fs::read_to_string(vendored.join("lib.txt")).expect("read"),
+        "one\ntwo\nthree\n"
+    );
+    assert!(vendored.join("Cargo.toml").is_file());
+    assert!(!vendored.join(".cargo-ok").exists());
+    // The package in the registry is left as Cargo extracted it.
+    assert_eq!(
+        std::fs::read_to_string(registry.join("index.example/demo-1/lib.txt")).expect("read"),
+        "one\ntwo\n"
+    );
+}
+
+#[test]
+fn vendor_refuses_a_tampered_patch() {
+    let world = World::new("vendor-tampered");
+    let registry = world.registry();
+    let patch = world.patch();
+    let text = std::fs::read_to_string(&patch).expect("read");
+    std::fs::write(&patch, text.replace("three", "THREE")).expect("write");
+    world.vendor_fails_with(&registry, "sha256 is");
+}
+
+#[test]
+fn vendor_refuses_an_unlisted_patch() {
+    let world = World::new("vendor-unlisted");
+    let registry = world.registry();
+    write(
+        &world
+            .root
+            .join("engine/upstream/patches/demo/0002-extra.patch"),
+        "x",
+    );
+    world.vendor_fails_with(&registry, "not in pins.toml");
+}
+
+#[test]
+fn vendor_needs_the_fetched_package() {
+    let world = World::new("vendor-unfetched");
+    let empty = world.root.join("empty-registry");
+    std::fs::create_dir_all(&empty).expect("mkdir");
+    world.vendor_fails_with(&empty, "no crates.io package demo-1");
 }

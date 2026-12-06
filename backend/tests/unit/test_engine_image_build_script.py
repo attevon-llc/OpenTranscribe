@@ -1,9 +1,9 @@
 """``scripts/engine-image-build.sh`` hands patched upstream crates to the image as build contexts.
 
-The script only prints its command under ``--dry-run``, so these tests need no Docker. They pin
-the owner rule of 2026-12-05: a patched crate comes from a local clone through a named build
-context, the default clone path applies only when it exists, an empty variable means crates.io,
-and the image records which branch and commit it was built from.
+The script only prints its command under ``--dry-run``, so these tests need no Docker. By
+default the image applies the patches committed under ``engine/upstream/patches`` to the crates.io
+packages itself, so no host path is involved; a clone named by ``ENGINE_PATCH_<CRATE>`` replaces
+them through a named build context, and the image records its branch and commit.
 """
 
 from __future__ import annotations
@@ -64,7 +64,23 @@ def test_a_configured_clone_becomes_a_named_context_with_its_revision(
     assert "speakrs-src" not in done.stdout
 
 
-def test_empty_variables_build_from_crates_io(clone: tuple[Path, str]) -> None:
+def test_unset_variables_use_no_host_path() -> None:
+    """The default build is reproducible anywhere: no clone, wherever one happens to exist."""
+    done = _dry_run({})
+    assert done.returncode == 0, done.stderr
+    assert "--build-context" not in done.stdout
+    assert "ENGINE_PATCHED_CRATES=" not in done.stdout
+
+
+def test_the_dockerfile_applies_the_committed_patches() -> None:
+    """Without a build context the build vendors the ledger's patches onto crates.io's package."""
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "cargo fetch --locked" in text
+    assert "xtask -- upstream vendor" in text
+    assert "/work/patched/${crate}" in text
+
+
+def test_empty_variables_build_from_the_committed_patches(clone: tuple[Path, str]) -> None:
     done = _dry_run({"ENGINE_PATCH_SCRIPTRS": "", "ENGINE_PATCH_SPEAKRS": ""})
     assert done.returncode == 0, done.stderr
     assert "--build-context" not in done.stdout

@@ -1,4 +1,5 @@
-//! `cargo xtask upstream check [--offline] [--local] [--online]`: the pin checker.
+//! `cargo xtask upstream check [--offline] [--local] [--online]`: the pin checker, and
+//! `cargo xtask upstream vendor` ([`vendor()`]), the patched sources the engine image builds.
 //!
 //! The offline checks always run (see [`ledger`]). `--local` adds the proof for patched local
 //! clones; `--online` replays the patches onto a fresh checkout of each upstream tag, which is
@@ -6,6 +7,7 @@
 
 mod git;
 mod ledger;
+mod vendor;
 
 use std::path::{Path, PathBuf};
 
@@ -47,18 +49,7 @@ pub enum UpstreamError {
 ///
 /// [`UpstreamError::Problems`] lists everything wrong; read and parse errors stop early.
 pub fn run(engine: &Path, modes: Modes) -> Result<(), UpstreamError> {
-    // git runs in scratch directories, so every path handed to it must be absolute.
-    let engine = std::fs::canonicalize(engine).map_err(|source| UpstreamError::Read {
-        path: engine.to_path_buf(),
-        source,
-    })?;
-    let layout = Layout::new(&engine);
-    let path = layout.upstream.join("pins.toml");
-    let text = std::fs::read_to_string(&path).map_err(|source| UpstreamError::Read {
-        path: path.clone(),
-        source,
-    })?;
-    let ledger: Ledger = toml::from_str(&text)?;
+    let (layout, ledger) = read(engine)?;
     let mut problems = offline_problems(&ledger, &layout);
     if problems.is_empty() {
         for entry in &ledger.crates {
@@ -70,6 +61,37 @@ pub fn run(engine: &Path, modes: Modes) -> Result<(), UpstreamError> {
     } else {
         Err(UpstreamError::Problems(problems))
     }
+}
+
+/// Writes the patched source of every ledger crate with patches to `<out>/<crate>`, from the
+/// crates.io packages Cargo extracted under `registry_src` (see [`vendor::vendor`]); returns
+/// the crates written.
+///
+/// # Errors
+///
+/// The ledger cannot be read, or [`UpstreamError::Problems`] naming why a crate was refused.
+pub fn vendor(
+    engine: &Path,
+    registry_src: &Path,
+    out: &Path,
+) -> Result<Vec<String>, UpstreamError> {
+    let (layout, ledger) = read(engine)?;
+    vendor::vendor(&ledger, &layout, registry_src, out)
+}
+
+/// The layout under `engine` (made absolute: git runs in other directories) and its ledger.
+fn read(engine: &Path) -> Result<(Layout, Ledger), UpstreamError> {
+    let engine = std::fs::canonicalize(engine).map_err(|source| UpstreamError::Read {
+        path: engine.to_path_buf(),
+        source,
+    })?;
+    let layout = Layout::new(&engine);
+    let path = layout.upstream.join("pins.toml");
+    let text = std::fs::read_to_string(&path).map_err(|source| UpstreamError::Read {
+        path: path.clone(),
+        source,
+    })?;
+    Ok((layout, toml::from_str(&text)?))
 }
 
 fn replay_problems(entry: &CrateEntry, layout: &Layout, modes: Modes) -> Vec<String> {

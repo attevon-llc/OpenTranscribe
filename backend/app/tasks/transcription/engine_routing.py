@@ -9,6 +9,7 @@ factory, when the ``external`` family is enabled.)
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict
 from dataclasses import dataclass
 from typing import Any
@@ -16,14 +17,38 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core import local_asr_catalog
+from app.engine_client.client import get_client
+from app.engine_client.errors import EngineError
 from app.services.engine_switch import enabled_families
 from app.services.pipeline_plan import PipelinePlan
 
 from .hooks import DispatchBlockedError
 from .user_settings import _get_user_transcription_settings
 
+logger = logging.getLogger(__name__)
+
 #: ``detail["code"]`` of the refusal of a model whose family cannot run here.
 ASR_FAMILY_UNAVAILABLE = "asr_family_unavailable"
+
+#: The ``Admin.Capacity`` feature of an engine that fetches and decodes the original media itself
+#: (object-store reads and its decoder child). An engine without it reads only a canonical 16 kHz
+#: mono WAV under its scratch root, which preprocess then stages on the shared volume.
+MEDIA_DECODE_FEATURE = "source.media"
+
+
+def engine_decodes_media() -> bool:
+    """Whether the engine decodes the original itself, so preprocess can skip the WAV.
+
+    An engine that cannot be asked counts as one that cannot decode: preprocess then stages
+    the WAV, which every engine reads, instead of sending a job the engine would refuse.
+    """
+    try:
+        return MEDIA_DECODE_FEATURE in get_client().capacity()
+    except EngineError as exc:
+        logger.warning(
+            "Cannot read the engine's capacity (%s); preprocess stages the 16 kHz WAV for it", exc
+        )
+        return False
 
 
 @dataclass(frozen=True)

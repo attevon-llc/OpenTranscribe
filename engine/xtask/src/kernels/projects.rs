@@ -19,7 +19,19 @@ pub struct KernelProject {
     pub feature_prefix: &'static str,
     /// Where an image picks its features: a Dockerfile, its `ARG`, and the package it builds.
     pub image_features: Option<ImageFeatures>,
+    /// The `(package, feature)` pairs whose code launches this project's kernels on a card: a
+    /// CUDA image that builds one of them must embed the project's kernels
+    /// ([`CUDA_IMAGES`]), or the model faults at load with "PTX tier ... is not compiled in".
+    pub launched_by: &'static [(&'static str, &'static str)],
 }
+
+/// The feature lists the CUDA images build `ot-engine-server` with (engine/docker/Dockerfile's
+/// `ENGINE_FEATURES`: `cuda-rtx30` by default, `cuda` for the portable flavour). Each is checked
+/// on its own against every project's `launched_by`.
+pub const CUDA_IMAGES: &[(&str, &str)] = &[
+    ("ot-engine-server", "cuda-rtx30"),
+    ("ot-engine-server", "cuda"),
+];
 
 /// A Dockerfile `ARG` whose default lists the features an image is built with.
 #[derive(Debug, Clone, Copy)]
@@ -86,6 +98,8 @@ like engine/kernels/",
         arg: "ENGINE_FEATURES",
         package: "ot-engine-server",
     }),
+    // TopK runs only in `ot-engine client topk-bench`; no served model launches it.
+    launched_by: &[],
 };
 
 /// The native Whisper kernels (WN-11, `docs/design/v080_opt_wn_native_whisper_plan.md`):
@@ -129,8 +143,13 @@ like engine/kernels/",
     },
     host_crate: "ot-whisper",
     feature_prefix: "kernels",
-    // No image builds ot-whisper until LN-D wires it into the engine.
-    image_features: None,
+    image_features: Some(ImageFeatures {
+        dockerfile: "docker/Dockerfile",
+        arg: "ENGINE_FEATURES",
+        package: "ot-engine-server",
+    }),
+    // The native Whisper backend (LN-D).
+    launched_by: &[("ot-engine-asr", "native")],
 };
 
 /// The shared encoder kernels (`docs/design/v080_rust_full_pipeline_plan.md` section 3.2):
@@ -173,8 +192,13 @@ like engine/kernels/",
     },
     host_crate: "ot-nn",
     feature_prefix: "kernels",
-    // No image builds ot-nn until the encoder runtime is wired into the engine (RF-T2).
-    image_features: None,
+    image_features: Some(ImageFeatures {
+        dockerfile: "docker/Dockerfile",
+        arg: "ENGINE_FEATURES",
+        package: "ot-engine-server",
+    }),
+    // The wav2vec2 gender classifier on `ot-encoder`.
+    launched_by: &[("ot-engine-diar", "gender")],
 };
 
 /// Every kernel project, in the order `check` reports them.

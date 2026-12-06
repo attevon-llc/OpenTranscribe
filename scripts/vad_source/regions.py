@@ -34,7 +34,7 @@ from speaker_bank.errors import BankError
 from vad_source import build, inputs, packing, study
 
 EXIT_BANK = 1
-REGIONS_SCHEMA = 'ot-speech-regions/v1'
+REGIONS_SCHEMA = packing.wn_module('wn_regions').SCHEMA
 
 
 def _write(path: Path, doc: dict[str, Any]) -> None:

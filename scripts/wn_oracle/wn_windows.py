@@ -53,23 +53,30 @@ def window_ranges(n_samples: int, speech: list[dict]) -> tuple[list[list[list[in
 
 
 def decode_and_window(
-    audio_path: Path, vad_override: dict[str, Any] | None = None
+    audio_path: Path,
+    vad_override: dict[str, Any] | None = None,
+    speech: list[dict] | None = None,
+    options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Decode ``audio_path`` as faster-whisper does and window it.
 
     Returns ``audio`` (float32 at 16 kHz), ``options`` (the VadOptions as a dict), ``speech``
     (sample chunks), ``ranges`` and ``meta`` (``offset`` and ``duration`` of each window).
+    ``speech`` replaces the Silero pass (chunks from ``wn_regions``); ``options`` then records
+    what made them.
     """
     from faster_whisper.audio import decode_audio
     from faster_whisper.vad import get_speech_timestamps
 
     audio = decode_audio(str(audio_path), sampling_rate=SR)
-    options = vad_options(vad_override)
-    speech = get_speech_timestamps(audio, options)
+    if speech is None:
+        vad = vad_options(vad_override)
+        speech = get_speech_timestamps(audio, vad)
+        options = vars(vad)
     ranges, meta = window_ranges(audio.shape[0], speech)
     return {
         'audio': audio,
-        'options': vars(options),
+        'options': dict(options or {}),
         'speech': speech,
         'ranges': ranges,
         'meta': meta,

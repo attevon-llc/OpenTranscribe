@@ -18,9 +18,10 @@ use ot_engine_core::{
 };
 use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
+use ot_engine_diar::gender::Probabilities;
 use ot_engine_diar::{
-    DiarError, DiarOptions, DiarRequest, EmbedItemSpec, EmbedJob, EmbedStage, HostPcm, Runner,
-    RunnerConfig, RunnerHandle, Skip,
+    DiarError, DiarOptions, DiarRequest, EmbedItemSpec, EmbedJob, EmbedStage, GenderClassifier,
+    GenderError, GenderPolicy, HostPcm, Runner, RunnerConfig, RunnerHandle, Skip, SpeakerGender,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -475,6 +476,7 @@ async fn items_are_pooled_with_quality_and_skips_carry_a_reason() {
             item("short", &[(0.0, 0.01)]),
             item("outside", &[(60.0, 61.0)]),
         ],
+        request_gender: false,
     };
     let done = s.run(&ctx, job).await.unwrap();
     let by_id = |id: &str| done.results.iter().find(|r| r.id == id).unwrap();
@@ -506,6 +508,7 @@ async fn a_request_over_the_window_bound_is_invalid_and_runs_nothing() {
     let job = EmbedJob {
         pcm: pcm(),
         items: vec![item("a", &[(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)])],
+        request_gender: false,
     };
     let err = s.run(&ctx, job).await.unwrap_err();
     assert!(matches!(err, EngineError::InvalidArgument(_)), "{err:?}");
@@ -521,6 +524,7 @@ async fn a_backwards_span_is_the_callers_mistake() {
     let job = EmbedJob {
         pcm: pcm(),
         items: vec![item("a", &[(3.0, 1.0)])],
+        request_gender: false,
     };
     assert!(matches!(
         s.run(&ctx, job).await.unwrap_err(),
@@ -540,6 +544,7 @@ async fn windows_run_in_units_no_larger_than_the_unit_bound() {
     let job = EmbedJob {
         pcm: pcm(),
         items: vec![item("many", &spans)],
+        request_gender: false,
     };
     s.run(&ctx, job).await.unwrap();
     assert_eq!(h.log.embeds(), vec![4, 4, 2]);
@@ -569,5 +574,137 @@ async fn the_diarization_stage_maps_overlap_and_carries_what_the_job_brought() {
     // The fake's two turns touch end to end: no overlap.
     assert!(done.overlap.regions.is_empty());
     assert!((done.duration.0 - 10.0).abs() < 1e-9);
+    h.stop().await;
+}
+
+/// Counts its calls and answers by the first sample of the clip: 2.0 or more is male.
+#[derive(Default)]
+struct ByFirstSample {
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+impl GenderClassifier for ByFirstSample {
+    fn classify(&self, clip: &[f32]) -> Result<Probabilities, GenderError> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(if clip[0] >= 2.0 {
+            [0.1, 0.9]
+        } else {
+            [0.8, 0.2]
+        })
+    }
+}
+
+impl ByFirstSample {
+    fn calls(&self) -> usize {
+        self.calls.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+fn speaker_gender(model: &Arc<ByFirstSample>) -> SpeakerGender {
+    SpeakerGender::new(model.clone(), GenderPolicy::default())
+}
+
+/// Ten seconds: the first five carry 1.0, the last five 2.0, which is where the fake puts the
+/// turns of `SPEAKER_00` and `SPEAKER_01`.
+fn two_voices() -> Arc<dyn HostPcm> {
+    let mut v = vec![1.0_f32; 5 * 16_000];
+    v.extend(std::iter::repeat_n(2.0_f32, 5 * 16_000));
+    Arc::new(v)
+}
+
+fn diar_job(request_gender: bool) -> ot_engine_diar::DiarJob {
+    ot_engine_diar::DiarJob {
+        pcm: two_voices(),
+        file_id: "f".into(),
+        opts: DiarOptions {
+            return_centroids: false,
+            request_gender,
+        },
+        detect_overlap: false,
+        overlap_min_duration_s: 0.0,
+        carry: (),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_gender_false_never_runs_the_model() {
+    use ot_engine_diar::DiarizationStage;
+    let h = Harness::new(FakeScript::default(), config());
+    let (ctx, _p, _c) = h.job(Class::Bulk, 1, 10.0);
+    let model = Arc::new(ByFirstSample::default());
+    let stage = DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics))
+        .with_gender(speaker_gender(&model));
+    let done = stage.run(&ctx, diar_job(false)).await.unwrap();
+    assert_eq!(done.diarization.gender, None);
+    assert_eq!(model.calls(), 0);
+    h.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn requested_gender_is_one_verdict_per_speaker_from_its_own_turns() {
+    use ot_engine_diar::DiarizationStage;
+    let h = Harness::new(FakeScript::default(), config());
+    let (ctx, _p, _c) = h.job(Class::Bulk, 1, 10.0);
+    let model = Arc::new(ByFirstSample::default());
+    let stage = DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics))
+        .with_gender(speaker_gender(&model));
+    let done = stage.run(&ctx, diar_job(true)).await.unwrap();
+    let verdicts: Vec<(String, String, u32)> = done
+        .diarization
+        .gender
+        .expect("gender was requested and a model is loaded")
+        .into_iter()
+        .map(|(l, g)| (l.to_string(), g.label, g.windows))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("SPEAKER_00".to_owned(), "female".to_owned(), 1),
+            ("SPEAKER_01".to_owned(), "male".to_owned(), 1),
+        ]
+    );
+    assert_eq!(model.calls(), 2);
+    h.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn requested_gender_without_a_model_is_answered_without_genders() {
+    use ot_engine_diar::DiarizationStage;
+    let h = Harness::new(FakeScript::default(), config());
+    let (ctx, _p, _c) = h.job(Class::Bulk, 1, 10.0);
+    let stage = DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics));
+    let done = stage.run(&ctx, diar_job(true)).await.unwrap();
+    assert_eq!(done.diarization.gender, None);
+    assert_eq!(done.diarization.exclusive.len(), 2);
+    h.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn embed_classifies_each_item_from_its_windows_only_when_asked() {
+    let h = Harness::new(FakeScript::default(), config());
+    let model = Arc::new(ByFirstSample::default());
+    let s = stage(&h, WindowRule::NativeLength, 512).with_gender(speaker_gender(&model));
+    let job = |request_gender| EmbedJob {
+        pcm: two_voices(),
+        items: vec![
+            item("low", &[(0.0, 3.0)]),
+            item("high", &[(6.0, 9.0)]),
+            item("none", &[]),
+        ],
+        request_gender,
+    };
+    let (ctx, _p, _c) = h.job(Class::Interactive, 1, 10.0);
+    let done = s.run(&ctx, job(false)).await.unwrap();
+    assert!(done.results.iter().all(|r| r.gender.is_none()));
+    assert_eq!(model.calls(), 0, "not asked, not run");
+
+    let done = s.run(&ctx, job(true)).await.unwrap();
+    let labels: Vec<Option<&str>> = done
+        .results
+        .iter()
+        .map(|r| r.gender.as_ref().map(|g| g.label.as_str()))
+        .collect();
+    assert_eq!(labels, [Some("female"), Some("male"), None]);
+    assert_eq!(model.calls(), 2);
     h.stop().await;
 }

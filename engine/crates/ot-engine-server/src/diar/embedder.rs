@@ -72,7 +72,11 @@ impl Stage for EmbedIngest {
                     .pcm
             }
         };
-        Ok(EmbedJob { pcm, items })
+        Ok(EmbedJob {
+            pcm,
+            items,
+            request_gender: false,
+        })
     }
 }
 

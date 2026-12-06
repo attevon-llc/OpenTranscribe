@@ -139,6 +139,29 @@ def test_the_engine_result_carries_the_waveform_in_the_payload_only_when_asked()
     }
 
 
+def test_the_routing_reason_reaches_the_saved_result(monkeypatch):
+    seen: dict = {}
+
+    def capture(ctx, result, payload, diarization_off, *rest):
+        seen.update(result)
+        return {"status": "error"}
+
+    monkeypatch.setattr(core, "_validate_and_save_stage_result", capture)
+    payload = _payload(None)
+    payload["engine_provenance"] = {
+        "asr_provider": "ot-engine/scriptrs",
+        "asr_model": "parakeet-tdt-0_6b-v3@r",
+        "asr_routing_reason": "auto_speed",
+    }
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    engine_save._finalize_and_save(ctx, payload)
+    assert (seen["asr_provider"], seen["asr_model"], seen["asr_routing"]) == (
+        "ot-engine/scriptrs",
+        "parakeet-tdt-0_6b-v3@r",
+        "auto_speed",
+    )
+
+
 def test_an_engine_run_is_recorded_as_a_local_word_timed_transcription():
     facts = transcription_facts("ot-engine/ct2", "whisper-large-v3-turbo")
     assert facts == {

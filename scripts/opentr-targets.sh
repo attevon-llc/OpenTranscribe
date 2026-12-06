@@ -150,3 +150,27 @@ restart_db() {
     fi
     echo "✅ Postgres restarted on ${RESTART_LABEL}."
 }
+
+# `start [dev|prod] ...`: the environment is optional, so a first argument that is a flag is not
+# one (`start --help` used to become ENVIRONMENT=--help and start the live dev stack). Sets
+# ENVIRONMENT and START_ENV_SHIFT (1 when the first argument named it); exits 2 on an unknown one.
+# Relies on show_help, defined in opentr.sh, at call time.
+# shellcheck disable=SC2034  # ENVIRONMENT and START_ENV_SHIFT are read by opentr.sh, which sources this file
+start_resolve_environment() {
+    START_ENV_SHIFT=0
+    case "${1:-}" in
+        -h | --help)
+            show_help
+            exit 0
+            ;;
+        -* | "") ENVIRONMENT=dev ;;
+        dev | prod)
+            ENVIRONMENT="$1"
+            START_ENV_SHIFT=1
+            ;;
+        *)
+            echo "❌ Unknown environment: $1 (expected dev or prod; see ./opentr.sh help)" >&2
+            exit 2
+            ;;
+    esac
+}

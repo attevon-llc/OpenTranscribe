@@ -97,7 +97,9 @@ _verify_survivor_locked() {
     # for at the wrong indentation and matched nowhere. Root-caused and fixed in
     # scripts/mutation-verify-apply.py (issue #459) -- read that file's docstring, not a
     # copy inlined here, so the two never drift.
-    mut_func="${mutant##*.}"; mut_func="${mut_func%%__mutmut_*}"; mut_func="${mut_func#x}"
+    mut_func="${mutant##*.}"
+    mut_func="${mut_func%%__mutmut_*}"
+    mut_func="${mut_func#x}"
     out=$("$VENV_BIN/mutmut" show "$mutant" 2>/dev/null | MUT_TARGET="$BACKEND/$path" \
         MUT_FUNC="$mut_func" \
         "$VENV_BIN/python" "$REPO_ROOT/scripts/mutation-verify-apply.py")
@@ -106,12 +108,16 @@ _verify_survivor_locked() {
         APPLIED) : ;;
         NODIFF)
             trap - INT TERM ERR EXIT
-            cp "$backup" "$BACKEND/$path"; rm -f "$backup"
-            echo "UNVERIFIABLE  $mutant (mutmut show produced no usable diff)"; return 2 ;;
+            cp "$backup" "$BACKEND/$path"
+            rm -f "$backup"
+            echo "UNVERIFIABLE  $mutant (mutmut show produced no usable diff)"; return 2
+            ;;
         *)
             trap - INT TERM ERR EXIT
-            cp "$backup" "$BACKEND/$path"; rm -f "$backup"
-            echo "UNVERIFIABLE  $mutant (context block matched ${out#AMBIGUOUS } times)"; return 2 ;;
+            cp "$backup" "$BACKEND/$path"
+            rm -f "$backup"
+            echo "UNVERIFIABLE  $mutant (context block matched ${out#AMBIGUOUS } times)"; return 2
+            ;;
     esac
 
     # STAGED, and this is a correctness-preserving optimisation rather than a shortcut: a
@@ -133,8 +139,8 @@ _verify_survivor_locked() {
     rc=0
     for stage in "$fast" "$slow"; do
         [[ -n "${stage// /}" ]] || continue
-        ( cd "$BACKEND" && "$VENV_BIN/python" -m pytest $stage \
-            -o addopts= -p no:cacheprovider -p no:testmon -q --no-header -x >/dev/null 2>&1 )
+        (cd "$BACKEND" && "$VENV_BIN/python" -m pytest $stage \
+            -o addopts= -p no:cacheprovider -p no:testmon -q --no-header -x >/dev/null 2>&1)
         rc=$?
         [[ $rc -ne 0 ]] && break
     done

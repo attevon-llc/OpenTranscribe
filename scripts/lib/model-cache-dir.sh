@@ -19,8 +19,8 @@ _MCD_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # git dir. Falls back to the given root outside a git checkout (an unpacked release).
 model_cache_main_root() {
     local root="$1" common
-    if common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
-        && [ -n "$common" ]; then
+    if common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
+        [ -n "$common" ]; then
         dirname "$common"
     else
         printf '%s\n' "$root"
@@ -40,7 +40,7 @@ resolve_model_cache_dir() {
     fi
     raw="${raw:-./models}"
     case "$raw" in
-        \~|\~/*) raw="${HOME}${raw#\~}" ;;
+        \~ | \~/*) raw="${HOME}${raw#\~}" ;;
         /*) ;;
         *) raw="$main/$raw" ;;
     esac

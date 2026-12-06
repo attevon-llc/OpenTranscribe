@@ -1,6 +1,6 @@
 name: Set up cargo tools
 description: >-
-  Installs the pinned cargo-deny (and optionally cargo-about) from crates.io with `cargo install
+  Installs the pinned cargo-deny (and optionally cargo-about and cargo-shear) from crates.io with `cargo install
   --locked`, cached by version so only a version bump pays the compile. Neither tool is on
   GitHub's runner images. Run actions/checkout first (a local action is read from disk).
 inputs:
@@ -10,6 +10,12 @@ inputs:
   about-version:
     description: cargo-about version; empty skips cargo-about.
     default: ''
+  shear:
+    description: Install cargo-shear ('true' or 'false').
+    default: 'false'
+  shear-version:
+    description: cargo-shear version, used when `shear` is 'true'.
+    default: 1.14.1
 runs:
   using: composite
   steps:
@@ -19,7 +25,8 @@ runs:
         path: |
           ~/.cargo/bin/cargo-deny
           ~/.cargo/bin/cargo-about
-        key: cargo-tools-${{ runner.os }}-deny-${{ inputs.deny-version }}-about-${{ inputs.about-version }}
+          ~/.cargo/bin/cargo-shear
+        key: cargo-tools-${{ runner.os }}-deny-${{ inputs.deny-version }}-about-${{ inputs.about-version }}-shear-${{ inputs.shear == 'true' && inputs.shear-version || 'none' }}
 
     - name: Install cargo-deny
       shell: bash
@@ -33,3 +40,10 @@ runs:
       env:
         ABOUT_VERSION: ${{ inputs.about-version }}
       run: command -v cargo-about || cargo install cargo-about --locked --version "$ABOUT_VERSION" --features cli
+
+    - name: Install cargo-shear
+      if: inputs.shear == 'true'
+      shell: bash
+      env:
+        SHEAR_VERSION: ${{ inputs.shear-version }}
+      run: command -v cargo-shear || cargo install cargo-shear --locked --version "$SHEAR_VERSION"

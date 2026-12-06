@@ -20,7 +20,7 @@ use crate::lane_run::{HOST_DEVICE, LaneRun, batched_search};
 
 /// What the leg asks for.
 #[derive(Debug, Clone)]
-pub struct Args {
+pub(crate) struct Args {
     /// Exported model directory (`manifest.json`, `weights.safetensors`).
     pub model: PathBuf,
     /// O-real-T output directory (`reference.json`, `reference.safetensors`).
@@ -39,7 +39,7 @@ pub struct Args {
 
 /// A failed determinism leg.
 #[derive(Debug, thiserror::Error)]
-pub enum DeterminismError {
+pub(crate) enum DeterminismError {
     /// A file could not be read or parsed.
     #[error("{0}: {1}")]
     Input(PathBuf, String),
@@ -64,7 +64,7 @@ struct OracleWindow {
 
 /// One run compared with the first run of its beam width.
 #[derive(Debug, Serialize)]
-pub struct Row {
+pub(crate) struct Row {
     /// Beam width.
     pub beam: usize,
     /// Groups in the lane.
@@ -81,7 +81,7 @@ pub struct Row {
 
 /// The `determinism.json` document.
 #[derive(Debug, Serialize)]
-pub struct Report {
+pub(crate) struct Report {
     /// `ot-wn-determinism/v1`.
     pub schema: &'static str,
     /// The device the lane ran on.
@@ -103,7 +103,7 @@ fn input(path: &Path, e: impl std::fmt::Display) -> DeterminismError {
 /// # Errors
 ///
 /// [`DeterminismError`] for unreadable inputs, empty group or beam lists, and lane failures.
-pub fn run(args: &Args) -> Result<Report, DeterminismError> {
+pub(crate) fn run(args: &Args) -> Result<Report, DeterminismError> {
     let (Some(&max_groups), false) = (args.groups.iter().max(), args.beams.is_empty()) else {
         return Err(DeterminismError::Usage(
             "--groups and --beam need at least one value",

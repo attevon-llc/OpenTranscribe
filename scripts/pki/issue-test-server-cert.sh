@@ -38,49 +38,49 @@ RENEW_WITHIN_SECONDS=$((30 * 24 * 3600))
 force=false
 positional=()
 for arg in "$@"; do
-  case "$arg" in
-    --force) force=true ;;
-    -h | --help)
-      sed -n '2,/^set -/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
-      exit 0
-      ;;
-    *) positional+=("$arg") ;;
-  esac
+    case "$arg" in
+        --force) force=true ;;
+        -h | --help)
+            sed -n '2,/^set -/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) positional+=("$arg") ;;
+    esac
 done
 
 if [ "${#positional[@]}" -lt 2 ]; then
-  echo "usage: $0 <name> <DNS:host|IP:addr>... [--force]" >&2
-  exit 2
+    echo "usage: $0 <name> <DNS:host|IP:addr>... [--force]" >&2
+    exit 2
 fi
 name="${positional[0]}"
 sans=("${positional[@]:1}")
 
 if ! [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "error: <name> must match [A-Za-z0-9._-]+, got '$name'" >&2
-  exit 2
+    echo "error: <name> must match [A-Za-z0-9._-]+, got '$name'" >&2
+    exit 2
 fi
 if [ "$name" = "ca" ]; then
-  echo "error: <name> 'ca' is reserved for the server CA directory" >&2
-  exit 2
+    echo "error: <name> 'ca' is reserved for the server CA directory" >&2
+    exit 2
 fi
 for san in "${sans[@]}"; do
-  if ! [[ "$san" =~ ^(DNS|IP):[^[:space:],]+$ ]]; then
-    echo "error: SAN must be DNS:<host> or IP:<address>, got '$san'" >&2
-    exit 2
-  fi
+    if ! [[ "$san" =~ ^(DNS|IP):[^[:space:],]+$ ]]; then
+        echo "error: SAN must be DNS:<host> or IP:<address>, got '$san'" >&2
+        exit 2
+    fi
 done
 
 if [ ! -f "${CA_DIR}/ca.crt" ] || [ ! -f "${CA_DIR}/ca.key" ]; then
-  echo "Test server CA missing; creating it" >&2
-  mkdir -p "$CA_DIR"
-  openssl req -x509 -newkey rsa:4096 -nodes -days "$CA_DAYS" \
-    -keyout "${CA_DIR}/ca.key" -out "${CA_DIR}/ca.crt" \
-    -subj "/C=US/ST=Virginia/L=Arlington/O=OpenTranscribe Test CA/OU=PKI Testing/CN=OpenTranscribe Test Server CA" \
-    -addext "basicConstraints=critical,CA:TRUE" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" \
-    -addext "subjectKeyIdentifier=hash" 2>/dev/null
-  chmod 644 "${CA_DIR}/ca.crt"
-  chmod 600 "${CA_DIR}/ca.key"
+    echo "Test server CA missing; creating it" >&2
+    mkdir -p "$CA_DIR"
+    openssl req -x509 -newkey rsa:4096 -nodes -days "$CA_DAYS" \
+        -keyout "${CA_DIR}/ca.key" -out "${CA_DIR}/ca.crt" \
+        -subj "/C=US/ST=Virginia/L=Arlington/O=OpenTranscribe Test CA/OU=PKI Testing/CN=OpenTranscribe Test Server CA" \
+        -addext "basicConstraints=critical,CA:TRUE" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign" \
+        -addext "subjectKeyIdentifier=hash" 2>/dev/null
+    chmod 644 "${CA_DIR}/ca.crt"
+    chmod 600 "${CA_DIR}/ca.key"
 fi
 
 out="${PKI_DIR}/servers/${name}"
@@ -89,48 +89,51 @@ key="${out}/server.key"
 
 # True when the existing certificate can be kept as it is.
 reusable() {
-  [ -f "$crt" ] && [ -f "$key" ] || return 1
-  openssl verify -CAfile "${CA_DIR}/ca.crt" "$crt" >/dev/null 2>&1 || return 1
-  openssl x509 -in "$crt" -noout -checkend "$RENEW_WITHIN_SECONDS" >/dev/null 2>&1 || return 1
-  local san value result
-  for san in "${sans[@]}"; do
-    value="${san#*:}"
-    # Capture, then match: `openssl ... | grep -q` under pipefail can report a miss for a match.
-    case "$san" in
-      DNS:*) result="$(openssl x509 -in "$crt" -noout -checkhost "$value" 2>/dev/null)" || return 1 ;;
-      IP:*) result="$(openssl x509 -in "$crt" -noout -checkip "$value" 2>/dev/null)" || return 1 ;;
-      *) continue ;;
-    esac
-    [[ "$result" == *"does match"* ]] || return 1
-  done
+    [ -f "$crt" ] && [ -f "$key" ] || return 1
+    openssl verify -CAfile "${CA_DIR}/ca.crt" "$crt" >/dev/null 2>&1 || return 1
+    openssl x509 -in "$crt" -noout -checkend "$RENEW_WITHIN_SECONDS" >/dev/null 2>&1 || return 1
+    local san value result
+    for san in "${sans[@]}"; do
+        value="${san#*:}"
+        # Capture, then match: `openssl ... | grep -q` under pipefail can report a miss for a match.
+        case "$san" in
+            DNS:*) result="$(openssl x509 -in "$crt" -noout -checkhost "$value" 2>/dev/null)" || return 1 ;;
+            IP:*) result="$(openssl x509 -in "$crt" -noout -checkip "$value" 2>/dev/null)" || return 1 ;;
+            *) continue ;;
+        esac
+        [[ "$result" == *"does match"* ]] || return 1
+    done
 }
 
 if [ "$force" = false ] && reusable; then
-  echo "Reusing ${crt}" >&2
+    echo "Reusing ${crt}" >&2
 else
-  mkdir -p "$out"
-  csr="${out}/server.csr"
-  ext="${out}/server.ext"
-  san_list="$(IFS=,; echo "${sans[*]}")"
-  first_dns="$(printf '%s\n' "${sans[@]}" | sed -n 's/^DNS://p' | head -1)"
+    mkdir -p "$out"
+    csr="${out}/server.csr"
+    ext="${out}/server.ext"
+    san_list="$(
+        IFS=,
+        echo "${sans[*]}"
+    )"
+    first_dns="$(printf '%s\n' "${sans[@]}" | sed -n 's/^DNS://p' | head -1)"
 
-  openssl genrsa -out "$key" 2048 2>/dev/null
-  openssl req -new -key "$key" -out "$csr" \
-    -subj "/C=US/ST=Virginia/L=Arlington/O=OpenTranscribe Test/OU=Test Servers/CN=${first_dns:-test-server}"
-  # authorityKeyIdentifier and a serverAuth EKU are what strict X.509 verification
-  # (Python 3.13's ssl default) requires of a leaf.
-  cat >"$ext" <<EOF
+    openssl genrsa -out "$key" 2048 2>/dev/null
+    openssl req -new -key "$key" -out "$csr" \
+        -subj "/C=US/ST=Virginia/L=Arlington/O=OpenTranscribe Test/OU=Test Servers/CN=${first_dns:-test-server}"
+    # authorityKeyIdentifier and a serverAuth EKU are what strict X.509 verification
+    # (Python 3.13's ssl default) requires of a leaf.
+    cat >"$ext" <<EOF
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
 subjectAltName = ${san_list}
 EOF
-  openssl x509 -req -days "$CERT_DAYS" -in "$csr" \
-    -CA "${CA_DIR}/ca.crt" -CAkey "${CA_DIR}/ca.key" -CAcreateserial \
-    -out "$crt" -extfile "$ext" 2>/dev/null
-  rm -f "$csr" "$ext"
-  echo "Issued ${crt} (SANs: ${san_list})" >&2
+    openssl x509 -req -days "$CERT_DAYS" -in "$csr" \
+        -CA "${CA_DIR}/ca.crt" -CAkey "${CA_DIR}/ca.key" -CAcreateserial \
+        -out "$crt" -extfile "$ext" 2>/dev/null
+    rm -f "$csr" "$ext"
+    echo "Issued ${crt} (SANs: ${san_list})" >&2
 fi
 
 # Always refresh the CA copy so a re-created CA never leaves a stale trust file behind.

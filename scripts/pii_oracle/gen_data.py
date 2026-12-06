@@ -1,4 +1,4 @@
-"""Generate the data ot-pii reads, from the Python Presidio is run under (plan section 11.6).
+r"""Generate the data ot-pii reads, from the Python Presidio is run under (plan section 11.6).
 
     CUDA_VISIBLE_DEVICES= backend/venv/bin/python -I scripts/pii_oracle/gen_data.py \\
         --out engine/crates/ot-pii/data
@@ -102,6 +102,7 @@ def _values(fn: Callable[[str, int], int]) -> list[list[int]]:
 
 
 def unicode_tables() -> dict[str, Any]:
+    """Build the Unicode class tables the Rust port needs, from Python ``re`` and ``regex``."""
     import regex
     from phonenumbers.phonenumbermatcher import PhoneNumberMatcher
 
@@ -202,6 +203,7 @@ def _region(meta: Any) -> dict[str, Any]:
 
 
 def phone_metadata() -> dict[str, Any]:
+    """Dump the phonenumbers metadata per region and non-geographic code."""
     from phonenumbers import COUNTRY_CODE_TO_REGION_CODE
     from phonenumbers.phonemetadata import PhoneMetadata
 
@@ -255,6 +257,7 @@ def phone_metadata() -> dict[str, Any]:
 
 
 def presidio_config() -> dict[str, Any]:
+    """Dump the Presidio analyzer configuration: recognizers, patterns and context."""
     os.environ.setdefault('TESTING', '1')
     os.environ.setdefault('TEMP_DIR', str(REPO / '.claude' / 'tmp' / 'pii-oracle'))
     sys.path.insert(0, str(REPO / 'backend'))
@@ -328,6 +331,7 @@ def spacy_ner(analyzer: Any) -> dict[str, Any]:
 
 
 def copy_suffix_list(out: Path) -> dict[str, Any]:
+    """Copy the bundled public suffix list into ``out`` and describe it."""
     import tldextract
     from tldextract.suffix_list import extract_tlds_from_suffix_list
 
@@ -366,6 +370,7 @@ def _write(path: Path, data: Any) -> None:
 
 
 def main() -> int:
+    """Write all generated data files into ``--out``."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     parser.add_argument('--out', type=Path, default=REPO / 'engine/crates/ot-pii/data')
     args = parser.parse_args()

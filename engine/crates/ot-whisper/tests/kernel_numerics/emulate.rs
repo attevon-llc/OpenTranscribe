@@ -11,7 +11,7 @@
 use half::f16;
 
 /// `value` rounded to the nearest FP16, as the kernels store it.
-pub fn r16(value: f32) -> f32 {
+pub(crate) fn r16(value: f32) -> f32 {
     f16::from_f32(value).to_f32()
 }
 
@@ -50,7 +50,7 @@ const THREADS: usize = 128;
 
 /// Where the layer norm's mean comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mean {
+pub(crate) enum Mean {
     /// The kernel's: an FP32 block sum divided by `d`.
     Device,
     /// The f64 mean rounded once to FP32: the best any statistic held in one FP32 word can do,
@@ -59,8 +59,8 @@ pub enum Mean {
 }
 
 /// A small systematic defect planted in [`layernorm`], each one the class must still reject.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Flaw {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Flaw {
     /// The kernel as it is.
     None,
     /// The unbiased variance, `/ (n - 1)`.
@@ -89,7 +89,7 @@ fn store(value: f32, flaw: Flaw) -> f32 {
 
 /// `wenc_layernorm` (`ln_row`): two passes over each row for the mean and the biased variance,
 /// `rsqrt`, then `(v - mean) · rstd · w + b` rounded once; `flaw` plants a defect.
-pub fn layernorm(
+pub(crate) fn layernorm(
     x: &[f32],
     d: usize,
     (w, b): (&[f32], &[f32]),
@@ -142,7 +142,7 @@ pub fn layernorm(
 /// `wdec_self_attn` for one row and head (`wdec/attn.rs`): the query scaled by 1/8 and rounded,
 /// one warp's butterfly per score rounded to FP16, the block's softmax with each probability
 /// rounded to FP16, and two halves of the block each summing every other position.
-pub fn self_attention(q: &[f32], keys: &[&[f32]], values: &[&[f32]]) -> Vec<f32> {
+pub(crate) fn self_attention(q: &[f32], keys: &[&[f32]], values: &[&[f32]]) -> Vec<f32> {
     let q: Vec<f32> = q.iter().map(|v| r16(v * 0.125)).collect();
     let scores: Vec<f32> = keys
         .iter()
@@ -210,7 +210,7 @@ fn chunk_stat(scores: &[f32]) -> (f32, f32) {
 /// multiply-adds, FP16 probabilities, each chunk's `P · V` as 16 frame groups summed in order, and
 /// the chunks' FP32 partials summed in order before the one rounding. `keys` and `values` are
 /// `[frames][64]`.
-pub fn cross_attention(q: &[f32], keys: &[f32], values: &[f32]) -> Vec<f32> {
+pub(crate) fn cross_attention(q: &[f32], keys: &[f32], values: &[f32]) -> Vec<f32> {
     let q: Vec<f32> = q.iter().map(|v| r16(v * 0.125)).collect();
     let scores: Vec<f32> = keys
         .chunks_exact(64)
@@ -246,7 +246,7 @@ pub fn cross_attention(q: &[f32], keys: &[f32], values: &[f32]) -> Vec<f32> {
 /// `wdec_gemv_*` (`wdec/gemv.rs`): per output, lane `l` accumulates words `4l..4l + 4` of every
 /// 128-word pass with fused multiply-adds, the warp sums the lanes with a butterfly, and the bias
 /// is added before the one rounding. `x` is `[rows][k]`, `w` `[outputs][k]`.
-pub fn gemv(x: &[f32], k: usize, w: &[f32], bias: Option<&[f32]>) -> Vec<f32> {
+pub(crate) fn gemv(x: &[f32], k: usize, w: &[f32], bias: Option<&[f32]>) -> Vec<f32> {
     let mut y = Vec::with_capacity(x.len() / k * (w.len() / k));
     for row in x.chunks_exact(k) {
         for (o, weights) in w.chunks_exact(k).enumerate() {

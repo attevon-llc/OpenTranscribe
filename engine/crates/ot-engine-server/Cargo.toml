@@ -33,7 +33,6 @@ futures-util.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
-prometheus-client.workspace = true
 prost.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -81,3 +80,8 @@ tonic = { workspace = true, features = ["channel"] }
 
 [lints]
 workspace = true
+
+# `test-fakes` forwards to ot-engine-vad's scripted models; the server's own code does not call
+# into the crate yet, and cargo-shear sees a dependency named only by a feature.
+[package.metadata.cargo-shear]
+ignored = ["ot-engine-vad"]

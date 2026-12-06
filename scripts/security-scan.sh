@@ -72,10 +72,10 @@ PLATFORM_SOURCE="${PLATFORM_SOURCE:-./scripts/docker-build-push.sh}"
 # treat an empty result as COULD NOT SCAN, never as "no platforms to scan".
 component_platforms() {
     local component="$1"
-    "${PLATFORM_SOURCE}" list-platforms 2>/dev/null \
-        | awk -F'\t' -v c="${component}" '$1 == c { print $3 }' \
-        | tr ',' '\n' \
-        | sed '/^$/d'
+    "${PLATFORM_SOURCE}" list-platforms 2>/dev/null |
+        awk -F'\t' -v c="${component}" '$1 == c { print $3 }' |
+        tr ',' '\n' |
+        sed '/^$/d'
 }
 
 # The report-filename stem for one component+platform. Every artifact this script writes is
@@ -315,8 +315,8 @@ generate_sbom() {
     # could-not-scan. Collapsing them into one message would report a broken rewrite as an
     # undeclared licence.
     local promoted_license promote_rc=0
-    promoted_license=$(python3 "${SCRIPT_DIR}/lib/sbom_license.py" promote "${sbom_file}") \
-        || promote_rc=$?
+    promoted_license=$(python3 "${SCRIPT_DIR}/lib/sbom_license.py" promote "${sbom_file}") ||
+        promote_rc=$?
     case "${promote_rc}" in
         0) print_info "SBOM licence: ${promoted_license} (from org.opencontainers.image.licenses)" >&2 ;;
         3) print_warning "${image} declares no org.opencontainers.image.licenses label - the SBOM attributes no licence to it" >&2 ;;
@@ -369,7 +369,7 @@ scan_trivy() {
         "${image}"
 
     # Generate table format from JSON (faster than re-scanning)
-    trivy convert --format table --output "${txt_output}" "${json_output}" 2>/dev/null || \
+    trivy convert --format table --output "${txt_output}" "${json_output}" 2>/dev/null ||
         trivy image --severity "${SEVERITY_THRESHOLD},HIGH,CRITICAL" --format table --timeout 45m \
             --skip-dirs '**/yt_dlp/extractor' --output "${txt_output}" "${image}"
 
@@ -455,8 +455,8 @@ resolve_platform_image() {
         # empty and the pre-flight a silent no-op that always falls through to the pull. That is
         # exactly how the first version of this behaved: it looked correct and checked nothing.
         local declared
-        declared="$(docker manifest inspect "${ref}" 2>/dev/null \
-            | python3 -c '
+        declared="$(docker manifest inspect "${ref}" 2>/dev/null |
+            python3 -c '
 import json, sys
 try:
     doc = json.load(sys.stdin)
@@ -635,17 +635,19 @@ scan_component() {
     # Hadolint (fast - Dockerfile only)
     if [ -f "${dockerfile}" ]; then
         (
-            rc=0; timed "${label}" hadolint lint_dockerfile "${dockerfile}" "${label}" || rc=$?
-            echo "${rc}" > "${status_dir}/hadolint.status"
+            rc=0
+            timed "${label}" hadolint lint_dockerfile "${dockerfile}" "${label}" || rc=$?
+            echo "${rc}" >"${status_dir}/hadolint.status"
         ) &
     else
-        echo "0" > "${status_dir}/hadolint.status"
+        echo "0" >"${status_dir}/hadolint.status"
     fi
 
     # Dockle (medium speed)
     (
-        rc=0; { check_dockle && timed "${label}" dockle run_dockle "${image}" "${label}"; } || rc=$?
-        echo "${rc}" > "${status_dir}/dockle.status"
+        rc=0
+        { check_dockle && timed "${label}" dockle run_dockle "${image}" "${label}"; } || rc=$?
+        echo "${rc}" >"${status_dir}/dockle.status"
     ) &
 
     # SBOM generation (needed for Grype, but can start now).
@@ -655,15 +657,17 @@ scan_component() {
     # syft would otherwise write that alias into metadata.component.version, which
     # 95-finish.sh then rejects as "describes another version". See generate_sbom's header.
     (
-        rc=0; timed "${label}" syft generate_sbom "${image}" "${label}" "${repo}" "${tag}" > "${status_dir}/sbom_path.txt" || rc=$?
-        echo "${rc}" > "${status_dir}/sbom.status"
+        rc=0
+        timed "${label}" syft generate_sbom "${image}" "${label}" "${repo}" "${tag}" >"${status_dir}/sbom_path.txt" || rc=$?
+        echo "${rc}" >"${status_dir}/sbom.status"
     ) &
     local syft_pid=$!
 
     # Trivy needs neither the SBOM nor any other tool.
     (
-        rc=0; timed "${label}" trivy scan_trivy "${image}" "${label}" || rc=$?
-        echo "${rc}" > "${status_dir}/trivy.status"
+        rc=0
+        timed "${label}" trivy scan_trivy "${image}" "${label}" || rc=$?
+        echo "${rc}" >"${status_dir}/trivy.status"
     ) &
 
     # `|| true`: a failed syft is read from its status file below; set -e must not end main.
@@ -673,8 +677,9 @@ scan_component() {
         sbom_file=$(cat "${status_dir}/sbom_path.txt")
     fi
     (
-        rc=0; timed "${label}" grype scan_grype "${image}" "${label}" "${sbom_file}" || rc=$?
-        echo "${rc}" > "${status_dir}/grype.status"
+        rc=0
+        timed "${label}" grype scan_grype "${image}" "${label}" "${sbom_file}" || rc=$?
+        echo "${rc}" >"${status_dir}/grype.status"
     ) &
 
     wait
@@ -731,12 +736,12 @@ scan_component() {
     # covers the case where a DIFFERENT tool failed while trivy succeeded.
     if [ "${exit_code}" -lt "${EXIT_COULD_NOT_SCAN}" ]; then
         jq -n --arg exit_code "${exit_code}" \
-              --arg severity_threshold "${SEVERITY_THRESHOLD}" \
-              --arg fail_on_critical "${FAIL_ON_CRITICAL}" \
-              --arg trivy_db "$(trivy_db_version)" \
-              --arg grype_db "$(grype_db_version)" --arg policy_sha "$(scan_policy_sha)" \
+            --arg severity_threshold "${SEVERITY_THRESHOLD}" \
+            --arg fail_on_critical "${FAIL_ON_CRITICAL}" \
+            --arg trivy_db "$(trivy_db_version)" \
+            --arg grype_db "$(grype_db_version)" --arg policy_sha "$(scan_policy_sha)" \
             '{exit_code: $exit_code, severity_threshold: $severity_threshold, fail_on_critical: $fail_on_critical, trivy_db_updated_at: $trivy_db, grype_db_built: $grype_db, policy_sha: $policy_sha}' \
-            > "${OUTPUT_DIR}/${label}-scan-verdict.json" 2>/dev/null || \
+            >"${OUTPUT_DIR}/${label}-scan-verdict.json" 2>/dev/null ||
             print_warning "${label}: could not write scan-verdict.json -- a future run will re-scan rather than reuse"
     fi
 
@@ -756,7 +761,7 @@ generate_summary() {
 
     # Reports are keyed <component>-<arch>-<tool>, so this cannot name a fixed file any more —
     # it used to look for `backend-trivy.json`, a filename nothing writes since #667.
-    if compgen -G "${OUTPUT_DIR}/*-trivy.json" > /dev/null; then
+    if compgen -G "${OUTPUT_DIR}/*-trivy.json" >/dev/null; then
         print_info "To view detailed reports:"
         for file in "${OUTPUT_DIR}"/*.json; do
             [ -f "$file" ] && print_info "  - $(basename "${file}")"
@@ -766,7 +771,7 @@ generate_summary() {
 
 # Function to show usage
 show_usage() {
-    cat << EOF
+    cat <<EOF
 Usage: $0 [OPTION]
 
 Security scanning for OpenTranscribe Docker images using free, open-source tools
@@ -880,14 +885,16 @@ main() {
     echo ""
 
     case "${SCAN_TARGET}" in
-        pin-dbs)  # fetch-only entry for 50-scan.sh: one DB download per stage
-            install_trivy; install_grype; pin_vuln_dbs; exit $?
+        pin-dbs) # fetch-only entry for 50-scan.sh: one DB download per stage
+            install_trivy
+            install_grype
+            pin_vuln_dbs; exit $?
             ;;
         install)
             install_all_tools
             exit 0
             ;;
-        help|--help|-h)
+        help | --help | -h)
             show_usage
             exit 0
             ;;
@@ -910,7 +917,7 @@ main() {
 
             local comp pids=() names=()
             for comp in "${all_components[@]}"; do
-                ( scan_target_component "${comp}" > "${OUTPUT_DIR}/.scan-${comp}.log" 2>&1 ) &
+                (scan_target_component "${comp}" >"${OUTPUT_DIR}/.scan-${comp}.log" 2>&1) &
                 pids+=($!)
                 names+=("${comp}")
             done

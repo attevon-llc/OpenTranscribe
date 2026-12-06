@@ -15,10 +15,10 @@ use ot_whisper::observe::{Direction, ModelObserver, TransferKind};
 use super::dump::Window;
 
 /// Samples per page: the arena's 30 s.
-pub const PAGE_SAMPLES: usize = 480_000;
+pub(crate) const PAGE_SAMPLES: usize = 480_000;
 
 /// A recording's PCM on the device.
-pub struct BenchPcm {
+pub(crate) struct BenchPcm {
     pages: Vec<CudaSlice<u8>>,
 }
 
@@ -37,7 +37,7 @@ impl BenchPcm {
     /// # Errors
     ///
     /// The driver's error when an allocation or copy fails.
-    pub fn upload(
+    pub(crate) fn upload(
         runtime: &WhisperRuntime,
         pcm: &[i16],
         observer: &dyn ModelObserver,
@@ -77,7 +77,7 @@ impl PcmSource for BenchPcm {
 
 /// The windows of a dump as device PCM windows of `source`.
 #[must_use]
-pub fn windows(source: &Arc<BenchPcm>, windows: &[Window]) -> Vec<WindowSource> {
+pub(crate) fn windows(source: &Arc<BenchPcm>, windows: &[Window]) -> Vec<WindowSource> {
     windows
         .iter()
         .map(|w| {

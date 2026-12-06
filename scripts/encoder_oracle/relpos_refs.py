@@ -10,7 +10,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-relpos-enc: MPNet and DeBERTa-v2 references, FP32 CPU (RF-E3).
+r"""O-relpos-enc: MPNet and DeBERTa-v2 references, FP32 CPU (RF-E3).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/relpos_refs.py tiny \\
@@ -91,6 +91,7 @@ LONG_CHARS = 1800
 
 
 def mpnet_tiny(out: Path) -> None:
+    """Write the seeded tiny MPNet model and its oracle outputs under ``out``."""
     import torch
     from sentence_transformers import SentenceTransformer
     from sentence_transformers.models import Normalize, Pooling, Transformer
@@ -143,6 +144,7 @@ def mpnet_tiny(out: Path) -> None:
 
 
 def deberta_config():
+    """Return the tiny DeBERTa-v2 config shared by the oracle and the model."""
     from transformers import DebertaV2Config
 
     return DebertaV2Config(
@@ -169,6 +171,7 @@ def deberta_config():
 
 
 def deberta_tiny(out: Path) -> None:
+    """Write the seeded tiny DeBERTa-v2 model and its oracle outputs under ``out``."""
     import torch
     from safetensors.torch import save_file
     from transformers import DebertaV2Model
@@ -206,6 +209,7 @@ def deberta_tiny(out: Path) -> None:
 
 
 def tiny(args) -> None:
+    """Rebuild the tiny models and their oracle in a clean ``args.out``."""
     if args.out.exists():
         shutil.rmtree(args.out)
     args.out.mkdir(parents=True)
@@ -215,11 +219,13 @@ def tiny(args) -> None:
 
 
 def padded(rows: list[list[int]], pad: int) -> dict:
+    """Right-pad ``rows`` of token ids with ``pad`` and return the ids with the true lengths."""
     seq = max(len(r) for r in rows)
     return {'ids': [r + [pad] * (seq - len(r)) for r in rows], 'lengths': [len(r) for r in rows]}
 
 
 def mpnet_real(window: int, texts: list[str]) -> tuple[dict, dict]:
+    """Run the real all-mpnet-base-v2 model on ``texts`` at ``window`` tokens; return its tensors and metadata."""
     import torch
     from sentence_transformers import SentenceTransformer
 
@@ -238,6 +244,7 @@ def mpnet_real(window: int, texts: list[str]) -> tuple[dict, dict]:
 
 
 def chunks(text: str, size: int) -> list[str]:
+    """Split ``text`` into consecutive ``size``-character chunks, dropping blank ones."""
     return [text[i : i + size] for i in range(0, len(text), size) if text[i : i + size].strip()]
 
 
@@ -257,6 +264,7 @@ def gliner_long_texts() -> list[str]:
 
 
 def gliner_real(texts: list[str]) -> tuple[dict, dict]:
+    """Run the real GLiNER backbone on ``texts``; return its captured tensors and metadata."""
     import torch
     from gliner import GLiNER
 
@@ -305,6 +313,7 @@ def gliner_real(texts: list[str]) -> tuple[dict, dict]:
 
 
 def real(args) -> None:
+    """Write the real-model oracle outputs into ``args.out``."""
     embed = json.loads((INPUTS / 'embed_inputs.json').read_text())
     long_chunks = [c['text'] for c in embed['chunks'][:8]]
     jobs = [
@@ -324,6 +333,7 @@ def real(args) -> None:
 
 
 def main() -> None:
+    """Parse the command line and run the ``tiny`` or ``real`` command."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

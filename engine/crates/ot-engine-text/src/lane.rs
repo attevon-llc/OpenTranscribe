@@ -42,6 +42,7 @@ pub struct LaneConfig {
 }
 
 /// One role's queue and workers.
+#[derive(Debug)]
 pub struct Lane {
     role: Role,
     queue: ClassQueue<Work>,

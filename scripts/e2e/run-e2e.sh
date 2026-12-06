@@ -227,9 +227,9 @@ SKIP_REASONS=(-rs)
 #: dev-data-dependent tail — the 3 visual pairs, the search pager, the search corpus. Those
 #: are what the data-ownership work should take to 0; lower these in the same commit that
 #: lands it, or this file records a target nobody moved.
-E2E_SKIP_CEILING="${E2E_SKIP_CEILING:-23}"           # 23 measured with overlays up; 41 with none
-E2E_CHAT_SKIP_CEILING="${E2E_CHAT_SKIP_CEILING:-2}"  # 2 with the mock LLM up; 24 = the whole family gated off
-E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-6}"  # 6 measured; 8 = no completed file in the dataset
+E2E_SKIP_CEILING="${E2E_SKIP_CEILING:-23}"              # 23 measured with overlays up; 41 with none
+E2E_CHAT_SKIP_CEILING="${E2E_CHAT_SKIP_CEILING:-2}"     # 2 with the mock LLM up; 24 = the whole family gated off
+E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-6}" # 6 measured; 8 = no completed file in the dataset
 
 port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null && exec 3>&- && return 0 || return 1; }
 
@@ -295,7 +295,7 @@ if [[ ${#ARGS[@]} -eq 0 ]]; then
 else
     HAS_PATH=false
     for a in "${ARGS[@]}"; do
-        case "$a" in backend/tests/e2e*|tests/e2e*) HAS_PATH=true ;; esac
+        case "$a" in backend/tests/e2e* | tests/e2e*) HAS_PATH=true ;; esac
     done
     if $HAS_PATH; then
         WHOLE_TREE=false
@@ -338,7 +338,7 @@ skips_exceed_ceiling() {
 # parallelism entirely; an explicit -n or -m in the args wins.
 HAS_CUSTOM=false
 for a in "${ARGS[@]}"; do
-    case "$a" in -n|-n*|--numprocesses*|-m) HAS_CUSTOM=true ;; esac
+    case "$a" in -n | -n* | --numprocesses* | -m) HAS_CUSTOM=true ;; esac
 done
 WORKERS="${E2E_WORKERS:-3}"
 
@@ -435,7 +435,7 @@ NOT_MEASURED_PHASES=()
 enforce_skip_ceiling() {
     local phase=$1 rc=$2 xml=$3 ceiling=$4
     $WHOLE_TREE || return 0
-    [[ $rc -eq 0 ]] || return 0   # a real failure outranks "unmeasured", as in the backend gate
+    [[ $rc -eq 0 ]] || return 0 # a real failure outranks "unmeasured", as in the backend gate
 
     local skipped
     if ! skipped=$(phase_skipped "$xml" 2>/dev/null); then

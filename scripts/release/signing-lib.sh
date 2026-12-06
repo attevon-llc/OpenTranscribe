@@ -67,11 +67,14 @@ signing_build_sums() {
                 line="$(git -C "$REPO_ROOT" show "$tag:release-manifest.txt" | awk -F'\t' -v p="$path" '{gsub(/[ \t]+$/, "", $1)} $1 == p {print $2; exit}')"
                 case ",$line," in
                     *,optional,*) ;;
-                    *) echo "required manifest path missing at $tag: $path" >&2; printf 'MISSING %s\n' "$path" ;;
+                    *)
+                        echo "required manifest path missing at $tag: $path" >&2
+                        printf 'MISSING %s\n' "$path"
+                        ;;
                 esac
             fi
         done
-    } > "$out"
+    } >"$out"
     if grep -q '^MISSING ' "$out"; then
         rm -f "$out"
         return 1
@@ -91,7 +94,7 @@ signing_check_private_key() {
         return 1
     fi
     pub="$(mktemp "${TMPDIR:-/tmp}/ot-signing-pub.XXXXXX")" || return 1
-    cosign public-key --key "$COSIGN_KEY" > "$pub" 2>/dev/null
+    cosign public-key --key "$COSIGN_KEY" >"$pub" 2>/dev/null
     if ! signing_is_p256_public "$pub"; then
         rm -f "$pub"
         echo "signing key $COSIGN_KEY is not an ECDSA P-256 key" >&2
@@ -111,10 +114,12 @@ signing_check_private_key() {
 # signature is also uploaded to the public Rekor log; the bundle it writes holds the raw signature.
 signing_sign() {
     local file="$1" out="$2" dir rc=0
-    command -v jq >/dev/null 2>&1 || { echo "jq is required to read the cosign bundle" >&2; return 1; }
+    command -v jq >/dev/null 2>&1 || {
+        echo "jq is required to read the cosign bundle" >&2; return 1
+    }
     dir="$(mktemp -d "${TMPDIR:-/tmp}/ot-cosign-bundle.XXXXXX")" || return 1
     if imgsign_sign_blob "$file" "$dir/bundle.json" >/dev/null; then
-        jq -er '.messageSignature.signature' "$dir/bundle.json" | base64 -d > "$out" || rc=1
+        jq -er '.messageSignature.signature' "$dir/bundle.json" | base64 -d >"$out" || rc=1
     else
         rc=1
     fi

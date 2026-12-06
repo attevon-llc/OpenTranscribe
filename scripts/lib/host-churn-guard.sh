@@ -14,8 +14,8 @@ refuse_on_host_churn() {
         echo "E2E_ALLOW_HOST_CHURN set (${E2E_ALLOW_HOST_CHURN}): host churn check skipped" >&2
         return 0
     fi
-    churn="$(python3 "$PROJECT_ROOT/scripts/lib/host_churn.py" --exclude-project "$project")" \
-        || churn_rc=$?
+    churn="$(python3 "$PROJECT_ROOT/scripts/lib/host_churn.py" --exclude-project "$project")" ||
+        churn_rc=$?
     if [[ "$churn_rc" -ne 0 ]]; then
         echo "host container churn: other projects started containers in the last 2 min," \
             "which breaks browser page loads (net::ERR_NETWORK_CHANGED):" >&2

@@ -127,6 +127,7 @@ PHONES = [
 
 
 def luhn_digit(body: str) -> str:
+    """Return the Luhn check digit that completes ``body``."""
     total = 0
     for i, ch in enumerate(reversed(body)):
         d = int(ch)
@@ -138,6 +139,7 @@ def luhn_digit(body: str) -> str:
 
 
 def card(rng: random.Random) -> str:
+    """Make a card-number-like string: right prefix and Luhn digit most of the time, optionally separated."""
     prefix = rng.choice(['4', '51', '55', '6011', '35', '34', '37', '1', '3'])
     length = rng.choice([13, 14, 15, 16, 16, 16, 19])
     body = prefix + ''.join(rng.choice(string.digits) for _ in range(length - len(prefix) - 1))
@@ -154,6 +156,7 @@ def card(rng: random.Random) -> str:
 
 
 def iban(rng: random.Random) -> str:
+    """Make an IBAN-like string with a computed check, sometimes corrupted or reformatted."""
     cc = rng.choice(sorted(IBAN_EXAMPLES))
     bban = IBAN_EXAMPLES[cc]
     if rng.random() < 0.3:
@@ -178,6 +181,7 @@ def iban(rng: random.Random) -> str:
 
 
 def ssn(rng: random.Random) -> str:
+    """Make an SSN-like string, mixing valid and reserved areas, groups and serials and separators."""
     area = rng.choice(
         ['078', '000', '666', '123', '219', '987', '900', str(rng.randint(1, 899)).zfill(3)]
     )
@@ -192,6 +196,7 @@ def ssn(rng: random.Random) -> str:
 
 
 def email(rng: random.Random) -> str:
+    """Make an email-like string with unusual local parts, hosts and dots."""
     local = rng.choice(
         ['john', 'a.b', 'x_y+tag', "o'neil", 'ab/cd', 'ACCOUNTS', 'k.novak81', 'ü.ser', '1']
     )
@@ -209,6 +214,7 @@ def email(rng: random.Random) -> str:
 
 
 def ip(rng: random.Random) -> str:
+    """Make an IP-address-like string: IPv4, IPv6, CIDR and zone-id edge cases."""
     choices = [
         f'192.0.2.{rng.randint(0, 300)}',
         f'198.51.100.{rng.randint(0, 255)}/{rng.randint(0, 40)}',
@@ -237,6 +243,7 @@ def ip(rng: random.Random) -> str:
 
 
 def bank(rng: random.Random) -> str:
+    """Make a bank-account-like digit string, sometimes in non-ASCII digits."""
     n = ''.join(rng.choice(string.digits) for _ in range(rng.randint(6, 19)))
     if rng.random() < 0.1:
         digits = rng.choice(UNICODE_DIGITS)
@@ -245,6 +252,7 @@ def bank(rng: random.Random) -> str:
 
 
 def unicode_digits(rng: random.Random, value: str) -> str:
+    """Replace the ASCII digits of ``value`` with one randomly chosen non-ASCII digit set."""
     digits = rng.choice(UNICODE_DIGITS)
     return ''.join(digits[int(c)] if c.isdigit() and c.isascii() else c for c in value)
 
@@ -301,6 +309,7 @@ def texts(count: int = 700) -> list[dict[str, str]]:
 
 
 def validator_inputs() -> dict[str, list[str]]:
+    """Return the seeded inputs for each validator, keyed by validator name."""
     rng = random.Random(SEED + 1)
     return {
         'luhn': [card(rng) for _ in range(400)]
@@ -314,6 +323,7 @@ def validator_inputs() -> dict[str, list[str]]:
 
 
 def phone_inputs() -> list[str]:
+    """Return the seeded phone-number inputs: bare, in context and several joined."""
     rng = random.Random(SEED + 2)
     out = []
     for value in PHONES:

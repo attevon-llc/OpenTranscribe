@@ -10,14 +10,14 @@ use ot_whisper::reference::mel::log_mel;
 use serde::Deserialize;
 
 /// The schema name of `windows.json`.
-pub const WINDOWS_SCHEMA: &str = "ot-wn-file-windows/v1";
+pub(crate) const WINDOWS_SCHEMA: &str = "ot-wn-file-windows/v1";
 
 /// The file name of the window list in a recording's dump directory.
-pub const WINDOWS_FILE: &str = "windows.json";
+pub(crate) const WINDOWS_FILE: &str = "windows.json";
 
 /// A dump that cannot be read or does not describe decodable windows.
 #[derive(Debug, thiserror::Error)]
-pub enum DumpError {
+pub(crate) enum DumpError {
     /// A file could not be read or parsed.
     #[error("{path}: {reason}")]
     Input {
@@ -38,7 +38,7 @@ pub enum DumpError {
 
 /// One window: the source sample ranges whose concatenation is its audio.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Window {
+pub(crate) struct Window {
     /// Start of the window in seconds, as faster-whisper's `collect_chunks` reports it.
     pub offset: f64,
     /// Seconds of speech in the window.
@@ -55,7 +55,7 @@ impl Window {
 
 /// `windows.json`.
 #[derive(Debug, Clone, Deserialize)]
-pub struct FileWindows {
+pub(crate) struct FileWindows {
     /// `ot-wn-file-windows/v1`.
     pub schema: String,
     /// Recording id, the hypothesis file's name.
@@ -80,7 +80,7 @@ pub struct FileWindows {
 
 /// One recording's dump: its window list and PCM.
 #[derive(Debug, Clone)]
-pub struct Dump {
+pub(crate) struct Dump {
     /// The window list.
     pub doc: FileWindows,
     /// The decoded audio.
@@ -108,7 +108,7 @@ impl FileWindows {
     /// # Errors
     ///
     /// [`DumpError::Invalid`] naming the first problem.
-    pub fn validate(&self, path: &Path) -> Result<(), DumpError> {
+    pub(crate) fn validate(&self, path: &Path) -> Result<(), DumpError> {
         if self.schema != WINDOWS_SCHEMA {
             return Err(invalid(
                 path,
@@ -156,7 +156,7 @@ impl FileWindows {
 /// # Errors
 ///
 /// [`DumpError`] for a missing or malformed file, or a PCM whose length is not `samples`.
-pub fn read(dir: &Path) -> Result<Dump, DumpError> {
+pub(crate) fn read(dir: &Path) -> Result<Dump, DumpError> {
     let path = dir.join(WINDOWS_FILE);
     let text = std::fs::read_to_string(&path).map_err(|e| input(&path, e))?;
     let doc: FileWindows = serde_json::from_str(&text).map_err(|e| input(&path, e))?;
@@ -183,7 +183,7 @@ pub fn read(dir: &Path) -> Result<Dump, DumpError> {
 impl Dump {
     /// A window's audio: the concatenation of its ranges.
     #[must_use]
-    pub fn window_pcm(&self, window: &Window) -> Vec<i16> {
+    pub(crate) fn window_pcm(&self, window: &Window) -> Vec<i16> {
         window
             .ranges
             .iter()
@@ -203,7 +203,10 @@ impl Dump {
     /// # Errors
     ///
     /// The front end refused a window or the mel bin count.
-    pub fn features(&self, n_mels: usize) -> Result<Vec<Vec<f32>>, ot_whisper::mel::MelError> {
+    pub(crate) fn features(
+        &self,
+        n_mels: usize,
+    ) -> Result<Vec<Vec<f32>>, ot_whisper::mel::MelError> {
         self.doc
             .windows
             .iter()

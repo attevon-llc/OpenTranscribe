@@ -19,7 +19,7 @@ targets_host_arch_only() {
 select_buildx_builder() {
     if [ "${USE_REMOTE_BUILDER}" = "true" ]; then
         # Use remote multi-arch builder
-        if ! docker buildx inspect "${REMOTE_BUILDER_NAME}" > /dev/null 2>&1; then
+        if ! docker buildx inspect "${REMOTE_BUILDER_NAME}" >/dev/null 2>&1; then
             print_error "Remote builder '${REMOTE_BUILDER_NAME}' not found!"
             print_info "Please run: ./scripts/setup-remote-builder.sh setup"
             print_info "Or set USE_REMOTE_BUILDER=false to use QEMU emulation"
@@ -30,15 +30,15 @@ select_buildx_builder() {
         # Per-process builder (Docker docs, "Build variables"); never `docker buildx use`.
         export BUILDX_BUILDER="${REMOTE_BUILDER_NAME}"
         docker buildx inspect --bootstrap
-    elif [ "${BUILD_MODE}" = "local" ] && [ "${BUILD_CACHE_REGISTRY}" != "true" ] \
-        && targets_host_arch_only; then
+    elif [ "${BUILD_MODE}" = "local" ] && [ "${BUILD_CACHE_REGISTRY}" != "true" ] &&
+        targets_host_arch_only; then
         # Host-arch --load on the `docker` driver (Docker docs, "Build drivers"): no tarball
         # export/re-import. Registry-cache opt-in keeps the container driver.
         export BUILDX_BUILDER="${LOCAL_LOAD_BUILDER:-default}"
         print_info "Local --load build on builder '${BUILDX_BUILDER}' (docker driver)"
     else
         # Use local builder with QEMU emulation (slower but works without setup)
-        if ! docker buildx inspect "${DEFAULT_BUILDER_NAME}" > /dev/null 2>&1; then
+        if ! docker buildx inspect "${DEFAULT_BUILDER_NAME}" >/dev/null 2>&1; then
             print_info "Creating local buildx builder (with QEMU emulation)..."
             docker buildx create --name "${DEFAULT_BUILDER_NAME}"
         else

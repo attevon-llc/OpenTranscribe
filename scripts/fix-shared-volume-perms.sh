@@ -28,11 +28,11 @@ UID_GID="${SHARED_VOLUME_OWNER:-1000:999}"
 # script survived by luck rather than by design. `--platform` removes the luck.
 HELPER_IMAGE="alpine:3"
 HELPER_PLATFORM="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)"
-helper_run() {  # helper_run <volume-spec> <cmd...>
-  local mount="$1"; shift
-  local args=()
-  [[ -n "$HELPER_PLATFORM" && "$HELPER_PLATFORM" != "/" ]] && args=(--platform "$HELPER_PLATFORM")
-  docker run --rm "${args[@]}" -v "$mount" "$HELPER_IMAGE" "$@"
+helper_run() { # helper_run <volume-spec> <cmd...>
+    local mount="$1"; shift
+    local args=()
+    [[ -n "$HELPER_PLATFORM" && "$HELPER_PLATFORM" != "/" ]] && args=(--platform "$HELPER_PLATFORM")
+    docker run --rm "${args[@]}" -v "$mount" "$HELPER_IMAGE" "$@"
 }
 
 # Issue #661 E2: the pipeline consolidated onto ONE volume, pipeline_scratch, with three
@@ -48,32 +48,32 @@ LEGACY_VOLUMES=(transcription-temp diar-native-tmp)
 echo "project: $PROJECT   owner: $UID_GID"
 fixed=0
 for vol in "${VOLUMES[@]}"; do
-  full="${PROJECT}_${vol}"
-  if ! docker volume inspect "$full" >/dev/null 2>&1; then
-    echo "  $full: absent (created on first use — nothing to repair)"
-    continue
-  fi
-  before=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
-  helper_run "$full":/v chown -R "$UID_GID" /v
-  # chmod the two reserved namespace subdirs too (issue #661 E2) so a fresh
-  # `os.makedirs(exist_ok=True)` under a repaired-but-not-yet-created parent inherits
-  # correctly; `mkdir -p` here is a no-op if the runtime already created them.
-  helper_run "$full":/v sh -c \
-    'mkdir -p /v/engine /v/diar && chown "'"$UID_GID"'" /v/engine /v/diar && chmod 775 /v/engine /v/diar'
-  after=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
-  echo "  $full: $before -> $after"
-  fixed=$((fixed + 1))
+    full="${PROJECT}_${vol}"
+    if ! docker volume inspect "$full" >/dev/null 2>&1; then
+        echo "  $full: absent (created on first use — nothing to repair)"
+        continue
+    fi
+    before=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
+    helper_run "$full":/v chown -R "$UID_GID" /v
+    # chmod the two reserved namespace subdirs too (issue #661 E2) so a fresh
+    # `os.makedirs(exist_ok=True)` under a repaired-but-not-yet-created parent inherits
+    # correctly; `mkdir -p` here is a no-op if the runtime already created them.
+    helper_run "$full":/v sh -c \
+        'mkdir -p /v/engine /v/diar && chown "'"$UID_GID"'" /v/engine /v/diar && chmod 775 /v/engine /v/diar'
+    after=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
+    echo "  $full: $before -> $after"
+    fixed=$((fixed + 1))
 done
 
 for vol in "${LEGACY_VOLUMES[@]}"; do
-  full="${PROJECT}_${vol}"
-  if ! docker volume inspect "$full" >/dev/null 2>&1; then
-    continue
-  fi
-  before=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
-  helper_run "$full":/v chown -R "$UID_GID" /v
-  after=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
-  echo "  $full: $before -> $after (legacy volume, repaired but not counted)"
+    full="${PROJECT}_${vol}"
+    if ! docker volume inspect "$full" >/dev/null 2>&1; then
+        continue
+    fi
+    before=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
+    helper_run "$full":/v chown -R "$UID_GID" /v
+    after=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
+    echo "  $full: $before -> $after (legacy volume, repaired but not counted)"
 done
 
 # A run that repairs zero volumes because every one of them is genuinely absent (a
@@ -84,11 +84,11 @@ done
 # loudly rather than silently reporting success either way (issue #602) — a caller that
 # genuinely expects "nothing to repair yet" can check for this exact message.
 if [ "$fixed" -eq 0 ]; then
-  echo "❌ repaired 0 volume(s) for project '$PROJECT' -- every volume was absent." >&2
-  echo "   If this project has never been started, that's expected -- ignore this." >&2
-  echo "   Otherwise \$PROJECT likely resolved wrong. Pass the real one explicitly:" >&2
-  echo "     COMPOSE_PROJECT_NAME=<actual-project> $0" >&2
-  exit 1
+    echo "❌ repaired 0 volume(s) for project '$PROJECT' -- every volume was absent." >&2
+    echo "   If this project has never been started, that's expected -- ignore this." >&2
+    echo "   Otherwise \$PROJECT likely resolved wrong. Pass the real one explicitly:" >&2
+    echo "     COMPOSE_PROJECT_NAME=<actual-project> $0" >&2
+    exit 1
 fi
 
 echo "repaired $fixed volume(s); restart the workers to pick it up:"

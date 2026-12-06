@@ -405,7 +405,7 @@ cmd_backup() {
     local backup_file
     backup_file="$backup_dir/opentranscribe_backup_$(date +%Y%m%d_%H%M%S).sql"
 
-    if dc exec -T postgres pg_dump -U postgres opentranscribe > "$backup_file"; then
+    if dc exec -T postgres pg_dump -U postgres opentranscribe >"$backup_file"; then
         print_success "Backup created: $backup_file"
         local size
         size=$(du -sh "$backup_file" | cut -f1)
@@ -462,7 +462,7 @@ main() {
         backup)
             cmd_backup
             ;;
-        help|--help|-h)
+        help | --help | -h)
             show_help
             ;;
         *)

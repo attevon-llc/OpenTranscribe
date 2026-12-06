@@ -40,7 +40,7 @@ demo_leg_set_env_key() {
     if grep -qE "^[[:space:]]*(export[[:space:]]+)?$1=" .env 2>/dev/null; then
         sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?$1=.*|$1=$2|" .env
     else
-        printf '%s=%s\n' "$1" "$2" >> .env
+        printf '%s=%s\n' "$1" "$2" >>.env
     fi
 }
 
@@ -60,14 +60,14 @@ demo_leg_classify_write() {
 # demo_leg_verdict pass|fail DETAIL -> the machine-readable line scripts/release/65-rehearse.sh records
 demo_leg_verdict() {
     [[ -n "${DEMO_LEG_VERDICT_FILE:-}" ]] || return 0
-    printf '%s\t%s\n' "$1" "$2" >> "$DEMO_LEG_VERDICT_FILE"
+    printf '%s\t%s\n' "$1" "$2" >>"$DEMO_LEG_VERDICT_FILE"
 }
 
 # demo_leg_restore_env -> put the install's .env back exactly as it was (RETURN trap of demo_leg_run)
 demo_leg_restore_env() {
     trap - RETURN
     if [[ -n "$_DEMO_LEG_ENV_BACKUP" ]]; then
-        cat "$_DEMO_LEG_ENV_BACKUP" > "$_DEMO_LEG_ENV_FILE"
+        cat "$_DEMO_LEG_ENV_BACKUP" >"$_DEMO_LEG_ENV_FILE"
         rm -f "$_DEMO_LEG_ENV_BACKUP"
     else
         rm -f "$_DEMO_LEG_ENV_FILE"
@@ -80,7 +80,10 @@ demo_leg_run() {
     pushd "$target" >/dev/null || return 1
     _DEMO_LEG_ENV_FILE="$(pwd)/.env"
     _DEMO_LEG_ENV_BACKUP=""
-    if [[ -f .env ]]; then _DEMO_LEG_ENV_BACKUP="$(mktemp)"; cp .env "$_DEMO_LEG_ENV_BACKUP"; fi
+    if [[ -f .env ]]; then
+        _DEMO_LEG_ENV_BACKUP="$(mktemp)"
+        cp .env "$_DEMO_LEG_ENV_BACKUP"
+    fi
     trap demo_leg_restore_env RETURN
     demo_leg_set_env_key DEMO_MODE true
     demo_leg_set_env_key DEPLOYMENT_MODE lite
@@ -92,7 +95,7 @@ demo_leg_run() {
         return 0
     fi
     # The overlay bind-mounts ./demo-status.json read-only; a missing file becomes a directory.
-    [[ -f demo-status.json ]] || : > demo-status.json
+    [[ -f demo-status.json ]] || : >demo-status.json
     gr_log "demo leg: up -d with docker-compose.demo.yml on the already-built images (no build, no pull)"
     if ! docker compose -p "$TEST_PROJECT_NAME" "${args[@]}" up -d --no-build --pull never --wait --wait-timeout 300; then
         as_record FAIL "demo leg: stack with the demo overlay did not come up"
@@ -121,16 +124,17 @@ demo_leg_run() {
     local out
     out=$(curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{}' \
         -w '\n%{http_code}' "$base/api/tags/" || printf '\n000')
-    code="${out##*$'\n'}"; body="${out%$'\n'*}"
+    code="${out##*$'\n'}"
+    body="${out%$'\n'*}"
     if [[ "$(demo_leg_classify_write "$code" "$body")" == PASS ]]; then
         as_record PASS "demo leg: a write is refused with $DEMO_REFUSAL_CODE"
     else
         as_record FAIL "demo leg: a write is refused with $DEMO_REFUSAL_CODE" "got HTTP $code: ${body:0:120}"
     fi
-    if (( as_fail == fails_before )); then
+    if ((as_fail == fails_before)); then
         demo_leg_verdict pass "frontend healthy, /api/health 200, write refused with $DEMO_REFUSAL_CODE"
     else
-        demo_leg_verdict fail "$(( as_fail - fails_before )) demo-leg assertion(s) failed"
+        demo_leg_verdict fail "$((as_fail - fails_before)) demo-leg assertion(s) failed"
     fi
 }
 

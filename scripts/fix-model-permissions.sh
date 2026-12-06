@@ -20,7 +20,7 @@
 #
 # =============================================================================
 
-set -e  # Exit on error
+set -e # Exit on error
 
 # Container user ownership. appuser in the backend image is `useradd -u 1000` (UID pinned)
 # but `groupadd -r appuser` (system group, no GID pin) — it lands at gid 999, so a chown to
@@ -58,13 +58,15 @@ fi
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
         local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || { echo ""; return 0; }
-        grep -E "^${key}=" "$env_file" 2>/dev/null \
-            | head -1 \
-            | cut -d= -f2- \
-            | sed -E 's/[[:space:]]+#.*$//' \
-            | tr -d ' "' \
-            || true
+        [ -f "$env_file" ] || {
+            echo ""; return 0
+        }
+        grep -E "^${key}=" "$env_file" 2>/dev/null |
+            head -1 |
+            cut -d= -f2- |
+            sed -E 's/[[:space:]]+#.*$//' |
+            tr -d ' "' ||
+            true
     }
 fi
 
@@ -127,14 +129,14 @@ fix_permissions_docker() {
 fix_permissions_sudo() {
     echo -e "${YELLOW}Attempting to fix permissions using sudo...${NC}"
 
-    if ! command -v sudo &> /dev/null; then
+    if ! command -v sudo &>/dev/null; then
         echo -e "${RED}✗ sudo not available${NC}"
         return 1
     fi
 
-    if sudo chown -R "$CONTAINER_UID_GID" "$MODEL_CACHE_DIR" && \
-       sudo find "$MODEL_CACHE_DIR" -type d -exec chmod 755 {} \; && \
-       sudo find "$MODEL_CACHE_DIR" -type f -exec chmod 644 {} \;; then
+    if sudo chown -R "$CONTAINER_UID_GID" "$MODEL_CACHE_DIR" &&
+        sudo find "$MODEL_CACHE_DIR" -type d -exec chmod 755 {} \; &&
+        sudo find "$MODEL_CACHE_DIR" -type f -exec chmod 644 {} \;; then
         echo -e "${GREEN}✓ Permissions fixed successfully using sudo!${NC}"
         return 0
     else
@@ -144,7 +146,7 @@ fix_permissions_sudo() {
 }
 
 # Try Docker method first
-if command -v docker &> /dev/null; then
+if command -v docker &>/dev/null; then
     if fix_permissions_docker; then
         echo ""
         echo -e "${GREEN}Migration complete!${NC}"

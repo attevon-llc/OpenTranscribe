@@ -31,6 +31,8 @@ GATES: dict[str, tuple[str, str]] = {
     "engine-test": ("test", "pre-push"),
     "engine-doc": ("doc", "pre-push"),
     "engine-deny": ("deny", "pre-push"),
+    "engine-shear": ("shear", "pre-commit"),
+    "engine-lint-ratchet": ("ratchet", "pre-push"),
     "engine-kernels": ("kernels", "pre-commit"),
 }
 

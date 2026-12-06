@@ -58,12 +58,20 @@ SUBJECT_FILES=(
     scripts/tests/fixtures/manifest-fixtures.py
 )
 # Consumed by the unit test above; referenced here so shellcheck sees a use.
-[ "${OT_PRINT_SUBJECT_FILES:-}" = "1" ] && { printf '%s\n' "${SUBJECT_FILES[@]}"; exit 0; }
+[ "${OT_PRINT_SUBJECT_FILES:-}" = "1" ] && {
+    printf '%s\n' "${SUBJECT_FILES[@]}"; exit 0
+}
 
 pass=0
 fail=0
-ok() { echo "  ok   - $1"; pass=$((pass + 1)); }
-bad() { echo "  FAIL - $1"; fail=$((fail + 1)); }
+ok() {
+    echo "  ok   - $1"
+    pass=$((pass + 1))
+}
+bad() {
+    echo "  FAIL - $1"
+    fail=$((fail + 1))
+}
 
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
@@ -92,7 +100,10 @@ for comp in backend lite frontend docs blackwell; do
         continue
     fi
     cap="$(echo "$line" | cut -f2)"
-    [ -n "$cap" ] || { bad "'$comp' has no capability"; missing_cap=1; }
+    [ -n "$cap" ] || {
+        bad "'$comp' has no capability"
+        missing_cap=1
+    }
 done
 [ "$missing_cap" -eq 0 ] && ok "list-platforms declares all 5 components with a non-empty capability"
 
@@ -109,8 +120,8 @@ else
 fi
 
 echo "== 3. ratio check REJECTS the real v0.4.1 backend pair at bound 2.00 =="
-fixture backend-v041-amd64 > "$TMP_ROOT/be-amd64.json"
-fixture backend-v041-arm64 > "$TMP_ROOT/be-arm64.json"
+fixture backend-v041-amd64 >"$TMP_ROOT/be-amd64.json"
+fixture backend-v041-arm64 >"$TMP_ROOT/be-arm64.json"
 rc=0
 out="$(python3 "$CHECKER" check-ratio "$TMP_ROOT/be-amd64.json" "$TMP_ROOT/be-arm64.json" 2.00)" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -129,8 +140,8 @@ else
 fi
 
 echo "== 4. ratio check ACCEPTS the real frontend pair (12 layers each) at bound 1.25 =="
-fixture frontend-amd64 > "$TMP_ROOT/fe-amd64.json"
-fixture frontend-arm64 > "$TMP_ROOT/fe-arm64.json"
+fixture frontend-amd64 >"$TMP_ROOT/fe-amd64.json"
+fixture frontend-arm64 >"$TMP_ROOT/fe-arm64.json"
 rc=0
 out="$(python3 "$CHECKER" check-ratio "$TMP_ROOT/fe-amd64.json" "$TMP_ROOT/fe-arm64.json" 1.25)" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -148,7 +159,7 @@ else
 fi
 
 echo "== 5. index set-equality rejects an EXTRA platform =="
-fixture lite-index-extra-riscv64 > "$TMP_ROOT/idx-extra.json"
+fixture lite-index-extra-riscv64 >"$TMP_ROOT/idx-extra.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/idx-extra.json" "linux/amd64,linux/arm64")" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -158,14 +169,14 @@ else
 fi
 # RED-confirmation-in-reverse: the CORRECT index (no extra platform) must pass the
 # same declared set, proving the rejection above is about the extra platform.
-fixture lite-index-correct > "$TMP_ROOT/idx-correct.json"
+fixture lite-index-correct >"$TMP_ROOT/idx-correct.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/idx-correct.json" "linux/amd64,linux/arm64")" || rc=$?
-[ "$rc" -eq 0 ] && ok "RED confirmed: the correct index (no extra) passes the same check: $out" \
-    || bad "the correct index should pass but did not: $out"
+[ "$rc" -eq 0 ] && ok "RED confirmed: the correct index (no extra) passes the same check: $out" ||
+    bad "the correct index should pass but did not: $out"
 
 echo "== 6. index set-equality rejects a MISSING platform =="
-fixture lite-index-missing-arm64 > "$TMP_ROOT/idx-missing.json"
+fixture lite-index-missing-arm64 >"$TMP_ROOT/idx-missing.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/idx-missing.json" "linux/amd64,linux/arm64")" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -175,7 +186,7 @@ else
 fi
 
 echo "== 7. a leg tag containing 2 platforms is rejected =="
-fixture backend-leg-two-platforms > "$TMP_ROOT/leg-two.json"
+fixture backend-leg-two-platforms >"$TMP_ROOT/leg-two.json"
 rc=0
 out="$(python3 "$CHECKER" check-leg "$TMP_ROOT/leg-two.json" "linux/amd64")" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -184,11 +195,11 @@ else
     ok "leg check rejects a tag declaring more than one platform: $out"
 fi
 # RED confirmation: a genuine single-platform leg matching the expectation passes.
-fixture backend-leg-amd64-only > "$TMP_ROOT/leg-one.json"
+fixture backend-leg-amd64-only >"$TMP_ROOT/leg-one.json"
 rc=0
 out="$(python3 "$CHECKER" check-leg "$TMP_ROOT/leg-one.json" "linux/amd64")" || rc=$?
-[ "$rc" -eq 0 ] && ok "RED confirmed: a real single-platform leg passes the same check: $out" \
-    || bad "a real single-platform leg should pass but did not: $out"
+[ "$rc" -eq 0 ] && ok "RED confirmed: a real single-platform leg passes the same check: $out" ||
+    bad "a real single-platform leg should pass but did not: $out"
 
 echo "== 8. cross-purpose comparison is never attempted =="
 # There is no code path in 80-publish.sh that feeds a backend (full/CUDA) manifest
@@ -240,7 +251,7 @@ else
 fi
 # RED: reverting to the pre-#680 single bare FROM (no ARG TARGETARCH, no per-arch
 # stage) must fail the same check — proves the assertion actually distinguishes them.
-cat > "$TMP_ROOT/Dockerfile.pre680" << 'EOF'
+cat >"$TMP_ROOT/Dockerfile.pre680" <<'EOF'
 FROM davidamacey/diar-native@sha256:83a709be94d0ca06441fa10aea0680f53b03cc10eb3ce11c4eeb84478400567d AS diar-native-bin
 FROM python:3.13-slim-trixie AS builder
 EOF
@@ -269,7 +280,7 @@ red_out="$(
     # global associative array by name after being sourced above — shellcheck
     # cannot see that cross-function use.
     # shellcheck disable=SC2034
-    COMPONENT_PLATFORMS=([backend]="linux/amd64")  # drop lite/frontend/docs/blackwell
+    COMPONENT_PLATFORMS=([backend]="linux/amd64") # drop lite/frontend/docs/blackwell
     assert_platform_table_matches_scan_components
 )"
 red_rc=$?
@@ -280,7 +291,7 @@ else
 fi
 
 echo "== 11. fixture parser ignores architecture: \"unknown\" attestation entries =="
-fixture lite-index-with-attestation > "$TMP_ROOT/idx-attest.json"
+fixture lite-index-with-attestation >"$TMP_ROOT/idx-attest.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/idx-attest.json" "linux/amd64,linux/arm64")" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -313,7 +324,7 @@ echo "== 12. an INDEX fed to check-ratio is CANNOT-CHECK (3), never a ratio verd
 # "ratio=inf exceeds bound" — a verdict drawn from data it never had, which fails
 # even when comparing a healthy index against ITSELF. Measured against the real
 # published opentranscribe-backend:v0.4.1 index before this case existed.
-fixture real-index-amd64-arm64 > "$TMP_ROOT/real-idx.json"
+fixture real-index-amd64-arm64 >"$TMP_ROOT/real-idx.json"
 rc=0
 out="$(python3 "$CHECKER" check-ratio "$TMP_ROOT/real-idx.json" "$TMP_ROOT/real-idx.json" 1.25)" || rc=$?
 if [ "$rc" -eq 3 ]; then
@@ -325,19 +336,19 @@ else
 fi
 # RED confirmation: the SAME call on the per-platform manifests the index points at
 # must produce a real verdict, proving exit 3 above is about the document shape.
-fixture real-manifest-cpu-a > "$TMP_ROOT/real-cpu-a.json"
-fixture real-manifest-cpu-b > "$TMP_ROOT/real-cpu-b.json"
+fixture real-manifest-cpu-a >"$TMP_ROOT/real-cpu-a.json"
+fixture real-manifest-cpu-b >"$TMP_ROOT/real-cpu-b.json"
 rc=0
 out="$(python3 "$CHECKER" check-ratio "$TMP_ROOT/real-cpu-a.json" "$TMP_ROOT/real-cpu-b.json" 1.25)" || rc=$?
-[ "$rc" -eq 0 ] && ok "RED confirmed: the resolved per-platform manifests DO produce a verdict: $out" \
-    || bad "the resolved per-platform manifest pair should pass at 1.25 but exited $rc: $out"
+[ "$rc" -eq 0 ] && ok "RED confirmed: the resolved per-platform manifests DO produce a verdict: $out" ||
+    bad "the resolved per-platform manifest pair should pass at 1.25 but exited $rc: $out"
 # ...and the real #680 pair, in the same real shape, is still rejected.
-fixture real-manifest-amd64 > "$TMP_ROOT/real-be-amd64.json"
-fixture real-manifest-arm64 > "$TMP_ROOT/real-be-arm64.json"
+fixture real-manifest-amd64 >"$TMP_ROOT/real-be-amd64.json"
+fixture real-manifest-arm64 >"$TMP_ROOT/real-be-arm64.json"
 rc=0
 out="$(python3 "$CHECKER" check-ratio "$TMP_ROOT/real-be-amd64.json" "$TMP_ROOT/real-be-arm64.json" 2.00)" || rc=$?
-[ "$rc" -eq 1 ] && ok "the real #680 v0.4.1 pair is rejected as a MISMATCH (exit 1) in the real doc shape: $out" \
-    || bad "expected exit 1 (mismatch) for the real #680 pair, got $rc: $out"
+[ "$rc" -eq 1 ] && ok "the real #680 v0.4.1 pair is rejected as a MISMATCH (exit 1) in the real doc shape: $out" ||
+    bad "expected exit 1 (mismatch) for the real #680 pair, got $rc: $out"
 
 echo "== 13. a document that declares no platform is CANNOT-CHECK, not '0 platforms' =="
 # A bare image manifest (what a builder that pushes no provenance leaves behind)
@@ -352,24 +363,24 @@ else
 fi
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/real-cpu-a.json" "linux/amd64,linux/arm64")" || rc=$?
-[ "$rc" -eq 3 ] && ok "check-index on a platform-less image manifest also reports CANNOT CHECK: $out" \
-    || bad "expected exit 3 from check-index on a platform-less manifest, got $rc: $out"
+[ "$rc" -eq 3 ] && ok "check-index on a platform-less image manifest also reports CANNOT CHECK: $out" ||
+    bad "expected exit 3 from check-index on a platform-less manifest, got $rc: $out"
 
 echo "== 14. malformed / empty input is CANNOT-CHECK (3), not a mismatch (1) =="
-printf 'not json at all' > "$TMP_ROOT/garbage.json"
+printf 'not json at all' >"$TMP_ROOT/garbage.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/garbage.json" "linux/amd64")" || rc=$?
-[ "$rc" -eq 3 ] && ok "malformed JSON exits 3 (cannot check): $out" \
-    || bad "malformed JSON should exit 3, got $rc: $out"
-: > "$TMP_ROOT/empty.json"
+[ "$rc" -eq 3 ] && ok "malformed JSON exits 3 (cannot check): $out" ||
+    bad "malformed JSON should exit 3, got $rc: $out"
+: >"$TMP_ROOT/empty.json"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/empty.json" "linux/amd64")" || rc=$?
-[ "$rc" -eq 3 ] && ok "an empty inspect result exits 3 (cannot check): $out" \
-    || bad "an empty inspect result should exit 3, got $rc: $out"
+[ "$rc" -eq 3 ] && ok "an empty inspect result exits 3 (cannot check): $out" ||
+    bad "an empty inspect result should exit 3, got $rc: $out"
 rc=0
 out="$(python3 "$CHECKER" check-index "$TMP_ROOT/does-not-exist.json" "linux/amd64")" || rc=$?
-[ "$rc" -eq 3 ] && ok "a missing file exits 3 (cannot check): $out" \
-    || bad "a missing file should exit 3, got $rc: $out"
+[ "$rc" -eq 3 ] && ok "a missing file exits 3 (cannot check): $out" ||
+    bad "a missing file should exit 3, got $rc: $out"
 
 echo "== 15. resolve-digest turns an index into the per-platform manifest digest =="
 rc=0
@@ -383,12 +394,12 @@ fi
 # Never the attestation entry, and never a platform the index does not declare.
 rc=0
 out="$(python3 "$CHECKER" resolve-digest "$TMP_ROOT/real-idx.json" "unknown/unknown")" || rc=$?
-[ "$rc" -eq 1 ] && ok "resolve-digest refuses the attestation entry (exit 1, mismatch): $out" \
-    || bad "resolve-digest should not resolve unknown/unknown, got rc=$rc: $out"
+[ "$rc" -eq 1 ] && ok "resolve-digest refuses the attestation entry (exit 1, mismatch): $out" ||
+    bad "resolve-digest should not resolve unknown/unknown, got rc=$rc: $out"
 rc=0
 out="$(python3 "$CHECKER" resolve-digest "$TMP_ROOT/real-cpu-a.json" "linux/amd64")" || rc=$?
-[ "$rc" -eq 3 ] && ok "resolve-digest on a non-index reports CANNOT CHECK (exit 3): $out" \
-    || bad "resolve-digest on a non-index should exit 3, got $rc: $out"
+[ "$rc" -eq 3 ] && ok "resolve-digest on a non-index reports CANNOT CHECK (exit 3): $out" ||
+    bad "resolve-digest on a non-index should exit 3, got $rc: $out"
 
 echo "== 16. 80-publish.sh resolves per-platform manifests before comparing sizes =="
 # Structural, because the functional half needs a registry: the ratio check must be
@@ -437,7 +448,7 @@ echo "== 18. check (a) can still VERIFY a leg that declares no platform in its m
 # a gate. The fallback reads the CONFIG BLOB. Verified against the real published
 # davidamacey/diar-native:0.3.1-cpu: its --raw declares no platform, while
 # `--format '{{json .Image}}'` reports os=linux architecture=amd64.
-fixture image-config-amd64 > "$TMP_ROOT/cfg-amd64.json"
+fixture image-config-amd64 >"$TMP_ROOT/cfg-amd64.json"
 rc=0
 out="$(python3 "$CHECKER" check-image-config "$TMP_ROOT/cfg-amd64.json" "linux/amd64")" || rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -455,7 +466,7 @@ else
     bad "an amd64 config blob checked against linux/arm64 should exit 1, got rc=$rc: $out"
 fi
 # RED 2: a config blob carrying no platform fields must be CANNOT CHECK (3), not a pass.
-fixture image-config-empty > "$TMP_ROOT/cfg-empty.json"
+fixture image-config-empty >"$TMP_ROOT/cfg-empty.json"
 rc=0
 out="$(python3 "$CHECKER" check-image-config "$TMP_ROOT/cfg-empty.json" "linux/amd64")" || rc=$?
 if [ "$rc" -eq 3 ]; then
@@ -489,8 +500,8 @@ echo "== 20. every Dockerfile handed the identity build args DECLARES all three 
 #
 # Derived from the script, not transcribed: the arg names come out of the real function
 # body, so adding a fourth identity arg without declaring it anywhere fails here.
-identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/docker-build-push.sh" \
-                 | grep -oE '"--build-arg" "[A-Z_]+=' | grep -oE '[A-Z_]+' | grep -v BUILD_ARG | sort -u)"
+identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/docker-build-push.sh" |
+    grep -oE '"--build-arg" "[A-Z_]+=' | grep -oE '[A-Z_]+' | grep -v BUILD_ARG | sort -u)"
 if [ -z "$identity_args" ]; then
     bad "could not extract the identity build args from docker-build-push.sh (cannot check)"
 else
@@ -508,7 +519,7 @@ else
     done
     # MUST-FIRE control: the detector must actually notice an undeclared arg. A synthetic
     # Dockerfile declaring only APP_VERSION is the exact pre-#667 state of Dockerfile.lite.
-    printf 'FROM scratch\nARG APP_VERSION=unknown\n' > "$TMP_ROOT/Dockerfile.redcheck"
+    printf 'FROM scratch\nARG APP_VERSION=unknown\n' >"$TMP_ROOT/Dockerfile.redcheck"
     red_undeclared=""
     for a in $identity_args; do
         grep -qE "^ARG[[:space:]]+${a}(=|$)" "$TMP_ROOT/Dockerfile.redcheck" || red_undeclared="$red_undeclared $a"
@@ -562,8 +573,8 @@ else
 fi
 # MUST-STAY-CLEAN: with PLATFORMS unset, local mode must still follow the daemon, or
 # pointing DOCKER_CONTEXT at a native arm64 builder would stop working.
-if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/docker-build-push.sh" \
-     | grep -c "docker version --format")" -gt 0 ]; then
+if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/docker-build-push.sh" |
+    grep -c "docker version --format")" -gt 0 ]; then
     ok "with PLATFORMS unset, local mode still derives the arch from the daemon it is pointed at"
 else
     bad "local mode no longer falls back to the daemon's arch — DOCKER_CONTEXT=remote-arm64 would break"
@@ -574,7 +585,7 @@ echo "== 23. BUILD_MODE=local + multi-platform PLATFORMS is refused up front, no
 # nothing; failing inside buildx costs both builds first. Exit 2 = misuse, per the release
 # pipeline's stable exit codes.
 out="$(cd "$REPO_ROOT" && BUILD_MODE=local PLATFORMS=linux/amd64,linux/arm64 \
-        ./scripts/docker-build-push.sh lite 2>&1)"
+    ./scripts/docker-build-push.sh lite 2>&1)"
 rc=$?
 if [ "$rc" -eq 2 ]; then
     ok "multi-platform local build is refused with exit 2 (misuse)"
@@ -633,7 +644,7 @@ fi
     cd "$TMP_ROOT" || exit 9
     mkdir -p scripts/release scripts
     cp "$REPO_ROOT/scripts/release/published-repos.sh" scripts/release/
-    printf '#!/bin/bash\nexit 0\n' > scripts/security-scan.sh   # emits nothing
+    printf '#!/bin/bash\nexit 0\n' >scripts/security-scan.sh # emits nothing
     chmod +x scripts/security-scan.sh
     # EXPORTED, not prefixed — a prefix assignment on `source` does not survive into the
     # later function call, so the function would resolve the REAL security-scan.sh and
@@ -659,8 +670,8 @@ fi
 for stage in 90-promote.sh 95-finish.sh; do
     # Comments stripped: 95-finish.sh quotes the broken `done < <(...)` form in the note
     # explaining why it is not used, and matching that would make this permanently red.
-    if [ "$(sed 's/#.*//' "$REPO_ROOT/scripts/release/$stage" \
-         | grep -cE 'done[[:space:]]*<[[:space:]]*<\([[:space:]]*release_published_repos')" -gt 0 ]; then
+    if [ "$(sed 's/#.*//' "$REPO_ROOT/scripts/release/$stage" |
+        grep -cE 'done[[:space:]]*<[[:space:]]*<\([[:space:]]*release_published_repos')" -gt 0 ]; then
         bad "$stage pipes the helper in via process substitution — its exit 3 cannot reach the stage, so an underivable list PASSES"
     else
         ok "$stage does not consume the helper through a subshell"
@@ -683,15 +694,15 @@ for stage in 90-promote.sh 95-finish.sh; do
     # a pattern that MATCHED. Here that inverts "the stage propagates its could-not-derive
     # exit" into "it does not" for the first shape and then falls through to the second,
     # i.e. a silently size-dependent check of a release gate.
-    if [ "$(printf '%s\n' "$stage_code" \
-         | grep -cE 'repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*exit')" -gt 0 ]; then
+    if [ "$(printf '%s\n' "$stage_code" |
+        grep -cE 'repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*exit')" -gt 0 ]; then
         propagates=direct
     else
-        rc_var="$(printf '%s\n' "$stage_code" \
-            | sed -nE 's/.*repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*([A-Za-z_][A-Za-z_0-9]*)=\$\?.*/\1/p' \
-            | head -1)"
-        if [ -n "$rc_var" ] && [ "$(printf '%s\n' "$stage_code" \
-             | grep -cE "(exit|fail_out)[[:space:]]+\"?\\\$(\{)?${rc_var}(\})?\"?")" -gt 0 ]; then
+        rc_var="$(printf '%s\n' "$stage_code" |
+            sed -nE 's/.*repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*([A-Za-z_][A-Za-z_0-9]*)=\$\?.*/\1/p' |
+            head -1)"
+        if [ -n "$rc_var" ] && [ "$(printf '%s\n' "$stage_code" |
+            grep -cE "(exit|fail_out)[[:space:]]+\"?\\\$(\{)?${rc_var}(\})?\"?")" -gt 0 ]; then
             propagates="via \$${rc_var}"
         fi
     fi
@@ -711,20 +722,20 @@ while IFS= read -r line; do :; done <<< "$repos_tsv"'
 control_ok_direct='repos_tsv="$(release_published_repos_or_die)" || exit $?'
 control_ok_var='repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
 exit "$list_rc"'
-check_propagation() {   # echoes yes/no for a code string
+check_propagation() { # echoes yes/no for a code string
     # Must stay byte-for-byte the same shape as the loop above, `grep -c` included: this is
     # the control that proves that check can fail, so a divergence here means the control is
     # exercising a different predicate than the thing it controls.
     local code="$1" rc_var
-    if [ "$(printf '%s\n' "$code" \
-         | grep -cE 'repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*exit')" -gt 0 ]; then
+    if [ "$(printf '%s\n' "$code" |
+        grep -cE 'repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*exit')" -gt 0 ]; then
         echo yes; return
     fi
-    rc_var="$(printf '%s\n' "$code" \
-        | sed -nE 's/.*repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*([A-Za-z_][A-Za-z_0-9]*)=\$\?.*/\1/p' \
-        | head -1)"
-    if [ -n "$rc_var" ] && [ "$(printf '%s\n' "$code" \
-         | grep -cE "(exit|fail_out)[[:space:]]+\"?\\\$(\{)?${rc_var}(\})?\"?")" -gt 0 ]; then
+    rc_var="$(printf '%s\n' "$code" |
+        sed -nE 's/.*repos_tsv="\$\(release_published_repos_or_die\)"[[:space:]]*\|\|[[:space:]]*([A-Za-z_][A-Za-z_0-9]*)=\$\?.*/\1/p' |
+        head -1)"
+    if [ -n "$rc_var" ] && [ "$(printf '%s\n' "$code" |
+        grep -cE "(exit|fail_out)[[:space:]]+\"?\\\$(\{)?${rc_var}(\})?\"?")" -gt 0 ]; then
         echo yes; return
     fi
     echo no
@@ -755,7 +766,7 @@ fi
 # The selector string must be the exact one the ASR guard compares against, or the stack
 # runs the lite image while the code believes a local model is available.
 guard_str="$(grep -oE 'DEPLOYMENT_MODE\.lower\(\) == "[a-z]+"' \
-             "$REPO_ROOT/backend/app/services/asr/factory.py" | grep -oE '"[a-z]+"' | tr -d '"')"
+    "$REPO_ROOT/backend/app/services/asr/factory.py" | grep -oE '"[a-z]+"' | tr -d '"')"
 if [ "$guard_str" = "lite" ]; then
     ok "asr/factory.py's guard compares against the same literal 'lite' the installer writes"
 else

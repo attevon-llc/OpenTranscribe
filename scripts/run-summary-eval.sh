@@ -57,28 +57,61 @@ usage() { sed -n '2,/^# Arm text never/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --fresh)          FRESH_NAME="${2:?--fresh needs a name}"; shift ;;
-        --port-offset)    PORT_OFFSET="${2:?--port-offset needs a number}"; shift ;;
-        --arm)            ARMS+=("${2:?--arm needs NAME=SPEC}"); shift ;;
-        --inputs)         INPUTS="${2:?}"; shift ;;
-        --runs)           RUNS="${2:?}"; shift ;;
-        --judge)          JUDGE="${2:?}"; shift ;;
-        --keep-stack)     KEEP_STACK=true ;;
-        --llm-base-url)   EXTERNAL_URL="${2:?}"; shift ;;
-        --budget-hours)   BUDGET_HOURS="${2:?}"; shift ;;
-        --concurrency)    CONCURRENCY="${2:?--concurrency needs a number}"; shift ;;
-        --resume-dir)     RESUME_DIR="${2:?}"; shift ;;
-        --remote-leg)     REMOTE_LEG=true ;;
-        --dry-run)        DRY_RUN=true ;;
-        -h|--help)        usage; exit 0 ;;
-        *) echo "error: unknown option: $1" >&2; usage >&2; exit "$EXIT_MISUSE" ;;
+        --fresh)
+            FRESH_NAME="${2:?--fresh needs a name}"; shift
+            ;;
+        --port-offset)
+            PORT_OFFSET="${2:?--port-offset needs a number}"; shift
+            ;;
+        --arm)
+            ARMS+=("${2:?--arm needs NAME=SPEC}"); shift
+            ;;
+        --inputs)
+            INPUTS="${2:?}"; shift
+            ;;
+        --runs)
+            RUNS="${2:?}"; shift
+            ;;
+        --judge)
+            JUDGE="${2:?}"; shift
+            ;;
+        --keep-stack) KEEP_STACK=true ;;
+        --llm-base-url)
+            EXTERNAL_URL="${2:?}"; shift
+            ;;
+        --budget-hours)
+            BUDGET_HOURS="${2:?}"; shift
+            ;;
+        --concurrency)
+            CONCURRENCY="${2:?--concurrency needs a number}"; shift
+            ;;
+        --resume-dir)
+            RESUME_DIR="${2:?}"; shift
+            ;;
+        --remote-leg) REMOTE_LEG=true ;;
+        --dry-run) DRY_RUN=true ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            echo "error: unknown option: $1" >&2
+            usage >&2; exit "$EXIT_MISUSE"
+            ;;
     esac
     shift
 done
 
-case "$INPUTS" in gate|dev|smoke) ;; *) echo "error: --inputs must be gate, dev or smoke" >&2; exit "$EXIT_MISUSE" ;; esac
-[[ "$CONCURRENCY" =~ ^[1-9][0-9]*$ ]] || { echo "error: --concurrency must be a positive integer" >&2; exit "$EXIT_MISUSE"; }
-case "$JUDGE" in haiku|none) ;; *) echo "error: --judge must be haiku or none" >&2; exit "$EXIT_MISUSE" ;; esac
+case "$INPUTS" in gate | dev | smoke) ;; *)
+    echo "error: --inputs must be gate, dev or smoke" >&2; exit "$EXIT_MISUSE"
+    ;;
+esac
+[[ "$CONCURRENCY" =~ ^[1-9][0-9]*$ ]] || {
+    echo "error: --concurrency must be a positive integer" >&2; exit "$EXIT_MISUSE"
+}
+case "$JUDGE" in haiku | none) ;; *)
+    echo "error: --judge must be haiku or none" >&2; exit "$EXIT_MISUSE"
+    ;;
+esac
 if [[ ${#ARMS[@]} -lt 2 ]]; then
     echo "error: --arm old=... and --arm new=... are both required" >&2
     exit "$EXIT_MISUSE"
@@ -91,11 +124,11 @@ fi
 
 GPU_ID="${LLM_TEST_GPU_DEVICE_ID:-2}"
 BASE_PORT="${LLM_TEST_PORT:-5195}"
-LLM_PORT=$(( BASE_PORT + ${PORT_OFFSET:-0} ))
+LLM_PORT=$((BASE_PORT + ${PORT_OFFSET:-0}))
 LLM_URL="${EXTERNAL_URL:-http://localhost:$LLM_PORT/v1}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="${RESUME_DIR:-$WORK_DIR/runs/$STAMP-$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
-LOCK_DIR="$WORK_DIR/lock/$( [[ "$INPUTS" == smoke ]] && echo gate || echo "$INPUTS" )"
+LOCK_DIR="$WORK_DIR/lock/$([[ "$INPUTS" == smoke ]] && echo gate || echo "$INPUTS")"
 SMOKE_DIR="$RUN_DIR/smoke"
 
 ARM_ARGS=()
@@ -110,12 +143,18 @@ say() { echo "==> $*"; }
 # Every command goes through run(): under --dry-run it is printed and not executed.
 run() {
     if $DRY_RUN; then
-        printf '    $'; printf ' %q' "$@"; printf '\n'
+        printf '    $'
+        printf ' %q' "$@"
+        printf '\n'
         return 0
     fi
     "$@"
 }
-step() { STEP=$((STEP + 1)); echo; say "step $STEP: $*"; }
+step() {
+    STEP=$((STEP + 1))
+    echo
+    say "step $STEP: $*"
+}
 
 # ------------------------------------------------------------------------------ teardown
 teardown() {
@@ -127,14 +166,14 @@ teardown() {
         if $STACK_STARTED_BY_US || [[ -n "$FRESH_NAME" ]]; then
             local c
             c="$(docker ps -a --filter "label=com.docker.compose.project=otfresh-$FRESH_NAME" \
-                 --filter "label=com.docker.compose.service=llm-test-vllm" --format '{{.Names}}' 2>/dev/null | head -1)"
+                --filter "label=com.docker.compose.service=llm-test-vllm" --format '{{.Names}}' 2>/dev/null | head -1)"
             [[ -n "$c" ]] && docker logs --tail 200 "$c" >"$RUN_DIR/diagnostics/vllm.tail" 2>&1
         fi
-        [[ -f "$RUN_DIR/records.jsonl" ]] && tail -n 3 "$RUN_DIR/records.jsonl" \
-            | "$PY" -c 'import json,sys
+        [[ -f "$RUN_DIR/records.jsonl" ]] && tail -n 3 "$RUN_DIR/records.jsonl" |
+            "$PY" -c 'import json,sys
 for l in sys.stdin:
     r=json.loads(l); print(r["cell_id"], r["status"], r["void_reason"], r["error"])' \
-            >"$RUN_DIR/diagnostics/last_records.txt" 2>&1
+                >"$RUN_DIR/diagnostics/last_records.txt" 2>&1
         say "diagnostics written to $RUN_DIR/diagnostics (exit $rc)"
     fi
     if $STACK_STARTED_BY_US && ! $KEEP_STACK; then
@@ -158,8 +197,8 @@ gpu_check() {
         printf '    $ nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader   (read-only; run for the dry-run too)\n'
     fi
     local row used util apps
-    row="$(nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader,nounits 2>/dev/null \
-           | awk -F', *' -v id="$GPU_ID" '$1 == id')"
+    row="$(nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader,nounits 2>/dev/null |
+        awk -F', *' -v id="$GPU_ID" '$1 == id')"
     if [[ -z "$row" ]]; then
         echo "error: nvidia-smi reports no GPU $GPU_ID" >&2
         return "$EXIT_PRECONDITION"
@@ -189,8 +228,12 @@ vllm_up() { curl -sf "$LLM_URL/models" >/dev/null 2>&1; }
 
 start_stack() {
     if [[ -n "$EXTERNAL_URL" ]]; then
-        if $DRY_RUN; then echo "    (would require a vLLM answering at $LLM_URL)"; return 0; fi
-        vllm_up || { echo "error: no vLLM answering at $LLM_URL" >&2; return "$EXIT_PRECONDITION"; }
+        if $DRY_RUN; then
+            echo "    (would require a vLLM answering at $LLM_URL)"; return 0
+        fi
+        vllm_up || {
+            echo "error: no vLLM answering at $LLM_URL" >&2; return "$EXIT_PRECONDITION"
+        }
         say "using the vLLM at $LLM_URL (not managed by this script)"
         return 0
     fi
@@ -209,8 +252,10 @@ start_stack() {
     fi
     STACK_STARTED_BY_US=true
     run "$REPO_ROOT/opentr.sh" start dev --fresh "$FRESH_NAME" ${OPENTR_PORT_ARGS[@]+"${OPENTR_PORT_ARGS[@]}"} --with-llm-test || return "$EXIT_PRECONDITION"
-    if $DRY_RUN; then echo "    (then waits up to 15 min for $LLM_URL/models)"; return 0; fi
-    local deadline=$(( $(date +%s) + 900 ))
+    if $DRY_RUN; then
+        echo "    (then waits up to 15 min for $LLM_URL/models)"; return 0
+    fi
+    local deadline=$(($(date +%s) + 900))
     until vllm_up; do
         if [[ $(date +%s) -ge $deadline ]]; then
             echo "error: the vLLM did not answer within 15 min at $LLM_URL" >&2
@@ -231,7 +276,7 @@ ensure_lock() {
         say "using the existing slice lock $LOCK_DIR/inputs.lock.json (run verifies every chunk hash against it)"
         return 0
     fi
-    bench plan-slices --inputs "$( [[ "$INPUTS" == smoke ]] && echo gate || echo "$INPUTS" )" --out "$LOCK_DIR"
+    bench plan-slices --inputs "$([[ "$INPUTS" == smoke ]] && echo gate || echo "$INPUTS")" --out "$LOCK_DIR"
 }
 
 smoke() {
@@ -252,7 +297,8 @@ measure() {
     local resume=() noctl=() strict=()
     if [[ "$INPUTS" == smoke ]]; then
         # A wiring check: no control arms, no replay or judge, and an error cell is a failure.
-        noctl=(--no-controls); strict=(--fail-on-error)
+        noctl=(--no-controls)
+        strict=(--fail-on-error)
     fi
     [[ -n "$RESUME_DIR" ]] && resume=(--resume)
     local image
@@ -285,9 +331,10 @@ echo "run dir: $RUN_DIR   lock: $LOCK_DIR"
 $DRY_RUN && echo "(--dry-run: every command below is printed, none is executed)"
 
 step "GPU check"
-gpu_check; rc=$?
+gpu_check
+rc=$?
 if [[ $rc -eq $EXIT_MISUSE ]]; then
-    exit "$rc"  # a configuration error, not a state of the host: refused even for a dry-run
+    exit "$rc" # a configuration error, not a state of the host: refused even for a dry-run
 elif [[ $rc -ne 0 ]]; then
     $DRY_RUN && echo "    (dry-run: a real run would stop here with exit $rc)" || exit "$rc"
 fi

@@ -31,8 +31,8 @@ _patch_lib_had_e="$-"
 # shellcheck source=scripts/release-tests/lib/versions.sh
 source "$PATCH_LIB_DIR/../release-tests/lib/versions.sh"
 case "$_patch_lib_had_e" in
-    *e*) ;;                 # caller already had -e — leave it on
-    *)   set +e ;;          # caller deliberately did not — versions.sh must not turn it on
+    *e*) ;;      # caller already had -e — leave it on
+    *) set +e ;; # caller deliberately did not — versions.sh must not turn it on
 esac
 unset _patch_lib_had_e
 
@@ -45,7 +45,8 @@ unset _patch_lib_had_e
 # ("what changed since the last tag" is a question about git, not about what
 # got published).
 patch_base_tag() {
-    local to; to="$(ver_normalize "$1")" || return 1
+    local to
+    to="$(ver_normalize "$1")" || return 1
     local tag
     while read -r tag; do
         [[ -n "$tag" ]] || continue
@@ -66,21 +67,33 @@ patch_base_tag() {
 # once and reused by patch_rehearsal_waivable so callers never resolve it
 # twice and risk two different answers within one invocation).
 patch_release_kind() {
-    local to_v; to_v="$(ver_normalize "$1")" || { echo unknown; return 0; }
+    local to_v
+    to_v="$(ver_normalize "$1")" || {
+        echo unknown; return 0
+    }
     local base="${2:-}"
     if [[ -z "$base" ]]; then
-        base="$(patch_base_tag "$to_v")" || { echo unknown; return 0; }
+        base="$(patch_base_tag "$to_v")" || {
+            echo unknown; return 0
+        }
     fi
-    base="$(ver_normalize "$base")" || { echo unknown; return 0; }
+    base="$(ver_normalize "$base")" || {
+        echo unknown; return 0
+    }
 
-    local to; to="$(ver_semver "$to_v")"
+    local to
+    to="$(ver_semver "$to_v")"
     base="$(ver_semver "$base")"
-    ver_is_valid "$to" || { echo unknown; return 0; }
-    ver_is_valid "$base" || { echo unknown; return 0; }
+    ver_is_valid "$to" || {
+        echo unknown; return 0
+    }
+    ver_is_valid "$base" || {
+        echo unknown; return 0
+    }
 
     local to_major to_minor to_patch base_major base_minor base_patch
-    IFS='.' read -r to_major to_minor to_patch <<< "$to"
-    IFS='.' read -r base_major base_minor base_patch <<< "$base"
+    IFS='.' read -r to_major to_minor to_patch <<<"$to"
+    IFS='.' read -r base_major base_minor base_patch <<<"$base"
 
     if [[ "$to_major" != "$base_major" ]]; then
         echo major
@@ -157,7 +170,10 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
 #   - `git diff` itself fails -> same refusal, for the same reason.
 #   - the diff touches any PATCH_REHEARSAL_TRIGGERS entry -> full evidence.
 patch_rehearsal_waivable() {
-    local to; to="$(ver_normalize "$1")" || { echo "invalid version: $1" >&2; return 1; }
+    local to
+    to="$(ver_normalize "$1")" || {
+        echo "invalid version: $1" >&2; return 1
+    }
 
     local base
     base="$(patch_base_tag "$to")" || {
@@ -165,7 +181,8 @@ patch_rehearsal_waivable() {
         return 1
     }
 
-    local kind; kind="$(patch_release_kind "$to" "$base")"
+    local kind
+    kind="$(patch_release_kind "$to" "$base")"
     if [[ "$kind" != "patch" ]]; then
         echo "$to is a '$kind' release relative to $base, not a patch" >&2
         return 1
@@ -183,7 +200,7 @@ patch_rehearsal_waivable() {
 
     local trigger
     for trigger in "${PATCH_REHEARSAL_TRIGGERS[@]}"; do
-        if grep -qF -- "$trigger" <<< "$diff_files"; then
+        if grep -qF -- "$trigger" <<<"$diff_files"; then
             echo "diff touches '$trigger' — full rehearsal required" >&2
             return 1
         fi

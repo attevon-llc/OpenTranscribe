@@ -26,7 +26,7 @@ const OUTPUT: &str = "THIRD_PARTY_LICENSES.md";
 
 /// What can go wrong while generating or checking the inventory.
 #[derive(Debug, thiserror::Error)]
-pub enum LicencesError {
+pub(crate) enum LicencesError {
     /// cargo-about could not be started (usually: not installed).
     #[error(
         "cannot run `cargo about` (install it with `cargo install cargo-about --locked --features cli`): {0}"
@@ -55,7 +55,7 @@ pub enum LicencesError {
 ///
 /// Returns a [`LicencesError`] when cargo-about is missing or fails, the file cannot be
 /// accessed, or (with `check`) the committed file differs from a fresh run.
-pub fn run(root: &Path, check: bool) -> Result<(), LicencesError> {
+pub(crate) fn run(root: &Path, check: bool) -> Result<(), LicencesError> {
     let output = Command::new("cargo")
         .args(ABOUT_ARGS)
         .current_dir(root)

@@ -124,7 +124,7 @@ fn segs(turns: &[ot_engine_diar::types::Turn]) -> Vec<Seg> {
 
 fn timings(t: &StageTimings) -> Value {
     json!({
-        "seconds": t.seconds.iter().map(|(s, v)| (s.as_str(), *v)).collect::<std::collections::BTreeMap<_, _>>(),
+        "seconds": t.seconds.iter().map(|(s, v)| (s.as_str(), *v)).collect::<BTreeMap<_, _>>(),
         "transfer": {
             "h2d_bytes": t.transfer.h2d_bytes,
             "d2h_bytes": t.transfer.d2h_bytes,

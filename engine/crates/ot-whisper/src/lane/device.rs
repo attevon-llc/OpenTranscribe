@@ -21,7 +21,7 @@ use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 
 /// A window starting in a group: everything admission writes (plan section 5.0, "admission").
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupStart {
     /// The group.
     pub group: usize,
@@ -50,7 +50,7 @@ pub struct ReplayStart {
 }
 
 /// One write of admission.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupWrite {
     /// Start a window: reset the group's rows and counters and write its prompt and `ctl`.
     Start(GroupStart),
@@ -82,7 +82,7 @@ pub enum Launch {
 }
 
 /// What a check reads of every row and group.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LaneMirror {
     /// `flags`, `[R]`.
     pub flags: Vec<u32>,

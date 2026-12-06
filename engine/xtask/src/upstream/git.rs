@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A failed `git` call.
 #[derive(Debug, thiserror::Error)]
-pub enum GitError {
+pub(super) enum GitError {
     /// `git` could not be started.
     #[error("cannot run git: {0}")]
     Spawn(#[source] std::io::Error),
@@ -34,7 +34,7 @@ pub enum GitError {
 /// # Errors
 ///
 /// [`GitError`] when git cannot start or exits non-zero.
-pub fn git(
+pub(super) fn git(
     dir: &Path,
     args: &[&str],
     envs: &[(&str, &Path)],
@@ -70,7 +70,7 @@ pub fn git(
 }
 
 /// A scratch directory removed when dropped.
-pub struct Scratch(PathBuf);
+pub(super) struct Scratch(PathBuf);
 
 impl Scratch {
     /// Creates a fresh, empty directory in the system temp dir.
@@ -78,7 +78,7 @@ impl Scratch {
     /// # Errors
     ///
     /// [`GitError::Scratch`] when it cannot be created.
-    pub fn new() -> Result<Self, GitError> {
+    pub(super) fn new() -> Result<Self, GitError> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let path = std::env::temp_dir().join(format!(
             "ot-upstream-check-{}-{}",
@@ -91,7 +91,7 @@ impl Scratch {
 
     /// The directory.
     #[must_use]
-    pub fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -110,7 +110,7 @@ impl Drop for Scratch {
 ///
 /// [`GitError`] when the clone, the commit lookup or a patch fails; a patch that does not apply
 /// cleanly is an error naming the file.
-pub fn replay(
+pub(super) fn replay(
     scratch: &Scratch,
     source: &str,
     tag: &str,

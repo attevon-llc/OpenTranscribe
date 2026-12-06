@@ -759,7 +759,7 @@ class ClassifyRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class ClassifyReply(_message.Message):
+class ClassifyResponse(_message.Message):
     __slots__ = ("model_revision", "items")
     MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
     ITEMS_FIELD_NUMBER: _ClassVar[int]
@@ -796,7 +796,7 @@ class RerankRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, model_id: _Optional[str] = ..., query: _Optional[str] = ..., passages: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class RerankReply(_message.Message):
+class RerankResponse(_message.Message):
     __slots__ = ("model_revision", "logits")
     MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
     LOGITS_FIELD_NUMBER: _ClassVar[int]
@@ -818,7 +818,7 @@ class EmbedTextRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class EmbedTextReply(_message.Message):
+class EmbedTextResponse(_message.Message):
     __slots__ = ("model_revision", "vectors", "prompt_tokens")
     MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
     VECTORS_FIELD_NUMBER: _ClassVar[int]
@@ -856,7 +856,7 @@ class NerRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., labels: _Optional[_Iterable[str]] = ..., threshold: _Optional[float] = ..., flat_ner: _Optional[bool] = ..., multi_label: _Optional[bool] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class NerReply(_message.Message):
+class NerResponse(_message.Message):
     __slots__ = ("model_revision", "items")
     MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
     ITEMS_FIELD_NUMBER: _ClassVar[int]
@@ -864,7 +864,7 @@ class NerReply(_message.Message):
     items: _containers.RepeatedCompositeFieldContainer[TextSpans]
     def __init__(self, model_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[TextSpans, _Mapping]]] = ...) -> None: ...
 
-class PiiRequest(_message.Message):
+class DetectPiiRequest(_message.Message):
     __slots__ = ("texts", "language", "use_ner", "ner_model_id", "priority", "fairness_key", "required_features")
     TEXTS_FIELD_NUMBER: _ClassVar[int]
     LANGUAGE_FIELD_NUMBER: _ClassVar[int]
@@ -882,7 +882,7 @@ class PiiRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, texts: _Optional[_Iterable[str]] = ..., language: _Optional[str] = ..., use_ner: _Optional[bool] = ..., ner_model_id: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class PiiReply(_message.Message):
+class DetectPiiResponse(_message.Message):
     __slots__ = ("pii_revision", "items")
     PII_REVISION_FIELD_NUMBER: _ClassVar[int]
     ITEMS_FIELD_NUMBER: _ClassVar[int]
@@ -924,7 +924,7 @@ class SentencesRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, texts: _Optional[_Iterable[str]] = ..., language: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class SentencesReply(_message.Message):
+class SentencesResponse(_message.Message):
     __slots__ = ("splitter_revision", "items")
     SPLITTER_REVISION_FIELD_NUMBER: _ClassVar[int]
     ITEMS_FIELD_NUMBER: _ClassVar[int]

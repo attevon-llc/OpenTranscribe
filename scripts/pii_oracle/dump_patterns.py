@@ -1,4 +1,4 @@
-"""Oracle for ot-pii: v0.7.0's whole Presidio analyzer, spaCy NER included (CPU).
+r"""Oracle for ot-pii: v0.7.0's whole Presidio analyzer, spaCy NER included (CPU).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/pii_oracle/dump_patterns.py [--sets pii300,adv,gliner,b3,b3v070,e21,nemo500]
@@ -107,6 +107,7 @@ def _v070_turns() -> list[dict[str, str]]:
 
 
 def set_units(name: str) -> list[dict[str, str]]:
+    """Return the text units of the named input set."""
     import adversarial
 
     if name == 'adv':
@@ -124,14 +125,17 @@ def set_units(name: str) -> list[dict[str, str]]:
 
 
 def chunks(units: list[dict[str, str]], size: int) -> list[dict[str, Any]]:
+    """Cut ``units`` into chunks of ``size`` characters."""
     import oracle_common as oc
 
     return oc.chunked(units, size)
 
 
 def _row(result: Any) -> list[Any]:
-    """``[entity, start, end, score, recognizer, score bits]``; the IEEE bits make the score
-    comparison independent of any JSON float parser."""
+    """Return ``[entity, start, end, score, recognizer, score bits]`` for one result.
+
+    The IEEE bits make the score comparison independent of any JSON float parser.
+    """
     meta = result.recognition_metadata or {}
     score = float(result.score)
     bits = struct.pack('>d', score).hex()
@@ -169,9 +173,12 @@ def _chunk_row(
     chunk: dict[str, Any],
     extra: Callable[[], dict[str, Any]] = dict,
 ) -> dict[str, Any]:
-    """One chunk's record: the full analyzer's kept rows, checked against the ported-only
-    analyzer on the same NLP artifacts (the scope proof); ``extra()`` adds fields read after
-    the analysis, before ``results``."""
+    """Build one chunk's record.
+
+    It holds the full analyzer's kept rows, checked against the ported-only analyzer on the same
+    NLP artifacts (the scope proof); ``extra()`` adds fields read after the analysis, before
+    ``results``.
+    """
     artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
     got = [
         _row(r) for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
@@ -192,6 +199,7 @@ def _chunk_row(
 
 
 def analyse(names: list[str]) -> dict[str, Any]:
+    """Analyse the named input sets with the full and the ported-only analyzers."""
     from app.services.redaction.detectors import pii_presidio
 
     def plain() -> Any:
@@ -257,6 +265,7 @@ def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 def validators() -> dict[str, Any]:
+    """Run each predefined validator over the adversarial inputs and record the outcomes."""
     from presidio_analyzer.predefined_recognizers import (
         CreditCardRecognizer,
         EmailRecognizer,
@@ -291,6 +300,7 @@ def validators() -> dict[str, Any]:
 
 
 def phones() -> list[dict[str, Any]]:
+    """Parse the adversarial phone inputs with phonenumbers in each region and record the results."""
     import adversarial
     import phonenumbers
 
@@ -320,6 +330,7 @@ def _write(path: Path, data: Any) -> str:
 
 
 def main() -> int:
+    """Dump the pattern-recognizer, validator and phone oracle outputs."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     parser.add_argument('--sets', default='pii300,adv,gliner,b3,b3v070,e21,nemo500')
     parser.add_argument('--work', type=Path, default=None, help='third-party output directory')

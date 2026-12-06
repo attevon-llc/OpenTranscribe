@@ -10,16 +10,16 @@ use safetensors::{Dtype, SafeTensors};
 use serde_json::Value;
 
 /// One oracle's fixture directory, read once.
-pub struct Fixture {
+pub(crate) struct Fixture {
     dir: &'static str,
     bytes: OnceLock<Vec<u8>>,
     meta: OnceLock<Value>,
 }
 
 /// `tests/fixtures/kernel_refs/`.
-pub static KERNEL_REFS: Fixture = Fixture::new("kernel_refs");
+pub(crate) static KERNEL_REFS: Fixture = Fixture::new("kernel_refs");
 /// `tests/fixtures/lstm_refs/`.
-pub static LSTM_REFS: Fixture = Fixture::new("lstm_refs");
+pub(crate) static LSTM_REFS: Fixture = Fixture::new("lstm_refs");
 
 impl Fixture {
     const fn new(dir: &'static str) -> Self {
@@ -42,7 +42,7 @@ impl Fixture {
     }
 
     /// The parameters of `case`.
-    pub fn case(&self, name: &str) -> Value {
+    pub(crate) fn case(&self, name: &str) -> Value {
         let meta = self.meta.get_or_init(|| {
             serde_json::from_str(&std::fs::read_to_string(self.path().join("refs.json")).unwrap())
                 .unwrap()
@@ -63,7 +63,7 @@ impl Fixture {
     }
 
     /// An F32 tensor, flattened.
-    pub fn f32s(&self, name: &str) -> Vec<f32> {
+    pub(crate) fn f32s(&self, name: &str) -> Vec<f32> {
         self.raw(name, Dtype::F32)
             .into_iter()
             .map(f32::from_le_bytes)
@@ -71,7 +71,7 @@ impl Fixture {
     }
 
     /// An I32 tensor, flattened.
-    pub fn i32s(&self, name: &str) -> Vec<i32> {
+    pub(crate) fn i32s(&self, name: &str) -> Vec<i32> {
         self.raw(name, Dtype::I32)
             .into_iter()
             .map(i32::from_le_bytes)
@@ -79,7 +79,7 @@ impl Fixture {
     }
 
     /// Whether the fixture has a tensor `name`.
-    pub fn has(&self, name: &str) -> bool {
+    pub(crate) fn has(&self, name: &str) -> bool {
         SafeTensors::deserialize(self.bytes())
             .unwrap()
             .tensor(name)
@@ -88,12 +88,12 @@ impl Fixture {
 }
 
 /// The parameters of `case` in `kernel_refs/`.
-pub fn case(name: &str) -> Value {
+pub(crate) fn case(name: &str) -> Value {
     KERNEL_REFS.case(name)
 }
 
 /// A `usize` parameter.
-pub fn int(case: &Value, key: &str) -> usize {
+pub(crate) fn int(case: &Value, key: &str) -> usize {
     usize::try_from(
         case[key]
             .as_u64()
@@ -103,7 +103,7 @@ pub fn int(case: &Value, key: &str) -> usize {
 }
 
 /// The `lens` parameter.
-pub fn lens(case: &Value) -> Vec<u32> {
+pub(crate) fn lens(case: &Value) -> Vec<u32> {
     case["lens"]
         .as_array()
         .unwrap()
@@ -113,16 +113,16 @@ pub fn lens(case: &Value) -> Vec<u32> {
 }
 
 /// An F32 tensor of `kernel_refs/`, flattened.
-pub fn f32s(name: &str) -> Vec<f32> {
+pub(crate) fn f32s(name: &str) -> Vec<f32> {
     KERNEL_REFS.f32s(name)
 }
 
 /// An I32 tensor of `kernel_refs/`, flattened.
-pub fn i32s(name: &str) -> Vec<i32> {
+pub(crate) fn i32s(name: &str) -> Vec<i32> {
     KERNEL_REFS.i32s(name)
 }
 
 /// Whether `kernel_refs/` has a tensor `name`.
-pub fn has(name: &str) -> bool {
+pub(crate) fn has(name: &str) -> bool {
     KERNEL_REFS.has(name)
 }

@@ -10,7 +10,7 @@ use ot_whisper::kernels::leg::goldens::Goldens;
 /// # Panics
 ///
 /// When the fixture is missing or malformed.
-pub fn goldens() -> Goldens {
+pub(crate) fn goldens() -> Goldens {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ct2_search.json");
     match Goldens::load(&path) {
         Ok(goldens) => goldens,
@@ -19,11 +19,11 @@ pub fn goldens() -> Goldens {
 }
 
 /// xorshift64: reproducible inputs without a dependency.
-pub struct Rng(pub u64);
+pub(crate) struct Rng(pub u64);
 
 impl Rng {
     /// The next 64 random bits.
-    pub fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         let mut x = self.0.max(1);
         x ^= x << 13;
         x ^= x >> 7;
@@ -33,12 +33,12 @@ impl Rng {
     }
 
     /// A random word.
-    pub fn word(&mut self) -> u32 {
+    pub(crate) fn word(&mut self) -> u32 {
         (self.next() >> 32) as u32
     }
 
     /// A value in `0..n`.
-    pub fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
 }

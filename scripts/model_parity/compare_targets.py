@@ -41,6 +41,7 @@ def _outputs(directory: Path) -> dict[str, Any]:
 
 
 def view_toxicity(directory: Path) -> dict[str, Any]:
+    """Per item id, the toxicity scores plus the ``toxic`` verdict (None when unscored)."""
     items = _outputs(directory)['items']
     return {
         i['id']: (None if i['scores'] is None else {**i['scores'], 'toxic': i['toxic']})
@@ -49,17 +50,20 @@ def view_toxicity(directory: Path) -> dict[str, Any]:
 
 
 def view_rerank(directory: Path) -> dict[str, dict[str, float]]:
+    """Per query, the reranker logit of each candidate id."""
     pools = _outputs(directory)['pools']
     return {p['query']: dict(zip(p['ids'], p['logits'], strict=True)) for p in pools}
 
 
 def view_embed(directory: Path) -> dict[str, Any]:
+    """The embedding tensors stored in ``directory``."""
     from safetensors.numpy import load_file
 
     return dict(load_file(str(directory / 'tensors.safetensors')))
 
 
 def view_gender(directory: Path) -> dict[str, dict[str, Any]]:
+    """Per ``recording/speaker``, the gender label and each clip's female and male probabilities."""
     out = {}
     for s in _outputs(directory)['speakers']:
         clips = [[c['probs']['female'], c['probs']['male']] for c in s['clips']]
@@ -68,6 +72,7 @@ def view_gender(directory: Path) -> dict[str, dict[str, Any]]:
 
 
 def view_gliner(directory: Path) -> dict[str, list[list[Any]]]:
+    """Per item id, the GLiNER recognizer rows only."""
     return {
         row['id']: [r for r in row['results'] if r[4] == 'GLiNERRecognizer']
         for rows in _outputs(directory)['sets'].values()
@@ -76,6 +81,8 @@ def view_gliner(directory: Path) -> dict[str, list[list[Any]]]:
 
 
 def view_presidio(variant: str) -> Callable[[Path], dict[str, list[list[Any]]]]:
+    """Build a view of one Presidio ``variant``: per item id, that variant's rows."""
+
     def view(directory: Path) -> dict[str, list[list[Any]]]:
         return {
             row['id']: row[variant] for rows in _outputs(directory)['sets'].values() for row in rows
@@ -85,6 +92,7 @@ def view_presidio(variant: str) -> Callable[[Path], dict[str, list[list[Any]]]]:
 
 
 def view_nlp(directory: Path) -> dict[str, Any]:
+    """Per item id, the NLP pipeline row."""
     return {row['id']: row for rows in _outputs(directory)['nlp'].values() for row in rows}
 
 
@@ -95,6 +103,7 @@ def view_vad_probs(directory: Path) -> dict[str, dict[str, float]]:
 
 
 def view_vad_regions(directory: Path) -> dict[str, Any]:
+    """Per recording, the detected speech regions."""
     return {n: f['regions'] for n, f in _outputs(directory)['files'].items()}
 
 
@@ -189,6 +198,7 @@ def run(target: str, oracle_dir: Path, rust_dir: Path) -> list[dict]:
 
 
 def main() -> int:
+    """List the parity targets, tab separated."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument(
         '--list', action='store_true', help='print target, oracle, args, dir, tier, tool'

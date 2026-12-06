@@ -97,7 +97,7 @@ pub struct Licence {
 }
 
 /// What one model is (Wave 2 plan section 2.5, the descriptor field table).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelDescriptor {
     /// The key used in profiles and in the manifest, e.g. `whisper-large-v3-turbo`.
@@ -164,7 +164,7 @@ struct Document {
 }
 
 /// A validated set of model descriptors.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Descriptors {
     models: Vec<ModelDescriptor>,
 }

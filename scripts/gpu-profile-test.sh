@@ -25,30 +25,30 @@ API_URL="${API_URL:-http://localhost:${BACKEND_PORT}}"
 # Reference test files (from database, sorted by duration)
 # These are stable UUIDs for completed files at various durations.
 declare -A TEST_FILES=(
-  ["4.7h_17044s"]="3e313bbd-924f-4a4b-9584-fa24532b9a01"  # Protect Our Parks 6
-  ["3.2h_11495s"]="d734bb4b-0296-4e05-8122-8228e2cea1d5"  # Jimmy Carr
-  ["2.2h_7998s"]="8cf209c3-6fc5-4c03-b867-d37e2fe33ac6"   # Jordan Jonas
-  ["1.0h_3758s"]="b6375779-1675-4752-ab43-de246664d419"    # Dom Irrera
-  ["0.5h_1899s"]="0ba0d6ed-bcca-4be6-9176-0b1a05904fab"   # Chris Aubrey Marcus
+    ["4.7h_17044s"]="3e313bbd-924f-4a4b-9584-fa24532b9a01" # Protect Our Parks 6
+    ["3.2h_11495s"]="d734bb4b-0296-4e05-8122-8228e2cea1d5" # Jimmy Carr
+    ["2.2h_7998s"]="8cf209c3-6fc5-4c03-b867-d37e2fe33ac6"  # Jordan Jonas
+    ["1.0h_3758s"]="b6375779-1675-4752-ab43-de246664d419"  # Dom Irrera
+    ["0.5h_1899s"]="0ba0d6ed-bcca-4be6-9176-0b1a05904fab"  # Chris Aubrey Marcus
 )
 
 # Sorted order for display
 DURATIONS=("4.7h_17044s" "3.2h_11495s" "2.2h_7998s" "1.0h_3758s" "0.5h_1899s")
 
 get_token() {
-  curl -s -X POST "$API_URL/api/auth/login" \
-    -d "username=admin@example.com&password=password" | \
-    python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
+    curl -s -X POST "$API_URL/api/auth/login" \
+        -d "username=admin@example.com&password=password" |
+        python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
 }
 
 show_results() {
-  local token
-  token=$(get_token)
-  echo "=== GPU VRAM Profile Results ==="
-  echo ""
-  curl -s "$API_URL/api/admin/gpu-profiles?limit=50" \
-    -H "Authorization: Bearer $token" | \
-    python3 -c "
+    local token
+    token=$(get_token)
+    echo "=== GPU VRAM Profile Results ==="
+    echo ""
+    curl -s "$API_URL/api/admin/gpu-profiles?limit=50" \
+        -H "Authorization: Bearer $token" |
+        python3 -c "
 import sys, json
 profiles = json.load(sys.stdin)
 if not profiles:
@@ -96,17 +96,17 @@ print('  Device Peak = maximum NVML device_used across all steps')
 }
 
 watch_logs() {
-  echo "=== Tailing GPU worker logs (Ctrl+C to stop) ==="
-  [[ -n "${ST_PROJECT:-}" ]] || st_target || exit $?
-  docker logs -f "$(st_container celery-worker-gpu-scaled)" 2>&1 | \
-    grep --line-buffered -E "VRAM_PROFILE"
+    echo "=== Tailing GPU worker logs (Ctrl+C to stop) ==="
+    [[ -n "${ST_PROJECT:-}" ]] || st_target || exit $?
+    docker logs -f "$(st_container celery-worker-gpu-scaled)" 2>&1 |
+        grep --line-buffered -E "VRAM_PROFILE"
 }
 
 reprocess_file() {
-  local token="$1" uuid="$2"
-  curl -s -X POST "$API_URL/api/files/$uuid/reprocess" \
-    -H "Authorization: Bearer $token" | \
-    python3 -c "
+    local token="$1" uuid="$2"
+    curl -s -X POST "$API_URL/api/files/$uuid/reprocess" \
+        -H "Authorization: Bearer $token" |
+        python3 -c "
 import sys,json
 d=json.load(sys.stdin)
 print(d.get('status','error'), d.get('filename','')[:50], d.get('detail',''))
@@ -114,73 +114,75 @@ print(d.get('status','error'), d.get('filename','')[:50], d.get('detail',''))
 }
 
 wait_for_file() {
-  local token="$1" uuid="$2"
-  echo -n "    Waiting for completion"
-  while true; do
-    status=$(curl -s "$API_URL/api/files/$uuid" -H "Authorization: Bearer $token" | \
-      python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null)
-    case "$status" in
-      completed|error) echo " → $status"; return ;;
-    esac
-    echo -n "."
-    sleep 15
-  done
+    local token="$1" uuid="$2"
+    echo -n "    Waiting for completion"
+    while true; do
+        status=$(curl -s "$API_URL/api/files/$uuid" -H "Authorization: Bearer $token" |
+            python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null)
+        case "$status" in
+            completed | error)
+                echo " → $status"; return
+                ;;
+        esac
+        echo -n "."
+        sleep 15
+    done
 }
 
 run_concurrent() {
-  local token
-  token=$(get_token)
+    local token
+    token=$(get_token)
 
-  echo "=== GPU VRAM Profiling: CONCURRENT (all 5 at once) ==="
-  echo "All files will run simultaneously to measure shared VRAM under load."
-  echo ""
+    echo "=== GPU VRAM Profiling: CONCURRENT (all 5 at once) ==="
+    echo "All files will run simultaneously to measure shared VRAM under load."
+    echo ""
 
-  for dur in "${DURATIONS[@]}"; do
-    uuid="${TEST_FILES[$dur]}"
-    echo -n "  $dur | "
-    reprocess_file "$token" "$uuid"
-  done
+    for dur in "${DURATIONS[@]}"; do
+        uuid="${TEST_FILES[$dur]}"
+        echo -n "  $dur | "
+        reprocess_file "$token" "$uuid"
+    done
 
-  echo ""
-  echo "Files queued. Monitor with:"
-  echo "  ./scripts/gpu-profile-test.sh --watch"
-  echo "  watch -n1 nvidia-smi"
-  echo ""
-  echo "View results when done:"
-  echo "  ./scripts/gpu-profile-test.sh --results"
+    echo ""
+    echo "Files queued. Monitor with:"
+    echo "  ./scripts/gpu-profile-test.sh --watch"
+    echo "  watch -n1 nvidia-smi"
+    echo ""
+    echo "View results when done:"
+    echo "  ./scripts/gpu-profile-test.sh --results"
 }
 
 run_solo() {
-  local token filter_dur="${1:-}"
-  token=$(get_token)
-
-  echo "=== GPU VRAM Profiling: SOLO (one at a time) ==="
-  echo "Each file runs alone for accurate per-file VRAM measurement."
-  echo ""
-
-  for dur in "${DURATIONS[@]}"; do
-    if [[ -n "$filter_dur" && "$dur" != "$filter_dur" ]]; then
-      continue
-    fi
-
-    uuid="${TEST_FILES[$dur]}"
-    echo "  [$dur] $uuid"
-    echo -n "    Submitting: "
-    reprocess_file "$token" "$uuid"
-
-    # Re-fetch token in case it expires during long waits
+    local token filter_dur="${1:-}"
     token=$(get_token)
-    wait_for_file "$token" "$uuid"
-    echo ""
-  done
 
-  echo "All done. View results:"
-  echo "  ./scripts/gpu-profile-test.sh --results"
+    echo "=== GPU VRAM Profiling: SOLO (one at a time) ==="
+    echo "Each file runs alone for accurate per-file VRAM measurement."
+    echo ""
+
+    for dur in "${DURATIONS[@]}"; do
+        if [[ -n "$filter_dur" && "$dur" != "$filter_dur" ]]; then
+            continue
+        fi
+
+        uuid="${TEST_FILES[$dur]}"
+        echo "  [$dur] $uuid"
+        echo -n "    Submitting: "
+        reprocess_file "$token" "$uuid"
+
+        # Re-fetch token in case it expires during long waits
+        token=$(get_token)
+        wait_for_file "$token" "$uuid"
+        echo ""
+    done
+
+    echo "All done. View results:"
+    echo "  ./scripts/gpu-profile-test.sh --results"
 }
 
 case "${1:-}" in
-  --results) show_results ;;
-  --watch)   watch_logs ;;
-  --solo)    run_solo "${2:-}" ;;
-  *)         run_concurrent ;;
+    --results) show_results ;;
+    --watch) watch_logs ;;
+    --solo) run_solo "${2:-}" ;;
+    *) run_concurrent ;;
 esac

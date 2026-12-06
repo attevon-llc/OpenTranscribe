@@ -28,20 +28,32 @@ source "$SCRIPT_DIR/signing-lib.sh"
 usage() { sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
 
 VERSION="" DRY_RUN=false OUT=""
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
         --dry-run) DRY_RUN=true ;;
-        --out) OUT="${2:?--out needs a directory}"; shift ;;
-        -h | --help) usage; exit 0 ;;
-        -*) echo "unknown option: $1" >&2; exit 2 ;;
-        *) [[ -z "$VERSION" ]] && VERSION="$1" || { echo "unexpected argument: $1" >&2; exit 2; } ;;
+        --out)
+            OUT="${2:?--out needs a directory}"; shift
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        -*)
+            echo "unknown option: $1" >&2; exit 2
+            ;;
+        *) [[ -z "$VERSION" ]] && VERSION="$1" || {
+            echo "unexpected argument: $1" >&2; exit 2
+        } ;;
     esac
     shift
 done
-[[ -n "$VERSION" ]] || { usage; exit 2; }
+[[ -n "$VERSION" ]] || {
+    usage; exit 2
+}
 OUT="${OUT:-$REPO_ROOT/.release/$VERSION/signing}"
 
-command -v openssl >/dev/null 2>&1 || { echo "openssl is required" >&2; exit 3; }
+command -v openssl >/dev/null 2>&1 || {
+    echo "openssl is required" >&2; exit 3
+}
 if [[ -z "$(signing_keyring_fingerprints)" ]]; then
     echo "the embedded release keyring is empty: add the public key with scripts/release/signing-keys.sh add-public" >&2
     exit 3
@@ -49,7 +61,9 @@ fi
 
 if [[ "$DRY_RUN" == true ]]; then
     sums="$(mktemp "${TMPDIR:-/tmp}/ot-sums.XXXXXX")"
-    signing_build_sums "$VERSION" "$sums" || { rm -f "$sums"; exit 1; }
+    signing_build_sums "$VERSION" "$sums" || {
+        rm -f "$sums"; exit 1
+    }
     echo "dry-run: would sign $(grep -vc '^#' "$sums") file hashes for $VERSION; key not required, nothing written" >&2
     rm -f "$sums"
     exit 0
@@ -60,7 +74,9 @@ signing_check_private_key || exit 3
 mkdir -p "$OUT"
 sums="$OUT/release-artifacts.sums"
 signing_build_sums "$VERSION" "$sums" || exit 1
-signing_sign "$sums" "$sums.sig" || { echo "signing the release file list failed" >&2; exit 1; }
+signing_sign "$sums" "$sums.sig" || {
+    echo "signing the release file list failed" >&2; exit 1
+}
 produced=("$sums" "$sums.sig")
 
 # Round trip through the shipped verifier: what the installer will do must accept what we produce.

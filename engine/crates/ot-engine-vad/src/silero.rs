@@ -110,7 +110,7 @@ struct Conv {
 mod onnx {
     /// `ModelProto`.
     #[derive(Clone, PartialEq, prost::Message)]
-    pub struct Model {
+    pub(super) struct Model {
         /// `graph`.
         #[prost(message, optional, tag = "7")]
         pub graph: Option<Graph>,
@@ -118,7 +118,7 @@ mod onnx {
 
     /// `GraphProto`.
     #[derive(Clone, PartialEq, prost::Message)]
-    pub struct Graph {
+    pub(super) struct Graph {
         /// `initializer`: the weights.
         #[prost(message, repeated, tag = "5")]
         pub initializer: Vec<Tensor>,
@@ -126,7 +126,7 @@ mod onnx {
 
     /// `TensorProto`.
     #[derive(Clone, PartialEq, prost::Message)]
-    pub struct Tensor {
+    pub(super) struct Tensor {
         /// `dims`.
         #[prost(int64, repeated, tag = "1")]
         pub dims: Vec<i64>,

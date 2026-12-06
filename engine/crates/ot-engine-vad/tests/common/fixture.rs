@@ -6,20 +6,20 @@ use serde::Deserialize;
 const FIXTURE: &str = include_str!("../fixtures/silero_v6_sample_short.json");
 
 #[derive(Deserialize)]
-pub struct Fixture {
+pub(crate) struct Fixture {
     pub audio_samples: u64,
     pub probs: Vec<f32>,
     pub cases: Vec<Case>,
 }
 
 #[derive(Deserialize)]
-pub struct Case {
+pub(crate) struct Case {
     pub params: Params,
     pub regions: Vec<[u64; 2]>,
 }
 
 #[derive(Deserialize)]
-pub struct Params {
+pub(crate) struct Params {
     pub threshold: f32,
     pub neg_threshold: Option<f32>,
     pub min_speech_ms: u32,
@@ -28,7 +28,7 @@ pub struct Params {
 }
 
 impl Params {
-    pub fn region_params(&self) -> RegionParams {
+    pub(crate) fn region_params(&self) -> RegionParams {
         RegionParams {
             threshold: self.threshold,
             neg_threshold: self.neg_threshold,
@@ -39,6 +39,6 @@ impl Params {
     }
 }
 
-pub fn fixture() -> Result<Fixture, serde_json::Error> {
+pub(crate) fn fixture() -> Result<Fixture, serde_json::Error> {
     serde_json::from_str(FIXTURE)
 }

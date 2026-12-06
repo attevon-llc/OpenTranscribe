@@ -12,7 +12,6 @@ t4_stack_independent_phases() {
     run_phase "DB session lifetime (no transaction across slow work)" \
         python3 "$SCRIPT_DIR/audit-session-lifetime.py" "$PROJECT_ROOT/backend/app"
 
-
     run_phase "Collection determinism (two processes, same test ids)" \
         bash -c '
             set -uo pipefail
@@ -56,8 +55,10 @@ t4_stack_independent_phases() {
 #: not match this tree is NOT MEASURED, never a pass.
 mutation_evidence_dir() {
     local common
-    common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
-        || { echo "$1/.mutation"; return 0; }
+    common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
+        {
+            echo "$1/.mutation"; return 0
+        }
     echo "$(dirname "$common")/.mutation"
 }
 

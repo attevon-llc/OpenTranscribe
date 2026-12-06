@@ -6,9 +6,9 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 DOCKER_BUILDKIT=1 docker buildx build \
-  --target exportor \
-  -o dist \
-  .
+    --target exportor \
+    -o dist \
+    .
 
 # The `-o dist` local exporter dumps the exportor stage's whole rootfs (which itself has
 # top-level /dist and /configure-summary.txt paths) into ./dist, so output lands one level

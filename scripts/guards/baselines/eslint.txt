@@ -1,0 +1,4 @@
+frontend/scripts/check-bundle-budget.mjs::complexity	2	build and audit scripts written before ESLint covered scripts/: functions over the complexity limit of 15, to be split as they are touched
+frontend/scripts/frontend-test-audit/ast.mjs::complexity	1	build and audit scripts written before ESLint covered scripts/: functions over the complexity limit of 15, to be split as they are touched
+frontend/scripts/frontend-test-audit/cli.mjs::complexity	1	build and audit scripts written before ESLint covered scripts/: functions over the complexity limit of 15, to be split as they are touched
+frontend/scripts/frontend-test-audit/scan.mjs::complexity	3	build and audit scripts written before ESLint covered scripts/: functions over the complexity limit of 15, to be split as they are touched

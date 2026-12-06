@@ -14,7 +14,7 @@ use ot_engine_audio::source::{FetchError, MediaSource};
 use ot_engine_audio::spool::PcmFormat;
 
 /// An object held in memory.
-pub struct MemorySource(pub Vec<u8>);
+pub(crate) struct MemorySource(pub Vec<u8>);
 
 #[async_trait::async_trait]
 impl MediaSource for MemorySource {
@@ -30,7 +30,7 @@ impl MediaSource for MemorySource {
 }
 
 /// Fails every read.
-pub struct BrokenSource(pub u64);
+pub(crate) struct BrokenSource(pub u64);
 
 #[async_trait::async_trait]
 impl MediaSource for BrokenSource {
@@ -43,7 +43,7 @@ impl MediaSource for BrokenSource {
     }
 }
 
-pub fn request(track: u32, max_samples: u64) -> DecodeRequest {
+pub(crate) fn request(track: u32, max_samples: u64) -> DecodeRequest {
     DecodeRequest {
         audio_stream_index: track,
         declared_duration: None,
@@ -58,7 +58,7 @@ pub fn request(track: u32, max_samples: u64) -> DecodeRequest {
 }
 
 /// All blocks until the stream ends, and the error that ended it, if any.
-pub async fn drain(session: &mut DecodeSession) -> (Vec<PcmBlock>, Option<DecodeError>) {
+pub(crate) async fn drain(session: &mut DecodeSession) -> (Vec<PcmBlock>, Option<DecodeError>) {
     let mut blocks = Vec::new();
     while let Some(item) = session.blocks.recv().await {
         match item {
@@ -70,20 +70,20 @@ pub async fn drain(session: &mut DecodeSession) -> (Vec<PcmBlock>, Option<Decode
 }
 
 /// An object that counts the reads made of it.
-pub struct CountingSource {
+pub(crate) struct CountingSource {
     inner: MemorySource,
     reads: std::sync::atomic::AtomicUsize,
 }
 
 impl CountingSource {
-    pub fn new(bytes: Vec<u8>) -> Self {
+    pub(crate) fn new(bytes: Vec<u8>) -> Self {
         Self {
             inner: MemorySource(bytes),
             reads: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
-    pub fn reads(&self) -> usize {
+    pub(crate) fn reads(&self) -> usize {
         self.reads.load(std::sync::atomic::Ordering::SeqCst)
     }
 }

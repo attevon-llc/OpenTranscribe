@@ -14,7 +14,7 @@ REMOTE_BUILDER_NAME="remote-arm64"
 
 # Function to show usage
 show_usage() {
-    cat << EOF
+    cat <<EOF
 Usage: $0 [COMMAND] [OPTIONS]
 
 Setup and manage remote ARM64 builder for faster multi-platform Docker builds
@@ -64,7 +64,7 @@ EOF
 
 # Function to check if builder exists
 builder_exists() {
-    docker buildx inspect "${BUILDER_NAME}" > /dev/null 2>&1
+    docker buildx inspect "${BUILDER_NAME}" >/dev/null 2>&1
 }
 
 # Function to test remote connection
@@ -85,12 +85,12 @@ test_remote_connection() {
 
     print_info "Testing Docker on remote machine..."
     # Try direct docker command first, then try sourcing profile if needed
-    if ssh "${remote_host}" "docker info" > /dev/null 2>&1; then
+    if ssh "${remote_host}" "docker info" >/dev/null 2>&1; then
         print_success "Docker is running on remote machine"
-    elif ssh "${remote_host}" "source ~/.zprofile 2>/dev/null && docker info" > /dev/null 2>&1; then
+    elif ssh "${remote_host}" "source ~/.zprofile 2>/dev/null && docker info" >/dev/null 2>&1; then
         print_success "Docker is running on remote machine (via .zprofile)"
         print_warning "Note: Docker requires sourcing .zprofile for SSH sessions"
-    elif ssh "${remote_host}" "source ~/.bash_profile 2>/dev/null && docker info" > /dev/null 2>&1; then
+    elif ssh "${remote_host}" "source ~/.bash_profile 2>/dev/null && docker info" >/dev/null 2>&1; then
         print_success "Docker is running on remote machine (via .bash_profile)"
         print_warning "Note: Docker requires sourcing .bash_profile for SSH sessions"
     else
@@ -144,7 +144,7 @@ setup_builder() {
 
     # Create Docker context for remote machine
     print_info "Creating Docker context for remote machine..."
-    if docker context inspect "${REMOTE_BUILDER_NAME}" > /dev/null 2>&1; then
+    if docker context inspect "${REMOTE_BUILDER_NAME}" >/dev/null 2>&1; then
         print_warning "Docker context '${REMOTE_BUILDER_NAME}' already exists, removing..."
         docker context rm "${REMOTE_BUILDER_NAME}"
     fi
@@ -217,7 +217,7 @@ test_builder() {
     # Create a minimal test Dockerfile
     local test_dir
     test_dir=$(mktemp -d)
-    cat > "${test_dir}/Dockerfile" << 'EOF'
+    cat >"${test_dir}/Dockerfile" <<'EOF'
 FROM alpine:latest
 RUN echo "Platform: $(uname -m)" > /platform.txt
 CMD cat /platform.txt
@@ -293,7 +293,7 @@ remove_builder() {
     docker buildx rm "${BUILDER_NAME}"
 
     print_info "Removing Docker context..."
-    if docker context inspect "${REMOTE_BUILDER_NAME}" > /dev/null 2>&1; then
+    if docker context inspect "${REMOTE_BUILDER_NAME}" >/dev/null 2>&1; then
         docker context rm "${REMOTE_BUILDER_NAME}"
     fi
 
@@ -366,7 +366,7 @@ main() {
         remove)
             remove_builder
             ;;
-        help|--help|-h)
+        help | --help | -h)
             show_usage
             ;;
         *)

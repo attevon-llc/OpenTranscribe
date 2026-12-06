@@ -14,7 +14,7 @@ use ledger::{CrateEntry, Layout, Ledger, offline_problems};
 
 /// Which checks beyond the offline ones to run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Modes {
+pub(crate) struct Modes {
     /// Prove each local clone's branch is the tag plus the listed patches.
     pub local: bool,
     /// Apply the patches to a fresh checkout of each upstream tag.
@@ -23,7 +23,7 @@ pub struct Modes {
 
 /// What can stop the checker.
 #[derive(Debug, thiserror::Error)]
-pub enum UpstreamError {
+pub(crate) enum UpstreamError {
     /// `pins.toml` could not be read.
     #[error("cannot read {path}: {source}")]
     Read {
@@ -46,7 +46,7 @@ pub enum UpstreamError {
 /// # Errors
 ///
 /// [`UpstreamError::Problems`] lists everything wrong; read and parse errors stop early.
-pub fn run(engine: &Path, modes: Modes) -> Result<(), UpstreamError> {
+pub(crate) fn run(engine: &Path, modes: Modes) -> Result<(), UpstreamError> {
     // git runs in scratch directories, so every path handed to it must be absolute.
     let engine = std::fs::canonicalize(engine).map_err(|source| UpstreamError::Read {
         path: engine.to_path_buf(),

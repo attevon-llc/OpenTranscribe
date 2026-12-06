@@ -39,7 +39,7 @@ Findings of this pass that change the brief:
 
 1. **SX-3's premise is half true.** v0.7.0's default path makes **no** `embed_window` call for
    voiceprints: `tasks/transcription/embeddings.py:68-142` matches the diarizer's centroids, and
-   the baseline-3 run records `voiceprints provider=native` for all three files [S][M]. The
+   the baseline-3 run records `voiceprints provider=native` for all three files [S] [M]. The
    separate embedding calls that remain are listed in §4.2. The v0.8.0 engine keeps the same
    shape (`backend/app/engine_client/mapping.py:64`). What is **not** established is that the
    three ways a voiceprint is made give comparable vectors (§4.1), and v0.7.0's centroid and
@@ -113,7 +113,7 @@ Invariants, each with the test that holds it:
 | Stage | v0.7.0 | v0.8.0 engine | Evidence |
 |---|---|---|---|
 | ASR windows | faster-whisper 1.2.1 `BatchedInferencePipeline.transcribe(vad_filter=True, vad_parameters={threshold 0.5, min_silence_duration_ms 2000, min_speech_duration_ms 250, speech_pad_ms 400})`: Silero v6 (ONNX, CPU) inside faster-whisper | `ot-engine-vad`: Silero v6 on the CPU (ONNX Runtime at `2e3f81696`; native Rust on `v080/rf-v-silero`), regions by a port of `get_speech_timestamps`; the Whisper planner applies the 30 s rule | `backend/app/transcription/transcriber.py:401-415`, `config.py:101-105` [S]; `engine/crates/ot-engine-vad/src/{lib.rs,regions.rs}` [S] |
-| Speech activity inside diarization | pyannote segmentation-3.0 (powerset) decoded per 10 s chunk, then the per-frame speaker count averaged over overlapping chunks. No Silero and no other VAD: `rg -i 'silero\|\bvad\b'` finds nothing in diar-native `crates/` or speakrs `src/` | The same, in speakrs 0.8.1 | speakrs `src/reconstruct.rs:310-345` (`aggregate_speaker_count`), `src/powerset.rs` [S][M] |
+| Speech activity inside diarization | pyannote segmentation-3.0 (powerset) decoded per 10 s chunk, then the per-frame speaker count averaged over overlapping chunks. No Silero and no other VAD: `rg -i 'silero\|\bvad\b'` finds nothing in diar-native `crates/` or speakrs `src/` | The same, in speakrs 0.8.1 | speakrs `src/reconstruct.rs:310-345` (`aggregate_speaker_count`), `src/powerset.rs` [S] [M] |
 | Gender clips | Sidecar: the diarizer's own segments, five longest, centre crop (`diar-core/src/gender.rs:160-225`). Python fallback: merged transcript segments | Port of the Python policy (`ot-engine-diar/src/gender.rs` on `v080/int-f1`) | [S] |
 | Live endpointing | n/a | Silero regions ([CR] §5.6, Wave 4) | [S] |
 
@@ -477,10 +477,10 @@ words at equal or lower false-alarm time).
   with `max_speech_duration_s` = the chunk length; a caller's `clip_timestamps` skips VAD [W12].
 - **pyannote segmentation-3.0:** 10 s chunks, seven powerset classes (non-speech, three
   speakers, three pairs), MIT; its VAD pipeline takes only `min_duration_on` and
-  `min_duration_off`, because powerset needs no onset/offset threshold [W13][W14].
+  `min_duration_off`, because powerset needs no onset/offset threshold [W13] [W14].
 - **pyannote against Silero as VAD:** on AMI, pyannote 2.0 false alarm 3.6 / miss 3.2 / total
   6.8% against Silero 9.4 / 1.7 / 11.0%; on DIHARD III 7.3% against 21.0% (from a search summary
-  of arXiv 2104.04045 and 2209.11906; the tables were not read [W15][U]). pyannote was tuned on
+  of arXiv 2104.04045 and 2209.11906; the tables were not read [W15] [U]). pyannote was tuned on
   those corpora's development sets. Silero's own table gives ROC-AUC 0.97 for v6 on its
   multi-domain set and does not include pyannote [W16]. A later study reports Silero on AMI
   headset at false alarm 3.3, miss 1.5, total 5.2% as printed [W17]. Direction: pyannote makes fewer false alarms, Silero misses
@@ -496,7 +496,7 @@ words at equal or lower false-alarm time).
 ### 3.5 Threshold mapping and window packing
 
 - **Activity.** Frame step 16.875 ms, frame duration 61.9375 ms, 589 frames per 10 s chunk
-  (speakrs `src/pipeline/config.rs:986-988`; bank tensor shape) [S][M]. Powerset decoding gives
+  (speakrs `src/pipeline/config.rs:986-988`; bank tensor shape) [S] [M]. Powerset decoding gives
   hard per-chunk speaker activity; the per-frame score is the share of overlapping chunks in
   which any speaker is active (ten chunks cover a frame at the 1 s step). Diarization's own
   rule is "rounded mean speaker count ≥ 1" (`aggregate_speaker_count`).
@@ -690,7 +690,7 @@ P-C vectors for old files and P-B vectors for new ones, so the comparison is not
 | Requirement | Fact today | Guard |
 |---|---|---|
 | Same model and revision | `wespeaker-voxceleb-resnet34-LM` as shipped in `speaker-diarization-community-1@3533c8cf`; the bank keys name the weight file by sha256 | The fingerprint below |
-| **Raw space, before PLDA** | PLDA appears only inside clustering: `plda.project(&embeddings.view(), 128)` makes 128-d features for the AHC start and VBx (speakrs `src/pipeline/clustering.rs:174, 197`). Both centroid functions read the raw 256-column embeddings (`clustering.rs:219-236`, `speakers.rs:35-80`). The bank shows it by shape: `plda_features [n, 128]` f64 against `centroids [k, 256]` f32 [S][M] | A voiceprint writer refuses any vector that is not 256-d |
+| **Raw space, before PLDA** | PLDA appears only inside clustering: `plda.project(&embeddings.view(), 128)` makes 128-d features for the AHC start and VBx (speakrs `src/pipeline/clustering.rs:174, 197`). Both centroid functions read the raw 256-column embeddings (`clustering.rs:219-236`, `speakers.rs:35-80`). The bank shows it by shape: `plda_features [n, 128]` f64 against `centroids [k, 256]` f32 [S] [M] | A voiceprint writer refuses any vector that is not 256-d |
 | Same normalisation | L2-normalised f32; the engine says so (`centroids_normalised`, `EmbedVector` "L2-normalised") | The writer refuses a norm outside 1 ± 1e-3 |
 | Same fingerprint as the LE-B upgrade | `EmbedFingerprint {embedding_model, model_revision, math, engine_version}` (`backend/app/engine_client/embed.py:74-88`) is compared with `speakers_v5` `_meta` before any write; a mismatch pauses the run ([WE] §LE-B) | **Every** write path uses that one check: `Embed` replies (today), inline centroids from a job result, vendor-turn vectors. Whether the inline path checks it today is not verified [U: `sx3-b`] |
 | Pooling is recorded, not compared | n/a | Stored with the vector as `pooling` = `diar_centroid` \| `embed_windows` \| `vendor_turns`; not part of the fingerprint, because the bars of §4.5 are what make poolings comparable |
@@ -845,14 +845,14 @@ Embeddings, voiceprints, gender and matching are always ours. Vendor names are s
 
 | | Recall.ai (Meeting Bot API) | Microsoft Teams (Graph) | Zoom (cloud recording) | Google Meet (REST v2) |
 |---|---|---|---|---|
-| Request | `POST /api/v1/bot/` with `meeting_url`, `bot_name`, `join_at`, `recording_config` {`transcript`, `audio_mixed_mp3`, `audio_mixed_raw`, `audio_separate_mp3`, `audio_separate_raw`, `video_mixed_mp4`, `participant_events`, `meeting_metadata`, `realtime_endpoints`, `retention`} [W31] | `callTranscript` and `callRecording` under `/users/{id}/onlineMeetings/{id}/…`; application permissions `OnlineMeetingTranscript.Read.All`, `OnlineMeetingRecording.Read.All`, plus an application access policy [W33][W35] | recordings API | `conferenceRecords.transcripts.entries` |
+| Request | `POST /api/v1/bot/` with `meeting_url`, `bot_name`, `join_at`, `recording_config` {`transcript`, `audio_mixed_mp3`, `audio_mixed_raw`, `audio_separate_mp3`, `audio_separate_raw`, `video_mixed_mp4`, `participant_events`, `meeting_metadata`, `realtime_endpoints`, `retention`} [W31] | `callTranscript` and `callRecording` under `/users/{id}/onlineMeetings/{id}/…`; application permissions `OnlineMeetingTranscript.Read.All`, `OnlineMeetingRecording.Read.All`, plus an application access policy [W33] [W35] | recordings API | `conferenceRecords.transcripts.entries` |
 | Recording | mixed video and audio artifacts [W28] | one mixed `video/mp4` per meeting [W35] | MP4 / M4A | recording in Drive (not read) |
-| **Per-participant audio** | **Yes.** `audio_separate_mp3` after the call, `audio_separate_raw` in real time ("mono 16 bit signed little-endian PCM at 16khz"). Zoom, Teams and Google Meet; not Webex or GoTo. At most 16 concurrent streams. A participant can have several parts (a new part after an unmute) [W21][W22] | **Not through the recordings API** (none on the page; an absence, not a statement). Only application-hosted real-time media bots (.NET on Windows) see per-speaker audio [W35][W37][W38] | `participant_audio_files`, returned only when "Record a separate audio file of each participant" is on [W42] | none documented on the page read |
-| Transcript | JSON array; each item has `participant` {`id`, `name`, `is_host`, `platform`, `extra_data`, `email`} and `words[]` {`text`, `start_timestamp`, `end_timestamp`}, each timestamp `relative` (seconds since recording began) and `absolute` [W23]. Meeting-caption transcripts are **not** word-level [W24] | `text/vtt` with `<v Speaker Name>` voice tags, **cue-level**; `metadataContent` as one JSON object per line: `startDateTime`, `endDateTime`, `speakerName`, `spokenText`, `spokenLanguage` [W33][W34] | VTT | entries {`participant`, `text`, `languageCode`, `startTime`, `endTime`}: entry-level [W43] |
+| **Per-participant audio** | **Yes.** `audio_separate_mp3` after the call, `audio_separate_raw` in real time ("mono 16 bit signed little-endian PCM at 16khz"). Zoom, Teams and Google Meet; not Webex or GoTo. At most 16 concurrent streams. A participant can have several parts (a new part after an unmute) [W21] [W22] | **Not through the recordings API** (none on the page; an absence, not a statement). Only application-hosted real-time media bots (.NET on Windows) see per-speaker audio [W35] [W37] [W38] | `participant_audio_files`, returned only when "Record a separate audio file of each participant" is on [W42] | none documented on the page read |
+| Transcript | JSON array; each item has `participant` {`id`, `name`, `is_host`, `platform`, `extra_data`, `email`} and `words[]` {`text`, `start_timestamp`, `end_timestamp`}, each timestamp `relative` (seconds since recording began) and `absolute` [W23]. Meeting-caption transcripts are **not** word-level [W24] | `text/vtt` with `<v Speaker Name>` voice tags, **cue-level**; `metadataContent` as one JSON object per line: `startDateTime`, `endDateTime`, `speakerName`, `spokenText`, `spokenLanguage` [W33] [W34] | VTT | entries {`participant`, `text`, `languageCode`, `startTime`, `endTime`}: entry-level [W43] |
 | Speaker timeline | participant plus start and end at `media_shortcuts.participant_events.data.speaker_timeline_download_url`; real-time `participant_events.speech_on` / `speech_off` [W26] | only what the VTT voice tags imply | VTT speaker names | entry participant |
 | Stated limits | "speech_on indicates that audio was emitted from the participant's tile, which can include but isn't limited to speech"; `speech_off` "may arrive after the participant has stopped talking"; events and words "do not have a one-to-one relationship" [W26]. Per-stream diarization "does not distinguish between multiple people speaking from the same audio stream" [W25] | A room without voice profiles is attributed "to the space (for example, Conference Room 1)" [W39]. An admin can turn speaker attribution off (403 `SpeakerAttributionNotAllowed`) [W33] | not read | not read |
 | Names and identity | participant `name`; `email` only with the calendar integration, and it can be null or wrong [W27] | `speakerName`; attendance report `attendanceRecords` with `identity.displayName`, `emailAddress`, join and leave intervals [W40] | participant names | participant resource |
-| Delivery | webhooks `<artifact>.<processing\|done\|failed\|deleted>`; wait for `bot.done`; presigned download URLs; retention `timed` or `forever` [W28][W29][W30] | change notifications on `communications/onlineMeetings/getAllTranscripts` and `getAllRecordings`; a transcript notification is sent only if the subscription predates the transcription [W36] | webhooks (not read) | not read |
+| Delivery | webhooks `<artifact>.<processing\|done\|failed\|deleted>`; wait for `bot.done`; presigned download URLs; retention `timed` or `forever` [W28] [W29] [W30] | change notifications on `communications/onlineMeetings/getAllTranscripts` and `getAllRecordings`; a transcript notification is sent only if the subscription predates the transcription [W36] | webhooks (not read) | not read |
 | Cost and test access | Pay As You Go: "your first 5 hours of recording are free", then $0.50 per hour; transcription $0.15 per hour [W32]. **No sandbox and no published sample artifacts were found** on the pages read; the docs show schema examples only [U] | Teams transcript and recording APIs are no longer metered since 2025-08-25 [W41] | not read | not read |
 
 Not verified [U]: the sample rate and time alignment of Recall's MP3 parts (the page does not
@@ -868,10 +868,10 @@ state them); the "unmixed audio, up to four speakers" claim for Teams media bots
 - Assigning words to speaker turns by temporal overlap is the common recipe: WhisperX's
   `assign_word_speakers` sums overlap per speaker and takes the largest, with an optional
   nearest-turn fill [W44]; NVIDIA NeMo matches ASR word timestamps to diarization with a word
-  anchor position (from a search summary, not the page [W45][U]). Our port of
+  anchor position (from a search summary, not the page [W45] [U]). Our port of
   `speaker_assigner.py` in `ot-engine-assemble` is the same family plus boundary smoothing.
 - Word times for a transcript that has none need a forced aligner (torchaudio's CTC API, whose
-  tutorial says it was removed in 2.9; Montreal Forced Aligner) [W46][W47]. Not adopted: §5.3.
+  tutorial says it was removed in 2.9; Montreal Forced Aligner) [W46] [W47]. Not adopted: §5.3.
 
 ### 5.3 Design: three modes on one path
 
@@ -929,7 +929,7 @@ are not used to link users in this experiment.
   boundaries, its text divided by character count, and marked `timing: interpolated`. There is
   no forced aligner: that is a standing owner decision (#1224), and the aligner routes in the
   literature (torchaudio's CTC API, removed in 2.9; Montreal Forced Aligner) add a model and a
-  licence [W46][W47].
+  licence [W46] [W47].
 - *Vendor speaker to our speaker:* the overlap-seconds matrix between the vendor's labelled
   speech and our turns, solved with `scipy.optimize.linear_sum_assignment`; a vendor name
   becomes a suggestion on our speaker when the mapping's purity is at least 0.6.

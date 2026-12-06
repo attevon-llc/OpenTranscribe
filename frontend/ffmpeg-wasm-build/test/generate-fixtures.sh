@@ -7,10 +7,10 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/fixtures"
 
 gen() {
-  ffmpeg -y -hide_banner -loglevel error \
-    -f lavfi -i "sine=frequency=440:duration=1" \
-    -f lavfi -i "color=c=blue:s=64x64:d=1" \
-    -shortest "$@"
+    ffmpeg -y -hide_banner -loglevel error \
+        -f lavfi -i "sine=frequency=440:duration=1" \
+        -f lavfi -i "color=c=blue:s=64x64:d=1" \
+        -shortest "$@"
 }
 
 gen -c:v libx264 -c:a aac -movflags +faststart mp4_aac.mp4

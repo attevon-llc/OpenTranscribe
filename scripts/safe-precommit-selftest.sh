@@ -50,7 +50,7 @@ OT_MUTATION_OUT_DIR="$CASE1/mutation" OT_PRECOMMIT_LOCK="$CASE1/git/lock" \
 # run ever refuses forever.)
 CASE2="$TMP_ROOT/case2"
 mkdir -p "$CASE2/mutation" "$CASE2/git"
-: > "$CASE2/mutation/.verify-lockout.lock"
+: >"$CASE2/mutation/.verify-lockout.lock"
 OT_MUTATION_OUT_DIR="$CASE2/mutation" OT_PRECOMMIT_LOCK="$CASE2/git/lock" \
     SAFE_PRECOMMIT_DRY_RUN=1 \
     run_case "stale unheld verify lock file: guards clear" 0 \
@@ -60,7 +60,7 @@ OT_MUTATION_OUT_DIR="$CASE2/mutation" OT_PRECOMMIT_LOCK="$CASE2/git/lock" \
 CASE3="$TMP_ROOT/case3"
 mkdir -p "$CASE3/mutation" "$CASE3/git"
 LOCKFILE="$CASE3/mutation/.verify-lockout.lock"
-: > "$LOCKFILE"
+: >"$LOCKFILE"
 (
     exec {holder_fd}>"$LOCKFILE"
     flock "$holder_fd"
@@ -85,7 +85,7 @@ wait "$holder_pid" 2>/dev/null || true
 CASE4="$TMP_ROOT/case4"
 mkdir -p "$CASE4/mutation" "$CASE4/git"
 PLOCK="$CASE4/git/lock"
-: > "$PLOCK"
+: >"$PLOCK"
 (
     exec {holder_fd}>"$PLOCK"
     flock "$holder_fd"
@@ -120,7 +120,10 @@ git -C "$CASE6/main" worktree add -q -b selftest-wt "$CASE6/wt" >/dev/null 2>&1
 mkdir -p "$CASE6/wt/scripts"
 cp "$WRAPPER" "$CASE6/wt/scripts/safe-precommit.sh"
 
-[[ -f "$CASE6/wt/.git" ]] || { echo "  FAIL - fixture: worktree .git is not a file"; fail=$((fail + 1)); }
+[[ -f "$CASE6/wt/.git" ]] || {
+    echo "  FAIL - fixture: worktree .git is not a file"
+    fail=$((fail + 1))
+}
 
 OT_MUTATION_OUT_DIR="$CASE6/mutation" SAFE_PRECOMMIT_DRY_RUN=1 \
     run_case "inside a git worktree, default lock path: guards clear" 0 \

@@ -116,7 +116,7 @@ not_measured() {
     exit 4
 }
 
-command -v nvidia-smi >/dev/null 2>&1 || \
+command -v nvidia-smi >/dev/null 2>&1 ||
     not_measured "nvidia-smi not available — cannot verify GPU residency"
 
 # shellcheck source=lib/compose-project.sh
@@ -180,7 +180,7 @@ if [[ "$CONFIGURED_MODE" != "cuda" ]]; then
     DEVICE_REQUESTS="$(docker inspect --format '{{json .HostConfig.DeviceRequests}}' "$CONTAINER")"
     HAS_RESERVATION=0
     case "$DEVICE_REQUESTS" in
-        ""|null|"[]") ;;
+        "" | null | "[]") ;;
         *) HAS_RESERVATION=1 ;;
     esac
 
@@ -213,12 +213,12 @@ EXPECTED_GPU="${DIAR_NATIVE_GPU:-$(read_env DIAR_NATIVE_GPU)}"
 [[ -n "$EXPECTED_GPU" ]] || EXPECTED_GPU="${GPU_DEVICE_ID:-$(read_env GPU_DEVICE_ID)}"
 [[ -n "$EXPECTED_GPU" ]] || EXPECTED_GPU=0
 
-EXPECTED_UUID="$(nvidia-smi --query-gpu=index,uuid --format=csv,noheader \
-    | awk -F', *' -v idx="$EXPECTED_GPU" '$1 == idx {print $2}')"
+EXPECTED_UUID="$(nvidia-smi --query-gpu=index,uuid --format=csv,noheader |
+    awk -F', *' -v idx="$EXPECTED_GPU" '$1 == idx {print $2}')"
 [[ -n "$EXPECTED_UUID" ]] || not_measured "configured GPU index $EXPECTED_GPU does not exist on this host"
 
-RESIDENCY="$(nvidia-smi --query-compute-apps=pid,gpu_uuid,used_memory --format=csv,noheader \
-    | awk -F', *' -v pid="$PID" '$1 == pid {print $2 "|" $3}')"
+RESIDENCY="$(nvidia-smi --query-compute-apps=pid,gpu_uuid,used_memory --format=csv,noheader |
+    awk -F', *' -v pid="$PID" '$1 == pid {print $2 "|" $3}')"
 
 if [[ -z "$RESIDENCY" ]]; then
     fail "diar-server (pid $PID) holds NO GPU memory — the CUDA execution provider did not register, so it is serving on CPU"

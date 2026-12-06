@@ -1,10 +1,10 @@
 #!/bin/bash
-# Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny.
+# Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear.
 #
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one gate of ~/.claude/rules/rust.md:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|kernels|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same for the
@@ -13,6 +13,10 @@
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same two
 #           crates with `kernels` on
 #   deny    cargo deny check (licences, bans, sources, advisories)
+#   shear   cargo shear --locked --deny-warnings (dependencies no source line uses, or that belong
+#           in [dev-dependencies]; deliberate exceptions are `[package.metadata.cargo-shear]
+#           ignored` entries, each with a comment saying why)
+#   ratchet scripts/guards/check_rust_lint_ratchet.py: rustc lints with findings left may not grow
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
 # The `kernels` feature is off by default (`cargo xtask kernels check` fails if a default build
@@ -29,13 +33,17 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
-  -h | --help | help) usage; exit 0 ;;
-  fmt | clippy | test | doc | deny | kernels | all) gate="$1" ;;
-  *) usage >&2; exit 2 ;;
+    -h | --help | help)
+        usage; exit 0
+        ;;
+    fmt | clippy | test | doc | deny | shear | ratchet | kernels | all) gate="$1" ;;
+    *)
+        usage >&2; exit 2
+        ;;
 esac
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,36 +57,57 @@ KERNEL_FEATURES=(--features ot-engine-server/kernels)
 run_fmt() { cargo fmt --all -- --check; }
 
 run_clippy() {
-  cargo clippy --workspace --all-targets --locked -- -D warnings
-  cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
 }
 
 run_test() {
-  cargo test --workspace --locked
-  cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
+    cargo test --workspace --locked
+    cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
 }
 
 run_doc() {
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-  RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
 }
 
 run_deny() {
-  command -v cargo-deny >/dev/null || {
-    echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
-    exit 1
-  }
-  cargo deny check
+    command -v cargo-deny >/dev/null || {
+        echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
+        exit 1
+    }
+    cargo deny check
 }
+
+run_shear() {
+    command -v cargo-shear >/dev/null || {
+        echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
+        exit 1
+    }
+    cargo shear --locked --deny-warnings
+}
+
+run_ratchet() { python3 "$REPO_ROOT/scripts/guards/check_rust_lint_ratchet.py"; }
 
 run_kernels() { cargo xtask kernels check; }
 
 case "$gate" in
-  fmt) run_fmt ;;
-  clippy) run_clippy ;;
-  test) run_test ;;
-  doc) run_doc ;;
-  deny) run_deny ;;
-  kernels) run_kernels ;;
-  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_kernels ;;
+    fmt) run_fmt ;;
+    clippy) run_clippy ;;
+    test) run_test ;;
+    doc) run_doc ;;
+    deny) run_deny ;;
+    shear) run_shear ;;
+    ratchet) run_ratchet ;;
+    kernels) run_kernels ;;
+    all)
+        run_fmt
+        run_clippy
+        run_test
+        run_doc
+        run_deny
+        run_shear
+        run_ratchet
+        run_kernels
+        ;;
 esac

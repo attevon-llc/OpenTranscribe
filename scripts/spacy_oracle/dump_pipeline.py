@@ -168,6 +168,7 @@ def sent_start(token: Any) -> int:
 
 
 def doc_row(doc_id: str, text: str, doc: Any, seen: dict[str, list[Any]]) -> dict[str, Any]:
+    """Build the oracle row for one document: its tokens, entities and the sentence data."""
     tokens = [
         [
             t.idx,
@@ -191,6 +192,7 @@ def doc_row(doc_id: str, text: str, doc: Any, seen: dict[str, list[Any]]) -> dic
 
 
 def main() -> int:
+    """Run the spaCy pipeline over the chosen inputs and write the oracle rows."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

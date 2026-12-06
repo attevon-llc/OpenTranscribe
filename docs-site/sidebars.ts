@@ -174,6 +174,7 @@ const sidebars: SidebarsConfig = {
           label: 'Quality',
           items: [
             'developer-guide/testing',
+            'developer-guide/code-quality',
             'developer-guide/full-test-matrix',
             'developer-guide/performance-testing',
             'developer-guide/pki-testing',

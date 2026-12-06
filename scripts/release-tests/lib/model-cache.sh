@@ -108,17 +108,17 @@ mc_break_hardlinks() {
     while IFS= read -r -d '' f; do
         tmp="${f}.mc-unlink.$$"
         if cp -p "$f" "$tmp" 2>/dev/null && mv -f "$tmp" "$f" 2>/dev/null; then
-            broken=$(( broken + 1 ))
+            broken=$((broken + 1))
         else
             rm -f "$tmp" 2>/dev/null || true
-            failed=$(( failed + 1 ))
+            failed=$((failed + 1))
         fi
     done < <(find "$dir" -type f -links +1 -print0 2>/dev/null)
 
-    if (( failed > 0 )); then
+    if ((failed > 0)); then
         gr_warn "could not break $failed hardlink(s) under $dir"
     fi
-    if (( broken > 0 )); then
+    if ((broken > 0)); then
         gr_ok "broke $broken hardlink(s) under $dir (this cache subdir must not be multiply-linked)"
     fi
     return 0
@@ -158,15 +158,15 @@ mc_assert_no_hardlinks() {
         offenders+=("$f")
     done < <(find "$dir" -type f -links +1 -print0 2>/dev/null)
 
-    if (( ${#offenders[@]} > 0 )); then
+    if ((${#offenders[@]} > 0)); then
         local count=${#offenders[@]}
         # Full list captured above; only the DISPLAY is trimmed. `count` is the real total.
         local shown
         shown=$(printf '%s\n' "${offenders[@]:0:5}")
         gr_die "$context: $count file(s) under $dir are multiply linked (st_nlink>1)." \
-               $'\n'"       nltk >=3.10 pathsec refuses these (CWE-59) and EVERY transcription" \
-               $'\n'"       will fail with 'Security Violation [pathsec.open]'." \
-               $'\n'"       First offenders:"$'\n'"$shown"
+            $'\n'"       nltk >=3.10 pathsec refuses these (CWE-59) and EVERY transcription" \
+            $'\n'"       will fail with 'Security Violation [pathsec.open]'." \
+            $'\n'"       First offenders:"$'\n'"$shown"
     fi
     gr_ok "$context: no multiply-linked files under $(basename "$dir") (nltk pathsec safe)"
 }
@@ -206,11 +206,11 @@ mc_seed_subdir() {
         # that can rewrite in place, e.g. diar-native). --no-links so a
         # symlink in the source cannot smuggle a link into the copy either.
         if command -v rsync >/dev/null 2>&1; then
-            rsync -a --copy-links "$src/" "$dst/" 2>/dev/null || \
-                cp -rL "$src/." "$dst/" 2>/dev/null || \
+            rsync -a --copy-links "$src/" "$dst/" 2>/dev/null ||
+                cp -rL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         else
-            cp -rL "$src/." "$dst/" 2>/dev/null || \
+            cp -rL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         fi
         # The SOURCE tree may itself already be poisoned by an older run that
@@ -219,11 +219,11 @@ mc_seed_subdir() {
         mc_break_hardlinks "$dst"
     else
         if command -v rsync >/dev/null 2>&1; then
-            rsync -a --link-dest="$src/" "$src/" "$dst/" 2>/dev/null || \
-                cp -rL "$src/." "$dst/" 2>/dev/null || \
+            rsync -a --link-dest="$src/" "$src/" "$dst/" 2>/dev/null ||
+                cp -rL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         else
-            cp -rL "$src/." "$dst/" 2>/dev/null || \
+            cp -rL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         fi
     fi
@@ -287,7 +287,7 @@ mc_topup_from_live() {
     local live_root="$1" shared_root="$2"
     shift 2
     local subs=("$@")
-    (( ${#subs[@]} )) || subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native)
+    ((${#subs[@]})) || subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native)
 
     [[ -d "$live_root" ]] || {
         gr_warn "model cache: no live cache at $live_root — cannot top up the shared cache"
@@ -307,7 +307,7 @@ mc_topup_from_live() {
         topped+=("$sub")
     done
 
-    if (( ${#topped[@]} )); then
+    if ((${#topped[@]})); then
         gr_ok "topped up the shared model cache: ${topped[*]}"
         for sub in "${MC_PATHSEC_SUBDIRS[@]}"; do
             mc_assert_no_hardlinks "$shared_root/$sub" "topped-up model cache"

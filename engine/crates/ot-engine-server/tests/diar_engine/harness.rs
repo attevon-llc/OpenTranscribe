@@ -32,7 +32,7 @@ use tokio::sync::oneshot;
 use crate::common::{self, SECRET};
 
 /// Reads `/audio/<seconds>s.wav` as that many seconds of silence; `/audio/bad` is undecodable.
-pub struct FakeIngest;
+pub(crate) struct FakeIngest;
 
 impl Ingest for FakeIngest {
     fn ingest<'a>(
@@ -65,12 +65,12 @@ impl Ingest for FakeIngest {
 
 /// A gender model that always answers male at 0.7 and counts the clips it was shown.
 #[derive(Default)]
-pub struct CountingGender {
+pub(crate) struct CountingGender {
     calls: std::sync::atomic::AtomicUsize,
 }
 
 impl CountingGender {
-    pub fn calls(&self) -> usize {
+    pub(crate) fn calls(&self) -> usize {
         self.calls.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
@@ -83,7 +83,7 @@ impl GenderClassifier for CountingGender {
 }
 
 /// What a test chooses about its engine.
-pub struct Options {
+pub(crate) struct Options {
     pub script: FakeScript,
     pub ingest: bool,
     pub settings: fn(&mut Settings),
@@ -105,7 +105,7 @@ impl Default for Options {
     }
 }
 
-pub struct DiarEngine {
+pub(crate) struct DiarEngine {
     pub http: SocketAddr,
     pub grpc: SocketAddr,
     pub log: Arc<FakeLog>,
@@ -113,7 +113,7 @@ pub struct DiarEngine {
     done: tokio::task::JoinHandle<serve::Exit>,
 }
 
-pub async fn start(opts: Options) -> DiarEngine {
+pub(crate) async fn start(opts: Options) -> DiarEngine {
     let log = FakeLog::new();
     let mut settings = common::settings();
     (opts.settings)(&mut settings);
@@ -208,14 +208,14 @@ pub async fn start(opts: Options) -> DiarEngine {
 }
 
 impl DiarEngine {
-    pub async fn stop(mut self) {
+    pub(crate) async fn stop(mut self) {
         if let Some(s) = self.stop.take() {
             let _ = s.send(());
         }
         let _ = self.done.await;
     }
 
-    pub async fn channel(&self) -> tonic::transport::Channel {
+    pub(crate) async fn channel(&self) -> tonic::transport::Channel {
         tonic::transport::Endpoint::from_shared(format!("http://{}", self.grpc))
             .expect("endpoint")
             .connect_timeout(Duration::from_secs(5))
@@ -227,24 +227,24 @@ impl DiarEngine {
 }
 
 /// The reply of an HTTP call.
-pub struct Reply {
+pub(crate) struct Reply {
     pub status: u16,
     pub headers: hyper::HeaderMap,
     pub body: String,
 }
 
 impl Reply {
-    pub fn json(&self) -> serde_json::Value {
+    pub(crate) fn json(&self) -> serde_json::Value {
         serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("not JSON ({e}): {}", self.body))
     }
 
-    pub fn header(&self, name: &str) -> Option<&str> {
+    pub(crate) fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).and_then(|v| v.to_str().ok())
     }
 }
 
 /// POSTs `body` to `path`, with the secret unless `auth` is false.
-pub async fn post(
+pub(crate) async fn post(
     addr: SocketAddr,
     path: &str,
     body: &str,

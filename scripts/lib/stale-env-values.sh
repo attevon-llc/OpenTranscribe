@@ -59,10 +59,10 @@ check_stale_env_values() {
                 max_inflight=$(read_env_value DIAR_NATIVE_MAX_INFLIGHT "$env_file")
                 max_inflight="${max_inflight:-2}"
                 case "$val" in
-                    ''|*[!0-9]*) continue ;;
+                    '' | *[!0-9]*) continue ;;
                 esac
                 case "$max_inflight" in
-                    ''|*[!0-9]*) continue ;;
+                    '' | *[!0-9]*) continue ;;
                 esac
                 [ "$val" -gt "$max_inflight" ] || continue
                 ;;
@@ -78,7 +78,7 @@ check_stale_env_values() {
                 [ "$val" = "davidamacey/opentranscribe-backend-lite:latest" ] || continue
                 ;;
             BACKEND_BIND_HOST)
-                [ "$val" = "0.0.0.0" ] || continue  # the old template's exact value only
+                [ "$val" = "0.0.0.0" ] || continue # the old template's exact value only
                 ;;
             *)
                 continue

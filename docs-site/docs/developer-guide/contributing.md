@@ -99,6 +99,8 @@ OpenTranscribe enforces code quality through a multi-tool pre-commit pipeline. E
 | **version-consistency** | Release | `VERSION`, `pyproject.toml`, `package.json`, `package-lock.json`, the Alembic single head and blog slugs must agree. |
 | **conventional-pre-commit** | Git | Commit-message stage: enforces conventional commits (`type(scope): summary`). |
 
+The [Code Quality by Language](code-quality.md) page lists every language's formatter, linter, dead-code check and ratchet baseline (shell, Protobuf, Rust, Markdown and the Python docstring rules are covered there).
+
 There are also housekeeping hooks (trailing whitespace, YAML/JSON/TOML validity, large files, merge
 conflict markers, shebangs) and a few repository-specific guards; `.pre-commit-config.yaml` is the full inventory.
 

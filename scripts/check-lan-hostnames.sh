@@ -33,7 +33,7 @@ set -uo pipefail
 # string must never appear in a tracked file again, including inside a variable meant to
 # hold it.
 LEAKED_IDENTIFIERS=(
-  "superstudio"
+    "superstudio"
 )
 
 # ─── Rule (b): generic user@<RFC1918-IP>, allowlisting the documented placeholders ──
@@ -52,43 +52,46 @@ SELF_NAME="$(basename "${BASH_SOURCE[0]}")"
 
 files=()
 for file in "$@"; do
-  [ -f "$file" ] || continue
-  case "$file" in
-    */"$SELF_NAME" | "$SELF_NAME") continue ;;
-  esac
-  files+=("$file")
+    [ -f "$file" ] || continue
+    case "$file" in
+        */"$SELF_NAME" | "$SELF_NAME") continue ;;
+    esac
+    files+=("$file")
 done
 
 exit_code=0
 
 if [ "${#files[@]}" -gt 0 ]; then
-  # Rule (a): one case-insensitive grep across every identifier and every file.
-  identifier_pattern=$(IFS='|'; echo "${LEAKED_IDENTIFIERS[*]}")
-  if hits=$(grep -inHE "$identifier_pattern" "${files[@]}" 2>/dev/null); then
-    echo "$hits" | while IFS= read -r line; do
-      echo "$line: leaked identifier" >&2
-    done
-    exit_code=1
-  fi
-
-  # Rule (b): one grep across all files, then filter out the documented placeholder IP.
-  if hits=$(grep -nHE "$RFC1918_USER_AT_IP_RE" "${files[@]}" 2>/dev/null); then
-    real_hits=$(echo "$hits" | grep -vE "$ALLOWED_PLACEHOLDER_IPS_RE" || true)
-    if [ -n "$real_hits" ]; then
-      echo "$real_hits" | while IFS= read -r line; do
-        echo "$line: user@<RFC1918-IP> pattern" >&2
-      done
-      exit_code=1
+    # Rule (a): one case-insensitive grep across every identifier and every file.
+    identifier_pattern=$(
+        IFS='|'
+        echo "${LEAKED_IDENTIFIERS[*]}"
+    )
+    if hits=$(grep -inHE "$identifier_pattern" "${files[@]}" 2>/dev/null); then
+        echo "$hits" | while IFS= read -r line; do
+            echo "$line: leaked identifier" >&2
+        done
+        exit_code=1
     fi
-  fi
+
+    # Rule (b): one grep across all files, then filter out the documented placeholder IP.
+    if hits=$(grep -nHE "$RFC1918_USER_AT_IP_RE" "${files[@]}" 2>/dev/null); then
+        real_hits=$(echo "$hits" | grep -vE "$ALLOWED_PLACEHOLDER_IPS_RE" || true)
+        if [ -n "$real_hits" ]; then
+            echo "$real_hits" | while IFS= read -r line; do
+                echo "$line: user@<RFC1918-IP> pattern" >&2
+            done
+            exit_code=1
+        fi
+    fi
 fi
 
 if [ "$exit_code" -ne 0 ]; then
-  echo "" >&2
-  echo "❌ Found real/leaked internal LAN identifier(s) above." >&2
-  echo "If this is a genuine documentation placeholder, use the repo's existing" >&2
-  echo "convention: user@mac-studio.local or user@192.168.1.100 (never a real" >&2
-  echo "internal hostname, username, or IP)." >&2
+    echo "" >&2
+    echo "❌ Found real/leaked internal LAN identifier(s) above." >&2
+    echo "If this is a genuine documentation placeholder, use the repo's existing" >&2
+    echo "convention: user@mac-studio.local or user@192.168.1.100 (never a real" >&2
+    echo "internal hostname, username, or IP)." >&2
 fi
 
 exit "$exit_code"

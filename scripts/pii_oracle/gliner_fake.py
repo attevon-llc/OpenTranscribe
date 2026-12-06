@@ -81,10 +81,13 @@ def predict(text: str, labels: list[str], threshold: float) -> list[dict[str, An
 
 
 class FakeGliner:
-    """``GLiNER`` with only ``predict_entities``; remembers every label and every
-    ``(flat_ner, threshold, multi_label)`` it was asked with."""
+    """``GLiNER`` with only ``predict_entities``.
+
+    It remembers every label and every ``(flat_ner, threshold, multi_label)`` it was asked with.
+    """
 
     def __init__(self) -> None:
+        """Start with no labels or options seen."""
         self.labels: set[str] = set()
         self.options: set[tuple[bool, float, bool]] = set()
 
@@ -96,15 +99,18 @@ class FakeGliner:
         threshold: float = 0.5,
         multi_label: bool = False,
     ) -> list[dict[str, Any]]:
+        """Record the labels and options, then return the fake model's entities."""
         self.labels.update(labels)
         self.options.add((flat_ner, threshold, multi_label))
         return predict(text, labels, threshold)
 
 
 def texts(sentences: list[dict[str, str]]) -> list[dict[str, str]]:
-    """In-house texts long enough for the 250-character chunker: PII-300 sentences in groups of
-    twelve, joined by a space, a newline or two spaces in turn, with a sentence naming one of
-    ``TRIPLES`` after the sixth."""
+    """Build in-house texts long enough for the 250-character chunker.
+
+    PII-300 sentences go in groups of twelve, joined by a space, a newline or two spaces in turn,
+    with a sentence naming one of ``TRIPLES`` after the sixth.
+    """
     out = []
     for g in range(0, len(sentences), GROUP):
         n = g // GROUP

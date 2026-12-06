@@ -51,7 +51,6 @@ PACKAGE_NAME="opentranscribe-windows-v${VERSION}"
 BUILD_DIR="./offline-package-build/windows"
 PACKAGE_DIR="${BUILD_DIR}/${PACKAGE_NAME}"
 
-
 #######################
 # PRE-FLIGHT CHECKS
 #######################
@@ -76,7 +75,7 @@ preflight_checks() {
     print_success "All required commands available"
 
     # Check Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_error "Docker is not running"
         exit 1
     fi
@@ -147,9 +146,9 @@ extract_infrastructure_images() {
     fi
 
     # Extract infrastructure service images (postgres, redis, minio, opensearch)
-    grep -E "^\s*image:\s*" "$compose_file" | \
-        sed -E 's/^\s*image:\s*//; s/\s*$//' | \
-        grep -v "^#" | \
+    grep -E "^\s*image:\s*" "$compose_file" |
+        sed -E 's/^\s*image:\s*//; s/\s*$//' |
+        grep -v "^#" |
         sort -u
 }
 
@@ -475,15 +474,15 @@ finalize_package() {
     cd "${PACKAGE_DIR}/docker-images"
     for tar_file in *.tar; do
         if [ -f "$tar_file" ]; then
-            sha256sum "$tar_file" >> checksums.sha256
+            sha256sum "$tar_file" >>checksums.sha256
             print_info "  Checksum created for $tar_file"
         fi
     done
-    cd - > /dev/null
+    cd - >/dev/null
 
     # Create package info
     print_info "Creating package metadata..."
-    cat > "${PACKAGE_DIR}/package-info.json" <<EOF
+    cat >"${PACKAGE_DIR}/package-info.json" <<EOF
 {
   "name": "OpenTranscribe Windows Installer Package",
   "version": "${VERSION}",

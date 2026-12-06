@@ -32,11 +32,17 @@ TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe
 FORCE=false
 [[ "${1:-}" == "--force" ]] && FORCE=true
 
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
-log()  { echo -e "${BLUE}[media]${NC} $*"; }
-ok()   { echo -e "${GREEN}[media] ✓${NC} $*"; }
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+log() { echo -e "${BLUE}[media]${NC} $*"; }
+ok() { echo -e "${GREEN}[media] ✓${NC} $*"; }
 warn() { echo -e "${YELLOW}[media] ⚠${NC} $*" >&2; }
-die()  { echo -e "${RED}[media] ✗${NC} $*" >&2; exit 1; }
+die() {
+    echo -e "${RED}[media] ✗${NC} $*" >&2; exit 1
+}
 
 command -v ffmpeg >/dev/null 2>&1 || die "ffmpeg is required to derive the clips"
 
@@ -49,7 +55,9 @@ SOURCES=(
 
 SOURCE=""
 for candidate in "${SOURCES[@]}"; do
-    [[ -f "$candidate" ]] && { SOURCE="$candidate"; break; }
+    [[ -f "$candidate" ]] && {
+        SOURCE="$candidate"; break
+    }
 done
 [[ -n "$SOURCE" ]] || die "no real-speech source found under $REPO_ROOT/test_videos/
 Set TEST_MEDIA_DIR to a directory of your own small speech clips instead."
@@ -65,8 +73,8 @@ mkdir -p "$TEST_MEDIA_DIR"
 # enough for diarization to have something to segment.
 # measure_mean_volume FILE -- mean volume in dB (empty when it cannot be measured).
 mean_volume() {
-    ffmpeg -hide_banner -i "$1" -af volumedetect -f null - 2>&1 \
-        | sed -n 's/.*mean_volume: \(-\?[0-9.]*\) dB.*/\1/p' | head -1
+    ffmpeg -hide_banner -i "$1" -af volumedetect -f null - 2>&1 |
+        sed -n 's/.*mean_volume: \(-\?[0-9.]*\) dB.*/\1/p' | head -1
 }
 
 # make_clip NAME START DURATION [VIDEO] -- derive one clip; any 4th argument makes it a small
@@ -110,7 +118,7 @@ make_clip() {
     ok "$name  $(du -h "$out" | cut -f1)  mean ${mean:-?} dB"
 }
 
-make_clip "release-test-clip-a.mp3" 60  45
+make_clip "release-test-clip-a.mp3" 60 45
 make_clip "release-test-clip-b.mp3" 180 45
 # A THIRD clip: the upgrade scenario seeds two on the FROM release, then needs one it has not
 # seen for the post-upgrade upload. With only two, that phase SKIPPED, so no file was ever

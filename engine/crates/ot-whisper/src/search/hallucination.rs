@@ -62,7 +62,7 @@ pub struct SeekContext {
 }
 
 /// What the rule decided for one window.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Outcome {
     /// How many of the window's segments are kept (the first ones).
     pub keep: usize,

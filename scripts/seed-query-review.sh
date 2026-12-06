@@ -20,10 +20,18 @@ PORT_OFFSET=""
 PASSTHROUGH=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --fresh)       FRESH_NAME="$2"; shift 2 ;;
-        --port-offset) PORT_OFFSET="$2"; shift 2 ;;
-        -h|--help)     sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *)             PASSTHROUGH+=("$1"); shift ;;
+        --fresh)
+            FRESH_NAME="$2"; shift 2
+            ;;
+        --port-offset)
+            PORT_OFFSET="$2"; shift 2
+            ;;
+        -h | --help)
+            sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0
+            ;;
+        *)
+            PASSTHROUGH+=("$1"); shift
+            ;;
     esac
 done
 
@@ -37,7 +45,7 @@ if [[ -z "$PORT_OFFSET" ]]; then
         echo "No offset recorded for '${FRESH_NAME}' (${OFFSET_FILE}); pass --port-offset N." >&2
         exit 2
     fi
-    PORT_OFFSET="$(tr -d '[:space:]' < "$OFFSET_FILE")"
+    PORT_OFFSET="$(tr -d '[:space:]' <"$OFFSET_FILE")"
 fi
 if ! [[ "$PORT_OFFSET" =~ ^[0-9]+$ ]]; then
     echo "--port-offset must be a non-negative integer." >&2
@@ -61,7 +69,9 @@ if [[ -z "$VENV_PY" ]]; then
         search="$(dirname "$search")"
     done
 fi
-[[ -n "$VENV_PY" ]] || { echo "No backend venv found (backend/CLAUDE.md)." >&2; exit 2; }
+[[ -n "$VENV_PY" ]] || {
+    echo "No backend venv found (backend/CLAUDE.md)." >&2; exit 2
+}
 
 cd "${REPO_ROOT}/backend"
 PYTHONPATH="${REPO_ROOT}/backend" exec "$VENV_PY" -m app.scripts.scale_dataset \

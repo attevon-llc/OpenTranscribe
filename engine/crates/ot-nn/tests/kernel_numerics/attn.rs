@@ -39,7 +39,7 @@ fn emulate(qkv: &[f32], lens: &[u32], shape: LenAttention, flaw: Flaw) -> Vec<f3
 /// online softmax over 64-key tiles of the item's valid keys (tiles past it skipped),
 /// probabilities rounded to FP16 into `P · V`, the output divided by the FP32 row sum and
 /// rounded once. Shared with the relative-bias entry's emulation (`relattn.rs`).
-pub fn tiled(
+pub(crate) fn tiled(
     qkv: &[f32],
     lens: &[u32],
     shape: LenAttention,

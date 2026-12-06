@@ -14,7 +14,7 @@ use sha2::{Digest as _, Sha256};
 /// The whole ledger file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Ledger {
+pub(super) struct Ledger {
     /// One entry per patched crate.
     #[serde(rename = "crate", default)]
     pub crates: Vec<CrateEntry>,
@@ -23,7 +23,7 @@ pub struct Ledger {
 /// One patched crate.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CrateEntry {
+pub(super) struct CrateEntry {
     /// Crate name; also the directory under `patches/`.
     pub name: String,
     /// Upstream git URL.
@@ -52,7 +52,7 @@ pub struct CrateEntry {
 /// One patch file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PatchEntry {
+pub(super) struct PatchEntry {
     /// Path relative to `engine/upstream/`.
     pub file: String,
     /// Hex sha256 of the file.
@@ -68,7 +68,7 @@ pub struct PatchEntry {
 }
 
 /// Where the ledger's inputs live, from the engine workspace root.
-pub struct Layout {
+pub(super) struct Layout {
     /// `engine/upstream/`.
     pub upstream: PathBuf,
     /// `engine/deny.toml`.
@@ -80,7 +80,7 @@ pub struct Layout {
 impl Layout {
     /// The layout under an engine workspace root.
     #[must_use]
-    pub fn new(engine: &Path) -> Self {
+    pub(super) fn new(engine: &Path) -> Self {
         let repo = engine.parent().unwrap_or(engine);
         Self {
             upstream: engine.join("upstream"),
@@ -116,7 +116,7 @@ fn patch_files(dir: &Path) -> Vec<String> {
 /// Every problem the ledger has that needs no git: files, hashes, order, proposals, reserved
 /// fields and the `deny.toml` git-source allowlist.
 #[must_use]
-pub fn offline_problems(ledger: &Ledger, layout: &Layout) -> Vec<String> {
+pub(super) fn offline_problems(ledger: &Ledger, layout: &Layout) -> Vec<String> {
     let proposals = std::fs::read_to_string(&layout.proposals).unwrap_or_default();
     let mut problems = Vec::new();
     for entry in &ledger.crates {

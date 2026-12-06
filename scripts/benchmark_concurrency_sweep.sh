@@ -39,12 +39,24 @@ MAX_CONC=24
 # ── Argument parsing ─────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --gpu-id)   GPU_ID="$2";    shift 2 ;;
-        --max-conc) MAX_CONC="$2";  shift 2 ;;
-        --profile)  PROFILE="$2";   shift 2 ;;
-        --corpus)   CORPUS="$2";    shift 2 ;;
-        --fresh)    FRESH="$2";     shift 2 ;;
-        *) echo "Unknown arg: $1"; exit 1 ;;
+        --gpu-id)
+            GPU_ID="$2"; shift 2
+            ;;
+        --max-conc)
+            MAX_CONC="$2"; shift 2
+            ;;
+        --profile)
+            PROFILE="$2"; shift 2
+            ;;
+        --corpus)
+            CORPUS="$2"; shift 2
+            ;;
+        --fresh)
+            FRESH="$2"; shift 2
+            ;;
+        *)
+            echo "Unknown arg: $1"; exit 1
+            ;;
     esac
 done
 
@@ -100,7 +112,7 @@ set_concurrency() {
     echo "[$(date +%H:%M:%S)] Setting GPU_CONCURRENT_REQUESTS=$conc on fresh stack $FRESH ..." | tee -a "$LOG"
 
     export GPU_CONCURRENT_REQUESTS="$conc"
-    ./opentr.sh start dev --fresh "$FRESH" > /dev/null 2>&1
+    ./opentr.sh start dev --fresh "$FRESH" >/dev/null 2>&1
 
     st_target --fresh "$FRESH" || exit $?
     st_require healthy:celery-worker || exit $?
@@ -127,8 +139,8 @@ run_benchmark() {
     echo "================================================================" | tee -a "$LOG"
 
     BENCHMARK_EMAIL="${BENCHMARK_EMAIL:-admin@example.com}" \
-    BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
-    python scripts/benchmark_parallel.py \
+        BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
+        python scripts/benchmark_parallel.py \
         --corpus-file "$CORPUS" \
         --profile "$PROFILE" \
         --shuffle \
@@ -159,8 +171,8 @@ run_single_baseline() {
     local anchor_uuid="ce471b5a-b4ae-45e5-8905-af7420d50f79"
 
     BENCHMARK_EMAIL="${BENCHMARK_EMAIL:-admin@example.com}" \
-    BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
-    python scripts/benchmark_e2e.py \
+        BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
+        python scripts/benchmark_e2e.py \
         --file-uuid "$anchor_uuid" \
         --iterations 3 \
         --detailed \
@@ -207,8 +219,8 @@ set_concurrency 1
 sleep 5
 
 BENCHMARK_EMAIL="${BENCHMARK_EMAIL:-admin@example.com}" \
-BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
-python scripts/benchmark_parallel.py \
+    BENCHMARK_PASSWORD="${BENCHMARK_PASSWORD:-password}" \
+    python scripts/benchmark_parallel.py \
     --corpus-file "$CORPUS" \
     --profile by_duration \
     --sequential \
@@ -233,7 +245,7 @@ for conc in "${LEVELS[@]}"; do
     for csv_file in "$dir"/benchmark_summary_*.csv; do
         if [[ -f "$csv_file" ]]; then
             echo "concurrent=$conc:" | tee -a "$LOG"
-            tee -a "$LOG" < "$csv_file"
+            tee -a "$LOG" <"$csv_file"
             echo "" | tee -a "$LOG"
             break
         fi

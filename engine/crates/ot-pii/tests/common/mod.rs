@@ -1,7 +1,7 @@
 //! Shared helpers of the parity tests: the oracle's chunk format, the comparison, the data
 //! paths and the fake GLiNER model.
 
-pub mod fake_gliner;
+pub(crate) mod fake_gliner;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,14 +11,14 @@ use ot_pii::{Analyzer, GlinerRecognizer, NerEntity, NlpArtifacts, RecognizerResu
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-pub type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// `[entity, start, end, score, recognizer, score bits]`.
-pub type Row = (String, usize, usize, f64, String, String);
+pub(crate) type Row = (String, usize, usize, f64, String, String);
 
 /// One chunk of `scripts/pii_oracle/dump_patterns.py`.
 #[derive(Deserialize)]
-pub struct Chunk {
+pub(crate) struct Chunk {
     pub id: String,
     pub text: String,
     /// `[idx, len, lemma, vocab[lemma].is_stop or vocab[lemma].is_punct]`.
@@ -33,7 +33,7 @@ pub struct Chunk {
 }
 
 /// Presidio's `NlpArtifacts` of a chunk, from what the oracle recorded of spaCy's output.
-pub fn recorded_nlp(chunk: &Chunk) -> NlpArtifacts {
+pub(crate) fn recorded_nlp(chunk: &Chunk) -> NlpArtifacts {
     let filtered: HashMap<&str, bool> = chunk
         .tokens
         .iter()
@@ -64,7 +64,7 @@ pub fn recorded_nlp(chunk: &Chunk) -> NlpArtifacts {
 }
 
 /// The rows of a result list, with the score's IEEE bits as the oracle writes them.
-pub fn rows(results: Vec<RecognizerResult>) -> Vec<Row> {
+pub(crate) fn rows(results: Vec<RecognizerResult>) -> Vec<Row> {
     results
         .into_iter()
         .map(|r| {
@@ -75,7 +75,7 @@ pub fn rows(results: Vec<RecognizerResult>) -> Vec<Row> {
 }
 
 #[derive(Default)]
-pub struct Tally {
+pub(crate) struct Tally {
     pub chunks: usize,
     pub spans: usize,
     pub exact: usize,
@@ -87,7 +87,7 @@ pub struct Tally {
 impl Tally {
     /// Compare one chunk's rows with the oracle's: entity, offsets, recognizer, score bits and
     /// order.
-    pub fn compare(&mut self, chunk: &Chunk, got: Vec<Row>) {
+    pub(crate) fn compare(&mut self, chunk: &Chunk, got: Vec<Row>) {
         let key = |r: &Row| (r.0.clone(), r.1, r.2, r.4.clone(), r.5.clone());
         let want: Vec<_> = chunk.results.iter().map(key).collect();
         let have: Vec<_> = got.iter().map(key).collect();
@@ -104,7 +104,7 @@ impl Tally {
         }
     }
 
-    pub fn assert_parity(&self, name: &str) {
+    pub(crate) fn assert_parity(&self, name: &str) {
         println!(
             "{name}: {} chunks, {} chars, {} spans, {} exact ({:.4}%), {:.3} s ({:.0} chars/s)",
             self.chunks,
@@ -135,7 +135,7 @@ impl Tally {
 }
 
 /// The analyzer over the recorded spaCy output of every chunk.
-pub fn check_recorded(
+pub(crate) fn check_recorded(
     analyzer: &Analyzer,
     chunks: &[Chunk],
     gliner: Option<&GlinerRecognizer>,
@@ -161,17 +161,17 @@ pub fn check_recorded(
     t
 }
 
-pub fn fixtures() -> PathBuf {
+pub(crate) fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-pub fn load(path: &Path) -> Result<Vec<Chunk>, Box<dyn std::error::Error>> {
+pub(crate) fn load(path: &Path) -> Result<Vec<Chunk>, Box<dyn std::error::Error>> {
     Ok(serde_json::from_slice(&std::fs::read(path)?)?)
 }
 
 /// The third-party sets' directory: `$OT_PII_PARITY_DIR`, else the main checkout's git-ignored
 /// `.claude/work/model-parity/pii-patterns/`, whichever worktree runs this.
-pub fn third_party_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
+pub(crate) fn third_party_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     if let Some(dir) = std::env::var_os("OT_PII_PARITY_DIR") {
         return Ok(PathBuf::from(dir));
     }
@@ -187,10 +187,10 @@ pub fn third_party_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
 }
 
 /// A parity set: its file name and chunks.
-pub type NamedSet = (String, Vec<Chunk>);
+pub(crate) type NamedSet = (String, Vec<Chunk>);
 
 /// Every set the committed manifest names, each verified by sha256 before it is read.
-pub fn third_party_sets() -> Result<Vec<NamedSet>, Box<dyn std::error::Error>> {
+pub(crate) fn third_party_sets() -> Result<Vec<NamedSet>, Box<dyn std::error::Error>> {
     let dir = third_party_dir()?;
     let manifest = std::fs::read_to_string(fixtures().join("third_party.sha256"))?;
     let mut sets = Vec::new();

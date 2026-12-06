@@ -27,8 +27,12 @@ set -euo pipefail
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
-    -h | --help) usage; exit 0 ;;
-    "") usage >&2; exit 2 ;;
+    -h | --help)
+        usage; exit 0
+        ;;
+    "")
+        usage >&2; exit 2
+        ;;
 esac
 
 repo="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -42,7 +46,9 @@ docker_run=(docker run --rm --user "$(id -u):$(id -g)" -v "$repo:/src" -w /src/e
     -v "$cache/registry:/opt/rust/cargo/registry" -v "$cache/git:/opt/rust/cargo/git")
 
 if [[ "$1" == fetch ]]; then
-    (( $# == 1 )) || { usage >&2; exit 2; }
+    (($# == 1)) || {
+        usage >&2; exit 2
+    }
     # shellcheck disable=SC2016 # expanded inside the container
     exec "${docker_run[@]}" "$image" bash -euo pipefail -c '
         host="$(rustc -vV | sed -n "s/^host: //p")"

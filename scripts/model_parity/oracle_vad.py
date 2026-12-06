@@ -46,6 +46,7 @@ def read_wav(path: Path):
 
 
 def main() -> int:
+    """Run the VAD oracle over the b3 recordings and write its outputs."""
     parser = oc.base_parser(__doc__ or '')
     args = parser.parse_args()
     listings = {p.stem: p for p in oc.read_inputs('b3/*.json')}

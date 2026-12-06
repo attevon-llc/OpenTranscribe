@@ -19,14 +19,14 @@ set -eu
 
 workers="${UVICORN_WORKERS:-1}"
 if [ -z "${PROMETHEUS_MULTIPROC_DIR+x}" ] && [ "$workers" -gt 1 ]; then
-  PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus-multiproc
+    PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus-multiproc
 fi
 if [ -n "${PROMETHEUS_MULTIPROC_DIR:-}" ]; then
-  rm -rf "$PROMETHEUS_MULTIPROC_DIR"
-  mkdir -p "$PROMETHEUS_MULTIPROC_DIR"
-  export PROMETHEUS_MULTIPROC_DIR
+    rm -rf "$PROMETHEUS_MULTIPROC_DIR"
+    mkdir -p "$PROMETHEUS_MULTIPROC_DIR"
+    export PROMETHEUS_MULTIPROC_DIR
 else
-  unset PROMETHEUS_MULTIPROC_DIR
+    unset PROMETHEUS_MULTIPROC_DIR
 fi
 
 # --no-proxy-headers: request.client stays the host that opened the connection. uvicorn's

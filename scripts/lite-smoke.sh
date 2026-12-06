@@ -29,12 +29,16 @@ source "$SCRIPT_DIR/lib/stack-target.sh"
 
 JSON=0
 TARGET_ARGS=()
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
         --json) JSON=1 ;;
-        --fresh|--project) TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift ;;
+        --fresh | --project)
+            TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift
+            ;;
         --stock) TARGET_ARGS=(--stock) ;;
-        *) echo "unknown option: $1" >&2; exit 2 ;;
+        *)
+            echo "unknown option: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
@@ -78,10 +82,10 @@ if command -v nvidia-smi >/dev/null 2>&1; then
         while IFS= read -r pid; do
             [[ -n "$pid" ]] || continue
             CONTAINER_FOR_PID="$(docker ps -q --filter "label=com.docker.compose.project=${ST_PROJECT}" | xargs -r -I{} sh -c \
-                'docker inspect --format "{{.State.Pid}} {{.Name}}" {} 2>/dev/null' \
-                | awk -v p="$pid" '$1 == p {print $2}')"
+                'docker inspect --format "{{.State.Pid}} {{.Name}}" {} 2>/dev/null' |
+                awk -v p="$pid" '$1 == p {print $2}')"
             [[ -z "$CONTAINER_FOR_PID" ]] || fail "stack process $CONTAINER_FOR_PID (pid $pid) holds GPU memory in a lite/cpu deployment"
-        done <<< "$RESIDENT_PIDS"
+        done <<<"$RESIDENT_PIDS"
     fi
 else
     if [[ $JSON -eq 1 ]]; then

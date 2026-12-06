@@ -5,7 +5,7 @@ use ot_engine_core::EngineError;
 use crate::roles::Role;
 
 /// Why a `Text` call failed.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TextError {
     /// The engine-wide error, with its status code.
     #[error(transparent)]

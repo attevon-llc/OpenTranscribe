@@ -79,7 +79,10 @@ backend_diar_log() {
 }
 
 pass() { printf '  \033[0;32mPASS\033[0m  %s\n' "$1"; }
-fail() { printf '  \033[0;31mFAIL\033[0m  %s\n' "$1"; FAILURES=$((FAILURES + 1)); }
+fail() {
+    printf '  \033[0;31mFAIL\033[0m  %s\n' "$1"
+    FAILURES=$((FAILURES + 1))
+}
 info() { printf '  ....  %s\n' "$1"; }
 FAILURES=0
 
@@ -116,9 +119,9 @@ trap 'exit 143' TERM
 # Compare resolved paths: a relative MODELS_DIR, a symlink or a trailing slash must not be
 # able to sneak the live tree past a string comparison.
 _resolved() { readlink -f "$1" 2>/dev/null || printf '%s' "$1"; }
-if [ "$SCENARIO" != "current" ] \
-   && [ "$(_resolved "$MODELS_DIR")" = "$(_resolved "$LIVE_MODELS_DIR")" ] \
-   && [ "${OK_TO_MUTATE_LIVE_MODELS:-0}" != "1" ]; then
+if [ "$SCENARIO" != "current" ] &&
+    [ "$(_resolved "$MODELS_DIR")" = "$(_resolved "$LIVE_MODELS_DIR")" ] &&
+    [ "${OK_TO_MUTATE_LIVE_MODELS:-0}" != "1" ]; then
     printf '\033[0;31mREFUSING\033[0m: scenario "%s" mutates the models directory, and\n' "$SCENARIO"
     printf '  %s\nis the LIVE export this deployment serves from.\n\n' "$(_resolved "$MODELS_DIR")"
     printf 'Run it against an isolated stack instead:\n'
@@ -143,7 +146,9 @@ case "$SCENARIO" in
         info "removed the marker, kept the files — a pre-0.3.0 install's exact shape"
         ;;
     current) ;;
-    *) echo "usage: $0 [fresh|upgrade|current]"; exit 2 ;;
+    *)
+        echo "usage: $0 [fresh|upgrade|current]"; exit 2
+        ;;
 esac
 
 # --- 1. provisioning --------------------------------------------------------------
@@ -157,8 +162,9 @@ if [ "$SCENARIO" != "current" ]; then
     # while the very next `docker logs` call showed it. Poll for the thing being asserted.
     for _ in $(seq 1 90); do
         case "$(backend_diar_log)" in
-            *"models exported"*|*"already provisioned"*|*"provisioning failed"*|*"provisioning skipped"*)
-                break ;;
+            *"models exported"* | *"already provisioned"* | *"provisioning failed"* | *"provisioning skipped"*)
+                break
+                ;;
         esac
         sleep 5
     done
@@ -167,12 +173,15 @@ fi
 DIAR_LOG="$(backend_diar_log)"
 case "$DIAR_LOG" in
     *"diar-native models exported"*)
-        pass "the backend exported a model set" ;;
+        pass "the backend exported a model set"
+        ;;
     *"already provisioned"*)
-        pass "a valid marker short-circuited the export (idempotent)" ;;
+        pass "a valid marker short-circuited the export (idempotent)"
+        ;;
     *)
         fail "no provisioning line in the backend log"
-        printf '%s\n' "$DIAR_LOG" | tail -5 ;;
+        printf '%s\n' "$DIAR_LOG" | tail -5
+        ;;
 esac
 
 # --- 2. the marker ----------------------------------------------------------------
@@ -181,11 +190,11 @@ if [ -f "$MODELS_DIR/diar-provision.json" ]; then
     PRECISION=$(python3 -c "import json;print(json.load(open('$MODELS_DIR/diar-provision.json'))['toolchain'].get('gender_precision'))" 2>/dev/null)
     # The one export defect that raises NO error: without onnxconverter-common the
     # classifier ships at fp32 — 379 MB instead of 189 MB, ~500 MiB more VRAM, exit 0.
-    [ "$PRECISION" = "fp16" ] && pass "gender_precision=fp16" \
-                             || fail "gender_precision=$PRECISION (expected fp16)"
+    [ "$PRECISION" = "fp16" ] && pass "gender_precision=fp16" ||
+        fail "gender_precision=$PRECISION (expected fp16)"
     SETNAME=$(python3 -c "import json;print(json.load(open('$MODELS_DIR/diar-provision.json'))['model_set'])" 2>/dev/null)
-    [ -n "$SETNAME" ] && pass "model_set=$SETNAME, $(du -sh "$MODELS_DIR" | cut -f1) on disk" \
-                      || fail "could not read model_set from $MODELS_DIR/diar-provision.json"
+    [ -n "$SETNAME" ] && pass "model_set=$SETNAME, $(du -sh "$MODELS_DIR" | cut -f1) on disk" ||
+        fail "could not read model_set from $MODELS_DIR/diar-provision.json"
 else
     fail "no diar-provision.json at $MODELS_DIR"
 fi
@@ -200,10 +209,10 @@ else
     [ "$HEALTH" = "200" ] && pass "/healthz $HEALTH" || fail "/healthz $HEALTH"
     # /healthz is 200 in EVERY model state by design; only /readyz distinguishes
     # "serving" from "serving something usable".
-    [ "$READY" = "200" ] && pass "/readyz $READY (models verified)" \
-                        || fail "/readyz $READY — the sidecar is up but would be bypassed"
-    docker exec "$SIDECAR" python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/readyz 2>/dev/null \
-        | python3 -c "import json,sys;d=json.load(sys.stdin);print('  ....  state=%s device=%s gender=%s' % (d.get('models_state'),d.get('default_device'),d.get('models_gender')))" 2>/dev/null
+    [ "$READY" = "200" ] && pass "/readyz $READY (models verified)" ||
+        fail "/readyz $READY — the sidecar is up but would be bypassed"
+    docker exec "$SIDECAR" python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/readyz 2>/dev/null |
+        python3 -c "import json,sys;d=json.load(sys.stdin);print('  ....  state=%s device=%s gender=%s' % (d.get('models_state'),d.get('default_device'),d.get('models_gender')))" 2>/dev/null
 fi
 
 printf '\n\033[1mResult:\033[0m '

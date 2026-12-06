@@ -84,9 +84,9 @@ imgsign_keyring_files() {
 imgsign_verify_ready() {
     IMGSIGN_PROBLEMS=()
     _imgsign_cosign_is_pinned
-    [[ -n "$(imgsign_keyring_files)" ]] \
-        || IMGSIGN_PROBLEMS+=("no public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub (the owner commits it once: releasing.md, Release signing key)")
-    (( ${#IMGSIGN_PROBLEMS[@]} == 0 ))
+    [[ -n "$(imgsign_keyring_files)" ]] ||
+        IMGSIGN_PROBLEMS+=("no public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub (the owner commits it once: releasing.md, Release signing key)")
+    ((${#IMGSIGN_PROBLEMS[@]} == 0))
 }
 
 # Add a reason to IMGSIGN_PROBLEMS when the private key FILE is unsafe: readable by group/others
@@ -94,7 +94,7 @@ imgsign_verify_ready() {
 _imgsign_key_file_problems() {
     local key="$1" mode real root common
     mode="$(stat -c %a "$key" 2>/dev/null)" || mode=""
-    if [[ -z "$mode" ]] || (( (8#$mode & 8#077) != 0 )); then
+    if [[ -z "$mode" ]] || (((8#$mode & 8#077) != 0)); then
         IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} is readable by group/others (mode ${mode:-unknown}); chmod 600 it")
     fi
     real="$(realpath "$key" 2>/dev/null)" || real="$key"
@@ -103,8 +103,8 @@ _imgsign_key_file_problems() {
     case "$real" in
         "$root"/*) IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} lives inside the repository checkout; keep it outside") ;;
         *) if [[ -n "$common" && "$real" == "$common"/* ]]; then
-               IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} lives inside the repository checkout; keep it outside")
-           fi ;;
+            IMGSIGN_PROBLEMS+=("COSIGN_KEY ${key} lives inside the repository checkout; keep it outside")
+        fi ;;
     esac
 }
 
@@ -132,12 +132,12 @@ imgsign_preflight() {
     fi
     # Never prompt: a prompt behind `2>/dev/null` looks like a hang, and every later sign call
     # would ask again.
-    [[ -n "${COSIGN_PASSWORD+x}" ]] \
-        || IMGSIGN_PROBLEMS+=("COSIGN_PASSWORD is not set (export it; nothing prompts for it)")
+    [[ -n "${COSIGN_PASSWORD+x}" ]] ||
+        IMGSIGN_PROBLEMS+=("COSIGN_PASSWORD is not set (export it; nothing prompts for it)")
 
     # The private key in the owner's hands must be one whose public half is committed; otherwise
     # nobody else could verify its signatures.
-    if (( ${#IMGSIGN_PROBLEMS[@]} == 0 )); then
+    if ((${#IMGSIGN_PROBLEMS[@]} == 0)); then
         local derived f
         derived="$(imgsign_derived_public_key)"
         if [[ -z "$derived" ]]; then
@@ -147,11 +147,11 @@ imgsign_preflight() {
             while IFS= read -r f; do
                 [[ -n "$f" && "$(tr -d '[:space:]' <"$f")" == "$derived" ]] && found=true
             done < <(imgsign_keyring_files)
-            [[ "$found" == true ]] \
-                || IMGSIGN_PROBLEMS+=("COSIGN_KEY does not match any committed public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub")
+            [[ "$found" == true ]] ||
+                IMGSIGN_PROBLEMS+=("COSIGN_KEY does not match any committed public key in ${IMGSIGN_KEYS_DIR#"$IMGSIGN_REPO_ROOT"/}/*.pub")
         fi
     fi
-    (( ${#IMGSIGN_PROBLEMS[@]} == 0 ))
+    ((${#IMGSIGN_PROBLEMS[@]} == 0))
 }
 
 _IMGSIGN_DIGEST_REF='^[^[:space:]@]+@sha256:[0-9a-f]{64}$'
@@ -192,7 +192,7 @@ imgsign_sign_tag() {
         imgsign_log "cannot read the registry digest of ${tag}"
         return 1
     fi
-    [[ -z "${_IMGSIGN_SIGNED[${repo}@${digest}]:-}" ]] || return 0
+    [[ -z "${_IMGSIGN_SIGNED["${repo}@${digest}"]:-}" ]] || return 0
     imgsign_sign_ref "${repo}@${digest}" || return 1
     _IMGSIGN_SIGNED["${repo}@${digest}"]=1
 }
@@ -208,7 +208,9 @@ imgsign_attest_sbom() {
         imgsign_log "DRY RUN: cosign attest --key \$COSIGN_KEY --type cyclonedx --predicate ${sbom} --yes ${ref}"
         return 0
     fi
-    [[ -s "$sbom" ]] || { imgsign_log "SBOM missing or empty: ${sbom}"; return 1; }
+    [[ -s "$sbom" ]] || {
+        imgsign_log "SBOM missing or empty: ${sbom}"; return 1
+    }
     cosign attest --key "$COSIGN_KEY" --type cyclonedx --predicate "$sbom" --yes "$ref"
 }
 
@@ -226,14 +228,14 @@ _imgsign_verify_with_keyring() {
     shift 2
     local keys=()
     mapfile -t keys < <(imgsign_keyring_files)
-    if (( ${#keys[@]} == 0 )); then
+    if ((${#keys[@]} == 0)); then
         imgsign_log "no public key to verify ${ref} against"
         return 1
     fi
     for f in "${keys[@]}"; do
         rc=0
         out="$(cosign "$verb" --key "$f" "$@" "$ref" 2>&1)" || rc=$?
-        (( rc == 0 )) && return 0
+        ((rc == 0)) && return 0
         last="${out##*$'\n'}"
     done
     imgsign_log "${verb} of ${ref} did NOT verify against ${#keys[@]} key(s): ${last}"

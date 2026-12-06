@@ -37,7 +37,7 @@ pub struct EngineConfig {
 }
 
 /// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextConfig {
     /// The capabilities this process serves: `["all"]` (every one the build has a backend for,
@@ -76,7 +76,7 @@ pub enum TextRole {
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistryConfig {
     /// Seconds a lazy model stays on the card after its last use before it may be evicted.
@@ -86,7 +86,7 @@ pub struct RegistryConfig {
 }
 
 /// The card and its VRAM budget.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GpuConfig {
     /// `auto` or a profile name. After loading, the resolved profile name.
@@ -146,7 +146,7 @@ pub struct AdmissionConfig {
 }
 
 /// Capacity of the stage DAG's edges.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PipelineConfig {
     /// One bound per edge.
@@ -154,7 +154,7 @@ pub struct PipelineConfig {
 }
 
 /// Capacity, in items, of each edge.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EdgesConfig {
     /// Fetch to decode.
@@ -188,7 +188,7 @@ pub struct DecodeConfig {
 }
 
 /// Directories the engine reads and writes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScratchConfig {
     /// Read-only handoff directory shared with the Python workers.
@@ -200,7 +200,7 @@ pub struct ScratchConfig {
 }
 
 /// Listeners and result handling.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ServerConfig {
     /// HTTP listener, `host:port`.
@@ -218,7 +218,7 @@ pub struct ServerConfig {
 }
 
 /// Internal authentication. Holds a path; the secret itself is never configuration.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AuthConfig {
     /// File holding the shared secret.
@@ -228,7 +228,7 @@ pub struct AuthConfig {
 }
 
 /// Graceful shutdown.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShutdownConfig {
     /// Time given to in-flight work; below the compose `stop_grace_period`.
@@ -236,7 +236,7 @@ pub struct ShutdownConfig {
 }
 
 /// Metrics and logs.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObservabilityConfig {
     /// NVML sampling period, ms.
@@ -310,7 +310,7 @@ pub enum AsrRuntime {
 
 /// An ASR model table: placement and the VRAM the governor leases for it. The adapter lanes add
 /// their runtime-specific sub-tables.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AsrModelConfig {
     /// Pinned or lazy.
@@ -325,7 +325,7 @@ pub struct AsrModelConfig {
 
 /// A Parakeet model table: what every ASR model has, scriptrs' own scheduler and the way a
 /// recording is cut into slices (wave-2 plan section 10.3).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParakeetModelConfig {
     /// Pinned or lazy.
@@ -384,7 +384,7 @@ pub struct SlicesConfig {
 }
 
 /// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BatchingConfig {
     /// Batch sizes sent as soon as they can be formed, ascending; empty for none.
@@ -445,7 +445,7 @@ pub enum WindowRule {
 }
 
 /// The speakrs model table.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpeakrsConfig {
     /// Pinned or lazy.
@@ -482,7 +482,7 @@ pub struct GenderModelConfig {
 }
 
 /// VRAM a pinned model holds; summed by the budget check.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VramLease {
     /// Weights, MB.
@@ -492,7 +492,7 @@ pub struct VramLease {
 }
 
 /// Diarization batching.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiarBatching {
     /// Files processed as one unit.
@@ -504,7 +504,7 @@ pub struct DiarBatching {
 }
 
 /// Embedding batching.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EmbedBatching {
     /// Window rule.

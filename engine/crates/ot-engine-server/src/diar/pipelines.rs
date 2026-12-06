@@ -22,7 +22,7 @@ use crate::ingest::{self, Ingest};
 use crate::jobs::diar_only::{AssembleStage, JobCarry, RequestStage};
 
 /// The pipeline `Jobs.Submit` runs for a diarization-only job.
-pub fn job_pipeline(
+pub(super) fn job_pipeline(
     core: &Core,
     runner: &RunnerHandle,
     ingest: Option<Arc<dyn Ingest>>,

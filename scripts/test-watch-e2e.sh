@@ -15,9 +15,9 @@ CONTAINER="${WATCH_E2E_CONTAINER:-opentranscribe-backend}"
 # turns that MATCH into a non-match — so a running stack reads as absent and this refuses to
 # run. `grep -c` reads the whole stream, so there is no early exit to race.
 if [ "$(docker ps --format '{{.Names}}' | grep -c "^${CONTAINER}$")" -eq 0 ]; then
-  echo "ERROR: container '${CONTAINER}' is not running. Start the stack with:"
-  echo "  ./opentr.sh start dev --with-watch"
-  exit 1
+    echo "ERROR: container '${CONTAINER}' is not running. Start the stack with:"
+    echo "  ./opentr.sh start dev --with-watch"
+    exit 1
 fi
 
 exec docker exec -w /app -e PYTHONPATH=/app "${CONTAINER}" python scripts/e2e_watch_sources.py

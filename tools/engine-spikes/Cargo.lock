@@ -2245,7 +2245,6 @@ dependencies = [
  "cudakit",
  "scriptrs",
  "serde",
- "serde_json",
  "spike-common",
  "spike-diar",
 ]
@@ -2281,7 +2280,6 @@ dependencies = [
  "sha2 0.10.9",
  "speakrs",
  "spike-common",
- "thiserror 2.0.21",
 ]
 
 [[package]]

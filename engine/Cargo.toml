@@ -187,12 +187,10 @@ ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
 ot-engine-core = { path = "crates/ot-engine-core" }
 ot-engine-audio = { path = "crates/ot-engine-audio" }
-ot-demux = { path = "crates/ot-demux" }
 ot-engine-gpu = { path = "crates/ot-engine-gpu" }
 ot-engine-diar = { path = "crates/ot-engine-diar" }
 ot-engine-vad = { path = "crates/ot-engine-vad" }
 ot-engine-asr = { path = "crates/ot-engine-asr" }
-ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-whisper = { path = "crates/ot-whisper" }
 ot-ptx-sm75 = { path = "crates/ot-ptx-sm75" }
 ot-ptx-sm80 = { path = "crates/ot-ptx-sm80" }
@@ -211,6 +209,17 @@ ot-engine-text = { path = "crates/ot-engine-text" }
 unsafe_op_in_unsafe_fn = "deny"
 # Warnings are turned into errors by the gates (`-D warnings`), so this is a hard rule.
 missing_docs = "warn"
+# A `pub` item no other crate can reach is dead API surface: `pub(crate)` says what is true, and
+# once it is private rustc's dead-code lint finds the item if nothing uses it.
+# https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html#unreachable-pub
+unreachable_pub = "deny"
+# `std::mem::size_of` where `size_of` is already in scope, and the like.
+unused_qualifications = "deny"
+unused_lifetimes = "deny"
+redundant_lifetimes = "deny"
+single_use_lifetimes = "deny"
+unused_import_braces = "deny"
+unit_bindings = "deny"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"
@@ -224,6 +233,13 @@ await_holding_lock = "deny"
 # Together these make `#[expect(lint, reason = "...")]` the only way to silence a lint.
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
+# Leftovers of work in progress never reach a commit.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+# A type that can derive `Eq` says so: it lets callers use it as a map key and in `assert_eq!` of
+# containers, and costs nothing.
+derive_partial_eq_without_eq = "deny"
 missing_errors_doc = "warn"
 missing_panics_doc = "warn"
 too_many_lines = "warn"

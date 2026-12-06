@@ -18,30 +18,48 @@ DEST="${HOME}/.local/bin"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --dest) DEST="${2:?--dest needs a directory}"; shift 2 ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \?//'; exit 0 ;;
-        *) echo "unknown argument: $1" >&2; exit 2 ;;
+        --dest)
+            DEST="${2:?--dest needs a directory}"; shift 2
+            ;;
+        -h | --help)
+            sed -n '2,12p' "$0" | sed 's/^# \?//'; exit 0
+            ;;
+        *)
+            echo "unknown argument: $1" >&2; exit 2
+            ;;
     esac
 done
 
 pin() { sed -n "s/^$1=//p" "$PIN_FILE" | head -n 1; }
 
 version="$(pin version)"
-[[ -n "$version" ]] || { echo "no version in $PIN_FILE" >&2; exit 2; }
+[[ -n "$version" ]] || {
+    echo "no version in $PIN_FILE" >&2; exit 2
+}
 
-case "$(uname -s)" in Linux) os=linux ;; Darwin) os=darwin ;; *) echo "unsupported OS: $(uname -s)" >&2; exit 2 ;; esac
-case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "unsupported arch: $(uname -m)" >&2; exit 2 ;; esac
+case "$(uname -s)" in Linux) os=linux ;; Darwin) os=darwin ;; *)
+    echo "unsupported OS: $(uname -s)" >&2; exit 2
+    ;;
+esac
+case "$(uname -m)" in x86_64 | amd64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *)
+    echo "unsupported arch: $(uname -m)" >&2; exit 2
+    ;;
+esac
 
 expected="$(pin "sha256_${os}_${arch}")"
-[[ -n "$expected" ]] || { echo "no sha256_${os}_${arch} in $PIN_FILE" >&2; exit 2; }
+[[ -n "$expected" ]] || {
+    echo "no sha256_${os}_${arch} in $PIN_FILE" >&2; exit 2
+}
 
 base="${OT_COSIGN_BASE_URL:-https://github.com/sigstore/cosign/releases/download/${version}}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 echo "downloading cosign ${version} (${os}/${arch})" >&2
-curl -sSfL --retry 3 --max-time 300 -o "$tmp/cosign" "${base}/cosign-${os}-${arch}" \
-    || { echo "download failed: ${base}/cosign-${os}-${arch}" >&2; exit 1; }
+curl -sSfL --retry 3 --max-time 300 -o "$tmp/cosign" "${base}/cosign-${os}-${arch}" ||
+    {
+        echo "download failed: ${base}/cosign-${os}-${arch}" >&2; exit 1
+    }
 
 actual="$(sha256sum "$tmp/cosign" 2>/dev/null || shasum -a 256 "$tmp/cosign")"
 actual="${actual%% *}"

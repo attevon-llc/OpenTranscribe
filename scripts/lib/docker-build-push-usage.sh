@@ -6,7 +6,7 @@
 _OT_DBP_USAGE_LOADED=1
 
 show_usage() {
-    cat << EOF
+    cat <<EOF
 Usage: $0 [OPTION]
 
 Build and push Docker images to Docker Hub

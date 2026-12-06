@@ -10,7 +10,7 @@ use cudakit_build::{Area, CubinArch, Pins, Project, Tier, TierCrate};
 
 /// One kernel project: the cudakit-build declaration and its host side.
 #[derive(Debug, Clone, Copy)]
-pub struct KernelProject {
+pub(crate) struct KernelProject {
     /// The toolchain declaration; `build.host_kernels` is the generated embed module.
     pub build: Project,
     /// The workspace package whose `<feature_prefix>-<tier>` features embed the artifacts.
@@ -23,7 +23,7 @@ pub struct KernelProject {
 
 /// A Dockerfile `ARG` whose default lists the features an image is built with.
 #[derive(Debug, Clone, Copy)]
-pub struct ImageFeatures {
+pub(crate) struct ImageFeatures {
     /// The Dockerfile, relative to the root.
     pub dockerfile: &'static str,
     /// The `ARG` name, such as `ENGINE_FEATURES`.
@@ -35,7 +35,7 @@ pub struct ImageFeatures {
 /// The toolchain pins: cuda-oxide `918bbde` and the nightly it pins, PTX ISA 9.0 (the newest
 /// a CUDA 13.0 / R580 driver JITs), and the CUDA 13.0.88 ptxas. They equal speakrs' and
 /// scriptrs' pins, so one builder image serves every project.
-pub const PINS: Pins = Pins {
+pub(crate) const PINS: Pins = Pins {
     cuda_oxide_rev: "918bbde123671153b29a89542f1781f1c7494c14",
     cuda_oxide_nightly: "nightly-2026-08-28",
     max_ptx_isa: (9, 0),
@@ -44,7 +44,7 @@ pub const PINS: Pins = Pins {
 
 /// Exact capabilities with ready SASS: Turing through consumer Blackwell, sm_86 (the
 /// RTX 3080 Ti this project tunes on) included. Strictly ascending, as cudakit-build requires.
-pub const CUBIN_ARCHES: &[CubinArch] = &[
+pub(crate) const CUBIN_ARCHES: &[CubinArch] = &[
     CubinArch(75),
     CubinArch(80),
     CubinArch(86),
@@ -56,7 +56,7 @@ pub const CUBIN_ARCHES: &[CubinArch] = &[
 /// The engine's own kernels: `ot-engine-kernels`, tier crates `ot-ptx-sm75|sm80|sm120`,
 /// embedded by `ot-engine-gpu`. L2-M's `dsp` area joins this project; the Whisper kernels are
 /// their own project, [`WHISPER`] (WN-11).
-pub const ENGINE: KernelProject = KernelProject {
+pub(crate) const ENGINE: KernelProject = KernelProject {
     build: Project {
         name: "ot-engine",
         command: "cargo xtask kernels",
@@ -97,7 +97,7 @@ like engine/kernels/",
 /// Every area ships the sm75 baseline (cudakit-build requires it). `wattn` also ships sm80, the
 /// tier its `mma.sync` and `cp.async` need; its sm75 variant only traps, and the host never
 /// loads it (`ot_whisper::kernels::WhisperKernels::variants`).
-pub const WHISPER: KernelProject = KernelProject {
+pub(crate) const WHISPER: KernelProject = KernelProject {
     build: Project {
         name: "whisper",
         command: "cargo xtask kernels",
@@ -142,7 +142,7 @@ like engine/kernels/",
 /// Every area ships the sm75 baseline; `nattn` also ships sm80 for `mma.sync` and `cp.async`,
 /// and its trapping sm75 variant is never loaded (`ot_nn::kernels::NnKernels::variants`), as
 /// `wattn`'s.
-pub const NN: KernelProject = KernelProject {
+pub(crate) const NN: KernelProject = KernelProject {
     build: Project {
         name: "nn",
         command: "cargo xtask kernels",
@@ -178,10 +178,10 @@ like engine/kernels/",
 };
 
 /// Every kernel project, in the order `check` reports them.
-pub const PROJECTS: &[KernelProject] = &[ENGINE, WHISPER, NN];
+pub(crate) const PROJECTS: &[KernelProject] = &[ENGINE, WHISPER, NN];
 
 /// The project called `name`.
-pub fn find(name: &str) -> Option<&'static KernelProject> {
+pub(crate) fn find(name: &str) -> Option<&'static KernelProject> {
     PROJECTS.iter().find(|project| project.build.name == name)
 }
 

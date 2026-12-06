@@ -55,19 +55,27 @@ SUBJECT_FILES=(
 )
 # Must stay ABOVE every echo in this file: the contract is that this mode prints paths and
 # nothing else.
-[ "${OT_PRINT_SUBJECT_FILES:-}" = "1" ] && { printf '%s\n' "${SUBJECT_FILES[@]}"; exit 0; }
+[ "${OT_PRINT_SUBJECT_FILES:-}" = "1" ] && {
+    printf '%s\n' "${SUBJECT_FILES[@]}"; exit 0
+}
 
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
 REPORTS_DIR="$TMP_ROOT/reports"
 DOCKER_LOG="$TMP_ROOT/docker.log"
-: > "$DOCKER_LOG"
+: >"$DOCKER_LOG"
 
 pass=0
 fail=0
-ok() { echo "  ok   - $1"; pass=$((pass + 1)); }
-bad() { echo "  FAIL - $1"; fail=$((fail + 1)); }
+ok() {
+    echo "  ok   - $1"
+    pass=$((pass + 1))
+}
+bad() {
+    echo "  FAIL - $1"
+    fail=$((fail + 1))
+}
 
 # ⚠️ NEVER write `<producer> | grep -q ...` in an `if` in this file (or its sibling).
 #
@@ -96,12 +104,14 @@ bad() { echo "  FAIL - $1"; fail=$((fail + 1)); }
 lib_run() {
     local fn="$1"
     (
-        set +u  # neither script under test runs with `set -u`
+        set +u # neither script under test runs with `set -u`
         cd "$REPO_ROOT" || exit 99
         # shellcheck source=/dev/null
         . "$BUILD_SCRIPT"
         update_security_tools() { print_info "[stub] vulnerability DB update skipped"; }
-        docker() { echo "docker $*" >> "$DOCKER_LOG"; return 0; }
+        docker() {
+            echo "docker $*" >>"$DOCKER_LOG"; return 0
+        }
         "$fn"
     )
 }
@@ -114,7 +124,7 @@ make_scanner_sandbox() {
     local sandbox="$TMP_ROOT/$name"
     rm -rf "$sandbox"
     mkdir -p "$sandbox/scripts"
-    printf '#!/bin/bash\nexit %s\n' "$exit_code" > "$sandbox/scripts/security-scan.sh"
+    printf '#!/bin/bash\nexit %s\n' "$exit_code" >"$sandbox/scripts/security-scan.sh"
     chmod +x "$sandbox/scripts/security-scan.sh"
     echo "$sandbox"
 }
@@ -124,8 +134,8 @@ echo "== security-scan.sh: exit codes distinguish 'found something' from 'never 
 # MUST-FIRE. Before the fix this exited 1 — the same code as "scanned, has
 # findings" — which is what made the two indistinguishable to every caller.
 rc=0
-( cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh bogus ) \
-    > "$TMP_ROOT/scan-bogus.out" 2>&1 || rc=$?
+(cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh bogus) \
+    >"$TMP_ROOT/scan-bogus.out" 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then
     ok "an unknown component exits 2 (could not scan), not 1 (findings)"
 else
@@ -150,7 +160,7 @@ case_unscannable_component_is_fatal() {
     export FAIL_ON_SECURITY_ISSUES=false
     export SKIP_SECURITY_SCAN=false
     local rc=0
-    OUTPUT_DIR="$REPORTS_DIR" run_security_scan bogus > "$TMP_ROOT/rss-bogus.out" 2>&1 || rc=$?
+    OUTPUT_DIR="$REPORTS_DIR" run_security_scan bogus >"$TMP_ROOT/rss-bogus.out" 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -170,7 +180,7 @@ case_scanner_exit_2_is_fatal() {
     export FAIL_ON_SECURITY_ISSUES=false
     export SKIP_SECURITY_SCAN=false
     local rc=0
-    run_security_scan backend > /dev/null 2>&1 || rc=$?
+    run_security_scan backend >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -190,7 +200,7 @@ case_findings_still_tolerated() {
     export FAIL_ON_SECURITY_ISSUES=false
     export SKIP_SECURITY_SCAN=false
     local rc=0
-    run_security_scan backend > /dev/null 2>&1 || rc=$?
+    run_security_scan backend >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -209,7 +219,7 @@ case_findings_refused_when_asked() {
     export FAIL_ON_SECURITY_ISSUES=true
     export SKIP_SECURITY_SCAN=false
     local rc=0
-    run_security_scan backend > /dev/null 2>&1 || rc=$?
+    run_security_scan backend >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -234,10 +244,10 @@ make_status_dir() {
 case_eval_all_clean() {
     local d
     d="$(make_status_dir st-clean)"
-    echo 0 > "$d/backend.status"
-    echo 0 > "$d/docs.status"
+    echo 0 >"$d/backend.status"
+    echo 0 >"$d/docs.status"
     local rc=0
-    evaluate_scan_statuses "$d" backend docs > /dev/null 2>&1 || rc=$?
+    evaluate_scan_statuses "$d" backend docs >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -252,10 +262,10 @@ fi
 case_eval_findings() {
     local d
     d="$(make_status_dir st-findings)"
-    echo 0 > "$d/backend.status"
-    echo 1 > "$d/docs.status"
+    echo 0 >"$d/backend.status"
+    echo 1 >"$d/docs.status"
     local rc=0
-    evaluate_scan_statuses "$d" backend docs > /dev/null 2>&1 || rc=$?
+    evaluate_scan_statuses "$d" backend docs >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -272,10 +282,10 @@ fi
 case_eval_missing_status() {
     local d
     d="$(make_status_dir st-missing)"
-    echo 0 > "$d/backend.status"
+    echo 0 >"$d/backend.status"
     # docs.status deliberately absent
     local rc=0
-    evaluate_scan_statuses "$d" backend docs > /dev/null 2>&1 || rc=$?
+    evaluate_scan_statuses "$d" backend docs >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -290,10 +300,10 @@ fi
 case_eval_could_not_scan_status() {
     local d
     d="$(make_status_dir st-cannot)"
-    echo 0 > "$d/backend.status"
-    echo 2 > "$d/docs.status"
+    echo 0 >"$d/backend.status"
+    echo 2 >"$d/docs.status"
     local rc=0
-    evaluate_scan_statuses "$d" backend docs > /dev/null 2>&1 || rc=$?
+    evaluate_scan_statuses "$d" backend docs >/dev/null 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -313,7 +323,7 @@ case_parallel_unscannable_component() {
     export SKIP_SECURITY_SCAN=false
     export FAIL_ON_SECURITY_ISSUES=false
     local rc=0
-    run_parallel_scans bogus > "$TMP_ROOT/parallel-bogus.out" 2>&1 || rc=$?
+    run_parallel_scans bogus >"$TMP_ROOT/parallel-bogus.out" 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -342,11 +352,11 @@ fi
 # without first being fetched and confirmed. Only the place that enforces it changed, so the
 # assertion follows it there rather than being deleted.
 case_docs_still_validated_by_parallel_scans() {
-    : > "$DOCKER_LOG"
+    : >"$DOCKER_LOG"
     export SKIP_SECURITY_SCAN=false
-    run_security_scan() { return 0; }  # not what this case is about
+    run_security_scan() { return 0; } # not what this case is about
     local rc=0
-    run_parallel_scans docs > "$TMP_ROOT/parallel-docs.out" 2>&1 || rc=$?
+    run_parallel_scans docs >"$TMP_ROOT/parallel-docs.out" 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -365,11 +375,13 @@ case_resolver_refuses_unfetchable() {
     return "$rc"
 }
 rc=0
-( set +e
-  # shellcheck disable=SC1091
-  . "$REPO_ROOT/scripts/security-scan.sh" >/dev/null 2>&1
-  set +e
-  case_resolver_refuses_unfetchable ) || rc=$?
+(
+    set +e
+    # shellcheck disable=SC1091
+    . "$REPO_ROOT/scripts/security-scan.sh" >/dev/null 2>&1
+    set +e
+    case_resolver_refuses_unfetchable
+) || rc=$?
 if [ "$rc" -ne 0 ]; then
     ok "the resolver refuses an image it cannot fetch, rather than naming one to scan"
 else
@@ -380,12 +392,12 @@ fi
 # bypassed, the pull dispatch itself must refuse an unknown component rather
 # than silently skipping the pull.
 case_pull_dispatch_refuses_unknown() {
-    : > "$DOCKER_LOG"
+    : >"$DOCKER_LOG"
     export SKIP_SECURITY_SCAN=false
-    assert_components_scannable() { return 0; }  # bypass the earlier guard
+    assert_components_scannable() { return 0; } # bypass the earlier guard
     run_security_scan() { return 0; }
     local rc=0
-    run_parallel_scans bogus > "$TMP_ROOT/parallel-nopull.out" 2>&1 || rc=$?
+    run_parallel_scans bogus >"$TMP_ROOT/parallel-nopull.out" 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -399,11 +411,11 @@ fi
 # MUST-STAY-CLEAN: a genuinely clean run still reports success. Without this the
 # suite could be satisfied by a summary that never says anything good.
 case_parallel_all_clean_reports_success() {
-    : > "$DOCKER_LOG"
+    : >"$DOCKER_LOG"
     export SKIP_SECURITY_SCAN=false
     run_security_scan() { return 0; }
     local rc=0
-    run_parallel_scans backend frontend docs > "$TMP_ROOT/parallel-clean.out" 2>&1 || rc=$?
+    run_parallel_scans backend frontend docs >"$TMP_ROOT/parallel-clean.out" 2>&1 || rc=$?
     return "$rc"
 }
 rc=0
@@ -451,7 +463,7 @@ scan_all_with() {
             return 0
         }
         main
-    ) > "$out" 2>&1
+    ) >"$out" 2>&1
 }
 
 rc=0
@@ -506,7 +518,10 @@ set +e
 missing_rc=0
 # Exported (not a bare assignment) so it is unambiguously visible to the function under test;
 # the subshell keeps it from leaking into later cases.
-( export PLATFORM_SOURCE=/bin/false; scan_component_all_platforms lite ) >/dev/null 2>&1 || missing_rc=$?
+(
+    export PLATFORM_SOURCE=/bin/false
+    scan_component_all_platforms lite
+) >/dev/null 2>&1 || missing_rc=$?
 if [ "$missing_rc" -eq 2 ]; then
     ok "an underivable platform list is COULD NOT SCAN (rc=2), not a silent pass"
 else
@@ -536,8 +551,8 @@ fi
 
 # Report naming must be arch-qualified UNCONDITIONALLY. A scheme where the arch appears only
 # for multi-arch components is one where a missing leg looks like an ordinary report.
-if [ "$(scan_label lite linux/arm64)" = "lite-arm64" ] \
-   && [ "$(scan_label backend linux/amd64)" = "backend-amd64" ]; then
+if [ "$(scan_label lite linux/arm64)" = "lite-arm64" ] &&
+    [ "$(scan_label backend linux/amd64)" = "backend-amd64" ]; then
     ok "report labels are arch-qualified for both multi-arch and single-arch components"
 else
     bad "scan_label is not arch-qualified: got '$(scan_label lite linux/arm64)' / '$(scan_label backend linux/amd64)'"

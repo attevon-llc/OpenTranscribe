@@ -27,8 +27,8 @@
 # to the same repo as `backend`, so it would otherwise be a duplicate row.
 release_published_repos() {
     local repo_root="${REPO_ROOT:-.}"
-    "${repo_root}/scripts/security-scan.sh" list-repos 2>/dev/null \
-        | awk -F'\t' 'NF == 2 && $1 != "blackwell"'
+    "${repo_root}/scripts/security-scan.sh" list-repos 2>/dev/null |
+        awk -F'\t' 'NF == 2 && $1 != "blackwell"'
 }
 
 # Same list, or a hard exit 3 if it could not be derived.

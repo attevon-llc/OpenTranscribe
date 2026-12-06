@@ -59,7 +59,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALLER="$ROOT/setup-opentranscribe.sh"
 MANAGER="$ROOT/opentranscribe.sh"
 
-RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'; NC=$'\033[0m'
+RED=$'\033[0;31m'
+GREEN=$'\033[0;32m'
+YELLOW=$'\033[1;33m'
+BLUE=$'\033[0;34m'
+NC=$'\033[0m'
 
 FAILURES=0
 CHECKS=0
@@ -72,7 +76,10 @@ UNSUPPORTED=0
 # the output would be indistinguishable from one that passed.
 LENIENT=false
 
-pass() { CHECKS=$((CHECKS + 1)); echo "    ${GREEN}✓${NC} $1"; }
+pass() {
+    CHECKS=$((CHECKS + 1))
+    echo "    ${GREEN}✓${NC} $1"
+}
 info() { echo "    ${BLUE}·${NC} $1"; }
 fail() {
     CHECKS=$((CHECKS + 1))
@@ -375,12 +382,23 @@ main() {
     local mode=latest explicit_ref=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --all-releases) mode=all; shift ;;
-            --ref) explicit_ref="${2:-}"; mode=one
-                  [[ -n "$explicit_ref" ]] || { echo "--ref needs a tag" >&2; exit 2; }
-                  shift 2 ;;
-            -h | --help) sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 0 ;;
-            *) echo "unknown argument: $1" >&2; exit 2 ;;
+            --all-releases)
+                mode=all; shift
+                ;;
+            --ref)
+                explicit_ref="${2:-}"
+                mode=one
+                [[ -n "$explicit_ref" ]] || {
+                    echo "--ref needs a tag" >&2; exit 2
+                }
+                shift 2
+                ;;
+            -h | --help)
+                sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 0
+                ;;
+            *)
+                echo "unknown argument: $1" >&2; exit 2
+                ;;
         esac
     done
 

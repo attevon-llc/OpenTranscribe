@@ -8,7 +8,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-w2v: the wav2vec2 gender model's FP32 oracle on real audio (RF-E5), CPU only.
+r"""O-w2v: the wav2vec2 gender model's FP32 oracle on real audio (RF-E5), CPU only.
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/wav2vec2_refs.py tiny \\
@@ -94,6 +94,7 @@ def read_wav(path: Path, start: int, samples: int):
 
 
 def tiny_config() -> dict:
+    """Return the Hugging Face config of the tiny seeded wav2vec2 classifier."""
     return {
         'model_type': 'wav2vec2',
         'architectures': ['Wav2Vec2ForSequenceClassification'],
@@ -184,6 +185,7 @@ def run_clips(model, extractor, clips) -> dict:
 
 
 def save(path: Path, stages: dict) -> None:
+    """Save the ``stages`` tensors to a safetensors file at ``path``."""
     from safetensors.torch import save_file
 
     tensors = {k: v.detach().float().contiguous() for k, v in stages.items()}
@@ -191,6 +193,7 @@ def save(path: Path, stages: dict) -> None:
 
 
 def sha_lines(root: Path, paths) -> list[str]:
+    """Return ``sha256  relative/path`` lines for ``paths``, sorted, relative to ``root``."""
     return [
         f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root).as_posix()}'
         for p in sorted(paths)
@@ -198,6 +201,7 @@ def sha_lines(root: Path, paths) -> list[str]:
 
 
 def tiny(out: Path) -> None:
+    """Write the seeded tiny wav2vec2 model and its oracle outputs under ``out``."""
     import torch
     from transformers import (
         Wav2Vec2Config,
@@ -237,6 +241,7 @@ def tiny(out: Path) -> None:
 
 
 def real_clips() -> tuple[list, list[dict]]:
+    """Cut one real speech clip per configured speaker; return the clips and their metadata."""
     clips, meta = [], []
     for name, speaker in REAL_SPEAKERS:
         doc = json.loads((B3 / f'{name}.json').read_text())
@@ -255,6 +260,7 @@ def real_clips() -> tuple[list, list[dict]]:
 
 
 def real(out: Path, manifest: Path | None) -> None:
+    """Run the real gender model on the real clips and write the oracle outputs under ``out``."""
     import torch
     from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
 
@@ -275,6 +281,7 @@ def real(out: Path, manifest: Path | None) -> None:
 
 
 def main() -> None:
+    """Parse the command line and write the ``tiny`` or ``real`` fixtures."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

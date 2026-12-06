@@ -43,11 +43,11 @@ TPG_CREATED_LABEL="org.opentranscribe.created-epoch"
 TPG_USER="postgres"
 TPG_DB="transcribe_test"
 
-TPG_NAME=""        # set only once `docker run` succeeded: the container this run owns
+TPG_NAME="" # set only once `docker run` succeeded: the container this run owns
 TPG_PORT=""
 TPG_PASSWORD=""
 TPG_WORK_DIR=""
-TPG_KEEP=0         # 1 = leave the container and temp dir, print how to remove them
+TPG_KEEP=0 # 1 = leave the container and temp dir, print how to remove them
 
 # tpg_free_port -> a currently-unbound loopback port (kernel-assigned, so never hard-coded)
 tpg_free_port() {
@@ -61,7 +61,7 @@ s.close()'
 # tpg_port_is_stock <port> -> 0 when it lies in the stock-stack range (stock-port-owners.sh)
 tpg_port_is_stock() {
     local port="$1"
-    (( port >= STOCK_PORT_LOW && port <= STOCK_PORT_HIGH ))
+    ((port >= STOCK_PORT_LOW && port <= STOCK_PORT_HIGH))
 }
 
 # tpg_proc_start <pid> -> the kernel start time (clock ticks) of <pid>, empty when it is gone.
@@ -69,7 +69,7 @@ tpg_port_is_stock() {
 tpg_proc_start() {
     local stat
     stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 0
-    stat="${stat##*) }"   # comm may hold spaces; field 22 is the 20th after the closing paren
+    stat="${stat##*) }" # comm may hold spaces; field 22 is the 20th after the closing paren
     set -- $stat
     echo "${20:-}"
 }
@@ -89,9 +89,9 @@ tpg_reap_stale() {
             cstr="$(docker inspect -f '{{.Created}}' "$name" 2>/dev/null)" || continue
             created="$(date -d "$cstr" +%s 2>/dev/null)" || continue
         fi
-        (( now - created >= TPG_STALE_AFTER_SECONDS )) || continue
+        ((now - created >= TPG_STALE_AFTER_SECONDS)) || continue
         if [[ "$pid" =~ ^[0-9]+$ && -n "$start" && "$(tpg_proc_start "$pid")" == "$start" ]]; then
-            continue   # its runner is still alive
+            continue # its runner is still alive
         fi
         echo "reaping stale throwaway postgres ${name} (creator gone)" >&2
         docker rm -f "$name" >/dev/null 2>&1 || true
@@ -114,12 +114,14 @@ tpg_start() {
     tpg_reap_stale
     # Pin the image platform to the daemon's own: a foreign-arch image left in the local store
     # by a multi-arch build would otherwise be picked.
-    if platform="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null)" \
-        && [[ -n "$platform" && "$platform" != "/" ]]; then
+    if platform="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null)" &&
+        [[ -n "$platform" && "$platform" != "/" ]]; then
         platform_args=(--platform "$platform")
     fi
     for attempt in $(seq 1 "$TPG_RUN_ATTEMPTS"); do
-        TPG_PORT="$(tpg_free_port)" || { echo "cannot pick a free port" >&2; return 1; }
+        TPG_PORT="$(tpg_free_port)" || {
+            echo "cannot pick a free port" >&2; return 1
+        }
         if tpg_port_is_stock "$TPG_PORT"; then
             echo "refusing stock port ${TPG_PORT} (${STOCK_PORT_LOW}-${STOCK_PORT_HIGH} belongs to the dev stack)" >&2
             return 1
@@ -138,11 +140,13 @@ tpg_start() {
             return 0
         fi
         # A name conflict means the container is somebody else's: never remove it.
-        [[ "$out" == *"already in use by container"* ]] && { echo "$out" >&2; return 1; }
+        [[ "$out" == *"already in use by container"* ]] && {
+            echo "$out" >&2; return 1
+        }
         # The failed create may have left our own container behind.
         docker rm -f "$candidate" >/dev/null 2>&1 || true
-        if [[ "$out" == *"port is already allocated"* || "$out" == *"address already in use"* ]] \
-            && (( attempt < TPG_RUN_ATTEMPTS )); then
+        if [[ "$out" == *"port is already allocated"* || "$out" == *"address already in use"* ]] &&
+            ((attempt < TPG_RUN_ATTEMPTS)); then
             echo "port ${TPG_PORT} was taken by a concurrent run; retrying on another port" >&2
             continue
         fi
@@ -157,10 +161,10 @@ tpg_start() {
 # socket probe, is not proof), 1 after TPG_READY_TIMEOUT seconds.
 tpg_wait_ready() {
     local deadline=$((SECONDS + TPG_READY_TIMEOUT)) ok=0
-    while (( SECONDS < deadline )); do
+    while ((SECONDS < deadline)); do
         if docker exec "$TPG_NAME" psql -h 127.0.0.1 -U "$TPG_USER" -d "$TPG_DB" -tAc 'SELECT 1' >/dev/null 2>&1; then
             ok=$((ok + 1))
-            (( ok >= 2 )) && return 0
+            ((ok >= 2)) && return 0
         else
             ok=0
         fi
@@ -184,7 +188,7 @@ tpg_export_env() {
     mkdir -p "$TPG_WORK_DIR"/{data,models,temp}
     export DATA_DIR="$TPG_WORK_DIR/data" MODELS_DIR="$TPG_WORK_DIR/models" TEMP_DIR="$TPG_WORK_DIR/temp"
     export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT="$TPG_PORT" POSTGRES_USER="$TPG_USER" \
-           POSTGRES_PASSWORD="$TPG_PASSWORD" POSTGRES_DB="$TPG_DB"
+        POSTGRES_PASSWORD="$TPG_PASSWORD" POSTGRES_DB="$TPG_DB"
     export SKIP_S3=True SKIP_OPENSEARCH=True TESTING=True
     # Settings derives both URLs from POSTGRES_*. An exported URL would leak into every Settings()
     # a unit test builds, and an ambient one (or a role split) would point this run elsewhere.
@@ -196,14 +200,22 @@ tpg_export_env() {
 # branch under test rather than whatever the dev stack happens to run.
 tpg_provision() {
     local py="$1" backend_dir="$2"
-    command -v docker >/dev/null 2>&1 || { echo "error: docker not found on PATH" >&2; return 3; }
-    command -v python3 >/dev/null 2>&1 || { echo "error: python3 not found on PATH" >&2; return 3; }
+    command -v docker >/dev/null 2>&1 || {
+        echo "error: docker not found on PATH" >&2; return 3
+    }
+    command -v python3 >/dev/null 2>&1 || {
+        echo "error: python3 not found on PATH" >&2; return 3
+    }
     tpg_start || return 3
     tpg_wait_ready || return 3
-    tpg_export_env || { echo "error: cannot create a temp dir" >&2; return 3; }
+    tpg_export_env || {
+        echo "error: cannot create a temp dir" >&2; return 3
+    }
     echo ">> ${TPG_NAME} on 127.0.0.1:${TPG_PORT}; alembic upgrade head from ${backend_dir}" >&2
-    (cd "$backend_dir" && "$py" -m alembic upgrade head >&2) \
-        || { echo "error: alembic upgrade head failed" >&2; return 4; }
+    (cd "$backend_dir" && "$py" -m alembic upgrade head >&2) ||
+        {
+            echo "error: alembic upgrade head failed" >&2; return 4
+        }
 }
 
 # tpg_cleanup -> teardown for EXIT/INT/TERM traps. Idempotent: INT/TERM handlers `exit`, which
@@ -212,7 +224,7 @@ tpg_cleanup() {
     local name="$TPG_NAME" work="$TPG_WORK_DIR"
     TPG_NAME=""
     TPG_WORK_DIR=""
-    if (( TPG_KEEP )); then
+    if ((TPG_KEEP)); then
         if [[ -n "$name" || -n "$work" ]]; then
             echo "--keep: left container '${name}' and ${work}. Remove with:" >&2
             echo "  docker rm -f ${name}; rm -rf ${work}" >&2

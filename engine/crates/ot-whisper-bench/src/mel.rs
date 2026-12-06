@@ -16,7 +16,7 @@ const PAGE_SAMPLES: usize = 480_000;
 
 /// What `mel` was asked to do.
 #[derive(Debug)]
-pub struct MelArgs {
+pub(crate) struct MelArgs {
     /// Raw little-endian s16 PCM at 16 kHz.
     pub pcm: PathBuf,
     /// Windows as `(start, samples)`.
@@ -31,7 +31,7 @@ pub struct MelArgs {
 
 /// Why `mel` failed.
 #[derive(Debug, thiserror::Error)]
-pub enum MelBenchError {
+pub(crate) enum MelBenchError {
     /// The PCM or the output file.
     #[error("{path}: {source}")]
     Io {
@@ -59,7 +59,7 @@ pub enum MelBenchError {
 /// # Errors
 ///
 /// [`MelBenchError`].
-pub fn run(args: &MelArgs) -> Result<(), MelBenchError> {
+pub(crate) fn run(args: &MelArgs) -> Result<(), MelBenchError> {
     let pcm = read_pcm(&args.pcm)?;
     let runtime = crate::gpu::open_runtime()?;
     let stream = runtime.stream();
@@ -130,7 +130,7 @@ pub fn run(args: &MelArgs) -> Result<(), MelBenchError> {
 /// # Errors
 ///
 /// A window longer than 30 s, or a device error.
-pub fn device_features(
+pub(crate) fn device_features(
     runtime: &WhisperRuntime,
     mel: &DeviceMel,
     windows: &[Vec<i16>],
@@ -177,7 +177,7 @@ pub fn device_features(
 }
 
 /// Windows per device log-mel batch in `transcribe --device-mel`.
-pub const DEVICE_BATCH: usize = 16;
+pub(crate) const DEVICE_BATCH: usize = 16;
 
 fn read_pcm(path: &Path) -> Result<Vec<i16>, MelBenchError> {
     let bytes = std::fs::read(path).map_err(|source| MelBenchError::Io {
@@ -195,7 +195,7 @@ fn read_pcm(path: &Path) -> Result<Vec<i16>, MelBenchError> {
 /// # Errors
 ///
 /// A message naming the bad value.
-pub fn parse_window(value: &str) -> Result<(u64, usize), String> {
+pub(crate) fn parse_window(value: &str) -> Result<(u64, usize), String> {
     let (start, samples) = value
         .split_once(':')
         .ok_or_else(|| format!("{value:?}: expected START:SAMPLES"))?;

@@ -170,7 +170,7 @@ assert_fresh_stack_isolated() {
     while IFS= read -r n; do
         [[ -z "$n" ]] && continue
         [[ "$n" == "${project}-"* ]] || bad+="  container '${n}' is not named ${project}-*"$'\n'
-    done <<< "$names"
+    done <<<"$names"
 
     pg="$(docker ps --filter "label=com.docker.compose.project=${project}" \
         --filter "label=com.docker.compose.service=postgres" \

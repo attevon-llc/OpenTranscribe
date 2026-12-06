@@ -129,5 +129,5 @@ entry_points = ["nlstm_recurrence"]
 [[area]]
 project = "nn"
 name = "nspan"
-state = "source-only"
+state = "built"
 entry_points = ["nspan_first_subtoken", "nspan_markerv0"]

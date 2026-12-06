@@ -279,6 +279,17 @@ opt-level = 3
 [profile.dev.package.ot-encoder]
 opt-level = 3
 
+# The cross-file clustering's pair pass (ndarray's dot on matrixmultiply) and its f64 distance
+# fill run thousands of vectors in the crate's own tests; unoptimised they take minutes.
+[profile.dev.package.ot-cluster]
+opt-level = 3
+
+[profile.dev.package.matrixmultiply]
+opt-level = 3
+
+[profile.dev.package.kodama]
+opt-level = 3
+
 [profile.release]
 # Line tables keep profiles and panics readable at no runtime cost.
 debug = "line-tables-only"

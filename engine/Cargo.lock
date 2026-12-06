@@ -2235,8 +2235,12 @@ name = "ot-cluster"
 version = "0.8.0"
 dependencies = [
  "kodama",
+ "ndarray",
+ "proptest",
+ "safetensors",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
 ]
 

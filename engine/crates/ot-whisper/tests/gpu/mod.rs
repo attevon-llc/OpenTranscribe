@@ -13,7 +13,7 @@ use cudakit::Options;
 use ot_whisper::kernels::WhisperRuntime;
 
 /// The runtime on the one allowed card, or `None` when the leg was not asked for.
-pub fn runtime() -> Option<WhisperRuntime> {
+pub(crate) fn runtime() -> Option<WhisperRuntime> {
     if std::env::var("OT_WHISPER_REQUIRE_GPU").as_deref() != Ok("1") {
         eprintln!("skipped: set OT_WHISPER_REQUIRE_GPU=1 to run the GPU tests");
         return None;

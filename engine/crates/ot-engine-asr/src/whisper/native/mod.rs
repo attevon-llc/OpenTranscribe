@@ -12,7 +12,7 @@
 //! bounded) into one decode lane, and a window takes the rows another window frees while the rest
 //! keep decoding, so concurrent files share the weights and the lane (continuous batching).
 //! `submit` never blocks; results arrive on the job's sink in window order. A job with more
-//! windows than the batcher's queue holds waits in the [`feed`] and enters as room frees.
+//! windows than the batcher's queue holds waits in the `feed` and enters as room frees.
 //!
 //! Modules:
 //!

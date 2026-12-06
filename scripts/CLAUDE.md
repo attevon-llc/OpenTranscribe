@@ -10,6 +10,10 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
 
 ## Which script to reach for
 
+- **Playback load test (L-1)** — `playback-load-test.py --sessions N --video X --transcribe-file Y`
+  (header and `--help` say how): N HLS viewers at 1x pace with seeks while one transcription runs; fails
+  when the transcription slows over 10 % or p95 segment wait passes 6 s. A wave run on GPU 1 under the
+  host lock; the gate arithmetic is unit-tested (`tests/unit/test_playback_load_test.py`).
 - **OpenAPI schema snapshot** (issue #798 step 1) — `generate-openapi.py --write` regenerates
   `backend/openapi.json`; `--check` (no default — the flag is mutually-exclusive-required)
   verifies it is current, which is what CI's `backend-tests` job runs as its

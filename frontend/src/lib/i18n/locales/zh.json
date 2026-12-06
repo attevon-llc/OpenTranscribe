@@ -2465,6 +2465,7 @@
   "fileDetail.shortcuts.action.speedDown": "减慢播放",
   "fileDetail.shortcuts.action.loop": "开启或关闭循环",
   "fileDetail.focus.toggle": "专注模式",
+  "transcriptView.highlightWords": "高亮单词",
   "fileDetail.noTranscript": "此文件没有可用的转录。",
   "fileDetail.fileNotFound": "文件数据无法加载或不存在。",
   "fileDetail.dataRefreshFailed": "数据刷新失败。请重新加载页面。",

@@ -522,6 +522,7 @@
   "fileDetail.shortcuts.action.speedDown": "Reproducción más lenta",
   "fileDetail.shortcuts.action.loop": "Repetición activada o desactivada",
   "fileDetail.focus.toggle": "Modo de enfoque",
+  "transcriptView.highlightWords": "Resaltar palabras",
   "fileDetail.invalidFileId": "ID de archivo inválido",
   "fileDetail.invalidSegmentData": "Datos de segmento inválidos. Por favor verifica tu entrada.",
   "fileDetail.loading": "Cargando detalles del archivo...",

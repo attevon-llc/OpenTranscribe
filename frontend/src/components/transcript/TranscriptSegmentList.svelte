@@ -17,6 +17,10 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo';
+  import { createWordHighlighter, type WordHighlighter } from '$lib/transcriptCore/wordHighlight';
+  import { wordIndexAtPoint } from '$lib/transcriptCore/wordPick';
+  import type { WordTimings } from '$lib/fileDetail/segmentWords';
+  import { createWordSync, type WordSync } from '$lib/fileDetail/wordSync';
 
   export let file: TranscriptSourceFile | null = null;
   export let groupedTranscriptSegments: GroupedSegmentView[] = [];
@@ -90,6 +94,13 @@
       currentIdx
     );
   }
+
+  /** The page's media element: the active word follows it frame by frame. */
+  export let media: HTMLMediaElement | null = null;
+  /** Word timings for the loaded segments; null until fetched (segment-level highlight only). */
+  export let wordTimings: WordTimings | null = null;
+  /** The "Highlight words" toggle. */
+  export let highlightWords: boolean = true;
 
   // Pagination props
   export let totalSegments: number = 0;
@@ -210,7 +221,29 @@
     }
   });
 
+  // Active word (plan F-a): one Range over the existing text, moved every frame. It yields to a
+  // search (its own highlight wins) and to an open editor.
+  let highlighter: WordHighlighter | null = null;
+  let wordSync: WordSync | null = null;
+
+  $: if (media && transcriptDisplayElement && !wordSync) startWordSync(media, transcriptDisplayElement);
+  $: wordSync?.refresh(highlightWords, searchQuery, editingSegmentId, wordTimings);
+
+  function startWordSync(mediaElement: HTMLMediaElement, container: HTMLElement) {
+    highlighter ??= createWordHighlighter();
+    wordSync = createWordSync({
+      media: mediaElement,
+      container,
+      segments: () => file?.transcript_segments ?? [],
+      timings: () => wordTimings,
+      enabled: () => highlightWords && !searchQuery.trim() && editingSegmentId === null,
+      highlighter,
+    });
+  }
+
   onDestroy(() => {
+    wordSync?.destroy();
+    highlighter?.destroy();
     if (infiniteScrollObserver) {
       infiniteScrollObserver.disconnect();
       infiniteScrollObserver = null;
@@ -296,8 +329,23 @@
     setTimeout(() => segmentElement.classList.remove('highlight-flash'), 1500);
   }
 
-  function handleSegmentClick(startTime: number) {
-    dispatch('segmentClick', { startTime });
+  /** The start of the word under a click inside the segment text, or null (segment-level seek). */
+  function clickedWordStart(segment: TranscriptSegment, event?: MouseEvent): number | null {
+    const root = (event?.target as Element | undefined)?.closest?.('.segment-text');
+    const index = root && wordTimings?.indexFor(String(segment.uuid), segment.text);
+    if (!root || !index || !event) return null;
+    const word = wordIndexAtPoint(root, index, event.clientX, event.clientY);
+    return word < 0 ? null : (index.starts[word] ?? null);
+  }
+
+  function handleSegmentClick(segment: TranscriptSegment, event?: MouseEvent) {
+    const wordStart = clickedWordStart(segment, event);
+    dispatch(
+      'segmentClick',
+      wordStart === null
+        ? { startTime: segment.start_time }
+        : { startTime: wordStart, exact: true }
+    );
   }
 
   function editSegment(segment: TranscriptSegment) {
@@ -384,8 +432,8 @@
       <div class="segment-row">
         <button
           class="segment-content{diarizationDisabled ? ' monologue' : ''}"
-          on:click={() => handleSegmentClick(segment.start_time)}
-          on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment.start_time)}
+          on:click={(e) => handleSegmentClick(segment, e)}
+          on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment)}
           title={$t('transcript.jumpToSegment')}
         >
           <div class="segment-time">{segment.display_timestamp || segment.formatted_timestamp || formatClock(segment.start_time)}</div>

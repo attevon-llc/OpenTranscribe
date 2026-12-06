@@ -56,6 +56,15 @@ viewing/editing/export UI and dispatch intent back up.
   edit-mode label; a rename never recolours. The loaded segments are a start-ordered prefix, so the
   order equals the server's `speaker-timeline` ordinal for every speaker seen so far.
 
+- **Active word and click-to-seek** (plan F-a/F-b): `TranscriptDisplay` fetches word timings once per file
+  view (`$lib/fileDetail/segmentWords`, `segments?include=words`, again for the unmasked transcript) and
+  hands `wordTimings` + the page's `media` element to the list. `$lib/fileDetail/wordSync` moves one
+  `::highlight(ot-active-word)` Range per frame (`playbackTicker`: rVFC for video, rAF for audio, only
+  while playing and visible); it yields to a search and to an open editor, and a segment edited since the
+  fetch has no words (segment-level highlight only). A click on a word seeks exactly to it
+  (`transcriptCore/wordPick`); segment click and Enter keep the 0.5 s lead-in. The "Highlight words" toggle
+  is `$lib/fileDetail/transcriptPrefs`. The transcript header buttons share `.header-icon-button`.
+
 ## Conventions / patterns
 
 - Import via `$components`, i18n via `$t` from `$stores/locale`; speaker labels through

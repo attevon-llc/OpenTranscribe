@@ -37,9 +37,14 @@
     (file.content_type?.startsWith('audio/') || file.content_type?.startsWith('video/')) &&
     file.status === 'completed';
 
-  /** Seek with 0.5 s of lead-in, for context. */
-  export function seekToTime(time: number) {
-    const paddedTime = Math.max(0, time - 0.5);
+  /** The media element, for the per-frame word clock. */
+  export function getMedia(): HTMLMediaElement | null {
+    return videoPlayerComponent?.getMedia?.() ?? null;
+  }
+
+  /** Seek with 0.5 s of lead-in, for context; `exact` (a clicked word) lands on the time itself. */
+  export function seekToTime(time: number, exact = false) {
+    const paddedTime = exact ? time : Math.max(0, time - 0.5);
     if (videoPlayerComponent && videoPlayerComponent.seekToTime) {
       videoPlayerComponent.seekToTime(paddedTime);
     } else {

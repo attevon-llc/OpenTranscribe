@@ -517,6 +517,7 @@
   "fileDetail.shortcuts.action.speedDown": "Langsamer abspielen",
   "fileDetail.shortcuts.action.loop": "Wiederholung ein oder aus",
   "fileDetail.focus.toggle": "Fokusmodus",
+  "transcriptView.highlightWords": "Wörter hervorheben",
   "fileDetail.invalidFileId": "Ungültige Datei-ID",
   "fileDetail.invalidSegmentData": "Ungültige Segmentdaten",
   "fileDetail.loading": "Dateidetails werden geladen...",

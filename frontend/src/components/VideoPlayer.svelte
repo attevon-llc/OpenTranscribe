@@ -75,6 +75,11 @@
     isSeeking = false;
   }
 
+  /** The page's media element, for the per-frame word clock (null before the player exists). */
+  export function getMedia(): HTMLMediaElement | null {
+    return mediaElement ?? player?.media ?? null;
+  }
+
   /**
    * Seek for the waveform, transcript, comment chips and the `?t=` deep link.
    *

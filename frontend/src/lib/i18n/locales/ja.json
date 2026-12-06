@@ -2465,6 +2465,7 @@
   "fileDetail.shortcuts.action.speedDown": "再生速度を下げる",
   "fileDetail.shortcuts.action.loop": "ループのオンとオフ",
   "fileDetail.focus.toggle": "集中モード",
+  "transcriptView.highlightWords": "単語をハイライト",
   "fileDetail.noTranscript": "このファイルには文字起こしがありません。",
   "fileDetail.fileNotFound": "ファイルデータを読み込めないか、存在しません。",
   "fileDetail.dataRefreshFailed": "データの更新に失敗しました。ページを再読み込みしてください。",

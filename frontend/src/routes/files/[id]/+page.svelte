@@ -453,8 +453,8 @@
     seekToTime(time);
   }
 
-  function seekToTime(time: number) {
-    if (filePlayer) filePlayer.seekToTime(time);
+  function seekToTime(time: number, exact = false) {
+    if (filePlayer) filePlayer.seekToTime(time, exact);
     else console.warn('VideoPlayer component not available for seeking');
   }
 
@@ -759,6 +759,9 @@
             <TranscriptDisplay
             bind:file
             {currentTime}
+            fill={$focusMode}
+            media={filePlayer?.getMedia() ?? null}
+            {showOriginal}
             {savingTranscript}
             {editingSegmentId}
             bind:editingSegmentText
@@ -769,7 +772,7 @@
             {loadingMoreSegments}
             initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
             on:seekTo={handleSeekTo}
-            on:segmentClick={(e) => seekToTime(e.detail.startTime)}
+            on:segmentClick={(e) => seekToTime(e.detail.startTime, e.detail.exact)}
             on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
             on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
             on:cancelEditSegment={segmentEditor.cancel}

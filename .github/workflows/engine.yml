@@ -98,6 +98,10 @@ jobs:
       - name: shear
         run: scripts/engine-cargo-hook.sh shear
 
+      # rustc lints with findings left (missing_debug_implementations) may not gain new ones.
+      - name: lint ratchet
+        run: scripts/engine-cargo-hook.sh ratchet
+
       # Committed PTX and cubins match their manifests, sources and pins; the embed module is
       # current; kernel features stay off while an area is source-only. Reads files only.
       - name: kernels

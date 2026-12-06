@@ -992,6 +992,16 @@ repos:
         language: system
         files: ^engine/
         pass_filenames: false
+      # Counts of the rustc lints that still have findings (scripts/guards/check_rust_lint_ratchet.py,
+      # baseline scripts/guards/baselines/rust_lints.txt): they may only shrink. One more
+      # clippy build with the lints on, so push stage.
+      - id: engine-lint-ratchet
+        name: engine rustc lint ratchet (baselined)
+        entry: scripts/engine-cargo-hook.sh ratchet
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked
         entry: scripts/engine-cargo-hook.sh test

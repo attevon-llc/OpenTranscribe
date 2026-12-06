@@ -53,7 +53,7 @@ env:
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
   # skip them here instead of running each twice. backend/tests/unit/test_engine_gates_wired.py
   # fails if this list and the engine hooks or engine.yml disagree.
-  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
+  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-lint-ratchet,engine-kernels
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,eslint-typed,guard-stylelint-staged,guard-stylelint
 
 jobs:

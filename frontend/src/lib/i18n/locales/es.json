@@ -2099,6 +2099,8 @@
   "speaker.newSpeakerSlotHint": "Se creará en la posición {{label}}.",
   "speaker.placeholderNameRejected": "Los nombres como SPEAKER_01 están reservados para las etiquetas automáticas de diarización. Introduce un nombre real.",
   "speaker.unconfirmedSuggestion": "Sugerencia sin confirmar",
+  "live.identity.unconfirmed": "sin confirmar",
+  "live.speaker.identifying": "Identificando…",
   "speaker.acceptSuggestionTitle": "Aceptar esta sugerencia como nombre del hablante",
   "speaker.confirmMerge": "Confirmar Combinación en {{name}}",
   "speaker.helpText": "Selecciona 2 o más hablantes para combinar en uno. Todos los segmentos se reasignarán al hablante objetivo.",

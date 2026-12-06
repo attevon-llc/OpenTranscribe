@@ -10,6 +10,10 @@ use cargo_metadata::{DependencyKind, MetadataCommand};
 /// Crates that never name a tonic, axum or CUDA crate as a dependency.
 const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
 
+/// The CPU-only model crates (plan v080_rust_full_pipeline §3.3): no CUDA crate at all.
+const CUDA_BANNED_CRATES: [&str; 1] = ["ot-spacy"];
+const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
+
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
 fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>> {
     BTreeMap::from([
@@ -67,6 +71,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-ptx-sm120", Some(&[][..])),
         ("ot-whisper-ptx-sm75", Some(&[][..])),
         ("ot-whisper-ptx-sm80", Some(&[][..])),
+        // RF-S1: the CPU spaCy port. It will depend on ot-spacy-nn (RF-S2) when RF-S3 joins them.
+        ("ot-spacy", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }
@@ -107,6 +113,13 @@ fn violations(graph: &BTreeMap<String, Deps>) -> Vec<String> {
             found.push(format!(
                 "{name} depends on ot-engine-proto; only ot-engine-server may"
             ));
+        }
+        if CUDA_BANNED_CRATES.contains(&name.as_str()) {
+            for dep in &deps.external {
+                if CUDA_PREFIXES.iter().any(|p| dep.starts_with(p)) {
+                    found.push(format!("{name} is CPU-only and must not depend on {dep}"));
+                }
+            }
         }
         if name == "ot-engine-core" {
             for dep in &deps.external {
@@ -224,6 +237,18 @@ fn the_vad_depending_on_the_asr_crate_is_reported() {
     edges.push(("ot-engine-vad", &["ot-engine-core", "ot-engine-asr"], &[]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-engine-vad must not depend on ot-engine-asr"]);
+}
+
+#[test]
+fn a_cpu_model_crate_depending_on_cuda_is_reported() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-spacy");
+    edges.push(("ot-spacy", &[], &["cudakit"]));
+    let found = violations(&graph_of(&edges));
+    assert_eq!(
+        found,
+        ["ot-spacy is CPU-only and must not depend on cudakit"]
+    );
 }
 
 #[test]

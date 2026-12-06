@@ -1,0 +1,14 @@
+[package]
+name = "ot-spacy"
+description = "spaCy en_core_web_sm 3.8.0 on the CPU in Rust: the package reader, string hashing, lexeme attributes and the tokenizer, exactly as Python spaCy 3.8 produces them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10): Apache-2.0 so the port can go
+# upstream; NOTICE credits spaCy (MIT), whose behaviour and data tables are reproduced here.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

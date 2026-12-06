@@ -25,6 +25,7 @@ members = [
   "crates/ot-ptx-sm120",
   "crates/ot-whisper-ptx-sm75",
   "crates/ot-whisper-ptx-sm80",
+  "crates/ot-spacy",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.

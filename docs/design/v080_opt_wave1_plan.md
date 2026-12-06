@@ -198,6 +198,9 @@ engine/
                         docs/design/v080_opt_wn_native_whisper_plan.md)    (LN-A, LN-C*)
     ot-whisper-bench    its kernel, stage and pipeline leg binary            (WN LN-A, LN-C1)
     ot-whisper-ptx-sm75 / -sm80   generated Whisper kernel artifact crates   (WN LN-B1, WN-11)
+    ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
+                        lexeme attributes, tokenizer; no internal deps, CUDA-banned
+                        (docs/design/v080_rust_full_pipeline_plan.md §3.3, §4)   (RF-S1, RF-S3)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -222,6 +225,8 @@ engine/
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).
   `ot-whisper-bench` depends on `ot-whisper`.
+- `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate
+  (`tests/layering.rs` `CUDA_BANNED_CRATES`).
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

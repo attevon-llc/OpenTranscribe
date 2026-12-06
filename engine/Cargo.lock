@@ -2095,6 +2095,10 @@ name = "ot-ptx-sm80"
 version = "0.8.0"
 
 [[package]]
+name = "ot-spacy"
+version = "0.8.0"
+
+[[package]]
 name = "ot-whisper"
 version = "0.8.0"
 dependencies = [

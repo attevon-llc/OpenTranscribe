@@ -2355,6 +2355,7 @@
   "transcript.downloadAlreadyProcessing": "{{filename}} est déjà en cours de traitement. Veuillez attendre la fin.",
   "transcript.downloadFailed": "Échec du téléchargement",
   "transcript.editSegment": "Modifier le segment",
+  "transcript.editMaskedDisabled": "Le texte masqué ne peut pas être modifié. Affichez d'abord le segment.",
   "transcript.editSpeakerNames": "Modifier les Noms des Locuteurs",
   "transcript.editSpeakers": "Modifier les Locuteurs",
   "transcript.editSpeakersTitle": "Modifier les noms des locuteurs pour remplacer les étiquettes génériques (SPEAKER_01, etc.) par des noms réels",

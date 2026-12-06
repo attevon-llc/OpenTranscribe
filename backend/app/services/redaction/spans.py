@@ -75,7 +75,7 @@ def _coerce(span: Any) -> RedactionSpan | None:
     return None
 
 
-def _placeholder(text: str, span: RedactionSpan, style: str) -> str:
+def placeholder(text: str, span: RedactionSpan, style: str) -> str:
     """Render the replacement string for one span according to the mask style."""
     original = text[span.char_start : span.char_end]
     if style == "asterisks":
@@ -179,7 +179,7 @@ def apply_redactions(
     for span in applied:
         if span.char_start > cursor:
             out.append(text[cursor : span.char_start])
-        out.append(_placeholder(text, span, style))
+        out.append(placeholder(text, span, style))
         cursor = span.char_end
     if cursor < n:
         out.append(text[cursor:])

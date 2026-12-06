@@ -1631,6 +1631,7 @@
   "transcript.loadingMoreSegments": "Carregando mais segmentos...",
   "transcript.segmentsLoaded": "{{loaded}} de {{total}} segmentos carregados",
   "transcript.editSegment": "Editar segmento",
+  "transcript.editMaskedDisabled": "O texto ocultado não pode ser editado. Revele primeiro o segmento.",
   "transcript.cancelSegmentTitle": "Cancelar edição deste segmento e descartar alterações",
   "transcript.saveSegmentTitle": "Salvar alterações neste segmento",
   "transcript.export": "Exportar",

@@ -32,6 +32,8 @@ from app.utils.speaker_labels import canonical_speaker_label
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.time_format import format_timestamp_simple as format_timestamp
 
+from .segment_edit_guard import refuse_masked_text_write
+
 logger = logging.getLogger(__name__)
 
 
@@ -421,6 +423,17 @@ def update_single_transcript_segment(
     mutable_segment_fields = ("start_time", "end_time", "text")
     update_fields = segment_update.model_dump(exclude_unset=True)
     text_changed = "text" in update_fields and update_fields["text"] != segment.text
+    if text_changed:
+        # The editor opened on the masked rendering; writing that back would destroy the original.
+        refuse_masked_text_write(
+            db,
+            db_file,
+            segment,
+            str(update_fields["text"]),
+            current_user,
+            bypass=bypass,
+            organization_id=organization_id,
+        )
     for field in mutable_segment_fields:
         if field in update_fields:
             setattr(segment, field, update_fields[field])

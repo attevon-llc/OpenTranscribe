@@ -26,6 +26,10 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   resolver half stays best-effort. Personal scope (`organization_id=None`) never reads an organization row. The floor can only
   add. The Settings screen for it is not part of v0.6.0; the API field `redaction_floor` is.
 - `service.py` — `RedactionService.detect_and_store` / `mask_segment` / `is_segment_toxic`.
+- `edit_guard.py` — **a segment edit must not write a mask over the stored original** (E-1). The editor opens on the masked
+  rendering; `files/segment_edit_guard.py` resolves the editor's policy as the transcript read does and refuses (422) a PUT
+  carrying a placeholder (`[NAME]`, asterisks, blur markup, the masking-unavailable text) the stored text lacks. A revealed
+  segment arrives unmasked and passes; the UI disables Edit while a segment shows applied redactions.
 - `rescan_coordination.py` — the hand-off between a segment edit and the worker's full re-scan:
   the row-locked status re-read, the conditional terminal write, the debounced re-queue.
 - `export_policy.py` — **who** an export is masked for, **whether** it may be produced yet

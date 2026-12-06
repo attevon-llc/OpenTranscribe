@@ -2313,6 +2313,7 @@
   "transcript.downloadAlreadyProcessing": "{{filename}} wird bereits verarbeitet. Bitte warten Sie, bis die Verarbeitung abgeschlossen ist.",
   "transcript.downloadFailed": "Download fehlgeschlagen",
   "transcript.editSegment": "Segment bearbeiten",
+  "transcript.editMaskedDisabled": "Geschwärzter Text kann nicht bearbeitet werden. Blenden Sie das Segment zuerst ein.",
   "transcript.editSpeakerNames": "Sprechernamen bearbeiten",
   "transcript.editSpeakers": "Sprecher bearbeiten",
   "transcript.editSpeakersTitle": "Sprechernamen bearbeiten, um generische Bezeichnungen (SPEAKER_01 usw.) durch echte Namen zu ersetzen",

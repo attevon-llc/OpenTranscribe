@@ -402,7 +402,12 @@
             {/if}
           </div>
         </button>
-        {#if editable && !$demoMode}
+        {#if editable && !$demoMode && segment.redactions?.length}
+        <!-- The editor would open on the mask, and saving it overwrites the original. -->
+        <button class="edit-button" disabled title={$t('transcript.editMaskedDisabled')}>
+          {$t('common.edit')}
+        </button>
+        {:else if editable && !$demoMode}
         <button
           class="edit-button"
           on:click|stopPropagation={() => editSegment(segment)}

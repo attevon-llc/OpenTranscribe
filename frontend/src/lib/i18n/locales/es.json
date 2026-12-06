@@ -2355,6 +2355,7 @@
   "transcript.downloadAlreadyProcessing": "{{filename}} ya está siendo procesado. Por favor espera a que se complete.",
   "transcript.downloadFailed": "Descarga fallida",
   "transcript.editSegment": "Editar segmento",
+  "transcript.editMaskedDisabled": "El texto censurado no se puede editar. Muestre primero el segmento.",
   "transcript.editSpeakerNames": "Editar Nombres de Hablantes",
   "transcript.editSpeakers": "Editar Hablantes",
   "transcript.editSpeakersTitle": "Editar nombres de hablantes para reemplazar etiquetas genéricas (HABLANTE_01, etc.) con nombres reales",

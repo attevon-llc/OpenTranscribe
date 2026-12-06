@@ -1660,6 +1660,7 @@
   "transcript.loadingMoreSegments": "Caricamento di altri segmenti in corso...",
   "transcript.segmentsLoaded": "{{loaded}} di {{total}} segmenti caricati",
   "transcript.editSegment": "Modifica segmento",
+  "transcript.editMaskedDisabled": "Il testo oscurato non può essere modificato. Mostra prima il segmento.",
   "transcript.cancelSegmentTitle": "Annulla la modifica di questo segmento e scarta le modifiche",
   "transcript.saveSegmentTitle": "Salva le modifiche a questo segmento",
   "transcript.export": "Esporta",

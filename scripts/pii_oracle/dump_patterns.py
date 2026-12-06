@@ -1,7 +1,7 @@
-"""Oracle for ot-pii: v0.7.0's Presidio analyzer, restricted to the ported recognizers (CPU).
+"""Oracle for ot-pii: v0.7.0's whole Presidio analyzer, spaCy NER included (CPU).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
-        scripts/pii_oracle/dump_patterns.py [--sets pii300,adv,b3,b3v070,e21,nemo500]
+        scripts/pii_oracle/dump_patterns.py [--sets pii300,adv,gliner,b3,b3v070,e21,nemo500]
 
 Builds the analyzer exactly as the app does (``pii_presidio._build_analyzer(use_gliner=False)``)
 and, for every 2,000-character chunk (``_MAX_CHARS``, cut as ``detect_pii`` cuts), records:
@@ -9,14 +9,24 @@ and, for every 2,000-character chunk (``_MAX_CHARS``, cut as ``detect_pii`` cuts
 * ``tokens``: ``[idx, len, lemma, filtered]`` per spaCy token, ``filtered`` being
   ``vocab[lemma].is_stop or vocab[lemma].is_punct`` (what ``NlpArtifacts.set_keywords`` asks);
   ``keywords``: Presidio's keyword list, which the Rust side recomputes and checks;
-* ``results``: ``[entity, start, end, score, recognizer, score bits]`` of the **full** analyzer, kept to the
-  ported recognizers' entities, in Presidio's order.
+* ``ents``: ``[label, start_char, end_char]`` of ``doc.ents``, spaCy's own labels, before
+  ``SpacyNlpEngine`` maps them;
+* ``results``: ``[entity, start, end, score, recognizer, score bits]`` of the **full** analyzer,
+  kept to the entities the app maps (``_ENTITY_MAP``) that a ported recognizer returns, in
+  Presidio's order. ``SpacyRecognizer`` is ported, so PERSON, LOCATION, ORGANIZATION and NRP
+  are in; DATE_TIME is not (``_ENTITY_MAP`` drops it, and ``DateRecognizer`` shares it).
 
 **Scope proof.** A second analyzer with every non-ported recognizer removed runs on the same NLP
 artifacts; the script fails unless its output equals the filtered full output on every chunk.
 Duplicate removal is per entity type and the enhancer per result, so a dropped recognizer can
-only matter through an entity type it shares: ``SpacyRecognizer`` lists ``PHONE_NUMBER``, but
-``en_core_web_sm`` has no label that maps to it (recorded under ``scope`` in the summary).
+only matter through an entity type it shares, and the proof would catch one that does.
+
+The ``gliner`` set runs ``_build_analyzer(use_gliner=True)`` with ``gliner_fake.FakeGliner`` in
+place of the model (lane RF-E4 ports the model), over in-house texts long enough for GLiNER's
+chunker; its rows also carry ``labels``, every label the fake was asked for.
+
+``summary.json`` times the app's own call, ``analyzer.analyze(text, language="en")`` (spaCy and
+every recognizer), per set: the Python side of the throughput comparison.
 
 The email check calls ``tldextract.extract``, which fetches the live Public Suffix List when it
 can; it is pinned here to tldextract's bundled snapshot, the list ot-pii carries.
@@ -55,8 +65,10 @@ PORTED = (
     'IpRecognizer',
     'PhoneRecognizer',
     'PatternRecognizer',
+    'SpacyRecognizer',
+    'GLiNERRecognizer',
 )
-IN_HOUSE = ('pii300', 'adv')
+IN_HOUSE = ('pii300', 'adv', 'gliner')
 V070_HYP = Path('benchmark') / 'results' / 'v080' / 'baseline3' / 'v070-app' / 'hyp'
 
 
@@ -102,6 +114,11 @@ def set_units(name: str) -> list[dict[str, str]]:
         return _v070_turns()
     import oracle_pii_units as units
 
+    if name == 'gliner':
+        import gliner_fake
+
+        return gliner_fake.texts(units.set_units('pii300')[1])
+
     return units.set_units(name)[1]
 
 
@@ -128,42 +145,59 @@ def _tokens(nlp: Any, artifacts: Any) -> list[list[Any]]:
     ]
 
 
-def analyse(names: list[str]) -> dict[str, Any]:
+def _ents(artifacts: Any) -> list[list[Any]]:
+    return [[e.label_, e.start_char, e.end_char] for e in artifacts.tokens.ents]
+
+
+def _ported(build: Any) -> tuple[Any, set[str]]:
+    """``build()`` with every non-ported recognizer removed, and the entities to keep."""
     from app.services.redaction.detectors import pii_presidio
 
-    full = pii_presidio._build_analyzer(use_gliner=False)
-    ported = pii_presidio._build_analyzer(use_gliner=False)
+    ported = build()
     for rec in list(ported.registry.recognizers):
         if rec.name not in PORTED:
             ported.registry.remove_recognizer(rec.name)
-    kept_entities = {e for r in ported.registry.recognizers for e in r.supported_entities}
+    returned = {e for r in ported.registry.recognizers for e in r.supported_entities}
+    return ported, returned & set(pii_presidio._ENTITY_MAP)
+
+
+def analyse(names: list[str]) -> dict[str, Any]:
+    from app.services.redaction.detectors import pii_presidio
+
+    def plain() -> Any:
+        return pii_presidio._build_analyzer(use_gliner=False)
+
+    full = plain()
+    ported, kept_entities = _ported(plain)
     spacy_nlp = full.nlp_engine.nlp['en']
     mapping = full.nlp_engine.ner_model_configuration.model_to_presidio_entity_mapping
     labels = spacy_nlp.get_pipe('ner').labels
     scope = {
         'ported': [r.name for r in ported.registry.recognizers],
         'kept_entities': sorted(kept_entities),
-        'spacy_labels_mapping_to_kept': sorted(
-            label for label in labels if mapping.get(label) in kept_entities
-        ),
+        'spacy_labels_to_kept': {
+            label: mapping[label] for label in labels if mapping.get(label) in kept_entities
+        },
     }
-    if scope['spacy_labels_mapping_to_kept']:
-        raise SystemExit(f'spaCy NER can emit a ported entity: {scope}')
     out: dict[str, Any] = {'scope': scope, 'sets': {}, 'timing': {}}
     for name in names:
+        if name == 'gliner':
+            out['sets'][name], out['timing'][name] = analyse_gliner(spacy_nlp)
+            continue
         rows = []
-        seconds = 0.0
+        app_seconds = 0.0
         for chunk in chunks(set_units(name), pii_presidio._MAX_CHARS):
+            started = time.perf_counter()
+            full.analyze(text=chunk['text'], language='en')
+            app_seconds += time.perf_counter() - started
             artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
             got = [
                 _row(r)
                 for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
             ]
             got = [r for r in got if r[0] in kept_entities]
-            started = time.perf_counter()
             alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
-            seconds += time.perf_counter() - started
-            if [_row(r) for r in alone] != got:
+            if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
                 raise SystemExit(f'scope proof failed on {chunk["id"]}')
             rows.append(
                 {
@@ -171,6 +205,7 @@ def analyse(names: list[str]) -> dict[str, Any]:
                     'text': chunk['text'],
                     'tokens': _tokens(spacy_nlp, artifacts),
                     'keywords': list(artifacts.keywords),
+                    'ents': _ents(artifacts),
                     'results': got,
                 }
             )
@@ -178,9 +213,52 @@ def analyse(names: list[str]) -> dict[str, Any]:
         out['timing'][name] = {
             'chunks': len(rows),
             'chars': sum(len(r['text']) for r in rows),
-            'seconds_ported_analyze': round(seconds, 4),
+            'seconds_app_analyze': round(app_seconds, 4),
         }
     return out
+
+
+def analyse_gliner(spacy_nlp: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The ``gliner`` set: the app's analyzer with GLiNER on, the fake model in its place.
+
+    ``GLiNERRecognizer`` asks the model for its mapping's labels plus every entity the analyzer
+    supports that the mapping does not name, in ``AnalyzerEngine.get_supported_entities`` order,
+    which is ``list(set(...))``: string-hash order, different in every process. The fake's output
+    does not depend on that order; the real model's may (lane RF-E4).
+    """
+    import gliner_fake
+
+    from app.services.redaction.detectors import pii_presidio
+
+    full, fake = gliner_fake.analyzer()
+    ported, kept_entities = _ported(lambda: gliner_fake.analyzer()[0])
+    rows = []
+    for chunk in chunks(set_units('gliner'), pii_presidio._MAX_CHARS):
+        artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
+        fake.labels.clear()
+        got = [
+            _row(r)
+            for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+        ]
+        got = [r for r in got if r[0] in kept_entities]
+        alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+        if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
+            raise SystemExit(f'scope proof failed on {chunk["id"]}')
+        rows.append(
+            {
+                'id': chunk['id'],
+                'text': chunk['text'],
+                'tokens': _tokens(spacy_nlp, artifacts),
+                'keywords': list(artifacts.keywords),
+                'ents': _ents(artifacts),
+                'labels': sorted(fake.labels),
+                'results': got,
+            }
+        )
+    if fake.options != gliner_fake.APP_OPTIONS:
+        raise SystemExit(f'GLiNER was called with {fake.options}, not {gliner_fake.APP_OPTIONS}')
+    timing = {'chunks': len(rows), 'chars': sum(len(r['text']) for r in rows)}
+    return rows, timing
 
 
 def validators() -> dict[str, Any]:
@@ -248,7 +326,7 @@ def _write(path: Path, data: Any) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
-    parser.add_argument('--sets', default='pii300,adv,b3,b3v070,e21,nemo500')
+    parser.add_argument('--sets', default='pii300,adv,gliner,b3,b3v070,e21,nemo500')
     parser.add_argument('--work', type=Path, default=None, help='third-party output directory')
     args = parser.parse_args()
     os.environ.setdefault('CUDA_VISIBLE_DEVICES', '')

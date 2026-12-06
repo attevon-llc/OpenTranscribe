@@ -1,6 +1,7 @@
 //! Launchers of the `nattn` area's flash entries: length-masked fused attention at head widths
 //! 64 and 32, and at width 64 with MPNet's relative position bias. Host references:
-//! [`crate::reference::attn`], [`crate::reference::relbias`].
+//! [`crate::reference::attn`], [`crate::reference::relbias`]. The area's DeBERTa entry is
+//! [`super::deberta`]'s.
 
 use cudakit::cudarc::driver::sys::CUfunction_attribute;
 use cudakit::cudarc::driver::{
@@ -14,7 +15,7 @@ use crate::reference::attn::LenAttention;
 use crate::reference::relbias::BUCKETS;
 
 /// The `nattn` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32, RELBIAS_H64];
+pub const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32, RELBIAS_H64, super::deberta::REL];
 
 const FLASH_H64: &str = "nattn_flash_lens_h64";
 const FLASH_H32: &str = "nattn_flash_lens_h32";

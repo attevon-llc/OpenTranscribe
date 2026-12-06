@@ -56,7 +56,8 @@ pub enum Area {
     Shared,
     /// `nembed`.
     Embed,
-    /// `nattn`: the length-masked flash entries and MPNet's relative bias.
+    /// `nattn`: the length-masked flash entries, MPNet's relative bias, DeBERTa-v2's
+    /// disentangled terms and their unfused path.
     Attn,
     /// `nconv`.
     Conv,
@@ -96,6 +97,8 @@ pub fn run_areas(
             Area::Attn => {
                 let mut rows = attn::rows(runtime, &tolerances.nn)?;
                 rows.extend(relattn::relbias_rows(runtime, &tolerances.nn)?);
+                rows.extend(relattn::deberta_rel_rows(runtime, &tolerances.nn)?);
+                rows.extend(relattn::deberta_unfused_rows(runtime, &tolerances.nn)?);
                 rows
             }
             Area::Conv => conv::rows(runtime, &tolerances.nn)?,

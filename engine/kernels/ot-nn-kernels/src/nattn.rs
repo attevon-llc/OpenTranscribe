@@ -27,12 +27,18 @@
 //! computed in-kernel ([`mpnet_bucket`]). Positions are `0..seq` as `compute_position_bias`
 //! makes them, padding included.
 //!
+//! `nattn_deberta_rel` (lane RF-K1, [`deberta`]) is DeBERTa-v2's disentangled-attention
+//! gather-add with the mask and the row softmax; it uses no `mma`, so it runs in both tiers,
+//! though the host loads the area at sm_80 only.
+//!
 //! The kernel needs `mma.sync` and `cp.async`, which cuda-oxide only emits for sm_80 and newer:
 //! the sm_75 variant of this area traps, and the host never loads it (`ot_nn::kernels`).
 
+mod deberta;
 #[cfg(feature = "tier-sm80")]
 mod flash;
 
+pub use deberta::MAX_SEQ;
 
 use cuda_device::{DisjointSlice, kernel};
 
@@ -156,4 +162,32 @@ pub fn nattn_flash_relbias_h64(
         let _ = (qkv, lens, bias, &mut out, d, seq, scale);
         cuda_device::debug::trap();
     }
+}
+
+/// DeBERTa-v2's disentangled-attention gather-add, mask and row softmax: FP16 probabilities
+/// `[batch][heads][seq][ld]` from the FP32 content scores `[batch][heads][seq][ld]`, the FP32
+/// `c2p` and `p2c` terms `[batch][heads][seq][span2]`, the `[2·seq - 1]` relative index table
+/// and the item lengths (`seq <= ld`, `seq <= MAX_SEQ`). Grid `(seq, heads, batch)`, a multiple of 32
+/// threads up to 1024. See [`deberta`].
+#[kernel]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a kernel's parameter list is its launch ABI, mirrored by its launcher"
+)]
+pub fn nattn_deberta_rel(
+    scores: &[f32],
+    c2p: &[f32],
+    p2c: &[f32],
+    index: &[u32],
+    lens: &[u32],
+    mut probs: DisjointSlice<u16>,
+    heads: u32,
+    seq: u32,
+    ld: u32,
+    span2: u32,
+    scale: f32,
+) {
+    deberta::run(
+        scores, c2p, p2c, index, lens, &mut probs, heads, seq, ld, span2, scale,
+    );
 }

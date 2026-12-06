@@ -229,7 +229,7 @@ def test_written_windows_are_what_the_whisper_side_and_the_oracle_read(tmp_path:
     assert (arm / "windows" / "REC" / "audio.s16").stat().st_size == 2 * n  # a link to the dump
     # wn_hyp_files maps the pipeline's one segment per window back onto these entries.
     hyp = packing.wn_module("wn_hyp_files")
-    segments = [(w["offset"], [i]) for i, w in enumerate(doc["windows"])]
+    segments = [(int(w["offset"] * 100), [i]) for i, w in enumerate(doc["windows"])]
     assert hyp.tokens_by_window(segments, doc["windows"]) == [[i] for i in range(count)]
     regions_doc = json.loads((arm / "regions.json").read_text())
     assert regions_doc["schema"] == "ot-speech-regions/v1"

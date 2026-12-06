@@ -295,7 +295,7 @@ def cmd_hyp(a: argparse.Namespace) -> None:
                 words = words_from_segments(segments)
                 wall = time.perf_counter() - t0
                 tokens[recording] = tokens_by_window(
-                    [(s.start, s.tokens) for s in segments], metas[recording]
+                    [(s.seek, s.tokens) for s in segments], metas[recording]
                 )
                 target = a.out / system
                 target.mkdir(parents=True, exist_ok=True)

@@ -10,7 +10,8 @@
     "predicted_gender": "male",
     "avatar_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR42mP0qr7AgA0wMeAAg1MCAD/PAaXbuIY/AAAAAElFTkSuQmCC",
     "is_shared": false,
-    "owner_name": null
+    "owner_name": null,
+    "voice_state": "ok"
   },
   {
     "uuid": "5a1c0000-0000-4000-8000-0000000000d2",
@@ -23,7 +24,8 @@
     "predicted_gender": null,
     "avatar_url": null,
     "is_shared": false,
-    "owner_name": null
+    "owner_name": null,
+    "voice_state": "ok"
   },
   {
     "uuid": "5a1c0000-0000-4000-8000-0000000000d3",
@@ -36,6 +38,7 @@
     "predicted_gender": null,
     "avatar_url": null,
     "is_shared": true,
-    "owner_name": "Riley Admin"
+    "owner_name": "Riley Admin",
+    "voice_state": "ok"
   }
 ]

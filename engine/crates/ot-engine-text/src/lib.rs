@@ -12,6 +12,7 @@
 //!   a full class is `RESOURCE_EXHAUSTED` with a retry hint;
 //! - [`service`]: the served roles and every capability's call path, with the checks every
 //!   request and backend reply goes through;
+//! - [`tokenize`]: the pinned `tokenizers` crate, called as Python's fast tokenizers are;
 //! - [`offsets`]: UTF-8 byte to code point offsets for span producers.
 //!
 //! Fake backends for tests are in `fake` (feature `test-fakes`).
@@ -28,6 +29,7 @@ pub mod limits;
 pub mod offsets;
 pub mod roles;
 pub mod service;
+pub mod tokenize;
 
 pub use backend::{
     Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, LabelScores,
@@ -39,3 +41,4 @@ pub use limits::{MAX_CODE_POINTS, MAX_TEXTS};
 pub use offsets::CodePointIndex;
 pub use roles::{MissingRoles, Role, RoleSelection};
 pub use service::{Admit, Revised, TextService};
+pub use tokenize::{Encoded, TextTokenizer, TokenizeError, TokenizerOptions};

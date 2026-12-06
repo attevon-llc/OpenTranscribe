@@ -1,0 +1,8 @@
+tokenizer.json: sentence-transformers/all-MiniLM-L6-v2 at revision
+1110a243fdf4706b3f48f1d95db1a4f5529b4d41, unchanged
+(sha256 be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037).
+Licence: Apache-2.0 (https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md).
+The same WordPiece vocabulary and pair template as cross-encoder/ms-marco-MiniLM-L6-v2.
+
+goldens.json: written by scripts/model_parity/oracle_tokenizer.py (transformers
+PreTrainedTokenizerFast over this tokenizer.json); do not edit by hand.

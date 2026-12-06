@@ -15,6 +15,9 @@ workspace = true
 ot-engine-config.workspace = true
 ot-engine-core.workspace = true
 thiserror.workspace = true
+# Python fast-tokenizer parity (ids, masks, code point offsets); the pin the Whisper bench uses.
+# https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html
+tokenizers.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
@@ -23,6 +26,9 @@ tracing.workspace = true
 # Turns on the fakes for this crate's own tests, so `cargo test --workspace` runs them.
 ot-engine-text = { path = ".", features = ["test-fakes"] }
 proptest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros", "rt-multi-thread", "test-util"] }
 
 [features]

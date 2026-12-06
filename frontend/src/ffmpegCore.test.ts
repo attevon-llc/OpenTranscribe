@@ -27,11 +27,11 @@ const DOCKERFILES = ['Dockerfile.prod', 'ffmpeg-wasm-build/Dockerfile'];
 
 /** The tokens of the `CONF_FLAGS=( ... )` array, comments dropped. */
 function linkFlags(): string[] {
-  const body = /^CONF_FLAGS=\(\n([\s\S]*?)^\)/m.exec(readFileSync(LINK_SCRIPT, 'utf8'));
-  expect(body, 'CONF_FLAGS=( ... ) not found in ffmpeg-wasm.sh').not.toBeNull();
-  return body![1]
+  const body = /^CONF_FLAGS=\(\n([\s\S]*?)^\)/m.exec(readFileSync(LINK_SCRIPT, 'utf8'))?.[1];
+  expect(body, 'CONF_FLAGS=( ... ) not found in ffmpeg-wasm.sh').toBeDefined();
+  return (body ?? '')
     .split('\n')
-    .flatMap((line) => line.split('#', 1)[0].trim().split(/\s+/))
+    .flatMap((line) => (line.split('#', 1)[0] ?? '').trim().split(/\s+/))
     .filter(Boolean);
 }
 
@@ -47,9 +47,9 @@ describe('the FFmpeg.wasm link', () => {
   it.each(DOCKERFILES)('%s links the core through that script, adding no -O0', (dockerfile) => {
     const text = readFileSync(join(FRONTEND, dockerfile), 'utf8');
     expect(text).toMatch(/COPY \S*build-scripts\/ffmpeg-wasm\.sh \/src\/build\.sh/);
-    const run = /bash -x \/src\/build\.sh([\s\S]*?)-o dist\/esm\/ffmpeg-core\.js/.exec(text);
-    expect(run, 'core link step not found').not.toBeNull();
-    expect(run![1]).not.toMatch(/-O0|ASSERTIONS/);
+    const run = /bash -x \/src\/build\.sh([\s\S]*?)-o dist\/esm\/ffmpeg-core\.js/.exec(text)?.[1];
+    expect(run, 'core link step not found').toBeDefined();
+    expect(run ?? '').not.toMatch(/-O0|ASSERTIONS/);
   });
 });
 

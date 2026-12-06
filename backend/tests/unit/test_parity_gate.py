@@ -279,3 +279,84 @@ def test_wave2_gate_keys_pass_inside_the_bound_and_fail_outside_it(
 
     assert _run(tmp_path, _scores(**{metric: good}), thresholds, family).returncode == 0
     assert _run(tmp_path, _scores(**{metric: bad}), thresholds, family).returncode == 1
+
+
+# --------------------------------------------------------------------------------------------
+# The speaker-bank rows: cluster.b3.* (family cluster) and bank.b3.* (family diar)
+# --------------------------------------------------------------------------------------------
+
+_REPO = Path(__file__).resolve().parents[3]
+_BANK_RESULTS = _REPO / "docs" / "benchmark-results" / "v080" / "bank"
+_CLUSTER_BASELINE = _BANK_RESULTS / "scores_cluster_b3_v070_native.json"
+_DIAR_BASELINE = _BANK_RESULTS / "scores_diar_b3_v070_native.json"
+_CLUSTER_METRICS = (
+    "bcubed_precision",
+    "bcubed_recall",
+    "bcubed_f1",
+    "bcubed_precision_speech",
+    "bcubed_recall_speech",
+    "bcubed_f1_speech",
+    "purity",
+    "coverage",
+    "ari",
+)
+
+
+def _gate_committed_rules(scores: Path, family: str, prefix: str):
+    return subprocess.run(
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(scores),
+            "--thresholds",
+            str(_THRESHOLDS_FILE),
+            "--family",
+            family,
+            "--key-prefix",
+            prefix,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_cluster_rules_gate_the_score_they_are_baselined_on() -> None:
+    done = _gate_committed_rules(_CLUSTER_BASELINE, "cluster", "cluster.b3.")
+    assert done.returncode == 0, done.stdout + done.stderr
+    for metric in _CLUSTER_METRICS:
+        assert f"| {metric} |" in done.stdout
+
+
+@pytest.mark.parametrize("metric", _CLUSTER_METRICS)
+def test_cluster_gate_fails_when_any_one_metric_drops(tmp_path: Path, metric: str) -> None:
+    doc = json.loads(_CLUSTER_BASELINE.read_text())
+    doc["aggregate"][metric]["value"] -= 0.001
+    done = _gate_committed_rules(_write(tmp_path / "scores.json", doc), "cluster", "cluster.b3.")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert f"| {metric} |" in done.stdout
+    assert done.stdout.count("FAIL") == 1
+
+
+def test_cluster_gate_exits_2_on_a_missing_metric(tmp_path: Path) -> None:
+    doc = json.loads(_CLUSTER_BASELINE.read_text())
+    del doc["aggregate"]["bcubed_recall_speech"]
+    done = _gate_committed_rules(_write(tmp_path / "scores.json", doc), "cluster", "cluster.b3.")
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "bcubed_recall_speech" in done.stderr
+
+
+def test_bank_diar_rules_gate_the_stored_v070_scores() -> None:
+    done = _gate_committed_rules(_DIAR_BASELINE, "diar", "bank.b3.")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "| der_collar_0.25 |" in done.stdout
+    assert "| jer |" in done.stdout
+
+
+def test_bank_diar_gate_fails_on_half_a_point_of_der(tmp_path: Path) -> None:
+    doc = json.loads(_DIAR_BASELINE.read_text())
+    doc["aggregate"]["der_collar_0.25"]["value"] += 0.006
+    done = _gate_committed_rules(_write(tmp_path / "scores.json", doc), "diar", "bank.b3.")
+    assert done.returncode == 1, done.stdout + done.stderr

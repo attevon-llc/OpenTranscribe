@@ -1,0 +1,145 @@
+{
+  "aggregate": {
+    "ari": {
+      "n": 10,
+      "value": 1.0
+    },
+    "bcubed_f1": {
+      "n": 10,
+      "value": 1.0
+    },
+    "bcubed_f1_speech": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "bcubed_precision": {
+      "n": 10,
+      "value": 1.0
+    },
+    "bcubed_precision_speech": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "bcubed_recall": {
+      "n": 10,
+      "value": 1.0
+    },
+    "bcubed_recall_speech": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "cluster_count_ratio": {
+      "n": 10,
+      "value": 1.0
+    },
+    "coverage": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "n_clusters": {
+      "n": 10,
+      "value": 10.0
+    },
+    "n_participants": {
+      "n": 10,
+      "value": 10.0
+    },
+    "purity": {
+      "n": 4839.935,
+      "value": 1.0
+    },
+    "singleton_rate": {
+      "n": 10,
+      "value": 1.0
+    },
+    "unlabelled_rows": {
+      "n": 10,
+      "value": 0.0
+    }
+  },
+  "kind": "cluster",
+  "n_recordings": 3,
+  "recordings": {
+    "ES2004a": {
+      "bcubed_f1": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_f1_speech": {
+        "n": 624.713,
+        "value": 1.0
+      },
+      "bcubed_precision": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 624.713,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_recall_speech": {
+        "n": 624.713,
+        "value": 1.0
+      }
+    },
+    "IS1009a": {
+      "bcubed_f1": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_f1_speech": {
+        "n": 498.192,
+        "value": 1.0
+      },
+      "bcubed_precision": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 498.192,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 4,
+        "value": 1.0
+      },
+      "bcubed_recall_speech": {
+        "n": 498.192,
+        "value": 1.0
+      }
+    },
+    "karpathy_full": {
+      "bcubed_f1": {
+        "n": 2,
+        "value": 1.0
+      },
+      "bcubed_f1_speech": {
+        "n": 3717.03,
+        "value": 1.0
+      },
+      "bcubed_precision": {
+        "n": 2,
+        "value": 1.0
+      },
+      "bcubed_precision_speech": {
+        "n": 3717.03,
+        "value": 1.0
+      },
+      "bcubed_recall": {
+        "n": 2,
+        "value": 1.0
+      },
+      "bcubed_recall_speech": {
+        "n": 3717.03,
+        "value": 1.0
+      }
+    }
+  },
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "reference_speaker/complete-fp32-0.75"
+}

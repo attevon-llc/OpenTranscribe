@@ -39,6 +39,10 @@ thiserror.workspace = true
 [features]
 kernels = ["ot-nn/kernels"]
 
+[[test]]
+name = "device_gpu"
+required-features = ["kernels"]
+
 [dev-dependencies]
 tempfile.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.

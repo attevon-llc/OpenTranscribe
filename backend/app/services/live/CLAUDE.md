@@ -10,7 +10,7 @@ the row that says whether the session is alive.
 |---|---|
 | Token: mint (`EdDSA`, `typ ot-live+jwt`), decode, `verify_live_token_for_control` | `tokens.py` |
 | Start / re-issue / `mark_open` / `mark_ending`, the gate order | `sessions.py` |
-| Which engine kind, from `Admin.Capacity` (`live_slots_free`, `live.<kind>` features) | `engine_pick.py` |
+| Which engine kind, from `Admin.Capacity` (`live_slots_free`, `live.<kind>` features); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityReply.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
 | The engine selector's rows | `engine_catalog.py` |
 | `vp`, `idp`, `txt`, `max_s` claims | `claims_policy.py` |
 | All SQL for `live_session` | `session_queries.py` |

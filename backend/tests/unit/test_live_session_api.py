@@ -34,7 +34,7 @@ TERMS = "opentranscribe-terms-of-use"
 class _FakeEngine:
     def __init__(self) -> None:
         self.reply = pb.CapacityReply(
-            engine_id="engine-a",
+            engine_id="9b2e6c1e-process-uuid",
             live_slots_free=2,
             features=["live.parakeet", "live.whisper"],
         )
@@ -122,14 +122,14 @@ def test_a_session_is_created_with_a_verifiable_token_and_its_rows(
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert body["ws_url"] == "/engine/engine-a/v1/live"
+    assert body["ws_url"] == "/engine/ot-engine/v1/live"
     assert body["subprotocol"] == "ot-live.v1"
-    assert body["engine_id"] == "engine-a"
+    assert body["engine_id"] == "ot-engine"
     assert body["engines_available"] == ["parakeet", "whisper"]
     claims = _claims(response)
     assert claims.sid == body["session_uuid"]
     assert claims.fid == body["file_uuid"]
-    assert claims.eng == "engine-a"
+    assert claims.eng == "ot-engine"
     assert claims.engs == ("parakeet", "whisper")
     assert claims.lang == "en"
     assert claims.exp - claims.iat <= 60

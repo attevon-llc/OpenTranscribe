@@ -2,8 +2,10 @@
 
 Source of truth: ``Admin.Capacity`` (``engine.proto``), read fresh through the existing client:
 
-* ``CapacityReply.engine_id`` is the id the session is bound to (the token's ``eng`` and the
-  ``/engine/<id>/v1/live`` path).
+* The session is bound to the engine's host name on the compose network (the host of
+  ``DIAR_NATIVE_URL``, the address this client already calls): it is the token's ``eng``, the
+  engine's ``live.engine_name``, and the ``<engine>`` of ``/engine/<engine>/v1/live``, which nginx
+  resolves as a host name. ``CapacityReply.engine_id`` is a per-process uuid and routes nowhere.
 * ``CapacityReply.live_slots_free`` is the free live slots of the engine, one count shared by
   every kind (the proto has no per-kind count).
 * An engine kind is OFFERED when the engine advertises the feature ``live.<kind>``: the engine
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.engine_client.client import engine_target
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.http_auth import EngineSecretError
@@ -41,6 +44,11 @@ class LiveCapacity:
     offered: tuple[str, ...]
 
 
+def engine_name() -> str:
+    """The engine's routable name: the host of the engine this API calls."""
+    return engine_target().rsplit(":", 1)[0]
+
+
 def read_live_capacity() -> LiveCapacity:
     """Ask the engine.
 
@@ -55,7 +63,7 @@ def read_live_capacity() -> LiveCapacity:
         ) from exc
     advertised = {f.removeprefix(FEATURE_PREFIX) for f in reply.features if f.startswith("live.")}
     return LiveCapacity(
-        engine_id=reply.engine_id,
+        engine_id=engine_name(),
         slots_free=int(reply.live_slots_free),
         offered=tuple(kind for kind in PREFERENCE if kind in advertised),
     )

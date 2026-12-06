@@ -19,6 +19,9 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 
+# The CUDA backend's kernels (`stages` / `run --backend cuda`). Off by default.
+[features]
+kernels = ["ot-encoder/kernels"]
 
 [lints]
 workspace = true

@@ -10,8 +10,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ot_encoder::device::{CudaSpan, EncoderDevice, Launch};
+use ot_encoder::program::Precision;
 use ot_engine_core::Class;
 use ot_engine_text::backend::{PiiDetector, SpanNer, TextSpan};
+use ot_engine_text::native::placement::GLINER_PRECISION;
 use ot_engine_text::native::{CpuPool, PresidioPii, SpacyNlp};
 use ot_pii::{GlinerConfig, SpanOptions, SpanPrediction};
 
@@ -47,6 +49,16 @@ struct Timing {
     chunks: usize,
     chars: usize,
     seconds_app_analyze: f64,
+}
+
+/// The backbone's precision: the engine's ([`GLINER_PRECISION`]), or `OT_GLINER_PRECISION=fp16`
+/// to measure the FP16 backbone against the same bound.
+fn precision() -> Precision {
+    match std::env::var("OT_GLINER_PRECISION").as_deref() {
+        Ok("fp16") => Precision::Fp16,
+        Ok("fp32") | Err(_) => GLINER_PRECISION,
+        Ok(other) => panic!("OT_GLINER_PRECISION={other}: fp16 or fp32"),
+    }
 }
 
 /// The sets' directory: `$OT_GLINER_REAL_DIR`, else the main checkout's work directory.
@@ -182,8 +194,14 @@ fn gliner_calls_and_the_analyzer_match_python_on_the_gpu() {
     let summary: Summary =
         serde_json::from_slice(&std::fs::read(real_dir().join("summary.json")).unwrap()).unwrap();
     let device = device();
-    let exported = weights(WeightDtype::F16);
-    let span = CudaSpan::new(Arc::clone(&device), &exported, Launch::Graphs).unwrap();
+    let precision = precision();
+    eprintln!("GLiNER backbone: {precision:?}");
+    let exported = weights(match precision {
+        Precision::Fp16 => WeightDtype::F16,
+        Precision::Fp32 => WeightDtype::F32,
+    });
+    let span = CudaSpan::with_precision(Arc::clone(&device), &exported, Launch::Graphs, precision)
+        .unwrap();
     let model = Arc::new(GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap());
     let options = GlinerConfig::app().options;
     let package = PathBuf::from(

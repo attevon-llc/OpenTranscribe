@@ -94,13 +94,13 @@ entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]
 project = "nn"
 name = "nembed"
 state = "built"
-entry_points = ["nembed_ln"]
+entry_points = ["nembed_ln", "nembed_ln_f32"]
 
 [[area]]
 project = "nn"
 name = "nattn"
 state = "built"
-entry_points = ["nattn_flash_lens_h64", "nattn_flash_lens_h32", "nattn_flash_relbias_h64", "nattn_deberta_rel"]
+entry_points = ["nattn_flash_lens_h64", "nattn_flash_lens_h32", "nattn_flash_relbias_h64", "nattn_deberta_rel", "nattn_deberta_rel_f32"]
 
 [[area]]
 project = "nn"
@@ -130,4 +130,10 @@ entry_points = ["nlstm_recurrence"]
 project = "nn"
 name = "nspan"
 state = "built"
-entry_points = ["nspan_first_subtoken", "nspan_markerv0"]
+entry_points = ["nspan_first_subtoken", "nspan_first_subtoken_f32", "nspan_markerv0"]
+
+[[area]]
+project = "nn"
+name = "nf32"
+state = "built"
+entry_points = ["nf32_add_layernorm", "nf32_gelu_erf"]

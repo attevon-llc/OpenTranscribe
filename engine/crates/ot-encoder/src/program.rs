@@ -21,7 +21,25 @@ use crate::graph::PassKey;
 use crate::head::DenseActivation;
 use crate::reference::Stages;
 
-/// The arena buffers a program uses: four of FP16 activations, two of FP32 head values.
+/// Where a model's activations live and its products round.
+///
+/// - [`Precision::Fp16`]: the device default. Weights and the four activation buffers
+///   ([`Buf::HALF`]) are FP16, products accumulate in FP32 and round once.
+/// - [`Precision::Fp32`]: the FP32 mode (lane RF-E4, GLiNER-PII's backbone by default). The same
+///   program runs with FP32 weights and FP32 activation buffers, FP32 products (TF32 off) and
+///   the FP32 entries of the kernels; in the host emulation ([`crate::emulate`]) nothing is
+///   rounded, its oracle mode. A family the mode does not cover is refused at load.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Precision {
+    /// FP16 storage, FP32 accumulation.
+    #[default]
+    Fp16,
+    /// FP32 storage and arithmetic.
+    Fp32,
+}
+
+/// The arena buffers a program uses: four of activations (FP16, or FP32 in
+/// [`Precision::Fp32`]), two of FP32 head values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Buf {
     /// The residual stream and each layer's output, `[tokens][d]`.
@@ -309,8 +327,12 @@ pub struct ArenaSizes {
     /// scores (FP32) and probabilities (FP16), and of each of c2p and p2c (FP32); zero for a
     /// family without it.
     pub rel: [usize; 2],
+    /// [`Self::rel`] of the FP32 mode, whose probabilities are FP32.
+    pub rel32: [usize; 2],
     /// FP16 buffers, [`Buf::HALF`] order.
     pub half: [usize; 4],
+    /// The same buffers in FP32, for a model in [`Precision::Fp32`].
+    pub single: [usize; 4],
     /// FP32 buffers, [`Buf::FLOAT`] order.
     pub float: [usize; 2],
     /// Token ids (and token types) of a pass.
@@ -326,7 +348,9 @@ impl ArenaSizes {
         let pick = |a: usize, b: usize| a.max(b);
         Self {
             rel: std::array::from_fn(|i| pick(self.rel[i], other.rel[i])),
+            rel32: std::array::from_fn(|i| pick(self.rel32[i], other.rel32[i])),
             half: std::array::from_fn(|i| pick(self.half[i], other.half[i])),
+            single: std::array::from_fn(|i| pick(self.single[i], other.single[i])),
             float: std::array::from_fn(|i| pick(self.float[i], other.float[i])),
             tokens: pick(self.tokens, other.tokens),
             rows: pick(self.rows, other.rows),
@@ -340,22 +364,29 @@ impl ArenaSizes {
     }
 
     /// Bytes of the arena: two per FP16 value, four per FP32 value, id and length, and the
-    /// disentangled scratch (scores FP32 + probabilities FP16, c2p + p2c FP32).
+    /// disentangled scratch (scores FP32 + probabilities FP16 or FP32, c2p + p2c FP32).
     #[must_use]
     pub fn bytes(&self) -> usize {
         2 * self.half.iter().sum::<usize>()
+            + 4 * self.single.iter().sum::<usize>()
             + 4 * self.float.iter().sum::<usize>()
+            + 8 * self.rel32[0]
+            + 8 * self.rel32[1]
             + 4 * (2 * self.tokens + self.rows)
             + 6 * self.rel[0]
             + 8 * self.rel[1]
     }
 
-    fn grow(&mut self, r: Region) {
+    fn grow(&mut self, r: Region, precision: Precision) {
+        let act = match precision {
+            Precision::Fp16 => &mut self.half,
+            Precision::Fp32 => &mut self.single,
+        };
         let slot = match r.buf {
-            Buf::X => &mut self.half[0],
-            Buf::Dx => &mut self.half[1],
-            Buf::Mid => &mut self.half[2],
-            Buf::Wide => &mut self.half[3],
+            Buf::X => &mut act[0],
+            Buf::Dx => &mut act[1],
+            Buf::Mid => &mut act[2],
+            Buf::Wide => &mut act[3],
             Buf::F0 => &mut self.float[0],
             Buf::F1 => &mut self.float[1],
         };
@@ -364,9 +395,15 @@ impl ArenaSizes {
 }
 
 impl Program {
-    /// The arena this program needs.
+    /// The arena this program needs at FP16.
     #[must_use]
     pub fn needs(&self) -> ArenaSizes {
+        self.needs_at(Precision::Fp16)
+    }
+
+    /// The arena this program needs in `precision`.
+    #[must_use]
+    pub fn needs_at(&self, precision: Precision) -> ArenaSizes {
         let mut s = ArenaSizes {
             tokens: self.key.tokens(),
             rows: self.key.class,
@@ -374,7 +411,7 @@ impl Program {
         };
         for op in &self.ops {
             for r in op.regions() {
-                s.grow(r);
+                s.grow(r, precision);
             }
             if let Op::Disentangled {
                 d,
@@ -391,16 +428,20 @@ impl Program {
                     head_dim: *head_dim,
                     positions: *positions,
                 });
-                s.rel = std::array::from_fn(|i| s.rel[i].max(need[i]));
+                let rel = match precision {
+                    Precision::Fp16 => &mut s.rel,
+                    Precision::Fp32 => &mut s.rel32,
+                };
+                *rel = std::array::from_fn(|i| rel[i].max(need[i]));
             }
         }
         match &self.readback {
             Readback::Scores { logits, scores, .. } => {
-                s.grow(*logits);
-                s.grow(*scores);
+                s.grow(*logits, precision);
+                s.grow(*scores, precision);
             }
-            Readback::Embeddings { values, .. } => s.grow(*values),
-            Readback::Tokens { x, .. } => s.grow(*x),
+            Readback::Embeddings { values, .. } => s.grow(*values, precision),
+            Readback::Tokens { x, .. } => s.grow(*x, precision),
         }
         s
     }

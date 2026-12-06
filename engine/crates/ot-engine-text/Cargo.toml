@@ -39,7 +39,9 @@ tracing.workspace = true
 ot-engine-text = { path = ".", features = ["test-fakes"] }
 proptest.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `float_roundtrip`: the PII oracles record Presidio's scores as f64 and are compared exactly;
+# serde_json's default parser can land one ulp off (0.44999999999999996 read as 0.45).
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 # The GLiNER parity test checks its oracle files by sha256.
 sha2.workspace = true
 tempfile.workspace = true

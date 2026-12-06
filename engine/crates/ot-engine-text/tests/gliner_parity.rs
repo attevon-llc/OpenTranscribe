@@ -16,6 +16,8 @@
 //!
 //! `OT_GLINER_DUMP_DIR=<dir>` writes every call's spans with their score bits to
 //! `<dir>/<set>.tsv`, so a change on the device side can be compared bit for bit.
+//! The backbone runs in the engine's precision (`native::placement::GLINER_PRECISION`, FP32);
+//! `OT_GLINER_PRECISION=fp16` runs the FP16 backbone against the same bound.
 //!
 //! Third-party text stays outside git: the sets are read from
 //! `<main checkout>/.claude/work/model-parity/gliner-real/` (or `$OT_GLINER_REAL_DIR`), checked

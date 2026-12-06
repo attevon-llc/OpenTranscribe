@@ -31,10 +31,14 @@ use std::time::Instant;
 use gliner_refs::{Case, Row, batch, case, compare, model};
 use ot_encoder::device::{CudaSpan, EncoderDevice, Launch};
 use ot_encoder::manifest::WeightDtype;
+use ot_encoder::program::Precision;
 use ot_encoder::span::{SpanBackend, SpanScores};
 
 /// The plan's bound on a span probability (section 3.1 row 11).
 const SCORE_ABS: f32 = 2e-3;
+
+/// The FP32 backbone's bound here: a fifth of [`SCORE_ABS`].
+const FP32_ABS: f32 = SCORE_ABS / 5.0;
 
 fn device() -> Option<Arc<EncoderDevice>> {
     if std::env::var("OT_ENCODER_REQUIRE_GPU").as_deref() != Ok("1") {
@@ -91,6 +95,61 @@ fn span_probabilities_track_gliner_within_the_plan_bound() {
         "head scratch: {} MiB",
         graphs.scratch_bytes().unwrap() >> 20
     );
+}
+
+/// The FP32 mode ([`Precision::Fp32`], FP32 weights): the backbone in FP32, the head as at FP16.
+/// Same checks as the FP16 test, with a fifth of the plan's bound ([`FP32_ABS`]): the FP32 host
+/// reference is within 7.7e-7 of gliner, so what remains is the head's FP16 rounding (measured
+/// on GPU 1, 2026-12-06: pii max |Δ| 1.7e-4, against 2.0e-3 with the FP16 backbone).
+#[test]
+fn the_fp32_backbone_tracks_gliner_far_inside_the_plan_bound() {
+    let Some(device) = device() else {
+        return;
+    };
+    let exported = model(WeightDtype::F32);
+    let open = |launch| {
+        CudaSpan::with_precision(Arc::clone(&device), &exported, launch, Precision::Fp32).unwrap()
+    };
+    let (graphs, eager) = (open(Launch::Graphs), open(Launch::Eager));
+    let fp16 = CudaSpan::new(
+        Arc::clone(&device),
+        &model(WeightDtype::F16),
+        Launch::Graphs,
+    )
+    .unwrap();
+    for name in ["pii", "e21", "edge"] {
+        let (case, logits) = case(name);
+        let batch = batch(&case);
+        let first = graphs.scores(&batch).unwrap();
+        let started = Instant::now();
+        let replay = graphs.scores(&batch).unwrap();
+        let took = started.elapsed();
+        assert_eq!(
+            first, replay,
+            "{name}: the replay differs from the first run"
+        );
+        assert_eq!(
+            eager.scores(&batch).unwrap(),
+            replay,
+            "{name}: graphs differ from eager"
+        );
+        fp16.scores(&batch).unwrap();
+        let started = Instant::now();
+        fp16.scores(&batch).unwrap();
+        let took16 = started.elapsed();
+        let (worst, mean) = compare(name, &case, &replay, &logits);
+        eprintln!(
+            "{name} FP32: {} rows, max |Δ| {worst:.3e}, mean |Δ| {mean:.3e}, {:.2} ms a batch \
+             (FP16 {:.2} ms)",
+            case.rows.len(),
+            took.as_secs_f64() * 1e3,
+            took16.as_secs_f64() * 1e3
+        );
+        assert!(
+            worst <= FP32_ABS,
+            "{name}: max |Δ| {worst:e} > {FP32_ABS:e}"
+        );
+    }
 }
 
 #[test]

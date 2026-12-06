@@ -5,7 +5,8 @@
 //!
 //! - [`nspan_first_subtoken`]: `extract_first_word_embeddings` (`subtoken_pooling = first`) and
 //!   `extract_prompt_features` (`embed_ent_token = true`): rows of the encoder's output picked by
-//!   an index table, a row of zeros for index -1 (a word with no sub-token, a padded label).
+//!   an index table, a row of zeros for index -1 (a word with no sub-token, a padded label);
+//!   [`nspan_first_subtoken_f32`] reads the FP32 mode's encoder output and rounds to FP16.
 //! - [`nspan_markerv0`]: `SpanMarkerV0`'s first `out_project` layer over `relu([start ‖ end])`,
 //!   which is linear in the concatenation: the products `A = relu(start)·W_aᵀ` and
 //!   `B = relu(end)·W_bᵀ` run once per word, and this adds them per span, with the bias and the
@@ -45,6 +46,32 @@ pub fn nspan_first_subtoken(x: &[u32], index: &[i32], mut out: DisjointSlice<u32
     // SAFETY: the launcher checks `out` holds `rows · d / 2` words; word `c` of row `r` is this
     // thread's alone.
     unsafe { *out.as_mut_ptr().add(r * half_d + c) = value };
+}
+
+/// [`nspan_first_subtoken`] from the FP32 mode's encoder output: FP32 rows of `d` in, each
+/// value rounded once to FP16 (the head's precision), a NaN for an index past `x`.
+///
+/// Grid `(ceil(d / threads), rows)`; one thread per value of a row.
+#[kernel]
+pub fn nspan_first_subtoken_f32(x: &[f32], index: &[i32], mut out: DisjointSlice<u16>, d: u32) {
+    let d = d as usize;
+    let c = thread::blockIdx_x() as usize * thread::blockDim_x() as usize
+        + thread::threadIdx_x() as usize;
+    let r = thread::blockIdx_y() as usize;
+    if c >= d {
+        return;
+    }
+    let i = index[r];
+    let value = if i < 0 {
+        0
+    } else if (i as usize + 1) * d <= x.len() {
+        f16_of(x[i as usize * d + c])
+    } else {
+        NAN_PAIR as u16
+    };
+    // SAFETY: the launcher checks `out` holds `rows · d` values; value `c` of row `r` is this
+    // thread's alone.
+    unsafe { *out.as_mut_ptr().add(r * d + c) = value };
 }
 
 /// `out[r][s][k][j] = relu(a[r·words + s][j] + b[r·words + s + k][j] + bias[j])` rounded to

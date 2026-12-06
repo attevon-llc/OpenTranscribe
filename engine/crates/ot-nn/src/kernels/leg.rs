@@ -10,6 +10,7 @@
 pub mod attn;
 pub mod conv;
 pub mod embed;
+pub mod fp32;
 pub mod head;
 pub mod lstm;
 pub mod pool;
@@ -71,11 +72,14 @@ pub enum Area {
     Lstm,
     /// `nspan`: GLiNER's gathers and span sum.
     Span,
+    /// The FP32 mode: the FP32 entries of `nembed`, `nattn` and `nspan`, the unfused DeBERTa
+    /// path with FP32 operands, and `nf32`.
+    F32,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Shared,
         Self::Embed,
         Self::Attn,
@@ -84,6 +88,7 @@ impl Area {
         Self::Head,
         Self::Lstm,
         Self::Span,
+        Self::F32,
     ];
 }
 
@@ -114,6 +119,7 @@ pub fn run_areas(
             Area::Head => head::rows(runtime, &tolerances.nn)?,
             Area::Lstm => lstm::rows(runtime, &tolerances.nn)?,
             Area::Span => span::rows(runtime, &tolerances.nn)?,
+            Area::F32 => fp32::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

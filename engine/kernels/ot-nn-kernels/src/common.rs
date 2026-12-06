@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! FP16 conversions, block reductions and the libdevice reciprocal square root shared by the
+//! FP16 conversions, the two activation precisions, block reductions and the libdevice reciprocal square root shared by the
 //! areas.
 //!
 //! The same helpers as `ot-whisper-kernels/src/common.rs` (mimizuku `kernels/whisper.cu:17-47`
@@ -56,6 +56,46 @@ pub fn pair_of(word: u32) -> (f32, f32) {
 #[inline(always)]
 pub fn word_of(lo: f32, hi: f32) -> u32 {
     f16_of(lo) as u32 | (f16_of(hi) as u32) << 16
+}
+
+/// An activation element of a kernel that runs in either precision: FP16 bits (`u16`), the
+/// device's default, or FP32, the encoders' FP32 mode (GLiNER's backbone, lane RF-E4).
+/// Arithmetic is FP32 either way; [`Act::store`] rounds once to FP16 or keeps the value.
+pub trait Act: Copy {
+    /// A quiet NaN, the value a row an out-of-range index names gets.
+    const NAN: Self;
+    /// The FP32 value.
+    fn load(self) -> f32;
+    /// `value` as stored: rounded to the nearest FP16, or kept.
+    fn store(value: f32) -> Self;
+}
+
+impl Act for u16 {
+    const NAN: Self = 0x7e00;
+
+    #[inline(always)]
+    fn load(self) -> f32 {
+        f32_of(self)
+    }
+
+    #[inline(always)]
+    fn store(value: f32) -> Self {
+        f16_of(value)
+    }
+}
+
+impl Act for f32 {
+    const NAN: Self = f32::NAN;
+
+    #[inline(always)]
+    fn load(self) -> f32 {
+        self
+    }
+
+    #[inline(always)]
+    fn store(value: f32) -> Self {
+        value
+    }
 }
 
 /// Combines `value` over the whole block with `combine` and returns the result to every thread.

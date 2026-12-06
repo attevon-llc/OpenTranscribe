@@ -7,13 +7,14 @@ use cudakit::cudarc::driver::{
 use cudakit::{Error, check_len, element_count};
 use ot_whisper::kernels::launch::{u32_of, words};
 
-use super::{NnKernels, NnRuntime};
+use super::{Act, NnKernels, NnRuntime};
 use crate::reference::embed::EmbedShape;
 
 /// The `nembed` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[EMBED_LN];
+pub const ENTRIES: &[&str] = &[EMBED_LN, EMBED_LN_F32];
 
 const EMBED_LN: &str = "nembed_ln";
+const EMBED_LN_F32: &str = "nembed_ln_f32";
 
 /// Widest row the kernel takes; the kernel's `MAX_D`.
 pub const MAX_D: usize = 1024;
@@ -21,19 +22,19 @@ pub const MAX_D: usize = 1024;
 /// Threads per block, one block per token row.
 pub const ROW_THREADS: u32 = 128;
 
-/// The device tables of one model's embedding block, FP16.
+/// The device tables of one model's embedding block: FP16 bits, or FP32 in the FP32 mode.
 #[derive(Debug, Clone, Copy)]
-pub struct EmbedTables<'a> {
+pub struct EmbedTables<'a, T = u16> {
     /// Word table `[vocab, d]`.
-    pub word: &'a CudaView<'a, u16>,
+    pub word: &'a CudaView<'a, T>,
     /// Position table `[positions, d]`, if the model adds positions to its input.
-    pub pos: Option<&'a CudaView<'a, u16>>,
+    pub pos: Option<&'a CudaView<'a, T>>,
     /// Token type table `[types, d]`, if the model has token types.
-    pub types: Option<&'a CudaView<'a, u16>>,
+    pub types: Option<&'a CudaView<'a, T>>,
     /// Layer norm weight `[d]`.
-    pub w: &'a CudaView<'a, u16>,
+    pub w: &'a CudaView<'a, T>,
     /// Layer norm bias `[d]`.
-    pub b: &'a CudaView<'a, u16>,
+    pub b: &'a CudaView<'a, T>,
 }
 
 /// The per-call device inputs.
@@ -47,10 +48,11 @@ pub struct EmbedIds<'a> {
     pub type_ids: Option<&'a CudaView<'a, i32>>,
 }
 
-/// `nembed_ln`, loaded.
+/// `nembed_ln` and `nembed_ln_f32`, loaded.
 #[derive(Debug)]
 pub struct EmbedNorm {
     function: CudaFunction,
+    function_f32: CudaFunction,
 }
 
 /// `table`'s rows of `d`, checking it holds whole rows.
@@ -75,20 +77,22 @@ impl EmbedNorm {
         let kernels = runtime.load_embedded(NnKernels::Embed)?;
         Ok(Self {
             function: kernels.function(EMBED_LN)?,
+            function_f32: kernels.function(EMBED_LN_F32)?,
         })
     }
 
-    /// Queues the embedding rows of `inputs` into `out` (`[batch · seq, d]` FP16) on `stream`.
+    /// Queues the embedding rows of `inputs` into `out` (`[batch · seq, d]`) on `stream`: FP16
+    /// (`nembed_ln`), or FP32 tables and rows (`nembed_ln_f32`).
     ///
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape` (`d` even, at most
     /// [`MAX_D`], every table whole rows of `d`); a launch error.
-    pub fn launch(
+    pub fn launch<T: Act>(
         &self,
         stream: &CudaStream,
-        (inputs, tables): (EmbedIds<'_>, EmbedTables<'_>),
-        out: &mut CudaViewMut<'_, u16>,
+        (inputs, tables): (EmbedIds<'_>, EmbedTables<'_, T>),
+        out: &mut CudaViewMut<'_, T>,
         shape: EmbedShape,
     ) -> Result<(), Error> {
         let EmbedShape { batch, seq, d, .. } = shape;
@@ -156,7 +160,12 @@ impl EmbedNorm {
             block_dim: (ROW_THREADS, 1, 1),
             shared_mem_bytes: 0,
         };
-        let mut launch = stream.launch_builder(&self.function);
+        let function = if T::FP32 {
+            &self.function_f32
+        } else {
+            &self.function
+        };
+        let mut launch = stream.launch_builder(function);
         launch
             .arg(inputs.ids)
             .arg(&lens[0])
@@ -182,13 +191,13 @@ impl EmbedNorm {
             .arg(&pad_position)
             .arg(&shape.eps)
             .arg(&mask_out);
-        // SAFETY: `nembed_ln(ids: &[i32], lens: &[u32], word: &[u16], pos: &[u16],
-        // type_ids: &[i32], type_table: &[u16], w: &[u16], b: &[u16], out: DisjointSlice<u16>,
+        // SAFETY: `nembed_ln(ids: &[i32], lens: &[u32], word: &[T], pos: &[T],
+        // type_ids: &[i32], type_table: &[T], w: &[T], b: &[T], out: DisjointSlice<T>,
         // d: u32, seq: u32, pos_offset: i32, pad_position: i32, eps: f32, mask_out: u32)`, each
         // slice as pointer and u64 length. `ids`, `lens`, `out`, `w`, `b` match the shape; the
         // tables are whole rows of even `d <= MAX_D` (the kernel's shared row), and the kernel
         // bounds every id, type and position by its table's length; one block of ROW_THREADS (a
-        // multiple of 32) per row.
+        // multiple of 32) per row. `T` is `u16` for `nembed_ln`, `f32` for `nembed_ln_f32`.
         unsafe { launch.launch(grid) }?;
         Ok(())
     }

@@ -21,6 +21,7 @@ const PTX: &[(&str, &str)] = files! { include_str;
     "nhead.sm75.ptx",
     "nlstm.sm75.ptx",
     "nspan.sm75.ptx",
+    "nf32.sm75.ptx",
 };
 
 const CUBINS: &[(&str, &[u8])] = files! { include_bytes;
@@ -66,6 +67,12 @@ const CUBINS: &[(&str, &[u8])] = files! { include_bytes;
     "nspan.sm75.sm_89.cubin",
     "nspan.sm75.sm_90.cubin",
     "nspan.sm75.sm_120.cubin",
+    "nf32.sm75.sm_75.cubin",
+    "nf32.sm75.sm_80.cubin",
+    "nf32.sm75.sm_86.cubin",
+    "nf32.sm75.sm_89.cubin",
+    "nf32.sm75.sm_90.cubin",
+    "nf32.sm75.sm_120.cubin",
 };
 
 /// The PTX at `path`, such as `ptx/nembed.sm75.ptx`, if this tier ships it

@@ -12,6 +12,7 @@
 
 mod attn;
 mod conv;
+mod fp32;
 mod lstm;
 mod pool;
 mod relattn;

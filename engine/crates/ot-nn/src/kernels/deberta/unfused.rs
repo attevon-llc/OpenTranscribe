@@ -8,17 +8,18 @@ use cudakit::{Error, Library, check_len};
 
 use super::strided::{self, Strided};
 use super::{DebertaRel, row_stride};
-use crate::kernels::NnRuntime;
+use crate::kernels::{Act, NnRuntime};
 use crate::reference::deberta::{DebertaAttention, RelScores};
 
-/// The device buffers between the unfused path's launches, sized for one call shape.
+/// The device buffers between the unfused path's launches, sized for one call shape; the
+/// probabilities are FP16 (`T = u16`) or FP32 (the FP32 mode).
 #[derive(Debug)]
-pub struct DebertaScratch {
+pub struct DebertaScratch<T = u16> {
     shape: DebertaAttention,
     scores: CudaSlice<f32>,
     c2p: CudaSlice<f32>,
     p2c: CudaSlice<f32>,
-    probs: CudaSlice<u16>,
+    probs: CudaSlice<T>,
 }
 
 impl DebertaScratch {
@@ -35,14 +36,16 @@ impl DebertaScratch {
         let rows = batch * heads * seq;
         [rows * row_stride(seq), rows * span2]
     }
+}
 
+impl<T: Act> DebertaScratch<T> {
     /// Zeroed buffers for `shape`.
     ///
     /// # Errors
     ///
     /// The driver's allocation error.
     pub fn new(stream: &Arc<CudaStream>, shape: DebertaAttention) -> Result<Self, Error> {
-        Self::with_capacity(stream, Self::needs(shape), shape)
+        Self::with_capacity(stream, DebertaScratch::needs(shape), shape)
     }
 
     /// Zeroed buffers of `capacity` elements ([`Self::needs`]), for `shape` first and later for
@@ -77,7 +80,7 @@ impl DebertaScratch {
     ///
     /// [`Error::BufferLength`] when `shape` needs more than the buffers hold.
     pub fn reshape(&mut self, shape: DebertaAttention) -> Result<(), Error> {
-        let [scores, terms] = Self::needs(shape);
+        let [scores, terms] = DebertaScratch::needs(shape);
         check_len_at_most("deberta scratch scores", scores, self.scores.len())?;
         check_len_at_most("deberta scratch terms", terms, self.c2p.len())?;
         self.shape = shape;
@@ -93,7 +96,7 @@ impl DebertaScratch {
     /// The probabilities of the last call, `[batch][heads][seq][row_stride(seq)]`; for the
     /// kernel leg.
     #[must_use]
-    pub fn probs(&self) -> &CudaSlice<u16> {
+    pub fn probs(&self) -> &CudaSlice<T> {
         &self.probs
     }
 }
@@ -110,17 +113,17 @@ fn check_len_at_most(context: &'static str, need: usize, held: usize) -> Result<
     Ok(())
 }
 
-/// The FP16 inputs of the unfused path: the fused projection `qkv` `[batch · seq, 3d]`, the
-/// projected relative embeddings `pos_q` and `pos_k` `[2·span, d]`, the index table and the
-/// item lengths.
+/// The inputs of the unfused path, FP16 (`T = u16`) or FP32 (the FP32 mode): the fused
+/// projection `qkv` `[batch · seq, 3d]`, the projected relative embeddings `pos_q` and `pos_k`
+/// `[2·span, d]`, the index table and the item lengths.
 #[derive(Debug, Clone, Copy)]
-pub struct DebertaInputs<'a, 'b> {
+pub struct DebertaInputs<'a, 'b, T = u16> {
     /// Q, K and V of every position.
-    pub qkv: &'a CudaView<'b, u16>,
+    pub qkv: &'a CudaView<'b, T>,
     /// `query_proj(rel_embeddings)`.
-    pub pos_q: &'a CudaView<'b, u16>,
+    pub pos_q: &'a CudaView<'b, T>,
     /// `key_proj(rel_embeddings)`.
-    pub pos_k: &'a CudaView<'b, u16>,
+    pub pos_k: &'a CudaView<'b, T>,
     /// `RelPositions::index_table(seq)`.
     pub index: &'a CudaView<'b, u32>,
     /// Item lengths.
@@ -147,19 +150,20 @@ impl DebertaUnfused {
         })
     }
 
-    /// Queues the context `[batch · seq, d]` (FP16, before the output projection) of `inputs`
-    /// for the shape `scratch` was made for, in the order of the module docs.
+    /// Queues the context `[batch · seq, d]` (before the output projection, in the precision
+    /// of `T`) of `inputs` for the shape `scratch` was made for, in the order of the module
+    /// docs.
     ///
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match the shape; cuBLAS's error;
     /// [`DebertaRel::launch`]'s.
-    pub fn launch(
+    pub fn launch<T: Act>(
         &self,
         runtime: &NnRuntime,
-        inputs: DebertaInputs<'_, '_>,
-        scratch: &mut DebertaScratch,
-        out: &mut CudaViewMut<'_, u16>,
+        inputs: DebertaInputs<'_, '_, T>,
+        scratch: &mut DebertaScratch<T>,
+        out: &mut CudaViewMut<'_, T>,
     ) -> Result<(), Error> {
         let shape = scratch.shape;
         let DebertaAttention {

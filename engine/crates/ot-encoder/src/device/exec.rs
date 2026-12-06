@@ -31,7 +31,7 @@ use crate::arena::{DeviceArena, index, split};
 use crate::error::EncoderError;
 use crate::graph::{GraphSlots, PassKey};
 use crate::layout;
-use crate::program::{Buf, Executor, Gemm, Op, PassInputs, Program, Region};
+use crate::program::{Buf, Executor, Gemm, Op, PassInputs, Precision, Program, Region};
 use crate::reference::Stages;
 
 /// How a pass is launched.
@@ -51,9 +51,11 @@ pub(crate) struct Exec<'a> {
     pub(crate) weights: &'a DeviceWeights,
     pub(crate) graphs: &'a mut GraphSlots<Graph>,
     pub(crate) launch: Launch,
+    /// The model's precision: [`Precision::Fp32`] runs every operation through `exec32`.
+    pub(crate) precision: Precision,
 }
 
-fn missing(what: &str) -> EncoderError {
+pub(super) fn missing(what: &str) -> EncoderError {
     EncoderError::Device(format!("the arena has no {what}"))
 }
 
@@ -66,7 +68,7 @@ fn float_index(buf: Buf) -> Result<usize, EncoderError> {
 }
 
 /// The first `len` elements of `slice` as a view.
-fn view<T>(slice: &CudaSlice<T>, len: usize) -> Result<CudaView<'_, T>, EncoderError> {
+pub(super) fn view<T>(slice: &CudaSlice<T>, len: usize) -> Result<CudaView<'_, T>, EncoderError> {
     if len > slice.len() {
         return Err(EncoderError::Device(format!(
             "{len} elements of a {}-element buffer",
@@ -76,7 +78,7 @@ fn view<T>(slice: &CudaSlice<T>, len: usize) -> Result<CudaView<'_, T>, EncoderE
     Ok(slice.slice(..len))
 }
 
-fn check(len: usize, slice_len: usize) -> Result<(), EncoderError> {
+pub(super) fn check(len: usize, slice_len: usize) -> Result<(), EncoderError> {
     if len > slice_len {
         return Err(EncoderError::Device(format!(
             "{len} elements of a {slice_len}-element buffer"
@@ -121,6 +123,9 @@ impl Exec<'_> {
         key: PassKey,
         stages: Option<&mut Stages>,
     ) -> Result<(), EncoderError> {
+        if self.precision == Precision::Fp32 {
+            return self.op32(op, key, stages);
+        }
         let device = self.device;
         let stream = device.runtime.stream();
         let k = &device.kernels;
@@ -523,6 +528,9 @@ impl Executor for Exec<'_> {
     }
 
     fn read(&mut self, region: Region) -> Result<Vec<f32>, EncoderError> {
+        if self.precision == Precision::Fp32 && !region.buf.is_f32() {
+            return self.read32(region.buf, region.len);
+        }
         let stream = self.device.runtime.stream();
         if !region.buf.is_f32() {
             let bits = stream.clone_dtoh(&view(

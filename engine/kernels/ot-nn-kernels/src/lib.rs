@@ -31,6 +31,8 @@ pub mod nattn;
 pub mod nconv;
 #[cfg(feature = "nembed")]
 pub mod nembed;
+#[cfg(feature = "nf32")]
+pub mod nf32;
 #[cfg(feature = "nhead")]
 pub mod nhead;
 #[cfg(feature = "nlstm")]

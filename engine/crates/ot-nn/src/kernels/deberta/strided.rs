@@ -1,5 +1,6 @@
-//! Strided batches of row-major FP16 products as one cuBLAS call each:
-//! `cublasGemmStridedBatchedEx` with FP16 operands, FP32 compute and an FP32 or FP16 output
+//! Strided batches of row-major products as one cuBLAS call each:
+//! `cublasGemmStridedBatchedEx` with FP16 operands, FP32 compute and an FP32 or FP16 output, or
+//! FP32 operands and output (the FP32 mode; `Math::Fp32` keeps TF32 off)
 //! (<https://docs.nvidia.com/cuda/cublas/#cublasgemmstridedbatchedex>). cudakit's `MatmulPlan`
 //! has no batch dimension and its `sgemm_batched` takes FP32 operands only, so the unfused path
 //! calls the entry point through cudakit's shared cuBLAS handle ([`cudakit::Gpu::blas`]), which
@@ -8,22 +9,18 @@
 use std::ffi::c_void;
 
 use cudakit::cudarc::cublas::{result, sys};
-use cudakit::cudarc::driver::{DevicePtr, DevicePtrMut, DeviceRepr};
+use cudakit::cudarc::driver::{DevicePtr, DevicePtrMut};
 use cudakit::{Error, Gpu, Math, to_c_int};
 
-/// cuBLAS's name of an output element type.
-pub(super) trait OutType: DeviceRepr {
-    /// `cudaDataType` of the output.
-    const TYPE: sys::cudaDataType;
-}
+use crate::kernels::Act;
 
-impl OutType for f32 {
-    const TYPE: sys::cudaDataType = sys::cudaDataType::CUDA_R_32F;
-}
-
-/// FP16 bits.
-impl OutType for u16 {
-    const TYPE: sys::cudaDataType = sys::cudaDataType::CUDA_R_16F;
+/// cuBLAS's name of an operand or output element type: FP16 bits or FP32.
+fn data_type<E: Act>() -> sys::cudaDataType {
+    if E::FP32 {
+        sys::cudaDataType::CUDA_R_32F
+    } else {
+        sys::cudaDataType::CUDA_R_16F
+    }
 }
 
 /// `count` row-major products `C_i = A_i · op(B_i)`, `A_i` `[m × k]` and `C_i` `[m × n]`; `B_i`
@@ -82,7 +79,7 @@ fn inside(context: &'static str, (offset, span): (usize, usize), len: usize) -> 
 ///
 /// [`Error::BufferLength`] for an operand its matrices overrun; a dimension past `i32`;
 /// cuBLAS's error.
-pub(super) fn gemm<A, B, C, T>(
+pub(super) fn gemm<E, A, B, C, T>(
     gpu: &Gpu,
     spec: Strided,
     (a, a_at): At<'_, A>,
@@ -90,10 +87,11 @@ pub(super) fn gemm<A, B, C, T>(
     (c, c_at): (&mut C, usize),
 ) -> Result<(), Error>
 where
-    A: DevicePtr<u16>,
-    B: DevicePtr<u16>,
+    E: Act,
+    A: DevicePtr<E>,
+    B: DevicePtr<E>,
     C: DevicePtrMut<T>,
-    T: OutType,
+    T: Act,
 {
     if spec.count == 0 || spec.m == 0 || spec.n == 0 || spec.k == 0 {
         return Ok(());
@@ -121,9 +119,9 @@ where
     let (a_ptr, _a_sync) = a.device_ptr(stream);
     let (b_ptr, _b_sync) = b.device_ptr(stream);
     let (c_ptr, _c_sync) = c.device_ptr_mut(stream);
-    let half = size_of::<u16>() as u64;
-    let a_ptr = (a_ptr + a_at as u64 * half) as *const c_void;
-    let b_ptr = (b_ptr + b_at as u64 * half) as *const c_void;
+    let element = size_of::<E>() as u64;
+    let a_ptr = (a_ptr + a_at as u64 * element) as *const c_void;
+    let b_ptr = (b_ptr + b_at as u64 * element) as *const c_void;
     let c_ptr = (c_ptr + c_at as u64 * size_of::<T>() as u64) as *mut c_void;
     // SAFETY: the guard keeps the shared handle's pointer mode (host), math mode, stream (this
     // GPU's) and workspace as cudakit set them, which is all this call relies on.
@@ -142,16 +140,16 @@ where
             k,
             (&raw const alpha).cast(),
             b_ptr,
-            sys::cudaDataType::CUDA_R_16F,
+            data_type::<E>(),
             ldb,
             sb,
             a_ptr,
-            sys::cudaDataType::CUDA_R_16F,
+            data_type::<E>(),
             lda,
             sa,
             (&raw const beta).cast(),
             c_ptr,
-            T::TYPE,
+            data_type::<T>(),
             ldc,
             sc,
             count,

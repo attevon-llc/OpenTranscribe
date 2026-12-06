@@ -82,6 +82,7 @@ enum AreaArg {
     Nhead,
     Nlstm,
     Nspan,
+    Nf32,
 }
 
 impl From<AreaArg> for Area {
@@ -95,6 +96,7 @@ impl From<AreaArg> for Area {
             AreaArg::Nhead => Self::Head,
             AreaArg::Nlstm => Self::Lstm,
             AreaArg::Nspan => Self::Span,
+            AreaArg::Nf32 => Self::F32,
         }
     }
 }

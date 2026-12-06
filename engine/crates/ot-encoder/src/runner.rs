@@ -10,13 +10,14 @@ use crate::families;
 use crate::graph::{self, PassKey};
 use crate::heads::device::{TailWeights, Used, concat, finish};
 use crate::manifest::Manifest;
-use crate::program::{ArenaSizes, Executor, PassInputs, Program, Readback};
+use crate::program::{ArenaSizes, Executor, PassInputs, Precision, Program, Readback};
 use crate::reference::Stages;
 
 /// The programs of one model, built on first use per [`PassKey`].
 #[derive(Debug, Clone)]
 pub struct Programs {
     manifest: Manifest,
+    precision: Precision,
     built: Vec<Program>,
 }
 
@@ -28,11 +29,27 @@ impl Programs {
     ///
     /// [`EncoderError::Unsupported`] when the head has no device operations.
     pub fn new(manifest: &Manifest) -> Result<Self, EncoderError> {
+        Self::at(manifest, Precision::Fp16)
+    }
+
+    /// [`Self::new`] in `precision` (what [`Self::arena_sizes`] sizes).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn at(manifest: &Manifest, precision: Precision) -> Result<Self, EncoderError> {
         crate::heads::device::support(manifest).map_err(EncoderError::Unsupported)?;
         Ok(Self {
             manifest: manifest.clone(),
+            precision,
             built: Vec::new(),
         })
+    }
+
+    /// The precision the programs run in.
+    #[must_use]
+    pub fn precision(&self) -> Precision {
+        self.precision
     }
 
     /// The model's manifest.
@@ -50,8 +67,8 @@ impl Programs {
         let index = match self.built.iter().position(|p| p.key == key) {
             Some(i) => i,
             None => {
-                let program =
-                    families::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
+                let program = families::program(&self.manifest, key, self.precision)
+                    .map_err(EncoderError::Unsupported)?;
                 self.built.push(program);
                 self.built.len() - 1
             }
@@ -75,7 +92,8 @@ impl Programs {
     pub fn arena_sizes(&mut self) -> Result<ArenaSizes, EncoderError> {
         let mut sizes = ArenaSizes::default();
         for key in self.keys() {
-            sizes = sizes.max(self.get(key)?.needs());
+            let precision = self.precision;
+            sizes = sizes.max(self.get(key)?.needs_at(precision));
         }
         Ok(sizes)
     }
@@ -98,7 +116,8 @@ impl Programs {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Footprint {
     /// Bytes of its weights as [`crate::device::weights::DeviceWeights::upload`] stores them: two
-    /// per value, four for the tensors the heads keep in FP32.
+    /// per value, four for the tensors the heads keep in FP32 (four for every value in
+    /// [`Precision::Fp32`]).
     pub weights_bytes: u64,
     /// The arena its largest pass needs.
     pub arena: ArenaSizes,
@@ -114,12 +133,25 @@ pub struct Footprint {
 ///
 /// [`EncoderError::Unsupported`] as [`Programs::new`].
 pub fn footprint(manifest: &Manifest) -> Result<Footprint, EncoderError> {
-    let mut programs = Programs::new(manifest)?;
+    footprint_at(manifest, Precision::Fp16)
+}
+
+/// [`footprint`] in `precision`.
+///
+/// # Errors
+///
+/// As [`footprint`].
+pub fn footprint_at(manifest: &Manifest, precision: Precision) -> Result<Footprint, EncoderError> {
+    let mut programs = Programs::at(manifest, precision)?;
     let keep_f32 = programs.f32_weights()?;
     let weights_bytes = crate::layout::manifest_shapes(manifest)
         .iter()
         .map(|(name, shape)| {
-            let width = if keep_f32.contains(name) { 4 } else { 2 };
+            let width = if precision == Precision::Fp32 || keep_f32.contains(name) {
+                4
+            } else {
+                2
+            };
             shape.iter().product::<usize>() as u64 * width
         })
         .sum();

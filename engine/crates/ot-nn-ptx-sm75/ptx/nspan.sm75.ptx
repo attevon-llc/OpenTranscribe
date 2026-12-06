@@ -237,3 +237,83 @@ $L__BB1_9:                              // %bb19
 	trap; exit;
                                         // -- End function
 }
+	// .globl	nspan_first_subtoken_f32 // -- Begin function nspan_first_subtoken_f32
+.visible .entry nspan_first_subtoken_f32(
+	.param .u64 .ptr .align 4 nspan_first_subtoken_f32_param_0,
+	.param .u64 nspan_first_subtoken_f32_param_1,
+	.param .u64 .ptr .align 4 nspan_first_subtoken_f32_param_2,
+	.param .u64 nspan_first_subtoken_f32_param_3,
+	.param .u64 .ptr .align 1 nspan_first_subtoken_f32_param_4,
+	.param .u64 nspan_first_subtoken_f32_param_5,
+	.param .u32 nspan_first_subtoken_f32_param_6
+)                                       // @nspan_first_subtoken_f32
+{
+	.reg .pred 	%p<6>;
+	.reg .b16 	%rs<6>;
+	.reg .b32 	%r<6>;
+	.reg .b64 	%rd<26>;
+
+// %bb.0:                               // %entry
+	ld.param.b64 	%rd11, [nspan_first_subtoken_f32_param_0];
+	ld.param.b64 	%rd12, [nspan_first_subtoken_f32_param_2];
+	cvta.to.global.u64 	%rd1, %rd12;
+	cvta.to.global.u64 	%rd2, %rd11;
+	ld.param.b64 	%rd13, [nspan_first_subtoken_f32_param_4];
+	cvta.to.global.u64 	%rd3, %rd13;
+	ld.param.b32 	%rd4, [nspan_first_subtoken_f32_param_6];
+	mov.u32 	%r1, %ctaid.x;
+	mov.u32 	%r2, %ntid.x;
+	mul.wide.u32 	%rd14, %r1, %r2;
+	mov.u32 	%r3, %tid.x;
+	cvt.u64.u32 	%rd15, %r3;
+	add.s64 	%rd5, %rd14, %rd15;
+	setp.ge.u64 	%p1, %rd5, %rd4;
+	@%p1 bra 	$L__BB2_7;
+	bra.uni 	$L__BB2_1;
+$L__BB2_1:                              // %bb6
+	ld.param.b64 	%rd10, [nspan_first_subtoken_f32_param_3];
+	mov.u32 	%r4, %ctaid.y;
+	cvt.u64.u32 	%rd6, %r4;
+	setp.le.u64 	%p2, %rd10, %rd6;
+	@%p2 bra 	$L__BB2_8;
+	bra.uni 	$L__BB2_2;
+$L__BB2_2:                              // %bb8
+	shl.b64 	%rd16, %rd6, 2;
+	add.s64 	%rd17, %rd1, %rd16;
+	ld.global.s32 	%rd7, [%rd17];
+	setp.lt.s64 	%p3, %rd7, 0;
+	mov.b16 	%rs5, 0x0000;
+	@%p3 bra 	$L__BB2_6;
+	bra.uni 	$L__BB2_3;
+$L__BB2_3:                              // %bb10
+	ld.param.b64 	%rd9, [nspan_first_subtoken_f32_param_1];
+	mad.lo.s64 	%rd18, %rd4, %rd7, %rd4;
+	setp.gt.u64 	%p4, %rd18, %rd9;
+	mov.b16 	%rs5, 0x7E00;
+	@%p4 bra 	$L__BB2_6;
+	bra.uni 	$L__BB2_4;
+$L__BB2_4:                              // %bb11
+	mad.lo.s64 	%rd8, %rd7, %rd4, %rd5;
+	setp.ge.u64 	%p5, %rd8, %rd9;
+	@%p5 bra 	$L__BB2_9;
+	bra.uni 	$L__BB2_5;
+$L__BB2_5:                              // %bb13
+	shl.b64 	%rd19, %rd8, 2;
+	add.s64 	%rd20, %rd2, %rd19;
+	ld.global.b32 	%r5, [%rd20];
+	cvt.rn.f16.f32 	%rs5, %r5;
+$L__BB2_6:                              // %bb16
+	mul.lo.s64 	%rd21, %rd4, %rd6;
+	shl.b64 	%rd22, %rd21, 1;
+	add.s64 	%rd23, %rd3, %rd22;
+	shl.b64 	%rd24, %rd5, 1;
+	add.s64 	%rd25, %rd23, %rd24;
+	st.global.b16 	[%rd25], %rs5;
+$L__BB2_7:                              // %bb17
+	ret;
+$L__BB2_8:                              // %bb18
+	trap; exit;
+$L__BB2_9:                              // %bb19
+	trap; exit;
+                                        // -- End function
+}

@@ -11,7 +11,8 @@
 //!    `[batch · seq, 3d]` (row stride `3d`) and `pk`, `pq` from the `[2·span, d]` projections of
 //!    the normalised relative embeddings;
 //! 2. `nattn_deberta_rel` over every item and head: the gathers, `1 / sqrt(3 · head_dim)`, the
-//!    mask and the row softmax into FP16 probabilities (the softmax stays in this kernel until
+//!    mask and the row softmax into FP16 probabilities (FP32 in the FP32 mode, whose products
+//!    all take FP32 operands) (the softmax stays in this kernel until
 //!    `wenc_softmax_rows` from LN-K merges, plan section 7.1);
 //! 3. `P · V`: the same batching with FP16 output, each head writing its columns of the
 //!    context `[batch · seq, d]` (row stride `d`).
@@ -28,13 +29,16 @@ use cudakit::cudarc::driver::{
 use cudakit::{Error, check_len};
 use ot_whisper::kernels::launch::u32_of;
 
-use super::{NnKernels, NnRuntime};
+use super::{Act, NnKernels, NnRuntime};
 use crate::reference::deberta::RelScores;
 
 pub use unfused::{DebertaInputs, DebertaScratch, DebertaUnfused};
 
-/// The entry point.
+/// The entry point, FP16 probabilities.
 pub const REL: &str = "nattn_deberta_rel";
+
+/// The entry point, FP32 probabilities (the FP32 mode).
+pub const REL_F32: &str = "nattn_deberta_rel_f32";
 
 /// Most positions per item: the kernel's shared row (`MAX_SEQ`).
 pub const MAX_SEQ: usize = 1024;
@@ -49,10 +53,12 @@ pub const fn row_stride(seq: usize) -> usize {
     seq.next_multiple_of(8)
 }
 
-/// `nattn_deberta_rel`, loaded. sm_80 and newer, as the rest of its area.
+/// `nattn_deberta_rel` and `nattn_deberta_rel_f32`, loaded. sm_80 and newer, as the rest of
+/// its area.
 #[derive(Debug)]
 pub struct DebertaRel {
     function: CudaFunction,
+    function_f32: CudaFunction,
 }
 
 /// The FP32 inputs of `nattn_deberta_rel`: content scores `[batch][heads][seq][row_stride]`,
@@ -64,7 +70,7 @@ pub type RelTerms<'a, 'b> = (
 );
 
 impl DebertaRel {
-    /// Loads the entry from the `nattn` area.
+    /// Loads the entries from the `nattn` area.
     ///
     /// # Errors
     ///
@@ -73,10 +79,12 @@ impl DebertaRel {
         let kernels = runtime.load_embedded(NnKernels::Attn)?;
         Ok(Self {
             function: kernels.function(REL)?,
+            function_f32: kernels.function(REL_F32)?,
         })
     }
 
-    /// Queues the probabilities `[batch][heads][seq][row_stride(seq)]` (FP16) of the terms,
+    /// Queues the probabilities `[batch][heads][seq][row_stride(seq)]` (FP16, or FP32 for an
+    /// `f32` buffer) of the terms,
     /// with `index` the `[2·seq - 1]` table of
     /// [`RelPositions::index_table`](crate::reference::deberta::RelPositions::index_table) and
     /// `lens` the item lengths.
@@ -85,7 +93,7 @@ impl DebertaRel {
     ///
     /// [`Error::BufferLength`] for `seq` above [`MAX_SEQ`], a `span2` that is not a positive
     /// multiple of 4, or a buffer that does not match the shape; a launch error.
-    pub fn launch(
+    pub fn launch<T: Act>(
         &self,
         stream: &CudaStream,
         ((scores, c2p, p2c), index, lens): (
@@ -93,7 +101,7 @@ impl DebertaRel {
             &CudaView<'_, u32>,
             &CudaView<'_, u32>,
         ),
-        probs: &mut CudaViewMut<'_, u16>,
+        probs: &mut CudaViewMut<'_, T>,
         shape: RelScores,
     ) -> Result<(), Error> {
         let RelScores {
@@ -142,7 +150,12 @@ impl DebertaRel {
             block_dim: (THREADS, 1, 1),
             shared_mem_bytes: 0,
         };
-        let mut launch = stream.launch_builder(&self.function);
+        let function = if T::FP32 {
+            &self.function_f32
+        } else {
+            &self.function
+        };
+        let mut launch = stream.launch_builder(function);
         launch
             .arg(scores)
             .arg(&lengths[0])
@@ -162,7 +175,7 @@ impl DebertaRel {
             .arg(&span32)
             .arg(&scale);
         // SAFETY: `nattn_deberta_rel(scores: &[f32], c2p: &[f32], p2c: &[f32], index: &[u32],
-        // lens: &[u32], probs: DisjointSlice<u16>, heads: u32, seq: u32, ld: u32, span2: u32,
+        // lens: &[u32], probs: DisjointSlice<T>, heads: u32, seq: u32, ld: u32, span2: u32,
         // scale: f32)`, each slice as pointer and u64 length; every buffer was checked against
         // the shape above, `seq <= MAX_SEQ` (its static shared row), the kernel clamps each
         // index entry below `span2` and each length to `seq`, and the grid is

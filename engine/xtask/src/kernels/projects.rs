@@ -168,6 +168,7 @@ like engine/kernels/",
             Area::new("nhead", &[Tier::Sm75]),
             Area::new("nlstm", &[Tier::Sm75]),
             Area::new("nspan", &[Tier::Sm75]),
+            Area::new("nf32", &[Tier::Sm75]),
         ],
         pins: PINS,
         cubin_arches: CUBIN_ARCHES,
@@ -281,7 +282,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "nembed", "nattn", "nconv", "npool", "nhead", "nlstm", "nspan"
+                "nembed", "nattn", "nconv", "npool", "nhead", "nlstm", "nspan", "nf32"
             ]
         );
         assert!(names.contains(&NN.build.tier_crate.example_area));

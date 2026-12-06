@@ -40,6 +40,11 @@ pub mod embed;
     unsafe_code,
     reason = "kernel launches are driver FFI; each carries a SAFETY note"
 )]
+pub mod fp32;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod head;
 pub mod leg;
 #[expect(
@@ -105,6 +110,8 @@ pub enum NnKernels {
     Lstm,
     /// GLiNER's span glue: the first-sub-token and label gathers, `SpanMarkerV0`'s span sum.
     Span,
+    /// The FP32 mode's layer glue: residual add + layer norm, the exact GELU.
+    F32,
     /// A Whisper project area, loaded from `ot-whisper`'s embedded PTX (FD-1); the encoders use
     /// [`Self::SHARED`].
     Whisper(WhisperKernels),
@@ -112,7 +119,7 @@ pub enum NnKernels {
 
 impl NnKernels {
     /// The `nn` areas, in manifest order.
-    pub const NN: [Self; 7] = [
+    pub const NN: [Self; 8] = [
         Self::Embed,
         Self::Attn,
         Self::Conv,
@@ -120,6 +127,7 @@ impl NnKernels {
         Self::Head,
         Self::Lstm,
         Self::Span,
+        Self::F32,
     ];
 
     /// The Whisper areas the encoders reuse (plan section 3.2): the layer norms, bias fill and
@@ -141,6 +149,7 @@ impl NnKernels {
             Self::Head => head::ENTRIES,
             Self::Lstm => lstm::ENTRIES,
             Self::Span => span::ENTRIES,
+            Self::F32 => fp32::ENTRIES,
             Self::Whisper(area) => area.host_entry_points(),
         }
     }
@@ -158,6 +167,7 @@ impl KernelArea for NnKernels {
             Self::Head => "nhead",
             Self::Lstm => "nlstm",
             Self::Span => "nspan",
+            Self::F32 => "nf32",
             Self::Whisper(area) => area.name(),
         }
     }
@@ -202,8 +212,32 @@ fn embedded_variants(area: NnKernels) -> AreaPtx {
         NnKernels::Head => embedded::nhead(),
         NnKernels::Lstm => embedded::nlstm(),
         NnKernels::Span => embedded::nspan(),
+        NnKernels::F32 => embedded::nf32(),
         NnKernels::Whisper(area) => area.variants(),
     }
+}
+
+/// An activation element of the precision-generic launchers: FP16 bits (`u16`), the device's
+/// default, or `f32`, the encoders' FP32 mode. The launcher picks the entry point of that
+/// precision (`nembed_ln` or `nembed_ln_f32`, ...).
+pub trait Act:
+    cudakit::cudarc::driver::DeviceRepr
+    + cudakit::cudarc::driver::ValidAsZeroBits
+    + Copy
+    + Unpin
+    + std::fmt::Debug
+    + 'static
+{
+    /// Whether the element is FP32.
+    const FP32: bool;
+}
+
+impl Act for u16 {
+    const FP32: bool = false;
+}
+
+impl Act for f32 {
+    const FP32: bool = true;
 }
 
 /// The runtime of the shared encoder kernels: one device, its primary context and one stream.
@@ -222,7 +256,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "nembed", "nattn", "nconv", "npool", "nhead", "nlstm", "nspan"
+                "nembed", "nattn", "nconv", "npool", "nhead", "nlstm", "nspan", "nf32"
             ]
         );
         for area in NnKernels::NN {

@@ -11,9 +11,10 @@ use super::{NnKernels, NnRuntime};
 use crate::reference::span::MarkerShape;
 
 /// The `nspan` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FIRST_SUBTOKEN, MARKERV0];
+pub const ENTRIES: &[&str] = &[FIRST_SUBTOKEN, FIRST_SUBTOKEN_F32, MARKERV0];
 
 const FIRST_SUBTOKEN: &str = "nspan_first_subtoken";
+const FIRST_SUBTOKEN_F32: &str = "nspan_first_subtoken_f32";
 const MARKERV0: &str = "nspan_markerv0";
 
 /// Threads per block of both kernels (one per word of a row, one per column).
@@ -32,6 +33,7 @@ pub type MarkerInputs<'a, 'b> = (
 #[derive(Debug)]
 pub struct SpanKernels {
     first_subtoken: CudaFunction,
+    first_subtoken_f32: CudaFunction,
     markerv0: CudaFunction,
 }
 
@@ -57,6 +59,7 @@ impl SpanKernels {
         let kernels = runtime.load_embedded(NnKernels::Span)?;
         Ok(Self {
             first_subtoken: kernels.function(FIRST_SUBTOKEN)?,
+            first_subtoken_f32: kernels.function(FIRST_SUBTOKEN_F32)?,
             markerv0: kernels.function(MARKERV0)?,
         })
     }
@@ -106,6 +109,49 @@ impl SpanKernels {
         // half_d: u32)`, slices as pointer and u64 length, FP16 buffers in words (`d` even);
         // `out` holds `index.len()` rows of `d / 2` words (checked), the kernel bounds every
         // read of `x` by its length; grid (column blocks, rows), one thread per word of a row.
+        unsafe { launch.launch(config) }?;
+        Ok(())
+    }
+
+    /// [`Self::first_subtoken`] from FP32 rows of `d` (the FP32 mode's encoder output), each
+    /// value rounded once to FP16.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BufferLength`] for an `out` that is not `index.len()` rows of `d`; a launch
+    /// error.
+    pub fn first_subtoken_f32(
+        &self,
+        stream: &CudaStream,
+        (x, index): (&CudaView<'_, f32>, &CudaView<'_, i32>),
+        out: &mut CudaViewMut<'_, u16>,
+        d: usize,
+    ) -> Result<(), Error> {
+        let context = "nspan_first_subtoken_f32";
+        check_len(
+            context,
+            element_count(context, &[index.len(), d])?,
+            out.len(),
+        )?;
+        if out.is_empty() {
+            return Ok(());
+        }
+        let lens = [x.len() as u64, index.len() as u64, out.len() as u64];
+        let d32 = u32_of(context, d)?;
+        let config = grid(context, d, index.len())?;
+        let mut launch = stream.launch_builder(&self.first_subtoken_f32);
+        launch
+            .arg(x)
+            .arg(&lens[0])
+            .arg(index)
+            .arg(&lens[1])
+            .arg(out)
+            .arg(&lens[2])
+            .arg(&d32);
+        // SAFETY: `nspan_first_subtoken_f32(x: &[f32], index: &[i32], out: DisjointSlice<u16>,
+        // d: u32)`, slices as pointer and u64 length; `out` holds `index.len()` rows of `d`
+        // (checked), the kernel bounds every read of `x` by its length; grid (column blocks,
+        // rows), one thread per value of a row.
         unsafe { launch.launch(config) }?;
         Ok(())
     }

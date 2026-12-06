@@ -15,7 +15,7 @@ use crate::device::exec::Exec;
 use crate::device::{EncoderDevice, addmm_f16};
 use crate::error::EncoderError;
 use crate::graph::PassKey;
-use crate::program::Buf;
+use crate::program::{Buf, Precision};
 use crate::span::SpanScores;
 
 /// FP16 operands and output, the FP16 bias filled first (PyTorch's `addmm` order), then a ReLU
@@ -65,6 +65,14 @@ fn linear_f32(
     Ok(())
 }
 
+/// The backbone's last hidden state where the pass left it.
+enum Hidden<'a> {
+    /// FP16 rows.
+    Half(CudaView<'a, u16>),
+    /// FP32 rows (the FP32 mode).
+    Single(CudaView<'a, f32>),
+}
+
 impl CudaSpan {
     /// The head over one pass whose last hidden state is in the arena's `X`.
     pub(super) fn head(
@@ -86,12 +94,14 @@ impl CudaSpan {
         };
         scratch.size(device.runtime.stream(), layout, dims)?;
         let x_at = index(&Buf::HALF, Buf::X).ok_or_else(|| EncoderError::Device("no X".into()))?;
-        let x = exec
-            .arena
-            .half
-            .get(x_at)
-            .ok_or_else(|| EncoderError::Device("no X".into()))?
-            .slice(..key.tokens() * d);
+        let no_x = || EncoderError::Device("no X".into());
+        let n = key.tokens() * d;
+        let x = match exec.precision {
+            Precision::Fp16 => Hidden::Half(exec.arena.half.get(x_at).ok_or_else(no_x)?.slice(..n)),
+            Precision::Fp32 => {
+                Hidden::Single(exec.arena.single.get(x_at).ok_or_else(no_x)?.slice(..n))
+            }
+        };
         self.gather_and_recur(device, scratch, &x, dims)?;
         self.markers_and_labels(device, scratch, dims)?;
         self.spans_and_scores(device, scratch, dims)?;
@@ -106,29 +116,33 @@ impl CudaSpan {
         Ok(rows_of(&probs, layout, dims.k))
     }
 
-    /// Steps 1 and 2: the word and label rows out of `x`, the BiLSTM over the words.
+    /// Steps 1 and 2: the word and label rows out of `x` (FP16 rows, or the FP32 mode's rows
+    /// rounded to FP16 as they are gathered), the BiLSTM over the words.
     fn gather_and_recur(
         &self,
         device: &EncoderDevice,
         s: &mut SpanScratch,
-        x: &CudaView<'_, u16>,
+        x: &Hidden<'_>,
         Dims { n, w, c, d, .. }: Dims,
     ) -> Result<(), EncoderError> {
         let (runtime, stream) = (&device.runtime, device.runtime.stream());
         let word_index = s.word_index.get()?.slice(..n * w);
         let label_index = s.label_index.get()?.slice(..n * c);
-        self.kernels.first_subtoken(
-            stream,
-            (x, &word_index),
-            &mut s.words.get_mut()?.slice_mut(..n * w * d),
-            d,
-        )?;
-        self.kernels.first_subtoken(
-            stream,
-            (x, &label_index),
-            &mut s.labels.get_mut()?.slice_mut(..n * c * d),
-            d,
-        )?;
+        for (index, out) in [
+            (&word_index, s.words.get_mut()?.slice_mut(..n * w * d)),
+            (&label_index, s.labels.get_mut()?.slice_mut(..n * c * d)),
+        ] {
+            let mut out = out;
+            match x {
+                Hidden::Half(x) => self
+                    .kernels
+                    .first_subtoken(stream, (x, index), &mut out, d)?,
+                Hidden::Single(x) => {
+                    self.kernels
+                        .first_subtoken_f32(stream, (x, index), &mut out, d)?;
+                }
+            }
+        }
         let shape = LstmShape {
             batch: n,
             steps: w,

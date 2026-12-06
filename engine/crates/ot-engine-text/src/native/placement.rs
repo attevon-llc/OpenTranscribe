@@ -1,4 +1,5 @@
-//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels).
+//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels;
+//! GLiNER's span model in the FP32 mode by default, [`GLINER_PRECISION`]).
 //!
 //! A [`Placement`] opens a model's exported weights into an [`EncoderBackend`]. The CUDA one
 //! holds the card's one [`EncoderDevice`] (kernels, product plans and the shared activation
@@ -14,13 +15,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ot_encoder::device::{CudaEncoder, EncoderDevice, Launch};
 use ot_encoder::export::Exported;
 use ot_encoder::manifest::WeightDtype;
-use ot_encoder::program::ArenaSizes;
+use ot_encoder::program::{ArenaSizes, Precision};
 use ot_encoder::reference::bert::HostEncoder;
 use ot_encoder::{EncoderBackend, EncoderError};
 use ot_engine_gpu::{Governor, Lease, ModelId};
 
 /// The governor's name for the shared encoder arena's lease.
 pub const ARENA_MODEL: &str = "encoder-arena";
+
+/// The precision GLiNER's DeBERTa backbone runs in on a card: FP32, which keeps every span
+/// probability of the five parity sets within the plan's 2e-3 of gliner's FP32 model (lane
+/// RF-E4); at FP16 a few spans in ten thousand miss it.
+pub const GLINER_PRECISION: Precision = Precision::Fp32;
 
 /// Where a model's forward pass runs.
 pub trait Placement: Send + Sync + 'static {

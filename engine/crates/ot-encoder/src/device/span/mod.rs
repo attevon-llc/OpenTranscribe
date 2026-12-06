@@ -41,6 +41,7 @@ use super::{EncoderDevice, device_error};
 use crate::EncoderBackend;
 use crate::error::EncoderError;
 use crate::manifest::Manifest;
+use crate::program::Precision;
 use crate::runner;
 use crate::span::{SpanBackend, SpanBatch, SpanScores, span_head};
 use crate::weights::TensorSource;
@@ -83,8 +84,26 @@ impl CudaSpan {
         src: &dyn TensorSource,
         launch: Launch,
     ) -> Result<Self, EncoderError> {
+        Self::with_precision(device, src, launch, Precision::Fp16)
+    }
+
+    /// [`Self::new`] with the backbone in `precision`: [`Precision::Fp32`] keeps the DeBERTa
+    /// backbone's activations and products in FP32 (the head stays FP16, its input rounded once
+    /// as it is gathered), which is what holds GLiNER-PII's span probabilities within 2e-3 of
+    /// gliner's FP32 model (lane RF-E4); [`Precision::Fp16`] is faster and misses that bound
+    /// on a few spans in ten thousand (7 of 18,694 on the five parity sets).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_precision(
+        device: Arc<EncoderDevice>,
+        src: &dyn TensorSource,
+        launch: Launch,
+        precision: Precision,
+    ) -> Result<Self, EncoderError> {
         let (max_width, class_token) = span_head(src.manifest())?;
-        let encoder = CudaEncoder::new(Arc::clone(&device), src, launch)?;
+        let encoder = CudaEncoder::with_precision(Arc::clone(&device), src, launch, precision)?;
         let runtime = &device.runtime;
         let model = Self {
             head: HeadWeights::upload(runtime.stream(), src)?,

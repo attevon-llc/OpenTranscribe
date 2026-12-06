@@ -176,3 +176,47 @@ class = "exact"
 # stay. Every planted defect is past 15,000 ulp (kernel_numerics).
 [kernels.nspan_markerv0]
 class = "one_rounding"
+
+# The FP32 mode (lane RF-E4): GLiNER-PII's backbone with FP32 activations, each entry judged in
+# FP32 against the unrounded reference. Limits are twice the larger of the E-1 leg (GPU 1, RTX
+# 3080 Ti, sm_86, 2026-12-06, `ot-nn-bench kernels --area nf32`) and the host emulation of the
+# kernel as written (tests/kernel_numerics/fp32.rs); every planted defect there, FP16 rounding at
+# the kernel's store among them, fails by at least 290x.
+
+# An FP32 row rounded once to FP16 (the head's input). E-1: bit-equal (0 of 197,376).
+[kernels.nspan_first_subtoken_f32]
+class = "exact"
+
+# E-1: rel_l2 7.1e-8, max_abs 3.6e-7; emulated rel_l2 1.29e-7, max_abs 7.2e-7.
+[kernels.nembed_ln_f32]
+class = "fp32_reduction"
+max_rel_l2 = 2.6e-7
+max_abs = 1.5e-6
+
+# E-1: rel_l2 2.8e-7, max_abs 2.7e-7 (12 heads x 512 keys); emulated rel_l2 3.6e-7, max_abs
+# 1.5e-7.
+[kernels.nattn_deberta_rel_f32]
+class = "fp32_reduction"
+max_rel_l2 = 7.2e-7
+max_abs = 5.4e-7
+
+# Not an entry point: the unfused path with FP32 operands, FP32 compute (TF32 off) and FP32
+# probabilities against the f64 reference. E-1: rel_l2 2.2e-7, max_abs 1.3e-6.
+[kernels.nattn_deberta_unfused_f32]
+class = "fp32_reduction"
+max_rel_l2 = 4.4e-7
+max_abs = 2.7e-6
+
+# The sum is exact (E-1: 0 of 393,216 differ); the norm, E-1: rel_l2 6.4e-8, max_abs 4.8e-7;
+# emulated rel_l2 2.25e-7, max_abs 1.7e-6.
+[kernels.nf32_add_layernorm]
+class = "fp32_reduction"
+max_rel_l2 = 4.5e-7
+max_abs = 3.4e-6
+
+# libdevice erff against f64 erf over [-12, 12). E-1 and emulated: rel_l2 1.33e-8, max_abs
+# 4.8e-7.
+[kernels.nf32_gelu_erf]
+class = "fp32_reduction"
+max_rel_l2 = 2.7e-8
+max_abs = 9.6e-7

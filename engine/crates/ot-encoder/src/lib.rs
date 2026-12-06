@@ -6,8 +6,10 @@
 //!
 //! What lives here:
 //!
-//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT) and their dimensions,
-//!   read from a Hugging Face `config.json`.
+//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2) and their
+//!   dimensions, read from a Hugging Face `config.json`.
+//! - [`audio`]: wav2vec2's front end dimensions and [`audio::AudioBatch`], the unpadded clips an
+//!   audio model takes instead of token ids.
 //! - [`head`]: what a model computes on top of the encoder: a sequence classifier (toxicity),
 //!   a cross-encoder logit (reranker) or a sentence-transformers embedding (search).
 //! - [`layout`] and [`manifest`]: the exported tensor names and shapes (fused QKV `[3d, d]`, so
@@ -28,8 +30,8 @@
 //! - [`device`]: the CUDA backend that runs those programs on `ot-nn`'s kernels and cuBLASLt,
 //!   one CUDA graph per pass shape (RF-E2); [`emulate`]: the same programs on the host with the
 //!   kernels' references, at FP16 or in the FP32 oracle mode (the CPU tests' fake device).
-//! - [`backend`]: [`backend::EncoderBackend`], the one trait the reference, the CPU backend
-//!   (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
+//! - [`backend`]: [`backend::EncoderBackend`] (and [`backend::AudioBackend`] for clips), the one
+//!   trait the reference, the CPU backend (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
 //!   deployment (GPU image or lite image) without a second code path.
 //!
 //! Semantics are ported from `transformers` 5.10.4 and `sentence-transformers` 5.7.0 (both
@@ -39,6 +41,7 @@
 #![deny(unsafe_code)]
 
 pub mod arena;
+pub mod audio;
 pub mod backend;
 pub mod batch;
 pub mod config;
@@ -59,6 +62,6 @@ pub mod reference;
 pub mod runner;
 pub mod weights;
 
-pub use backend::{EncoderBackend, Output};
+pub use backend::{AudioBackend, EncoderBackend, Output};
 pub use batch::TokenBatch;
 pub use error::EncoderError;

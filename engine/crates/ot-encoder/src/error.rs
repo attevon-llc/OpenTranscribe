@@ -34,7 +34,7 @@ pub enum EncoderError {
     /// A model the backend cannot run (the device kernels' limits).
     #[error("unsupported: {0}")]
     Unsupported(String),
-    /// The device failed or refused a call.
+    /// The device refused a call, a kernel area is not built for it, or the driver failed.
     #[error("device: {0}")]
     Device(String),
     /// Weights that cannot be read.

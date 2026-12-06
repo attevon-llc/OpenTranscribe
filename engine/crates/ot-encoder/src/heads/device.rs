@@ -26,6 +26,9 @@ use crate::layout;
 use crate::manifest::Manifest;
 use crate::program::{Buf, Gemm, HostTail, Op, Readback, Region};
 
+/// The wav2vec2 head is not a token program: `families::wav2vec2::DeviceWav2vec2` runs it.
+const MEAN_CLASSIFY: &str = "the wav2vec2 head (families::wav2vec2 runs it, not a token program)";
+
 /// Why the head of `manifest` cannot run on the device, if it cannot.
 ///
 /// # Errors
@@ -49,6 +52,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
             "{pooling:?} pooling on the device (no kernel; no app model uses it)"
         )),
         Head::Embed { .. } => Ok(()),
+        Head::MeanClassify { .. } => Err(MEAN_CLASSIFY.into()),
     }
 }
 
@@ -71,6 +75,7 @@ pub fn ops(manifest: &Manifest, key: PassKey, ops: &mut Vec<Op>) -> Result<Readb
             dense,
             normalize,
         } => embed(ops, key, d, (*pooling, dense, *normalize)),
+        Head::MeanClassify { .. } => return Err(MEAN_CLASSIFY.into()),
     })
 }
 

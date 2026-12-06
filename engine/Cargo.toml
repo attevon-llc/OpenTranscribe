@@ -187,10 +187,10 @@ ot-ptx-sm80 = { path = "crates/ot-ptx-sm80" }
 ot-ptx-sm120 = { path = "crates/ot-ptx-sm120" }
 ot-whisper-ptx-sm75 = { path = "crates/ot-whisper-ptx-sm75" }
 ot-whisper-ptx-sm80 = { path = "crates/ot-whisper-ptx-sm80" }
+ot-nn = { path = "crates/ot-nn" }
 ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
-ot-nn = { path = "crates/ot-nn" }
 ot-spacy-nn = { path = "crates/ot-spacy-nn" }
 
 [workspace.lints.rust]

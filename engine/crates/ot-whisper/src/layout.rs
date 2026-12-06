@@ -158,14 +158,20 @@ pub fn tensor_shapes(dims: &Dims) -> Vec<(String, Vec<usize>)> {
     out
 }
 
-/// A `[out, c_in, 3]` convolution weight in tap-major im2col order, `[out, 3 * c_in]`.
+/// A PyTorch `[out, c_in, k]` convolution weight in the tap-major order of its im2col operand,
+/// `[out, k · c_in]`: `out[o][j · c_in + c] = weight[o][c][j]`.
+///
+/// The one copy of this permutation in the workspace: Whisper's two `k = 3` convolutions, and
+/// `ot-encoder`'s wav2vec2 feature encoder (`k` 10, 3, 2) and grouped positional convolution
+/// (`k` 128 over a group's `c_in` channels) use it, so the im2col kernels (`wenc_im2col*`,
+/// `nconv_im2col1d`, `nconv_grouped`) read every weight the same way.
 #[must_use]
-pub fn conv_tap_major(weight: &[f32], outputs: usize, inputs: usize) -> Vec<f32> {
+pub fn conv_tap_major(weight: &[f32], outputs: usize, inputs: usize, k: usize) -> Vec<f32> {
     let mut out = vec![0.0; weight.len()];
     for o in 0..outputs {
         for c in 0..inputs {
-            for k in 0..3 {
-                out[o * 3 * inputs + k * inputs + c] = weight[(o * inputs + c) * 3 + k];
+            for j in 0..k {
+                out[(o * k + j) * inputs + c] = weight[(o * inputs + c) * k + j];
             }
         }
     }
@@ -184,8 +190,24 @@ mod tests {
                 (0..2).flat_map(move |c| (0..3).map(move |k| (100 * o + 10 * c + k) as f32))
             })
             .collect();
-        let tap = conv_tap_major(&weight, 2, 2);
+        let tap = conv_tap_major(&weight, 2, 2, 3);
         assert_eq!(&tap[..6], &[0.0, 10.0, 1.0, 11.0, 2.0, 12.0]);
         assert_eq!(&tap[6..], &[100.0, 110.0, 101.0, 111.0, 102.0, 112.0]);
+    }
+
+    #[test]
+    fn any_kernel_width_is_tap_major() {
+        // one output, three input channels, k = 2 (wav2vec2's last feature convolutions):
+        // weight[0][c][j] = 10 c + j
+        let weight: Vec<f32> = (0..3)
+            .flat_map(|c| (0..2).map(move |j| (10 * c + j) as f32))
+            .collect();
+        assert_eq!(
+            conv_tap_major(&weight, 1, 3, 2),
+            [0.0, 10.0, 20.0, 1.0, 11.0, 21.0]
+        );
+        // a single input channel (wav2vec2's first convolution) is the identity
+        let taps: Vec<f32> = (0..10).map(|j| j as f32).collect();
+        assert_eq!(conv_tap_major(&taps, 1, 1, 10), taps);
     }
 }

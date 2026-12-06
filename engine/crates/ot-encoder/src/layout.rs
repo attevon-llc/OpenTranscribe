@@ -10,8 +10,10 @@
 //! fused output (plan section 11.3). Every family maps to the same names; the head tensors depend
 //! on the [`Head`].
 
+use crate::audio::AudioDims;
 use crate::config::{Dims, Family};
 use crate::head::Head;
+use crate::manifest::Manifest;
 
 /// Names of the per-layer tensors under `layer.<i>.`.
 pub mod part {
@@ -118,6 +120,8 @@ pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, V
             out.push((HEAD_CLS_W.into(), vec![labels.len(), d]));
             out.push((HEAD_CLS_B.into(), vec![labels.len()]));
         }
+        // An audio head's shapes are [`wav2vec2_shapes`]'.
+        Head::MeanClassify { .. } => {}
         Head::Embed { dense, .. } => {
             for (k, l) in dense.iter().enumerate() {
                 out.push((dense_w(k), vec![l.out_features, l.in_features]));
@@ -128,6 +132,86 @@ pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, V
         }
     }
     out
+}
+
+/// Names of wav2vec2's front-end tensors (the layers use [`part`], the head [`HEAD_POOL_W`] for
+/// the projector and [`HEAD_CLS_W`] for the classifier).
+pub mod w2v {
+    /// Feature convolution `i`'s weight, tap-major `[c_out, k · c_in]`, no bias.
+    #[must_use]
+    pub fn conv_w(i: usize) -> String {
+        format!("fe.conv.{i}.w")
+    }
+    /// The first convolution's group norm weight, `[c_0]`.
+    pub const CONV_NORM_W: &str = "fe.norm.w";
+    /// The first convolution's group norm bias.
+    pub const CONV_NORM_B: &str = "fe.norm.b";
+    /// Feature projection layer norm weight, `[c_last]`.
+    pub const PROJ_LN_W: &str = "fp.ln.w";
+    /// Feature projection layer norm bias.
+    pub const PROJ_LN_B: &str = "fp.ln.b";
+    /// Feature projection weight, `[d, c_last]`.
+    pub const PROJ_W: &str = "fp.proj.w";
+    /// Feature projection bias, `[d]`.
+    pub const PROJ_B: &str = "fp.proj.b";
+    /// Positional convolution weight, weight norm folded, tap-major per group `[d, k · d / g]`.
+    pub const POS_CONV_W: &str = "pos.conv.w";
+    /// Positional convolution bias, `[d]`.
+    pub const POS_CONV_B: &str = "pos.conv.b";
+    /// The encoder's layer norm after the positions are added, `[d]`.
+    pub const ENC_LN_W: &str = "enc.ln.w";
+    /// Its bias.
+    pub const ENC_LN_B: &str = "enc.ln.b";
+}
+
+/// Every tensor of a wav2vec2 classifier, with its shape, in a fixed order.
+#[must_use]
+pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(String, Vec<usize>)> {
+    let d = dims.hidden_size;
+    let mut out = Vec::new();
+    let mut c_in = 1;
+    for (i, c) in audio.conv.iter().enumerate() {
+        out.push((w2v::conv_w(i), vec![c.channels, c.kernel * c_in]));
+        c_in = c.channels;
+    }
+    let c0 = audio.conv.first().map_or(0, |c| c.channels);
+    let cg = d / audio.pos_conv_groups.max(1);
+    for (name, shape) in [
+        (w2v::CONV_NORM_W, vec![c0]),
+        (w2v::CONV_NORM_B, vec![c0]),
+        (w2v::PROJ_LN_W, vec![c_in]),
+        (w2v::PROJ_LN_B, vec![c_in]),
+        (w2v::PROJ_W, vec![d, c_in]),
+        (w2v::PROJ_B, vec![d]),
+        (w2v::POS_CONV_W, vec![d, audio.pos_conv_kernel * cg]),
+        (w2v::POS_CONV_B, vec![d]),
+        (w2v::ENC_LN_W, vec![d]),
+        (w2v::ENC_LN_B, vec![d]),
+    ] {
+        out.push((name.to_string(), shape));
+    }
+    out.extend(
+        tensor_shapes(Family::Wav2vec2, dims, head)
+            .into_iter()
+            .filter(|(n, _)| n.starts_with("layer.")),
+    );
+    if let Head::MeanClassify { proj, labels, .. } = head {
+        out.push((HEAD_POOL_W.into(), vec![*proj, d]));
+        out.push((HEAD_POOL_B.into(), vec![*proj]));
+        out.push((HEAD_CLS_W.into(), vec![labels.len(), *proj]));
+        out.push((HEAD_CLS_B.into(), vec![labels.len()]));
+    }
+    out
+}
+
+/// Every tensor a manifest's model has: [`wav2vec2_shapes`] for an audio model, else
+/// [`tensor_shapes`].
+#[must_use]
+pub fn manifest_shapes(manifest: &Manifest) -> Vec<(String, Vec<usize>)> {
+    match &manifest.audio {
+        Some(audio) => wav2vec2_shapes(&manifest.dims, audio, &manifest.head),
+        None => tensor_shapes(manifest.family, &manifest.dims, &manifest.head),
+    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@
 //! - [`bert`]: the whole BERT, RoBERTa/XLM-R and DistilBERT model with its head, checked against
 //!   `transformers` and sentence-transformers layer by layer (`tests/reference_tiny.rs`,
 //!   `tests/reference_real.rs`).
+//! - [`wav2vec2`]: the gender model (wav2vec2 sequence classification) on clips, checked stage by
+//!   stage against `transformers` on real audio (`tests/reference_wav2vec2.rs`).
 //!
 //! The reference is written to be clear, not fast: it is the oracle the device path (RF-E2) is
 //! judged against and the starting point of the CPU backend (RF-E6), which replaces its loops
@@ -11,6 +13,7 @@
 
 pub mod bert;
 pub mod ops;
+pub mod wav2vec2;
 
 use std::collections::BTreeMap;
 

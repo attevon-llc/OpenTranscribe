@@ -58,14 +58,15 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// [`head::support`]'s message when the head has no device operations.
+/// [`head::support`]'s message when the head has no device operations, or a family that is not
+/// a token family (wav2vec2 runs in [`super::wav2vec2`]).
 pub fn program(manifest: &Manifest, key: PassKey) -> Result<Program, String> {
-    let mut ops = encoder(manifest, key);
+    let mut ops = encoder(manifest, key)?;
     let readback = head::ops(manifest, key, &mut ops)?;
     Ok(Program { key, ops, readback })
 }
 
-fn encoder(manifest: &Manifest, key: PassKey) -> Vec<Op> {
+fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
     let dims = &manifest.dims;
     let (d, ffn, tokens) = (dims.hidden_size, dims.intermediate_size, key.tokens());
     let eps = dims.layer_norm_eps as f32;
@@ -76,6 +77,9 @@ fn encoder(manifest: &Manifest, key: PassKey) -> Vec<Op> {
             (pad.saturating_add(1), Some(pad))
         }
         Family::Bert | Family::Distilbert => (0, None),
+        Family::Wav2vec2 => {
+            return Err("wav2vec2 is not a token family: it runs in families::wav2vec2".into());
+        }
     };
     let mut ops = vec![
         Op::Embed {
@@ -140,5 +144,5 @@ fn encoder(manifest: &Manifest, key: PassKey) -> Vec<Op> {
             },
         ]);
     }
-    ops
+    Ok(ops)
 }

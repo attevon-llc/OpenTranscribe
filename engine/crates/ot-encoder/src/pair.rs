@@ -46,7 +46,8 @@ impl PairTemplate {
         ids.push(sep);
         let types = match self.family {
             Family::Bert => (0..ids.len()).map(|i| u32::from(i >= first)).collect(),
-            Family::Roberta | Family::Distilbert => vec![0; ids.len()],
+            // wav2vec2 takes no tokens; a template of it places ids with no token types.
+            Family::Roberta | Family::Distilbert | Family::Wav2vec2 => vec![0; ids.len()],
         };
         (ids, types)
     }

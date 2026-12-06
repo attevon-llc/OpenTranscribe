@@ -203,7 +203,7 @@ mod tests {
         let (c, t, o) = (2, 5, 3);
         let x: Vec<f32> = (0..c * t).map(|i| (i as f32 * 0.37).sin()).collect();
         let w: Vec<f32> = (0..o * c * 3).map(|i| (i as f32 * 0.11).cos()).collect();
-        let tap = crate::layout::conv_tap_major(&w, o, c);
+        let tap = crate::layout::conv_tap_major(&w, o, c, 3);
         let got = linear(&im2col_conv1(&x, c, t), 3 * c, &tap, None);
         for out_t in 0..t {
             for oc in 0..o {

@@ -21,7 +21,8 @@ pub mod weights;
 
 use std::sync::{Arc, Mutex};
 
-use cudakit::{Library, MatmulCache, Options};
+use cudakit::cudarc::driver::{CudaView, CudaViewMut};
+use cudakit::{Gpu, Library, MatmulCache, MatmulPlan, Options, Scale};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::attn::LenFlashAttention;
 use ot_nn::kernels::embed::EmbedNorm;
@@ -42,6 +43,38 @@ const ATTN_WARPS: usize = 4;
 /// A device failure as the backend's error.
 pub(crate) fn device_error(e: impl std::fmt::Display) -> EncoderError {
     EncoderError::Device(e.to_string())
+}
+
+/// The operands of [`addmm_f16`]: `x`, the weight and the optional bias.
+pub(crate) type F16Operands<'v, 'a> = (
+    &'v CudaView<'a, u16>,
+    &'v CudaView<'a, u16>,
+    Option<&'v CudaView<'a, u16>>,
+);
+
+/// `y = round(x · wᵀ + b)` in FP16 under `plan`: the bias written into `y` first and the product
+/// accumulated onto it with β = 1 (PyTorch's `addmm` rounding, as `ot_whisper::cuda::gemm`), or
+/// the product alone when there is no bias. `outputs` is `y`'s row width. The one copy of this
+/// rule for every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2).
+///
+/// # Errors
+///
+/// [`EncoderError::Device`] when the fill or the product fails.
+pub(crate) fn addmm_f16(
+    (gpu, glue): (&Gpu, &EncoderGlue),
+    plan: &MatmulPlan,
+    (x, w, bias): F16Operands<'_, '_>,
+    y: &mut CudaViewMut<'_, u16>,
+    outputs: usize,
+) -> Result<(), EncoderError> {
+    match bias {
+        Some(bias) => {
+            glue.fill_bias(gpu.stream(), y, bias, outputs)?;
+            gpu.matmul(plan, Scale::ACCUMULATE, x, w, y)?;
+        }
+        None => gpu.matmul(plan, Scale::OVERWRITE, x, w, y)?,
+    }
+    Ok(())
 }
 
 /// Every kernel a BERT-family pass launches.

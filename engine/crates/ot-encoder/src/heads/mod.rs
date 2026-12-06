@@ -46,7 +46,7 @@ impl HeadWeights {
     pub fn new(src: &dyn TensorSource, head: &Head) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         Ok(match head {
-            Head::Classify { .. } => Self::Classify {
+            Head::Classify { .. } | Head::MeanClassify { .. } => Self::Classify {
                 pool: (get(layout::HEAD_POOL_W)?, get(layout::HEAD_POOL_B)?),
                 cls: (get(layout::HEAD_CLS_W)?, get(layout::HEAD_CLS_B)?),
             },

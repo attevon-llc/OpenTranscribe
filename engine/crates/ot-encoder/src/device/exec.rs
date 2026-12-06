@@ -23,8 +23,8 @@ use ot_nn::reference::attn::LenAttention;
 use ot_nn::reference::embed::EmbedShape;
 use ot_whisper::kernels::enc::Norm;
 
-use super::EncoderDevice;
 use super::weights::DeviceWeights;
+use super::{EncoderDevice, addmm_f16};
 use crate::arena::{DeviceArena, index, split};
 use crate::error::EncoderError;
 use crate::graph::{GraphSlots, PassKey};
@@ -346,17 +346,13 @@ impl Exec<'_> {
         let x = view(x, g.x.len)?;
         check(g.y.len, y.len())?;
         let mut y = y.slice_mut(..g.y.len);
-        match bias {
-            Some(bias) => {
-                device
-                    .kernels
-                    .glue
-                    .fill_bias(gpu.stream(), &mut y, &bias, g.outputs)?;
-                gpu.matmul(&plan, Scale::ACCUMULATE, &x, &w, &mut y)?;
-            }
-            None => gpu.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut y)?,
-        }
-        Ok(())
+        addmm_f16(
+            (gpu, &device.kernels.glue),
+            &plan,
+            (&x, &w, bias.as_ref()),
+            &mut y,
+            g.outputs,
+        )
     }
 
     fn classifier(&mut self, g: &Gemm) -> Result<(), EncoderError> {

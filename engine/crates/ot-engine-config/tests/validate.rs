@@ -258,6 +258,23 @@ fn the_whisper_model_selects_the_native_runtime_by_default() {
             .dir
             .ends_with("41f01f3fe87f28c78e2fbf8b568835947dd65ed9")
     );
+    assert_eq!(w.native.weights, ot_engine_config::NativeWeights::F16);
+}
+
+#[test]
+fn int8_weights_are_read_and_refused_on_the_host_reference() {
+    let int8 = "[models.whisper-large-v3-turbo.native]\nweights = \"i8\"\n";
+    let loaded = check_file(operator(int8).path()).unwrap();
+    let native = &loaded.config.models.whisper_large_v3_turbo.native;
+    assert_eq!(native.weights, ot_engine_config::NativeWeights::I8);
+    let on_cpu = format!("{int8}device = \"cpu\"\n");
+    let err = check_file(operator(&on_cpu).path()).unwrap_err();
+    assert!(
+        err.issues()
+            .iter()
+            .any(|i| i.key_path == "models.whisper-large-v3-turbo.native.weights"),
+        "{err}"
+    );
 }
 
 #[test]

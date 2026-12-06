@@ -476,6 +476,9 @@ pub struct NativeWhisperConfig {
     pub dir: String,
     /// Where the model runs.
     pub device: NativeDevice,
+    /// The storage of the exported weights `dir` holds: FP16, or the INT8 encoder products of
+    /// the quantization plan (`docs/design/v080_quantization_plan.md` section 5).
+    pub weights: NativeWeights,
     /// The models volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
     /// empty takes cuBLASLt's first heuristic at every start and stores nothing.
     pub tune_volume: String,
@@ -495,6 +498,18 @@ pub enum NativeDevice {
     Cuda,
     /// The FP32 host reference: exact and slow, for checks on a machine without a card.
     Cpu,
+}
+
+/// The weights of a native Whisper model on the CUDA lane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NativeWeights {
+    /// Every tensor FP16 (the GPU baseline's arithmetic).
+    F16,
+    /// The encoder's linear layers W8A8 (INT8 weights with a scale per output row, activations
+    /// quantized per row on the fly, INT32 products), everything else FP16. CUDA only: the host
+    /// reference is FP32.
+    I8,
 }
 
 /// The decode lane: `groups` windows decode at once, each on `width` rows.

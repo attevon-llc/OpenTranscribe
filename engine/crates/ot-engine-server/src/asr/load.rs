@@ -47,7 +47,7 @@ mod real {
         Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence,
         NativeWhisper,
     };
-    use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice};
+    use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights};
     use ot_engine_core::Class;
     use ot_engine_core::metrics::ModelLabel;
     use ot_engine_gpu::batcher::BatcherConfig;
@@ -111,6 +111,9 @@ mod real {
             return Err(
                 "backend = \"ct2\": the CTranslate2 bridge is not built into this engine".into(),
             );
+        }
+        if m.native.weights == NativeWeights::I8 {
+            return Err("native.weights = \"i8\": this build has no INT8 Whisper encoder".into());
         }
         let descriptor = Descriptors::embedded()
             .and_then(|d| d.by_engine_id(ENGINE_ID).cloned())

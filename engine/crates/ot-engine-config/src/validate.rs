@@ -4,8 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, ParakeetModelConfig,
-    Residency, TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, NativeDevice,
+    NativeWeights, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -202,6 +202,13 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
         64,
     );
     k.range(&format!("{p}.native.lane.width"), n.lane.width.into(), 1, 8);
+    if n.weights == NativeWeights::I8 && n.device != NativeDevice::Cuda {
+        k.fail(
+            &format!("{p}.native.weights"),
+            "i8",
+            "INT8 weights run on the CUDA lane only (device = \"cuda\")",
+        );
+    }
     if n.dir.trim().is_empty() {
         k.fail(
             &format!("{p}.native.dir"),

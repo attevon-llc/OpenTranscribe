@@ -121,3 +121,16 @@ pub(crate) const fn nhead() -> AreaPtx {
             ),
         )
 }
+
+/// The embedded variants of the `nlstm` area (built).
+pub(crate) const fn nlstm() -> AreaPtx {
+    AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/nlstm.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
+}

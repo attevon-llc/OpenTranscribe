@@ -1,0 +1,31 @@
+{
+  "cases": {
+    "small": {
+      "batch": 3,
+      "hidden": 20,
+      "input": 24,
+      "lens": [
+        9,
+        5,
+        1
+      ],
+      "steps": 9
+    },
+    "wide": {
+      "batch": 2,
+      "hidden": 384,
+      "input": 32,
+      "lens": [
+        12,
+        7
+      ],
+      "seed": 2026,
+      "steps": 12
+    }
+  },
+  "script": "scripts/encoder_oracle/lstm_refs.py",
+  "seed": 20261206,
+  "versions": {
+    "torch": "2.11.0+cu128"
+  }
+}

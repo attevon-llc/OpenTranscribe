@@ -19,6 +19,18 @@ Copyright 2019 Nils Reimers. Apache License 2.0.
 Semantics of models/Pooling.py (masked mean) and models/Normalize.py.
 
 --------------------------------------------------------------------------------------------------
+speakrs 0.8.1 (https://github.com/avencera/speakrs, crates/speakrs-cuda-kernels/src/lstm.rs at
+f359ab1). Apache License 2.0. `nlstm_recurrence` follows the design of its `spk_lstm_recurrence`:
+one cooperative launch per direction, the gates of a hidden unit in one block, and the
+hidden-state exchange through 64-bit words carrying a step flag; the width, the shared-memory
+weights and the per-item lengths are this crate's.
+
+--------------------------------------------------------------------------------------------------
+PyTorch 2.11.0 (https://github.com/pytorch/pytorch), BSD-3-Clause. Semantics of torch.nn.LSTM
+(gate order i, f, g, o; b_ih + b_hh) and pack_padded_sequence / pad_packed_sequence, as GLiNER
+0.2.30's LstmSeq2SeqEncoder (Apache-2.0) uses them.
+
+--------------------------------------------------------------------------------------------------
 ot-whisper-kernels (engine/kernels/ot-whisper-kernels), Apache License 2.0, whose NOTICE credits
 mimizuku 0.1.0 (Apache-2.0 OR MIT). The length-masked attention follows its
 `wattn_enc_flash_f16` (mimizuku's `enc_flash`) algorithm, and `common.rs` repeats its FP16

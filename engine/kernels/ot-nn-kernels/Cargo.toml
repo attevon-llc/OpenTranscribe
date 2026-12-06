@@ -37,6 +37,9 @@ nconv = []
 npool = []
 # Per-row sigmoid and softmax of classifier logits.
 nhead = []
+# The persistent recurrence of one LSTM direction, hidden width a launch parameter (GLiNER's
+# BiLSTM); needs sm_70 relaxed global loads and stores only, so the sm75 baseline runs it.
+nlstm = []
 # The sm_80 PTX tier, above the sm_75 baseline.
 tier-sm80 = []
 

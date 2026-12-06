@@ -7,6 +7,10 @@
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
 //!     cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report kernels.json
+//!
+//! `lstm` times one bidirectional LSTM layer (`ot_nn::kernels::lstm::BiLstm`) at a given shape,
+//! by default gliner-pii-base's (input 768, hidden 384): the projection plan, the two
+//! recurrences, and the whole layer, each the median wall time of synchronised calls.
 
 #![forbid(unsafe_code)]
 
@@ -16,6 +20,8 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::leg::{self, Area, LegTolerances};
+use ot_nn::kernels::lstm::{BiLstm, BiLstmInputs, BiLstmWeights};
+use ot_nn::reference::lstm::{Direction, LstmShape, OwnedWeights};
 use ot_whisper::kernels::leg::{LegError, LegRow};
 use serde_json::json;
 
@@ -43,6 +49,27 @@ enum Command {
         #[arg(long)]
         report: PathBuf,
     },
+    /// Times one bidirectional LSTM layer (same device rules as `kernels`)
+    Lstm {
+        /// Items; each gets the full length unless --ragged
+        #[arg(long, default_value_t = 1)]
+        batch: usize,
+        /// Padded steps (words)
+        #[arg(long, default_value_t = 128)]
+        steps: usize,
+        /// Input width
+        #[arg(long, default_value_t = 768)]
+        input: usize,
+        /// Hidden width per direction
+        #[arg(long, default_value_t = 384)]
+        hidden: usize,
+        /// Give item i the length steps - i * steps / (2 * batch)
+        #[arg(long)]
+        ragged: bool,
+        /// Timed calls per measurement, after three warm-up calls
+        #[arg(long, default_value_t = 50)]
+        iters: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -53,6 +80,7 @@ enum AreaArg {
     Nconv,
     Npool,
     Nhead,
+    Nlstm,
 }
 
 impl From<AreaArg> for Area {
@@ -64,6 +92,7 @@ impl From<AreaArg> for Area {
             AreaArg::Nconv => Self::Conv,
             AreaArg::Npool => Self::Pool,
             AreaArg::Nhead => Self::Head,
+            AreaArg::Nlstm => Self::Lstm,
         }
     }
 }
@@ -147,6 +176,91 @@ fn kernels(areas: Vec<Area>, report: PathBuf) -> Result<bool, BenchError> {
     Ok(failed == 0)
 }
 
+/// The median wall time of `iters` calls of `call`, each synchronised, after three warm-ups.
+fn median_ms(
+    runtime: &NnRuntime,
+    iters: usize,
+    mut call: impl FnMut() -> Result<(), cudakit::Error>,
+) -> Result<f64, BenchError> {
+    let mut times = Vec::with_capacity(iters);
+    for i in 0..iters + 3 {
+        let start = std::time::Instant::now();
+        call()?;
+        runtime
+            .stream()
+            .synchronize()
+            .map_err(cudakit::Error::from)?;
+        if i >= 3 {
+            times.push(start.elapsed().as_secs_f64() * 1e3);
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    Ok(times.get(times.len() / 2).copied().unwrap_or(f64::NAN))
+}
+
+/// Times one layer at `shape`; prints one JSON line.
+fn lstm(shape: LstmShape, ragged: bool, iters: usize) -> Result<bool, BenchError> {
+    check_devices()?;
+    let runtime = NnRuntime::open(0, cudakit::Options::default())?;
+    let stream = runtime.stream();
+    let layer = BiLstm::load(&runtime)?;
+    let weights = Direction::BOTH.map(|d| OwnedWeights::synthetic(shape.input, shape.hidden, 7, d));
+    let device_weights = BiLstmWeights::upload(
+        stream,
+        shape.input,
+        shape.hidden,
+        [weights[0].view(), weights[1].view()],
+    )?;
+    let lens: Vec<u32> = (0..shape.batch)
+        .map(|i| {
+            let cut = if ragged {
+                i * shape.steps / (2 * shape.batch)
+            } else {
+                0
+            };
+            u32::try_from(shape.steps - cut).unwrap_or(u32::MAX)
+        })
+        .collect();
+    let rows = shape.batch * shape.steps;
+    let x = ot_whisper::kernels::leg::fp16_values(rows * shape.input, 3, 1.0, 0.0);
+    let x_dev = ot_whisper::kernels::leg::upload(stream, &x)?;
+    let lens_dev = stream.clone_htod(&lens).map_err(cudakit::Error::from)?;
+    let mut out = stream
+        .alloc_zeros::<u16>(rows * 2 * shape.hidden)
+        .map_err(cudakit::Error::from)?;
+    let mut scratch = layer.scratch(&runtime, shape)?;
+    let inputs = BiLstmInputs {
+        weights: &device_weights,
+        x: &x_dev.as_view(),
+        lens: &lens_dev.as_view(),
+    };
+    let project = median_ms(&runtime, iters, || {
+        layer.project(&runtime, inputs, &mut scratch)
+    })?;
+    let recur = median_ms(&runtime, iters, || {
+        layer.recur(&runtime, inputs, &mut scratch, &mut out.as_view_mut())
+    })?;
+    let total = median_ms(&runtime, iters, || {
+        layer.launch(&runtime, inputs, &mut scratch, &mut out.as_view_mut())
+    })?;
+    let schedule = *scratch.schedule();
+    println!(
+        "{}",
+        json!({
+            "device": runtime.compute_capability().to_string(),
+            "batch": shape.batch, "steps": shape.steps, "input": shape.input,
+            "hidden": shape.hidden, "lens": lens,
+            "tile_rows": schedule.tile_rows, "tiles": schedule.tiles,
+            "tiles_per_launch": schedule.tiles_per_launch,
+            "concurrent": schedule.concurrent, "shared_bytes": schedule.shared_bytes,
+            "projection_ms": project, "recurrence_ms": recur, "layer_ms": total,
+            "recurrence_us_per_step": recur * 1e3 / shape.steps as f64,
+            "iters": iters,
+        })
+    );
+    Ok(true)
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
@@ -158,6 +272,23 @@ fn main() -> ExitCode {
             };
             kernels(areas, report)
         }
+        Command::Lstm {
+            batch,
+            steps,
+            input,
+            hidden,
+            ragged,
+            iters,
+        } => lstm(
+            LstmShape {
+                batch,
+                steps,
+                input,
+                hidden,
+            },
+            ragged,
+            iters,
+        ),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

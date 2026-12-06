@@ -513,6 +513,16 @@ def test_every_allowlist_entry_is_still_needed_and_has_a_reason() -> None:
     assert all(reason.strip() for reason in _ALLOWED.values())
 
 
+#: Kinds no test creates any more. Their detector stays, proven by the must-fire cases below
+#: (``test_every_kind_has_a_must_fire_case``), so a test that creates one again is caught.
+_NOT_CREATED_IN_TREE = {
+    "pipeline": (
+        "v0.8.0: the hybrid integration modules seed their indexes with the engine's embeddings "
+        "(tests/fixtures/search_embedder.py) instead of an ML Commons text_embedding ingest pipeline"
+    ),
+}
+
+
 @pytest.mark.unit
 def test_the_scan_sees_real_creations_in_the_tree() -> None:
     """Not vacuous: the tree really creates every kind this guard claims to police, and the
@@ -532,7 +542,12 @@ def test_the_scan_sees_real_creations_in_the_tree() -> None:
                 kind = analyzer.creates(call)
                 if kind:
                     seen.add(kind)
-    assert set(KINDS) <= seen, f"kinds never seen in the tree: {set(KINDS) - seen}"
+    assert set(KINDS) - set(_NOT_CREATED_IN_TREE) <= seen, (
+        f"kinds never seen in the tree: {set(KINDS) - set(_NOT_CREATED_IN_TREE) - seen}"
+    )
+    assert not set(_NOT_CREATED_IN_TREE) & seen, (
+        f"a test creates {set(_NOT_CREATED_IN_TREE) & seen} again: delete its _NOT_CREATED_IN_TREE entry"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

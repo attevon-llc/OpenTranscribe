@@ -56,8 +56,6 @@ REQUIREMENTS_DEV = BACKEND / "requirements-dev.txt"
 #: thing that checks code through them.
 EXEMPT: dict[str, str] = {
     "torch": "GB-scale CUDA wheel; would dominate every contributor's pre-commit cache",
-    "transformers": "pulls torch; same cost as torch",
-    "sentence_transformers": "pulls torch and transformers; same cost",
     "ir_measures": "eval-only extra (requirements-eval.txt, unpinned there); pulls pytrec_eval",
     "pytrec_eval": "eval-only extra; compiles C code at install time",
     "pyannote": "pyannote-audio ships py.typed but pulls torch, lightning and speechbrain",

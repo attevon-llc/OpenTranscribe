@@ -547,6 +547,41 @@
       "metric": "g8.bcubed_f_minus_audio", "family": "model", "direction": "higher_is_better",
       "bound": 0,
       "why": "Plan v080_speed_experiments_plan.md 2.6 row G-8: B-cubed F on xs8 and ami-test16 with the head's labels minus the audio model's; pending RC-1 score_cluster_parity.py"
+    },
+    "sx3.s2.min_cosine": {
+      "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.98,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-2: pooling alone, P-A against P-B recomputed from the same stored chunk embeddings (space.py compare --a KEY:pa --b KEY:pb), speakers of at least 30 s; provisional until the first run on the engine centroids sets it"
+    },
+    "sx3.s3.min_cosine": {
+      "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-3: engine centroid against the v0.7.0 centroid of the same mapped speaker (space.py compare --min-purity 0.7), speakers of at least 30 s and purity 0.7; 0.95 is E8 of the clustering plan"
+    },
+    "sx3.s4.min_cosine": {
+      "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-4: Embed vector against the centroid of the same file and speaker, windows from the system turns; 0.95 stands in for ge.migrated_vs_inline_min until S4b sets it"
+    },
+    "sx3.s4.p1_cosine": {
+      "metric": "pair_p1_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-4: the first percentile of the same cosines, same stand-in bound"
+    },
+    "sx3.s5.margin": {
+      "metric": "sep_margin", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.0,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-5: every same-participant cosine above every different-participant cosine across every pair of paths (space.py separation); the margin is reported, the bar is that it is positive"
+    },
+    "sx3.s6.decision_mismatches": {
+      "metric": "decision_mismatches", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-6: enrol with path X, query with path Y (space.py decisions); top-1 identity and HIGH/MEDIUM band identical for every X, Y"
+    },
+    "sx3.s6.max_abs_delta_cosine": {
+      "metric": "max_abs_delta_cosine", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0.03,
+      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-6: the own-profile cosine of a participant moves by at most 0.03 across every X, Y"
     }
   }
 }

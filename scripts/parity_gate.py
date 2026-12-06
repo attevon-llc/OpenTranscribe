@@ -46,6 +46,7 @@ FAMILIES = (
     'cancel',
     'reattach',
     'model',
+    'voiceprint',
 )
 _EPS = 1e-9  # float slack so a move of exactly the allowance passes
 

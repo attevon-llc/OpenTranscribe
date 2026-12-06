@@ -52,6 +52,17 @@ meeting ids it has no row for take the id's first letter, recorded as `source: g
 a file (`store.publish` links a staged file into place). `verify` names each file that `MISMATCH`es,
 is `MISSING` or is `NOT PINNED`. Every consumer (scorers, Rust tests, legs) runs `verify` first.
 
+## Voiceprint space (SX-3)
+
+`space.py` compares what the bank stores as voiceprints (`compare` rows S-2..S-4, `separation` S-5,
+`decisions` S-6; plan `docs/design/v080_speed_experiments_plan.md` section 4). A path is `KEY` or
+`KEY:pooling` (`paths.py`); a chunk key's poolings are `stored`, `pa` (VBx-weighted), `pb` (speakrs
+0.8.1 `speaker_centroids`), `pb_floor`, `pb_clean` (`pooling.py`). A key that is not 256-d, not unit
+length or from another model is refused, never truncated. Exit 3 = a key has no file yet (a pending
+leg). `rust-embed` (`producers/rust_embed.py`) embeds each speaker through the engine's `Embed` over the
+app's windows; it runs in the backend container beside a live engine, with each recording stored as an
+object (`--embed-bucket`, `--embed-key-template`). Results: `docs/benchmark-results/v080/sx3/`.
+
 ## Traps
 
 - **safetensors bytes are not reproducible**: the header's metadata map is a hash map in both

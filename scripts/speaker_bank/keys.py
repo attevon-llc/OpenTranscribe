@@ -22,7 +22,7 @@ from parity.schema import BANK_KEY_SCHEMA as KEY_SCHEMA
 
 from speaker_bank.errors import BankError
 
-PRODUCERS = ('reference', 'v070-pyannote', 'v070-native', 'rust-speakrs')
+PRODUCERS = ('reference', 'v070-pyannote', 'v070-native', 'rust-speakrs', 'rust-embed')
 KINDS = ('chunk', 'turn', 'speaker')
 SYSTEM_PRODUCERS = ('v070-pyannote', 'v070-native', 'rust-speakrs')
 
@@ -70,6 +70,17 @@ POLICIES: dict[int, dict[str, dict[str, Any]]] = {
             'policy_version': 1,
             'overlap': 'as_produced',
             'pooling': 'diarizer_centroid',
+            'dtype': 'float32',
+        },
+        # The engine's ``Embed`` over the windows the app selects (wave E section 1.4): vectors
+        # pooled by the engine, windows chosen by the segmentation named in the key.
+        'speaker_embed': {
+            **_WINDOW,
+            'policy_version': 1,
+            'select': 'top5_longest_merged',
+            'min_window_s': 0.5,
+            'overlap': 'segmentation_as_given',
+            'pooling': 'mean_of_unit_window_vectors_then_l2',
             'dtype': 'float32',
         },
         'chunk': {

@@ -1,0 +1,224 @@
+"""A voiceprint *path*: the per-speaker vectors one producer and pooling gives, in one space.
+
+``KEY[:pooling]`` names a path. A ``speaker`` key is read as stored (reference, v070-native,
+v070-pyannote, later rust-speakrs and rust-embed). A ``chunk`` key holds a diarizer's raw stages;
+its pooling is ``stored`` (the diarizer's own centroids), or recomputed from the stored tensors:
+``pa`` (VBx-weighted), ``pb`` (speakrs' unweighted mean) and the reported variants
+``pb_floor`` / ``pb_clean`` (``pooling.py``). The participant, speech seconds and purity of a
+chunk speaker come from the key's own exclusive RTTM and the stored labels
+(``producers/mapping.py``), the same mapping the ``speaker`` kind stores.
+
+Everything that is compared must be in one space (plan section 4.3): 256-d, unit length, one
+model. A key that is not is *refused*, never truncated or renormalised to fit.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+from speaker_bank import pooling
+from speaker_bank.catalog import Recording
+from speaker_bank.errors import BankError
+from speaker_bank.exporter import read_labels
+from speaker_bank.producers.mapping import map_speakers
+from speaker_bank.store import Layout, parse_jsonl, read_tensors
+
+DIM = 256
+UNIT_TOLERANCE = 1e-3  # the writer's rule in plan 4.3: norm within 1 +/- 1e-3
+SIDECAR_REVISION = 'sidecar-export'  # the v0.7.0 sidecar's ONNX export of the community-1 snapshot
+CHUNK_POOLINGS = ('stored', 'pa', *pooling.VARIANTS)
+
+
+class MissingKeyData(BankError):
+    """A key has no file for a recording: a leg that has not run yet, not a defect."""
+
+
+@dataclass(frozen=True, slots=True)
+class Speaker:
+    """One voiceprint with what the comparison needs to know about it."""
+
+    recording: str
+    label: str
+    participant: str | None
+    speech_s: float
+    purity: float
+    vector: np.ndarray = field(repr=False, compare=False)
+
+
+@dataclass(frozen=True, slots=True)
+class VoicePath:
+    name: str
+    key_id: str
+    pooling: str
+    producer: str
+    kind: str
+    model: dict[str, Any]
+    speakers: tuple[Speaker, ...]
+
+    @property
+    def recordings(self) -> list[str]:
+        return sorted({s.recording for s in self.speakers})
+
+
+def parse_spec(spec: str) -> tuple[str, str | None]:
+    """``'key'`` or ``'key:pooling'`` to ``(key_id, pooling or None)``."""
+    key_id, _, pool = spec.partition(':')
+    return key_id, (pool or None)
+
+
+def _unit(vectors: np.ndarray, where: str) -> np.ndarray:
+    if vectors.ndim != 2 or vectors.shape[1] != DIM:
+        raise BankError(
+            f'{where}: vectors are {tuple(vectors.shape)}, the voiceprint space is {DIM}-d'
+        )
+    return np.asarray(vectors, dtype=np.float64)
+
+
+def _check_unit_norm(vectors: np.ndarray, where: str) -> None:
+    norms = np.linalg.norm(vectors, axis=1)
+    if not np.all(np.abs(norms - 1.0) <= UNIT_TOLERANCE):
+        raise BankError(
+            f'{where}: a vector has norm {norms[np.argmax(np.abs(norms - 1))]:.4f}, not 1'
+        )
+
+
+def rttm_turns(rttm: bytes) -> list[tuple[float, float, str]]:
+    out = []
+    for line in rttm.decode().splitlines():
+        parts = line.split()
+        if len(parts) >= 8 and parts[0] == 'SPEAKER':
+            start, dur = float(parts[3]), float(parts[4])
+            out.append((start, start + dur, parts[7]))
+    return out
+
+
+def _chunk_vectors(
+    tensors: dict[str, np.ndarray], pool: str, where: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """``(unit vectors [K, 256], valid [K])`` of one chunk file under ``pool``."""
+    stored = _unit(tensors['centroids'], where)
+    count = stored.shape[0]
+    if pool == 'stored':
+        raw, valid = stored, np.linalg.norm(stored, axis=1) > 0
+    elif pool == 'pa':
+        raw = pooling.vbx_weighted(
+            tensors['embeddings'], tensors['train_chunk_idx'], tensors['train_speaker_idx'],
+            tensors['vbx_gamma'], tensors['vbx_pi'],
+        )  # fmt: skip
+        raw = _unit(raw, where)
+        valid = np.linalg.norm(raw, axis=1) > 0
+    else:
+        weights = None
+        if pool != 'pb':
+            if 'segmentation_u8' not in tensors:
+                raise BankError(f'{where}: pooling {pool!r} needs the stored segmentation_u8')
+            weights = pooling.slot_weights(pool.removeprefix('pb_'), tensors['segmentation_u8'])
+        if tensors['embeddings'].shape[-1] != DIM:
+            raise BankError(f'{where}: chunk embeddings are not {DIM}-d')
+        pooled = pooling.pool_slots(tensors['embeddings'], tensors['hard_clusters'], count, weights)
+        raw, valid = pooled.vectors.astype(np.float64), pooled.valid
+    norms = np.linalg.norm(raw, axis=1, keepdims=True)
+    return raw / np.where(norms > 0, norms, 1.0), valid
+
+
+def _load_chunk(layout: Layout, key_id: str, pool: str, recs: list[Recording]) -> list[Speaker]:
+    out: list[Speaker] = []
+    for rec in recs:
+        where = f'{key_id}/{rec.key}'
+        base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
+        if not base.is_file():
+            raise MissingKeyData(f'{where}: no file (a leg that has not run: {base})')
+        tensors, _ = read_tensors(base)
+        rows = parse_jsonl(
+            layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
+        )
+        rttm = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rttm')
+        mapping = map_speakers(rttm_turns(rttm.read_bytes()), read_labels(layout, rec))
+        vectors, valid = _chunk_vectors(tensors, pool, where)
+        for row in rows:
+            i = row['row']
+            if not valid[i]:
+                continue
+            info = mapping.get(row['sys_speaker'], {})
+            out.append(
+                Speaker(
+                    rec.key, row['sys_speaker'], info.get('participant_id'),
+                    float(info.get('speech_s', 0.0)), float(info.get('purity', 0.0)), vectors[i],
+                )
+            )  # fmt: skip
+    return out
+
+
+def _load_speaker(layout: Layout, key_id: str, recs: list[Recording]) -> list[Speaker]:
+    out: list[Speaker] = []
+    for rec in recs:
+        where = f'{key_id}/{rec.key}'
+        base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
+        if not base.is_file():
+            raise MissingKeyData(f'{where}: no file (a leg that has not run: {base})')
+        tensors, _ = read_tensors(base)
+        vectors = _unit(tensors['vectors'], where)
+        _check_unit_norm(vectors, where)
+        rows = parse_jsonl(
+            layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
+        )
+        for row in rows:
+            label = row.get('sys_speaker') or row.get('ref_speaker') or str(row['row'])
+            out.append(
+                Speaker(
+                    rec.key, label, row.get('participant_id'), float(row.get('speech_s') or 0.0),
+                    float(row.get('map_purity', 1.0)), vectors[row['row']],
+                )
+            )  # fmt: skip
+    return out
+
+
+def load_path(layout: Layout, spec: str, recordings: list[Recording]) -> VoicePath:
+    """Read ``spec`` for ``recordings``; refuse anything that is not in the voiceprint space."""
+    key_id, pool = parse_spec(spec)
+    key_path = layout.key_json(key_id)
+    if not key_path.is_file():
+        raise MissingKeyData(f'key {key_id} is not in the bank (a leg that has not run)')
+    doc = json.loads(key_path.read_text(encoding='utf-8'))
+    ident = doc['identity']
+    kind = ident['kind']
+    if kind == 'chunk':
+        pool = pool or 'stored'
+        if pool not in CHUNK_POOLINGS:
+            raise BankError(f'unknown pooling {pool!r}; chunk poolings: {CHUNK_POOLINGS}')
+        speakers = _load_chunk(layout, key_id, pool, recordings)
+    elif kind == 'speaker':
+        if pool:
+            raise BankError(f'{key_id} is a speaker key: it has no pooling to choose ({pool!r})')
+        pool = ident['policy'].get('pooling', 'stored')
+        speakers = _load_speaker(layout, key_id, recordings)
+    else:
+        raise BankError(f'{key_id} is a {kind} key: pool it into a speaker key first')
+    name = f'{ident["producer"]}:{key_id[:8]}' + (f':{pool}' if kind == 'chunk' else '')
+    return VoicePath(
+        name, key_id, pool, ident['producer'], kind, ident['embedding_model'], tuple(speakers)
+    )
+
+
+def check_same_space(a: VoicePath, b: VoicePath) -> str:
+    """Refuse two paths whose model fingerprint differs; return a note on accepted differences.
+
+    The fingerprint is the model family (the community-1 repository, without its component
+    suffix) and the snapshot revision. The v0.7.0 sidecar serves an ONNX export of that
+    snapshot (``sidecar-export``); the bank measured it against the reference model, so it is
+    accepted, with a note, beside a real revision.
+    """
+    fam_a, fam_b = (p.model['repository'].removesuffix('/embedding') for p in (a, b))
+    if fam_a != fam_b:
+        raise BankError(f'fingerprint: {a.name} embeds with {fam_a}, {b.name} with {fam_b}')
+    # the engine's reply names the revision as ``repository@revision``
+    rev_a, rev_b = (p.model['revision'].rpartition('@')[2] for p in (a, b))
+    if rev_a == rev_b:
+        return ''
+    if SIDECAR_REVISION in (rev_a, rev_b):
+        return f'{SIDECAR_REVISION} ONNX export against revision {rev_a if rev_b == SIDECAR_REVISION else rev_b}'
+    raise BankError(f'fingerprint: revision {rev_a} ({a.name}) differs from {rev_b} ({b.name})')

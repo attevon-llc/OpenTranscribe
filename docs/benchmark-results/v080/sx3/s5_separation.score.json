@@ -1,0 +1,18 @@
+{
+  "aggregate": {
+    "sep_margin": {
+      "n": 2205,
+      "value": 0.334101
+    },
+    "sep_path_pairs": {
+      "n": 28,
+      "value": 28
+    }
+  },
+  "kind": "voiceprint",
+  "n_recordings": 0,
+  "recordings": {},
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "S-5-separation"
+}

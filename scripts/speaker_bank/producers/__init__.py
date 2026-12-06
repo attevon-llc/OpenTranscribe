@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
 
 from speaker_bank.errors import BankError
 from speaker_bank.producers.base import Producer
 from speaker_bank.store import Layout
 
 # ``rust-speakrs`` is produced by the engine example ``diar_bank export``, not from Python.
-PRODUCER_NAMES = ('reference', 'v070-pyannote', 'v070-native')
+PRODUCER_NAMES = ('reference', 'v070-pyannote', 'v070-native', 'rust-embed')
 
 
 def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Producer:
@@ -25,6 +27,22 @@ def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Produ
         from speaker_bank.producers.v070_native import V070NativeProducer
 
         return V070NativeProducer(base_url=args.sidecar_url, models_dir=args.native_models_dir)
+    if name == 'rust-embed':
+        from speaker_bank.producers.rust_embed import MODELS_ENV, RustEmbedProducer
+
+        models = args.embed_models_dir or (
+            Path(os.environ[MODELS_ENV]) if MODELS_ENV in os.environ else None
+        )
+        if not (args.embed_bucket and args.embed_revision):
+            raise BankError('rust-embed needs --embed-bucket and --embed-revision')
+        return RustEmbedProducer(
+            layout,
+            segmentation=args.segmentation,
+            models_dir=models,
+            model_revision=args.embed_revision,
+            bucket=args.embed_bucket,
+            key_template=args.embed_key_template,
+        )
     raise BankError(
         f'unknown producer {name!r}; Python producers: {PRODUCER_NAMES} (rust-speakrs: diar_bank example)'
     )

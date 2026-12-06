@@ -17,9 +17,13 @@ lines for the reference links.
 and prints one row per recording and a total, each metric as ``faster-whisper | ot-whisper``:
 WER, words starting within 100 ms of the reference, word match rate, real-time factor
 (wall / audio, lower is faster), windows whose tokens differ, and word differences between the
-two hypotheses. It writes the same numbers to ``RUN_DIR/summary.json``. A side that has not run
-(``--native-device host`` stopped early, or a run directory filled by hand) shows ``-``.
-Standard library only.
+two hypotheses. Then the head-to-head word timing (WN plan section 5.9's acceptance row): on
+windows both engines decoded to the same tokens, the share of ot-whisper's words starting within
+one 20 ms frame, and within 100 ms, of faster-whisper's same word, and how many words that
+compared. A word belongs to the window (``RUN_DIR/fw/windows/<id>/windows.json``) whose span is
+nearest its start; a window whose word lists differ is skipped. It writes the same numbers to
+``RUN_DIR/summary.json``. A side that has not run (``--native-device host`` stopped early, or a
+run directory filled by hand) shows ``-``. Standard library only.
 """
 
 from __future__ import annotations
@@ -33,6 +37,10 @@ from pathlib import Path
 from typing import Any
 
 SIDES = ('fw', 'native')
+SAMPLE_RATE = 16_000
+# Head-to-head start limits: one encoder frame, and the reference column's 100 ms. Times are
+# rounded to 10 ms on both sides, so the float slack only absorbs representation error.
+FRAME_S, NEAR_S, SLACK_S = 0.02, 0.1, 1e-6
 METRICS = (
     ('wer', 'WER'),
     ('pct_start_within_100ms', 'start<=100ms'),
@@ -81,6 +89,75 @@ def _system_words(run: Path) -> dict[str, list[str]]:
         doc = json.loads(path.read_text())
         out[doc['recording_id']] = [w['w'] for w in doc['words']]
     return out
+
+
+def _system_timed(run: Path, recording: str) -> list[tuple[str, float]] | None:
+    """``(word, start)`` of one recording in a run's one system directory."""
+    dirs = [d for d in run.iterdir() if d.is_dir() and d.name != 'windows'] if run.is_dir() else []
+    path = dirs[0] / f'{recording}.json' if len(dirs) == 1 else None
+    doc = _json(path)
+    return None if doc is None else [(w['w'], float(w['start'])) for w in doc['words']]
+
+
+def _window_spans(run: Path, recording: str) -> list[tuple[float, float]] | None:
+    """Each dumped window's source span in seconds, first range start to last range end."""
+    doc = _json(run / 'fw' / 'windows' / recording / 'windows.json')
+    if doc is None:
+        return None
+    return [
+        (w['ranges'][0][0] / SAMPLE_RATE, w['ranges'][-1][1] / SAMPLE_RATE) for w in doc['windows']
+    ]
+
+
+def _by_window(words: list[tuple[str, float]], spans: list[tuple[float, float]]) -> list[list]:
+    """``words`` grouped by the window whose span is nearest each start."""
+    out: list[list[tuple[str, float]]] = [[] for _ in spans]
+    for word in words:
+        t = word[1]
+        k = min(range(len(spans)), key=lambda i: max(spans[i][0] - t, t - spans[i][1], 0.0))
+        out[k].append(word)
+    return out
+
+
+def start_agreement(run: Path, recording: str) -> dict[str, int] | None:
+    """Native word starts against faster-whisper's on the windows of identical tokens:
+    words compared, those within 20 ms and within 100 ms, windows compared. ``None`` unless
+    both sides, their tokens and the window dump are there."""
+    spans = _window_spans(run, recording)
+    if spans is None:
+        return None
+    words = {s: _system_timed(run / s, recording) for s in SIDES}
+    tokens = {
+        s: _json(_one(run / s, 'tokens.*.json')) if (run / s).is_dir() else None for s in SIDES
+    }
+    if not all(words.values()) or not all(tokens.values()):
+        return None
+    toks = {s: tokens[s]['recordings'].get(recording, []) for s in SIDES}
+    grouped = {s: _by_window(words[s], spans) for s in SIDES}
+    out = {'words': 0, 'within_20ms': 0, 'within_100ms': 0, 'windows': 0}
+    for k in range(len(spans)):
+        same_tokens = k < len(toks['fw']) and k < len(toks['native'])
+        if not same_tokens or toks['fw'][k] != toks['native'][k]:
+            continue
+        fw, native = grouped['fw'][k], grouped['native'][k]
+        if [w for w, _ in fw] != [w for w, _ in native]:
+            continue
+        out['windows'] += 1
+        for (_, a), (_, b) in zip(fw, native, strict=True):
+            out['words'] += 1
+            out['within_20ms'] += abs(a - b) <= FRAME_S + SLACK_S
+            out['within_100ms'] += abs(a - b) <= NEAR_S + SLACK_S
+    return out
+
+
+def _agreement(run: Path, ids: list[str]) -> dict[str, float | int | None] | None:
+    """Pooled shares of :func:`start_agreement` over ``ids``; ``None`` unless all ran."""
+    parts = [start_agreement(run, rid) for rid in ids]
+    if any(p is None for p in parts):
+        return None
+    n = sum(p['words'] for p in parts if p)
+    share = (lambda key: sum(p[key] for p in parts if p) / n) if n else (lambda _key: None)
+    return {'within_20ms': share('within_20ms'), 'within_100ms': share('within_100ms'), 'words': n}
 
 
 def word_differences(a: list[str], b: list[str]) -> int:
@@ -155,6 +232,7 @@ def summarize(run: Path, ids: list[str]) -> dict[str, Any]:
         scope = [rid] if rid else ids
         row['token_diff_windows'] = _token_diffs(tokens, scope)
         row['word_diffs'] = _word_diffs(words, scope)
+        row['start_vs_fw'] = _agreement(run, scope)
         rows[rid or 'total'] = row
     return rows
 
@@ -166,6 +244,7 @@ def _cell(value: float | None, digits: int = 4) -> str:
 def render(rows: dict[str, Any]) -> str:
     """The side-by-side table: each metric as ``fw | native``."""
     head = ['recording'] + [label for _, label in METRICS] + ['RTF', 'tok-diff win', 'word diffs']
+    head.append('vs fw start 20ms | 100ms (words)')
     lines = []
     for rid, row in rows.items():
         cells = [rid]
@@ -174,12 +253,22 @@ def render(rows: dict[str, Any]) -> str:
         cells.append(f'{_cell(row["rtf"]["fw"])} | {_cell(row["rtf"]["native"])}')
         for key in ('token_diff_windows', 'word_diffs'):
             cells.append('-' if row[key] is None else str(row[key]))
+        agree = row['start_vs_fw']
+        cells.append(
+            '-'
+            if agree is None
+            else f'{_cell(agree["within_20ms"])} | {_cell(agree["within_100ms"])} ({agree["words"]})'
+        )
         lines.append(cells)
     widths = [max(len(r[i]) for r in [head, *lines]) for i in range(len(head))]
     fmt = '  '.join(f'{{:<{w}}}' for w in widths)
     out = [fmt.format(*head), fmt.format(*['-' * w for w in widths])]
     out += [fmt.format(*r) for r in lines]
     out.append('each cell: faster-whisper | ot-whisper; "-" = not run or not comparable')
+    out.append(
+        "vs fw start: ot-whisper word starts within 20 ms | 100 ms of faster-whisper's, "
+        'identical-token windows (acceptance: >= 0.95 within 20 ms)'
+    )
     return '\n'.join(out)
 
 

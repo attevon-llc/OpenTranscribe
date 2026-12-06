@@ -398,6 +398,7 @@ fn run_lanes(
                     features: Arc::from(Vec::new()),
                     prompt: items[i].prompt.clone(),
                     search: items[i].search.clone(),
+                    align: None,
                     tag: i,
                 };
                 lane.admit(window).map_err(|r| r.error)?;

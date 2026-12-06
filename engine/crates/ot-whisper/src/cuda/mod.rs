@@ -9,10 +9,12 @@
 //! - [`state`]: the lane's device state of plan section 5.0 and the copies of a check.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
 //! - [`lane`]: [`CudaLane`], the [`crate::lane::LaneDevice`] on CUDA, with a step graph per span.
+//! - [`align`]: the alignment replay's capture buffers and their post-processing (LN-C4).
 //!
 //! The layout follows scriptrs' `src/cuda/` (`fdc42fd`): one module per piece of device work, the
 //! launchers' checks before every launch, and graph captures confined to the lane.
 
+pub mod align;
 pub mod decoder;
 pub mod encoder;
 pub mod gemm;

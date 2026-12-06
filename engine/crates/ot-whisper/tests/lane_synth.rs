@@ -85,6 +85,7 @@ fn run_lane(
                 features: Arc::clone(&inputs[i].0),
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
+                align: None,
                 tag: i,
             };
             lane.admit(window).map_err(|r| r.error)?;

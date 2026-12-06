@@ -82,6 +82,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                 features: jw.window.features,
                 prompt: jw.window.prompt,
                 search: jw.window.search,
+                align: jw.window.align,
                 tag: Origin {
                     job: jw.job,
                     index: jw.index,
@@ -103,6 +104,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                         index,
                         tag,
                         result,
+                        alignment: None,
                     },
                     last,
                 );
@@ -115,13 +117,13 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                 last,
                 tag,
             } = done.tag;
-            let result = done.result;
             self.order.push(
                 Delivered {
                     job,
                     index,
                     tag,
-                    result,
+                    result: done.result,
+                    alignment: done.alignment,
                 },
                 last,
             );

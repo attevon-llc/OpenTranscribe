@@ -48,22 +48,6 @@ pub struct Window {
 }
 
 impl Window {
-    /// The span of source time the window covers, in seconds: the first range's start to the last
-    /// range's end.
-    #[must_use]
-    pub fn span_s(&self) -> (f64, f64) {
-        let rate = f64::from(SAMPLE_RATE);
-        let start = self
-            .ranges
-            .first()
-            .map_or(self.offset, |r| r[0] as f64 / rate);
-        let end = self
-            .ranges
-            .last()
-            .map_or(self.offset, |r| r[1] as f64 / rate);
-        (start, end)
-    }
-
     fn samples(&self) -> u64 {
         self.ranges.iter().map(|[a, b]| b.saturating_sub(*a)).sum()
     }
@@ -256,12 +240,6 @@ mod tests {
             duration: 0.0,
             ranges: ranges.to_vec(),
         }
-    }
-
-    #[test]
-    fn a_window_spans_its_first_start_to_its_last_end() {
-        let w = window(&[[16_000, 32_000], [48_000, 80_000]]);
-        assert_eq!(w.span_s(), (1.0, 5.0));
     }
 
     #[test]

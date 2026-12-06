@@ -3,7 +3,7 @@ behaviour of the cited functions is reimplemented and tested against recorded ru
 originals. Their licences are reproduced as they require.
 
 CTranslate2 4.8.4 (https://github.com/OpenNMT/CTranslate2, tag v4.8.4, 5de572ef)
-  src/decoding.cc, src/decoding_utils.cc, src/sampling.cc, src/models/whisper.cc
+  src/decoding.cc, src/decoding_utils.cc, src/sampling.cc, src/models/whisper.cc, src/dtw.cc
 faster-whisper 1.2.1 (https://github.com/SYSTRAN/faster-whisper, tag v1.2.1, 65882eee)
   faster_whisper/transcribe.py
 openai/whisper v20250625 (https://github.com/openai/whisper, 31243bad)

@@ -1,13 +1,24 @@
 //! [`WhisperLane`]: admits windows into free groups, launches step graphs over the active span,
 //! checks, and retires finished groups so their rows take the next window.
+//!
+//! A window that asks for alignment ([`super::AlignRequest`]) does not retire when its search
+//! finishes: its group replays the best hypothesis, teacher-forced with capture on, while its
+//! K/V slot still holds the window's encoder output (plan section 5.9). The replay rides in the
+//! same step graphs as the other groups' decoding; at the check that finds its row done, the
+//! device post-processes the capture and the window leaves with its matrix.
 
 use super::LaneError;
-use super::admit::{GroupCtl, LaneRules, LaneWindow, check_fit};
+use super::admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow, check_fit};
 use super::check::{group_result, soonest_finish, step_bound};
-use super::device::{GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch};
+use super::device::{
+    GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch, ReplayStart,
+};
 use super::gate::Gate;
+use super::replay::{Replay, check_align, replay_of};
 use super::state::{LaneShape, flag, gstate};
+use crate::align::AlignMatrix;
 use crate::encoder::BATCH_CLASSES;
+use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
 /// How a lane runs.
@@ -35,6 +46,8 @@ pub struct Done<T> {
     pub tag: T,
     /// Its hypotheses, or why it failed alone (its neighbours are unaffected).
     pub result: Result<WindowResult, LaneError>,
+    /// The best hypothesis's alignment matrix, when the window asked for one and decoded.
+    pub alignment: Option<AlignMatrix>,
 }
 
 /// What one [`WhisperLane::advance`] did.
@@ -75,14 +88,25 @@ struct Running<T> {
     slot: usize,
     prompt_len: usize,
     ctl: GroupCtl,
+    align: Option<AlignRequest>,
     steps_run: usize,
     bound: usize,
+}
+
+/// A decoded window replaying its best hypothesis on its group's first row.
+struct Replaying<T> {
+    tag: T,
+    slot: usize,
+    result: WindowResult,
+    item: AlignItem,
+    steps_run: usize,
 }
 
 enum Group<T> {
     Free,
     Waiting,
     Running(Running<T>),
+    Replaying(Replaying<T>),
 }
 
 struct Encoding {
@@ -171,6 +195,13 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         if let Err(e) = check_fit(&plan, window.prompt.len(), &self.shape, &self.config.rules) {
             return reject(window, e);
         }
+        if let Some(e) = window
+            .align
+            .as_ref()
+            .and_then(|a| check_align(a, &self.shape))
+        {
+            return reject(window, e);
+        }
         let Some(group) = self.groups.iter().position(|g| matches!(g, Group::Free)) else {
             return reject(window, LaneError::Fit("no free group".into()));
         };
@@ -207,10 +238,13 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         let mut last = None;
         let mut soonest = usize::MAX;
         for (g, group) in self.groups.iter().enumerate() {
-            if let Group::Running(run) = group {
-                last = Some(g);
-                soonest = soonest.min(soonest_finish(self.mirror.pos[g * w], run.prompt_len));
-            }
+            let fed = match group {
+                Group::Running(run) => run.prompt_len,
+                Group::Replaying(replay) => replay.item.tokens,
+                Group::Free | Group::Waiting => continue,
+            };
+            last = Some(g);
+            soonest = soonest.min(soonest_finish(self.mirror.pos[g * w], fed));
         }
         let Some(last) = last else {
             return Ok(out);
@@ -292,6 +326,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     slot: w.slot,
                     prompt_len,
                     ctl: w.ctl,
+                    align: w.window.align,
                     steps_run: 0,
                     bound: step_bound(prompt_len, w.step_limit),
                 });
@@ -312,40 +347,141 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     }
 
     fn retire(&mut self, steps: usize, out: &mut Advance<T>) -> Result<(), LaneError> {
-        let mut clears = Vec::new();
+        let mut check = Check {
+            steps,
+            writes: Vec::new(),
+            out,
+        };
         for g in 0..self.groups.len() {
-            let Group::Running(run) = &mut self.groups[g] else {
-                continue;
-            };
-            run.steps_run += steps;
-            let done = self.mirror.gstate[g][gstate::STATUS] == gstate::DONE;
-            if !done && run.steps_run < run.bound {
-                continue;
-            }
-            let result = if done {
-                self.device.read_group(g, &mut self.readback)?;
-                group_result(
-                    &self.readback,
-                    &run.ctl,
-                    g * self.shape.width,
-                    run.prompt_len,
-                    self.shape.positions,
-                )
-            } else {
-                clears.push(GroupWrite::Clear(g));
-                Err(LaneError::StepBound(run.bound))
-            };
-            if let Group::Running(run) = std::mem::replace(&mut self.groups[g], Group::Free) {
-                self.free_slots.push(run.slot);
-                out.finished.push(Done {
-                    tag: run.tag,
-                    result,
-                });
+            match std::mem::replace(&mut self.groups[g], Group::Free) {
+                Group::Running(run) => self.retire_running(g, run, &mut check)?,
+                Group::Replaying(replay) => self.retire_replay(g, replay, &mut check)?,
+                other => self.groups[g] = other,
             }
         }
-        if !clears.is_empty() {
-            self.device.write_groups(&clears)?;
+        if !check.writes.is_empty() {
+            self.device.write_groups(&check.writes)?;
         }
         Ok(())
     }
+
+    /// A decoding group at a check: still running, retired, or turned into its replay.
+    fn retire_running(
+        &mut self,
+        g: usize,
+        mut run: Running<T>,
+        check: &mut Check<'_, T>,
+    ) -> Result<(), LaneError> {
+        run.steps_run += check.steps;
+        let done = self.mirror.gstate[g][gstate::STATUS] == gstate::DONE;
+        if !done && run.steps_run < run.bound {
+            self.groups[g] = Group::Running(run);
+            return Ok(());
+        }
+        let result = if done {
+            self.device.read_group(g, &mut self.readback)?;
+            group_result(
+                &self.readback,
+                &run.ctl,
+                g * self.shape.width,
+                run.prompt_len,
+                self.shape.positions,
+            )
+        } else {
+            check.writes.push(GroupWrite::Clear(g));
+            Err(LaneError::StepBound(run.bound))
+        };
+        let replay = match (&result, &run.align) {
+            (Ok(r), Some(request)) => replay_of(r, request, &self.config.rules, &self.shape),
+            _ => None,
+        };
+        match (result, replay) {
+            (Ok(result), Some(Replay::Run { sequence, item })) => {
+                check.writes.push(GroupWrite::Replay(ReplayStart {
+                    group: g,
+                    slot: run.slot,
+                    sequence,
+                }));
+                self.mirror_replay(g);
+                self.groups[g] = Group::Replaying(Replaying {
+                    tag: run.tag,
+                    slot: run.slot,
+                    result,
+                    item,
+                    steps_run: 0,
+                });
+            }
+            (result, replay) => {
+                let alignment = match replay {
+                    Some(Replay::Empty(matrix)) => Some(matrix),
+                    _ => None,
+                };
+                self.finish(run.slot, run.tag, (result, alignment), check.out);
+            }
+        }
+        Ok(())
+    }
+
+    /// A replaying group at a check: still feeding, finished (its matrix read), or over its
+    /// bound.
+    fn retire_replay(
+        &mut self,
+        g: usize,
+        mut replay: Replaying<T>,
+        check: &mut Check<'_, T>,
+    ) -> Result<(), LaneError> {
+        replay.steps_run += check.steps;
+        let row0 = g * self.shape.width;
+        let done = self.mirror.flags[row0] & flag::DONE != 0;
+        // The replay feeds one token per step and ends at the step that feeds its last.
+        let bound = step_bound(replay.item.tokens, 1);
+        if !done && replay.steps_run < bound {
+            self.groups[g] = Group::Replaying(replay);
+            return Ok(());
+        }
+        let (result, alignment) = if done {
+            let mut matrix = AlignMatrix::default();
+            self.device.read_alignment(g, replay.item, &mut matrix)?;
+            (Ok(replay.result), Some(matrix))
+        } else {
+            check.writes.push(GroupWrite::Clear(g));
+            (Err(LaneError::StepBound(bound)), None)
+        };
+        self.finish(replay.slot, replay.tag, (result, alignment), check.out);
+        Ok(())
+    }
+
+    /// Frees a window's group and slot and reports it.
+    fn finish(
+        &mut self,
+        slot: usize,
+        tag: T,
+        (result, alignment): (Result<WindowResult, LaneError>, Option<AlignMatrix>),
+        out: &mut Advance<T>,
+    ) {
+        self.free_slots.push(slot);
+        out.finished.push(Done {
+            tag,
+            result,
+            alignment,
+        });
+    }
+
+    /// What the device holds after a replay write, without reading it back.
+    fn mirror_replay(&mut self, group: usize) {
+        let w = self.shape.width;
+        for row in group * w..(group + 1) * w {
+            self.mirror.flags[row] = 0;
+            self.mirror.pos[row] = 0;
+        }
+        self.mirror.flags[group * w] = flag::ACTIVE | flag::FORCED | flag::CAPTURE;
+        self.mirror.gstate[group] = [0; gstate::WORDS];
+    }
+}
+
+/// One check's retirement: the steps run since the last, the writes it queues, and what left.
+struct Check<'a, T> {
+    steps: usize,
+    writes: Vec<GroupWrite>,
+    out: &'a mut Advance<T>,
 }

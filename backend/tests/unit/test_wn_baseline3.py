@@ -202,3 +202,49 @@ def test_windows_of_different_counts_are_not_compared() -> None:
     assert baseline3.token_differences([[1]], [[1], [2]]) is None
     assert baseline3.word_differences(["a", "b"], ["a", "b"]) == 0
     assert baseline3.word_differences([], ["a", "b"]) == 2
+
+
+def _timed_side(
+    run: Path, side: str, words: list[tuple[str, float]], tokens: list[list[int]]
+) -> None:
+    """One recording ``r`` of one engine, words with start times."""
+    system = run / side / f"{side}-sys"
+    system.mkdir(parents=True)
+    doc = {"recording_id": "r", "words": [{"w": w, "start": s, "end": s + 0.2} for w, s in words]}
+    (system / "r.json").write_text(json.dumps(doc))
+    (run / side / f"tokens.{side}-sys.json").write_text(json.dumps({"recordings": {"r": tokens}}))
+
+
+def _dump_windows(run: Path, ranges: list[list[list[int]]]) -> None:
+    rec = run / "fw" / "windows" / "r"
+    rec.mkdir(parents=True)
+    (rec / "windows.json").write_text(json.dumps({"windows": [{"ranges": r} for r in ranges]}))
+
+
+def test_word_starts_are_compared_with_faster_whispers_on_identical_token_windows(
+    tmp_path: Path,
+) -> None:
+    # Window 0 (0-10 s) decodes the same tokens on both sides: three words compared, starts
+    # 0.00, 0.02 and 0.06 s apart. Window 1 (20-30 s) differs in tokens and is not compared.
+    _timed_side(tmp_path, "fw", [("a", 1.0), ("b", 2.0), ("c", 3.0), ("d", 21.0)], [[1], [2]])
+    _timed_side(tmp_path, "native", [("a", 1.0), ("b", 2.02), ("c", 3.06), ("e", 25.0)],
+                [[1], [3]])  # fmt: skip
+    _dump_windows(tmp_path, [[[0, 160_000]], [[320_000, 480_000]]])
+    got = baseline3.start_agreement(tmp_path, "r")
+    assert got == {"words": 3, "within_20ms": 2, "within_100ms": 3, "windows": 1}
+    rows = baseline3.summarize(tmp_path, ["r"])
+    assert rows["r"]["start_vs_fw"] == {"within_20ms": 2 / 3, "within_100ms": 1.0, "words": 3}
+    assert rows["total"]["start_vs_fw"] == rows["r"]["start_vs_fw"]
+    assert re.search(r"0\.6667 \| 1\.0000 \(3\)", baseline3.render(rows)), baseline3.render(rows)
+
+
+def test_a_window_whose_words_differ_is_not_compared_and_a_missing_side_is_not_run(
+    tmp_path: Path,
+) -> None:
+    _timed_side(tmp_path, "fw", [("a", 1.0), ("b", 2.0)], [[1]])
+    _timed_side(tmp_path, "native", [("a", 1.0), ("x", 2.0)], [[1]])
+    _dump_windows(tmp_path, [[[0, 160_000]]])
+    assert baseline3.start_agreement(tmp_path, "r") == {
+        "words": 0, "within_20ms": 0, "within_100ms": 0, "windows": 0,
+    }  # fmt: skip
+    assert baseline3.start_agreement(tmp_path / "nothing", "r") is None

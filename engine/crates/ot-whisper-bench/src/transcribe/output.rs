@@ -39,7 +39,27 @@ struct TokensDoc {
     recordings: BTreeMap<String, Vec<Vec<u32>>>,
 }
 
-/// `system_meta` of a hypothesis: what was run, and that word times are window spans.
+/// Bytes in a mebibyte, for the alignment transfer figure.
+const MIB: f64 = 1_048_576.0;
+
+/// Records what the alignments of a recording of `audio_s` seconds moved off the device:
+/// `alignment_d2h_bytes` and `alignment_d2h_mib_per_audio_hour` (WN plan section 5.9 budgets
+/// 80 MB per audio hour).
+#[expect(clippy::cast_precision_loss, reason = "a byte count far below 2^52")]
+pub(super) fn record_alignment(meta: &mut BTreeMap<String, Value>, d2h_bytes: usize, audio_s: f64) {
+    meta.insert("alignment_d2h_bytes".to_owned(), json!(d2h_bytes));
+    let per_hour = if audio_s > 0.0 {
+        d2h_bytes as f64 / MIB * 3600.0 / audio_s
+    } else {
+        0.0
+    };
+    meta.insert(
+        "alignment_d2h_mib_per_audio_hour".to_owned(),
+        json!((per_hour * 1000.0).round() / 1000.0),
+    );
+}
+
+/// `system_meta` of a hypothesis: what was run.
 pub(super) fn system_meta(args: &Args, device: &str, windows: usize) -> BTreeMap<String, Value> {
     BTreeMap::from([
         ("engine".to_owned(), json!("ot-whisper")),
@@ -53,7 +73,6 @@ pub(super) fn system_meta(args: &Args, device: &str, windows: usize) -> BTreeMap
         ("groups".to_owned(), json!(args.groups)),
         ("windows".to_owned(), json!(windows)),
         ("limit_windows".to_owned(), json!(args.limit_windows)),
-        ("word_times".to_owned(), json!("window")),
     ])
 }
 

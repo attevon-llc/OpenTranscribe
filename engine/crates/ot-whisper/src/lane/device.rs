@@ -12,9 +12,12 @@
 //! | [`LaneDevice::launch`] | replay the span's graph: `steps` × (step, then search) | `wdec_*`, `wsearch_*` |
 //! | [`LaneDevice::read_state`] | pinned download of `flags`, `pos`, `gstate` | — |
 //! | [`LaneDevice::read_group`] | pinned download of a finished group's rows and `fin_*` | — |
+//! | [`LaneDevice::read_alignment`] | the replay's matrix, then one download of it and the probabilities | `walign_*` |
 
 use super::LaneError;
 use super::state::{LaneShape, ctl, gstate};
+use crate::align::AlignMatrix;
+use crate::reference::align::AlignItem;
 
 /// A window starting in a group: everything admission writes (plan section 5.0, "admission").
 #[derive(Debug, Clone, PartialEq)]
@@ -31,11 +34,27 @@ pub struct GroupStart {
     pub ctl: [u32; ctl::WORDS],
 }
 
+/// A finished window's alignment replay in its own group (plan section 5.9): the group's first
+/// row feeds `sequence` one token per step, flags `ACTIVE | FORCED | CAPTURE`, while the window's
+/// encoder output is still in `slot`; the search kernels skip it and `wsearch_token_prob` moves
+/// it on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayStart {
+    /// The group.
+    pub group: usize,
+    /// The K/V slot that still holds the window's encoder output.
+    pub slot: usize,
+    /// Start sequence, `<|notimestamps|>`, the text tokens, `<|endoftext|>`.
+    pub sequence: Vec<u32>,
+}
+
 /// One write of admission.
 #[derive(Debug, Clone, PartialEq)]
 pub enum GroupWrite {
     /// Start a window: reset the group's rows and counters and write its prompt and `ctl`.
     Start(GroupStart),
+    /// Replay a finished window's best hypothesis with capture on.
+    Replay(ReplayStart),
     /// Stop a group: clear its rows' flags so no step touches them.
     Clear(usize),
 }
@@ -160,6 +179,19 @@ pub trait LaneDevice {
     ///
     /// [`LaneError::Device`] on failure.
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError>;
+
+    /// Post-processes the capture of `group`'s finished replay into `out`: the `[rows][frames]`
+    /// matrix of `item` and the probability of each text token.
+    ///
+    /// # Errors
+    ///
+    /// [`LaneError::Fit`] when the lane does not capture, [`LaneError::Device`] on failure.
+    fn read_alignment(
+        &mut self,
+        group: usize,
+        item: AlignItem,
+        out: &mut AlignMatrix,
+    ) -> Result<(), LaneError>;
 
     /// Expected milliseconds of a launch group: what the gate is asked with.
     fn estimate_ms(&self, launch: Launch) -> f64;

@@ -8,7 +8,8 @@
 //! offset once and [`validate_words`] has checked the words.
 //!
 //! The backends live in feature-gated modules: Parakeet through scriptrs (`parakeet`, L2-A) and
-//! Whisper on CTranslate2 (`ct2`, `ct2-cuda`, L2-B).
+//! Whisper on CTranslate2 (`ct2`, `ct2-cuda`, L2-B). [`whisper`] holds the Whisper word timing
+//! both Whisper runtimes share.
 
 #![forbid(unsafe_code)]
 
@@ -21,6 +22,7 @@ pub mod options;
 pub mod testing;
 pub mod types;
 pub mod validate;
+pub mod whisper;
 
 pub use backend::{
     AsrBackend, LanguageIdentifier, PcmSource, SinkClosed, Submission, WindowFailure,

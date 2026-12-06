@@ -52,6 +52,11 @@
 //! - [`pipeline`]: the standalone window pipeline (`Transcriber`): windows of many jobs from a
 //!   bounded source, admitted in preferred batch sizes, results back in window order per job.
 //!
+//! From lane LN-C4 (plan section 5.9):
+//!
+//! - [`align`]: word-timing alignment, the teacher-forced replay's matrix and its host DTW, in
+//!   CTranslate2's `align` result shape.
+//!
 //! Semantics are ported from CTranslate2 4.8.4 and faster-whisper 1.2.1, the engines the v0.7.0
 //! baseline runs (plan F16, F17); `NOTICE` carries their licences. Where a rule is subtle the
 //! item's docs cite the upstream file and line.
@@ -60,6 +65,7 @@
 // in, module by module, each with a reason and SAFETY notes.
 #![deny(unsafe_code)]
 
+pub mod align;
 pub mod cuda;
 pub mod encoder;
 pub mod export;

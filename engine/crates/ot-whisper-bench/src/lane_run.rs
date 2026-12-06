@@ -7,9 +7,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use ot_whisper::align::AlignMatrix;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{
-    LaneConfig, LaneDevice, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
+    AlignRequest, LaneConfig, LaneDevice, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate,
+    WhisperLane,
 };
 use ot_whisper::manifest::{Dims, Manifest, ManifestError};
 use ot_whisper::pipeline::{JobWindow, Transcriber, WindowQueue};
@@ -81,6 +83,25 @@ pub fn lane_shape(dims: &Dims, groups: usize, width: usize) -> LaneShape {
     }
 }
 
+/// [`lane_shape`] with the capture buffers that align every group's windows: `heads` capture
+/// heads, a replay row for each group's first row.
+#[must_use]
+pub fn aligning_shape(dims: &Dims, groups: usize, width: usize, heads: usize) -> LaneShape {
+    let mut shape = lane_shape(dims, groups, width);
+    shape.capture_heads = heads;
+    shape.replay_rows = shape.replay_rows_needed();
+    shape
+}
+
+/// One window's decode: its best tokens and, when it was aligned, its alignment matrix.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Decoded {
+    /// The best hypothesis's tokens.
+    pub tokens: Vec<u32>,
+    /// The alignment matrix of those tokens.
+    pub alignment: Option<AlignMatrix>,
+}
+
 /// Windows of one run: their features, the order they enter in, and the prompt and search they
 /// share.
 #[derive(Debug, Clone, Copy)]
@@ -93,9 +114,12 @@ pub struct Windows<'a> {
     pub prompt: &'a [u32],
     /// The search.
     pub search: &'a WindowSearch,
+    /// Each window's alignment request, by position in `features`; `None` aligns nothing.
+    pub align: Option<&'a [AlignRequest]>,
 }
 
-/// Each window's best tokens, by position in `windows.features`, decoded on `device`.
+/// Each window's best tokens and alignment, by position in `windows.features`, decoded on
+/// `device`.
 ///
 /// # Errors
 ///
@@ -104,7 +128,7 @@ pub fn decode<D: LaneDevice>(
     device: D,
     windows: Windows<'_>,
     steps_per_check: usize,
-) -> Result<Vec<Vec<u32>>, LaneError> {
+) -> Result<Vec<Decoded>, LaneError> {
     let config = LaneConfig {
         steps_per_check,
         rules: LaneRules::of(&windows.search.rules),
@@ -120,6 +144,7 @@ pub fn decode<D: LaneDevice>(
                 features: Arc::clone(&windows.features[i]),
                 prompt: windows.prompt.to_vec(),
                 search: windows.search.clone(),
+                align: windows.align.and_then(|a| a.get(i)).cloned(),
                 tag: (),
             },
         };
@@ -128,18 +153,21 @@ pub fn decode<D: LaneDevice>(
         }
     }
     queue.close();
-    let mut out = vec![Vec::new(); windows.features.len()];
+    let mut out = vec![Decoded::default(); windows.features.len()];
     let mut failed = None;
     Transcriber::new(lane, queue).run(&mut OpenGate, Duration::ZERO, |d| {
         let i = usize::try_from(d.job).unwrap_or(usize::MAX);
         match d.result {
             Ok(r) => {
-                out[i] = r
-                    .hypotheses
-                    .into_iter()
-                    .next()
-                    .map(|h| h.tokens)
-                    .unwrap_or_default();
+                out[i] = Decoded {
+                    tokens: r
+                        .hypotheses
+                        .into_iter()
+                        .next()
+                        .map(|h| h.tokens)
+                        .unwrap_or_default(),
+                    alignment: d.alignment,
+                };
             }
             Err(e) => failed = Some(e),
         }
@@ -189,11 +217,13 @@ impl LaneRun<'_> {
             order,
             prompt: self.prompt,
             search: self.search,
+            align: None,
         };
-        decode(
+        let decoded = decode(
             HostLane::new(stepper, shape, rules),
             windows,
             self.steps_per_check,
-        )
+        )?;
+        Ok(decoded.into_iter().map(|d| d.tokens).collect())
     }
 }

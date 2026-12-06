@@ -18,7 +18,8 @@ use crate::lane::state::{ctl, flag, gstate};
 use crate::reference::search::{BeamCounters, BeamStep, LogitRules, beam_step};
 
 /// A group's search step, once its rows' logits for this step are known (`logits[r]` for each
-/// row stepped). Groups without an active first row are skipped.
+/// row stepped). Groups without an active first row, and alignment replays (`FORCED`), are
+/// skipped, as the search kernels skip them.
 ///
 /// # Errors
 ///
@@ -31,7 +32,10 @@ pub fn group_step(
 ) -> Result<(), LaneError> {
     let w = a.shape.width;
     let row0 = g * w;
-    if a.flags[row0] & flag::ACTIVE == 0 || a.gstate[g][gstate::STATUS] == gstate::DONE {
+    if a.flags[row0] & flag::ACTIVE == 0
+        || a.flags[row0] & flag::FORCED != 0
+        || a.gstate[g][gstate::STATUS] == gstate::DONE
+    {
         return Ok(());
     }
     let c = GroupCtl::from_words(&a.ctl[g]);

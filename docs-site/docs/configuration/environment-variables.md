@@ -563,7 +563,7 @@ Configure speaker diarization and voice fingerprinting for speaker identificatio
 The diarization pipeline is fixed to `DIARIZATION_MODEL=pyannote/speaker-diarization-community-1` (see
 [Model & Caching](#model--caching)); "v4" below is the `pyannote.audio` 4.x model generation the app uses, not a selectable value. See
 [HuggingFace Token Setup](../installation/huggingface-setup.md) for what to accept on
-HuggingFace, and [Native Diarization Engine](#native-diarization-engine-diar-native) below for
+HuggingFace, and [Engine](#engine-diarization-and-embeddings) below for
 which process actually runs the pipeline.
 
 ```bash
@@ -573,7 +573,7 @@ MAX_SPEAKERS=20        # Maximum speakers to detect (no hard limit, can increase
 NUM_SPEAKERS=          # Force an exact speaker count, overriding MIN/MAX_SPEAKERS; empty uses the range
 
 # Where v4 (256-dim) voiceprints are computed. Default true: they come from the
-# diarizer's own centroids, or from the diar-native sidecar when a separate
+# diarizer's own centroids, or from the engine when a separate
 # extraction is needed — both run the same WeSpeaker ResNet34-LM weights the
 # in-process model does, so this is a deployment choice, not an accuracy one.
 # Set false to force the in-process PyAnnote model (the escape hatch; costs a
@@ -605,94 +605,39 @@ speaker detection, choose **Off**.
 
 To load a GPU worker's model at container start rather than on its first task, set `PRELOAD_GPU_MODELS=true` on that worker's compose service (see [GPU Concurrent Processing](#gpu-concurrent-processing)).
 
-## Native Diarization Engine (diar-native)
+## Engine (diarization and embeddings)
 
-`ENGINE_DIARIZER_BACKEND` selects which engine detects speakers when they are detected on
-this server — `native` (the coded default) routes to the `diar-native` sidecar, `pyannote`
-routes to the in-process PyAnnote fork. It is an admin setting: the `engine.diarizer_backend`
-database setting wins over the variable, users see the engine read-only and choose only
-*where* speakers are detected. With `native`, a sidecar that is not running or fails falls back
-to in-process PyAnnote. The minimum/maximum speaker count is honoured only by the `pyannote`
-engine; the native engine counts speakers itself and ignores the hints. On a lite deployment
-neither engine is used for speaker detection. This is a **different axis** from `ASR_PROVIDER`/diarization-source
-above: it only decides which *engine* runs once diarization is already happening locally. See
-[Speaker Diarization → Native Diarization Engine](../features/speaker-diarization.md#native-diarization-engine-new-in-v050)
-for what the sidecar does and how its weights get provisioned; this section is only the
-variable reference. Defaults below come from `.env.example`'s "GPU AND TRANSCRIPTION" block and
-`docker-compose.diar-native.yml` — not invented here.
+Speakers detected on this server and voiceprint embeddings are served by the Rust engine
+(`ot-engine`, a service in `docker-compose.yml`, in every stack). The `DIAR_NATIVE_*` names below
+are historical: they configure the Python client that talks to the engine. There is no sidecar
+overlay and no flag to switch the engine on or off; if it is missing or not ready, a diarization
+task fails visibly. See [Engine](../operations/engine-preview.md) for the GPU choice, the internal
+secret, the models directory and readiness, and
+[Speaker Diarization](../features/speaker-diarization.md) for what it does.
 
 ```bash
-# Engine selection. SystemSettings `engine.diarizer_backend` (Settings → Speaker Identification → Speaker Engine) wins over
-# this; both are re-read on every diarization call, so neither needs a worker restart.
-ENGINE_DIARIZER_BACKEND=native   # native (default) | pyannote
-# Strict mode: fail a diarization task when the sidecar cannot serve, never fall back to
-# in-process PyAnnote. DB setting `engine.diarizer_require_sidecar` ("Require Diarization
-# Sidecar" in Settings) wins over this. Recommended for production.
-#ENGINE_DIARIZER_REQUIRE_SIDECAR=false
-
-# Worker -> sidecar HTTP client (backend/app/transcription/diarizer_native.py)
-DIAR_NATIVE_URL=http://diar-native:8701
+# Set by docker-compose.yml on the backend and every worker; do not point it elsewhere.
+DIAR_NATIVE_URL=http://ot-engine:8710
 DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
 DIAR_NATIVE_TIMEOUT_S=1800
-DIAR_NATIVE_GENDER=1             # ask the sidecar for gender in the same pass
+DIAR_NATIVE_GENDER=1             # ask the engine for gender in the same pass
+DIAR_NATIVE_MAX_INFLIGHT=2       # max concurrent diarization requests; also the default GPU_SCALE_WORKERS
 
-# The diar-server process itself (docker-compose.diar-native.yml / -gpu.yml)
-#DIAR_NATIVE_MODE=               # cuda | mps | cpu -- leave unset; the compose overlay decides
-DIAR_NATIVE_MAX_INFLIGHT=2
-DIAR_NATIVE_LAZY_SESSIONS=1
-#DIAR_NATIVE_GPU=                # defaults to GPU_DEVICE_ID -- never a bare 0
-#DIAR_NATIVE_LOG_LEVEL=info
-#DIAR_NATIVE_LOG_FORMAT=text     # text | json
-
-# Model export (backend/app/transcription/native_provision.py, FastAPI lifespan)
-#DIAR_NATIVE_MODELS_DIR=./models/diar-native   # default: ${MODEL_CACHE_DIR}/diar-native
-#DIAR_NATIVE_AUTO_PROVISION=true
-#DIAR_NATIVE_MODEL_SET=fast      # fast (default) | small (laptop tier)
-#DIAR_NATIVE_PROVISION_TIMEOUT_S=1800
+# The engine's own settings (see the Engine page)
+#ENGINE_GPU_DEVICE_ID=           # defaults to GPU_DEVICE_ID, else 1; never GPU 0
+#ENGINE_MODELS_DIR=./models/engine   # default: ${MODEL_CACHE_DIR}/engine
+#OT_ENGINE_SECRET_FILE=./secrets/ot_engine_internal_secret   # created by every launcher when missing
+#OT_ENGINE_IMAGE=opentranscribe-engine:dev
+#OT_ENGINE_GPU_PROFILE=auto
+#ENGINE_RESERVED_EXTERNAL_MB=
+#ENGINE_BUILD_JOBS=8
+#OT_FORBIDDEN_GPUS=0
 ```
 
-### Where each variable is read, and what changing it needs
-
-| Variable | Read by | Takes effect after |
-|---|---|---|
-| `ENGINE_DIARIZER_BACKEND` | `TranscriptionConfig._resolve_diarizer_backend()`, resolved fresh on every diarization call | nothing to restart — live immediately, and a DB `engine.diarizer_backend` setting overrides it anyway |
-| `ENGINE_DIARIZER_REQUIRE_SIDECAR` | `diar_sidecar_status.diarizer_require_sidecar()`, re-read on every diarization call | nothing to restart; the DB `engine.diarizer_require_sidecar` setting overrides it |
-| `DIAR_NATIVE_URL`, `DIAR_NATIVE_SHARED_DIR`, `DIAR_NATIVE_TIMEOUT_S`, `DIAR_NATIVE_GENDER` | module-level constants in `diarizer_native.py` (`DIAR_NATIVE_URL`: `diar_sidecar_status.py`), read once when the **celery worker** process imports it | restarting/recreating the celery worker container(s) |
-| `DIAR_NATIVE_MODE`, `DIAR_NATIVE_MAX_INFLIGHT`, `DIAR_NATIVE_LAZY_SESSIONS`, `DIAR_NATIVE_GPU`, `DIAR_NATIVE_LOG_LEVEL`, `DIAR_NATIVE_LOG_FORMAT` | the `diar-server` Rust binary, at its own process start | recreating the `diar-native` container only |
-| `DIAR_NATIVE_MODELS_DIR` | the compose bind-mount source for both `backend` and `diar-native`, and `native_provision.ensure_native_models` | recreating **both** the `backend` and `diar-native` containers |
-| `DIAR_NATIVE_AUTO_PROVISION`, `DIAR_NATIVE_MODEL_SET`, `DIAR_NATIVE_PROVISION_TIMEOUT_S` | `native_provision.py`, read once from the **backend's** FastAPI lifespan at startup | restarting the backend |
-
-### Provisioning is automatic
-
-The backend exports the ONNX/PLDA model set itself on first startup — nothing to run by hand
-on a normal install. It needs `HUGGINGFACE_TOKEN` (above) from an account that has also
-accepted the terms at
-[pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-(the gate is per-account and auto-approved; a valid token whose account never accepted the
-terms fails identically — HTTP 403). Measured cold: 483,882,939 bytes in 137 seconds on a warm
-HuggingFace cache. It's idempotent behind a `diar-provision.json` marker in
-`DIAR_NATIVE_MODELS_DIR`, so every startup after the first is a `stat` pass, and the
-`diar-native` compose service waits on `depends_on: backend: condition: service_healthy` so it
-never starts against an empty `/models` and crash-loops.
-
-A failure here is never fatal to startup — diarization falls back to the in-process PyAnnote
-engine, logged, and that is a supported configuration. `./opentranscribe.sh download-models
-diar-native` runs the same export outside the backend's lifespan: use it to pre-provision
-before first start, to force a re-export, or on a multi-replica deployment where
-`DIAR_NATIVE_AUTO_PROVISION=false` hands the export to a dedicated job instead of racing
-several backend replicas against the same files.
-
-### CPU vs GPU
-
-`docker-compose.diar-native.yml` is CPU-safe on its own — no GPU device reservation,
-`DIAR_MODE` defaults to `cpu`. A second overlay, `docker-compose.diar-native-gpu.yml`, adds the
-nvidia device reservation (pinned to `DIAR_NATIVE_GPU`, falling back to `GPU_DEVICE_ID`) and
-flips `DIAR_MODE` to `cuda`. Both `opentr.sh` and `opentranscribe.sh` add that second overlay
-automatically whenever they've already detected an nvidia runtime for the rest of the stack —
-there is no separate flag to set. Idle GPU footprint is ~2.2 GB of warm ONNX Runtime arena once
-the sidecar has served a request (measured on `diar-server` 0.3.1; pre-0.3.1 builds held
-roughly double that, so re-measure with `nvidia-smi --query-compute-apps` rather than trusting
-a fixed number here).
+The engine models are provisioned once with `./scripts/download-models.sh` (or
+`./opentr.sh engine models pull --set <s>` then `models verify --set <s>`), and
+`./opentr.sh engine healthcheck --ready` reports whether they are loaded. The internal secret is a
+file (32 random bytes as hex, mode 0600), never an environment value.
 
 ## Deployment Mode
 

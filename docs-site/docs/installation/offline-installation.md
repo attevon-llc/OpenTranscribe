@@ -6,12 +6,9 @@ OpenTranscribe supports complete offline deployment for airgapped environments, 
 
 In offline mode, OpenTranscribe operates without any internet connectivity:
 - ✅ Transcription works fully offline
-- ✅ Speaker diarization works offline — **only if the diarizer's weights were included in the
-  package you built**. Neither engine can provision itself air-gapped: the native `diar-native`
-  sidecar's ONNX/PLDA export and the in-process PyAnnote fork's weights both come from
-  HuggingFace, and an offline machine has no route there. See
-  [Including the native diarizer (diar-native)](#including-the-native-diarizer-diar-native)
-  below.
+- ✅ Speaker diarization and embeddings work offline — **only if the engine models were included
+  in the package you built**. The engine cannot fetch its models air-gapped. See
+  [Including the engine](#including-the-engine) below.
 - ✅ All AI models cached locally — **when fetched with `scripts/download-models.sh`**.
   Assembling the cache by hand omits the NLTK corpora; see the warning below.
 - ✅ No external API calls
@@ -56,34 +53,19 @@ for installs still on 512-dimension voiceprints) are fetched when your token has
 their agreements on Hugging Face; if not, the download still succeeds and the summary lists
 them under `optional_unavailable`.
 
-### Including the native diarizer (diar-native)
+### Including the engine
 
-The **native diarization engine** (`diar-native`, the default `local` diarizer as of v0.5.0 —
-see [Speaker Diarization](../features/speaker-diarization.md#native-diarization-engine-new-in-v050))
-needs an ONNX/PLDA export that `diar-server` produces from PyAnnote's weights. A cache assembled
-by hand ships no `diar-native` model set at all. That is not fatal — without it, diarization falls
-back to the in-process PyAnnote engine (with a warning per run, or a failed task if **Require
-Diarization Sidecar** / `ENGINE_DIARIZER_REQUIRE_SIDECAR=true` is on) — but it means an air-gapped
-install with no native sidecar unless you provision one before disconnecting.
+The Rust engine (`ot-engine`) is the only processing path; there is no fallback to another
+engine. It needs its images and its pinned models on the machine:
 
-`scripts/build-offline-package.sh` handles `diar-native`:
-- `download_models()` mounts a `diar-native` model-cache directory into the backend container
-  and runs `scripts/download-models.py` with no filter, which includes the `diar-native` group
-  — this shells out to `diar-server provision-models` with the **same** `HUGGINGFACE_TOKEN` used
-  for every other model, producing the export on the build machine (which has internet access).
-- The export is copied into the package at `models/diar-native/`, and
-  `docker-compose.diar-native.yml` is copied into `config/` so the offline install can load the
-  sidecar with nothing else to fetch.
-- `scripts/opentr-offline.sh` (installed as `opentr.sh` under `/opt/opentranscribe/`) auto-loads that
-  overlay whenever `models/diar-native/` is non-empty on the target machine — there is no
-  network route for it to check `HUGGINGFACE_TOKEN` and provision on the fly the way the
-  connected install's lifespan hook does, so a populated export is the **only** signal it can
-  act on.
-- If `HUGGINGFACE_TOKEN` lacks access to
-  [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-  when you run the build script, it copies nothing and prints a warning rather than failing the
-  whole build — the resulting package still works, just on the PyAnnote fallback instead of the
-  native engine.
+- The offline compose file names the image `davidamacey/opentranscribe-engine:latest` with
+  `pull_policy: never`, so the package must carry that image like the other images.
+- The models live in `models/engine` (mounted at `/models/engine`). `./scripts/download-models.sh`
+  pulls, exports and verifies every set on the build machine, and writes `engine-provision.json`;
+  copy the directory into the package. Without it the engine never becomes ready and jobs fail
+  visibly. Check on the target with `./opentr.sh engine healthcheck --ready`.
+- The engine's internal secret (`./secrets/ot_engine_internal_secret`) is created by the offline
+  installer when it is missing; it is never printed or packaged.
 
 ## Offline Configuration
 
@@ -142,10 +124,9 @@ Then upload a test file through the web UI.
 - Cannot download YouTube videos
 - Cannot use cloud LLM providers or cloud ASR providers
 - Cannot auto-update models
-- Cannot provision (or re-provision) the native diarizer's weights on the air-gapped machine —
-  build the package with `scripts/build-offline-package.sh` and a valid `HUGGINGFACE_TOKEN` so
-  `models/diar-native/` ships already populated (see above), or accept the automatic fallback
-  to the in-process PyAnnote engine
+- Cannot provision (or re-provision) the engine models on the air-gapped machine: build the
+  package with `./scripts/download-models.sh` so `models/engine/` ships already verified (see above)
+
 ## Next Steps
 
 - [Docker Compose Installation](./docker-compose.md)

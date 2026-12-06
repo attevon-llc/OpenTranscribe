@@ -36,10 +36,9 @@ available depends on the variant you install.
 ### Full (GPU)
 
 The default install. Whisper (faster-whisper) transcribes on the GPU, and speaker detection on
-this server uses the engine the administrator chose: the diar-native sidecar (the default) or
-in-process PyAnnote. Users can still pick a cloud provider for either step in Settings.
+this server uses the Rust engine (`ot-engine`, [Engine](../operations/engine-preview.md)). Users can still pick a cloud provider for either step in Settings.
 
-If the diar-native sidecar cannot serve a file, the full image falls back to in-process PyAnnote, which is slower, and logs a warning for each run. To fail the task instead of falling back, turn on **Require Diarization Sidecar** (Settings, Speaker Identification, Speaker Engine) or set `ENGINE_DIARIZER_REQUIRE_SIDECAR=true`; see [environment variables](../configuration/environment-variables.md).
+There is no fallback: if the engine cannot serve a file, the task fails with a clear error and is retried.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash

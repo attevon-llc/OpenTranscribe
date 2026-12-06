@@ -207,8 +207,8 @@ list (otherwise a multi-hour, resumable API-driven step).
      the pinned versions live there, not here)
 3. **Downloads** AI models inside the backend image via `scripts/download-models.py`: Whisper
    model, PyAnnote diarization models, NLTK data, sentence-transformers, OpenSearch ML models,
-   the native diarizer (`diar-native`) export, and the password blocklist
-4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/diar-native overlays,
+   the engine models (`engine`), and the password blocklist
+4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/engine-gpu overlays,
    `.env.example`, `frontend/nginx.conf`) and the scripts
 5. **Creates** checksums, `package-info.json` and the compressed archive (multi-threaded `xz -9`)
 
@@ -237,14 +237,13 @@ opentranscribe-offline-v{version}/
 ├── docker-images/                      # one <image>.tar per image ('/' and ':' become '_'), plus metadata.json
 ├── models/                             # Pre-downloaded AI models
 │   ├── huggingface/  torch/  nltk_data/  sentence-transformers/
-│   ├── diar-native/  password-blocklist/
+│   ├── engine/  password-blocklist/
 │   └── model_manifest.json
 ├── config/
 │   ├── docker-compose.yml
 │   ├── docker-compose.offline.yml
 │   ├── docker-compose.gpu-scale.yml
-│   ├── docker-compose.diar-native.yml
-│   ├── docker-compose.diar-native-gpu.yml
+│   ├── docker-compose.engine-gpu.yml
 │   └── nginx.conf
 ├── scripts/
 │   └── common.sh
@@ -946,9 +945,9 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `verify_vendored.py` | Verifies or generates `MANIFEST.json` for a vendored copy of repo documents. |
 | `update-a11y-baseline.py` | Prints paste-ready lines for `backend/tests/e2e/a11y-allowlist.txt`. |
 | `dev-test-auth-config.py` | Reads/writes one boolean `auth_config` row for `run-dev-tests.sh`. |
-| `testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/diar-native-expected.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
+| `testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
 | `tests/test-publish-platforms.sh`, `tests/test-scan-not-a-pass.sh`, `tests/test-verify-apply-mutant.sh` | Offline tests for the publish-platform table, the scan exit codes and the mutant-apply helper (the first two are pre-commit hooks). |
-| `lite-smoke.sh`, `gpu-scale-smoke.sh`, `diar-native-smoke.sh`, `verify-diar-native-e2e.sh` | Smoke checks for `--lite`/`--cpu`, `--gpu-scale` and the native diarizer deployments. |
+| `lite-smoke.sh`, `gpu-scale-smoke.sh` | Smoke checks for `--lite`/`--cpu` and `--gpu-scale` deployments. |
 | `test-download-recovery.sh`, `test-playlist-recovery-fix.sh`, `test-search-indexing-recovery.sh` | Recovery-path verification scripts; need the stack up. |
 | `test-watch-e2e.sh`, `setup-watch-source-test-data.sh` | Watch-source end-to-end test and its test-data seeder (needs `--with-watch`). |
 | `pki/setup-test-pki.sh`, `pki/generate-test-env.sh`, `pki/test-pki-auth.sh`, `pki/run-pki-e2e-leg.sh`, `pki/nginx-pki-dev.conf` | Test PKI generation, env/overlay generation, curl smoke test, the e2e matrix leg, and the dev nginx config. |

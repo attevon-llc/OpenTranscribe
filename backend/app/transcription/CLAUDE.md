@@ -5,10 +5,9 @@
 Whisper transcription and speaker diarization, plus the hardware-adaptive config that decides
 where each stage runs. Called from `app/tasks/transcription/`.
 
-Diarization has **two engines**: the out-of-process `diar-native` sidecar (Rust/ONNX, the coded
-default) and the in-process PyAnnote fork (the failover, and the only other registered backend).
-Read the diarization section below before assuming which one served a given job — several shipped
-topologies silently run the fallback.
+Diarization is served by the Rust engine (`ot-engine`, in every stack; no fallback). The sections
+below that still describe the `diar-native` sidecar or the in-process PyAnnote failover are the
+Python pipeline being retired; see the engine paragraph under the diarization section.
 
 ## Whisper model selection
 
@@ -62,21 +61,16 @@ nothing.
 - The native client is a duck-typed drop-in: same `diarize()` / `embed_window()` /
   `unload_model()` surface, and `embed_window` never raises into the caller.
 
-**The sidecar** (`docker-compose.diar-native.yml`, service `diar-native`): the *shared* backend
-image with its CMD replaced by `diar-server`, listening on `:8701`, reading ONNX/PLDA artifacts
-exported from `pyannote/speaker-diarization-community-1` out of `DIAR_NATIVE_MODELS_DIR`. It
-holds **~2.2 GB of warm ORT arena** on `DIAR_NATIVE_GPU` (defaulting to `GPU_DEVICE_ID`, never a
-bare 0) once it has served a request — a separate process's footprint, not the worker's.
-⚠️ That figure was **~4.1 GB** everywhere in this repo until it was measured: `diar-server 0.3.1`
-holds 2,248 MiB idle where the pre-0.3.1 binary held 4,762 MiB, both with
-`SPEAKRS_LAZY_SESSIONS=1`, so the halving is the binary, not the flag. Re-measure with
-`nvidia-smi --query-compute-apps` rather than trusting any number written here.
-
-`docker-compose.diar-native.yml` is **CPU-safe on its own** — no device reservation, `DIAR_MODE`
-defaults to `cpu`. The nvidia reservation and the `cuda` override live in
-`docker-compose.diar-native-gpu.yml`, loaded alongside the GPU overlay, so a CPU-only or `--lite`
-host can run the sidecar (#660). One binary serves both devices (`/healthz` advertises
-`supported_devices: ["cuda","cpu"]`).
+**The engine** (service `ot-engine` in `docker-compose.yml`; GPU reservation in
+`docker-compose.engine-gpu.yml`, loaded whenever the nvidia runtime is present and the stack is not
+lite / `--cpu`): the Rust engine is in every stack and is the only processing path. It replaced the
+`diar-native` sidecar (`docker-compose.diar-native*.yml`, `--with-diar-native`, `DIAR_NATIVE_GPU`:
+all removed). The worker's `DIAR_NATIVE_URL` is `http://ot-engine:8710` (the name is historical).
+Its card is `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1; never GPU 0); its models are in
+`${MODEL_CACHE_DIR}/engine` (`./scripts/download-models.sh`); readiness is
+`./opentr.sh engine healthcheck --ready`. A missing or unready engine fails jobs visibly. Page:
+`docs-site/docs/operations/engine-preview.md`. The sections below that still say "sidecar" or
+describe the in-process fallback predate this and are being retired with the Python pipeline.
 
 **Per-request device routing (issue #679).** `/diarize` and `/embed_window` both accept an
 optional `"device": "cpu"|"cuda"` field, but the sidecar's request structs have no

@@ -311,7 +311,7 @@ Tasks are separated into queues by resource type to prevent resource contention:
 
 Four further queues exist for specific topologies: `cpu-transcribe` (lightweight per-file Whisper, drained by the CPU worker), `gpu-transcribe` / `gpu-diarize` (the optional gpu-split workers), and the default `celery` queue (drained by the NLP worker). That makes twelve declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
 
-Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and, the `diar-native` sidecar (added by `docker-compose.diar-native.yml`) that serves speaker detection and voiceprint embedding.
+Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and `ot-engine`, the Rust engine that serves speaker detection and voiceprint embedding (and search embeddings). The engine is a service in `docker-compose.yml`, in every stack, with its GPU reservation in `docker-compose.engine-gpu.yml` and no fallback: a missing or unready engine fails jobs visibly.
 
 This separation ensures GPU workers are never blocked waiting for a download to complete, and CPU-intensive postprocessing does not compete with GPU transcription for worker slots.
 

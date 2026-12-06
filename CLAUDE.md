@@ -77,7 +77,7 @@ Caching: COPY layers are content-hashed. If a change isn't picked up, touch a fi
 
 ## Project Overview
 
-Containerized transcription app: **WhisperX** (transcription, 100+ languages) + **PyAnnote** (diarization, with our optimized fork) + optional LLM features. Service inventory lives in `docker-compose.yml`; stacks in the package manifests.
+Containerized transcription app: **WhisperX** (transcription, 100+ languages) + **PyAnnote** (diarization, with our optimized fork) + optional LLM features. The v0.8.0 Rust engine (`ot-engine`, a service in `docker-compose.yml`) is in every stack and is the only processing path: no `--with-engine` flag, no sidecar, no fallback (a missing or unready engine fails jobs visibly). Its secret file is created by every launcher; page: `docs-site/docs/operations/engine-preview.md`. Service inventory lives in `docker-compose.yml`; stacks in the package manifests.
 
 ## Development Commands
 
@@ -283,7 +283,7 @@ System tool at `~/bin/browser-tools/browse.js` — opens URL, runs actions (`fil
 
 ## Model Caching
 
-Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. Search embeddings come from the engine; there is no OpenSearch model cache.
+Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. The engine's models live in `${MODEL_CACHE_DIR}/engine` (mounted at `/models/engine`); provision them with `./scripts/download-models.sh`, check with `./opentr.sh engine healthcheck --ready`. Search embeddings come from the engine; there is no OpenSearch model cache.
 
 Models persist across rebuilds (~2.5 GB total). Permissions auto-fixed by `./opentr.sh` startup; manual fix: `./scripts/fix-model-permissions.sh` (chowns to `$CONTAINER_UID_GID`, default **1000:999** — the non-root `appuser`, whose GID is 999 because the Dockerfile uses `groupadd -r`; issue #580).
 

@@ -529,9 +529,9 @@ orchestrator you can run more, provided the deployment does three things:
    the media-bucket setup) are elected through Redis, so one replica per rollout runs each.
    The old warning on this page, that concurrent `search_index_maintenance` dispatches could
    corrupt a reindex, was about these steps before they were elected.
-3. **Native diarizer models are provisioned once.** If replicas share the diar-native models
-   directory, set `DIAR_NATIVE_AUTO_PROVISION=false` on them and export the models once, so
-   two replicas never write the same files.
+3. **Engine models are provisioned once.** Replicas share one `ENGINE_MODELS_DIR`; provision it
+   once with `./scripts/download-models.sh` before starting them, so replicas never write the
+   same files, and check each engine with `./opentr.sh engine healthcheck --ready`.
 
 Multi-replica operation is not yet part of the release test matrix. Scaling the **workers**
 (`REDACTION_CONCURRENCY`, additional Celery worker replicas, `--gpu-scale` on a checkout's

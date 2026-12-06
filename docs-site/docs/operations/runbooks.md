@@ -924,9 +924,9 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/huggingface/hub/models--Systran--faster-whis
 # Clear PyAnnote speaker models (the in-process fallback engine)
 rm -rf ${MODEL_CACHE_DIR:-./models}/torch/pyannote/
 
-# Clear the diar-native speaker engine's exported models (DIAR_NATIVE_MODELS_DIR if set);
-# the backend exports them again on its next start
-rm -rf ${MODEL_CACHE_DIR:-./models}/diar-native/
+# Clear the engine's models (ENGINE_MODELS_DIR if set); the engine is not ready and jobs
+# fail until they are provisioned again with ./scripts/download-models.sh
+rm -rf ${MODEL_CACHE_DIR:-./models}/engine/
 
 # Clear sentence transformer models
 rm -rf ${MODEL_CACHE_DIR:-./models}/sentence-transformers/

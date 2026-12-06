@@ -1,44 +1,48 @@
 ---
-title: Engine (preview)
-description: Run the v0.8.0 Rust engine beside the stack, provision its models offline, and check it
+title: Engine
+description: The v0.8.0 Rust engine that runs every stack, how it picks its GPU, its secret and models, and how to check it
 ---
 
-# Engine (preview)
+# Engine
 
-`ot-engine` is the v0.8.0 Rust service that takes over the diarization and speaker-embedding hop.
-The Python side keeps its APIs, routing and Celery jobs; only the call that used to go to the
-diar-native sidecar goes to the engine. **Nothing changes unless you ask**: in this preview the
-engine is opt-in and the sidecar stays the default.
+`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, diarization and
+speaker embeddings (and the search embeddings). It is the only processing path in every stack
+(dev, prod, nginx, PKI, offline, lite). There is no Python media or ML pipeline behind it and no
+fallback: if the engine is missing or not ready, jobs fail visibly with the engine's error instead
+of being served by something else. The Python side keeps its APIs, routing and Celery jobs.
 
 ## Start it
 
 ```bash
-./opentr.sh engine models pull --set diar            # once: fetch the pinned models (see below)
-./opentr.sh start dev --with-engine                  # CPU-safe on its own
-./opentr.sh start dev --with-engine --gpu-device 1   # the engine and the other AI workers on GPU 1
-./opentr.sh start dev --fresh try1 --with-engine     # an isolated copy of the whole stack
+./scripts/download-models.sh                          # once: provision the engine models (see below)
+./opentr.sh start dev                                 # the engine starts with the stack
+./opentr.sh start dev --gpu-device 1                  # the engine and the other AI workers on GPU 1
+./opentr.sh start dev --fresh try1                    # an isolated copy of the whole stack
 ```
 
-The flag adds `docker-compose.engine.yml`, and `docker-compose.engine-gpu.yml` next to the GPU
-overlay when an NVIDIA runtime is present. It sets `DIAR_NATIVE_URL=http://ot-engine:8710` on the
-backend and the workers, because the engine serves the sidecar's routes (`/diarize`,
-`/embed_window`, `/healthz`, `/readyz`). Both set the same variable, so `--with-engine` together
-with `--with-diar-native` exits 2, and `--with-engine` stops the sidecar from auto-loading.
-`--no-engine` is the explicit off.
+`ot-engine` is a service in `docker-compose.yml`. There is no flag to turn it on or off
+(`--with-engine`, `--no-engine`, `--with-diar-native`, `--no-diar-native` and `--diar-native-gpu`
+are removed, and so is the diar-native sidecar). The backend and every Celery worker carry
+`DIAR_NATIVE_URL=http://ot-engine:8710` (the variable name is historical; it now always points at
+the engine), `OT_ENGINE_INTERNAL_SECRET_FILE` and the compose secret `ot_engine_internal_secret`.
+`docker-compose.engine-gpu.yml` adds the GPU reservation whenever the NVIDIA runtime is present and
+the stack is not lite or `--cpu`; otherwise the engine runs on CPU.
 
 | Detail | Behaviour |
 |---|---|
 | Port | None published. The engine listens on `:8710` (HTTP) and `:8711` (gRPC) inside the compose network. |
-| GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1). `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused by `./opentr.sh`, and the engine itself refuses to open it: opentr.sh passes the card and the forbidden cards as PCI bus ids (`gpu.declared`, `gpu.forbidden`), which the engine checks against the identity the driver reports. |
+| GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1), reserved through `docker-compose.engine-gpu.yml`. `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused by `./opentr.sh`, and the engine itself refuses to open it: opentr.sh passes the card and the forbidden cards as PCI bus ids (`gpu.declared`, `gpu.forbidden`), which the engine checks against the identity the driver reports. |
 | Shared card | While the Python worker still runs Whisper on the same card, set `ENGINE_RESERVED_EXTERNAL_MB` so the engine's VRAM budget accounts for it. |
 | `--fresh` | The service, the spool volume, the secret file, the models directory and the image tag are all per deployment, under `.fresh/<name>/engine/`. |
-| `rebuild-backend` | Keeps the engine overlay of a deployment that has the engine, so rebuilt workers keep their URL. |
+| Image | Prod: `davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}`; `./opentr.sh start prod --build` builds it. Offline: the same name, `pull_policy: never`. Dev builds `opentranscribe-engine:dev` (`OT_ENGINE_IMAGE` overrides; `ENGINE_BUILD_JOBS` limits build parallelism). |
 
 ## The internal secret
 
 The engine refuses a call to its compatible routes without `Authorization: Bearer <secret>`. The
 secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created
-on first use and never printed; `OT_ENGINE_SECRET_FILE` moves it). Compose mounts it as a secret on
+only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher
+(`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer and the Windows
+`run_opentranscribe.bat`) creates it before `docker compose up`, which fails if the file is missing. Compose mounts it as a secret on
 the engine and on every service that calls it, and `OT_ENGINE_INTERNAL_SECRET_FILE` names the
 mount for the Python clients. It is never an environment variable.
 
@@ -55,9 +59,11 @@ network.
 ./opentr.sh engine models status              # verified | stale | unverified | failed, with the command to run
 ```
 
-`scripts/download-models.sh` runs the same two steps when the engine image is built (set
-`OT_ENGINE_MODELS=false` to skip, `true` to require it). Files land in
-`<MODEL_CACHE_DIR>/engine/speakrs/<revision>/`.
+The engine models live in `${MODEL_CACHE_DIR:-./models}/engine` (`ENGINE_MODELS_DIR` moves it),
+mounted at `/models/engine`. `./scripts/download-models.sh` provisions them (it pulls, exports and
+verifies every set); the commands above do the same by hand for one set. `verify` writes
+`engine-provision.json` in that directory. `./opentr.sh start` warns loudly when it is missing, and
+the engine does not become ready until the models are verified.
 
 | State | Meaning |
 |---|---|
@@ -81,7 +87,7 @@ is left, and `./opentr.sh engine config print --effective` and
 `ot-engine config check <file> --deny-pending` show them. The `rtx3080ti-12g` profile has none
 left: each value carries the measurement row, date, command and figure it came from.
 
-`./opentr.sh start dev --with-engine --with-engine-sweep` mounts
+`./opentr.sh start dev --with-engine-sweep` (never automatic) mounts
 `engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**. As an operator
 file it overrides the profile, measured values included, so use it only for functional tests on a
 card whose profile still has pending values; numbers taken with it are not release numbers.
@@ -94,7 +100,7 @@ exactly `minio:9000`; link-local addresses (the cloud metadata address) stay ref
 
 ```bash
 ./opentr.sh engine healthcheck            # the process is serving
-./opentr.sh engine healthcheck --ready    # models verified and loaded; exits 1 while degraded
+./opentr.sh engine healthcheck --ready    # models verified and loaded; exits 1 while degraded (the readiness check)
 ./opentr.sh engine selftest               # the checks that need the container or a GPU
 ./opentr.sh engine config print --effective
 ```
@@ -113,6 +119,5 @@ name with `--fresh <name>` (the engine publishes no port); `--dry-run` prints th
 
 ## Measuring with it
 
-`BENCH_DIAR_ENGINE=engine ./opentr.sh bench phase ti_solo --smoke` puts the engine in the bench
-stack in place of the sidecar and asserts that every file was served by it; a level served by
-PyAnnote, or by the other engine, is recorded as a fallback.
+`./opentr.sh bench phase ti_solo --smoke` asserts that every file was served by the engine
+(`ot-engine/speakrs`); a level served by anything else is recorded as a fallback.

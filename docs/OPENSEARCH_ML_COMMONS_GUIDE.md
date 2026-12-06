@@ -1,6 +1,6 @@
 # OpenSearch ML Commons Integration Guide
 
-> **v0.8.0 (FD-7):** the engine embeds search text by default (`SEARCH_EMBEDDING_PROVIDER=remote`). The app no longer downloads, mounts (`/ml-models`) or registers an ML Commons model itself: with `SEARCH_EMBEDDING_PROVIDER=opensearch` it only ADOPTS the model the cluster already has and deploys it if needed. `ensure_model_deployed`, `register_model_from_local`, `get_local_model_path` and `can_register_offline`, which some samples below still call, were removed. To put a model on a cluster, use the admin Register action (`ml_model_service.register_model`, then `deploy_model`).
+> **v0.8.0 (FD-7):** the engine embeds search text by default (`SEARCH_EMBEDDING_PROVIDER=remote`). The app no longer downloads, mounts (`/ml-models`) or registers an ML Commons model itself: with `SEARCH_EMBEDDING_PROVIDER=opensearch` it only ADOPTS the model the cluster already has and deploys it if needed. `ensure_model_deployed`, `register_model_from_local`, `get_local_model_path` and `can_register_offline` were removed; the samples below use the adopt and register paths that remain. To put a model on a cluster, use the admin Register action (`ml_model_service.register_model`, then `deploy_model`).
 
 ## Overview
 
@@ -1033,10 +1033,8 @@ service = get_ml_model_service()
 # 1. Configure ML Commons settings
 service.configure_ml_settings()  # Enable ML on all nodes
 
-# 2. Register model (from local or remote)
-model_id = service.ensure_model_deployed(
-    "huggingface/sentence-transformers/all-MiniLM-L6-v2"
-)
+# 2. Adopt the model the cluster already has (the app never registers one by itself)
+model_id = service.find_model_by_name("huggingface/sentence-transformers/all-MiniLM-L6-v2")
 
 # 3. Create ingest pipeline
 from app.services.search.pipelines import ensure_neural_ingest_pipeline
@@ -1060,10 +1058,8 @@ async def startup_event():
 
     service = get_ml_model_service()
 
-    # Ensure default model is deployed
-    model_id = service.ensure_model_deployed(
-        settings.OPENSEARCH_NEURAL_MODEL
-    )
+    # Adopt the default model if the cluster already has it
+    model_id = service.find_model_by_name(settings.OPENSEARCH_NEURAL_MODEL)
 
     if model_id:
         logger.info(f"Default model deployed: {model_id}")
@@ -1094,10 +1090,9 @@ settings_service.set_setting(
 #### Process for Switching Models
 
 ```python
-# 1. Deploy new model
-new_model_id = service.ensure_model_deployed(
-    "huggingface/sentence-transformers/all-mpnet-base-v2"
-)
+# 1. Register and deploy the new model (the admin Register action does the same)
+new_model_id = service.register_model("huggingface/sentence-transformers/all-mpnet-base-v2")
+service.deploy_model(new_model_id)
 
 # 2. Update settings; the next ensure_neural_ingest_pipeline() sees the drift and recreates
 #    the pipeline with the new model
@@ -1463,10 +1458,9 @@ curl -X GET "localhost:9200/_plugins/_ml/models/_search"
 # 2. Check model registration task status
 # Look at logs: docker logs opentranscribe-opensearch
 
-# 3. Try registering from local file (if available)
-model_id = service.register_model_from_local(
-    "huggingface/sentence-transformers/all-MiniLM-L6-v2"
-)
+# 3. Register again through the admin Register action
+#    (ml_model_service.register_model, then deploy_model)
+model_id = service.register_model("huggingface/sentence-transformers/all-MiniLM-L6-v2")
 
 # 4. Increase timeout in ml_model_service.py
 _REGISTRATION_MAX_WAIT = 600  # 10 minutes instead of 5
@@ -1479,10 +1473,11 @@ _REGISTRATION_MAX_WAIT = 600  # 10 minutes instead of 5
 **Solution**:
 ```python
 # 1. Use smaller model
-model_id = service.ensure_model_deployed(
+model_id = service.register_model(
     "huggingface/sentence-transformers/all-MiniLM-L6-v2"  # 384-dim
     # instead of all-mpnet-base-v2 (768-dim)
 )
+service.deploy_model(model_id)
 
 # 2. Increase JVM memory allocation (docker-compose.yml)
 environment:
@@ -1775,7 +1770,7 @@ results = search_transcripts(
 )
 
 # Manage models
-model_id = service.ensure_model_deployed("huggingface/sentence-transformers/all-MiniLM-L6-v2")
+model_id = service.find_model_by_name("huggingface/sentence-transformers/all-MiniLM-L6-v2")  # adopt
 ensure_neural_ingest_pipeline(model_id)
 status = service.get_model_status(model_id)
 ```

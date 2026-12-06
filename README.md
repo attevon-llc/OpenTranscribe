@@ -41,7 +41,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Recording Controls**: Pause/resume recording with duration tracking and quality settings
 
 ### 👥 **Smart Speaker Management**
-- **Automatic Speaker Diarization**: Identify different speakers with the native diarization engine (the diar-native sidecar, built on the `pyannote/speaker-diarization-community-1` weights) by default, with the in-process PyAnnote v4 pipeline as automatic failover; or detect speakers with a cloud provider
+- **Automatic Speaker Diarization**: Identify different speakers with the Rust engine (`ot-engine`, a reimplementation of the `pyannote/speaker-diarization-community-1` pipeline) in every stack, with no fallback; or detect speakers with a cloud provider
 - **Speaker Overlap Detection**: Detect and handle multiple simultaneous speakers with advanced PyAnnote v4 capabilities
 - **Diarization Boundary Correction**: Word-boundary smoothing (default on; on the one hand-labeled podcast clip it was measured on, word speaker error rate fell 77% with the native engine and 33% with PyAnnote, see [Boundary Correction](docs-site/docs/features/boundary-correction.md)) collapses short wrong-speaker islands at turn boundaries, plus an opt-in acoustic backchannel re-check that re-embeds disputed words by voiceprint — both tuned live by a super admin under Settings → Speaker Identification → Speaker Engine (no restart)
 - **Cross-Video Speaker Recognition**: AI-powered voice fingerprinting to identify speakers across different media files
@@ -283,7 +283,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **WhisperX** - Advanced speech recognition with 100+ language support
 - **large-v3-turbo Model** - Default fast transcription model, much faster than large-v3
 - **Native Word-Level Timestamps** - Always-on via faster-whisper cross-attention DTW (no separate alignment model needed)
-- **Native diarization engine (diar-native)** - Default speaker diarization sidecar, with **PyAnnote v4** as the in-process failover
+- **Rust engine (`ot-engine`)** - Speaker diarization and embeddings in every stack; no fallback
 - **Faster-Whisper** - Optimized inference engine
 - **Multi-Provider LLM Integration** - Support for vLLM, OpenAI, Ollama, Anthropic Claude, OpenRouter, and Amazon Bedrock
 - **Local LLM Support** - Privacy-focused processing with vLLM and Ollama
@@ -384,7 +384,7 @@ cd opentranscribe
 ```
 
 The Docker images are available on Docker Hub as separate repositories:
-- `davidamacey/opentranscribe-backend`: CUDA backend image (also used for the API, every Celery worker, beat, flower and the diar-native sidecar)
+- `davidamacey/opentranscribe-backend`: CUDA backend image (also used for the API, every Celery worker, beat, flower)
 - `davidamacey/opentranscribe-backend-lite`: CPU-only backend image used by `--lite` installs (cloud ASR)
 - `davidamacey/opentranscribe-frontend`: Frontend service
 - `davidamacey/opentranscribe-docs`: Bundled documentation site
@@ -463,7 +463,7 @@ GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from D
 
 # Example: GPU 2 (A6000) runs 4 parallel workers; GPU 0/1 handle other tasks
 ```
-**Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below the diar-native sidecar's `DIAR_NATIVE_MAX_INFLIGHT`, or the extra jobs just queue on the sidecar.
+**Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below `DIAR_NATIVE_MAX_INFLIGHT` (the engine's concurrent diarization requests), or the extra jobs just queue on the engine.
 
 **Option B — GPU Split** (transcription and diarization on separate GPUs):
 ```bash
@@ -902,7 +902,7 @@ OpenTranscribe automatically downloads and caches AI models for optimal performa
 ├── torch/                # PyTorch cache (PyAnnote diarization models)
 ├── nltk_data/
 ├── sentence-transformers/
-└── diar-native/          # native diarization engine artifacts
+└── engine/               # engine models (./scripts/download-models.sh)
 ```
 
 **Custom Cache Location:**

@@ -31,16 +31,46 @@ pub fn package_dir() -> TestResult<PathBuf> {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct GoldenToken {
+    pub is_space: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct GoldenStep {
+    pub action: usize,
+    #[serde(default)]
+    pub valid: Vec<usize>,
+    #[serde(default)]
+    pub scores: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct GoldenParse {
+    pub heads: Vec<usize>,
+    pub deps: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct Golden {
+    pub id: String,
+    pub tokens: Vec<GoldenToken>,
     pub attrs: BTreeMap<String, Vec<u64>>,
     #[serde(default)]
     pub tok2vec: BTreeMap<String, String>,
     #[serde(default)]
     pub tagger_scores: String,
+    pub tags: Vec<String>,
     #[serde(default)]
     pub parser_tokvecs: String,
+    pub parser_steps: Vec<GoldenStep>,
+    pub parse_projective: GoldenParse,
+    pub heads: Vec<usize>,
+    pub deps: Vec<String>,
+    pub sent_starts: Vec<i8>,
     #[serde(default)]
     pub ner_tok2vec: BTreeMap<String, String>,
+    pub ner_steps: Vec<GoldenStep>,
+    pub ents: Vec<(usize, usize, String)>,
 }
 
 impl Golden {
@@ -57,6 +87,10 @@ impl Golden {
                 is_space: col("IS_SPACE", i) != 0,
             })
             .collect()
+    }
+
+    pub fn is_space(&self) -> Vec<bool> {
+        self.tokens.iter().map(|t| t.is_space).collect()
     }
 }
 

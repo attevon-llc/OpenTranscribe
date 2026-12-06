@@ -14,12 +14,21 @@
 
 use std::path::PathBuf;
 
+pub mod arc_eager;
+pub mod greedy;
 pub mod hash;
 pub mod layers;
+pub mod moves;
+pub mod ner;
+pub mod nonproj;
 pub mod parser_model;
+pub mod pipeline;
+pub mod state;
 pub mod tagger;
 pub mod thinc_bytes;
 pub mod tok2vec;
+
+pub use pipeline::{Entity, NnDoc, NnPipeline};
 
 /// Everything that can go wrong reading a model package or running it.
 #[derive(Debug, thiserror::Error)]

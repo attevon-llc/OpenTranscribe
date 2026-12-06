@@ -1,7 +1,8 @@
-//! Parity of `ot-spacy-nn` against spaCy 3.8.18 / thinc 8.3.14 (`scripts/spacy_oracle/dump_nn.py`,
-//! goldens in `tests/fixtures`).
+//! Parity of `ot-spacy-nn` against spaCy 3.8.18 / thinc 8.3.14 on the committed goldens
+//! (`tests/fixtures/goldens`, written by `scripts/spacy_oracle/dump_nn.py`).
 //!
-//! The tests that need the model weights are ignored by default and run with
+//! `replay` needs only the committed `moves` files and runs everywhere. The tests that need the
+//! model weights (`params`, `layers`, `end_to_end`) are ignored by default and run with
 //! `OT_SPACY_PACKAGE_DIR` pointing at an unpacked `en_core_web_sm-3.8.0` directory:
 //!
 //! ```text
@@ -10,5 +11,7 @@
 //! ```
 
 mod common;
+mod end_to_end;
 mod layers;
 mod params;
+mod replay;

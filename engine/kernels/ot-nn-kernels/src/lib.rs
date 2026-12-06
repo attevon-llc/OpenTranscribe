@@ -24,3 +24,8 @@
 #![feature(f16)]
 
 pub mod common;
+
+#[cfg(feature = "nattn")]
+pub mod nattn;
+#[cfg(feature = "nembed")]
+pub mod nembed;

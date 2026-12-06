@@ -39,5 +39,19 @@ max_abs = 1e-5
 [classes.probability]
 max_abs = 1e-4
 
-# Kernels are listed by the commit that adds each, with the class that fits.
-[kernels]
+# Kernels, with the class that fits.
+
+# The fused BERT/RoBERTa/DeBERTa embedding: the layer norm is wenc_layernorm's arithmetic over
+# an FP32 sum (word + type + position), so wenc_layernorm's K-1 limits (ot-whisper's file).
+[kernels.nembed_ln]
+class = "accumulation_order"
+max_scaled_excess = 5e-8
+max_rel_l2 = 1.9e-5
+max_differing_fraction = 1.2e-3
+
+# Same algorithm and rounding points as wattn_enc_flash_f16, judged against reference::attn.
+[kernels.nattn_flash_lens_h64]
+class = "fused"
+
+[kernels.nattn_flash_lens_h32]
+class = "fused"

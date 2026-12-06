@@ -7,6 +7,8 @@
 //! ([`ot_whisper::kernels::leg`]), so a row means the same in both legs. Each area's cases are in
 //! their own file.
 
+pub mod attn;
+pub mod embed;
 pub mod shared;
 
 use std::path::Path;
@@ -48,11 +50,15 @@ impl LegTolerances {
 pub enum Area {
     /// `wenc_layernorm` and `wattn_enc_flash_f16` through the `nn` runtime.
     Shared,
+    /// `nembed`.
+    Embed,
+    /// `nattn`.
+    Attn,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 1] = [Self::Shared];
+    pub const ALL: [Self; 3] = [Self::Shared, Self::Embed, Self::Attn];
 }
 
 /// Every case of `areas`, in order.
@@ -69,6 +75,8 @@ pub fn run_areas(
     for area in areas {
         rows.extend(match area {
             Area::Shared => shared::rows(runtime, &tolerances.whisper)?,
+            Area::Embed => embed::rows(runtime, &tolerances.nn)?,
+            Area::Attn => attn::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

@@ -48,12 +48,16 @@ enum Command {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum AreaArg {
     Shared,
+    Nembed,
+    Nattn,
 }
 
 impl From<AreaArg> for Area {
     fn from(arg: AreaArg) -> Self {
         match arg {
             AreaArg::Shared => Self::Shared,
+            AreaArg::Nembed => Self::Embed,
+            AreaArg::Nattn => Self::Attn,
         }
     }
 }

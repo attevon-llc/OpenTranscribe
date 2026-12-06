@@ -111,7 +111,7 @@ class VramPeak(threading.Thread):
         return self.peak_mib
 
 
-def _request(features: frozenset[str], path: str) -> Any:
+def _request(features: frozenset[str], path: str, family: str, model: str, reroute: bool) -> Any:
     from app.engine_client._gen import engine_pb2 as pb
     from app.engine_client.request_builder import EngineJobInputs, build_job_request
 
@@ -122,19 +122,22 @@ def _request(features: frozenset[str], path: str) -> Any:
         bucket='unused',
         key='unused',
         snapshot={**SNAPSHOT, 'request_gender': 'jobs.gender' in features},
-        family='whisper',
-        model=MODEL,
-        allow_reroute=False,
+        family=family,
+        model=model,
+        allow_reroute=reroute,
     )
     req = build_job_request(inputs, secret='baseline3', engine_features=features)
     req.source.CopyFrom(pb.Source(scratch_path=path))
     return req
 
 
-def _submit(client: Any, features: frozenset[str], path: str) -> tuple[Any, float]:
+def _submit(
+    client: Any, features: frozenset[str], path: str, ask: argparse.Namespace
+) -> tuple[Any, float]:
     started = time.perf_counter()
     result = None
-    for event in client.submit(_request(features, path), timeout_s=4 * 3600):
+    request = _request(features, path, ask.family, ask.model, ask.allow_reroute)
+    for event in client.submit(request, timeout_s=4 * 3600):
         if event.HasField('result'):
             result = event.result
     if result is None:
@@ -160,7 +163,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         walls: dict[str, float] = {}
 
         def one(rid: str, path: str, out: Path = out, walls: dict[str, float] = walls) -> None:
-            result, wall = _submit(client, features, path)
+            result, wall = _submit(client, features, path, a)
             (out / f'{rid}.pb').write_bytes(result.SerializeToString())
             walls[rid] = wall
 
@@ -210,6 +213,7 @@ def _doc(rid: str, result: Any, words: list, turns: list, meta: dict) -> dict:
             **meta,
             'asr_provider': p.asr_provider,
             'asr_model': p.asr_model,
+            'asr_routing_reason': p.asr_routing_reason,
             'diarization_provider': p.diarization_provider,
         },
         'duration_s': result.audio_duration_s,
@@ -378,6 +382,23 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument('--gpu', type=int, required=True)
     r.add_argument('--engine-pid', type=int, required=True)
     r.add_argument('--audio', action='append', required=True, help='<recording id>=<scratch path>')
+    r.add_argument(
+        '--family',
+        choices=('whisper', 'auto', 'parakeet'),
+        default='whisper',
+        help='the family asked for (default whisper: the LN-D legs)',
+    )
+    r.add_argument(
+        '--model',
+        default=None,
+        help='an engine model id inside the family (default: whisper-large-v3-turbo for '
+        'whisper, the family default otherwise)',
+    )
+    r.add_argument(
+        '--allow-reroute',
+        action='store_true',
+        help='ON_UNSUPPORTED_REROUTE instead of FAIL (the app sends it for an unnamed model)',
+    )
     r.add_argument('--out', type=Path, required=True)
     h = sub.add_parser('hyp', help='ot-parity-hyp/v1 files through the app finalize')
     h.add_argument('--out', type=Path, required=True)
@@ -385,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument('--out', type=Path, required=True)
     t.add_argument('--v070', type=Path, required=True)
     a = ap.parse_args(argv)
+    if a.cmd == 'run' and a.model is None:
+        a.model = MODEL if a.family == 'whisper' else ''
     return {'run': cmd_run, 'hyp': cmd_hyp, 'table': cmd_table}[a.cmd](a)
 
 

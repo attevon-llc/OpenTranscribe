@@ -40,8 +40,41 @@ def _run(*args: str) -> subprocess.CompletedProcess[str]:
 def test_the_runner_documents_itself() -> None:
     done = _run("--help")
     assert done.returncode == 0
-    for flag in ("--gpu", "--engine-bin", "--operator-file", "--secret-file", "--out"):
+    for flag in (
+        "--gpu",
+        "--engine-bin",
+        "--operator-file",
+        "--secret-file",
+        "--out",
+        "--family",
+        "--model",
+        "--allow-reroute",
+    ):
         assert flag in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("family", "reroute", "enum_family", "enum_policy"),
+    [
+        ("whisper", False, "ASR_FAMILY_WHISPER", "ON_UNSUPPORTED_FAIL"),
+        ("parakeet", False, "ASR_FAMILY_PARAKEET", "ON_UNSUPPORTED_FAIL"),
+        ("auto", True, "ASR_FAMILY_AUTO", "ON_UNSUPPORTED_REROUTE"),
+    ],
+)
+def test_the_request_asks_for_the_family_and_reroute_policy_given(
+    family: str, reroute: bool, enum_family: str, enum_policy: str
+) -> None:
+    from app.engine_client._gen import engine_pb2 as pb
+
+    request = engine_baseline3._request(
+        frozenset({"jobs.asr", "jobs.assembly", "jobs.diarize"}),
+        "/scratch/a.wav",
+        family,
+        "",
+        reroute,
+    )
+    assert request.asr.family == getattr(pb, enum_family)
+    assert request.asr.on_unsupported == getattr(pb, enum_policy)
 
 
 @pytest.mark.parametrize("gpu", ["0", "0,1", "x", ""])

@@ -79,7 +79,8 @@ class V070PyannoteProducer:
             from app.transcription.config import TranscriptionConfig
             from app.transcription.diarizer import SpeakerDiarizer
 
-            config = TranscriptionConfig.from_environment(diarization_device=self.device)
+            # The dataclass defaults are the app's (speakers 1..20); from_environment() reads the DB.
+            config = TranscriptionConfig(diarization_device=self.device)
             diarizer = SpeakerDiarizer(config)
             diarizer.load_model()
             self._diarizer = diarizer

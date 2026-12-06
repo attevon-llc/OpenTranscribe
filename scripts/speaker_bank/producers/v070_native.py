@@ -80,7 +80,7 @@ class V070NativeProducer:
 
         samples = audio.read_wav(recording.audio_path)
         client = diarizer_native.NativeSpeakerDiarizer(
-            TranscriptionConfig.from_environment(), base_url=self.base_url
+            TranscriptionConfig(), base_url=self.base_url
         )
         client.load_model()
         out, wav = client._post_own_copy(samples, diarizer_native._diarize_budget_s(samples), False)

@@ -14,8 +14,10 @@ pub mod v1 {
         clippy::allow_attributes_without_reason,
         clippy::missing_errors_doc,
         clippy::too_many_lines,
+        unused_qualifications,
         reason = "prost and tonic emit allow attributes, undocumented `Result`-returning client \
-                  methods and a long server dispatch `call` in generated code"
+                  methods, a long server dispatch `call` and fully qualified `std` paths in \
+                  generated code"
     )]
     include!(concat!(env!("OUT_DIR"), "/ot_engine.v1.rs"));
 }

@@ -18,6 +18,13 @@
     clippy::panic,
     reason = "test helpers outside #[test] fns: any failure must fail the test"
 )]
+#![expect(
+    unreachable_pub,
+    clippy::derive_partial_eq_without_eq,
+    reason = "the modules below are the kernel crate's own source files, included by #[path]; \
+              their `pub` items and derives are that crate's, and `cargo xtask kernels check` pins \
+              their text"
+)]
 
 #[path = "../../../kernels/ot-whisper-kernels/src/wsearch/pure/beam.rs"]
 mod beam;

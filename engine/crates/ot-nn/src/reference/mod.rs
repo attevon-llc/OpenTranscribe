@@ -17,3 +17,4 @@ pub mod lstm;
 pub mod pool;
 pub mod relbias;
 pub mod scale;
+pub mod span;

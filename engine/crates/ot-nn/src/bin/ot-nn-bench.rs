@@ -81,6 +81,7 @@ enum AreaArg {
     Npool,
     Nhead,
     Nlstm,
+    Nspan,
 }
 
 impl From<AreaArg> for Area {
@@ -93,6 +94,7 @@ impl From<AreaArg> for Area {
             AreaArg::Npool => Self::Pool,
             AreaArg::Nhead => Self::Head,
             AreaArg::Nlstm => Self::Lstm,
+            AreaArg::Nspan => Self::Span,
         }
     }
 }

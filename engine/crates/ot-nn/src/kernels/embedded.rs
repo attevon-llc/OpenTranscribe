@@ -134,3 +134,8 @@ pub(crate) const fn nlstm() -> AreaPtx {
             ),
         )
 }
+
+/// The embedded variants of the `nspan` area (source-only: embeds nothing).
+pub(crate) const fn nspan() -> AreaPtx {
+    AreaPtx::EMPTY
+}

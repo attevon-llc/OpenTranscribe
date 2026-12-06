@@ -188,6 +188,7 @@ project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled 
 | `npool` | sm75 | `npool_mean` (masked), `npool_cls_tanh`, `npool_l2norm` |
 | `nhead` | sm75 | `nhead_sigmoid`, `nhead_softmax` (rows of at most 64 logits) |
 | `nlstm` | sm75 | `nlstm_recurrence`: one cooperative, persistent launch per LSTM direction, hidden width a launch parameter (GLiNER's BiLSTM, 384), per-item lengths as `pack_padded_sequence`; `W_hh` staged in shared memory while it fits, read from global memory past that. `ot_nn::kernels::lstm::BiLstm` runs the layer: the input projection as one cuBLASLt plan for both directions, then the two recurrences, together on a side stream when both grids fit the device |
+| `nspan` | sm75 | `nspan_first_subtoken`: rows of the encoder output picked by an index table (GLiNER's first sub-token per word and `<<ENT>>` row per label; zeros for -1); `nspan_markerv0`: `SpanMarkerV0`'s first `out_project` layer per span as `relu(A[s] + B[s + k] + bias)`, where `A` and `B` are the layer's two input halves applied once per word by cuBLASLt (the layer is linear in `[start ‖ end]`) |
 
 Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
 (`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);

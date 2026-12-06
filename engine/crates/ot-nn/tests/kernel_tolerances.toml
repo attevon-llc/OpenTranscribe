@@ -163,3 +163,16 @@ class = "recurrence"
 max_rel_l2 = 5.1e-5
 max_differing_fraction = 1.13e-2
 reason = "the projection GEMM's FP32 accumulation order over 768 inputs moves more outputs across an FP16 rounding boundary than the recurrence alone (measured 5.6e-3 differing, rel L2 2.5e-5 on sm_86)"
+
+# GLiNER's span glue (lane RF-E4; GPU 1, RTX 3080 Ti, 2026-12-06, kernel built offline).
+
+# A row gather. E-1 and emulated: bit-equal (0 of 197,376).
+[kernels.nspan_first_subtoken]
+class = "exact"
+
+# Three FP32 values summed (start half + end half + bias), the ReLU, one rounding to FP16. E-1
+# and emulated: 0 of 5,898,240 differ on FP16-valued inputs; on FP32 products an FP32 sum can sit
+# an FP32 ulp from the f64 one and cross an FP16 rounding edge, by 1 ulp, so the class's limits
+# stay. Every planted defect is past 15,000 ulp (kernel_numerics).
+[kernels.nspan_markerv0]
+class = "one_rounding"

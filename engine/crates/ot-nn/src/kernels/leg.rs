@@ -15,6 +15,7 @@ pub mod lstm;
 pub mod pool;
 pub mod relattn;
 pub mod shared;
+pub mod span;
 
 use std::path::Path;
 
@@ -68,11 +69,13 @@ pub enum Area {
     Head,
     /// `nlstm`: the recurrence and the bidirectional layer around it.
     Lstm,
+    /// `nspan`: GLiNER's gathers and span sum.
+    Span,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Shared,
         Self::Embed,
         Self::Attn,
@@ -80,6 +83,7 @@ impl Area {
         Self::Pool,
         Self::Head,
         Self::Lstm,
+        Self::Span,
     ];
 }
 
@@ -109,6 +113,7 @@ pub fn run_areas(
             Area::Pool => pool::rows(runtime, &tolerances.nn)?,
             Area::Head => head::rows(runtime, &tolerances.nn)?,
             Area::Lstm => lstm::rows(runtime, &tolerances.nn)?,
+            Area::Span => span::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

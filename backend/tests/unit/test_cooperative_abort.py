@@ -251,6 +251,14 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "One HTTP DELETE to the engine's playback cache; it never constructs an Engine stage, "
         "so no checkpoint is reachable."
     ),
+    "app.tasks.playback_migration::media.retire_legacy_playback_renditions": (
+        "Pages media_file rows, probes originals and deletes stored objects; it never constructs "
+        "an Engine stage, so no checkpoint is reachable."
+    ),
+    "app.tasks.playback_migration::media.backfill_playback_profiles": (
+        "Pages media_file rows and probes originals; it never constructs an Engine stage, so no "
+        "checkpoint is reachable."
+    ),
     "app.tasks.playback_rendition::media.create_playback_rendition": (
         "Downloads an original, runs one ffprobe and one ffmpeg AAC encode, uploads the "
         "result; it never constructs an Engine stage, so no checkpoint is reachable."

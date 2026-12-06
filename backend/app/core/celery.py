@@ -166,6 +166,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.waveform_generation",
         "app.tasks.playback_rendition",
         "app.tasks.playback_purge",
+        "app.tasks.playback_migration",
         "app.tasks.summarization",
         "app.tasks.analytics",
         "app.tasks.cleanup",

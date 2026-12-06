@@ -148,6 +148,12 @@ PLAYBACK_UNKNOWN_DURATION_SEGMENTS = 20_000
 #: before the proxy gives up.
 PLAYBACK_PROXY_READ_TIMEOUT_S = 35.0
 PLAYBACK_PROXY_MAX_CONNECTIONS = 16
+#: One-time playback migration (``tasks/playback_migration``): ``SystemSettings`` keys whose value
+#: ``"true"`` records that a pass reached the end of the library. An administrator deletes the row
+#: to run a pass again.
+PLAYBACK_LEGACY_RETIRE_DONE_KEY = "playback_legacy_retire_done"
+PLAYBACK_PROFILE_BACKFILL_DONE_KEY = "playback_profile_backfill_done"
+PLAYBACK_MIGRATION_BATCH = 100
 #: Rough cost of content auditing, shown in the admin help text (governance plan 3.4): an
 #: event is ~0.8 KB; with de-dup an active user writes ~34 KB a day.
 AUDIT_EVENT_BYTES_ESTIMATE = 800

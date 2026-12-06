@@ -85,6 +85,10 @@ class LocalAsrModel:
         commercial_use: Whether the licence allows commercial use.
         acceptance_required: Whether the operator must accept the licence first.
         licence_url: Where the licence text is.
+        licence_sha256: The licence version an acceptance must name: the sha256 of the licence
+            file the manifest set pins (``[sets.<engine_id>.acceptance]``). Empty unless
+            ``acceptance_required``; ``scripts/generate-engine-model-catalog.py --check`` keeps it
+            equal to the manifest.
         vram_weights_mb: Size of the weights in memory, in MB (a hint).
         engine_served: Whether the engine serves it (its config has a ``[models.<engine_id>]``
             table), which requires a manifest set: its own, or ``<engine_id>-native`` for a
@@ -118,6 +122,7 @@ class LocalAsrModel:
     acceptance_required: bool
     licence_url: str
     vram_weights_mb: int
+    licence_sha256: str = ""
     is_default: bool = False
     engine_served: bool = False
     native_source: tuple[str, str] | None = None

@@ -1,0 +1,58 @@
+ot-pii reproduces the behaviour of Microsoft Presidio's pattern recognizers as OpenTranscribe
+v0.7.0 configures them, and of the libraries they call (python-phonenumbers, tldextract). No
+source file is copied; the cited functions are reimplemented and tested against recorded runs of
+the originals (scripts/pii_oracle/). The data the recognizers carry is recorded from the Python
+packages by scripts/pii_oracle/gen_data.py into data/:
+
+  data/presidio.json         patterns, scores, context words, flags and IBAN country formats of
+                             presidio-analyzer 2.2.366 (MIT)
+  data/phone_metadata.json   libphonenumber metadata and module patterns as python-phonenumbers
+                             9.0.43 loads them (Apache-2.0)
+  data/public_suffix_list.dat  the Public Suffix List snapshot bundled with tldextract 5.4.0,
+                             copied verbatim (Mozilla Public License 2.0; its header carries the
+                             notice and the list's version)
+  data/python_unicode.json   CPython 3.12.3's and the regex 2026.11.19 module's answers for the
+                             Unicode predicates used here, derived from the Unicode Character
+                             Database (Unicode License v3, https://www.unicode.org/license.txt)
+
+Presidio 2.2.366 (https://github.com/microsoft/presidio, presidio-analyzer)
+  analyzer_engine.py, entity_recognizer.py (remove_duplicates), pattern_recognizer.py,
+  context_aware_enhancers/lemma_context_aware_enhancer.py, nlp_engine/nlp_artifacts.py,
+  predefined_recognizers/generic/{credit_card,email,iban,ip,phone}_recognizer.py,
+  predefined_recognizers/country_specific/us/{us_bank,us_ssn}_recognizer.py
+
+  MIT License
+
+  Copyright (c) Microsoft Corporation.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE
+
+python-phonenumbers 9.0.43 (https://github.com/daviddrysdale/python-phonenumbers), a port of
+Google's libphonenumber (https://github.com/google/libphonenumber)
+  phonenumberutil.py (parse, is_valid_number and their helpers), phonenumbermatcher.py
+  Copyright (C) 2009-2011 The Libphonenumber Authors. Licensed under the Apache License,
+  Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+
+tldextract 5.4.0 (https://github.com/john-kurkowski/tldextract)
+  tldextract.py (suffix_index, _extract_netloc, _decode_punycode), remote.py (lenient_netloc),
+  suffix_list.py (extract_tlds_from_suffix_list)
+  Copyright (c) 2013-2026, John Kurkowski. BSD 3-Clause License.
+
+CPython 3.12 ipaddress.py (ip_interface and IPv6 address parsing)
+  Copyright (c) 2001 Python Software Foundation. Python Software Foundation License Version 2.

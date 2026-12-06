@@ -32,6 +32,7 @@ members = [
   "crates/ot-encoder-bench",
   "crates/ot-spacy-nn",
   "crates/ot-spacy",
+  "crates/ot-pii",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -138,11 +139,6 @@ seccompiler = { version = "=0.5.0", default-features = false }
 landlock = "=0.4.8"
 libc = "=0.2.191"
 
-# L2-0: the Silero VAD on ONNX Runtime, CPU only. `load-dynamic` opens libonnxruntime at run
-# time, so the build neither downloads nor links it; `api-17` accepts ONNX Runtime 1.17 or newer.
-# Docs: https://docs.rs/ort/2.0.0-rc.15/ort/ (load-dynamic, init_from, Session, TensorRef)
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-17"] }
-
 # L1-E: diarization and Embed. speakrs 0.8.1 with no default features: `online` (Hugging Face
 # downloads) stays off, so the serving path has no download code at all (D2). The backend
 # feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.
@@ -170,6 +166,15 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
 # (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
 fancy-regex = "=0.21.0"
+# RF-P1: Punycode decoding of `xn--` labels for the email suffix check (tldextract's
+# `_decode_punycode`); already in the tree through `url`.
+# Docs: https://docs.rs/idna/1.1.0/idna/punycode/fn.decode_to_string.html
+idna = "=1.1.0"
+# RF-P1: Rust's own `\w` and `\d` (the tables the `regex` crate matches with), to know on which
+# characters they differ from Python's `regex` module; already in the tree through `regex`.
+# Docs: https://docs.rs/regex-syntax/0.8.12/regex_syntax/fn.parse.html ;
+# https://docs.rs/regex-syntax/0.8.12/regex_syntax/hir/struct.ClassUnicode.html
+regex-syntax = "=0.8.12"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
@@ -191,6 +196,7 @@ ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
 ot-spacy-nn = { path = "crates/ot-spacy-nn" }
+ot-spacy = { path = "crates/ot-spacy" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

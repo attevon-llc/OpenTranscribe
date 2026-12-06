@@ -19,6 +19,7 @@ from bench_parallel.backend_api import (
     UPLOADED_UUIDS,
     db_query,
     delete_uploaded_files,
+    get_app_identity,
     get_benchmark_files,
     get_valid_token,
 )
@@ -325,6 +326,8 @@ def main():
     print('\nAuthenticating...')
     token = get_valid_token()
     print('Authenticated.')
+    identity['app'] = get_app_identity()
+    print(f'Application under test: {identity["app"]}')
 
     # Connect to Redis
     r = redis.from_url(load_redis_url(), decode_responses=False)

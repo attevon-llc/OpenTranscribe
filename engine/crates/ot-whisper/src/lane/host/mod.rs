@@ -22,6 +22,7 @@ use super::device::{
 };
 use super::state::{LaneShape, ctl, flag, gstate};
 use crate::align::AlignMatrix;
+use crate::input::WindowSource;
 use crate::reference::align::{AlignItem, post, token_prob};
 
 /// The lane state as host arrays, one field per buffer of plan section 5.0 (the K/V caches
@@ -314,17 +315,26 @@ impl<S: RowStepper> LaneDevice for HostLane<S> {
 
     fn encode_segment(
         &mut self,
-        features: &[&[f32]],
+        inputs: &[&WindowSource],
         slots: &[usize],
         segment: usize,
     ) -> Result<(), LaneError> {
         self.launches.push(Launch::Encode {
-            windows: features.len(),
+            windows: inputs.len(),
             segment,
             segments: 1,
         });
-        for (f, slot) in features.iter().zip(slots) {
-            let window = self.stepper.encode(f)?;
+        for (input, slot) in inputs.iter().zip(slots) {
+            let window = match input {
+                WindowSource::Features(f) => self.stepper.encode(f)?,
+                WindowSource::Pcm(w) => {
+                    let n_mels = self
+                        .stepper
+                        .mel_bins()
+                        .ok_or_else(|| LaneError::Device("this stepper reads no audio".into()))?;
+                    self.stepper.encode(&w.host_features(n_mels)?)?
+                }
+            };
             let target = self
                 .slots
                 .get_mut(*slot)

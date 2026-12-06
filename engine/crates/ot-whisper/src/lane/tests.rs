@@ -7,6 +7,7 @@ use super::host::{HostLane, RowStepper};
 use super::state::{LaneShape, flag, gstate};
 use super::*;
 use crate::align::AlignMatrix;
+use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use crate::vocab::SpecialTokens;
@@ -54,7 +55,7 @@ fn logit_rules() -> LogitRules {
 /// A window of exactly `steps` decisions (the step limit of a 2-token prompt).
 fn window(steps: u32, width: usize, tag: u32) -> LaneWindow<u32> {
     LaneWindow {
-        features: Arc::from(Vec::new()),
+        input: Arc::<[f32]>::from(Vec::new()).into(),
         prompt: PROMPT.to_vec(),
         search: WindowSearch {
             rules: logit_rules(),
@@ -272,7 +273,12 @@ impl LaneDevice for Stuck {
     fn encode_segments(&self, windows: usize) -> usize {
         self.0.encode_segments(windows)
     }
-    fn encode_segment(&mut self, f: &[&[f32]], s: &[usize], seg: usize) -> Result<(), LaneError> {
+    fn encode_segment(
+        &mut self,
+        f: &[&WindowSource],
+        s: &[usize],
+        seg: usize,
+    ) -> Result<(), LaneError> {
         self.0.encode_segment(f, s, seg)
     }
     fn write_groups(&mut self, writes: &[GroupWrite]) -> Result<(), LaneError> {

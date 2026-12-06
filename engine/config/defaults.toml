@@ -237,5 +237,3 @@ live_open_max_batch = 1
 # faster-whisper 1.2.1's Silero v6 model (faster_whisper/assets/silero_vad_v6.onnx), checked by
 # sha256 when it loads.
 model = "/models/engine/vad/silero_vad_v6.onnx"
-# The ONNX Runtime library; empty uses ORT_DYLIB_PATH, then libonnxruntime.so on the loader path.
-ort_library = ""

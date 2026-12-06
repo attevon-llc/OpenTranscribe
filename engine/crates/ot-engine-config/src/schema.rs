@@ -36,14 +36,12 @@ pub struct EngineConfig {
     pub vad: VadConfig,
 }
 
-/// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, feature `vad-ort`).
+/// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VadConfig {
     /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
     pub model: String,
-    /// The ONNX Runtime library; empty uses `ORT_DYLIB_PATH`, then `libonnxruntime.so`.
-    pub ort_library: String,
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).

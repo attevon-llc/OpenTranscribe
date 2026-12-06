@@ -91,7 +91,7 @@ fn run_lane(
         while lane.free_groups() > 0 {
             let Some(i) = queue.next() else { break };
             let window = LaneWindow {
-                features: Arc::clone(&inputs[i].0),
+                input: Arc::clone(&inputs[i].0).into(),
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
                 align: None,
@@ -226,7 +226,7 @@ fn the_lane_picks_the_most_likely_language_with_its_soft_max_probability() -> Te
         let want_p = (best_logit - max).exp() / sum;
 
         let window = LaneWindow {
-            features: Arc::from(feats),
+            input: Arc::<[f32]>::from(feats).into(),
             prompt: language_prompt(manifest),
             search: search.clone(),
             align: None,

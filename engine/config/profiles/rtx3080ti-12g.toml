@@ -1,23 +1,141 @@
 # GPU profile rtx3080ti-12g: RTX 3080 Ti 12 GB, sm_86, the gate card.
-# Every number that depends on an M0 row stays pending until docs/benchmark-results/v080/
-# go-no-go.md (L0-G item 3a) exists; `config check` lists them. Only what differs from
-# defaults.toml is set here.
+# Only what differs from defaults.toml is set.
+#
+# Every value below was measured, on this development host's RTX 3080 Ti (nvidia-smi index 1,
+# PCI 04:00, CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1) on 2026-12-05 by the
+# engine-startable lane, with the existing harnesses in tools/engine-spikes/ (built
+# `cargo build --release --locked`, spike-diar with `--features cuda-rtx30`) over the owner's
+# baseline-3 files (Karpathy full 3991 s, AMI ES2004a 1049 s, AMI IS1009a 839 s;
+# docs/benchmark-corpus/parity_baseline3.json) and two real videos from benchmark/test_audio/.
+# Two figures come from the repo's own VRAM study on the RTX A6000 (docs/whisper-vram-profile/,
+# 2026-04-26) because GPU 1 was held by other stacks when their rerun here was due; their
+# comments say so. Each comment names its row, the command and the figure. SHARED LOAD: every row ran under
+# `flock -s` beside other lanes (1-minute load 24 to 41, the wave-7 stack resident on the card),
+# so the timing-derived values are re-checked in the quiet timing window (M0 phase B); the VRAM
+# and accuracy values do not depend on load.
 
 [gpu]
 kernel_tier = "sm86"
-# L0-G item 3a: the card minus what other processes hold.
-vram_budget_mb = { pending = "L0-G item 3a" }
-# L0-G item 3a.
-headroom_mb = { pending = "L0-G item 3a" }
-# L0-G item 3a: the Python GPU worker shares this card in Waves 1-2.
-reserved_external_mb = { pending = "L0-G item 3a" }
+# L0-G item 3a, 2026-12-05, measured by `nvidia-smi -i 1 --query-gpu=memory.total,memory.reserved`:
+# 12288 MiB total minus 380 MiB the driver reserves = 11908 MiB the processes on the card can
+# use. No display runs on this card.
+vram_budget_mb = 11908
+# L0-G item 3a, 2026-12-05, measured by the same whisper_batch_diag sweep as reserved_external_mb:
+# one batch class more in the worker (8 -> 12) adds 928 MiB at peak. This card reports 11.77 GiB,
+# just under the 12 GB step of hardware_detection._batch_for_model, so a worker that reads it as
+# 12 GB or sets BATCH_SIZE takes the next class; the headroom absorbs it. speakrs' own peak did
+# not move between runs (S1), so the engine's leases add no fragmentation slack of their own.
+headroom_mb = 928
+# L0-G item 3a, measured by `python -m app.scripts.whisper_batch_diag --model large-v3-turbo`
+# (NVML, 100 ms; docs/whisper-vram-profile/, RTX A6000, 2026-04-26): the Python GPU worker that
+# still runs Whisper in Waves 1-2 peaks at 5269 MiB with large-v3-turbo at batch 8, the batch
+# hardware_detection picks for this card (11.77 GiB); that figure includes its CUDA context and
+# the pyannote models it preloads. The same harness rerun on this card on 2026-12-05 read NVML
+# device 0, not the card it ran on (app.utils.nvml_monitor ignores CUDA_VISIBLE_DEVICES), so only
+# its timings are this card's; the per-process rerun waited for GPU 1, which other stacks held.
+reserved_external_mb = 5270
 
-# LN-D: the native Whisper lane on sm_86, the geometry the baseline-3 runs measured (8 groups of
-# 5 rows, a check every 8 steps, step graphs). LN-H tunes these.
-[models.whisper-large-v3-turbo.native]
-graphs = true
-steps_per_check = 8
+[decode]
+# S8, 2026-12-05, measured by `spike-demux --result S8.json s8 --files <seed_t1_309s mp4>
+# <seed_t2_2588s mp4> karpathy_full.wav --parallel 6 --isolated` (host ffmpeg 6.1.1): one
+# decoder gives 208x real time on the 5-min MP4 and 257x on the 43-min MP4 (80 and 168 audio s
+# per CPU s); 6 in parallel give 916x and 885x. Diarization consumes ~500x real time on this
+# card (S1 below), so 3 decoders (3 x 208x = 624x before the 73-85% parallel efficiency
+# measured at 6) are the fewest that keep it fed. The isolated (sandboxed) cases could not
+# start on this host (user namespaces refused, EPERM); their overhead is re-measured in the
+# engine image.
+concurrency = 3
 
-[models.whisper-large-v3-turbo.native.lane]
-groups = 8
-width = 5
+[models.speakrs-community1]
+# S4, 2026-12-05, measured by `spike-embed-drift --mode s4` over 134 windows generated from the
+# baseline-3 reference RTTMs (`--mode gen-windows`): FP32 against TF32 cosine min 0.9999975,
+# p1 0.9999989 (n 134), above the 0.999 floor the plan sets for choosing TF32; DER through
+# `scripts/score_diar_parity.py` is unchanged (AMI collar 0.25: 0.1857 FP32, 0.1859 TF32;
+# Karpathy 0.0822 both) and TF32 runs 475-498x against FP32's 333x real time (S1). The v4
+# sidecar reference leg (py/embed_reference.py) needs a running sidecar and is not in this row.
+embedding_math = "tf32"
+
+[models.speakrs-community1.vram]
+# S1, 2026-12-05, measured by the size of the two networks speakrs loads
+# (`segmentation-3.0.safetensors` 5,897,576 B + `wespeaker-multimask-tail.safetensors`
+# 26,527,656 B at the pinned revision, held as stored): 31 MiB, rounded up.
+weights_mb = 33
+# S1, 2026-12-05, measured by `spike-speakrs-diarize --corpus-file baseline3.json --mode cuda
+# --math tf32 --batch-files 1|2|3` (NVML, 100 ms): peak 2593 MiB above the card's level before
+# the process started, the same in all four TF32 runs (2337 MiB with FP32); minus the weights.
+# It includes the CUDA context and the speakrs arenas.
+workspace_mb = 2560
+
+[models.speakrs-community1.diar]
+# S1, 2026-12-05, measured by `spike-speakrs-diarize ... --math tf32 --batch-files 1` (two runs:
+# 475x and 498x real time) against `--batch-files 2` (521x) and `--batch-files 3` (519x): the
+# gain is within the run-to-run spread of single files, so one file per unit.
+max_files_per_unit = 1
+# S14, 2026-12-05, measured by the same S1 runs: with one file per unit a unit is full when its
+# file arrives, so it never waits; any delay is pure latency.
+max_queue_delay_us = 0
+
+[models.speakrs-community1.embed]
+# S4b, 2026-12-05, measured by `spike-embed-drift --mode s4b --math tf32 --corpus-file
+# baseline3.json`: tiled-to-10 s against native-length cosine is p50 0.326 (min -0.14, n 71) for
+# windows under 10 s, so the two rules give different vectors; the migration rule's tiled vector
+# against speakrs' inline speaker_centroids() is p50 0.958 (min 0.821 for a 10 s speaker,
+# n 11 speakers). Inline centroids come from speakrs' own 10 s chunks, so tiling matches them.
+window_rule = "tile_to_10s"
+# S14, 2026-12-05, measured by `spike-batching-diar --model embedding --math tf32 --requests 400
+# --loads 0.5,0.9` on karpathy_full.wav: back-to-back throughput is flat over batch size (420,
+# 420, 369, 416, 418, 419 windows/s for 1, 2, 4, 8, 16, 32) and the knee is 1 at both loads.
+max_windows_per_unit = 1
+# S14, 2026-12-05, measured by the same run: at load 0.5 and batch 1 a 0 ms delay gives p95 queue 5.8 ms against
+# 9.5 ms at 10 ms, with the same throughput (207/s); no delay buys throughput.
+max_queue_delay_us = 0
+
+[models.whisper-large-v3-turbo.vram]
+# S7, 2026-12-05, measured by the size of the CTranslate2 float16 weights the worker loads
+# (mobiuslabsgmbh/faster-whisper-large-v3-turbo model.bin, 1,617,884,929 B = 1543 MiB), held as
+# stored with compute type float16. Lazy, so not summed into the budget.
+weights_mb = 1545
+# S3, measured by `whisper_batch_diag --batch-sizes 2,4,8,12,16,24,32` (docs/whisper-vram-profile/,
+# RTX A6000, 2026-04-26, recorded 2026-12-05): CTranslate2's peak above the loaded model at batch
+# 12 (max_batch below) is 6197 - 3371 = 2826 MiB; the pool grows ~928 MiB per 4-8 windows and
+# does not depend on the card. Re-measured on this card with the S7/S3 per-process rerun.
+workspace_mb = 2830
+
+[models.whisper-large-v3-turbo.batching]
+# S14, 2026-12-05, measured by `python -m app.scripts.whisper_batch_diag --audio
+# karpathy_full.wav --model large-v3-turbo --batch-sizes 1,4,8,12,16 --compute-type float16`
+# (CTranslate2 4.8.4, the library the ct2 backend links, beam 5): 36.5x, 47.0x, 66.2x, 87.5x and
+# 89.8x real time; 12 is the smallest batch within 5% of the best.
+preferred_batch_sizes = [12]
+# S14, 2026-12-05, measured by the same run: the knee, 12.
+max_batch = 12
+# S14, 2026-12-05, measured by the same run: one batch of 12 windows computes in ~3.8 s
+# (45.6 s / 11 batches), and a file's windows arrive together, so a batch fills without waiting;
+# 0 is Triton's own default. The arrival-sweep leg (`spike-batching-asr ct2`) needs ct2rs built
+# with CUDA and cuDNN, which this host does not have; it re-checks this in the -ct2 image.
+max_queue_delay_us = 0
+
+[models.parakeet-tdt-0_6b-v3.vram]
+# S7, 2026-12-05, measured by the size of the pinned scriptrs bundle
+# (avencera/parakeet-tdt-0.6b-v3-cuda at 01ffcdb6, model.safetensors 2,508,444,512 B in FP32)
+# held as FP16, scriptrs' default encoder precision: 1196 MiB.
+weights_mb = 1200
+# S7, 2026-12-05, measured by `spike-batching-asr --batches 1,2,4,8,16,32 --delays-ms 0,2,5,10
+# --loads 0.5,0.9 --cell-seconds 5 --files karpathy_full.wav scriptrs --model v3` (NVML,
+# 100 ms): process peak 3774 MiB with the scheduler built at max_batch 32 (decoder_rows 64),
+# minus the weights; it includes the CUDA context.
+workspace_mb = 2580
+
+[models.parakeet-tdt-0_6b-v3.batching]
+# S14, 2026-12-05, measured by the same spike-batching-asr run: saturated throughput at the cap
+# of 32 is 62.4 windows/s against 17.9/s for single windows (compute p50 56 ms), and it fits the
+# VRAM above. The run's arrival cells never formed a batch (mean batch 1.0 in all 48 cells, so
+# no knee was found); the per-batch-size long-form sweep (`spike-parakeet long-form
+# --batch-size 1,4,8,16,32`) that narrows the knee waited for GPU 1.
+preferred_batch_sizes = [32]
+# S14, 2026-12-05, measured by the same run: 32, the measured saturated cap.
+max_batch = 32
+# S14, 2026-12-05, measured by the same run: a delay of 2-10 ms formed no batch (mean batch 1.0)
+# and raised compute p95 (65 ms at 0 ms, up to 160 ms at 5 ms with cap 2); a file's windows
+# arrive together, so 0, Triton's default.
+max_queue_delay_us = 0

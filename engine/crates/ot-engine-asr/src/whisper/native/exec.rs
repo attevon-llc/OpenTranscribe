@@ -254,7 +254,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         let duration = job.windows.get(index as usize).map_or(0.0, |w| w.1);
         let h2d_bytes = (samples * 2 + features.len() * 2) as u64;
         let window = LaneWindow {
-            features: Arc::from(features),
+            input: Arc::<[f32]>::from(features).into(),
             prompt: job.prompt.tokens.clone(),
             search: job.search.clone(),
             align: Some(AlignRequest {
@@ -375,11 +375,12 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             })
             .collect();
         let window = LaneWindow {
-            features: Arc::from(detection_features(
+            input: Arc::<[f32]>::from(detection_features(
                 &features,
                 &frames,
                 self.features.n_mels(),
-            )),
+            ))
+            .into(),
             prompt: ot_whisper::lid::language_prompt(self.text.manifest()),
             search: self.lid_search.clone(),
             align: None,

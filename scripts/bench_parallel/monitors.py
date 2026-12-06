@@ -13,6 +13,23 @@ from bench_parallel.models import CpuSample, VramSample
 logger = logging.getLogger(__name__)
 
 
+def parse_vram_line(text: str, timestamp: float) -> VramSample:
+    """One ``memory.used,memory.total,memory.free,utilization.gpu,temperature.gpu`` csv line.
+
+    The driver on this host reports the temperature with decimals (``75.94``), so it is a float;
+    the memory and utilization columns are whole numbers.
+    """
+    parts = [p.strip() for p in text.strip().split(',')]
+    return VramSample(
+        timestamp=timestamp,
+        used_mb=int(parts[0]),
+        total_mb=int(parts[1]),
+        free_mb=int(parts[2]),
+        utilization_pct=int(parts[3]),
+        temp_c=float(parts[4]),
+    )
+
+
 class VramMonitor:
     """Background thread that samples GPU VRAM via nvidia-smi."""
 
@@ -53,15 +70,7 @@ class VramMonitor:
                 timeout=5,
             )
             if result.returncode == 0:
-                parts = [p.strip() for p in result.stdout.strip().split(',')]
-                return VramSample(
-                    timestamp=time.time(),
-                    used_mb=int(parts[0]),
-                    total_mb=int(parts[1]),
-                    free_mb=int(parts[2]),
-                    utilization_pct=int(parts[3]),
-                    temp_c=int(parts[4]),
-                )
+                return parse_vram_line(result.stdout, time.time())
         except (subprocess.SubprocessError, OSError, ValueError, IndexError):
             logger.warning('nvidia-smi VRAM sample failed', exc_info=True)
         return None

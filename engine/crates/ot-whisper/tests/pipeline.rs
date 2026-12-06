@@ -72,7 +72,7 @@ fn job_window<T>(job: u64, index: u32, last: bool, steps: u32, tag: T) -> TestRe
         index,
         last,
         window: LaneWindow {
-            features: Arc::from(Vec::new()),
+            input: Arc::<[f32]>::from(Vec::new()).into(),
             prompt: vec![3, 5],
             search: WindowSearch {
                 rules: rules()?,

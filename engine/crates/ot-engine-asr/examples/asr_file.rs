@@ -14,7 +14,7 @@
 //!
 //! Real backends register in [`backend_for`]: Parakeet behind the feature `parakeet`, Whisper
 //! behind `ct2` / `ct2-cuda`. `--vad silero` needs `--silero-model` (faster-whisper 1.2.1's
-//! `silero_vad_v6.onnx`) and ONNX Runtime (`--ort-library` or `ORT_DYLIB_PATH`).
+//! `silero_vad_v6.onnx`); the VAD is native Rust, nothing else is needed.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +26,7 @@ use ot_engine_asr::{
     AsrBackend, AsrError, AsrOptions, PcmRead, PcmSource, Segment, Submission, Task, WindowPlanner,
     WindowResult, WindowSpec, validate_words, window_channel,
 };
-use ot_engine_vad::silero::{SileroOptions, SileroV6};
+use ot_engine_vad::silero::SileroV6;
 use ot_engine_vad::testing::EnergyVad;
 use ot_engine_vad::{DEFAULT_BLOCK_FRAMES, SAMPLE_RATE, VadModel, VadScan};
 use serde_json::{Value, json};
@@ -38,7 +38,7 @@ type BoxError = Box<dyn std::error::Error>;
 /// How the speech probabilities are computed.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Vad {
-    /// Silero v6 on ONNX Runtime, the engine's VAD.
+    /// Silero v6, the engine's native CPU VAD.
     Silero,
     /// A frame-energy stand-in that needs no model; for the fake backend only.
     Energy,
@@ -62,9 +62,6 @@ struct Args {
     /// silero_vad_v6.onnx (for `--vad silero`).
     #[arg(long)]
     silero_model: Option<PathBuf>,
-    /// libonnxruntime; default `ORT_DYLIB_PATH`, then the loader path.
-    #[arg(long)]
-    ort_library: Option<PathBuf>,
     /// The hypothesis's recording_id; default the file stem.
     #[arg(long)]
     recording_id: Option<String>,
@@ -145,11 +142,7 @@ fn vad_model(args: &Args) -> Result<Box<dyn VadModel>, BoxError> {
                 .silero_model
                 .as_deref()
                 .ok_or("--vad silero needs --silero-model")?;
-            let opts = SileroOptions {
-                ort_library: args.ort_library.clone(),
-                ..SileroOptions::default()
-            };
-            Ok(Box::new(SileroV6::load(path, &opts)?))
+            Ok(Box::new(SileroV6::load(path)?))
         }
     }
 }

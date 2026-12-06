@@ -88,12 +88,23 @@ def view_nlp(directory: Path) -> dict[str, Any]:
     return {row['id']: row for rows in _outputs(directory)['nlp'].values() for row in rows}
 
 
+def view_vad_probs(directory: Path) -> dict[str, dict[str, float]]:
+    """Per recording, the speech probability of each 512-sample frame, keyed by frame index."""
+    files = _outputs(directory)['files']
+    return {n: {str(i): p for i, p in enumerate(f['probs'])} for n, f in files.items()}
+
+
+def view_vad_regions(directory: Path) -> dict[str, Any]:
+    return {n: f['regions'] for n, f in _outputs(directory)['files'].items()}
+
+
 def _scores(view: Callable, **kw: Any) -> list[tuple[str, Callable, dict[str, Any]]]:
     return [('scores', view, kw)]
 
 
 _TOX = {'abs_tol': 2e-3, 'thresholds': (0.5, 0.7, 0.9), 'tie_tol': 2e-3}
 _RERANK = {'abs_tol': 2e-2, 'gap_tol': 2e-2}
+_VAD = {'abs_tol': 1e-4, 'thresholds': (0.5,), 'tie_tol': 1e-4}  # plan 3.1 row 4
 _PRESIDIO = {'threshold': 0.0, 'score_tol': 1e-9, 'tie_tol': 0.0}
 
 # target -> everything the runner needs. ``model_dir`` names the oracle cache directory (the model id
@@ -151,6 +162,11 @@ TARGETS: dict[str, dict[str, Any]] = {
         'oracle': 'oracle_presidio.py', 'oracle_args': [], 'model_dir': 'spacy-en-core-web-sm',
         'tier': 'A', 'rust_tool': 'OT_SPACY_EXAMPLE',
         'comparisons': [('exact', view_nlp, {})],
+    },
+    'silero-vad': {
+        'oracle': 'oracle_vad.py', 'oracle_args': [], 'model_dir': 'silero-vad', 'tier': 'A',
+        'rust_tool': 'OT_VAD_PARITY',
+        'comparisons': [('scores', view_vad_probs, _VAD), ('exact', view_vad_regions, {})],
     },
 }  # fmt: skip
 

@@ -17,6 +17,7 @@
 use super::LaneError;
 use super::state::{LaneShape, ctl, gstate};
 use crate::align::AlignMatrix;
+use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 
 /// A window starting in a group: everything admission writes (plan section 5.0, "admission").
@@ -139,15 +140,16 @@ pub trait LaneDevice {
     /// Launch groups an encode of `windows` windows takes.
     fn encode_segments(&self, windows: usize) -> usize;
 
-    /// Runs `segment` of the encode of `features`; once the last segment has run, slot
+    /// Runs `segment` of the encode of `inputs`; once the last segment has run, slot
     /// `slots[i]` holds the cross K/V of window `i`.
     ///
     /// # Errors
     ///
-    /// [`LaneError::Model`] for features of the wrong shape, [`LaneError::Device`] on failure.
+    /// [`LaneError::Model`] for features of the wrong shape or an input the device cannot read,
+    /// [`LaneError::Device`] on failure.
     fn encode_segment(
         &mut self,
-        features: &[&[f32]],
+        inputs: &[&WindowSource],
         slots: &[usize],
         segment: usize,
     ) -> Result<(), LaneError>;

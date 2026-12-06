@@ -14,6 +14,14 @@
 # Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
 # the operator's own deployment and never redistributed by this project.
 
+# The Silero VAD model is not a set here: the engine reads faster-whisper 1.2.1's
+# `silero_vad_v6.onnx` (MIT; github.com/SYSTRAN/faster-whisper, tag v1.2.1,
+# faster_whisper/assets/), whose sha256 is pinned in `ot_engine_vad::silero::SILERO_V6_SHA256`, and
+# a set can only name a Hugging Face repository and revision, and the project has no repository of
+# this file. The other published v6 weights (avencera/silero-vad-v6-safetensors, silero-vad
+# 6.2.3) differ in every layer. It becomes a set once the manifest takes URL sources (RF-S3) or the
+# project mirror exists (FD-4).
+
 schema = 1
 
 [sets.diar]
@@ -26,48 +34,48 @@ gated = false
 
 [[sets.diar.files]]
 name = "plda_lda.npy"
-size = 0
-sha256 = ""
+size = 131200
+sha256 = "e20c9b012bebd1aabda5a38a127e63a43cf35debdc502715fc143e2fb6bc3c4b"
 
 [[sets.diar.files]]
 name = "plda_tr.npy"
-size = 0
-sha256 = ""
+size = 131200
+sha256 = "e700b68cb319de3fafb5fa093eb9222c23c447084741f8d3a533640d425510ee"
 
 [[sets.diar.files]]
 name = "plda_mu.npy"
-size = 0
-sha256 = ""
+size = 1152
+sha256 = "d286d48acf99bbc1ed1502fed0a3e361ae5626ce1870c8be9f7397c5e47886c6"
 
 [[sets.diar.files]]
 name = "plda_psi.npy"
-size = 0
-sha256 = ""
+size = 1152
+sha256 = "d7128c9ed2f28a9781971805131129f077c04f948e2df12e52dcdb99f2b4e5f5"
 
 [[sets.diar.files]]
 name = "plda_mean1.npy"
-size = 0
-sha256 = ""
+size = 2176
+sha256 = "e424c0c352182aa8e0f555dec1f3b30e29a20b9ed6b25d339f112af92e51e36f"
 
 [[sets.diar.files]]
 name = "plda_mean2.npy"
-size = 0
-sha256 = ""
+size = 640
+sha256 = "6f6fb708a2037197b5b84ffeaa8f140cb878088fbecd6ab042ad26a7691bd2cf"
 
 [[sets.diar.files]]
 name = "wespeaker-voxceleb-resnet34.min_num_samples.txt"
-size = 0
-sha256 = ""
+size = 4
+sha256 = "e4df891c484d7abb985dadf539fa1883a646dab6337af5cae4159c587b7050cc"
 
 [[sets.diar.files]]
 name = "segmentation-3.0.safetensors"
-size = 0
-sha256 = ""
+size = 5897576
+sha256 = "88e7883cf56f679170e162419efddf970f929915281ebce80e351c42b5a7115d"
 
 [[sets.diar.files]]
 name = "wespeaker-multimask-tail.safetensors"
-size = 0
-sha256 = ""
+size = 26527656
+sha256 = "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
 
 # The native Whisper runtime's source weights (LN-D, WN plan section 5.11): the Hugging Face
 # checkpoint OpenAI publishes, at a pinned commit. `ot-engine models pull --set

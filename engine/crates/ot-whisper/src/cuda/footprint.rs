@@ -1,0 +1,204 @@
+//! Device bytes a CUDA lane allocates, by part, computed from the shapes its constructors
+//! allocate (no device needed): what the lane leases from the VRAM governor before it allocates
+//! (WN plan section 5.10; [MP §3.3]).
+//!
+//! | Part | Allocated by |
+//! |---|---|
+//! | `lane` | `LaneBuffers::new` (rows, history, KV cache, finished store), the decoder's scratch, the cross K/V slots |
+//! | `encoder` | `DeviceEncoder::new` for its batch class, and the device front end when it reads device PCM |
+//! | `replay` | `DeviceAligner::new`: the alignment capture of the replay rows |
+//!
+//! A GPU test (`tests/cuda_lane_gpu.rs`) holds these figures to the memory the driver reports.
+
+use cudakit::element_count;
+
+use super::DeviceError;
+use super::align::capture_pitch;
+use super::encoder::scratch_lens;
+use super::input::DeviceInput;
+use crate::encoder::BATCH_CLASSES;
+use crate::kernels::dec::CrossScratch;
+use crate::kernels::search::MAX_CANDIDATES;
+use crate::kernels::search::align::ITEM_WORDS;
+use crate::lane::state::{LaneShape, ctl, gstate};
+use crate::manifest::Dims;
+use crate::xkv::XkvLayout;
+
+/// A lane's device bytes by part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LaneFootprint {
+    /// Lane state, decoder scratch and cross K/V slots.
+    pub lane: u64,
+    /// The encoder's scratch for its batch class, and the device front end.
+    pub encoder: u64,
+    /// The alignment capture of the replay rows; 0 on a lane that does not align.
+    pub replay: u64,
+}
+
+impl LaneFootprint {
+    /// The footprint of a lane of `shape` over a model of `dims`, with the device front end when
+    /// `device_input`.
+    ///
+    /// # Errors
+    ///
+    /// [`DeviceError::Shape`] for a size that overflows.
+    pub fn of(dims: &Dims, shape: &LaneShape, device_input: bool) -> Result<Self, DeviceError> {
+        let largest = BATCH_CLASSES[BATCH_CLASSES.len() - 1];
+        let batch = shape.groups.min(largest).max(1);
+        Ok(Self {
+            lane: lane_state(shape)? + decoder(dims, shape.rows())? + xkv(dims, shape.groups)?,
+            encoder: encoder(dims, batch)?
+                + if device_input {
+                    DeviceInput::bytes(batch, dims.num_mel_bins)
+                } else {
+                    0
+                },
+            replay: replay(dims, shape)?,
+        })
+    }
+
+    /// Every part.
+    #[must_use]
+    pub fn total(&self) -> u64 {
+        self.lane + self.encoder + self.replay
+    }
+}
+
+fn count(context: &'static str, shape: &[usize]) -> Result<u64, DeviceError> {
+    Ok(element_count(context, shape)?.max(1) as u64)
+}
+
+/// `LaneBuffers::new`.
+fn lane_state(s: &LaneShape) -> Result<u64, DeviceError> {
+    let (r, g, t, f) = (s.rows(), s.groups, s.positions, s.finished_slots());
+    let words = 2 * count("tok", &[r, t])?
+        + 6 * count("row", &[r])?
+        + count("xslot", &[g])?
+        + 2 * count("fin", &[g, f])?
+        + count("fin_hist", &[g, f, t])?
+        + count("ctl", &[g, ctl::WORDS])?
+        + count("gstate", &[g, gstate::WORDS])?
+        + 2 * count("cand", &[r, MAX_CANDIDATES])?;
+    let cache = 2 * count("kc", &[s.layers, r, t, s.d_model])?;
+    Ok(words * 4 + cache * 2)
+}
+
+/// `DeviceDecoder::new`: FP16 activations, FP32 logits, the cross-attention scratch.
+fn decoder(dims: &Dims, rows: usize) -> Result<u64, DeviceError> {
+    let d = dims.d_model;
+    let halves = 3 * count("dec x", &[rows, d])?
+        + count("dec qkv", &[rows, 3 * d])?
+        + count("dec mlp", &[rows, dims.decoder_ffn_dim])?;
+    let logits = count("dec logits", &[rows, dims.vocab_size])?;
+    let cross = CrossScratch::bytes(
+        rows,
+        dims.decoder_attention_heads,
+        dims.max_source_positions,
+    )?;
+    Ok(halves * 2 + logits * 4 + cross)
+}
+
+/// `CrossSlots::new`: one slot per group.
+fn xkv(dims: &Dims, groups: usize) -> Result<u64, DeviceError> {
+    let layout = XkvLayout::new(dims, groups);
+    Ok(count("xkv", &[layout.slots, layout.slot_elements()])? * 2)
+}
+
+/// `DeviceEncoder::new` for `batch` windows: `mel`, `wide`, `mid`, `x` and `dx`, FP16.
+fn encoder(dims: &Dims, batch: usize) -> Result<u64, DeviceError> {
+    let [mel, wide, mid, x] = scratch_lens(dims, batch)?;
+    Ok(((mel + wide + mid + 2 * x) * 2 + batch * 4) as u64)
+}
+
+/// `DeviceAligner::new`.
+fn replay(dims: &Dims, s: &LaneShape) -> Result<u64, DeviceError> {
+    if !s.aligns() {
+        return Ok(0);
+    }
+    let t = s.positions;
+    let capture = count(
+        "align",
+        &[s.replay_rows, t, s.capture_heads, capture_pitch(s.frames)],
+    )?;
+    let out = count("align out", &[t, s.frames])?;
+    let tprob = count("tprob", &[s.rows(), t])?;
+    let aslot = count(
+        "aslot",
+        &[dims.decoder_layers, dims.decoder_attention_heads],
+    )?;
+    Ok((capture + out) * 2 + (tprob + aslot + ITEM_WORDS as u64) * 4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn turbo() -> Dims {
+        Dims {
+            num_mel_bins: 128,
+            vocab_size: 51_866,
+            d_model: 1280,
+            encoder_layers: 32,
+            encoder_attention_heads: 20,
+            encoder_ffn_dim: 5120,
+            decoder_layers: 4,
+            decoder_attention_heads: 20,
+            decoder_ffn_dim: 5120,
+            max_source_positions: 1500,
+            max_target_positions: 448,
+        }
+    }
+
+    fn shape(groups: usize, width: usize) -> LaneShape {
+        let d = turbo();
+        let mut s = LaneShape {
+            groups,
+            width,
+            positions: d.max_target_positions,
+            layers: d.decoder_layers,
+            d_model: d.d_model,
+            capture_heads: 6,
+            frames: d.max_source_positions,
+            replay_rows: 0,
+            patience: 1.0,
+        };
+        s.replay_rows = s.replay_rows_needed();
+        s
+    }
+
+    #[test]
+    fn turbo_at_eight_groups_of_five_matches_the_plan_s_cost_model() -> Result<(), DeviceError> {
+        // Plan section 2.5: at G = 8, W = 5 the K/V slots and KV rows take about 0.25 + 0.37 GB
+        // and the capture about 8 MB per replay row (36 rows: each group's first). The encoder's scratch reuses four buffers
+        // (`encoder::tests`: about a quarter gigabyte for eight windows), below the plan's
+        // 0.46 GB estimate of separate buffers.
+        let f = LaneFootprint::of(&turbo(), &shape(8, 5), false)?;
+        let gb = |b: u64| b as f64 / 1e9;
+        assert!((0.6..0.7).contains(&gb(f.lane)), "lane {}", gb(f.lane));
+        assert!(
+            (0.2..0.3).contains(&gb(f.encoder)),
+            "encoder {}",
+            gb(f.encoder)
+        );
+        assert!(
+            (0.25..0.35).contains(&gb(f.replay)),
+            "replay {}",
+            gb(f.replay)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fewer_groups_take_less_and_the_front_end_adds_its_scratch() -> Result<(), DeviceError> {
+        let d = turbo();
+        let big = LaneFootprint::of(&d, &shape(8, 5), false)?;
+        let small = LaneFootprint::of(&d, &shape(4, 5), false)?;
+        assert!(small.total() < big.total());
+        let with_front = LaneFootprint::of(&d, &shape(8, 5), true)?;
+        assert_eq!(
+            with_front.encoder - big.encoder,
+            DeviceInput::bytes(8, d.num_mel_bins)
+        );
+        Ok(())
+    }
+}

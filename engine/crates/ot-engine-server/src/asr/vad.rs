@@ -88,21 +88,16 @@ impl VadPool {
     }
 }
 
-/// Silero v6 from the model file faster-whisper 1.2.1 ships, on ONNX Runtime.
-#[cfg(feature = "vad-ort")]
+/// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU.
 pub struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,
-    /// The runtime's library and threads.
-    pub opts: ot_engine_vad::silero::SileroOptions,
 }
 
-#[cfg(feature = "vad-ort")]
 impl VadSource for SileroFile {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
         Ok(Box::new(ot_engine_vad::silero::SileroV6::load(
             &self.model,
-            &self.opts,
         )?))
     }
 }

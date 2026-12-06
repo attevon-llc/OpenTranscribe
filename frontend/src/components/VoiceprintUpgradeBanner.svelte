@@ -57,13 +57,16 @@
     document.documentElement.style.setProperty('--voiceprint-banner-height', `${visible ? height : 0}px`);
   }
 
+  // A DOM listener ignores what it returns; refresh() reports its own errors.
+  const onFrame = () => void refresh();
+
   onMount(() => {
     void refresh();
-    window.addEventListener(FRAME_EVENT, refresh);
+    window.addEventListener(FRAME_EVENT, onFrame);
   });
   onDestroy(() => {
     if (typeof window === 'undefined') return;
-    window.removeEventListener(FRAME_EVENT, refresh);
+    window.removeEventListener(FRAME_EVENT, onFrame);
     document.documentElement.style.removeProperty('--voiceprint-banner-height');
   });
 </script>

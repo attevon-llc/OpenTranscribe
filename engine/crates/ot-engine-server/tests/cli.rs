@@ -56,7 +56,8 @@ async fn healthcheck_exits_0_against_a_serving_engine_and_1_against_nothing() {
 
 #[test]
 fn serve_refuses_a_configuration_with_pending_values() {
-    let out = engine(&["serve"], &[]);
+    // Named, so the result does not depend on which card `auto` finds on the test host.
+    let out = engine(&["serve"], &[("OT_ENGINE__GPU__PROFILE", "cpu")]);
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("pending"));
 }

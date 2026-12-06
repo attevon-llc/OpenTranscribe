@@ -93,6 +93,8 @@ label_enum!(
     ModelLabel {
         /// speakrs with the pyannote community-1 weights (segmentation + WeSpeaker).
         SpeakrsCommunity1 => "speakrs-community1",
+        /// Native Whisper large-v3-turbo (`ot-whisper`).
+        WhisperLargeV3Turbo => "whisper-large-v3-turbo",
     }
 );
 
@@ -107,6 +109,12 @@ label_enum!(
         Diarize => "diarize",
         /// One embed unit: a batch of windows (L1-E's runner).
         Embed => "embed",
+        /// A Whisper encoder pass over a batch of windows, its device front end included.
+        Encode => "encode",
+        /// One round of Whisper decode steps up to a check.
+        Decode => "decode",
+        /// One window's Whisper alignment matrix.
+        Align => "align",
     }
 );
 

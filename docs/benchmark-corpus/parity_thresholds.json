@@ -477,6 +477,26 @@
       "metric": "equal", "family": "model", "direction": "higher_is_better",
       "bound": 1,
       "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 10: structural equality of spaCy tokens, lemmas and entities against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.silero-vad.max_abs_delta": {
+      "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.0001,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: largest per-window probability difference against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.silero-vad.flag_disagreements": {
+      "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: windows whose 0.5 flag flips outside a 1e-4 tie band against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.silero-vad.missing_or_extra": {
+      "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: recordings or windows present on one side only against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.silero-vad.equal": {
+      "metric": "equal", "family": "model", "direction": "higher_is_better",
+      "bound": 1,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: identical speech regions (app defaults) against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     }
   }
 }

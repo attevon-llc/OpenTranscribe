@@ -124,6 +124,16 @@ impl DeviceMel {
         })
     }
 
+    /// Device bytes [`Self::scratch`] allocates for `windows` windows over as many pages, for
+    /// the VRAM lease.
+    #[must_use]
+    pub fn scratch_bytes(windows: usize, n_mels: usize) -> u64 {
+        let windows = windows.max(1);
+        let rows = windows * ROWS_PER_WINDOW;
+        let f32s = rows * (N_FFT + BASIS_ROWS + n_mels + 1);
+        (f32s * 4 + windows * (8 + 8 + 16)) as u64
+    }
+
     /// Features of `windows` cut from `pcm`, in `mode`, into `out` `[windows][n_mels][3000]`
     /// FP16 bits, queued on the runtime's stream.
     ///

@@ -49,10 +49,6 @@ fn it_clears_every_pending_row_of_the_3080ti_profile_and_fits_the_card() {
     })
     .unwrap();
     assert_eq!(without.profile, "rtx3080ti-12g");
-    assert!(
-        !without.pending.is_empty(),
-        "the profile alone must stay pending"
-    );
 
     let with = load(&LoadInputs {
         operator_file: Some(&sweep),

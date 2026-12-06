@@ -9,6 +9,7 @@ Output that is not the expected shape fails closed (exit 2).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -28,6 +29,10 @@ _TIMEOUT_SECONDS = 900
 #: One tsconfig for every svelte-check ratchet: the real config plus noUnusedLocals,
 #: noUnusedParameters and noUncheckedIndexedAccess. Each ratchet keeps its own diagnostics by code.
 TSCONFIG = 'tsconfig.ratchets.json'
+#: The message svelte-check prints for a route whose generated types it cannot see. Two worktrees
+#: reported eight "unchecked index access" errors that were all this plus its implicit-any
+#: fallout, and the shared cache replayed whichever run came first.
+_TYPES_MISSING = "Cannot find module './$types'"
 #: TypeScript diagnostics the noUnused* flags add. The nuia ratchet must not count them.
 UNUSED_CODES = frozenset({6133, 6138, 6192, 6196, 6198, 6199, 6205})
 
@@ -48,6 +53,13 @@ def parse(text: str, ratchet: Ratchet) -> dict[str, int]:
     """Count the diagnostics ``ratchet.select`` keeps, by the key it returns."""
     if ' COMPLETED ' not in text:
         msg = 'svelte-check output has no COMPLETED line (tool crash?)'
+        raise bl.ScanError(msg)
+    if _TYPES_MISSING in text:
+        msg = (
+            "svelte-check could not resolve SvelteKit's generated route types (`./$types`), so "
+            'every route that imports them reports errors that are not in the source. This run '
+            'is not a measurement: run `npx svelte-kit sync` in frontend/ and check again.'
+        )
         raise bl.ScanError(msg)
     counts: Counter[str] = Counter()
     for line in text.splitlines():
@@ -80,7 +92,11 @@ def _tree_key(frontend: Path) -> str | None:
     """Hash of every tracked and untracked-unignored file under frontend/ (None: cannot tell).
 
     Two ratchets read the same svelte-check output, so the second one of a pre-commit run replays
-    the first one's. Keyed by content, not mtime, and by every file svelte-check can see.
+    the first one's. Keyed by content, not mtime, and by every file svelte-check can see, plus
+    what is installed: ``node_modules/.package-lock.json`` (the versions of svelte-check,
+    TypeScript and SvelteKit actually present, which a lockfile edit without ``npm ci`` does not
+    change) and where ``node_modules`` really lives (a symlink to another checkout resolves the
+    generated tsconfig there).
     """
     try:
         listing = subprocess.run(
@@ -106,22 +122,40 @@ def _tree_key(frontend: Path) -> str | None:
             digest.update(name + b'\0')
             if path.is_file():
                 digest.update(path.read_bytes())
+        modules = frontend / 'node_modules'
+        digest.update(os.fsencode(os.path.realpath(modules)) + b'\0')
+        installed = modules / '.package-lock.json'
+        if installed.is_file():
+            digest.update(installed.read_bytes())
         return digest.hexdigest()[:24]
     except (OSError, subprocess.SubprocessError):
         return None
 
 
 def _run(root: Path, tsconfig: str, timeout: int) -> str:
+    """svelte-check's output for the current tree, from the cache when it holds this tree.
+
+    lane-check.sh starts both ratchets at once, so without a lock each could run ``svelte-kit
+    sync`` (which rewrites the generated route types) while the other's svelte-check reads them,
+    and both raced to fill the cache. The exclusive lock makes the second wait, then replay.
+    """
     frontend = root / 'frontend'
+    cache_dir = frontend / '.cache' / 'svelte-check'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with (cache_dir / '.lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _run_locked(frontend, cache_dir, tsconfig, timeout)
+
+
+def _run_locked(frontend: Path, cache_dir: Path, tsconfig: str, timeout: int) -> str:
     key = _tree_key(frontend)
-    cache = frontend / '.cache' / 'svelte-check' / f'{key}.txt' if key else None
+    cache = cache_dir / f'{key}.txt' if key else None
     if cache is not None and cache.is_file():
         cached = cache.read_text(encoding='utf-8')
-        if ' COMPLETED ' in cached:
+        if ' COMPLETED ' in cached and _TYPES_MISSING not in cached:
             return cached
     output = _run_uncached(frontend, tsconfig, timeout)
-    if cache is not None and ' COMPLETED ' in output:
-        cache.parent.mkdir(parents=True, exist_ok=True)
+    if cache is not None and ' COMPLETED ' in output and _TYPES_MISSING not in output:
         for old in cache.parent.glob('*.txt'):
             old.unlink(missing_ok=True)
         tmp = cache.with_suffix(f'.{os.getpid()}.tmp')
@@ -135,7 +169,8 @@ def _run_uncached(frontend: Path, tsconfig: str, timeout: int) -> str:
         msg = f'{frontend}/{tsconfig} is missing'
         raise bl.ScanError(msg)
     try:
-        # Generates .svelte-kit/tsconfig.json, which tsconfig.json extends.
+        # Generates node_modules/$app/tsconfig.json (tsconfig.json extends it) and the route
+        # types in .svelte-kit/types that its rootDirs point at.
         sync = subprocess.run(
             ['npx', '--no-install', 'svelte-kit', 'sync'],
             cwd=frontend,

@@ -35,6 +35,7 @@ use std::sync::Arc;
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
+use ot_whisper::input::WindowSource;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::state::flag;
 use ot_whisper::lane::{
@@ -126,7 +127,7 @@ fn run<D: LaneDevice>(
         while lane.free_groups() > 0 {
             let Some(i) = queue.next() else { break };
             let window = LaneWindow {
-                features: Arc::clone(&inputs[i].0),
+                input: Arc::clone(&inputs[i].0).into(),
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
                 align: None,
@@ -165,7 +166,8 @@ fn device_kv(model: &DeviceModel<'_>, inputs: &[Input]) -> TestResult<Vec<Vec<f3
     let mut slots = CrossSlots::new(model.runtime(), XkvLayout::new(&dims, 1))?;
     let mut out = Vec::new();
     for input in inputs {
-        encoder.encode(model, &[&input.0], &[0], &mut slots)?;
+        let source: WindowSource = Arc::clone(&input.0).into();
+        encoder.encode(model, &[&source], &[0], &mut slots)?;
         let bits = model.runtime().stream().clone_dtoh(&slots.kv)?;
         out.push(
             bits.iter()

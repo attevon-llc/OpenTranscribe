@@ -6,10 +6,10 @@
 //! this engine. The model's VRAM lease under the governor and loading on first use are LN-C5's
 //! (WN plan section 5.10); here the model loads at start.
 
-#[cfg(not(all(feature = "native-whisper", feature = "vad-ort")))]
+#[cfg(not(feature = "native-whisper"))]
 pub use none::load_from_config;
 
-#[cfg(not(all(feature = "native-whisper", feature = "vad-ort")))]
+#[cfg(not(feature = "native-whisper"))]
 mod none {
     use super::super::Recogniser;
     use crate::routes::RouteCtx;
@@ -22,16 +22,16 @@ mod none {
     pub fn load_from_config(_ctx: &RouteCtx<'_>) -> Result<(Recogniser, String), String> {
         Err(
             "this build has no native Whisper backend: build ot-engine-server with the \
-             native-whisper and vad-ort features (cuda-rtx30 and cuda have both)"
+             native-whisper feature (cuda-rtx30 and cuda have it)"
                 .into(),
         )
     }
 }
 
-#[cfg(all(feature = "native-whisper", feature = "vad-ort"))]
+#[cfg(feature = "native-whisper")]
 pub use real::load_from_config;
 
-#[cfg(all(feature = "native-whisper", feature = "vad-ort"))]
+#[cfg(feature = "native-whisper")]
 mod real {
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -40,7 +40,6 @@ mod real {
     use ot_engine_asr::whisper::native::{LaneSizes, NativeConfig, NativeDevice, NativeWhisper};
     use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice};
     use ot_engine_gpu::batcher::BatcherConfig;
-    use ot_engine_vad::silero::SileroOptions;
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
     use crate::card_rules::CardRules;
@@ -66,11 +65,6 @@ mod real {
     fn vad(cfg: &EngineConfig) -> Result<VadPool, String> {
         let source = SileroFile {
             model: PathBuf::from(&cfg.vad.model),
-            opts: SileroOptions {
-                ort_library: (!cfg.vad.ort_library.is_empty())
-                    .then(|| PathBuf::from(&cfg.vad.ort_library)),
-                intra_threads: 1,
-            },
         };
         VadPool::new(Box::new(source), VAD_IDLE).map_err(|e| format!("vad.model: {e}"))
     }

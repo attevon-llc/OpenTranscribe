@@ -30,10 +30,13 @@ use super::model::DeviceModel;
 use super::state::LaneBuffers;
 use crate::align::AlignMatrix;
 use crate::encoder::{BATCH_CLASSES, attention_flops, gemms};
+use crate::input::WindowSource;
+use crate::kernels::search::align::ITEM_WORDS;
 use crate::lane::device::{GroupReadback, GroupWrite, LaneDevice, LaneMirror, Launch};
 use crate::lane::host::LaneArrays;
 use crate::lane::state::LaneShape;
 use crate::lane::{LaneError, LaneRules};
+use crate::observe::{Direction, TransferKind};
 use crate::reference::align::AlignItem;
 use crate::xkv::XkvLayout;
 
@@ -132,6 +135,18 @@ impl<'m, 'r> CudaLane<'m, 'r> {
         Ok(self)
     }
 
+    /// The lane with a device front end: windows of device PCM ([`WindowSource::Pcm`]) are
+    /// featurised on the device and no feature crosses PCIe (D16).
+    ///
+    /// # Errors
+    ///
+    /// As [`super::input::DeviceInput::new`].
+    pub fn with_device_input(mut self) -> Result<Self, DeviceError> {
+        self.encoder.with_device_input(self.model)?;
+        self.model.runtime().stream().synchronize()?;
+        Ok(self)
+    }
+
     /// Steps graphs captured so far.
     #[must_use]
     pub fn graphs(&self) -> usize {
@@ -219,11 +234,11 @@ impl LaneDevice for CudaLane<'_, '_> {
 
     fn encode_segment(
         &mut self,
-        features: &[&[f32]],
+        inputs: &[&WindowSource],
         slots: &[usize],
         _segment: usize,
     ) -> Result<(), LaneError> {
-        for (batch, slot_batch) in features
+        for (batch, slot_batch) in inputs
             .chunks(self.encoder.max_batch())
             .zip(slots.chunks(self.encoder.max_batch()))
         {
@@ -259,6 +274,11 @@ impl LaneDevice for CudaLane<'_, '_> {
                 return Err(LaneError::Device(format!("group {g} outside the lane")));
             }
             self.buffers.upload_group(stream, &self.image, g)?;
+            self.model.observer().transfer(
+                Direction::H2d,
+                TransferKind::Tokens,
+                self.buffers.upload_group_bytes(),
+            );
         }
         Ok(())
     }
@@ -288,12 +308,20 @@ impl LaneDevice for CudaLane<'_, '_> {
     fn read_state(&mut self, mirror: &mut LaneMirror) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
         self.buffers.read_state(stream, mirror)?;
+        let bytes = self.buffers.read_state_bytes();
+        self.model
+            .observer()
+            .transfer(Direction::D2h, TransferKind::Tokens, bytes);
         Ok(())
     }
 
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
         self.buffers.read_group(stream, group, out)?;
+        let bytes = self.buffers.read_group_bytes();
+        self.model
+            .observer()
+            .transfer(Direction::D2h, TransferKind::Tokens, bytes);
         Ok(())
     }
 
@@ -310,6 +338,17 @@ impl LaneDevice for CudaLane<'_, '_> {
             .as_mut()
             .ok_or_else(|| LaneError::Fit("the lane captures no alignment heads".into()))?;
         aligner.read(stream, row, item, out)?;
+        let observer = self.model.observer();
+        observer.transfer(
+            Direction::H2d,
+            TransferKind::Control,
+            (ITEM_WORDS * 4) as u64,
+        );
+        observer.transfer(
+            Direction::D2h,
+            TransferKind::Alignment,
+            out.d2h_bytes() as u64,
+        );
         Ok(())
     }
 

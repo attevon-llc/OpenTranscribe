@@ -12,7 +12,7 @@ class VramSample:
     total_mb: int
     free_mb: int
     utilization_pct: int
-    temp_c: int
+    temp_c: float
 
 
 @dataclass

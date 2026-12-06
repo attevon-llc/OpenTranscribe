@@ -1,13 +1,18 @@
 //! [`DeviceModel`]: one model on one GPU, what the encoder and the decode lane share.
 
+use std::sync::Arc;
+
 use cudakit::Library;
 use cudakit::cudarc::driver::CudaView;
 
 use super::DeviceError;
+use super::tune::TunedPlans;
 use super::weights::DeviceWeights;
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, LN_EPS, Norm};
 use crate::manifest::Dims;
+use crate::observe::{Direction, ModelObserver, NoObserver, TransferKind};
+use crate::tune::{Origin, TuneError, TuneKey, TuneTable};
 use crate::weights::ModelWeights;
 
 /// A model's weights on a runtime's GPU, the plans of its products and the kernels the encoder
@@ -16,9 +21,37 @@ use crate::weights::ModelWeights;
 pub struct DeviceModel<'r> {
     pub(super) runtime: &'r WhisperRuntime,
     pub(super) weights: DeviceWeights,
-    pub(super) plans: cudakit::MatmulCache,
+    pub(super) plans: TunedPlans,
     pub(super) glue: EncoderGlue,
     pub(super) gelu: Gelu,
+    pub(super) observer: Arc<dyn ModelObserver>,
+}
+
+/// How a [`DeviceModel`] is set up beyond its weights.
+#[derive(Debug, Clone)]
+pub struct ModelOptions {
+    /// Where the model reports its copies.
+    pub observer: Arc<dyn ModelObserver>,
+    /// Persisted GEMM algorithms (WN-9); `None` takes the heuristic's first and stores nothing.
+    pub tune: Option<TuneOptions>,
+}
+
+/// Where a model's tune file lives and how a missing algorithm is chosen.
+#[derive(Debug, Clone)]
+pub struct TuneOptions {
+    /// The models volume; the file is `<models>/engine/tune/<key>.json`.
+    pub models: std::path::PathBuf,
+    /// Timing of a product the file lacks; `None` takes the heuristic's first.
+    pub tuning: Option<cudakit::Tuning>,
+}
+
+impl Default for ModelOptions {
+    fn default() -> Self {
+        Self {
+            observer: Arc::new(NoObserver),
+            tune: None,
+        }
+    }
 }
 
 impl<'r> DeviceModel<'r> {
@@ -29,12 +62,44 @@ impl<'r> DeviceModel<'r> {
     /// [`DeviceError`] when a tensor cannot be read, an area is not built for this device, or a
     /// library, allocation or copy fails.
     pub fn new(runtime: &'r WhisperRuntime, weights: &ModelWeights) -> Result<Self, DeviceError> {
-        runtime.gpu().prepare(Library::CublasLt)?;
+        Self::with_options(runtime, weights, ModelOptions::default())
+    }
+
+    /// [`Self::new`] with `options`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_options(
+        runtime: &'r WhisperRuntime,
+        weights: &ModelWeights,
+        options: ModelOptions,
+    ) -> Result<Self, DeviceError> {
+        let gpu = runtime.gpu();
+        gpu.prepare(Library::CublasLt)?;
+        let plans = match &options.tune {
+            None => TunedPlans::heuristic(),
+            Some(tune) => {
+                let key = TuneKey {
+                    device: gpu.context().name()?,
+                    cublaslt_version: gpu.cublaslt_version()?,
+                    model: weights.digest().to_owned(),
+                };
+                TunedPlans::persisted(TuneTable::open(&tune.models, key), tune.tuning)
+            }
+        };
+        let device_weights = DeviceWeights::upload(runtime.stream(), weights)?;
+        options.observer.transfer(
+            Direction::H2d,
+            TransferKind::Weights,
+            device_weights.bytes() as u64,
+        );
         let model = Self {
-            weights: DeviceWeights::upload(runtime.stream(), weights)?,
-            plans: cudakit::MatmulCache::new(None),
+            weights: device_weights,
+            plans,
             glue: EncoderGlue::load(runtime)?,
             gelu: Gelu::load(runtime)?,
+            observer: options.observer,
             runtime,
         };
         runtime.stream().synchronize()?;
@@ -45,6 +110,28 @@ impl<'r> DeviceModel<'r> {
     #[must_use]
     pub fn runtime(&self) -> &'r WhisperRuntime {
         self.runtime
+    }
+
+    /// How the tune file was found, on a model with one.
+    #[must_use]
+    pub fn tune_origin(&self) -> Option<Origin> {
+        self.plans.origin()
+    }
+
+    /// Writes the tune file when a product was tuned since the model loaded (after its eager
+    /// run); whether it wrote.
+    ///
+    /// # Errors
+    ///
+    /// [`TuneError`] when the file cannot be written.
+    pub fn save_tuning(&self) -> Result<bool, TuneError> {
+        self.plans.save()
+    }
+
+    /// Where the model reports its copies.
+    #[must_use]
+    pub fn observer(&self) -> &dyn ModelObserver {
+        &*self.observer
     }
 
     /// The weights.

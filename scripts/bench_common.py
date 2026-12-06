@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import quote, urlsplit, urlunsplit
 
 REPO_ENV_FILE = Path(__file__).resolve().parent.parent / '.env'
 
@@ -33,25 +34,41 @@ def postgres_container() -> str:
     )
 
 
-def load_redis_url(env_file: Path = REPO_ENV_FILE) -> str:
-    """Build the Redis URL: BENCHMARK_REDIS_URL, else .env's password and the resolved stack's port.
-
-    Raises:
-        SystemExit: Neither is set and no stack publishes a Redis port.
-    """
-    explicit = os.environ.get('BENCHMARK_REDIS_URL', '')
-    if explicit:
-        return explicit
-    password = ''
-    port = ''
+def _env_redis_password(env_file: Path) -> str:
+    """REDIS_PASSWORD from the repo .env ('' when the file or the line is absent)."""
     try:
         with env_file.open() as f:
             for line in f:
                 line = line.strip()
                 if line.startswith('REDIS_PASSWORD='):
-                    password = line.split('=', 1)[1].split('#', 1)[0].strip().strip('"\'')
+                    return line.split('=', 1)[1].split('#', 1)[0].strip().strip('"\'')
     except OSError:
         pass
+    return ''
+
+
+def _with_password(url: str, password: str) -> str:
+    """Add *password* to a redis URL that names none; a URL with credentials is left alone."""
+    parts = urlsplit(url)
+    if not password or parts.password is not None or '@' in parts.netloc:
+        return url
+    return urlunsplit(parts._replace(netloc=f':{quote(password, safe="")}@{parts.netloc}'))
+
+
+def load_redis_url(env_file: Path | None = None) -> str:
+    """Build the Redis URL: BENCHMARK_REDIS_URL, else .env's password and the resolved stack's port.
+
+    The stack's Redis requires a password, so a BENCHMARK_REDIS_URL that names a host and port but
+    no credentials gets .env's REDIS_PASSWORD, the same one the port-resolved URL uses; without it
+    the connection's HELLO is refused.
+
+    Raises:
+        SystemExit: Neither is set and no stack publishes a Redis port.
+    """
+    password = _env_redis_password(REPO_ENV_FILE if env_file is None else env_file)
+    explicit = os.environ.get('BENCHMARK_REDIS_URL', '')
+    if explicit:
+        return _with_password(explicit, password)
     # The port is the stack's PUBLISHED one (an exported REDIS_PORT, else the resolved project),
     # never the .env value: a --fresh stack publishes at an offset the .env does not know.
     port = _stack_target().observed_port('REDIS_PORT')
@@ -62,6 +79,4 @@ def load_redis_url(env_file: Path = REPO_ENV_FILE) -> str:
             'stack-target: no REDIS_PORT resolved '
             '(export BENCHMARK_REDIS_URL or REDIS_PORT, or start a stack)'
         )
-    if password:
-        return f'redis://:{password}@localhost:{port}/0'
-    return f'redis://localhost:{port}/0'
+    return _with_password(f'redis://localhost:{port}/0', password)

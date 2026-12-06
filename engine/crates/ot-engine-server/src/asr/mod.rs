@@ -19,9 +19,7 @@ use ot_engine_config::{EngineConfig, Residency, Resolvable};
 pub use load::load_from_config;
 pub use recognise::{Recogniser, Transcript};
 pub use route::{Routed, route};
-#[cfg(feature = "vad-ort")]
-pub use vad::SileroFile;
-pub use vad::{VadPool, VadSource};
+pub use vad::{SileroFile, VadPool, VadSource};
 
 use crate::diar::PipelineSizes;
 use crate::ingest::Ingest;

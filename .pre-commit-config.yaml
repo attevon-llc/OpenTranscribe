@@ -815,6 +815,29 @@ repos:
         stages: [pre-push]
         files: ^(engine/proto/|scripts/buf-breaking\.sh$)
 
+  # shfmt (https://github.com/mvdan/sh, `shfmt --help`): one shell layout for every script, the
+  # way ruff-format does it for Python and rustfmt for Rust. 4-space indent and indented `case`
+  # arms are what most of the repo already used (159 of 224 scripts, measured), so formatting it
+  # was the smallest change. scop/pre-commit-shfmt ships the upstream prebuilt binary as a wheel,
+  # pinned by `rev` (the `-1` suffix is its own packaging revision of shfmt 3.15.0). Rewrites
+  # files, like ruff-format and prettier: re-stage after it runs.
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+    hooks:
+      - id: shfmt
+        args: [--write, --indent, '4', --case-indent]
+        # NOT formatted, on purpose (29 scripts; formatting them was tried and measured):
+        #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
+        #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
+        #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
+        #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
+        #   - 4 would grow past their scripts/guards/baselines/file_size.txt entry, which may
+        #     only shrink: docker-build-push.sh, run-mutation-tests.sh, update-visual-baselines.sh,
+        #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
+        # To bring one in: update the tests that parse it, split it under its size baseline, then
+        # delete it from this list.
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/common\.sh|scripts/docker\-build\-push\.sh|scripts/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
   # (check-dependabot, check-github-workflows); each hook's own `files:` already scopes it to

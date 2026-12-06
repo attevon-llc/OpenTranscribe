@@ -1,4 +1,5 @@
 import { writable, derived, get } from 'svelte/store';
+import { audioContextConstructor, openMicStream, releaseMicStream } from '$lib/audio/micStream';
 
 // Import toast store for error notifications
 // We'll use dynamic import to avoid circular dependencies
@@ -146,27 +147,13 @@ class RecordingManager {
         isRecording: true,
       }));
 
-      // Get user media with proper constraint handling
-      // Validate that the selected device still exists
-      const selectedDeviceExists = currentState!.audioDevices.some(
-        (device) => device.deviceId === currentState!.selectedDeviceId
+      this.audioStream = await openMicStream(
+        currentState!.selectedDeviceId,
+        currentState!.audioDevices
       );
 
-      const constraints: MediaStreamConstraints = {
-        audio:
-          selectedDeviceExists &&
-          currentState!.selectedDeviceId &&
-          currentState!.selectedDeviceId.trim() !== ''
-            ? { deviceId: currentState!.selectedDeviceId }
-            : true, // Fall back to default device if selected device is invalid or disconnected
-      };
-
-      this.audioStream = await navigator.mediaDevices.getUserMedia(constraints);
-
-      // Set up audio context for visualization (webkitAudioContext for older Safari)
-      const AudioContextCtor =
-        window.AudioContext ||
-        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      // Set up audio context for visualization
+      const AudioContextCtor = audioContextConstructor();
       this.audioContext = new AudioContextCtor();
 
       if (this.audioContext.state === 'suspended') {
@@ -313,10 +300,8 @@ class RecordingManager {
       this.animationFrame = null;
     }
 
-    if (this.audioStream) {
-      this.audioStream.getTracks().forEach((track) => track.stop());
-      this.audioStream = null;
-    }
+    releaseMicStream(this.audioStream);
+    this.audioStream = null;
 
     if (this.audioContext) {
       // close() rejects on a context that is already closed; teardown has nothing to recover.

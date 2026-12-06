@@ -3,6 +3,8 @@
 * ``ot-parity-hyp/v1``: one engine's words and turns for one recording.
 * ``ot-parity-ref/v1``: the reference words, RTTM pointer and scored region for one recording.
 * ``ot-parity-score/v1``: scorer output; built in ``report.py``.
+* ``ot-speaker-bank-{key,rows,labels}/v1``: the speaker bank's three document kinds; the ids live
+  here, the validators in ``scripts/speaker_bank/``.
 
 Reference word times may be ``null`` (untimed words); hypothesis word times may not. The loaders
 raise :class:`SchemaError` with the offending field named, so a malformed export fails loudly at
@@ -20,6 +22,10 @@ from typing import Any
 HYP_SCHEMA = 'ot-parity-hyp/v1'
 REF_SCHEMA = 'ot-parity-ref/v1'
 SCORE_SCHEMA = 'ot-parity-score/v1'
+# The speaker bank (scripts/speaker_bank/): key document, per-vector rows, reference turn labels.
+BANK_KEY_SCHEMA = 'ot-speaker-bank-key/v1'
+BANK_ROWS_SCHEMA = 'ot-speaker-bank-rows/v1'
+BANK_LABELS_SCHEMA = 'ot-speaker-bank-labels/v1'
 
 
 class SchemaError(ValueError):

@@ -935,3 +935,20 @@ VOICEPRINT_UPGRADE_QUALITY_FLOOR_KEY = "voiceprint_upgrade.quality_floor"
 VOICEPRINT_UPGRADE_QUALITY_FLOOR = 0.35
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY = "voiceprint_upgrade.outlier_threshold"
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD = 0.45
+
+# Live transcription (v0.8.0, issue #69; plan docs/design/v080_opt_wave4_plan.md section 3.9).
+# DB-backed SystemSettings edited in the admin UI with no restart. The engine's infrastructure
+# knobs (`max_streams`, `keys_dir`, ...) are in its own TOML, not here.
+LIVE_ENABLED_KEY = "live.enabled"
+DEFAULT_LIVE_ENABLED = True
+LIVE_MAX_SESSIONS_PER_USER_KEY = "live.max_sessions_per_user"
+DEFAULT_LIVE_MAX_SESSIONS_PER_USER = 1
+#: ``auto`` or one engine of ``models.live_session.ENGINES``; used when a request says ``auto``.
+LIVE_DEFAULT_ENGINE_KEY = "live.default_engine"
+DEFAULT_LIVE_DEFAULT_ENGINE = "auto"
+#: ``follow_batch`` | ``suggestion_only``. Restrict-only: it can only weaken what batch allows.
+LIVE_IDENTITY_DISPLAY_KEY = "live.identity_display"
+DEFAULT_LIVE_IDENTITY_DISPLAY = "follow_batch"
+#: Seconds without a heartbeat before the sweeper finalises an open session.
+LIVE_ABANDON_AFTER_S_KEY = "live.abandon_after_s"
+DEFAULT_LIVE_ABANDON_AFTER_S = 120

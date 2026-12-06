@@ -16,6 +16,7 @@ from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.models.media import exclude_open_live_files
 from app.utils.db_helpers import owned_in_tenant
 from app.utils.error_classification import ErrorCategory
 
@@ -291,7 +292,9 @@ class TaskDetectionErrorsMixin:
             )
 
         problem_files = query.filter(
-            MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING])
+            MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING]),
+            # A live recording belongs to the live sweeper until its session has ended.
+            exclude_open_live_files(),
         ).all()
 
         # Filter by age

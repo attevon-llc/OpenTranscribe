@@ -217,6 +217,30 @@ class EngineClient:
         self._models = frozenset(reply.loaded_models)
         return features
 
+    def capacity_reply(self) -> pb.CapacityResponse:
+        """A fresh ``AdminService.Capacity`` answer, contract-checked and never cached.
+
+        For a decision that depends on a count that changes by the second (free live slots):
+        ``capacity()`` trusts its answer for ``CAPACITY_TTL_S`` and returns features only.
+
+        Raises:
+            EnginePreconditionError: The engine speaks another contract major, or the secret
+                cannot be read.
+            EngineError: The call failed (typed by its status).
+        """
+        _, admin = self._stubs()
+        try:
+            reply: pb.CapacityResponse = admin.Capacity(
+                pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            raise error_from_rpc(exc) from exc
+        try:
+            check_capacity(reply)
+        except ContractMismatchError as exc:
+            raise EnginePreconditionError(str(exc), status="FAILED_PRECONDITION") from exc
+        return reply
+
     def served_models(self) -> frozenset[str]:
         """The model ids the engine serves (``CapacityResponse.loaded_models``), cached as ``capacity``.
 

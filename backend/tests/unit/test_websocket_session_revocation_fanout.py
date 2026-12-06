@@ -28,6 +28,11 @@ USER_UUID = "019ec90a-1b2c-7def-8000-0000000000f1"
 OTHER_UUID = "019ec90a-1b2c-7def-8000-0000000000f2"
 
 
+def _on_websocket_channel(redis: _RecordingRedis) -> list[tuple[str, dict]]:
+    """What reached the notification channel; ``live_control`` is test_live_control_publish's."""
+    return [item for item in redis.published if item[0] == "websocket_notifications"]
+
+
 class _RecordingRedis:
     def __init__(self, *, fail: bool = False) -> None:
         self.published: list[tuple[str, dict]] = []
@@ -60,7 +65,7 @@ class TestThePublishSide:
         assert _service(store).stamp_user_revocation_epoch(USER_UUID) is True
 
         stored_epoch = int(store.get(f"{USER_REVOCATION_EPOCH_PREFIX}{USER_UUID}") or "0")
-        assert redis.published == [
+        assert _on_websocket_channel(redis) == [
             (
                 "websocket_notifications",
                 {
@@ -77,7 +82,9 @@ class TestThePublishSide:
 
         assert _service(_RaisingStore()).stamp_user_revocation_epoch(USER_UUID) is False
 
-        assert [message["type"] for _, message in redis.published] == ["session_revoked"]
+        assert [message["type"] for _, message in _on_websocket_channel(redis)] == [
+            "session_revoked"
+        ]
 
     def test_a_failed_publish_leaves_the_recorded_epoch_standing(self, monkeypatch):
         """Fail-secure: the fan-out is best-effort; the epoch is what refuses the token."""
@@ -255,7 +262,7 @@ class TestSingleSessionLogout:
 
         assert websocket_notify.publish_token_revocation(USER_UUID, "token-a") is True
 
-        assert redis.published == [
+        assert _on_websocket_channel(redis) == [
             (
                 "websocket_notifications",
                 {"type": "session_revoked", "user_uuid": USER_UUID, "data": {"jti": "token-a"}},

@@ -21,6 +21,7 @@ from app.core.task_replay import replay_tracked_ids
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
+from app.models.media import exclude_open_live_files
 from app.utils.task_utils import update_media_file_from_task_status
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,7 @@ class TaskDetectionStuckMixin:
                 MediaFile.status == FileStatus.PROCESSING,
                 MediaFile.file_size > 0,
                 MediaFile.task_last_update < stuck_threshold,
+                exclude_open_live_files(),
             )
             .all()
         )
@@ -329,6 +331,7 @@ class TaskDetectionStuckMixin:
                     MediaFile.task_last_update.is_(None),  # never had a task update
                     MediaFile.task_last_update < stuck_threshold,  # haven't been touched in 5+ min
                 ),
+                exclude_open_live_files(),
             )
             .all()
         )
@@ -455,6 +458,7 @@ class TaskDetectionStuckMixin:
                     MediaFile.task_last_update.is_(None),
                     MediaFile.task_last_update < stuck_threshold,
                 ),
+                exclude_open_live_files(),
             )
             .all()
         )

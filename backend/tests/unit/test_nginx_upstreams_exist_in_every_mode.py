@@ -232,7 +232,11 @@ def violations(
     every = topology(files, loader)
     for index, server in enumerate(servers):
         for up in server.upstreams:
-            if up.host not in every.depends_on:
+            if up.host.startswith("$"):
+                # Named by the request (the live socket's ``/engine/<engine id>/``), so there is no
+                # compose service to look up; it is resolved per request, which needs the resolver.
+                fault = _variable_fault(server.resolver)
+            elif up.host not in every.depends_on:
                 fault = "no compose service of that name"
             elif up.literal:
                 fault = _literal_fault(up.host, proxy, files, every, loader)
@@ -355,6 +359,15 @@ def test_checker_fires_on_a_variable_upstream_without_a_resolver():
     found = _check("server { location /d/ { set $d dash:80; proxy_pass http://$d; } }")
 
     assert found == ["server #1 upstream 'dash': variable proxy_pass with no server-level resolver"]
+
+
+def test_checker_wants_a_resolver_for_an_upstream_the_request_names():
+    conf = "server { location ~ ^/e/(?<eng>[a-z]+)$ { set $d $eng:8710; proxy_pass http://$d/x; } }"
+
+    assert _check(conf) == [
+        "server #1 upstream '$eng': variable proxy_pass with no server-level resolver"
+    ]
+    assert _check("server { resolver 127.0.0.11; " + conf.removeprefix("server { ")) == []
 
 
 def test_checker_fires_on_a_resolver_scoped_to_another_location():

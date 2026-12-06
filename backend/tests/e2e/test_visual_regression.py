@@ -525,7 +525,11 @@ _VOLATILE_SELECTORS: dict[str, tuple[str, ...]] = {
     # `.notifications-btn` into the corner of the capture — `_volatile_regions`
     # is keyed per-surface, so those two must be listed again here even though
     # `gallery` already lists them.
-    "settings": (".settings-modal .stats-grid", ".count-chip", ".notifications-btn"),
+    # Only the grid: the capture is the MODAL, and Playwright paints a mask at its page position
+    # even when the element sits behind the overlay. The gallery's `.count-chip` under the modal
+    # drew a magenta box into the image whose size followed the library total and whose place
+    # followed every banner above the gallery (the voiceprint-upgrade banner moved it 33 px).
+    "settings": (".settings-modal .stats-grid",),
     # Every trace node renders the real wall-clock cost of its stage (GH #514).
     # Those milliseconds differ on EVERY run by construction — that is the whole
     # point of measuring them — so a baseline containing them would be

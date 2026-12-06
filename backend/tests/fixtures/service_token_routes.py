@@ -18,6 +18,7 @@ SERVICE_TOKEN_ROUTES: dict[str, str] = {
     "GET /api/files/{file_uuid}": "media:read",
     "GET /api/files/{file_uuid}/captions": "media:read",
     "GET /api/files/{file_uuid}/segments": "media:read",
+    "GET /api/files/{file_uuid}/speaker-timeline": "media:read",
     # Delete: move to the trash, then purge (two calls; see the docs page).
     "DELETE /api/files/{file_uuid}": "media:delete",
     "DELETE /api/files/{file_uuid}/purge": "media:delete",

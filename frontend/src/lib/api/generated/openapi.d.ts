@@ -7016,6 +7016,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/speaker-timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Speaker Timeline
+         * @description Who spoke when: one speaker's segments merged across gaps under 0.5 s.
+         *
+         *     Same access check as ``/segments`` (a file the caller cannot read is a 404). The answer
+         *     carries no names or text, so it is not redacted; names come from the speakers list.
+         */
+        get: operations["get_speaker_timeline_api_files__file_uuid__speaker_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/status-detail": {
         parameters: {
             query?: never;
@@ -22799,6 +22822,51 @@ export interface components {
              */
             total: number;
         };
+        /**
+         * SpeakerTimeline
+         * @description Who spoke when.
+         *
+         *     Attributes:
+         *         duration_s: Media duration, or the last turn's end when the duration is unknown.
+         *         speakers: Speakers with at least one turn, by ordinal.
+         *         turns: ``[start_s, end_s, ordinal]`` per turn: one speaker's segments merged across
+         *             gaps under 0.5 s, in start order, at most 20,000. Unattributed segments are omitted.
+         */
+        SpeakerTimeline: {
+            /** Duration S */
+            duration_s: number;
+            /** Speakers */
+            speakers: components["schemas"]["SpeakerTimelineEntry"][];
+            /** Turns */
+            turns: [
+                number,
+                number,
+                number
+            ][];
+        };
+        /**
+         * SpeakerTimelineEntry
+         * @description One speaker on the timeline; the name is looked up client-side by ``uuid``.
+         */
+        SpeakerTimelineEntry: {
+            /** First Start S */
+            first_start_s: number;
+            /**
+             * Ordinal
+             * @description Order of first appearance, from 0; the palette index
+             */
+            ordinal: number;
+            /**
+             * Talk S
+             * @description Total speaking time across the returned turns
+             */
+            talk_s: number;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
         /** SpeakerUpdate */
         SpeakerUpdate: {
             /** Display Name */
@@ -24170,6 +24238,71 @@ export interface components {
             text?: string | null;
         };
         /**
+         * TranscriptSegmentWithWords
+         * @description A segment plus its word timings, served by ``segments?include=words``.
+         *
+         *     Attributes:
+         *         words: ``[start_s, end_s, char_start, char_end]`` per word, the character range
+         *             indexing ``text`` exactly as returned (after redaction). Null when not asked for,
+         *             or when the stored words cannot be located in the text (for example after an
+         *             edit).
+         */
+        TranscriptSegmentWithWords: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Display Timestamp */
+            display_timestamp?: string | null;
+            /** End Time */
+            end_time: number;
+            /** Formatted Timestamp */
+            formatted_timestamp?: string | null;
+            /**
+             * Is Overlap
+             * @default false
+             */
+            is_overlap: boolean;
+            /**
+             * Media File Id
+             * Format: uuid
+             */
+            media_file_id: string;
+            /** Overlap Confidence */
+            overlap_confidence?: number | null;
+            /** Overlap Group Id */
+            overlap_group_id?: string | null;
+            /** Redactions */
+            redactions?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Resolved Speaker Name */
+            resolved_speaker_name?: string | null;
+            speaker?: components["schemas"]["Speaker"] | null;
+            /** Speaker Id */
+            speaker_id?: string | null;
+            /** Speaker Label */
+            speaker_label?: string | null;
+            /** Start Time */
+            start_time: number;
+            /** Text */
+            text: string;
+            /** Toxicity */
+            toxicity?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+            /** Words */
+            words?: [
+                number,
+                number,
+                number,
+                number
+            ][] | null;
+        };
+        /**
          * TranscriptSegmentsPage
          * @description One page of transcript segments, as served by ``GET /files/{uuid}/segments``.
          *
@@ -24208,7 +24341,7 @@ export interface components {
              * Transcript Segments
              * @default []
              */
-            transcript_segments: components["schemas"]["TranscriptSegment"][];
+            transcript_segments: components["schemas"]["TranscriptSegmentWithWords"][];
         };
         /**
          * TranscriptionSettings
@@ -25423,6 +25556,8 @@ export interface components {
             vad_speech_pad_ms: number;
             /** Vad Threshold */
             vad_threshold: number;
+            /** Verbatim Fillers */
+            verbatim_fillers: boolean;
         };
         /**
          * VadDefaultsUpdate
@@ -25439,6 +25574,8 @@ export interface components {
             vad_speech_pad_ms?: number | null;
             /** Vad Threshold */
             vad_threshold?: number | null;
+            /** Verbatim Fillers */
+            verbatim_fillers?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -35849,6 +35986,8 @@ export interface operations {
                 segment_offset?: number;
                 /** @description Apply content redaction (owner/admin may disable) */
                 redact?: boolean;
+                /** @description Optional extras per segment; `words` adds [start_s, end_s, char_start, char_end] per word, the offsets indexing the text as returned */
+                include?: "words"[];
             };
             header?: never;
             path: {
@@ -35866,6 +36005,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TranscriptSegmentsPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_speaker_timeline_api_files__file_uuid__speaker_timeline_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                file_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerTimeline"];
+                };
+            };
+            /** @description The timeline matches the supplied If-None-Match */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

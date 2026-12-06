@@ -34,4 +34,7 @@ pub enum EncoderError {
     /// Weights that cannot be read.
     #[error(transparent)]
     Weights(#[from] WeightsError),
+    /// The device refused a call, a kernel area is not built for it, or the driver failed.
+    #[error("device: {0}")]
+    Device(String),
 }

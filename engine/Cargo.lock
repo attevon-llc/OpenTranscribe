@@ -2124,6 +2124,7 @@ version = "0.8.0"
 name = "ot-encoder"
 version = "0.8.0"
 dependencies = [
+ "cudakit",
  "half",
  "hound",
  "ot-nn",

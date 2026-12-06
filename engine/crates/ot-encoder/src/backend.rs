@@ -61,7 +61,7 @@ pub trait EncoderBackend: Send + Sync {
 /// A forward pass of one loaded audio model (wav2vec2): clips in, one row of scores per clip.
 ///
 /// The host reference ([`crate::reference::wav2vec2::HostWav2vec2`]) and the CUDA path
-/// (`families::wav2vec2`) implement it, so the diarization runner
+/// ([`crate::families::wav2vec2::DeviceWav2vec2`]) implement it, so the diarization runner
 /// (RF-G) holds a `Box<dyn AudioBackend>` and the parity harness compares the two by calling the
 /// same method.
 pub trait AudioBackend: Send + Sync {

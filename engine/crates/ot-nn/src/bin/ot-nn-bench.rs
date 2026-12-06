@@ -50,6 +50,7 @@ enum AreaArg {
     Shared,
     Nembed,
     Nattn,
+    Nconv,
 }
 
 impl From<AreaArg> for Area {
@@ -58,6 +59,7 @@ impl From<AreaArg> for Area {
             AreaArg::Shared => Self::Shared,
             AreaArg::Nembed => Self::Embed,
             AreaArg::Nattn => Self::Attn,
+            AreaArg::Nconv => Self::Conv,
         }
     }
 }

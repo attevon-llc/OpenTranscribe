@@ -12,6 +12,7 @@
 mod fixtures;
 
 mod attn;
+mod conv;
 mod embed;
 
 use half::f16;

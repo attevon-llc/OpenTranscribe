@@ -27,5 +27,7 @@ pub mod common;
 
 #[cfg(feature = "nattn")]
 pub mod nattn;
+#[cfg(feature = "nconv")]
+pub mod nconv;
 #[cfg(feature = "nembed")]
 pub mod nembed;

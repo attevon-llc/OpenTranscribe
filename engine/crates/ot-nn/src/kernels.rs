@@ -25,6 +25,11 @@ pub mod attn;
     unsafe_code,
     reason = "kernel launches are driver FFI; each carries a SAFETY note"
 )]
+pub mod conv;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod embed;
 pub mod leg;
 
@@ -89,7 +94,8 @@ impl NnKernels {
         match self {
             Self::Embed => embed::ENTRIES,
             Self::Attn => attn::ENTRIES,
-            Self::Conv | Self::Pool | Self::Head => &[],
+            Self::Conv => conv::ENTRIES,
+            Self::Pool | Self::Head => &[],
             Self::Whisper(area) => area.host_entry_points(),
         }
     }

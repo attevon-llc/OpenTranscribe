@@ -11,6 +11,7 @@
 )]
 
 mod attn;
+mod conv;
 
 use half::f16;
 use ot_whisper::parity::{Agreement, Scale, Tolerance, ToleranceFile, compare_f16};

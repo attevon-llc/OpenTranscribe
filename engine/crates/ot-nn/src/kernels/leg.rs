@@ -8,6 +8,7 @@
 //! their own file.
 
 pub mod attn;
+pub mod conv;
 pub mod embed;
 pub mod shared;
 
@@ -54,11 +55,13 @@ pub enum Area {
     Embed,
     /// `nattn`.
     Attn,
+    /// `nconv`.
+    Conv,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 3] = [Self::Shared, Self::Embed, Self::Attn];
+    pub const ALL: [Self; 4] = [Self::Shared, Self::Embed, Self::Attn, Self::Conv];
 }
 
 /// Every case of `areas`, in order.
@@ -77,6 +80,7 @@ pub fn run_areas(
             Area::Shared => shared::rows(runtime, &tolerances.whisper)?,
             Area::Embed => embed::rows(runtime, &tolerances.nn)?,
             Area::Attn => attn::rows(runtime, &tolerances.nn)?,
+            Area::Conv => conv::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

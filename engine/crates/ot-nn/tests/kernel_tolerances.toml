@@ -55,3 +55,15 @@ class = "fused"
 
 [kernels.nattn_flash_lens_h32]
 class = "fused"
+
+[kernels.nconv_im2col1d]
+class = "exact"
+
+# Per-channel statistics over up to 64,000 frames in FP32: a longer sum than a layer norm's row,
+# so the class limits until E-1 measures it.
+[kernels.nconv_groupnorm_time]
+class = "accumulation_order"
+
+# 6,144 FP32 products per output (k 128 x 48 channels).
+[kernels.nconv_grouped]
+class = "accumulation_order"

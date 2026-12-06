@@ -9,5 +9,6 @@
 //! PyTorch CPU (`scripts/encoder_oracle/kernel_refs.py`).
 
 pub mod attn;
+pub mod conv;
 pub mod embed;
 pub mod scale;

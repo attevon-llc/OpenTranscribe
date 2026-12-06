@@ -182,6 +182,33 @@ describe('phases', () => {
   });
 });
 
+describe('resync (plan T-1)', () => {
+  it('a gap reported by the socket stops live text but not the session', () => {
+    const state = play([{ type: 'out_of_sync' }], live());
+    expect(state.phase).toBe('live');
+    expect(state.transcript.outOfSync).toBe(true);
+  });
+
+  it('a final that does not continue its utterance does the same', () => {
+    const state = play(
+      [
+        serverFrame({
+          type: 'final',
+          utt: 1,
+          idx: 4,
+          words: [{ w: 'x', start: 0, end: 0.2, conf: 1 }],
+          speaker: null,
+          eou: false,
+        }),
+      ],
+      live()
+    );
+    expect(state.phase).toBe('live');
+    expect(state.transcript.outOfSync).toBe(true);
+    expect(state.transcript.utterances).toHaveLength(0);
+  });
+});
+
 describe('failures', () => {
   it('a refused start records why', () => {
     const state = play([

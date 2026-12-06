@@ -39,6 +39,8 @@ export interface LiveWsOptions {
   onFrame: (frame: ServerFrame) => void;
   /** An event type this client does not know: reported, never thrown. */
   onUnknownEvent: (type: string) => void;
+  /** A gap in `seq`: events were lost between the engine and here (plan T-1). Called once. */
+  onOutOfSync: () => void;
   onInvalidFrame: () => void;
   onOpen: () => void;
   /** The send buffer overflowed: capture continues, sending stopped. */
@@ -62,6 +64,8 @@ export class LiveWsClient {
   private recordingOnly = false;
   private ended = false;
   private stopping = false;
+  private lastSeq = 0;
+  private outOfSync = false;
 
   constructor(private readonly options: LiveWsOptions) {}
 
@@ -129,8 +133,17 @@ export class LiveWsClient {
     const parsed = parseServerFrame(text);
     if (parsed.kind === 'invalid') return this.options.onInvalidFrame();
     if (parsed.kind === 'unknown') return this.options.onUnknownEvent(parsed.type);
+    this.checkSequence(parsed.frame.seq);
     if (parsed.frame.type === 'ended') this.ended = true;
     this.options.onFrame(parsed.frame);
+  }
+
+  private checkSequence(seq: number): void {
+    if (this.lastSeq !== 0 && seq !== this.lastSeq + 1 && !this.outOfSync) {
+      this.outOfSync = true;
+      this.options.onOutOfSync();
+    }
+    this.lastSeq = seq;
   }
 
   private sendClock(): void {

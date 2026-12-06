@@ -8,6 +8,7 @@ function setup(overrides: Partial<ConstructorParameters<typeof LiveWsClient>[0]>
   const handlers = {
     onFrame: vi.fn(),
     onUnknownEvent: vi.fn(),
+    onOutOfSync: vi.fn(),
     onInvalidFrame: vi.fn(),
     onOpen: vi.fn(),
     onRecordingOnly: vi.fn(),
@@ -187,6 +188,29 @@ describe('server events', () => {
     socket.onmessage?.({ data: new ArrayBuffer(4) });
     expect(onFrame).not.toHaveBeenCalled();
     expect(onInvalidFrame).not.toHaveBeenCalled();
+  });
+});
+
+describe('sequence (plan T-1)', () => {
+  const speaker = (seq: number) => ({ type: 'speaker', seq, t: seq, speaker: 1, first_heard: 0 });
+
+  it('reports a gap in seq once, and keeps delivering frames', () => {
+    const { socket, onFrame, onOutOfSync } = setup();
+    socket.simulateOpen();
+    socket.deliver(speaker(1));
+    socket.deliver(speaker(2));
+    expect(onOutOfSync).not.toHaveBeenCalled();
+    socket.deliver(speaker(5));
+    socket.deliver(speaker(9));
+    expect(onOutOfSync).toHaveBeenCalledTimes(1);
+    expect(onFrame).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not call a first frame with a high seq a gap', () => {
+    const { socket, onOutOfSync } = setup();
+    socket.simulateOpen();
+    socket.deliver(speaker(7));
+    expect(onOutOfSync).not.toHaveBeenCalled();
   });
 });
 

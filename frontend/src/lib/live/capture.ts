@@ -16,6 +16,17 @@ import { FRAME_SAMPLES, type FrameMessage, type ProcessorOptions } from '$lib/li
 import workletUrl from '$lib/live/workletUrl';
 
 export const CAPTURE_RATE = 16000;
+/**
+ * Set explicitly so what the browser does to the audio is not a default that differs per browser
+ * (plan F-3): echo cancellation on (speakers and a microphone in one room), noise suppression
+ * and automatic gain off (they distort speech for ASR and diarization). MDN: MediaTrackConstraints.
+ */
+export const MIC_CONSTRAINTS: MediaTrackConstraints = {
+  channelCount: 1,
+  echoCancellation: true,
+  noiseSuppression: false,
+  autoGainControl: false,
+};
 const BACKUP_TIMESLICE_MS = 1000;
 const BACKUP_BITS_PER_SECOND = 64000;
 const BACKUP_MIME = 'audio/webm;codecs=opus';
@@ -87,7 +98,7 @@ export class LiveCapture {
 
   /** Opens the microphone and starts framing; a failure leaves the device released. */
   static async start(options: LiveCaptureOptions): Promise<LiveCapture> {
-    const stream = await openMicStream(options.deviceId, options.devices, { channelCount: 1 });
+    const stream = await openMicStream(options.deviceId, options.devices, MIC_CONSTRAINTS);
     let graph: Graph | null = null;
     try {
       graph = openGraph(stream);

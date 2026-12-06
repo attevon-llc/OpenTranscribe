@@ -287,6 +287,14 @@ describe('during the session', () => {
     expect(get(liveSession).pendingIdentities).toEqual([{ speaker: 1, profileUuid: 'p-1' }]);
   });
 
+  it('a gap in the event sequence marks the transcript out of sync and keeps recording', async () => {
+    const { liveSession, socket } = await liveNow();
+    socket.deliver({ type: 'speaker', seq: 5, t: 1, speaker: 1, first_heard: 0 });
+    expect(get(liveSession).transcript.outOfSync).toBe(true);
+    expect(get(liveSession).phase).toBe('live');
+    expect(captureStop).not.toHaveBeenCalled();
+  });
+
   it('forwards the capture level to the store', async () => {
     const { liveSession } = await liveNow();
     capturedOptions.onLevel(0.6);

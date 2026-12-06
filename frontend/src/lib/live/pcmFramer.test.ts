@@ -43,6 +43,34 @@ describe('PcmFramer', () => {
     expect(frames.map((f) => f.samples.length)).toEqual([640, 640, 640]);
   });
 
+  it.each([64, 256, 100, 1])('assembles exact frames from %i-sample blocks', (size) => {
+    const framer = new PcmFramer(FRAME_SAMPLES);
+    const ramp = Float32Array.from({ length: 3200 }, (_, i) => (i % 1000) / 2000);
+    const frames = [];
+    for (let at = 0; at < ramp.length; at += size)
+      frames.push(...framer.push(ramp.subarray(at, at + size)));
+    expect(frames.map((f) => f.samples.length)).toEqual([640, 640, 640, 640, 640]);
+    expect(frames.map((f) => f.firstSampleIndex)).toEqual([0, 640, 1280, 1920, 2560]);
+    expect(frames.flatMap((f) => Array.from(f.samples))).toEqual(Array.from(floatToInt16(ramp)));
+  });
+
+  it('copes with a block size that changes between calls', () => {
+    const framer = new PcmFramer(FRAME_SAMPLES);
+    const sizes = [128, 64, 256, 128, 7, 1000, 128, 512, 600];
+    const total = sizes.reduce((a, b) => a + b, 0);
+    const ramp = Float32Array.from({ length: total }, (_, i) => ((i * 7) % 1000) / 2000);
+    const frames = [];
+    let at = 0;
+    for (const size of sizes) {
+      frames.push(...framer.push(ramp.subarray(at, at + size)));
+      at += size;
+    }
+    const tail = framer.flush();
+    const all = [...frames, ...(tail ? [tail] : [])];
+    expect(all.flatMap((f) => Array.from(f.samples))).toEqual(Array.from(floatToInt16(ramp)));
+    expect(all.map((f) => f.firstSampleIndex)).toEqual(all.map((_, i) => i * 640));
+  });
+
   it('keeps first_sample_index continuous across frames', () => {
     const framer = new PcmFramer(FRAME_SAMPLES);
     const frames = quanta(23, () => 0).flatMap((block) => framer.push(block));

@@ -112,6 +112,7 @@ function connectSocket(
       if (frame.type === 'error' && frame.fatal) void stopCapture(true);
     },
     onUnknownEvent: () => undefined,
+    onOutOfSync: () => dispatchLive({ type: 'out_of_sync' }),
     onInvalidFrame: () => undefined,
     onRecordingOnly: () => dispatchLive({ type: 'recording_only' }),
     onClose: ({ code, expected }) => {

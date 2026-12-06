@@ -1,0 +1,168 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import type { LiveSessionCreated } from '$lib/api/live';
+import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
+
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
+);
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
+const startLive = vi.fn();
+const stopLive = vi.fn(async () => undefined);
+const resetLive = vi.fn(async () => {
+  dispatchLive({ type: 'reset' });
+});
+vi.mock('$lib/live/sessionController', () => ({
+  startLive: (...a: unknown[]) => startLive(...a),
+  stopLive: () => stopLive(),
+  resetLive: () => resetLive(),
+  confirmSpeaker: vi.fn(),
+  dismissSpeakerSuggestion: vi.fn(),
+}));
+vi.mock('$lib/api/live', async (orig) => ({
+  ...(await orig<typeof import('$lib/api/live')>()),
+  LiveApi: {
+    listEngines: vi.fn(async () => []),
+    fileStatus: vi.fn(async () => 'processing'),
+    recoverSession: vi.fn(),
+  },
+}));
+vi.mock('$lib/api/speakerClusters', () => ({ listProfiles: vi.fn(async () => []) }));
+vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
+
+import LiveSessionView from '$components/live/LiveSessionView.svelte';
+
+const session: LiveSessionCreated = {
+  session_uuid: 's-1',
+  file_uuid: 'f-1',
+  ws_url: '/engine/e/v1/live',
+  subprotocol: 'ot-live.v1',
+  token: 't',
+  token_expires_at: '2026-12-06T12:00:00Z',
+  engine_id: 'e',
+  engines_available: ['parakeet'],
+  identity_display: 'name_unconfirmed',
+  captions: 'live',
+  max_duration_s: 7200,
+};
+
+const ready = {
+  type: 'ready' as const,
+  seq: 1,
+  t: 0,
+  session_uuid: 's-1',
+  engine: 'parakeet' as const,
+  engine_reason: 'requested',
+  model: 'm',
+  tick_ms: 160,
+  commit_policy: 'local_agreement2' as const,
+  latency_class: 'medium' as const,
+  voiceprints: 'ready' as const,
+  identity_display: 'name_unconfirmed' as const,
+  captions: 'live' as const,
+  limits: { max_s: 7200, max_frame_ms: 200, send_buffer_ms: 2000 },
+};
+
+function toLive() {
+  dispatchLive({ type: 'start_requested' });
+  dispatchLive({ type: 'session_created', session });
+  dispatchLive({ type: 'frame', frame: ready });
+}
+
+beforeEach(() => {
+  liveSession.set(idleLiveSession());
+  startLive.mockClear();
+});
+
+describe('LiveSessionView', () => {
+  it('shows the setup card when idle', () => {
+    render(LiveSessionView);
+    expect(screen.getByTestId('live-setup-card')).toBeInTheDocument();
+    expect(screen.getByTestId('live-recording-notice')).toHaveTextContent(
+      /know they are being recorded/i
+    );
+  });
+
+  it('shows the status bar, the transcript and the speaker rail while live', () => {
+    render(LiveSessionView);
+    toLive();
+    return vi.waitFor(() => {
+      expect(screen.getByTestId('live-status-bar')).toBeInTheDocument();
+      expect(screen.getByTestId('live-transcript')).toBeInTheDocument();
+      expect(screen.getByTestId('live-speaker-rail')).toBeInTheDocument();
+      expect(screen.getByTestId('live-connection-pill')).toHaveTextContent(/parakeet/i);
+    });
+  });
+
+  it('warns that it is still recording when the connection is slow', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({ type: 'recording_only' });
+    expect(await screen.findByTestId('live-recording-only')).toHaveTextContent(/still recording/i);
+  });
+
+  it('replaces the transcript with an explanation when captions are after the session', async () => {
+    render(LiveSessionView);
+    toLive();
+    liveSession.update((s) => ({ ...s, ready: { ...ready, captions: 'after_session' } }));
+    expect(await screen.findByTestId('live-after-session')).toBeInTheDocument();
+    expect(screen.queryByTestId('live-transcript')).toBeNull();
+  });
+
+  it('tells the user when live text lost sync and that recording goes on', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({ type: 'out_of_sync' });
+    expect(await screen.findByTestId('live-out-of-sync')).toHaveTextContent(/still recording/i);
+    expect(screen.getByTestId('live-stop')).toBeInTheDocument();
+  });
+
+  it('Stop asks the controller to stop', async () => {
+    render(LiveSessionView);
+    toLive();
+    await fireEvent.click(await screen.findByTestId('live-stop'));
+    expect(stopLive).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the busy notice with a countdown and the record-only action', async () => {
+    render(LiveSessionView);
+    dispatchLive({ type: 'start_requested' });
+    dispatchLive({ type: 'failed', failure: { kind: 'no_slot', retryAfterS: 30 } });
+    expect(await screen.findByTestId('live-notice')).toHaveTextContent(/slots are busy/i);
+    expect(screen.getByRole('button', { name: /try again in 30 s/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /record now/i })).toBeInTheDocument();
+  });
+
+  it('shows the end card with Open the file once the session ended, without navigating', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({ type: 'stop_requested' });
+    dispatchLive({
+      type: 'frame',
+      frame: {
+        type: 'ended',
+        seq: 9,
+        t: 5,
+        reason: 'client_stop',
+        duration_s: 5,
+        file_uuid: 'f-1',
+        final_words: 3,
+      },
+    });
+    expect(await screen.findByTestId('live-end-card')).toBeInTheDocument();
+    expect(screen.getByTestId('live-end-refining')).toBeInTheDocument();
+    expect(screen.getByTestId('live-open-file')).toBeInTheDocument();
+    expect(get(liveSession).phase).toBe('refining');
+  });
+
+  it('offers the browser backup after a lost connection', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({ type: 'backup_ready', backup: new Blob(['x']) });
+    dispatchLive({ type: 'socket_closed', code: 1006, expected: false });
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/safe in this browser/i);
+    expect(screen.getByTestId('live-recover-upload')).toBeEnabled();
+  });
+});

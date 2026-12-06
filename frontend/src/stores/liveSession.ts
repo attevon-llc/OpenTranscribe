@@ -16,6 +16,7 @@ import {
   confirmIdentity,
   dismissSuggestion,
   emptyTranscript,
+  markOutOfSync,
   reduceTranscript,
   type TranscriptState,
 } from '$lib/live/transcriptModel';
@@ -89,6 +90,7 @@ export type LiveEvent =
   | { type: 'frame'; frame: ServerFrame }
   | { type: 'level'; level: number }
   | { type: 'recording_only' }
+  | { type: 'out_of_sync' }
   | { type: 'stop_requested' }
   | { type: 'socket_closed'; code: number; expected: boolean }
   | { type: 'failed'; failure: LiveFailure }
@@ -243,6 +245,7 @@ const EVENT_HANDLERS: EventHandlers = {
       : state,
   frame: (state, event) => applyFrame(state, event.frame),
   level: (state, event) => ({ ...state, level: event.level }),
+  out_of_sync: (state) => ({ ...state, transcript: markOutOfSync(state.transcript) }),
   recording_only: (state) =>
     state.phase === 'live' ? { ...state, phase: 'recording_only' } : state,
   stop_requested: (state) =>

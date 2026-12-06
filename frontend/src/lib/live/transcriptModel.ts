@@ -50,6 +50,11 @@ export interface Turn {
 export interface TranscriptState extends SpeakerState {
   utterances: readonly Utterance[];
   turns: readonly Turn[];
+  /**
+   * Set when a `final` does not continue the committed words of its utterance, or the socket saw a gap
+   * in `seq` (plan T-1): live text stops here, speakers still update, and the batch pass fills the rest.
+   */
+  outOfSync: boolean;
   /** Every `speaker_relabel` so far, in order; blocks use it to rename settled text. */
   relabels: readonly { from: number; to: number }[];
   identityDisplay: IdentityDisplay;
@@ -76,6 +81,7 @@ export const emptyTranscript = (): TranscriptState => ({
   utterances: [],
   turns: [],
   relabels: [],
+  outOfSync: false,
   identityDisplay: 'suggestion_only',
   lastSeq: 0,
 });
@@ -110,10 +116,10 @@ function applyFinal(
   state: TranscriptState,
   frame: Extract<ServerFrame, { type: 'final' }>
 ): TranscriptState {
+  const known = state.utterances.find((u) => u.utt === frame.utt)?.committed.length ?? 0;
+  if (frame.idx !== known) return { ...state, outOfSync: true };
   const utterances = upsert(state.utterances, frame.utt, (current) => {
-    // Words below the committed length are replays of immutable text: skip them.
-    const fresh = frame.words.slice(Math.max(0, current.committed.length - frame.idx));
-    const committed = [...current.committed, ...fresh];
+    const committed = [...current.committed, ...frame.words];
     const end = committed.at(-1)?.end ?? -Infinity;
     return {
       ...current,
@@ -166,6 +172,7 @@ function relabel(state: TranscriptState, from: number, to: number): TranscriptSt
 export function reduceTranscript(state: TranscriptState, frame: ServerFrame): TranscriptState {
   if (frame.seq <= state.lastSeq) return state;
   const next = { ...state, lastSeq: frame.seq };
+  if (next.outOfSync && (frame.type === 'partial' || frame.type === 'final')) return next;
   switch (frame.type) {
     case 'ready':
       return { ...next, identityDisplay: frame.identity_display };
@@ -194,6 +201,12 @@ export function reduceTranscript(state: TranscriptState, frame: ServerFrame): Tr
       return next;
   }
 }
+
+/** The socket saw a gap in `seq`: what follows cannot be trusted as text. */
+export const markOutOfSync = (state: TranscriptState): TranscriptState => ({
+  ...state,
+  outOfSync: true,
+});
 
 export const confirmIdentity = (state: TranscriptState, speaker: number, profileUuid: string) =>
   speakerState(state, confirmSpeakerIdentity(state, speaker, profileUuid));

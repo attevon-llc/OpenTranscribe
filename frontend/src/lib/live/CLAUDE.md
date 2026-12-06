@@ -1,0 +1,22 @@
+# src/lib/live — live transcription client
+
+The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 and §14). Presentation lives in
+`$components/live`; nothing here touches the DOM except `capture.ts`, `micPreview.ts` and `backupDownload.ts`.
+
+- `generated/protocol.d.ts` — GENERATED from `engine/proto/ot_engine/live/v1/live.schema.json` by
+  `npm run generate:live-types` (`check:live-types` and the pre-push hook `live-types-current` catch drift). Never edit it.
+- `capture.ts` / `pcmFramer.ts` / `pcmFramer.worklet.ts` / `resampler.ts` / `workletUrl.ts` — microphone to 16 kHz PCM16
+  40 ms frames in an AudioWorklet (URL via Vite `?worker&url`, same origin for `script-src 'self'`), a 16 kHz
+  `AudioContext` with a windowed-sinc fallback, and a `MediaRecorder` backup on the same stream. The microphone is
+  opened through `$lib/audio/micStream`, shared with the file recorder.
+- `frames.ts` / `wsClient.ts` — the wire: token in the subprotocol list (never the URL), the 20-byte audio header,
+  2 s send-buffer limit (`recording_only`), exhaustive server-frame parser (unknown events are reported, not thrown).
+- `transcriptModel.ts` / `speakerModel.ts` / `turnBlocks.ts` — pure. Committed words are immutable; a settled block is
+  never re-split; a speaker match is only ever a SUGGESTION until the user confirms it (`identity_display` decides
+  whether an engine identity may show as an "unconfirmed" name).
+- `sessionController.ts` — microphone first (the token lives 60 s), then the session API, then the socket; owns
+  teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
+- `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
+
+`$lib/api/live.ts` mirrors `backend/app/schemas/live.py` by hand until the live routes are in `backend/openapi.json`;
+then it becomes aliases of the generated types like every other client.

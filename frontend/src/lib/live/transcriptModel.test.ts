@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerFrame } from '$lib/live/generated/protocol';
 import {
   emptyTranscript,
+  markOutOfSync,
   reduceTranscript,
   transcriptLines,
   type TranscriptState,
@@ -43,7 +44,7 @@ describe('committed words', () => {
     ]);
   });
 
-  it('are appended at their word index and never overwritten by a replayed final', () => {
+  it('are appended at their word index', () => {
     const state = run([
       frame<'final'>({
         type: 'final',
@@ -56,8 +57,8 @@ describe('committed words', () => {
       frame<'final'>({
         type: 'final',
         utt: 1,
-        idx: 1,
-        words: [word('TWO', 0.3, 0.6), word('three', 0.6, 0.9)],
+        idx: 2,
+        words: [word('three', 0.6, 0.9)],
         speaker: null,
         eou: false,
       }),
@@ -85,6 +86,92 @@ describe('committed words', () => {
       }),
     ]);
     expect(texts(state)).toEqual(['first', 'second']);
+  });
+});
+
+describe('resync (plan T-1)', () => {
+  const first = () =>
+    frame<'final'>({
+      type: 'final',
+      utt: 1,
+      idx: 0,
+      words: [word('one', 0, 0.3), word('two', 0.3, 0.6)],
+      speaker: null,
+      eou: false,
+    });
+
+  it('a final that does not continue the committed words stops live text and leaves committed words alone', () => {
+    const state = run([
+      first(),
+      frame<'final'>({
+        type: 'final',
+        utt: 1,
+        idx: 1,
+        words: [word('TWO', 0.3, 0.6)],
+        speaker: null,
+        eou: false,
+      }),
+    ]);
+    expect(state.outOfSync).toBe(true);
+    expect(texts(state)).toEqual(['one', 'two']);
+  });
+
+  it('a final of a new utterance must start at word 0', () => {
+    const state = run([
+      first(),
+      frame<'final'>({
+        type: 'final',
+        utt: 2,
+        idx: 3,
+        words: [word('late', 5, 5.3)],
+        speaker: null,
+        eou: false,
+      }),
+    ]);
+    expect(state.outOfSync).toBe(true);
+    expect(texts(state)).toEqual(['one', 'two']);
+  });
+
+  it('after that no partial or final changes the text, but speakers still update', () => {
+    const lost = run([
+      first(),
+      frame<'final'>({
+        type: 'final',
+        utt: 1,
+        idx: 9,
+        words: [word('x', 1, 1.2)],
+        speaker: null,
+        eou: false,
+      }),
+      frame<'partial'>({ type: 'partial', utt: 1, rev: 1, text: 'y', words: [word('y', 1, 1.2)] }),
+      frame<'final'>({
+        type: 'final',
+        utt: 1,
+        idx: 2,
+        words: [word('z', 1.2, 1.4)],
+        speaker: null,
+        eou: false,
+      }),
+      frame<'speaker'>({ type: 'speaker', speaker: 1, first_heard: 0 }),
+    ]);
+    expect(texts(lost)).toEqual(['one', 'two']);
+    expect(Object.keys(lost.speakers)).toEqual(['1']);
+  });
+
+  it('markOutOfSync does the same for a gap the socket saw', () => {
+    const state = markOutOfSync(run([first()]));
+    const after = reduceTranscript(
+      state,
+      frame<'final'>({
+        type: 'final',
+        utt: 1,
+        idx: 2,
+        words: [word('three', 0.6, 0.9)],
+        speaker: null,
+        eou: false,
+      })
+    );
+    expect(texts(after)).toEqual(['one', 'two']);
   });
 });
 

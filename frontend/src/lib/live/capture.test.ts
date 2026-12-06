@@ -147,6 +147,19 @@ describe('LiveCapture', () => {
     expect(onLevel.mock.calls.map(([l]) => l)).toEqual([0.25, 0.75]);
   });
 
+  it('asks for mono audio with echo cancellation on and noise suppression and gain control off', async () => {
+    const { LiveCapture } = await import('$lib/live/capture');
+    await LiveCapture.start({ deviceId: '', devices: [], onFrame: vi.fn(), onLevel: vi.fn() });
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+  });
+
   it('records a local backup of the same stream with a timeslice', async () => {
     const { LiveCapture } = await import('$lib/live/capture');
     await LiveCapture.start({ deviceId: '', devices: [], onFrame: vi.fn(), onLevel: vi.fn() });

@@ -102,4 +102,19 @@ export class LiveApi {
     const response = await axiosInstance.get('/live/engines');
     return response.data;
   }
+
+  static async recoverSession(sessionUuid: string, backup: Blob): Promise<{ file_uuid: string }> {
+    const form = new FormData();
+    form.append('file', backup, 'live-backup.webm');
+    const response = await axiosInstance.post(`/live/sessions/${sessionUuid}/recover`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  /** `status` of the file a live session saved; `completed` once the batch refinement is done. */
+  static async fileStatus(fileUuid: string): Promise<string> {
+    const response = await axiosInstance.get(`/files/${fileUuid}`);
+    return response.data.status;
+  }
 }

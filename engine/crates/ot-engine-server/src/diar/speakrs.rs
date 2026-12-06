@@ -48,6 +48,7 @@ mod real {
     use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
+    use crate::cpu::CpuBudget;
     use crate::gpu_glue::CardLedger;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
@@ -102,10 +103,10 @@ mod real {
         })
     }
 
-    fn runner_config(cfg: &EngineConfig) -> Result<RunnerConfig, String> {
+    fn runner_config(cfg: &EngineConfig, cpu: &CpuBudget) -> Result<RunnerConfig, String> {
         let m = &cfg.models.speakrs_community1;
         let k = "models.speakrs-community1";
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let cores = cpu.cores.get();
         Ok(RunnerConfig {
             diar_queue_size: count("diar.queue_size", m.diar.queue_size)?,
             embed_queue_size: count("embed.queue_size", m.embed.queue_size)?,
@@ -146,7 +147,7 @@ mod real {
         let cfg = &ctx.settings.config;
         let m = &cfg.models.speakrs_community1;
         let spec = spec(m)?;
-        let runner_cfg = runner_config(cfg)?;
+        let runner_cfg = runner_config(cfg, &ctx.settings.cpu)?;
         let sizes = PipelineSizes {
             head: count(
                 "pipeline.edges.fetch_decode",

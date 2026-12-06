@@ -10,6 +10,11 @@
 version: v2
 modules:
   - path: .
+    # kserve/ is KServe's Open Inference Protocol v2 proto, vendored as published: its package and
+    # names are the standard's, so it is not part of this module's contract, lint or breaking
+    # baseline (https://buf.build/docs/configuration/v2/buf-yaml/#excludes).
+    excludes:
+      - kserve
 lint:
   use:
     - STANDARD

@@ -16,8 +16,10 @@
 //! [`AudioBacklog`] reports work, a role runs at most one backfill call at a time and never
 //! starts one while an interactive or bulk call waits (the queue's order); the rest wait in the
 //! queue and keep their place. Not a stop: one backfill call keeps moving, so a steady stream of
-//! jobs never starves it.
+//! jobs never starves it. The CPU budget's `backfill_max_running` (the `desktop` profile's 1)
+//! applies the same limit at all times, so background work trickles on a shared machine.
 
+use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -66,6 +68,9 @@ pub struct LaneConfig {
     pub workers: usize,
     /// Backfill's minimum share (`admission.backfill_min_share`).
     pub backfill_min_share: f64,
+    /// Backfill calls a role runs at once whether or not audio work is in flight
+    /// (`cpu.<profile>.backfill_max_running`); `None` throttles backfill only while it is.
+    pub backfill_max_running: Option<NonZeroUsize>,
 }
 
 /// One role's queue and workers.
@@ -76,6 +81,7 @@ pub struct Lane {
     service_s: Mutex<Option<f64>>,
     backlog: Arc<dyn AudioBacklog>,
     backfill_running: AtomicUsize,
+    backfill_max_running: Option<NonZeroUsize>,
 }
 
 impl std::fmt::Debug for Lane {
@@ -104,6 +110,7 @@ impl Lane {
             service_s: Mutex::new(None),
             backlog,
             backfill_running: AtomicUsize::new(0),
+            backfill_max_running: cfg.backfill_max_running,
         });
         for _ in 0..lane.workers {
             tokio::spawn(work(Arc::clone(&lane), stop.clone()));
@@ -179,15 +186,24 @@ impl Lane {
 }
 
 impl Lane {
-    /// The next call this worker may start: any, or, while the throttle holds (module docs),
-    /// anything but a second backfill call.
+    /// How many backfill calls may run now: one while audio work is in flight, the CPU
+    /// budget's cap otherwise; `None` for no limit.
+    fn backfill_limit(&self) -> Option<usize> {
+        if self.backlog.audio_busy() {
+            return Some(1);
+        }
+        self.backfill_max_running.map(NonZeroUsize::get)
+    }
+
+    /// The next call this worker may start: any, or, while a throttle holds (module docs),
+    /// anything but a backfill call beyond the limit.
     async fn next(&self) -> Queued<Work> {
         loop {
-            if !self.backlog.audio_busy() {
+            let Some(limit) = self.backfill_limit() else {
                 return self.queue.pop().await;
-            }
-            let one_running = self.backfill_running.load(Ordering::Acquire) > 0;
-            let allowed = |q: &Queued<Work>| q.class != Class::Backfill || !one_running;
+            };
+            let at_limit = self.backfill_running.load(Ordering::Acquire) >= limit;
+            let allowed = |q: &Queued<Work>| q.class != Class::Backfill || !at_limit;
             if let Ok(q) =
                 tokio::time::timeout(THROTTLE_RECHECK, self.queue.pop_where(allowed)).await
             {

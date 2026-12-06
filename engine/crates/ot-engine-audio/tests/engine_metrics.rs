@@ -26,7 +26,7 @@ fn decode_metrics_are_rendered_with_their_labels() {
         r#"ot_engine_decode_first_audio_seconds_count{container="matroska"} 1"#,
         "ot_engine_decode_audio_seconds_total 60.0",
         "ot_engine_decode_wall_seconds_total 2.0",
-        "ot_engine_decode_bytes_read_total 1000",
+        "ot_engine_decode_read_bytes_total 1000",
         "ot_engine_decode_object_bytes_total 10000",
         r#"ot_engine_host_pcm_bytes{format="f32"} 3000"#,
         "ot_engine_decode_unreaped_children 1",

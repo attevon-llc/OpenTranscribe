@@ -44,6 +44,7 @@ async fn env(child_args: &[&str]) -> Env {
     let recorder = Arc::new(common::Recorder::default());
     let cfg = IngestConfig {
         scratch_root: scratch.path().to_path_buf(),
+        upload_root: None,
         ssrf: Arc::new(SsrfPolicy::default()),
         http: HttpTimeouts {
             connect: Duration::from_secs(1),

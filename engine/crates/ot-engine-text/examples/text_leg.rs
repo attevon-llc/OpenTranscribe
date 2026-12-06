@@ -146,6 +146,7 @@ fn serve(backends: ot_engine_text::Backends, role: Role, model_id: &str, req: &V
                     queue_size: 4096,
                     workers: 16,
                     backfill_min_share: 0.05,
+                    backfill_max_running: None,
                 },
                 ready,
             )

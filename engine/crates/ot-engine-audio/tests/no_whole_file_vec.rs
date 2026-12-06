@@ -86,6 +86,7 @@ async fn no_whole_file_vec() {
     let decoder: Arc<dyn Decoder> = Arc::new(common::decoder(&["synthetic", &blocks], &recorder));
     let cfg = IngestConfig {
         scratch_root: scratch.path().to_path_buf(),
+        upload_root: None,
         ssrf: Arc::new(SsrfPolicy::default()),
         http: HttpTimeouts {
             connect: Duration::from_secs(1),

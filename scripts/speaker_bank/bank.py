@@ -6,14 +6,15 @@ stored under the main checkout's git-ignored ``benchmark/speaker_bank/`` and pin
 committed ``docs/benchmark-corpus/speaker_bank.sha256``. Nothing is overwritten and nothing is
 recomputed: a new model, policy or producer is a new ``key_id`` directory.
 
-    python3 scripts/speaker_bank/bank.py                      # verify: exit 1 on any mismatch
-    python3 scripts/speaker_bank/bank.py verify --key 0123456789abcdef
-    python3 scripts/speaker_bank/bank.py plan --set small     # what export would compute
-    python3 scripts/speaker_bank/bank.py export --set small --producers reference --device cpu
-    python3 scripts/speaker_bank/bank.py export --set small --labels-only
-    python3 scripts/speaker_bank/bank.py ls
+    backend/venv/bin/python scripts/speaker_bank/bank.py                      # verify: exit 1 on any mismatch
+    backend/venv/bin/python scripts/speaker_bank/bank.py verify --key 0123456789abcdef
+    backend/venv/bin/python scripts/speaker_bank/bank.py plan --set small     # what export would compute
+    backend/venv/bin/python scripts/speaker_bank/bank.py export --set small --producers reference --device cpu
+    backend/venv/bin/python scripts/speaker_bank/bank.py export --set small --labels-only
+    backend/venv/bin/python scripts/speaker_bank/bank.py ls
+    backend/venv/bin/python scripts/speaker_bank/bank.py recordings --set small   # TSV for the engine example
 
-GPU producers are driven by ``scripts/speaker_bank/run-bank.sh`` (host lock, GPU guard, verify
+Global options (--root, --manifest, --keys, --sets) come before the command. GPU producers are driven by ``scripts/speaker_bank/run-bank.sh`` (host lock, GPU guard, verify
 before and after). AMI and ICSI are CC BY 4.0; cite them as in ``/mnt/nas/datasets/speech/README.md``.
 """
 
@@ -125,6 +126,17 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_recordings(args: argparse.Namespace) -> int:
+    """Tab-separated recordings of a set, for the engine example and the shell driver."""
+    for rec in _recordings(args):
+        print(
+            '\t'.join(
+                [rec.dataset, rec.recording_id, rec.split, str(rec.audio_path), rec.audio_sha256]
+            )
+        )
+    return 0
+
+
 def cmd_ls(args: argparse.Namespace) -> int:
     layout = _layout(args)
     for path in sorted((layout.root / 'sets').glob('*/KEY.json')):
@@ -167,6 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
         '--native-models-dir', type=Path, help='the sidecar /models export (its *.onnx are hashed)'
     )
     exp.set_defaults(func=cmd_export)
+
+    rec = sub.add_parser('recordings', help='print dataset, id, split, audio path, sha256 (TSV)')
+    rec.add_argument('--set', default='small')
+    rec.set_defaults(func=cmd_recordings)
 
     lst = sub.add_parser('ls', help='list the key sets on disk')
     lst.set_defaults(func=cmd_ls)

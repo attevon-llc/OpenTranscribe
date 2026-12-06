@@ -511,6 +511,35 @@ else
         "$VENV_PY" "$PROJECT_ROOT/scripts/cleanup-test-data.py" --execute-unambiguous
 fi
 
+# 0b. Engine readiness, residency and role probe (scripts/engine-smoke.sh) - BEFORE any phase
+# that needs the stack, and it ABORTS the run on failure. The engine is a separate container
+# running a Rust binary, so no pytest module can inspect it: readiness, verified model sets,
+# device-memory residency and, since 2026-12, a real call to every served role (embeddings,
+# rerank, toxicity, PII, transcribe+diarize through the app's own client code) are only
+# observable from outside. One engine was "ready" while /v1/embeddings answered 503 and
+# the toxicity models were not served; the integration phase then waited 900 s per test for
+# search chunks. A broken engine now fails here in about a minute, naming the role.
+# The engine is part of EVERY stack (v0.8.0), so exit 4 (no engine or backend container, or a
+# GPU profile nvidia-smi cannot confirm) is a FAILURE of this pre-merge gate, never a skip.
+# A wrapper that already ran it (run-dev-tests.sh, which aborts on a failure too) says so.
+echo -e "${BLUE}--- engine readiness, residency and role probe ---${NC}"
+phase_clock_start
+engine_smoke_rc=0
+if [ "${OT_ENGINE_SMOKE_AT_ENTRY:-}" = "parent" ]; then
+    echo "done by the wrapping script"
+else
+    bash "$PROJECT_ROOT/scripts/engine-smoke.sh" || engine_smoke_rc=$?
+fi
+phase_clock_end
+if (( engine_smoke_rc == 0 )); then
+    echo -e "${GREEN}✓ engine readiness, residency and role probe passed${NC}\n"
+else
+    echo -e "${RED}✗ engine readiness, residency and role probe FAILED (engine-smoke.sh exit ${engine_smoke_rc}); aborting before the suites that need the stack${NC}"
+    echo -e "${RED}Failed phases:${NC}"
+    echo -e "  ${RED}✗ engine readiness, residency and role probe${NC}"
+    exit 1
+fi
+
 if ! $OVERLAY_ONLY; then
 # 1. The main suite (default config: -n auto, -m 'not integration and not gpu')
 #
@@ -782,21 +811,6 @@ if $RUN_GPU; then
     echo -e "${YELLOW}NOTE: the diarization lifecycle/perf-gate/RTTM-regression suites skip in the${NC}"
     echo -e "${YELLOW}      phase above (container-only). Run them with:${NC}"
     echo -e "${YELLOW}        ./scripts/run-diarization-gpu-tests.sh${NC}"
-
-    # The engine is a separate container running a Rust binary, so no pytest module can inspect
-    # it: readiness, verified model sets and (on a GPU profile) device-memory residency are only
-    # observable from outside. The engine is part of EVERY stack (v0.8.0), so unlike the old
-    # optional sidecar there is no "not expected here": exit 4 (no engine container, or a GPU
-    # profile nvidia-smi cannot confirm) is a FAILURE of this pre-merge gate, never a skip.
-    engine_smoke_rc=0
-    bash "$PROJECT_ROOT/scripts/engine-smoke.sh" || engine_smoke_rc=$?
-    echo -e "${BLUE}--- engine readiness and residency ---${NC}"
-    if (( engine_smoke_rc == 0 )); then
-        echo -e "${GREEN}✓ engine readiness and residency passed${NC}\n"
-    else
-        echo -e "${RED}✗ engine readiness and residency FAILED (engine-smoke.sh exit ${engine_smoke_rc})${NC}\n"
-        FAILED_PHASES+=("engine readiness and residency")
-    fi
 else
     echo -e "${YELLOW}Skipping GPU-marked tests (--skip-gpu).${NC}"
 fi

@@ -333,7 +333,6 @@ TDS_SWEEP_ENABLED=0
 tds_own_end_sweep_for_children
 tds_sweep_at_exit "$VENV_PY" "$REPO_ROOT" _rdt_exit_cleanup
 
-
 # ---------------------------------------------------------------------------- --list-overlays
 if $PRINT_OVERLAY_FLAGS; then
     # The ONE source of "which --with-* flags does this phase set need" for callers that start the
@@ -856,7 +855,10 @@ PYEOF
     fi
 }
 
-if [[ "$RUN_BACKEND" == "true" ]]; then
+# shellcheck source=scripts/lib/engine-smoke-phase.sh
+source "$REPO_ROOT/scripts/lib/engine-smoke-phase.sh"
+ENGINE_SMOKE_FAILED=false; engine_smoke_phase || ENGINE_SMOKE_FAILED=true # first; a failure keeps the two phases below from starting
+if [[ "$RUN_BACKEND" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     backend_flags=(--cleanup)
     $OVERLAY_ONLY && backend_flags=(--overlay-only "${backend_flags[@]}")
     if [[ "$E2E_SMOKE" == "true" ]]; then
@@ -875,7 +877,7 @@ if [[ "$RUN_BACKEND" == "true" ]]; then
         "$REPO_ROOT/scripts/run-integration-tests.sh" "${backend_flags[@]}"
 fi
 
-if [[ "$RUN_E2E" == "true" ]]; then
+if [[ "$RUN_E2E" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     # The browser suite must not start while the stack is still draining the backend phase's
     # work — see await_stack_quiesce above for the measurements.
     await_stack_quiesce

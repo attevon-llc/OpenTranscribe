@@ -31,10 +31,12 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   anything. Every `opentr.sh --with-*` flag is either in the overlay table or explicitly
   exempted with a written reason there — `test_run_dev_tests_overlay_coverage.py` fails the
   build on any flag that's neither. **The engine is not an overlay any more** (v0.8.0): `ot-engine` is a service of
-  every stack, so no integration phase needs an extra flag for it, and the gate's GPU phase runs
-  `scripts/engine-smoke.sh` (readiness, verified model sets, device residency on a GPU profile)
-  where it used to run the diar-native smoke; an engine that is absent is a gate FAILURE, not a
-  skip. `OVERLAY_TEARDOWN_EXEMPT` now holds only `watch` (no container to stop). `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
+  every stack, so no integration phase needs an extra flag for it, and the gate runs
+  `scripts/engine-smoke.sh` FIRST (readiness, verified model sets, device residency on a GPU
+  profile, and a real call to every served role through the app's own client code), before
+  the backend and e2e phases, which are not started when it fails; `run-integration-tests.sh`
+  runs the same smoke before its suites when called alone, and is told by `OT_ENGINE_SMOKE_AT_ENTRY=parent`
+  that the wrapper already did. An engine that is absent is a gate FAILURE, not a skip. `OVERLAY_TEARDOWN_EXEMPT` now holds only `watch` (no container to stop). `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
   stack's actual compose project from a running `postgres` container's label, not
   `basename $REPO_ROOT` — the latter breaks when this script runs from a git worktree
   (`.claude/worktrees/<name>`), since `$REPO_ROOT` then resolves to the worktree's own

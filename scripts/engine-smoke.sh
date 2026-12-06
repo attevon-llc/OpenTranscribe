@@ -6,19 +6,25 @@
 # WHAT THIS CHECKS
 # -----------------
 # The engine is a service of every stack and serves diarization, embeddings and redaction, so
-# "the stack is up" says nothing about it. Four independent claims, each able to fail alone:
+# "the stack is up" says nothing about it. Five independent claims, each able to fail alone:
 #   1. the container runs and has never restarted (a restart loop is the fault latch firing);
 #   2. `ot-engine healthcheck --ready` exits 0 (/readyz 200: models verified and loaded);
 #   3. every set `ot-engine models list` names reports `verified` from `models status --set`;
 #   4. on a GPU profile, the engine's process holds non-zero device memory (nvidia-smi compute
-#      apps matched to the container's host pids). The cpu profile is not asked for residency.
+#      apps matched to the container's host pids). The cpu profile is not asked for residency;
+#   5. every served ROLE answers a real call (seen 2026-12: /readyz was 200 while /v1/embeddings
+#      returned 503 to every call and the toxicity models were not served). The stack's backend
+#      container runs `python -m app.scripts.engine_role_probe --strict`, which calls
+#      embeddings, rerank, toxicity, PII (+ span model) and a 3 s transcribe+diarize job through
+#      the app's own client code, and names each broken role with the engine's own error text.
+#      A role the engine does not advertise fails; a probe that reports no role ok fails.
 #
 # Usage:
 #   scripts/engine-smoke.sh [--json] [--fresh NAME | --project P | --stock]
 # The target is resolved through compose labels (scripts/lib/stack_target.py), like lite-smoke.sh.
 #
-# Exit codes: 0 pass · 1 check failed · 4 NOT MEASURED (no stack, no engine container, or a GPU
-# profile with no nvidia-smi to prove residency).
+# Exit codes: 0 pass · 1 check failed · 4 NOT MEASURED (no stack, no engine or backend container,
+# or a GPU profile with no nvidia-smi to prove residency).
 
 set -euo pipefail
 
@@ -92,4 +98,27 @@ if [[ "$profile" != cpu ]]; then
     ((resident == 1)) || verdict fail "GPU profile '$profile' but no ot-engine process holds device memory"
 fi
 
-verdict pass "ot-engine ready in $ST_PROJECT: no restarts, every model set verified (profile: $profile)" 0
+BACKEND="$(st_container backend)" || BACKEND=""
+[[ -n "$BACKEND" ]] ||
+    verdict not_measured "no running backend container in project $ST_PROJECT — the role probe runs inside it" 4
+
+# The fixture is copied in (not read from a bind mount) so a production image, which ships no
+# tests, is probed the same way. Bounded twice: the probe's own per-role budget and this timeout.
+PROBE_AUDIO_IN_CONTAINER=/tmp/engine-role-probe.wav
+docker cp "$SCRIPT_DIR/../backend/tests/fixtures/media/fox_speech.wav" "$BACKEND:$PROBE_AUDIO_IN_CONTAINER" >/dev/null 2>&1 ||
+    verdict fail "could not copy the probe audio into $BACKEND"
+probe_err="$(mktemp)"
+trap 'rm -f "$probe_err"' EXIT
+probe_rc=0
+# One line per role: `<status> <role> <code> <latency>  <detail or the engine's error text>`.
+probe_out="$(timeout "${ENGINE_ROLE_PROBE_TIMEOUT_S:-150}" docker exec "$BACKEND" \
+    python -m app.scripts.engine_role_probe --strict --audio "$PROBE_AUDIO_IN_CONTAINER" 2>"$probe_err")" || probe_rc=$?
+if [[ $probe_rc -ne 0 ]]; then
+    report="$(grep -v '^ok ' <<<"$probe_out" | tr '\n' ';' || true)"
+    [[ -n "$report" ]] || report="no role report (probe exit $probe_rc): $(tail -n 5 "$probe_err" | tr '\n' ' ')"
+    verdict fail "engine role probe failed in $ST_PROJECT — $report"
+fi
+roles_ok="$(grep -c '^ok ' <<<"$probe_out" || true)"
+[[ "$roles_ok" -gt 0 ]] || verdict fail "engine role probe exited 0 but reported no role ok — it called nothing"
+
+verdict pass "ot-engine ready in $ST_PROJECT: no restarts, every model set verified, $roles_ok roles answered a real call (profile: $profile)" 0

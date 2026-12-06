@@ -125,6 +125,8 @@ export interface SpeakerProfile {
   instance_count?: number;
   media_count?: number;
   predicted_gender: string | null;
+  /** `needs_sample` once the voiceprint upgrade left the profile with no usable voice. */
+  voice_state?: 'ok' | 'needs_sample';
   source_cluster_id: number | null;
   created_at: string;
   updated_at: string;

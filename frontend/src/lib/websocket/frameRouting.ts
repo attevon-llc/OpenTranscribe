@@ -43,6 +43,11 @@ const FRAME_ROUTES: Readonly<Record<string, FrameRoute>> = {
   data_integrity_complete: { event: 'data-integrity-complete' },
   embedding_consistency_progress: { event: 'embedding-consistency-progress' },
   embedding_consistency_complete: { event: 'embedding-consistency-complete' },
+  // The voiceprint upgrade (v0.8.0), sent to the admin who started it. One event: the admin tab and
+  // the banner refetch their own read on it, and the bell gets one aggregate card.
+  voiceprint_upgrade_progress: { event: 'voiceprint-upgrade-update' },
+  voiceprint_upgrade_paused: { event: 'voiceprint-upgrade-update' },
+  voiceprint_upgrade_complete: { event: 'voiceprint-upgrade-update' },
   // Speaker attributes detected / background processing complete: refresh, no notification.
   speaker_updated: { event: 'speaker-updated', consumed: true },
   speaker_processing_complete: { event: 'speaker-processing-complete', consumed: true },

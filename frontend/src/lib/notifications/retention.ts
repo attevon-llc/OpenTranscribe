@@ -68,6 +68,9 @@ export const RETENTION_BY_TYPE: Record<NotificationType, RetentionClass> = {
   data_integrity_complete: 'persistent',
   embedding_consistency_progress: 'persistent',
   embedding_consistency_complete: 'persistent',
+  voiceprint_upgrade_progress: 'persistent',
+  voiceprint_upgrade_paused: 'persistent',
+  voiceprint_upgrade_complete: 'persistent',
   // Awaiting a user decision or carrying legal/sharing meaning.
   collection_shared: 'persistent',
   collection_share_revoked: 'persistent',

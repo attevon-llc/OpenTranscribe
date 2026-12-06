@@ -561,7 +561,7 @@ describe('Data & Storage row (#1243 item 8)', () => {
       'settings.backup.title',
       'settings.dataIntegrity.title',
       'settings.searchIndexing.title',
-      'settings.embeddingMigration.title',
+      'voiceprintUpgrade.title',
     ]) {
       expect(navItem(container, key), key).toBeNull();
     }
@@ -708,18 +708,18 @@ describe('File status row: Status and Recovery tabs', () => {
   });
 });
 
-it('locks the embedding migration controls for an admin without calling its routes (#1208)', async () => {
+it('locks the voiceprint upgrade for an admin without calling its routes (#1208)', async () => {
   const { container } = await openAs('admin', 'embedding-migration');
   await waitFor(() =>
-    expect(container.querySelector('[data-testid="embedding-migration-locked"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="voiceprint-upgrade-locked"]')).not.toBeNull()
   );
-  expect(mockAxios.get).not.toHaveBeenCalledWith('/embeddings/migration/status');
+  expect(mockAxios.get).not.toHaveBeenCalledWith('/admin/voiceprint-upgrade');
 });
 
-it('leaves the embedding migration unlocked and loaded for a super admin (#1208)', async () => {
+it('leaves the voiceprint upgrade unlocked and loaded for a super admin (#1208)', async () => {
   const { container } = await openAs('super_admin', 'embedding-migration');
-  await waitFor(() => expect(mockAxios.get).toHaveBeenCalledWith('/embeddings/migration/status'));
-  expect(container.querySelector('[data-testid="embedding-migration-locked"]')).toBeNull();
+  await waitFor(() => expect(mockAxios.get).toHaveBeenCalledWith('/admin/voiceprint-upgrade'));
+  expect(container.querySelector('[data-testid="voiceprint-upgrade-locked"]')).toBeNull();
 });
 
 it('keeps the modal heading the first .section-title in the content area', async () => {

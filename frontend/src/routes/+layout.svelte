@@ -65,6 +65,7 @@
   let FirstRunWizard: typeof import('../components/FirstRunWizard.svelte').default | null = null;
   let UsageReportPrompt: typeof import('../components/UsageReportPrompt.svelte').default | null = null;
   let ErasureRequestBanner: typeof import('../components/ErasureRequestBanner.svelte').default | null = null;
+  let VoiceprintUpgradeBanner: typeof import('../components/VoiceprintUpgradeBanner.svelte').default | null = null;
   let DemoBanner: Component | null = null;
   let QuotaExceededModal: typeof import('$lib/cloud/components/QuotaExceededModal.svelte').default | null = null;
   let LegalGateModal: typeof import('$lib/cloud/components/LegalGateModal.svelte').default | null = null;
@@ -144,6 +145,14 @@
     );
   }
   $: ensureErasureBanner($isAuthenticated && !lifecycleHold);
+  // Lazy: the voiceprint upgrade notice reads one small endpoint and renders nothing outside an upgrade.
+  function ensureVoiceprintBanner(wanted: boolean) {
+    if (!wanted || VoiceprintUpgradeBanner) return;
+    void import("../components/VoiceprintUpgradeBanner.svelte").then(
+      (m) => (VoiceprintUpgradeBanner = m.default)
+    );
+  }
+  $: ensureVoiceprintBanner($isAuthenticated && !lifecycleHold);
   // Lazy: only a public demo deployment ever shows it (#628).
   function loadDemoBanner() {
     if (DemoBanner) return;
@@ -370,6 +379,7 @@
       {#if $supportSession.active && SupportAccessBanner}<svelte:component this={SupportAccessBanner} />{/if}
       {#if $demoMode && DemoBanner}<svelte:component this={DemoBanner} />{/if}
       {#if ErasureRequestBanner}<svelte:component this={ErasureRequestBanner} />{/if}
+      {#if VoiceprintUpgradeBanner}<svelte:component this={VoiceprintUpgradeBanner} />{/if}
       {#if UsageReportPrompt}<svelte:component this={UsageReportPrompt} />{/if}
       <NotificationsPanel />
       <UploadManager />
@@ -476,12 +486,12 @@
      screens) is published as --support-banner-height, and every page that sizes itself from
      --content-top follows. */
   .app.has-support-banner {
-    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) + var(--demo-banner-height) + var(--erasure-banner-height, 0px));
+    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) + var(--demo-banner-height) + var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height));
   }
 
   /* The erasure notice is fixed under the navbar too (and under a support banner when both show). */
   .app:not(.has-support-banner) {
-    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--demo-banner-height) + var(--erasure-banner-height, 0px));
+    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--demo-banner-height) + var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height));
   }
 
   /* Push navbar down when banner is present */

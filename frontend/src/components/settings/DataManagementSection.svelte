@@ -2,7 +2,7 @@
   DataManagementSection.svelte — the "Data & Storage" Settings entry.
 
   One tab per topic of stored data (file retention, media cache, database backups, data integrity,
-  the search index, speaker embeddings), chosen by `dataManagementTabs` from role and capabilities.
+  the search index, the voiceprint upgrade), chosen by `dataManagementTabs` from role and capabilities.
   These were five System rows; the old ids (`retention`, `backup`, `data-integrity`,
   `search-indexing`, `embedding-migration`) still open their tab (see `sectionAliases`).
 
@@ -71,7 +71,7 @@
     'data-backup': 'settings.backup.title',
     'data-integrity': 'settings.dataIntegrity.title',
     'data-search': 'settings.searchIndexing.title',
-    'data-embeddings': 'settings.embeddingMigration.title',
+    'data-embeddings': 'voiceprintUpgrade.title',
   };
 
   $: tabItems = specs.map<TabItem>((spec) => {
@@ -152,11 +152,8 @@
   {#if open('data-embeddings')}
     <div id="tabpanel-data-embeddings" role="tabpanel" aria-labelledby="tab-data-embeddings" hidden={activeId !== 'data-embeddings'}>
       {#if visited['data-embeddings']}
-        <LazySection load={sectionLoaders.embeddingMigration} variant="dashboard" let:Component>
+        <LazySection load={sectionLoaders.voiceprintUpgrade} variant="dashboard" let:Component>
           <Component locked={!isSuperAdmin} />
-        </LazySection>
-        <LazySection load={sectionLoaders.embeddingConsistency} variant="chips" let:Component>
-          <Component />
         </LazySection>
       {/if}
     </div>

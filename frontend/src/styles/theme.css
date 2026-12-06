@@ -40,6 +40,8 @@
      ───────────────────────────────────────────────────────────────────── */
   --support-banner-height: 0px; /* published by SupportAccessBanner when shown */
   --demo-banner-height: 0px; /* published by DemoBanner when it is shown */
+  --erasure-banner-height: 0px; /* published by ErasureRequestBanner when shown */
+  --voiceprint-banner-height: 0px; /* published by VoiceprintUpgradeBanner when shown */
   --z-base: 1;
   --z-sticky: 10;
   --z-dropdown: 1000;

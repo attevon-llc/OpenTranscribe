@@ -91,7 +91,7 @@ function aliasSearchEntries(
   if (dataOpen('data-embeddings'))
     entries.push({
       id: 'embedding-migration',
-      label: t('settings.embeddingMigration.title'),
+      label: t('voiceprintUpgrade.title'),
     } as VisibleSection);
   return entries;
 }

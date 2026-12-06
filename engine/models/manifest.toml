@@ -11,6 +11,15 @@
 # be taken), `verify` fails closed. The coordinator runs `./opentr.sh engine models lock --set
 # diar` once after a pull and commits the result (`chore(engine): lock the speakrs model hashes`).
 #
+# Two kinds of set. A Hub set (the default) is fetched from the Hugging Face Hub and its
+# `revision` must be a 40-hex commit, because a branch or tag can move. A `source = "url"` set
+# names each file's own https `url` (an upstream release asset or a raw file at a commit) and its
+# `revision` is a plain release name or commit; the URL can be re-pointed, so the guarantee is the
+# pin, not the name: every file of a URL set must carry a non-zero size and a sha256 (the loader
+# refuses an unlocked URL set), and `pull` refuses bytes that hash differently. A moved tag
+# therefore cannot change what is installed. Both rules are checked by `Manifest::validate`
+# (Rust) and tests/unit/test_engine_provision_manifest.py (Python).
+#
 # Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
 # the operator's own deployment and never redistributed by this project.
 

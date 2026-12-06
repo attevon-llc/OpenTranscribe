@@ -35,20 +35,45 @@ source "$here/leg-common.sh"
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 gpu="" bin="" opfile="" secret="" grpc="127.0.0.1:8711" out="" refs="" v070="" step_timeout=60 only=""
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --engine-bin) bin="${2:-}"; shift 2 ;;
-        --operator-file) opfile="${2:-}"; shift 2 ;;
-        --secret-file) secret="${2:-}"; shift 2 ;;
-        --grpc) grpc="${2:-}"; shift 2 ;;
-        --out) out="${2:-}"; shift 2 ;;
-        --refs) refs="${2:-}"; shift 2 ;;
-        --v070) v070="${2:-}"; shift 2 ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        --only) only="${2:-}"; shift 2 ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --engine-bin)
+            bin="${2:-}"; shift 2
+            ;;
+        --operator-file)
+            opfile="${2:-}"; shift 2
+            ;;
+        --secret-file)
+            secret="${2:-}"; shift 2
+            ;;
+        --grpc)
+            grpc="${2:-}"; shift 2
+            ;;
+        --out)
+            out="${2:-}"; shift 2
+            ;;
+        --refs)
+            refs="${2:-}"; shift 2
+            ;;
+        --v070)
+            v070="${2:-}"; shift 2
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        --only)
+            only="${2:-}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 leg_check_gpu "$gpu"
@@ -97,7 +122,7 @@ done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["manifest"], f
 
 # --gpu is an nvidia-smi index; CUDA numbers devices that way only under PCI_BUS_ID.
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
-budget_s=$(( step_timeout * 60 * 3 ))
+budget_s=$((step_timeout * 60 * 3))
 timeout -s TERM "$budget_s" "$bin" serve --operator-file "$opfile" >"$out/engine.log" 2>&1 &
 engine=$!
 stop_engine() {
@@ -112,8 +137,8 @@ for _ in $(seq 1 300); do
     kill -0 "$engine" 2>/dev/null || leg_die "the engine exited; see $out/engine.log"
     sleep 2
 done
-"$bin" healthcheck --ready --operator-file "$opfile" >/dev/null 2>&1 \
-    || leg_die "the engine was not ready in 10 minutes; see $out/engine.log"
+"$bin" healthcheck --ready --operator-file "$opfile" >/dev/null 2>&1 ||
+    leg_die "the engine was not ready in 10 minutes; see $out/engine.log"
 # `timeout` runs the engine as its child; that child is the process holding the card.
 pid="$(pgrep -P "$engine" -x ot-engine || echo "$engine")"
 
@@ -123,7 +148,7 @@ stop_engine
 # A non-zero exit here means a concurrent transcript differed from its solo run: still scored.
 leg_step "$step_timeout" "$py" "$here/engine_baseline3.py" hyp --out "$out" || echo "hyp: see $out/identity.json"
 
-ids="$(python3 -c 'import json,sys; print(",".join(f["recording_id"] for f in json.load(open(sys.argv[1]))["files"]))' \
+recording_ids="$(python3 -c 'import json,sys; print(",".join(f["recording_id"] for f in json.load(open(sys.argv[1]))["files"]))' \
     "$files")"
 mkdir -p "$out/refs" "$out/scores"
 while IFS=$'\t' read -r rid sub; do
@@ -132,9 +157,9 @@ done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["refs"], sep="
     "$files")
 karpathy_dir="$(audio_root karpathy)"
 leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$out/hyp/engine" \
-    --ref "$out/refs" --recordings "$ids" --out "$out/scores/asr_engine.json"
+    --ref "$out/refs" --recordings "$recording_ids" --out "$out/scores/asr_engine.json"
 for system in engine engine-rawdiar; do
-    for rid in ${ids//,/ }; do
+    for rid in ${recording_ids//,/ }; do
         root=/mnt/nas/datasets/speech
         [[ "$rid" == karpathy_full ]] && root="$karpathy_dir"
         leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_diar_parity.py" --hyp "$out/hyp/$system" \

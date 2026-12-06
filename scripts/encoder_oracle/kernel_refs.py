@@ -8,7 +8,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""PyTorch CPU oracle of the ``nn`` kernels' host references (full-pipeline plan section 11.2).
+r"""PyTorch CPU oracle of the ``nn`` kernels' host references (full-pipeline plan section 11.2).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/kernel_refs.py --out engine/crates/ot-nn/tests/fixtures/kernel_refs
@@ -46,6 +46,7 @@ SEED = 20261205
 
 
 def main() -> int:
+    """Write the kernel reference fixtures (inputs and torch outputs) into ``--out``."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--out', type=Path, required=True, help='fixture directory to write')
     args = parser.parse_args()
@@ -281,14 +282,19 @@ def main() -> int:
 
 
 def _keep_first(store, name, value):
-    """Stores the first ``value`` seen under ``name``; returns None, because a forward hook
-    that returns a value replaces the module's output."""
+    """Store the first ``value`` seen under ``name``.
+
+    Returns None, because a forward hook that returns a value replaces the module's output.
+    """
     store.setdefault(name, value)
 
 
 def _redraw(model):
-    """Weights of order one, so scores and position terms are too: at the default init (std
-    0.02) every softmax is nearly uniform and a wrong bucket would hardly show."""
+    """Redraw the weights of ``model`` at order one.
+
+    Scores and position terms are then of order one too: at the default init (std 0.02) every
+    softmax is nearly uniform and a wrong bucket would hardly show.
+    """
     import torch
 
     with torch.no_grad():
@@ -464,8 +470,10 @@ def _deberta_cases(put, cases, ids, *, d, heads):
 
 
 def relative_attention_cases(put, cases, *, seed):
-    """The MPNet and DeBERTa-v2 attention layers of tiny seeded models (2 items of 72
-    positions, width 128 in heads of 64), and their bucket tables."""
+    """Add the MPNet and DeBERTa-v2 attention cases and their bucket tables.
+
+    The layers are those of tiny seeded models (2 items of 72 positions, width 128 in heads of 64).
+    """
     import torch
 
     torch.manual_seed(seed)

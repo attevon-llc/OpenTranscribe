@@ -38,12 +38,14 @@ class Arm:
     split: str = 'fw'
 
     def __post_init__(self) -> None:
+        """Validate the detector and split rule."""
         if self.detector not in ('count', 'share'):
             raise ValueError(f'unknown detector {self.detector!r}')
         if self.split not in ('fw', 'wx'):
             raise ValueError(f'unknown split rule {self.split!r}')
 
     def with_split(self, split: str) -> Arm:
+        """Return a copy of this arm using the given split rule, with the rule appended to its name."""
         return replace(self, split=split, name=f'{self.name}/{split}')
 
 
@@ -72,8 +74,11 @@ def vad_options(arm: Arm):
 def split_whisperx(
     chunks: list[dict[str, int]], score: np.ndarray, *, limit_s: int = CHUNK_S
 ) -> list[dict[str, int]]:
-    """Cut every chunk longer than ``limit_s`` at the minimum of ``score`` (one value per 512 samples)
-    between ``limit_s / 2`` and ``limit_s`` after its start, and repeat on the remainder."""
+    """Split chunks longer than ``limit_s`` at the minimum of ``score``.
+
+    ``score`` holds one value per 512 samples. Each cut falls between ``limit_s / 2`` and
+    ``limit_s`` after the chunk start, and the remainder is cut again the same way.
+    """
     limit, lower = limit_s * SR, (limit_s // 2) * SR
     out: list[dict[str, int]] = []
     for chunk in chunks:

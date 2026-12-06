@@ -28,9 +28,11 @@ fi
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
         local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || { echo ""; return 0; }
-        grep -E "^${key}=" "$env_file" 2>/dev/null | head -1 | cut -d= -f2- \
-            | sed -E 's/[[:space:]]+#.*$//' | tr -d ' "' || true
+        [ -f "$env_file" ] || {
+            echo ""; return 0
+        }
+        grep -E "^${key}=" "$env_file" 2>/dev/null | head -1 | cut -d= -f2- |
+            sed -E 's/[[:space:]]+#.*$//' | tr -d ' "' || true
     }
 fi
 
@@ -73,7 +75,7 @@ docker run --rm \
     -v "$TARGET:/app/models/password-blocklist" \
     "$DOWNLOADER_IMAGE" \
     python -m app.scripts.build_password_blocklist \
-        --concurrency "${BLOCKLIST_CONCURRENCY:-16}"
+    --concurrency "${BLOCKLIST_CONCURRENCY:-16}"
 
 chmod -R a+rX "$TARGET"
 echo "[SUCCESS] Breached-password list installed in $TARGET"

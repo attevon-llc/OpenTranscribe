@@ -28,11 +28,11 @@ use tokio::sync::{Semaphore, oneshot};
 use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Channel;
 
-pub const SECRET: &str = "test-secret-value-0123456789";
+pub(crate) const SECRET: &str = "test-secret-value-0123456789";
 
 /// What the fake stage does, read from `asr.model` of the request: `quick`, `gate`,
 /// `sleep:<ms>`, `big:<bytes>`.
-pub struct Fake {
+pub(crate) struct Fake {
     pub runs: Arc<AtomicUsize>,
     pub gate: Arc<Semaphore>,
 }
@@ -65,7 +65,7 @@ impl Stage for Fake {
     }
 }
 
-pub struct Engine {
+pub(crate) struct Engine {
     pub http: SocketAddr,
     pub grpc: SocketAddr,
     pub readiness: Readiness,
@@ -75,7 +75,7 @@ pub struct Engine {
     pub done: tokio::task::JoinHandle<Exit>,
 }
 
-pub fn settings() -> Settings {
+pub(crate) fn settings() -> Settings {
     let loaded = load(&LoadInputs {
         operator_file: None,
         env: &MapEnv::new([]),
@@ -90,12 +90,12 @@ pub fn settings() -> Settings {
     s
 }
 
-pub async fn start(settings: Settings) -> Engine {
+pub(crate) async fn start(settings: Settings) -> Engine {
     start_with(settings, |_| {}).await
 }
 
 /// Starts an engine; `extra` may add HTTP routes or features.
-pub async fn start_with(settings: Settings, extra: impl FnOnce(&mut Components)) -> Engine {
+pub(crate) async fn start_with(settings: Settings, extra: impl FnOnce(&mut Components)) -> Engine {
     let runs = Arc::new(AtomicUsize::new(0));
     let gate = Arc::new(Semaphore::new(0));
     let fake = Fake {
@@ -112,7 +112,7 @@ pub async fn start_with(settings: Settings, extra: impl FnOnce(&mut Components))
 }
 
 /// Starts an engine whose only registration is `register` (no fake job pipeline).
-pub async fn start_registering(
+pub(crate) async fn start_registering(
     settings: Settings,
     register: impl FnOnce(&RouteCtx<'_>, &mut Components) -> Result<(), RouteError>,
 ) -> Engine {
@@ -156,13 +156,13 @@ async fn start_engine(
 
 impl Engine {
     /// Sends the shutdown signal.
-    pub fn shutdown(&mut self) {
+    pub(crate) fn shutdown(&mut self) {
         if let Some(s) = self.stop.take() {
             let _ = s.send(());
         }
     }
 
-    pub async fn channel(&self) -> Channel {
+    pub(crate) async fn channel(&self) -> Channel {
         tonic::transport::Endpoint::from_shared(format!("http://{}", self.grpc))
             .unwrap()
             .connect_timeout(Duration::from_secs(5))
@@ -175,7 +175,7 @@ impl Engine {
 
 /// Adds `authorization: Bearer <secret>` to every call.
 #[derive(Clone)]
-pub struct Bearer(pub &'static str);
+pub(crate) struct Bearer(pub &'static str);
 
 impl tonic::service::Interceptor for Bearer {
     fn call(&mut self, mut req: tonic::Request<()>) -> Result<tonic::Request<()>, tonic::Status> {
@@ -185,18 +185,18 @@ impl tonic::service::Interceptor for Bearer {
     }
 }
 
-pub type Jobs = pb::jobs_client::JobsClient<InterceptedService<Channel, Bearer>>;
-pub type Admin = pb::admin_client::AdminClient<InterceptedService<Channel, Bearer>>;
+pub(crate) type Jobs = pb::jobs_client::JobsClient<InterceptedService<Channel, Bearer>>;
+pub(crate) type Admin = pb::admin_client::AdminClient<InterceptedService<Channel, Bearer>>;
 
-pub async fn jobs(engine: &Engine) -> Jobs {
+pub(crate) async fn jobs(engine: &Engine) -> Jobs {
     pb::jobs_client::JobsClient::with_interceptor(engine.channel().await, Bearer(SECRET))
 }
 
-pub async fn admin(engine: &Engine) -> Admin {
+pub(crate) async fn admin(engine: &Engine) -> Admin {
     pb::admin_client::AdminClient::with_interceptor(engine.channel().await, Bearer(SECRET))
 }
 
-pub fn request(job_id: &str, cmd: &str) -> pb::JobRequest {
+pub(crate) fn request(job_id: &str, cmd: &str) -> pb::JobRequest {
     pb::JobRequest {
         job_id: job_id.to_owned(),
         file_ref: "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into(),
@@ -211,12 +211,12 @@ pub fn request(job_id: &str, cmd: &str) -> pb::JobRequest {
     }
 }
 
-pub fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
 /// Every event of a stream until it ends.
-pub async fn events(mut stream: tonic::Streaming<pb::JobEvent>) -> Vec<pb::job_event::Kind> {
+pub(crate) async fn events(mut stream: tonic::Streaming<pb::JobEvent>) -> Vec<pb::job_event::Kind> {
     let mut out = Vec::new();
     while let Some(e) = stream.message().await.unwrap() {
         out.push(e.kind.expect("event without kind"));
@@ -225,7 +225,7 @@ pub async fn events(mut stream: tonic::Streaming<pb::JobEvent>) -> Vec<pb::job_e
 }
 
 /// GET `path` over HTTP/1.1 with optional headers; returns status and body.
-pub async fn http_get(addr: SocketAddr, path: &str, auth: Option<&str>) -> (u16, String) {
+pub(crate) async fn http_get(addr: SocketAddr, path: &str, auth: Option<&str>) -> (u16, String) {
     use http_body_util::{BodyExt, Empty};
     use hyper::body::Bytes;
     let stream = tokio::net::TcpStream::connect(addr).await.unwrap();

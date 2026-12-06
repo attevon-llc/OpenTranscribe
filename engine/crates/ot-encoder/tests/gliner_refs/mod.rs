@@ -22,14 +22,14 @@ const GLINER_MIRROR: &str =
 const GLINER_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 
 #[derive(Clone, Deserialize)]
-pub struct Row {
+pub(crate) struct Row {
     pub words: Vec<(usize, usize)>,
     pub input_ids: Vec<u32>,
     pub words_mask: Vec<usize>,
 }
 
 #[derive(Deserialize)]
-pub struct Case {
+pub(crate) struct Case {
     pub rows: Vec<Row>,
     pub max_width: usize,
 }
@@ -43,7 +43,7 @@ fn sha256(path: &std::path::Path) -> String {
 }
 
 /// The pinned mirror, exported at `dtype`.
-pub fn model(dtype: WeightDtype) -> Exported {
+pub(crate) fn model(dtype: WeightDtype) -> Exported {
     let dir = PathBuf::from(GLINER_MIRROR);
     assert_eq!(
         sha256(&dir.join("model.safetensors")),
@@ -60,7 +60,7 @@ pub fn model(dtype: WeightDtype) -> Exported {
 }
 
 /// A case's oracle, after checking its files against the committed manifest.
-pub fn case(name: &str) -> (Case, Vec<f32>) {
+pub(crate) fn case(name: &str) -> (Case, Vec<f32>) {
     let root = PathBuf::from(std::env::var("OT_GLINER_REFS_DIR").unwrap());
     let manifest = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -95,7 +95,7 @@ pub fn case(name: &str) -> (Case, Vec<f32>) {
 }
 
 /// `words_mask` (1-based word of each first sub-token, 0 elsewhere) as word starts.
-pub fn batch(case: &Case) -> SpanBatch {
+pub(crate) fn batch(case: &Case) -> SpanBatch {
     let rows = case
         .rows
         .iter()
@@ -112,13 +112,13 @@ pub fn batch(case: &Case) -> SpanBatch {
     SpanBatch::new(rows, 0).unwrap()
 }
 
-pub fn sigmoid(x: f32) -> f32 {
+pub(crate) fn sigmoid(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
 }
 
 /// The largest and mean |Δ| over every valid span and label of `got` against the logits of
 /// the first `got.len()` rows.
-pub fn compare(name: &str, case: &Case, got: &[SpanScores], logits: &[f32]) -> (f32, f64) {
+pub(crate) fn compare(name: &str, case: &Case, got: &[SpanScores], logits: &[f32]) -> (f32, f64) {
     let (mut worst, mut sum, mut n, mut at) = (0.0f32, 0.0f64, 0usize, 0usize);
     let k = case.max_width;
     for (r, (scores, row)) in got.iter().zip(&case.rows).enumerate() {

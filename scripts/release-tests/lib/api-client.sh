@@ -13,9 +13,11 @@ set -euo pipefail
 
 : "${API_TIMEOUT:=10}"
 
-ac_log()  { echo -e "\033[0;34m[api]\033[0m $*" >&2; }
+ac_log() { echo -e "\033[0;34m[api]\033[0m $*" >&2; }
 ac_warn() { echo -e "\033[1;33m[api]\033[0m $*" >&2; }
-ac_die()  { echo -e "\033[0;31m[api] FATAL:\033[0m $*" >&2; exit 1; }
+ac_die() {
+    echo -e "\033[0;31m[api] FATAL:\033[0m $*" >&2; exit 1
+}
 
 ac_curl() {
     # Wrapper that always sets sensible defaults and the auth header if present.
@@ -31,10 +33,10 @@ ac_wait_for_health() {
     # /health lives at the server root (e.g. http://localhost:5174/health),
     # not under /api/, so we strip the /api suffix from API_BASE.
     local timeout="${1:-900}"
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     local health_url="${API_BASE%/api}/health"
     ac_log "waiting up to ${timeout}s for $health_url"
-    while (( $(date +%s) < deadline )); do
+    while (($(date +%s) < deadline)); do
         if curl -fsS --max-time 5 "$health_url" >/dev/null 2>&1; then
             ac_log "backend healthy"
             return 0
@@ -61,9 +63,9 @@ ac_wait_for_frontend() {
     # script-ending crash.
     local url="$1"
     local timeout="${2:-900}"
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     ac_log "waiting up to ${timeout}s for $url to answer"
-    while (( $(date +%s) < deadline )); do
+    while (($(date +%s) < deadline)); do
         if curl -o /dev/null -s --max-time 5 "$url" 2>/dev/null; then
             ac_log "frontend reachable"
             return 0
@@ -98,18 +100,18 @@ ac_upload_file() {
     [[ -f "$path" ]] || ac_die "file not found: $path"
     local mime
     case "${path##*.}" in
-        mp3|MP3)        mime="audio/mpeg" ;;
-        m4a|M4A)        mime="audio/mp4" ;;
-        wav|WAV)        mime="audio/wav" ;;
-        flac|FLAC)      mime="audio/flac" ;;
-        ogg|oga|OGG)    mime="audio/ogg" ;;
-        opus|OPUS)      mime="audio/opus" ;;
-        mp4|MP4)        mime="video/mp4" ;;
-        m4v|M4V)        mime="video/mp4" ;;
-        mov|MOV)        mime="video/quicktime" ;;
-        webm|WEBM)      mime="video/webm" ;;
-        mkv|MKV)        mime="video/x-matroska" ;;
-        *)              mime="application/octet-stream" ;;
+        mp3 | MP3) mime="audio/mpeg" ;;
+        m4a | M4A) mime="audio/mp4" ;;
+        wav | WAV) mime="audio/wav" ;;
+        flac | FLAC) mime="audio/flac" ;;
+        ogg | oga | OGG) mime="audio/ogg" ;;
+        opus | OPUS) mime="audio/opus" ;;
+        mp4 | MP4) mime="video/mp4" ;;
+        m4v | M4V) mime="video/mp4" ;;
+        mov | MOV) mime="video/quicktime" ;;
+        webm | WEBM) mime="video/webm" ;;
+        mkv | MKV) mime="video/x-matroska" ;;
+        *) mime="application/octet-stream" ;;
     esac
     ac_log "uploading file: $path (type=$mime)"
     local body
@@ -265,7 +267,7 @@ ac_diar_engine_verdict() {
     local body="" curl_rc=0
     body=$(ac_curl "$API_BASE/files/$file_uuid" 2>/dev/null) && curl_rc=0 || curl_rc=$?
 
-    if (( curl_rc != 0 )) || [[ -z "$body" ]]; then
+    if ((curl_rc != 0)) || [[ -z "$body" ]]; then
         # The request itself failed (connection blip, timeout, non-2xx with
         # an empty/suppressed body). This is NOT "the column is absent" —
         # it is "we don't know anything" — so it must never be routed into
@@ -311,10 +313,10 @@ v = d.get("diarization_provider")
 print(v if v else "")
 ' <<<"$body" 2>/dev/null || echo "")
         case "$provider" in
-            native)   echo "native:db" ;;
+            native) echo "native:db" ;;
             pyannote) echo "pyannote:db" ;;
-            "")       echo "none:db" ;;
-            *)        echo "unknown:db" ;;
+            "") echo "none:db" ;;
+            *) echo "unknown:db" ;;
         esac
         return 0
     fi
@@ -338,9 +340,9 @@ print(v if v else "")
     native_hits=$(grep -c 'native diarization done in' <<<"$logs" || true)
     fallback_hits=$(grep -c 'falling back to PyAnnote' <<<"$logs" || true)
 
-    if (( fallback_hits > 0 )); then
+    if ((fallback_hits > 0)); then
         echo "fallback:log"
-    elif (( native_hits > 0 )); then
+    elif ((native_hits > 0)); then
         echo "native:log"
     else
         echo "unknown:log"
@@ -381,17 +383,17 @@ ac_wait_for_file_status() {
     # Poll /api/files/<uuid> until status == completed (or error/timeout).
     local file_uuid="$1"
     local timeout="${2:-1800}"
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     local status=""
-    while (( $(date +%s) < deadline )); do
-        status=$(ac_curl "$API_BASE/files/$file_uuid" 2>/dev/null \
-            | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || echo "")
+    while (($(date +%s) < deadline)); do
+        status=$(ac_curl "$API_BASE/files/$file_uuid" 2>/dev/null |
+            python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || echo "")
         case "$status" in
             completed)
                 ac_log "file $file_uuid reached status=completed"
                 return 0
                 ;;
-            error|failed)
+            error | failed)
                 ac_dump_failure_diagnostics "$file_uuid"
                 ac_die "file $file_uuid ended in status=$status"
                 ;;
@@ -470,8 +472,8 @@ ac_create_asr_config() {
     # run of this phase 409s on create otherwise, since name is unique per
     # user. Delete-if-exists first so a re-run never needs manual cleanup.
     local existing_uuid
-    existing_uuid=$(ac_curl "$API_BASE/asr-settings" 2>/dev/null \
-        | python3 -c "
+    existing_uuid=$(ac_curl "$API_BASE/asr-settings" 2>/dev/null |
+        python3 -c "
 import sys, json
 name = sys.argv[1]
 for c in json.load(sys.stdin).get('configs', []):
@@ -519,8 +521,8 @@ ac_create_llm_config() {
     # Idempotent, same reason as ac_create_asr_config: a same-named config
     # from a prior run 409s on create otherwise.
     local existing_uuid
-    existing_uuid=$(ac_curl "$API_BASE/llm-settings" 2>/dev/null \
-        | python3 -c "
+    existing_uuid=$(ac_curl "$API_BASE/llm-settings" 2>/dev/null |
+        python3 -c "
 import sys, json
 name = sys.argv[1]
 for c in json.load(sys.stdin).get('configurations', []):
@@ -614,8 +616,8 @@ print(json.dumps({
         -H "X-CSRF-Token: $csrf_token" \
         -H "Accept: text/event-stream" \
         -H "Authorization: Bearer ${API_TOKEN:-}" \
-        -d "$msg_payload" \
-    | python3 "$(dirname "${BASH_SOURCE[0]}")/parse-chat-sse.py"
+        -d "$msg_payload" |
+        python3 "$(dirname "${BASH_SOURCE[0]}")/parse-chat-sse.py"
 
     ac_curl -X DELETE "$API_BASE/chat/conversations/$conversation_uuid" \
         -H "X-CSRF-Token: $csrf_token" >/dev/null 2>&1 || true
@@ -660,7 +662,7 @@ print(value if value is not None else "")
 # The poll exits on the first ready probe, so a healthy run pays none of the headroom.
 ENGINE_SERVING_BUDGET_S="${ENGINE_SERVING_BUDGET_S:-75}"
 ENGINE_LOAD_BUDGET_S="${ENGINE_LOAD_BUDGET_S:-225}"
-ENGINE_READY_TIMEOUT_S="${ENGINE_READY_TIMEOUT_S:-$(( ENGINE_SERVING_BUDGET_S + ENGINE_LOAD_BUDGET_S ))}"
+ENGINE_READY_TIMEOUT_S="${ENGINE_READY_TIMEOUT_S:-$((ENGINE_SERVING_BUDGET_S + ENGINE_LOAD_BUDGET_S))}"
 ENGINE_READY_POLL_S="${ENGINE_READY_POLL_S:-5}"
 
 # ac_engine_container
@@ -686,22 +688,22 @@ ac_engine_container() {
 # #617/#618 — a bare non-zero under `set -e` kills every remaining phase silently).
 ac_wait_for_engine_ready() {
     local timeout="${1:-$ENGINE_READY_TIMEOUT_S}"
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     local container="" ready=0
 
     ac_log "waiting up to ${timeout}s for ot-engine to report ready"
     while :; do
         container="$(ac_engine_container)"
-        if [[ -n "$container" ]] \
-            && docker exec "$container" ot-engine healthcheck --ready >/dev/null 2>&1; then
+        if [[ -n "$container" ]] &&
+            docker exec "$container" ot-engine healthcheck --ready >/dev/null 2>&1; then
             ready=1
             break
         fi
-        (( $(date +%s) < deadline )) || break
+        (($(date +%s) < deadline)) || break
         sleep "$ENGINE_READY_POLL_S"
     done
 
-    if (( ready == 0 )); then
+    if ((ready == 0)); then
         ac_warn "ot-engine not ready within ${timeout}s (container: ${container:-none}) — no model set can be served"
         printf '0'
         return 1
@@ -711,7 +713,7 @@ ac_wait_for_engine_ready() {
     sets=$(docker exec "$container" ot-engine models list 2>/dev/null) || sets=""
     for set_name in $sets; do
         if [[ "$(docker exec "$container" ot-engine models status --set "$set_name" 2>/dev/null)" == *verified* ]]; then
-            verified=$(( verified + 1 ))
+            verified=$((verified + 1))
         else
             bad="$bad $set_name"
         fi

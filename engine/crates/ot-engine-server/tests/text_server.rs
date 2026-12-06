@@ -25,7 +25,7 @@ use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Channel;
 use tonic_types::StatusExt;
 
-type TextClient = pb::text_client::TextClient<InterceptedService<Channel, Bearer>>;
+type TextClient = pb::text_service_client::TextServiceClient<InterceptedService<Channel, Bearer>>;
 
 fn with_roles(roles: &[TextRole]) -> Settings {
     let mut s = settings();
@@ -41,7 +41,7 @@ async fn engine(roles: &[TextRole], backends: Backends) -> Engine {
 }
 
 async fn text(e: &Engine) -> TextClient {
-    pb::text_client::TextClient::with_interceptor(e.channel().await, Bearer(SECRET))
+    pb::text_service_client::TextServiceClient::with_interceptor(e.channel().await, Bearer(SECRET))
 }
 
 async fn features(e: &Engine) -> Vec<String> {
@@ -165,7 +165,7 @@ async fn all_roles_in_one_engine_advertise_and_serve_every_capability() {
     assert_eq!((span.start, span.end, span.entity.as_str()), (3, 6, "Zoë"));
 
     let p = t
-        .detect_pii(pb::PiiRequest {
+        .detect_pii(pb::DetectPiiRequest {
             texts: vec!["é a@b.c".into()],
             language: "en".into(),
             priority: pb::Priority::Bulk.into(),

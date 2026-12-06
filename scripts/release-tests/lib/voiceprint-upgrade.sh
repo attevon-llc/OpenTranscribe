@@ -53,15 +53,15 @@ phase_11c_voiceprint_upgrade() {
         as_record NA "voiceprint upgrade (phase 11c)" "TO ${TO_VERSION} predates the voiceprint upgrade"
         return 0
     fi
-    if (( ONLY_ROLLBACK == 1 )); then
+    if ((ONLY_ROLLBACK == 1)); then
         as_record SKIP "voiceprint upgrade (phase 11c)" "--only-rollback resumes after the forward path"
         return 0
     fi
     local state rc=0
     state="$(vu_wait_complete)" || rc=$?
-    if (( rc == 124 )); then
+    if ((rc == 124)); then
         as_record FAIL "VU-1: voiceprint upgrade run completed" "still ${state:-running} after ${VU_WAIT_S}s"
-    elif (( rc != 0 )); then
+    elif ((rc != 0)); then
         as_record FAIL "VU-1: voiceprint upgrade run completed" "run ended ${state:-with no run row}"
     else
         as_record PASS "VU-1: voiceprint upgrade run completed"

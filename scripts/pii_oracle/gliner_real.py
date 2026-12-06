@@ -40,6 +40,7 @@ class RecordingGliner:
     """A real ``GLiNER`` behind ``predict_entities`` only: memoised and recorded."""
 
     def __init__(self, model: Any) -> None:
+        """Wrap a loaded GLiNER ``model`` with empty memo and call records."""
         self.model = model
         self.memo: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
         self.calls: list[list[Any]] = []
@@ -54,6 +55,7 @@ class RecordingGliner:
         threshold: float = 0.5,
         multi_label: bool = False,
     ) -> list[dict[str, Any]]:
+        """Predict entities like GLiNER, memoising results and recording each call and its options."""
         self.options.add((flat_ner, threshold, multi_label))
         if self.labels is None:
             self.labels = list(labels)

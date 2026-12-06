@@ -21,10 +21,16 @@ set -euo pipefail
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
-    -h | --help) usage; exit 0 ;;
-    "") usage >&2; exit 2 ;;
+    -h | --help)
+        usage; exit 0
+        ;;
+    "")
+        usage >&2; exit 2
+        ;;
 esac
-(( $# == 1 )) || { usage >&2; exit 2; }
+(($# == 1)) || {
+    usage >&2; exit 2
+}
 
 shared="$(realpath -e "$1")"
 repo="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -35,7 +41,7 @@ if [[ ! -L "$target" && "$shared" == "$(realpath -m "$target")" ]]; then
     exit 2
 fi
 if [[ -L "$target" ]]; then
-    rm "$target"  # the old whole-directory link; the shared directory itself is untouched
+    rm "$target" # the old whole-directory link; the shared directory itself is untouched
 elif [[ -e "$target" ]]; then
     echo "link-shared-node-modules: $target exists and is not a symlink; remove it first" >&2
     exit 2

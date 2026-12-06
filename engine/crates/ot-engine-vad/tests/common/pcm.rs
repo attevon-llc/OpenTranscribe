@@ -6,14 +6,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use ot_engine_audio::spool::{PcmError, PcmRead, check_range};
 
 /// In-memory PCM whose readable length the test moves.
-pub struct GrowingPcm {
+pub(crate) struct GrowingPcm {
     pub samples: Vec<f32>,
     pub watermark: AtomicU64,
     pub complete: AtomicBool,
 }
 
 impl GrowingPcm {
-    pub fn new(samples: Vec<f32>) -> Self {
+    pub(crate) fn new(samples: Vec<f32>) -> Self {
         Self {
             samples,
             watermark: AtomicU64::new(0),
@@ -21,7 +21,7 @@ impl GrowingPcm {
         }
     }
 
-    pub fn grow_to(&self, n: u64, complete: bool) {
+    pub(crate) fn grow_to(&self, n: u64, complete: bool) {
         self.watermark.store(n, Ordering::Release);
         self.complete.store(complete, Ordering::Release);
     }

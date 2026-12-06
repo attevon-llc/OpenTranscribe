@@ -62,21 +62,22 @@ keyring_body() {
 # Copy the library, with its keyring regenerated from security/keys, into the installer's markers.
 cmd_sync() {
     grep -qxF "$BEGIN_MARK" "$SIGNING_INSTALLER" && grep -qxF "$END_MARK" "$SIGNING_INSTALLER" || {
-        echo "installer has no release-verify markers" >&2; return 2; }
+        echo "installer has no release-verify markers" >&2; return 2
+    }
     local tmp body ring
     tmp="$(mktemp)" body="$(mktemp)" ring="$(mktemp)"
-    keyring_body > "$ring"
+    keyring_body >"$ring"
     awk -v f="$ring" '
         /<<.OT_RELEASE_KEYRING.$/ { print; while ((getline line < f) > 0) print line; skip = 1; next }
         /^OT_RELEASE_KEYRING$/ { skip = 0 }
-        !skip { print }' "$SIGNING_VERIFY_LIB" > "$tmp"
-    cat "$tmp" > "$SIGNING_VERIFY_LIB"
-    verify_body > "$body"
+        !skip { print }' "$SIGNING_VERIFY_LIB" >"$tmp"
+    cat "$tmp" >"$SIGNING_VERIFY_LIB"
+    verify_body >"$body"
     awk -v b="$BEGIN_MARK" -v e="$END_MARK" -v f="$body" '
         $0 == b { print; while ((getline line < f) > 0) print line; skip = 1; next }
         $0 == e { skip = 0 }
-        !skip { print }' "$SIGNING_INSTALLER" > "$tmp"
-    cat "$tmp" > "$SIGNING_INSTALLER"
+        !skip { print }' "$SIGNING_INSTALLER" >"$tmp"
+    cat "$tmp" >"$SIGNING_INSTALLER"
     rm -f "$tmp" "$body" "$ring"
 }
 
@@ -87,14 +88,18 @@ key_file_for() {
     local f
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue
-        [[ "$(signing_fingerprint "$f")" == "$1" ]] && { printf '%s\n' "$f"; return 0; }
+        [[ "$(signing_fingerprint "$f")" == "$1" ]] && {
+            printf '%s\n' "$f"; return 0
+        }
     done < <(key_files)
     return 0
 }
 
 cmd_add_public() {
     local pub="${1:?add-public needs a public key file}" fp target
-    signing_is_p256_public "$pub" || { echo "$pub is not an ECDSA P-256 public key" >&2; return 1; }
+    signing_is_p256_public "$pub" || {
+        echo "$pub is not an ECDSA P-256 public key" >&2; return 1
+    }
     fp="$(signing_fingerprint "$pub")"
     if [[ -n "$(key_file_for "$fp")" ]]; then
         echo "key $fp is already in security/keys" >&2
@@ -145,8 +150,7 @@ cmd_check() {
         fi
     done
     rm -rf "$dir"
-    if [[ "$(key_files | while IFS= read -r f; do [[ -n "$f" ]] && signing_fingerprint "$f"; done | sort)" != \
-        "$(signing_keyring_fingerprints | sort)" ]]; then
+    if [[ "$(key_files | while IFS= read -r f; do [[ -n "$f" ]] && signing_fingerprint "$f"; done | sort)" != "$(signing_keyring_fingerprints | sort)" ]]; then
         echo "keyring: the embedded keys differ from security/keys/*.pub (run: signing-keys.sh sync)" >&2
         rc=1
     fi
@@ -154,16 +158,27 @@ cmd_check() {
         echo "installer: embedded verifier differs from scripts/lib/release-verify.sh (run: signing-keys.sh sync)" >&2
         rc=1
     fi
-    (( rc == 0 )) && echo "keyring ok: $(signing_keyring_fingerprints | wc -l) key(s), installer copy identical"
+    ((rc == 0)) && echo "keyring ok: $(signing_keyring_fingerprints | wc -l) key(s), installer copy identical"
     return "$rc"
 }
 
 case "${1:-}" in
-    add-public) shift; cmd_add_public "$@" ;;
-    remove) shift; cmd_remove "$@" ;;
+    add-public)
+        shift
+        cmd_add_public "$@"
+        ;;
+    remove)
+        shift
+        cmd_remove "$@"
+        ;;
     list) cmd_list ;;
     sync) cmd_sync ;;
     check) cmd_check ;;
-    -h | --help | "") usage; exit 2 ;;
-    *) echo "unknown command: $1" >&2; usage; exit 2 ;;
+    -h | --help | "")
+        usage; exit 2
+        ;;
+    *)
+        echo "unknown command: $1" >&2
+        usage; exit 2
+        ;;
 esac

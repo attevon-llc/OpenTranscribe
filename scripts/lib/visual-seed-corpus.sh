@@ -53,7 +53,7 @@ import json, sys
 c = json.load(open(sys.argv[1], encoding="utf-8"))
 print(c["corpus_id"], c["corpus_version"], c["bundle_version"], ",".join(c["items"]))
 ' "$VISUAL_SEED_CORPUS")" || die "unreadable corpus file ${VISUAL_SEED_CORPUS}" "$EXIT_PRECONDITION"
-    read -r CORPUS_ID CORPUS_VERSION CORPUS_BUNDLE_VERSION CORPUS_ITEMS <<< "$fields"
+    read -r CORPUS_ID CORPUS_VERSION CORPUS_BUNDLE_VERSION CORPUS_ITEMS <<<"$fields"
     lines="$(_demo_seed_subset)" || die "the seed bundle ${SEED_BUNDLE_DIR} does not hold \
 corpus ${CORPUS_ID} v${CORPUS_VERSION} (bundle ${CORPUS_BUNDLE_VERSION}); see above" \
         "$EXIT_PRECONDITION"
@@ -64,14 +64,14 @@ ${lines}"
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == "#"* ]] && continue
         count=$((count + 1))
-    done <<< "$SEED_MANIFEST"
+    done <<<"$SEED_MANIFEST"
     [[ $count -gt 0 ]] || die "corpus ${CORPUS_ID} selects no file" "$EXIT_PRECONDITION"
     log "${BLUE}🌱 Expected seed corpus: ${count} file(s), ${CORPUS_ID} v${CORPUS_VERSION} \
 from demo bundle ${CORPUS_BUNDLE_VERSION}${NC}"
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == "#"* ]] && continue
         log "     ${line//$'\t'/  }  bytes"
-    done <<< "$SEED_MANIFEST"
+    done <<<"$SEED_MANIFEST"
 }
 
 # Import the slice into the capture stack's admin account. `--if-empty` makes a reused stack
@@ -83,9 +83,13 @@ seed_capture_corpus() {
     $DRY_RUN && return 0
     local slice="$WORKDIR/seed-bundle" ctr dest
     log "${BLUE}🌱 Importing ${CORPUS_ID} v${CORPUS_VERSION} into ${VISUAL_SEED_EMAIL} (no transcription)…${NC}"
-    _demo_seed_subset --out "$slice" >/dev/null || { log "${RED}❌ could not write the corpus slice${NC}"; return 1; }
+    _demo_seed_subset --out "$slice" >/dev/null || {
+        log "${RED}❌ could not write the corpus slice${NC}"; return 1
+    }
     ctr="$(st_container backend)" || ctr=""
-    [[ -n "$ctr" ]] || { log "${RED}❌ no running backend container in ${ST_PROJECT:-?}${NC}"; return 1; }
+    [[ -n "$ctr" ]] || {
+        log "${RED}❌ no running backend container in ${ST_PROJECT:-?}${NC}"; return 1
+    }
     dest="/tmp/ot-visual-seed-$(basename "$WORKDIR")"
     docker cp "$slice" "$ctr:$dest" || return 1
     docker exec -e DEMO_MODE=false -e DEMO_USER_EMAIL="$VISUAL_SEED_EMAIL" \

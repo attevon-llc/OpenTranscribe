@@ -21,3 +21,8 @@ proptest = { workspace = true }
 
 [lints]
 workspace = true
+
+# cargo-shear reads source text, and the generated code `tonic_prost_build` writes to OUT_DIR is
+# `include!`d, so it never sees the prost derives and tonic codec those files expand to.
+[package.metadata.cargo-shear]
+ignored = ["prost", "tonic", "tonic-prost"]

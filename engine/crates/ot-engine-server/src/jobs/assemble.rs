@@ -10,6 +10,7 @@ use super::work::Worked;
 use crate::grpc::convert::{stage_timings, wire_gender};
 
 /// The last stage of the job pipeline.
+#[derive(Debug)]
 pub struct AssembleStage {
     base: pb::Provenance,
     diar: Option<pb::Provenance>,

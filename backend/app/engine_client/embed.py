@@ -60,8 +60,11 @@ EmbedStatus = Literal["ok", "insufficient_speech", "decode_error"]
 
 @dataclass(frozen=True)
 class EmbedGender:
-    """The engine's gender verdict for one item: ``confidence`` is the winning label's summed
-    probability over the ``windows`` that voted (``ot-engine-diar`` ``gender::vote``)."""
+    """The engine's gender verdict for one item.
+
+    ``confidence`` is the winning label's summed probability over the ``windows`` that voted
+    (``ot-engine-diar`` ``gender::vote``).
+    """
 
     label: str
     confidence: float

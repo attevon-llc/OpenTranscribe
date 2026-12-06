@@ -19,6 +19,7 @@ refuses to overwrite a non-empty baseline unless ``--force`` is given.
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import re
 import sys
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import argparse
+    from collections.abc import Callable
 
 
 class ScanError(Exception):
@@ -312,3 +313,51 @@ def finish_ratchet(
         return 1
     print(ok_message)
     return 0
+
+
+def run_scan_guard(
+    argv: list[str] | None,
+    *,
+    doc: str,
+    here: Path,
+    marker: str,
+    baseline_name: str,
+    scan: Callable[[Path], dict[str, int]],
+    unit: str,
+    heading: str,
+    ok_message: Callable[[dict[str, int]], str],
+    catch: tuple[type[BaseException], ...] = (),
+) -> int:
+    """Shared ``main`` of a guard that counts findings per key and ratchets them.
+
+    Parses the common flags (``--root``, ``--baseline``, ``--tighten``, ``--write-baseline``), finds
+    the repo root from ``marker`` (a path that exists only at the root), runs ``scan(root)`` and
+    hands the counts to :func:`finish_ratchet`. ``ScanError`` and ``ValueError`` (plus ``catch``)
+    exit 2: an unusable scan is never a pass.
+    """
+    parser = argparse.ArgumentParser(description=doc.split('\n\n')[0])
+    parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
+    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
+    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
+    add_baseline_args(parser)
+    args = parser.parse_args(argv)
+    handled: tuple[type[BaseException], ...] = (ScanError, ValueError, *catch)
+    try:
+        root = args.root or find_root(here, (marker,))
+        baseline_path = args.baseline or (root / 'scripts' / 'guards' / 'baselines' / baseline_name)
+        findings = scan(root)
+        if args.write_baseline:
+            return run_write_baseline(args, baseline_path, findings)
+        baseline = load(baseline_path)
+    except handled as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    return finish_ratchet(
+        args,
+        baseline_path,
+        findings,
+        baseline,
+        unit=unit,
+        heading=heading,
+        ok_message=ok_message(findings),
+    )

@@ -9,16 +9,16 @@ use ot_spacy_nn::TokenFeatures;
 use serde::Deserialize;
 
 /// Test result with any error.
-pub type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 /// The committed fixture directory.
-pub fn fixtures() -> PathBuf {
+pub(crate) fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
 /// The unpacked `en_core_web_sm-3.8.0` directory, from `OT_SPACY_PACKAGE_DIR`. The tests that
 /// need the model weights are `#[ignore]`d and fail loudly when run without it.
-pub fn package_dir() -> TestResult<PathBuf> {
+pub(crate) fn package_dir() -> TestResult<PathBuf> {
     let dir = std::env::var_os("OT_SPACY_PACKAGE_DIR")
         .map(PathBuf::from)
         .unwrap_or_default();
@@ -31,12 +31,12 @@ pub fn package_dir() -> TestResult<PathBuf> {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct GoldenToken {
+pub(crate) struct GoldenToken {
     pub is_space: bool,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct GoldenStep {
+pub(crate) struct GoldenStep {
     pub action: usize,
     #[serde(default)]
     pub valid: Vec<usize>,
@@ -45,13 +45,13 @@ pub struct GoldenStep {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct GoldenParse {
+pub(crate) struct GoldenParse {
     pub heads: Vec<usize>,
     pub deps: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Golden {
+pub(crate) struct Golden {
     pub id: String,
     pub tokens: Vec<GoldenToken>,
     pub attrs: BTreeMap<String, Vec<u64>>,
@@ -75,7 +75,7 @@ pub struct Golden {
 
 impl Golden {
     /// The token features `ot-spacy` will supply, as the oracle recorded them.
-    pub fn features(&self) -> Vec<TokenFeatures> {
+    pub(crate) fn features(&self) -> Vec<TokenFeatures> {
         let col = |name: &str, i: usize| self.attrs[name][i];
         (0..self.attrs["NORM"].len())
             .map(|i| TokenFeatures {
@@ -89,14 +89,14 @@ impl Golden {
             .collect()
     }
 
-    pub fn is_space(&self) -> Vec<bool> {
+    pub(crate) fn is_space(&self) -> Vec<bool> {
         self.tokens.iter().map(|t| t.is_space).collect()
     }
 }
 
 /// A set of goldens.
 #[derive(Clone, Copy, Debug)]
-pub enum Set {
+pub(crate) enum Set {
     /// The committed in-house strings (`tests/fixtures/goldens`); runs everywhere.
     InHouse,
     /// Earnings-21 speaker turns (CC BY-SA 4.0 text, not committed): read from
@@ -107,7 +107,7 @@ pub enum Set {
 
 /// Where `dump_nn.py --earnings21 DIR --goldens 17` output lives in the main checkout
 /// (git-ignored `benchmark/`).
-pub const E21_GOLDENS: &str =
+pub(crate) const E21_GOLDENS: &str =
     "/mnt/nvm/repos/transcribe-app/benchmark/model_parity/spacy-nn/goldens";
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -120,7 +120,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 /// Every golden of a set, sorted by file name, after checking each file against the set's
 /// sha256 manifest (and that the directory holds no other golden).
-pub fn goldens(set: Set) -> TestResult<Vec<Golden>> {
+pub(crate) fn goldens(set: Set) -> TestResult<Vec<Golden>> {
     let (dir, manifest) = match set {
         Set::InHouse => {
             let dir = fixtures().join("goldens");
@@ -175,7 +175,7 @@ pub fn goldens(set: Set) -> TestResult<Vec<Golden>> {
 }
 
 /// A base64 little-endian float32 array.
-pub fn floats(b64: &str) -> TestResult<Vec<f32>> {
+pub(crate) fn floats(b64: &str) -> TestResult<Vec<f32>> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(b64)?;
     Ok(bytes
         .chunks_exact(4)
@@ -184,7 +184,7 @@ pub fn floats(b64: &str) -> TestResult<Vec<f32>> {
 }
 
 /// A base64 array as `(rows, cols)`.
-pub fn matrix(b64: &str, cols: usize) -> TestResult<Array2<f32>> {
+pub(crate) fn matrix(b64: &str, cols: usize) -> TestResult<Array2<f32>> {
     let data = floats(b64)?;
     let rows = data.len() / cols;
     Ok(Array2::from_shape_vec((rows, cols), data)?)
@@ -192,7 +192,7 @@ pub fn matrix(b64: &str, cols: usize) -> TestResult<Array2<f32>> {
 
 /// How close two arrays are.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Agreement {
+pub(crate) struct Agreement {
     /// `||a - b|| / ||b||`.
     pub rel_l2: f64,
     /// Elements equal bit for bit.
@@ -201,7 +201,7 @@ pub struct Agreement {
     pub total: usize,
 }
 
-pub fn agreement(ours: &[f32], oracle: &[f32]) -> TestResult<Agreement> {
+pub(crate) fn agreement(ours: &[f32], oracle: &[f32]) -> TestResult<Agreement> {
     if ours.len() != oracle.len() {
         return Err(format!("length {} against {}", ours.len(), oracle.len()).into());
     }

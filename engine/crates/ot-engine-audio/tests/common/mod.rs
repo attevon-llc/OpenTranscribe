@@ -11,11 +11,11 @@ use std::time::Duration;
 use ot_engine_audio::child::{ChildCommand, ReapOutcome, Supervisor};
 use ot_engine_audio::session::{ChildDecoder, ChildSettings};
 
-pub const FAKE_CHILD: &str = env!("CARGO_BIN_EXE_fake-child");
+pub(crate) const FAKE_CHILD: &str = env!("CARGO_BIN_EXE_fake-child");
 
 /// Records every signal and every reaped child.
 #[derive(Default)]
-pub struct Recorder {
+pub(crate) struct Recorder {
     pub terminated: Mutex<Vec<u32>>,
     pub reaped: Mutex<Vec<ReapOutcome>>,
 }
@@ -32,7 +32,7 @@ impl Supervisor for Recorder {
     }
 }
 
-pub fn settings() -> ChildSettings {
+pub(crate) fn settings() -> ChildSettings {
     ChildSettings {
         read_ahead_bytes: 1 << 20,
         read_chunk_bytes: 64 * 1024,
@@ -43,14 +43,14 @@ pub fn settings() -> ChildSettings {
     }
 }
 
-pub fn command(args: &[&str]) -> ChildCommand {
+pub(crate) fn command(args: &[&str]) -> ChildCommand {
     ChildCommand {
         program: FAKE_CHILD.into(),
         args: args.iter().map(Into::into).collect(),
     }
 }
 
-pub fn decoder(args: &[&str], recorder: &Arc<Recorder>) -> ChildDecoder {
+pub(crate) fn decoder(args: &[&str], recorder: &Arc<Recorder>) -> ChildDecoder {
     ChildDecoder::with(
         command(args),
         settings(),

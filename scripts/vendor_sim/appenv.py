@@ -13,5 +13,6 @@ from parity._reuse import ensure_backend_importable
 
 
 def prepare() -> None:
+    """Set the temp dir default and make the backend importable."""
     os.environ.setdefault('TEMP_DIR', tempfile.gettempdir())
     ensure_backend_importable()

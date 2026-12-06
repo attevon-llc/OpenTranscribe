@@ -35,7 +35,7 @@
 set -euo pipefail
 
 usage() {
-  cat >&2 <<'USAGE'
+    cat >&2 <<'USAGE'
 usage: public-smoke.sh <base-url> [--allow-http] [--insecure] [--expect-docs]
                        [--http-url URL | --skip-redirect-check] [--allow-live-dev]
   --allow-http          accept an http:// base (throwaway stacks only)
@@ -45,7 +45,7 @@ usage: public-smoke.sh <base-url> [--allow-http] [--insecure] [--expect-docs]
   --skip-redirect-check do not test the http->https redirect
   --allow-live-dev      permit targets that resolve to this machine on the stack's ports
 USAGE
-  exit 2
+    exit 2
 }
 
 [ $# -ge 1 ] || usage
@@ -58,28 +58,38 @@ EXPECT_DOCS=0
 ALLOW_LIVE=0
 HEADER_ARGS=()
 while [ $# -gt 0 ]; do
-  case "$1" in
-    --allow-http) ALLOW_HTTP=1; HEADER_ARGS+=(--allow-http) ;;
-    --insecure) INSECURE=1; HEADER_ARGS+=(--insecure) ;;
-    --expect-docs) EXPECT_DOCS=1 ;;
-    --allow-live-dev) ALLOW_LIVE=1 ;;
-    --skip-redirect-check) HEADER_ARGS+=(--skip-redirect-check) ;;
-    --http-url)
-      [ $# -ge 2 ] || usage
-      HEADER_ARGS+=(--http-url "$2")
-      shift
-      ;;
-    *) usage ;;
-  esac
-  shift
+    case "$1" in
+        --allow-http)
+            ALLOW_HTTP=1
+            HEADER_ARGS+=(--allow-http)
+            ;;
+        --insecure)
+            INSECURE=1
+            HEADER_ARGS+=(--insecure)
+            ;;
+        --expect-docs) EXPECT_DOCS=1 ;;
+        --allow-live-dev) ALLOW_LIVE=1 ;;
+        --skip-redirect-check) HEADER_ARGS+=(--skip-redirect-check) ;;
+        --http-url)
+            [ $# -ge 2 ] || usage
+            HEADER_ARGS+=(--http-url "$2")
+            shift
+            ;;
+        *) usage ;;
+    esac
+    shift
 done
 
 case "$BASE" in
-  https://*) ;;
-  http://*)
-    [ "$ALLOW_HTTP" -eq 1 ] || { echo "refusing plain-http base without --allow-http" >&2; exit 2; }
-    ;;
-  *) echo "base url must start with http:// or https://" >&2; exit 2 ;;
+    https://*) ;;
+    http://*)
+        [ "$ALLOW_HTTP" -eq 1 ] || {
+            echo "refusing plain-http base without --allow-http" >&2; exit 2
+        }
+        ;;
+    *)
+        echo "base url must start with http:// or https://" >&2; exit 2
+        ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,26 +103,31 @@ CURL=(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%
 [ "$INSECURE" -eq 1 ] && CURL+=(--insecure)
 
 FAILED=0
-fail() { echo "FAIL: $*"; FAILED=1; }
+fail() {
+    echo "FAIL: $*"
+    FAILED=1
+}
 pass() { echo "ok:   $*"; }
 
 # curl prints the code via --write-out even on failure ("000"), so no fallback echo here.
 status_of() { "${CURL[@]}" "$@" 2>/dev/null || true; }
 
 expect_status() { # <label> <expected> <curl args...>
-  local label="$1" want="$2" got
-  shift 2
-  got="$(status_of "$@")"
-  if [ "$got" = "$want" ]; then pass "$label -> $got"; else fail "$label -> $got (wanted $want)"; fi
+    local label="$1" want="$2" got
+    shift 2
+    got="$(status_of "$@")"
+    if [ "$got" = "$want" ]; then pass "$label -> $got"; else fail "$label -> $got (wanted $want)"; fi
 }
 
 echo "== header and TLS checks"
 hdr_rc=0
 python3 "$SCRIPT_DIR/check-public-headers.py" "$BASE" ${HEADER_ARGS[@]+"${HEADER_ARGS[@]}"} || hdr_rc=$?
 case "$hdr_rc" in
-  0) pass "check-public-headers" ;;
-  1) fail "check-public-headers reported findings" ;;
-  *) echo "check-public-headers could not reach $BASE (exit $hdr_rc)" >&2; exit 2 ;;
+    0) pass "check-public-headers" ;;
+    1) fail "check-public-headers reported findings" ;;
+    *)
+        echo "check-public-headers could not reach $BASE (exit $hdr_rc)" >&2; exit 2
+        ;;
 esac
 
 echo "== anonymous surface"
@@ -123,18 +138,22 @@ echo "== login rate limit (nonexistent account)"
 user="nobody-$(date +%s)-$RANDOM@invalid.example"
 limited=0
 for attempt in $(seq 1 40); do
-  code="$(status_of -X POST --data-urlencode "username=$user" --data-urlencode "password=x" \
-    "$BASE/api/auth/login")"
-  case "$code" in
-    429) limited=$attempt; break ;;
-    400 | 401 | 422) ;;
-    *) fail "login probe attempt $attempt -> unexpected $code"; break ;;
-  esac
+    code="$(status_of -X POST --data-urlencode "username=$user" --data-urlencode "password=x" \
+        "$BASE/api/auth/login")"
+    case "$code" in
+        429)
+            limited=$attempt; break
+            ;;
+        400 | 401 | 422) ;;
+        *)
+            fail "login probe attempt $attempt -> unexpected $code"; break
+            ;;
+    esac
 done
 if [ "$limited" -gt 0 ]; then
-  pass "login limiter answered 429 after $limited attempts"
+    pass "login limiter answered 429 after $limited attempts"
 else
-  fail "login limiter never answered 429 in 40 attempts"
+    fail "login limiter never answered 429 in 40 attempts"
 fi
 
 echo "== API docs exposure"
@@ -144,7 +163,7 @@ expect_status "GET /api/redoc" "$want" "$BASE/api/redoc"
 expect_status "GET /api/openapi.json" "$want" "$BASE/api/openapi.json"
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "public-smoke: FAILED"
-  exit 1
+    echo "public-smoke: FAILED"
+    exit 1
 fi
 echo "public-smoke: all checks passed"

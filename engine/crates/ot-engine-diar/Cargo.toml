@@ -30,12 +30,12 @@ cudakit = { workspace = true, optional = true }
 # The gender model (src/gender_model.rs): the wav2vec2 classifier, its FP32 host reference and
 # its CUDA path on the nn kernels (RF-E5). Optional, behind `gender`.
 ot-encoder = { workspace = true, optional = true }
-futures-util = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
 ot-engine-diar = { path = ".", features = ["test-support"] }
 cargo_metadata.workspace = true
 clap.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
 hound.workspace = true
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 proptest.workspace = true

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Swap clusterings under one set of stored embeddings (plan rows W-3, W-4, W-5).
+r"""Swap clusterings under one set of stored embeddings (plan rows W-3, W-4, W-5).
 
 Takes a ``chunk`` key set of the bank (the embeddings and binarised segmentations one producer
 wrote, never recomputed) and runs each requested *cell* over every recording of it:
@@ -124,6 +124,7 @@ def _pool(per_recording: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for the clustering-cell swap."""
     ap = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     ap.add_argument('--emb', required=True, help='key_id of the chunk key set to cluster')
     ap.add_argument(
@@ -160,8 +161,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run each requested cell over the key set's recordings and write the results."""
     args = build_parser().parse_args(argv)
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''  # CPU only; torch is imported lazily, after this
+    # CPU only; torch is imported lazily, after this.
+    os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
         specs = [cluster_cells.parse_cell(c) for c in (args.cell or ['pyannote', 'rust'])]
         if len({s.label for s in specs}) != len(specs):

@@ -137,6 +137,7 @@ def parse_cluster_hypothesis(doc: Any) -> ClusterHyp:
 
 
 def load_cluster_hypothesis(path: Path) -> ClusterHyp:
+    """Read and validate a cluster-hypothesis JSON file, naming ``path`` in any error."""
     try:
         return parse_cluster_hypothesis(json.loads(path.read_text(encoding='utf-8')))
     except json.JSONDecodeError as exc:

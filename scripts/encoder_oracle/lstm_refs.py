@@ -7,7 +7,7 @@
 #   "torch==2.11.0",
 # ]
 # ///
-"""PyTorch CPU oracle of the ``nlstm`` host reference (full-pipeline plan section 3.2, RF-K2).
+r"""PyTorch CPU oracle of the ``nlstm`` host reference (full-pipeline plan section 3.2, RF-K2).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/lstm_refs.py --out engine/crates/ot-nn/tests/fixtures/lstm_refs
@@ -47,8 +47,10 @@ MASK = 0xFFFFFFFF
 
 
 def synthetic(n: int, seed: int, bound: float):
-    """``ot_nn::reference::lstm::synthetic``: a 32-bit hash of (index, seed) to ``(2u - 1) * bound``
-    in float64, rounded once to float32."""
+    """Mirror ``ot_nn::reference::lstm::synthetic``.
+
+    A 32-bit hash of (index, seed) maps to ``(2u - 1) * bound`` in float64, rounded once to float32.
+    """
     import numpy as np
 
     i = np.arange(n, dtype=np.uint64)
@@ -77,6 +79,7 @@ def synthetic_weights(inp: int, hidden: int, seed: int, direction: int) -> dict:
 
 
 def main() -> int:
+    """Write the LSTM reference fixtures into ``--out``."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--out', type=Path, required=True, help='fixture directory to write')
     args = parser.parse_args()

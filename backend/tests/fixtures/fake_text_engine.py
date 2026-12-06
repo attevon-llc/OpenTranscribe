@@ -86,7 +86,7 @@ class FakeTextEngine:
         }
     )
     unreachable: bool = False
-    pii_requests: list[tuple[pb.PiiRequest, float]] = field(default_factory=list)
+    pii_requests: list[tuple[pb.DetectPiiRequest, float]] = field(default_factory=list)
     classify_requests: list[tuple[pb.ClassifyRequest, float]] = field(default_factory=list)
 
     def capacity(self) -> frozenset[str]:
@@ -98,13 +98,13 @@ class FakeTextEngine:
         self.capacity()
         return frozenset(self.models)
 
-    def detect_pii(self, request: pb.PiiRequest, *, timeout_s: float) -> pb.PiiReply:
+    def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
         self.pii_requests.append((request, timeout_s))
         try:
             items = [self.analyzer(text) for text in request.texts]
         except Exception as exc:  # the engine answers INTERNAL for a failed analysis
             raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
-        return pb.PiiReply(
+        return pb.DetectPiiResponse(
             pii_revision=PII_REVISION,
             items=[
                 pb.TextSpans(
@@ -117,13 +117,13 @@ class FakeTextEngine:
             ],
         )
 
-    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyReply:
+    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         self.classify_requests.append((request, timeout_s))
         try:
             items = [self.classifier(request.model_id, text) for text in request.texts]
         except Exception as exc:
             raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
-        return pb.ClassifyReply(
+        return pb.ClassifyResponse(
             model_revision="fake", items=[pb.LabelScores(scores=s) for s in items]
         )
 

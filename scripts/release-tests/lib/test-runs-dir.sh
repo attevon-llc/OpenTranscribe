@@ -17,8 +17,10 @@ OT_SHARED_MODEL_CACHE="${OT_SHARED_MODEL_CACHE:-$OT_TEST_RUNS_DIR/.shared-model-
 # it into a pattern that matches everything, so refuse those here rather than downstream.
 case "$OT_TEST_RUNS_DIR" in
     /?*) ;;
-    *) echo "OT_TEST_RUNS_DIR must be an absolute path other than /, got '$OT_TEST_RUNS_DIR'" >&2
-       return 1 2>/dev/null || exit 1 ;;
+    *)
+        echo "OT_TEST_RUNS_DIR must be an absolute path other than /, got '$OT_TEST_RUNS_DIR'" >&2
+        return 1 2>/dev/null || exit 1
+        ;;
 esac
 OT_TEST_RUNS_DIR="${OT_TEST_RUNS_DIR%/}"
 export OT_TEST_RUNS_DIR OT_SHARED_MODEL_CACHE

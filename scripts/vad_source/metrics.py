@@ -33,10 +33,12 @@ def merge(intervals: Iterable[Interval]) -> list[Interval]:
 
 
 def clip(intervals: Iterable[Interval], lo: float, hi: float) -> list[Interval]:
+    """Clip intervals to the range ``lo`` to ``hi``, dropping those left empty."""
     return [(max(a, lo), min(b, hi)) for a, b in intervals if min(b, hi) > max(a, lo)]
 
 
 def length(merged: Sequence[Interval]) -> float:
+    """Return the total length of the merged intervals."""
     return float(sum(b - a for a, b in merged))
 
 

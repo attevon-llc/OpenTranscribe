@@ -27,7 +27,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(6 * 3600);
 
 /// Arguments every client command takes.
 #[derive(Debug, Args)]
-pub struct Connection {
+pub(crate) struct Connection {
     /// The engine's gRPC address.
     #[arg(long, default_value = "127.0.0.1:8711")]
     grpc: String,
@@ -38,7 +38,7 @@ pub struct Connection {
 
 /// Arguments of `client diarize`.
 #[derive(Debug, Args)]
-pub struct DiarizeArgs {
+pub(crate) struct DiarizeArgs {
     #[command(flatten)]
     conn: Connection,
     /// A path under the engine's scratch root.
@@ -56,7 +56,7 @@ pub struct DiarizeArgs {
 
 /// Arguments of `client embed`.
 #[derive(Debug, Args)]
-pub struct EmbedArgs {
+pub(crate) struct EmbedArgs {
     #[command(flatten)]
     conn: Connection,
     /// The windows (see the module docs).

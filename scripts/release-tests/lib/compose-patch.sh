@@ -75,7 +75,7 @@ PY
 #   so guardrails.cleanup can identify managed resources.
 cp_inject_labels() {
     local file="$1"
-    local label_kv="$2"  # "com.opentranscribe.release-test=fresh-install"
+    local label_kv="$2" # "com.opentranscribe.release-test=fresh-install"
     python3 - "$file" "$label_kv" <<'PY'
 import sys
 from pathlib import Path
@@ -151,9 +151,9 @@ cp_inject_labels_all() {
     for file in "$dir"/docker-compose*.yml; do
         [[ -f "$file" ]] || continue
         cp_inject_labels "$file" "$label_kv"
-        found=$(( found + 1 ))
+        found=$((found + 1))
     done
-    if (( found == 0 )); then
+    if ((found == 0)); then
         echo "cp_inject_labels_all: no docker-compose*.yml found in '$dir'" >&2
         return 1
     fi

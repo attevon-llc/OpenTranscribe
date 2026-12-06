@@ -29,22 +29,49 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 
 model=v3 model_dir="" out="" offset="" vad=silero gpu=1 refs="" baseline=""
 while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --model) model="$2"; shift 2 ;;
-    --model-dir) model_dir="$2"; shift 2 ;;
-    --out) out="$2"; shift 2 ;;
-    --offset-ms) offset="$2"; shift 2 ;;
-    --vad) vad="$2"; shift 2 ;;
-    --gpu) gpu="$2"; shift 2 ;;
-    --refs) refs="$2"; shift 2 ;;
-    --baseline) baseline="$2"; shift 2 ;;
-    -h | --help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
-  esac
+    case "$1" in
+        --model)
+            model="$2"; shift 2
+            ;;
+        --model-dir)
+            model_dir="$2"; shift 2
+            ;;
+        --out)
+            out="$2"; shift 2
+            ;;
+        --offset-ms)
+            offset="$2"; shift 2
+            ;;
+        --vad)
+            vad="$2"; shift 2
+            ;;
+        --gpu)
+            gpu="$2"; shift 2
+            ;;
+        --refs)
+            refs="$2"; shift 2
+            ;;
+        --baseline)
+            baseline="$2"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2; exit 2
+            ;;
+    esac
 done
-[[ -n "$model_dir" && -n "$out" ]] || { usage >&2; exit 2; }
-[[ "$gpu" != 0 ]] || { echo "GPU 0 is never used" >&2; exit 2; }
-case "$model" in v2 | v3) ;; *) echo "--model is v2 or v3" >&2; exit 2 ;; esac
+[[ -n "$model_dir" && -n "$out" ]] || {
+    usage >&2; exit 2
+}
+[[ "$gpu" != 0 ]] || {
+    echo "GPU 0 is never used" >&2; exit 2
+}
+case "$model" in v2 | v3) ;; *)
+    echo "--model is v2 or v3" >&2; exit 2
+    ;;
+esac
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 main="$(git -C "$repo" worktree list --porcelain | sed -n '1s/^worktree //p')"
@@ -56,8 +83,8 @@ lock=()
 [[ -e "$HOME/host-coord/heavy.lock" ]] && lock=(flock -o -s "$HOME/host-coord/heavy.lock" nice -n 19)
 
 if [[ ! -x "$bin" ]]; then
-  (cd "$repo/engine" && "${lock[@]}" cargo build --release -p ot-engine-asr \
-    --example asr_file --features test-fakes,parakeet)
+    (cd "$repo/engine" && "${lock[@]}" cargo build --release -p ot-engine-asr \
+        --example asr_file --features test-fakes,parakeet)
 fi
 
 mkdir -p "$out/hyp" "$out/logs" "$out/scores" "$out/refs"
@@ -66,22 +93,22 @@ ln -sf "$refs/karpathy/karpathy_full.json" "$out/refs/karpathy_full.json"
 
 vad_args=(--vad "$vad")
 if [[ "$vad" = silero ]]; then
-  vad_args+=(--silero-model "${SILERO_MODEL:?set SILERO_MODEL to silero_vad_v6.onnx}")
+    vad_args+=(--silero-model "${SILERO_MODEL:?set SILERO_MODEL to silero_vad_v6.onnx}")
 fi
 offset_args=()
 [[ -z "$offset" ]] || offset_args=(--timing-offset-ms "$offset")
 
 decode() { # recording id, wav
-  CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu" "${lock[@]}" "$bin" \
-    --backend "parakeet-tdt-0_6b-$model" --audio "$2" --out "$out/hyp/$1.json" \
-    --recording-id "$1" --model-dir "$model_dir" --stage-dir "$out/stage" \
-    "${vad_args[@]}" "${offset_args[@]}" >"$out/logs/$1.log" 2>&1
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu" "${lock[@]}" "$bin" \
+        --backend "parakeet-tdt-0_6b-$model" --audio "$2" --out "$out/hyp/$1.json" \
+        --recording-id "$1" --model-dir "$model_dir" --stage-dir "$out/stage" \
+        "${vad_args[@]}" "${offset_args[@]}" >"$out/logs/$1.log" 2>&1
 }
 decode ES2004a /mnt/nas/datasets/speech/ami/audio/ES2004a.Mix-Headset.wav
 decode IS1009a /mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav
 decode karpathy_full \
-  "$main/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav"
+    "$main/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav"
 
 "${SCORE_PYTHON:?set SCORE_PYTHON}" "$repo/scripts/score_asr_parity.py" \
-  --hyp "$out/hyp" --ref "$out/refs" --out "$out/scores/asr_b3_pooled.json"
+    --hyp "$out/hyp" --ref "$out/refs" --out "$out/scores/asr_b3_pooled.json"
 echo "scores: $out/scores/asr_b3_pooled.json (v0.7.0 baseline: $baseline)"

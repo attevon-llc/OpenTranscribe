@@ -66,8 +66,8 @@ release_assets_expected_sboms() {
     local component _repo
     while IFS=$'\t' read -r component _repo; do
         [[ -n "$component" ]] && published["$component"]=1
-    done <<< "$repos_tsv"
-    (( ${#published[@]} > 0 )) || return 1
+    done <<<"$repos_tsv"
+    ((${#published[@]} > 0)) || return 1
 
     local platform_tsv
     platform_tsv="$("${repo_root}/scripts/docker-build-push.sh" list-platforms 2>/dev/null)" || true
@@ -80,15 +80,15 @@ release_assets_expected_sboms() {
         [[ -n "$component" ]] || continue
         [[ "$component" == "blackwell" ]] && continue
         [[ -n "${published[$component]:-}" ]] || continue
-        IFS=',' read -r -a plats <<< "$platforms"
+        IFS=',' read -r -a plats <<<"$platforms"
         for platform in "${plats[@]}"; do
             [[ -n "$platform" ]] || continue
             printf '%s-%s-sbom.json\n' "$component" "${platform#linux/}"
             emitted=$((emitted + 1))
         done
-    done <<< "$platform_tsv"
+    done <<<"$platform_tsv"
 
-    (( emitted > 0 ))
+    ((emitted > 0))
 }
 
 # Read metadata.component.name + metadata.component.version back out of a CycloneDX SBOM
@@ -152,7 +152,7 @@ release_assets_checksum_dir() {
     trap "rm -rf '${scratch}'" EXIT
 
     local sums_file="${scratch}/SHA256SUMS"
-    : > "$sums_file"
+    : >"$sums_file"
 
     local asset base digest
     for asset in "$@"; do
@@ -165,9 +165,9 @@ release_assets_checksum_dir() {
             digest="$(awk '{print $1}' "${asset}.sha256")"
         else
             digest="$(sha256sum "$asset" | awk '{print $1}')"
-            printf '%s  %s\n' "$digest" "$base" > "${scratch}/${base}.sha256"
+            printf '%s  %s\n' "$digest" "$base" >"${scratch}/${base}.sha256"
         fi
-        printf '%s  %s\n' "$digest" "$base" >> "$sums_file"
+        printf '%s  %s\n' "$digest" "$base" >>"$sums_file"
     done
 
     # shellcheck disable=SC2034  # read by the caller (95-finish.sh), a different file —
@@ -208,7 +208,7 @@ release_assets_publish_reports() {
     for f in "$src"/*; do
         [[ -f "$f" ]] || continue
         case "$f" in
-            *-trivy.json|*-grype.json|*-sbom.json) continue ;;
+            *-trivy.json | *-grype.json | *-sbom.json) continue ;;
         esac
         cp -f "$f" "$dest/" && n=$((n + 1))
     done

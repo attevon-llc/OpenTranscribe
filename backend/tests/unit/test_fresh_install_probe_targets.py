@@ -48,7 +48,8 @@ def test_the_engine_probe_takes_an_explicit_project():
     """THE property for defect 1. A caller must be able to aim it at another deployment."""
     source = ENGINE_SMOKE.read_text(encoding="utf-8")
 
-    assert "--fresh|--project)" in source, (
+    # shfmt writes a multi-pattern case arm as `--fresh | --project)`.
+    assert re.search(r"--fresh\s*\|\s*--project\)", source), (
         "engine-smoke.sh cannot be aimed at a named compose project, so it would measure "
         "whichever stack is live instead of the one under test"
     )

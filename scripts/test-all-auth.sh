@@ -64,7 +64,7 @@ check_service() {
     local url="$1"
     # shellcheck disable=SC2034  # name kept for future logging
     local name="$2"
-    if curl -s --connect-timeout 5 "$url" > /dev/null 2>&1; then
+    if curl -s --connect-timeout 5 "$url" >/dev/null 2>&1; then
         return 0
     else
         return 1
@@ -80,7 +80,7 @@ test_auth_methods() {
     local response
     response=$(curl -s "$API_BASE/auth/methods")
 
-    if echo "$response" | jq -e '.methods' > /dev/null 2>&1; then
+    if echo "$response" | jq -e '.methods' >/dev/null 2>&1; then
         pass "Auth methods endpoint accessible"
         echo "$response" | jq '.'
 
@@ -146,7 +146,7 @@ test_ldap() {
     response=$(curl -s -X POST "$API_BASE/auth/login" \
         -d "username=$ldap_user&password=$ldap_pass")
 
-    if echo "$response" | jq -e '.access_token' > /dev/null 2>&1; then
+    if echo "$response" | jq -e '.access_token' >/dev/null 2>&1; then
         pass "LDAP authentication successful"
         info "Access token received"
     else
@@ -199,7 +199,7 @@ test_keycloak() {
     local response
     response=$(curl -s "$API_BASE/auth/keycloak/login")
 
-    if echo "$response" | jq -e '.authorization_url' > /dev/null 2>&1; then
+    if echo "$response" | jq -e '.authorization_url' >/dev/null 2>&1; then
         pass "Keycloak login endpoint returns authorization URL"
         local auth_url
         auth_url=$(echo "$response" | jq -r '.authorization_url')
@@ -261,7 +261,7 @@ test_pki() {
     local response
     response=$(curl -s -X POST "$API_BASE/auth/pki/authenticate")
 
-    if echo "$response" | jq -e '.detail' > /dev/null 2>&1; then
+    if echo "$response" | jq -e '.detail' >/dev/null 2>&1; then
         local detail
         detail=$(echo "$response" | jq -r '.detail')
         if [[ "$detail" == *"missing client certificate"* ]] || [[ "$detail" == *"Invalid"* ]]; then
@@ -288,7 +288,7 @@ test_pki() {
                 response=$(curl -s -X POST "$API_BASE/auth/pki/authenticate" \
                     -H "X-Client-Cert-DN: $admin_dn")
 
-                if echo "$response" | jq -e '.access_token' > /dev/null 2>&1; then
+                if echo "$response" | jq -e '.access_token' >/dev/null 2>&1; then
                     pass "PKI authentication successful with admin cert"
                 else
                     info "PKI auth failed (expected if PKI_TRUSTED_PROXIES is set)"
@@ -422,7 +422,7 @@ test_mfa() {
         mfa_status=$(curl -s "$API_BASE/auth/mfa/status" \
             -H "Authorization: Bearer $access_token")
 
-        if echo "$mfa_status" | jq -e '.can_setup_mfa' > /dev/null 2>&1; then
+        if echo "$mfa_status" | jq -e '.can_setup_mfa' >/dev/null 2>&1; then
             pass "MFA status endpoint accessible"
             echo "$mfa_status" | jq '.'
         else
@@ -432,7 +432,7 @@ test_mfa() {
         info "Could not get token (may have MFA required)"
 
         # Check if MFA token was returned
-        if echo "$login_response" | jq -e '.mfa_required' > /dev/null 2>&1; then
+        if echo "$login_response" | jq -e '.mfa_required' >/dev/null 2>&1; then
             pass "Login returns MFA challenge when MFA enabled for user"
             # shellcheck disable=SC2034  # mfa_token kept for potential future use in automated MFA testing
             local mfa_token
@@ -525,7 +525,7 @@ test_refresh_tokens() {
             -H "Content-Type: application/json" \
             -d "{\"refresh_token\": \"$refresh_token\"}")
 
-        if echo "$refresh_response" | jq -e '.access_token' > /dev/null 2>&1; then
+        if echo "$refresh_response" | jq -e '.access_token' >/dev/null 2>&1; then
             pass "Token refresh successful"
         else
             fail "Token refresh failed"
@@ -546,7 +546,7 @@ test_refresh_tokens() {
     if [ -n "$access_token" ]; then
         # Logout
         curl -s -X POST "$API_BASE/auth/logout" \
-            -H "Authorization: Bearer $access_token" > /dev/null
+            -H "Authorization: Bearer $access_token" >/dev/null
 
         # Try to use revoked token
         local me_response
@@ -589,7 +589,7 @@ test_sessions() {
     sessions=$(curl -s "$API_BASE/auth/sessions" \
         -H "Authorization: Bearer $access_token")
 
-    if echo "$sessions" | jq -e '.sessions' > /dev/null 2>&1; then
+    if echo "$sessions" | jq -e '.sessions' >/dev/null 2>&1; then
         pass "Sessions endpoint accessible"
         local count
         count=$(echo "$sessions" | jq '.total')
@@ -605,7 +605,7 @@ test_sessions() {
     logout_all=$(curl -s -X POST "$API_BASE/auth/logout/all" \
         -H "Authorization: Bearer $access_token")
 
-    if echo "$logout_all" | jq -e '.sessions_revoked' > /dev/null 2>&1; then
+    if echo "$logout_all" | jq -e '.sessions_revoked' >/dev/null 2>&1; then
         pass "Logout all sessions successful"
         local revoked
         revoked=$(echo "$logout_all" | jq '.sessions_revoked')
@@ -626,7 +626,7 @@ test_password_policy() {
     local policy
     policy=$(curl -s "$API_BASE/auth/password-policy")
 
-    if echo "$policy" | jq -e '.min_length' > /dev/null 2>&1; then
+    if echo "$policy" | jq -e '.min_length' >/dev/null 2>&1; then
         pass "Password policy endpoint accessible"
         echo "$policy" | jq '.'
 
@@ -663,7 +663,7 @@ test_password_policy() {
         -H "Content-Type: application/json" \
         -d "{\"email\": \"$test_email\", \"password\": \"weak\", \"full_name\": \"Test User\"}")
 
-    if echo "$response" | jq -e '.detail' > /dev/null 2>&1; then
+    if echo "$response" | jq -e '.detail' >/dev/null 2>&1; then
         pass "Weak password rejected"
     else
         fail "Weak password was accepted"
@@ -685,13 +685,13 @@ test_audit_logging() {
 
     # Failed login attempt
     curl -s -X POST "$API_BASE/auth/login" \
-        -d "username=audit_test@test.com&password=wrongpassword" > /dev/null
+        -d "username=audit_test@test.com&password=wrongpassword" >/dev/null
 
     info "Generated failed login event"
 
     # Successful login
     curl -s -X POST "$API_BASE/auth/login" \
-        -d "username=admin@example.com&password=password" > /dev/null
+        -d "username=admin@example.com&password=password" >/dev/null
 
     info "Generated successful login event"
 

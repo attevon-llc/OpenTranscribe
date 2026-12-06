@@ -38,7 +38,7 @@ leg_check_gpu() {
     for gpu in "${_gpus[@]}"; do
         for bad in "${_forbidden[@]}"; do
             [[ -n "$bad" ]] || continue
-            (( 10#$gpu != 10#$bad )) || leg_die "--gpu '$list' refused: GPU $bad is forbidden (OT_FORBIDDEN_GPUS)"
+            ((10#$gpu != 10#$bad)) || leg_die "--gpu '$list' refused: GPU $bad is forbidden (OT_FORBIDDEN_GPUS)"
         done
     done
 }
@@ -47,7 +47,7 @@ leg_step() {
     local minutes="$1"
     shift
     printf '+ %s\n' "$*"
-    (( LEG_DRY_RUN == 0 )) || return 0
+    ((LEG_DRY_RUN == 0)) || return 0
     # Every wait is bounded: a step that outlives its budget fails the leg, never hangs it.
     timeout "${minutes}m" "$@"
 }
@@ -57,7 +57,7 @@ leg_step() {
 leg_system_dir() {
     local out="$1" dir
     local -a found=()
-    if (( LEG_DRY_RUN )); then
+    if ((LEG_DRY_RUN)); then
         echo "$out/<system>"
         return 0
     fi
@@ -67,6 +67,6 @@ leg_system_dir() {
         [[ "$(basename "$dir")" != windows ]] || continue
         compgen -G "$dir/*.json" >/dev/null && found+=("$dir")
     done
-    (( ${#found[@]} == 1 )) || leg_die "'$out' holds ${#found[@]} hypothesis directories (${found[*]:-none}); expected one system"
+    ((${#found[@]} == 1)) || leg_die "'$out' holds ${#found[@]} hypothesis directories (${found[*]:-none}); expected one system"
     echo "${found[0]}"
 }

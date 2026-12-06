@@ -46,7 +46,7 @@ def start_frames(chunk_start_s: np.ndarray) -> np.ndarray:
 
 
 def round_ties_even(value: np.ndarray) -> np.ndarray:
-    """speakrs ``round_ties_even``: ties within 1e-6 of .5 go to the even neighbour."""
+    """Speakrs ``round_ties_even``: ties within 1e-6 of .5 go to the even neighbour."""
     lower = np.floor(value)
     fraction = value - lower
     even = np.where(lower % 2 == 0, lower, lower + 1.0)

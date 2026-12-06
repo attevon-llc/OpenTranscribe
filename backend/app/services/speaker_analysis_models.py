@@ -30,8 +30,10 @@ class SegmentResult:
 
 @runtime_checkable
 class SpeakerAnalysisModel(Protocol):
-    """Interface for speaker analysis models: 1-D float32 numpy audio at 16kHz in, a
-    per-speaker result out."""
+    """Interface for speaker analysis models.
+
+    1-D float32 numpy audio at 16kHz in, a per-speaker result out.
+    """
 
     name: str
     min_segment_duration: float

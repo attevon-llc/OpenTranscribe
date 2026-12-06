@@ -8,20 +8,20 @@
 # directory) and mount the CA into the services that open LDAP connections. Call right after
 # add_flag_overlay WITH_LDAP_TEST_FLAG.
 add_ldap_test_trust_overlay() {
-  [ -n "${WITH_LDAP_TEST_FLAG:-}" ] || return 0
-  # Only when add_flag_overlay really added the LDAP overlay (it warns when the file is missing).
-  [[ " ${COMPOSE_FILES:-} " == *" docker-compose.ldap-test.yml "* ]] || return 0
-  local trust_file="docker-compose.ldap-test-trust.yml"
-  if [ ! -f "$trust_file" ]; then
-    echo "⚠️  --with-ldap-test specified but $trust_file not found"
-    return 0
-  fi
-  local cert_log
-  if ! cert_log="$(./scripts/pki/issue-test-server-cert.sh ldap-test \
-    DNS:lldap-test DNS:lldap DNS:localhost IP:127.0.0.1 2>&1)"; then
-    echo "$cert_log" >&2
-    echo "❌ Failed to issue the LDAP test server certificate (scripts/pki/issue-test-server-cert.sh)"
-    exit 1
-  fi
-  COMPOSE_FILES="$COMPOSE_FILES -f $trust_file"
+    [ -n "${WITH_LDAP_TEST_FLAG:-}" ] || return 0
+    # Only when add_flag_overlay really added the LDAP overlay (it warns when the file is missing).
+    [[ " ${COMPOSE_FILES:-} " == *" docker-compose.ldap-test.yml "* ]] || return 0
+    local trust_file="docker-compose.ldap-test-trust.yml"
+    if [ ! -f "$trust_file" ]; then
+        echo "⚠️  --with-ldap-test specified but $trust_file not found"
+        return 0
+    fi
+    local cert_log
+    if ! cert_log="$(./scripts/pki/issue-test-server-cert.sh ldap-test \
+        DNS:lldap-test DNS:lldap DNS:localhost IP:127.0.0.1 2>&1)"; then
+        echo "$cert_log" >&2
+        echo "❌ Failed to issue the LDAP test server certificate (scripts/pki/issue-test-server-cert.sh)"
+        exit 1
+    fi
+    COMPOSE_FILES="$COMPOSE_FILES -f $trust_file"
 }

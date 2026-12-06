@@ -69,7 +69,7 @@ _TEXT_RETRY_CONFIG: Final = json.dumps(
     {
         "methodConfig": [
             {
-                "name": [{"service": "ot_engine.v1.Text"}],
+                "name": [{"service": "ot_engine.v1.TextService"}],
                 "retryPolicy": {
                     "maxAttempts": 4,
                     "initialBackoff": "0.5s",
@@ -267,26 +267,26 @@ class EngineClient:
             raise error_from_rpc(exc) from exc
         return reply
 
-    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyReply:
+    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextStub(self._stamped(request))
-        reply: pb.ClassifyReply = self._unary(stub.Classify, request, timeout_s)
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.ClassifyResponse = self._unary(stub.Classify, request, timeout_s)
         return reply
 
-    def detect_pii(self, request: pb.PiiRequest, *, timeout_s: float) -> pb.PiiReply:
+    def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
         """One ``Text.DetectPii`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextStub(self._stamped(request))
-        reply: pb.PiiReply = self._unary(stub.DetectPii, request, timeout_s)
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.DetectPiiResponse = self._unary(stub.DetectPii, request, timeout_s)
         return reply
 
-    def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankReply:
+    def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankResponse:
         """One ``Text.Rerank`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextStub(self._stamped(request))
-        reply: pb.RerankReply = self._unary(stub.Rerank, request, timeout_s)
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.RerankResponse = self._unary(stub.Rerank, request, timeout_s)
         return reply
 
     def _stamped(
-        self, request: pb.ClassifyRequest | pb.PiiRequest | pb.RerankRequest
+        self, request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

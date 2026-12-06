@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The voiceprint-space study (SX-3): are all stored voiceprints comparable?
+r"""The voiceprint-space study (SX-3): are all stored voiceprints comparable?
 
 Per-speaker cosine between two paths (``compare``: rows S-2, S-3, S-4), separation of
 participants across paths (``separation``: S-5) and enrol-and-query decision parity under the
@@ -303,6 +303,7 @@ def _cmd_decisions(args: argparse.Namespace, layout: store.Layout, recs: list[Re
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser with one subcommand per study."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     add_bank_options(ap)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -334,6 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None, catalog: dict[str, Recording] | None = None) -> int:
+    """Run the chosen study, reporting a missing key set as a pending leg."""
     args = build_parser().parse_args(argv)
     root = (args.root or store.default_root()).resolve()
     layout = store.Layout(root)

@@ -23,7 +23,7 @@ use super::ledger::{CrateEntry, Layout, Ledger, patch_files, sha256_hex};
 /// [`UpstreamError::Problems`]: a package that is not in `registry_src`, a patch whose sha256
 /// differs from the ledger, an unlisted patch file, an output directory that already exists, or
 /// a patch that does not apply.
-pub fn vendor(
+pub(super) fn vendor(
     ledger: &Ledger,
     layout: &Layout,
     registry_src: &Path,

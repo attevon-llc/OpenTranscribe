@@ -43,8 +43,12 @@ DRY_RUN=0
 case "${1:-}" in
     --dry-run) DRY_RUN=1 ;;
     "") ;;
-    -h | --help) sed -n '2,39p' "$0"; exit 0 ;;
-    *) echo "unknown argument: $1" >&2; exit 2 ;;
+    -h | --help)
+        sed -n '2,39p' "$0"; exit 0
+        ;;
+    *)
+        echo "unknown argument: $1" >&2; exit 2
+        ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -72,7 +76,9 @@ run() {
 }
 
 exec 9>"$INSTALL_DIR/.demo.lock"
-flock -n 9 || { echo "another demo upgrade or reset is running" >&2; exit 3; }
+flock -n 9 || {
+    echo "another demo upgrade or reset is running" >&2; exit 3
+}
 
 # shellcheck source=scripts/demo/demo-target.sh
 source "$SCRIPT_DIR/demo-target.sh"

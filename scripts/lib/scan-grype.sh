@@ -43,8 +43,8 @@ scan_grype() {
 
         grype "sbom:${sbom_file}" \
             --vex "${vex}" \
-            --output table \
-            | tee "${txt_output}"
+            --output table |
+            tee "${txt_output}"
     else
         # Scan image directly
         grype "${image}" \
@@ -54,8 +54,8 @@ scan_grype() {
 
         grype "${image}" \
             --vex "${vex}" \
-            --output table \
-            | tee "${txt_output}"
+            --output table |
+            tee "${txt_output}"
     fi
 
     print_success "Grype reports generated:"

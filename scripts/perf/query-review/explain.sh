@@ -38,23 +38,26 @@ if [[ $# -gt 0 ]]; then IDS=("$@"); else
     done
 fi
 
-printf 'id\tmedian_ms\tshared_hit\tshared_read\tnodes\n' > "${OUT}/results.tsv"
+printf 'id\tmedian_ms\tshared_hit\tshared_read\tnodes\n' >"${OUT}/results.tsv"
 for id in "${IDS[@]}"; do
     sql_file="${SCRIPT_DIR}/queries/${id}.sql"
-    [[ -f "$sql_file" ]] || { echo "no such query: ${id}" >&2; exit 2; }
+    [[ -f "$sql_file" ]] || {
+        echo "no such query: ${id}" >&2; exit 2
+    }
     body="$(sed 's/--.*$//' "$sql_file" | tr '\n' ' ' | sed 's/;[[:space:]]*$//')"
-    setup=""; analyze=""
+    setup=""
+    analyze=""
     if [[ -f "${SCRIPT_DIR}/queries/setup/${id}.sql" ]]; then
         setup="$(sed 's/--.*$//' "${SCRIPT_DIR}/queries/setup/${id}.sql" | tr '\n' ' ')"
         table="$(grep -oiE 'UPDATE +[a-z_]+' "${SCRIPT_DIR}/queries/setup/${id}.sql" | head -1 | awk '{print $2}')"
         analyze="ANALYZE ${table};"
     fi
-    for i in 0 1 2 3 4 5; do   # run 0 is the discarded warm-up
-        printf 'BEGIN;\n%s\n%s\nEXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) %s;\nROLLBACK;\n' "$setup" "$analyze" "$body" \
-            | docker exec -i "$PG" psql -X -At -U "$PG_USER" -d "$PG_DB" -v ON_ERROR_STOP=1 \
-            | grep -v -e '^BEGIN$' -e '^ROLLBACK$' -e '^UPDATE' -e '^ANALYZE$' > "${OUT}/${id}.run${i}.json"
+    for i in 0 1 2 3 4 5; do # run 0 is the discarded warm-up
+        printf 'BEGIN;\n%s\n%s\nEXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) %s;\nROLLBACK;\n' "$setup" "$analyze" "$body" |
+            docker exec -i "$PG" psql -X -At -U "$PG_USER" -d "$PG_DB" -v ON_ERROR_STOP=1 |
+            grep -v -e '^BEGIN$' -e '^ROLLBACK$' -e '^UPDATE' -e '^ANALYZE$' >"${OUT}/${id}.run${i}.json"
     done
-    python3 -I - "$OUT" "$id" >> "${OUT}/results.tsv" <<'PY'
+    python3 -I - "$OUT" "$id" >>"${OUT}/results.tsv" <<'PY'
 import json, statistics, sys
 out, qid = sys.argv[1:3]
 times, last = [], None
@@ -75,7 +78,7 @@ PY
     rm -f "${OUT}/${id}".run*.json
     # ANALYZE inside the rolled-back transaction is rolled back with it; restore current stats.
     if [[ -n "$analyze" ]]; then
-        docker exec "$PG" psql -X -At -U "$PG_USER" -d "$PG_DB" -c "${analyze}" > /dev/null
+        docker exec "$PG" psql -X -At -U "$PG_USER" -d "$PG_DB" -c "${analyze}" >/dev/null
     fi
 done
 cat "${OUT}/results.tsv"

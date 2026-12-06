@@ -33,10 +33,12 @@ class Corpus:
     attribute_sha256: dict[str, str]
 
     def side(self, labelled: Labelled, *sides: str) -> Labelled:
+        """Return ``labelled`` restricted to the given split sides."""
         return labelled.on_side(*sides)
 
 
 def leg_command(dataset: str) -> str:
+    """Return the shell command that produces the bank leg for ``dataset``."""
     return f'scripts/speaker_bank/run-bank.sh --gpu 1 --set {dataset} --producers reference'
 
 

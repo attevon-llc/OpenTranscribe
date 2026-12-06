@@ -97,6 +97,8 @@ class _Item:
 
 
 class RustEmbedProducer:
+    """Speaker-embedding producer that runs the Rust engine over reference or system segmentation."""
+
     name = 'rust-embed'
     kinds: tuple[str, ...] = ('speaker',)
     extras: dict[str, tuple[str, ...]] = {'speaker': ()}
@@ -113,6 +115,7 @@ class RustEmbedProducer:
         embed: EmbedFn | None = None,
         select: SelectFn | None = None,
     ) -> None:
+        """Store the layout, segmentation choice, model location and revision, and the embed callable."""
         self.layout = layout
         self.segmentation = segmentation
         self.models_dir = models_dir
@@ -143,6 +146,7 @@ class RustEmbedProducer:
         return {'kind': 'system', 'chunk_key_id': self.segmentation.removeprefix('system:')}
 
     def key_document(self, kind: str) -> dict[str, Any]:
+        """Return the identity document that keys the product of ``kind`` in the bank."""
         identity = {
             'producer': self.name,
             'kind': kind,
@@ -197,6 +201,7 @@ class RustEmbedProducer:
     def produce(
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
+        """Embed the speaker segments of ``recording`` and pack them as the ``speaker`` product."""
         if 'speaker' not in kinds:
             return {}
         segments, info = self._segments(recording, labels)

@@ -1,7 +1,7 @@
 """``Text.DetectPii``, ``Text.Classify`` and ``Text.Rerank``: the backend's calls to the engine.
 
 The one Python entry point to the ``Text`` roles redaction and chat use; nothing else builds a
-``PiiRequest``, a ``ClassifyRequest`` or a ``RerankRequest``. The engine runs the models (the Presidio and spaCy
+``DetectPiiRequest``, a ``ClassifyRequest`` or a ``RerankRequest``. The engine runs the models (the Presidio and spaCy
 ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module only sends texts
 and reads rows back.
 
@@ -149,7 +149,7 @@ def detect_pii(
     revision = ""
     items: list[list[RawSpan]] = []
     for batch in _batches(texts):
-        request = pb.PiiRequest(texts=batch, language="en", priority=priority)
+        request = pb.DetectPiiRequest(texts=batch, language="en", priority=priority)
         if ner_model_id is not None:
             request.use_ner = True
             request.ner_model_id = ner_model_id

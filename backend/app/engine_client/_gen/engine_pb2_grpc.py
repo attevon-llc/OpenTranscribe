@@ -468,7 +468,7 @@ class Admin:
             _registered_method=True)
 
 
-class TextStub:
+class TextServiceStub:
     """---------------------------------------------------------------------------------------------
     Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
     ---------------------------------------------------------------------------------------------
@@ -496,38 +496,38 @@ class TextStub:
             channel: A grpc.Channel.
         """
         self.Classify = channel.unary_unary(
-                '/ot_engine.v1.Text/Classify',
+                '/ot_engine.v1.TextService/Classify',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyResponse.FromString,
                 _registered_method=True)
         self.Rerank = channel.unary_unary(
-                '/ot_engine.v1.Text/Rerank',
+                '/ot_engine.v1.TextService/Rerank',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankResponse.FromString,
                 _registered_method=True)
         self.EmbedText = channel.unary_unary(
-                '/ot_engine.v1.Text/EmbedText',
+                '/ot_engine.v1.TextService/EmbedText',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextResponse.FromString,
                 _registered_method=True)
         self.Ner = channel.unary_unary(
-                '/ot_engine.v1.Text/Ner',
+                '/ot_engine.v1.TextService/Ner',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerResponse.FromString,
                 _registered_method=True)
         self.DetectPii = channel.unary_unary(
-                '/ot_engine.v1.Text/DetectPii',
-                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.FromString,
+                '/ot_engine.v1.TextService/DetectPii',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiResponse.FromString,
                 _registered_method=True)
         self.Sentences = channel.unary_unary(
-                '/ot_engine.v1.Text/Sentences',
+                '/ot_engine.v1.TextService/Sentences',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
-                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.FromString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.FromString,
                 _registered_method=True)
 
 
-class TextServicer:
+class TextServiceServicer:
     """---------------------------------------------------------------------------------------------
     Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
     ---------------------------------------------------------------------------------------------
@@ -592,47 +592,47 @@ class TextServicer:
         raise NotImplementedError('Method not implemented!')
 
 
-def add_TextServicer_to_server(servicer, server):
+def add_TextServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Classify': grpc.unary_unary_rpc_method_handler(
                     servicer.Classify,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyResponse.SerializeToString,
             ),
             'Rerank': grpc.unary_unary_rpc_method_handler(
                     servicer.Rerank,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankResponse.SerializeToString,
             ),
             'EmbedText': grpc.unary_unary_rpc_method_handler(
                     servicer.EmbedText,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextResponse.SerializeToString,
             ),
             'Ner': grpc.unary_unary_rpc_method_handler(
                     servicer.Ner,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerResponse.SerializeToString,
             ),
             'DetectPii': grpc.unary_unary_rpc_method_handler(
                     servicer.DetectPii,
-                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.SerializeToString,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiResponse.SerializeToString,
             ),
             'Sentences': grpc.unary_unary_rpc_method_handler(
                     servicer.Sentences,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.FromString,
-                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.SerializeToString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ot_engine.v1.Text', rpc_method_handlers)
+            'ot_engine.v1.TextService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ot_engine.v1.Text', rpc_method_handlers)
+    server.add_registered_method_handlers('ot_engine.v1.TextService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class Text:
+class TextService:
     """---------------------------------------------------------------------------------------------
     Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
     ---------------------------------------------------------------------------------------------
@@ -667,9 +667,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/Classify',
+            '/ot_engine.v1.TextService/Classify',
             app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -694,9 +694,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/Rerank',
+            '/ot_engine.v1.TextService/Rerank',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RerankResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -721,9 +721,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/EmbedText',
+            '/ot_engine.v1.TextService/EmbedText',
             app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -748,9 +748,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/Ner',
+            '/ot_engine.v1.TextService/Ner',
             app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.NerResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -775,9 +775,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/DetectPii',
-            app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.FromString,
+            '/ot_engine.v1.TextService/DetectPii',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.DetectPiiResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -802,9 +802,9 @@ class Text:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ot_engine.v1.Text/Sentences',
+            '/ot_engine.v1.TextService/Sentences',
             app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
-            app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.FromString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.FromString,
             options,
             channel_credentials,
             insecure,

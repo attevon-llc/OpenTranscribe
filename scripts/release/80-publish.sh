@@ -19,7 +19,10 @@ cd "$REPO_ROOT" || exit 2
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 BUILDER="${REMOTE_BUILDER_NAME:-opentranscribe-multiarch}"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 : "${VERSION:?80-publish.sh needs a version}"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
@@ -142,7 +145,7 @@ fi
 # just read EOF and iterate zero times.
 plat_rc=0
 plat_tsv="$(./scripts/docker-build-push.sh list-platforms)" || plat_rc=$?
-if (( plat_rc != 0 )) || [[ -z "$plat_tsv" ]]; then
+if ((plat_rc != 0)) || [[ -z "$plat_tsv" ]]; then
     record built-legs-match-ledger not-measured "list-platforms yielded nothing (rc=${plat_rc})" \
         "./scripts/docker-build-push.sh list-platforms"
     publish_fail_out 3 '"./scripts/docker-build-push.sh list-platforms"'
@@ -154,23 +157,23 @@ while IFS=$'\t' read -r r_component r_repo r_platform r_tag r_id; do
     ROW_TAG["${r_component}|${r_platform}"]="$r_tag"
     ROW_ID["${r_component}|${r_platform}"]="$r_id"
     ROW_REPO["${r_component}|${r_platform}"]="$r_repo"
-done < "$LEGS_FILE"
+done <"$LEGS_FILE"
 
 # Declared legs, in table order: component|capability|platform
 declared_legs=()
 while IFS=$'\t' read -r p_component p_capability p_platforms; do
     [[ "$p_component" == "blackwell" ]] && continue
-    IFS=',' read -r -a p_plats <<< "$p_platforms"
+    IFS=',' read -r -a p_plats <<<"$p_platforms"
     for p_platform in "${p_plats[@]}"; do
         if [[ -n "$p_platform" ]]; then
             declared_legs+=("${p_component}|${p_capability}|${p_platform}")
         fi
     done
-done <<< "$plat_tsv"
+done <<<"$plat_tsv"
 
 ledger_problems=()
 for leg in "${declared_legs[@]}"; do
-    IFS='|' read -r l_component l_capability l_platform <<< "$leg"
+    IFS='|' read -r l_component l_capability l_platform <<<"$leg"
     key="${l_component}|${l_platform}"
     l_tag="${ROW_TAG[$key]:-}"
     if [[ -z "$l_tag" ]]; then
@@ -189,11 +192,11 @@ for leg in "${declared_legs[@]}"; do
         ledger_problems+=("${l_tag}: built as ${ROW_ID[$key]:0:19} but is now ${l_now:0:19}")
     fi
 done
-if (( ${#declared_legs[@]} == 0 )); then
+if ((${#declared_legs[@]} == 0)); then
     record built-legs-match-ledger not-measured "the platform table declares no legs" \
         "./scripts/docker-build-push.sh list-platforms"
     publish_fail_out 3 '"./scripts/docker-build-push.sh list-platforms"'
-elif (( ${#ledger_problems[@]} )); then
+elif ((${#ledger_problems[@]})); then
     record built-legs-match-ledger fail "${ledger_problems[*]}" \
         "./scripts/release.sh build ${VERSION} && scan && rehearse   # the validated image is gone or changed"
     echo -e "${RED}refusing to push -- these legs are not what build recorded: ${ledger_problems[*]}${NC}" >&2
@@ -207,14 +210,14 @@ record built-legs-match-ledger pass "${#declared_legs[@]} leg(s) match the build
 declare -A LEG_PUSHED=() COMP_SRCS=() COMP_REPO=() COMP_INDEX=()
 push_failed=()
 for leg in "${declared_legs[@]}"; do
-    IFS='|' read -r l_component l_capability l_platform <<< "$leg"
+    IFS='|' read -r l_component l_capability l_platform <<<"$leg"
     key="${l_component}|${l_platform}"
     l_tag="${ROW_TAG[$key]}"
     push_rc=0
     push_out="$(docker push "$l_tag" 2>&1)" || push_rc=$?
     echo "$push_out" >&2
-    pushed_digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<< "$push_out" | tail -n 1)"
-    if (( push_rc != 0 )) || [[ -z "$pushed_digest" ]]; then
+    pushed_digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"$push_out" | tail -n 1)"
+    if ((push_rc != 0)) || [[ -z "$pushed_digest" ]]; then
         push_failed+=("${l_tag} (rc=${push_rc}, digest='${pushed_digest:-<none reported>}')")
         break
     fi
@@ -222,7 +225,7 @@ for leg in "${declared_legs[@]}"; do
     COMP_REPO["$l_component"]="${ROW_REPO[$key]}"
     COMP_SRCS["$l_component"]+="${ROW_REPO[$key]}@${pushed_digest} "
 done
-if (( ${#push_failed[@]} )); then
+if ((${#push_failed[@]})); then
     record images-pushed fail "docker push failed: ${push_failed[*]}"
     echo -e "${RED}publish failed: ${push_failed[*]}${NC}" >&2
     publish_fail_out 1 '"read the push output above; legs pushed before the failure are only digests under their -<cap>-<arch> tags"'
@@ -230,7 +233,7 @@ fi
 
 assemble_failed=()
 for a_component in "${!COMP_SRCS[@]}"; do
-    read -r -a a_srcs <<< "${COMP_SRCS[$a_component]}"
+    read -r -a a_srcs <<<"${COMP_SRCS[$a_component]}"
     if ! docker buildx imagetools create --tag "${COMP_REPO[$a_component]}:${VERSION}" "${a_srcs[@]}"; then
         assemble_failed+=("${COMP_REPO[$a_component]}:${VERSION}")
         continue
@@ -242,7 +245,7 @@ for a_component in "${!COMP_SRCS[@]}"; do
         assemble_failed+=("${COMP_REPO[$a_component]}:${VERSION} (assembled, but its digest cannot be read back)")
     fi
 done
-if (( ${#assemble_failed[@]} )); then
+if ((${#assemble_failed[@]})); then
     record images-pushed fail "could not assemble index: ${assemble_failed[*]}"
     echo -e "${RED}publish failed: could not assemble ${assemble_failed[*]}${NC}" >&2
     publish_fail_out 1 '"read the imagetools output above"'
@@ -252,12 +255,17 @@ record images-pushed pass "${#LEG_PUSHED[@]} leg(s) pushed unchanged; ${#COMP_SR
 # Read the registry back. Each leg is judged twice: did the REGISTRY end up holding what the
 # push reported (digest, in the tag and in the index), and is it still the image build recorded
 # (config digest). Both distinguish "checked and WRONG" from "could not inspect".
-reg_wrong=(); reg_unchecked=(); content_wrong=(); content_unchecked=()
+reg_wrong=()
+reg_unchecked=()
+content_wrong=()
+content_unchecked=()
 declare -A IDX_FILE=()
 for leg in "${declared_legs[@]}"; do
-    IFS='|' read -r l_component l_capability l_platform <<< "$leg"
+    IFS='|' read -r l_component l_capability l_platform <<<"$leg"
     key="${l_component}|${l_platform}"
-    l_tag="${ROW_TAG[$key]}"; l_repo="${ROW_REPO[$key]}"; l_pushed="${LEG_PUSHED[$l_tag]}"
+    l_tag="${ROW_TAG[$key]}"
+    l_repo="${ROW_REPO[$key]}"
+    l_pushed="${LEG_PUSHED[$l_tag]}"
 
     reg_digest="$(docker buildx imagetools inspect "$l_tag" --format '{{println .Manifest.Digest}}' 2>/dev/null)"
     if [[ -z "$reg_digest" ]]; then
@@ -268,7 +276,7 @@ for leg in "${declared_legs[@]}"; do
 
     if [[ -z "${IDX_FILE[$l_component]:-}" ]]; then
         IDX_FILE["$l_component"]="${MANIFEST_TMP}/${l_component}-pushed-index.json"
-        inspect_raw "${l_repo}@${COMP_INDEX[$l_component]}" "${IDX_FILE[$l_component]}" || : > "${IDX_FILE[$l_component]}"
+        inspect_raw "${l_repo}@${COMP_INDEX[$l_component]}" "${IDX_FILE[$l_component]}" || : >"${IDX_FILE[$l_component]}"
     fi
     if [[ ! -s "${IDX_FILE[$l_component]}" ]]; then
         reg_unchecked+=("${l_repo}:${VERSION}: index not inspectable")
@@ -292,27 +300,27 @@ for leg in "${declared_legs[@]}"; do
     fi
 done
 
-if (( ${#reg_wrong[@]} )); then
+if ((${#reg_wrong[@]})); then
     record registry-digest-matches-pushed fail "${reg_wrong[*]}"
-elif (( ${#reg_unchecked[@]} )); then
+elif ((${#reg_unchecked[@]})); then
     record registry-digest-matches-pushed not-measured "${reg_unchecked[*]}" \
         "check Docker Hub auth and that the push completed"
 else
     record registry-digest-matches-pushed pass "${#declared_legs[@]} leg(s) read back at the pushed digest"
 fi
-if (( ${#content_wrong[@]} )); then
+if ((${#content_wrong[@]})); then
     record registry-leg-matches-built-image fail "${content_wrong[*]}"
-elif (( ${#content_unchecked[@]} )); then
+elif ((${#content_unchecked[@]})); then
     record registry-leg-matches-built-image not-measured "${content_unchecked[*]}" \
         "check Docker Hub auth and that the push completed"
 else
     record registry-leg-matches-built-image pass "${#declared_legs[@]} leg(s) carry the built image's config"
 fi
 push_verify_rc=0
-if (( ${#reg_wrong[@]} + ${#reg_unchecked[@]} + ${#content_wrong[@]} + ${#content_unchecked[@]} )); then
+if ((${#reg_wrong[@]} + ${#reg_unchecked[@]} + ${#content_wrong[@]} + ${#content_unchecked[@]})); then
     push_verify_rc=1
 fi
-if (( push_verify_rc != 0 )); then
+if ((push_verify_rc != 0)); then
     echo -e "${RED}the registry does not hold what was pushed/built: ${reg_wrong[*]} ${reg_unchecked[*]} ${content_wrong[*]} ${content_unchecked[*]}${NC}" >&2
     publish_fail_out 1 '"inspect the legs named above; do not promote"'
 fi
@@ -351,20 +359,26 @@ manifest_check_rc=0
 # all three would collapse into the single `manifest_check_rc`, and criteria[] could not say
 # which structural property failed — the point of splitting them in the first place.
 declare -A CHECK_RAN=([a]=0 [b]=0 [c]=0)
-declare -A CHECK_WRONG=([a]=0 [b]=0 [c]=0)     # rc 1 — checked and WRONG
+declare -A CHECK_WRONG=([a]=0 [b]=0 [c]=0)      # rc 1 — checked and WRONG
 declare -A CHECK_UNVERIFIED=([a]=0 [b]=0 [c]=0) # rc 3 — could NOT check
 
 # Print a verdict, keeping "checked and WRONG" (rc 1) distinct from "could not
 # check at all" (rc 3). Both fail the stage; only one is a claim about the image.
 report_check() {
     local rc="$1" label="$2" msg="$3" bucket="${4:-}"
-    [[ -n "$bucket" ]] && CHECK_RAN[$bucket]=$(( CHECK_RAN[$bucket] + 1 ))
+    [[ -n "$bucket" ]] && CHECK_RAN[$bucket]=$((CHECK_RAN[$bucket] + 1))
     case "$rc" in
         0) echo -e "${GREEN}${label}: ${msg}${NC}" >&2 ;;
-        3) echo -e "${RED}${label}: NOT VERIFIED — ${msg}${NC}" >&2; manifest_check_rc=1
-           [[ -n "$bucket" ]] && CHECK_UNVERIFIED[$bucket]=$(( CHECK_UNVERIFIED[$bucket] + 1 )) ;;
-        *) echo -e "${RED}${label}: FAILED — ${msg}${NC}" >&2; manifest_check_rc=1
-           [[ -n "$bucket" ]] && CHECK_WRONG[$bucket]=$(( CHECK_WRONG[$bucket] + 1 )) ;;
+        3)
+            echo -e "${RED}${label}: NOT VERIFIED — ${msg}${NC}" >&2
+            manifest_check_rc=1
+            [[ -n "$bucket" ]] && CHECK_UNVERIFIED[$bucket]=$((CHECK_UNVERIFIED[$bucket] + 1))
+            ;;
+        *)
+            echo -e "${RED}${label}: FAILED — ${msg}${NC}" >&2
+            manifest_check_rc=1
+            [[ -n "$bucket" ]] && CHECK_WRONG[$bucket]=$((CHECK_WRONG[$bucket] + 1))
+            ;;
     esac
     return 0
 }
@@ -383,12 +397,12 @@ report_check() {
 # empty-set trap this pipeline already fixed for scan legs and promote repos).
 check_verdict() {
     local bucket="$1" what="$2"
-    if (( CHECK_WRONG[$bucket] > 0 )); then
+    if ((CHECK_WRONG[$bucket] > 0)); then
         printf 'fail\t%s of %s %s were WRONG\t' "${CHECK_WRONG[$bucket]}" "${CHECK_RAN[$bucket]}" "$what"
-    elif (( CHECK_UNVERIFIED[$bucket] > 0 )); then
+    elif ((CHECK_UNVERIFIED[$bucket] > 0)); then
         printf 'not-measured\t%s of %s %s could not be inspected\tcheck Docker Hub auth and that the push actually completed' \
             "${CHECK_UNVERIFIED[$bucket]}" "${CHECK_RAN[$bucket]}" "$what"
-    elif (( CHECK_RAN[$bucket] == 0 )); then
+    elif ((CHECK_RAN[$bucket] == 0)); then
         printf 'not-measured\tno %s were checked at all\t./scripts/docker-build-push.sh list-platforms' "$what"
     else
         printf 'pass\t%s %s verified\t' "${CHECK_RAN[$bucket]}" "$what"
@@ -405,13 +419,13 @@ platform_manifest() {
 }
 
 while IFS=$'\t' read -r component capability platforms; do
-    [[ "$component" == "blackwell" ]] && continue  # never published by `all`
+    [[ "$component" == "blackwell" ]] && continue # never published by `all`
     repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend"
     [[ "$component" == "lite" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend-lite"
     [[ "$component" == "frontend" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-frontend"
     [[ "$component" == "docs" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-docs"
 
-    IFS=',' read -r -a arch_list <<< "$platforms"
+    IFS=',' read -r -a arch_list <<<"$platforms"
 
     # (a) Leg tags exist only for capability-bearing components (build_leg_tag).
     # frontend/docs publish ONE multi-platform build under repo:vX.Y.Z directly
@@ -438,8 +452,8 @@ while IFS=$'\t' read -r component capability platforms; do
             if [[ $leg_rc -eq 3 ]]; then
                 cfg_file="${MANIFEST_TMP}/${component}-legcfg-${arch#linux/}.json"
                 if docker buildx imagetools inspect "$leg_tag" \
-                        --format '{{json .Image}}' >"$cfg_file" 2>/dev/null \
-                   && [[ -s "$cfg_file" ]]; then
+                    --format '{{json .Image}}' >"$cfg_file" 2>/dev/null &&
+                    [[ -s "$cfg_file" ]]; then
                     leg_rc=0
                     out=$(python3 "$CHECKER" check-image-config "$cfg_file" "$arch") || leg_rc=$?
                 fi
@@ -467,8 +481,8 @@ while IFS=$'\t' read -r component capability platforms; do
     [[ "$capability" == "cuda" ]] && bound="2.00"
     a_file="${MANIFEST_TMP}/${component}-plat-a.json"
     b_file="${MANIFEST_TMP}/${component}-plat-b.json"
-    if ! platform_manifest "$idx_file" "${arch_list[0]}" "$a_file" "$repo" \
-       || ! platform_manifest "$idx_file" "${arch_list[1]}" "$b_file" "$repo"; then
+    if ! platform_manifest "$idx_file" "${arch_list[0]}" "$a_file" "$repo" ||
+        ! platform_manifest "$idx_file" "${arch_list[1]}" "$b_file" "$repo"; then
         report_check 3 "(c) ${component}" \
             "could not resolve both per-platform manifests (${arch_list[0]}, ${arch_list[1]}) from the index" c
         continue
@@ -498,7 +512,8 @@ record cross-arch-equivalence "$c_outcome" "$c_detail" "$c_fix"
 # attaches to the GitHub release); each is attested to the digest `docker push` reported for its
 # leg. Warn severity: the signature is the guarantee, the attestation is additive.
 # --- BEGIN sign-published-images ---
-sign_failed=(); signed_count=0
+sign_failed=()
+signed_count=0
 if [[ $manifest_check_rc -ne 0 ]]; then
     record images-signed not-measured "not signed: the manifest structure checks failed" \
         "fix the (a)/(b)/(c) findings above, then re-run publish"
@@ -512,19 +527,21 @@ else
             sign_failed+=("${a_repo}:${VERSION}")
         fi
     done
-    if (( ${#sign_failed[@]} )); then
+    if ((${#sign_failed[@]})); then
         record images-signed fail "signing failed: ${sign_failed[*]} (images are published but NOT fully signed)" \
             "fix the key problem, then re-run: ./scripts/release.sh publish ${VERSION} --yes"
-    elif (( signed_count == 0 )); then
+    elif ((signed_count == 0)); then
         record images-signed not-measured "no index was signed"
     else
         record images-signed pass "${signed_count} index(es) signed by digest, platform manifests included"
     fi
 
     sbom_dir="$(release_assets_resolve_scan_dir "$VERSION")"
-    sbom_missing=(); sbom_failed=(); sbom_count=0
+    sbom_missing=()
+    sbom_failed=()
+    sbom_count=0
     for leg in "${declared_legs[@]}"; do
-        IFS='|' read -r l_component l_capability l_platform <<< "$leg"
+        IFS='|' read -r l_component l_capability l_platform <<<"$leg"
         key="${l_component}|${l_platform}"
         l_tag="${ROW_TAG[$key]}"
         sbom_file="${sbom_dir}/${l_component}-${l_platform#linux/}-sbom.json"
@@ -536,10 +553,10 @@ else
             sbom_failed+=("${l_tag}")
         fi
     done
-    if (( ${#sbom_failed[@]} )); then
+    if ((${#sbom_failed[@]})); then
         record sbom-attested fail "attestation failed for: ${sbom_failed[*]}" \
             "re-run publish; the signatures above are unaffected"
-    elif (( ${#sbom_missing[@]} )); then
+    elif ((${#sbom_missing[@]})); then
         record sbom-attested not-measured "no SBOM in ${sbom_dir} for: ${sbom_missing[*]}" \
             "./scripts/release.sh scan ${VERSION}"
     else
@@ -557,7 +574,7 @@ if [[ $manifest_check_rc -ne 0 ]]; then
     echo -e "${RED}manifest structure checks FAILED — refusing to report a clean publish${NC}" >&2
     publish_fail_out 1 '"read the (a)/(b)/(c) findings above before promoting"'
 fi
-if (( ${#sign_failed[@]} )); then
+if ((${#sign_failed[@]})); then
     echo -e "${RED}signing FAILED: ${sign_failed[*]} — the images are on Docker Hub UNSIGNED; do not promote${NC}" >&2
     publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release.sh publish ${VERSION} --yes\""
 fi

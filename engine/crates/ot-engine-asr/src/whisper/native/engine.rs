@@ -93,6 +93,14 @@ pub struct GovernorLeases {
     pub model: ModelId,
 }
 
+impl std::fmt::Debug for GovernorLeases {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GovernorLeases")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Leases for GovernorLeases {
     type Lease = Lease;
 
@@ -108,6 +116,7 @@ impl Leases for GovernorLeases {
 }
 
 /// No governor (the host lane, or an engine without a card budget): every lease is granted.
+#[derive(Debug)]
 pub struct Unbudgeted;
 
 impl Leases for Unbudgeted {

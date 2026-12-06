@@ -8,6 +8,12 @@
 //!   [`post`] and the runtime's DTW ([`negative_dtw`]) gives the same path, and [`token_prob`]
 //!   the same text-token probabilities.
 
+#![expect(
+    unreachable_pub,
+    reason = "the module below is the kernel crate's own source file, included by #[path]; its \
+              `pub` items are that crate's API, and `cargo xtask kernels check` pins its text"
+)]
+
 #[path = "../../../kernels/ot-whisper-kernels/src/walign/median.rs"]
 mod median;
 

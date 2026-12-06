@@ -19,6 +19,8 @@ _LETTER = {'male': 'M', 'female': 'F'}
 
 @dataclass(frozen=True, slots=True)
 class AudioSpeaker:
+    """One reference speaker's audio-model result: label, confidence, true sex and per-clip agreement."""
+
     label: str | None
     confidence: float | None
     sex: str | None

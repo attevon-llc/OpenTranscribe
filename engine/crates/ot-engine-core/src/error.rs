@@ -17,7 +17,7 @@ impl fmt::Display for UserMessage {
 }
 
 /// Engine-wide errors map one-to-one onto gRPC status codes [MP §4.3].
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EngineError {
     /// Refused by admission; retry after the hint (`RESOURCE_EXHAUSTED`).
     #[error("resource exhausted ({reason}); retry after {retry_after:?}")]

@@ -61,8 +61,8 @@ def _abort(code: grpc.StatusCode, reason: str | None = None):
     return script
 
 
-def _pii(*rows_per_text: list[tuple[str, int, int, float]]) -> pb.PiiReply:
-    return pb.PiiReply(
+def _pii(*rows_per_text: list[tuple[str, int, int, float]]) -> pb.DetectPiiResponse:
+    return pb.DetectPiiResponse(
         pii_revision="ot-pii-1+presidio-analyzer-2.2.366+en_core_web_sm-3.8.0",
         items=[
             pb.TextSpans(
@@ -196,7 +196,7 @@ def test_a_refused_admission_is_retried_by_the_channel(engine):
 
 
 def test_classify_returns_every_label_score_per_text(engine):
-    engine.classify_script = lambda request, context: pb.ClassifyReply(
+    engine.classify_script = lambda request, context: pb.ClassifyResponse(
         model_revision="rev",
         items=[pb.LabelScores(scores={"toxic": 0.9, "insult": 0.2}) for _ in request.texts],
     )

@@ -61,14 +61,14 @@ _gc_forwardable() {
     [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
     # Editor, terminal and agent-session plumbing (some carry tokens): no test reads them.
     case "$n" in
-        OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_* | CLAUDE* | VSCODE_* | TMUX* \
-            | NVM_* | COPILOT_* | TERM_PROGRAM* | GIT_ASKPASS | GIT_EDITOR) return 1 ;;
+        OT_GC_* | XDG_* | LC_* | BASH_FUNC_* | CONDA_* | PYENV_* | CLAUDE* | VSCODE_* | TMUX* | \
+            NVM_* | COPILOT_* | TERM_PROGRAM* | GIT_ASKPASS | GIT_EDITOR) return 1 ;;
     esac
     [[ "$_gc_deny_exact" != *[[:space:]]"$n"[[:space:]]* ]]
 }
 
 # shellcheck source=scripts/lib/gate-container.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gate-container.sh"   # gc_valid_gpu
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gate-container.sh" # gc_valid_gpu
 
 # gc_phase_slug PYTHON_ARGV... -> a short name for the phase: its junit basename, `collect` for a
 # collect-only probe, else the first test path's basename.
@@ -76,12 +76,18 @@ gc_phase_slug() {
     local a slug="" first=""
     for a in "$@"; do
         case "$a" in
-            --junitxml=*) slug="${a##*/}"; slug="${slug%.xml}" ;;
+            --junitxml=*)
+                slug="${a##*/}"
+                slug="${slug%.xml}"
+                ;;
             --collect-only) [[ -n "$slug" ]] || slug=collect ;;
             tests/* | tests) [[ -n "$first" ]] || first="${a%/}" ;;
         esac
     done
-    [[ -n "$slug" ]] || { first="${first##*/}"; slug="${first%.py}"; }
+    [[ -n "$slug" ]] || {
+        first="${first##*/}"
+        slug="${first%.py}"
+    }
     slug="${slug:-pytest}"
     printf '%s\n' "${slug//[^A-Za-z0-9_.-]/-}"
 }
@@ -92,7 +98,7 @@ root=$OT_GC_ROOT
 _gc_project="${COMPOSE_PROJECT_NAME:-noproject}"
 _gc_name="otgate-${_gc_project//[^A-Za-z0-9_.-]/-}-$(gc_phase_slug "$@")-$$"
 args=(run --rm --name "$_gc_name" --network host --pid host
-      --label org.opentranscribe.gate-pytest=1 -w "$root/backend")
+    --label org.opentranscribe.gate-pytest=1 -w "$root/backend")
 
 _gc_mount() { args+=(--mount "type=bind,src=$1,dst=$2"); }
 _gc_mount "$root" "$root"
@@ -106,16 +112,16 @@ fi
 # conftest reads <checkout>/.env for the DB/MinIO credentials. In a worktree that is a symlink to
 # the main checkout's .env (opentr.sh links it), which the container does not otherwise see, so it
 # dangled and every DB test failed on the password. Mount the target, read-only, at its own path.
-if [[ -L "$root/.env" ]] && _gc_env_target="$(realpath -e -- "$root/.env" 2>/dev/null)" \
-    && [[ "$_gc_env_target" != "$root"/* ]]; then
+if [[ -L "$root/.env" ]] && _gc_env_target="$(realpath -e -- "$root/.env" 2>/dev/null)" &&
+    [[ "$_gc_env_target" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$_gc_env_target,dst=$_gc_env_target,readonly")
 fi
 # backend/venv in a worktree is the same kind of symlink to the main checkout's venv. Nothing in
 # the container runs it (LANE_CHECK_PYTHON / RERUN_PYTHON point the host scripts at the image's
 # interpreter, Dockerfile.test), but tests read paths under it: the doc-reference guard checks
 # that `backend/venv/bin/activate` exists, and found 25 "stale" references to a dangling link.
-if [[ -L "$root/backend/venv" ]] && _gc_venv_target="$(realpath -e -- "$root/backend/venv" 2>/dev/null)" \
-    && [[ "$_gc_venv_target" != "$root"/* ]]; then
+if [[ -L "$root/backend/venv" ]] && _gc_venv_target="$(realpath -e -- "$root/backend/venv" 2>/dev/null)" &&
+    [[ "$_gc_venv_target" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$_gc_venv_target,dst=$_gc_venv_target,readonly")
 fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
@@ -151,8 +157,8 @@ fi
 # The lane gate runs its throwaway-container lane at `nice -n 10`; niceness does not cross into
 # a container, so carry it over as the documented CPU weight (default 1024).
 _gc_nice=$(nice)
-if (( _gc_nice > 0 )); then
-    args+=(--cpu-shares "$(( 1024 * (20 - _gc_nice) / 20 ))")
+if ((_gc_nice > 0)); then
+    args+=(--cpu-shares "$((1024 * (20 - _gc_nice) / 20))")
 fi
 
 while IFS= read -r name; do

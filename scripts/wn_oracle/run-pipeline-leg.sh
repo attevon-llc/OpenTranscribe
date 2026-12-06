@@ -47,23 +47,54 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 
 gpu="" out="" work_dir="" with_sweep=0 models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}" oracle="${WN_ORACLE_DIR:-}"
 beams="1,5" sets="ami-test16,karpathy,karpathy-10m,ladder" refs="" step_timeout=240
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --out) out="${2:-}"; shift 2 ;;
-        --models) models="${2:-}"; shift 2 ;;
-        --models-dir) models_dir="${2:-}"; shift 2 ;;
-        --fw-models-dir) fw_dir="${2:-}"; shift 2 ;;
-        --oracle) oracle="${2:-}"; shift 2 ;;
-        --beam) beams="${2:-}"; shift 2 ;;
-        --sets) sets="${2:-}"; shift 2 ;;
-        --work-dir) work_dir="${2:-}"; shift 2 ;;
-        --with-sweep) with_sweep=1; shift ;;
-        --refs) refs="${2:-}"; shift 2 ;;
-        --dry-run) LEG_DRY_RUN=1; shift ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --out)
+            out="${2:-}"; shift 2
+            ;;
+        --models)
+            models="${2:-}"; shift 2
+            ;;
+        --models-dir)
+            models_dir="${2:-}"; shift 2
+            ;;
+        --fw-models-dir)
+            fw_dir="${2:-}"; shift 2
+            ;;
+        --oracle)
+            oracle="${2:-}"; shift 2
+            ;;
+        --beam)
+            beams="${2:-}"; shift 2
+            ;;
+        --sets)
+            sets="${2:-}"; shift 2
+            ;;
+        --work-dir)
+            work_dir="${2:-}"; shift 2
+            ;;
+        --with-sweep)
+            with_sweep=1; shift
+            ;;
+        --refs)
+            refs="${2:-}"; shift 2
+            ;;
+        --dry-run)
+            LEG_DRY_RUN=1; shift
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 leg_check_gpu "$gpu"
@@ -73,7 +104,7 @@ main_checkout="$(leg_main_checkout)" || leg_die "cannot resolve the main checkou
 [[ -n "$refs" ]] || refs="$main_checkout/benchmark/parity_refs"
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
 [[ "$beams" =~ ^[0-9]+(,[0-9]+)*$ ]] || leg_die "--beam must be a comma list of beam sizes"
-if (( LEG_DRY_RUN == 0 )); then
+if ((LEG_DRY_RUN == 0)); then
     [[ -n "$models_dir" && -n "$fw_dir" && -n "$oracle" ]] || leg_die "--models-dir, --fw-models-dir and --oracle are required (or WN_MODELS_DIR, WN_FW_MODELS_DIR, WN_ORACLE_DIR)"
 else
     models_dir="${models_dir:-<models-dir>}"
@@ -82,7 +113,7 @@ else
 fi
 if [[ ! -d "$refs" ]]; then
     msg="--refs '$refs' does not exist: build the references once with scripts/parity/build_word_refs.py (the git-ignored benchmark/ tree lives in the main checkout, $main_checkout)"
-    if (( LEG_DRY_RUN == 0 )); then leg_die "$msg"; else echo "warning: $msg" >&2; fi
+    if ((LEG_DRY_RUN == 0)); then leg_die "$msg"; else echo "warning: $msg" >&2; fi
 fi
 # The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
 py="${WN_PYTHON:-/mnt/nvm/repos/transcribe-app/backend/venv/bin/python}"
@@ -146,7 +177,7 @@ for model in "${model_list[@]}"; do
         done
     done
 done
-if (( with_sweep )); then
+if ((with_sweep)); then
     leg_step 1 mkdir -p "$out"
     leg_step "$step_timeout" "${bench[@]}" sweep --models-dir "$models_dir" --models "$models" --groups 1,2,4,8,16 \
         --beam "$beams" --report "$out/sweep.json"

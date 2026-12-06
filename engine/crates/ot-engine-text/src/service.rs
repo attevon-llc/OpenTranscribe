@@ -30,7 +30,7 @@ pub struct Admit {
 }
 
 /// A reply with the revision of the model (or analyzer) that produced it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Revised<T> {
     /// The model revision, `pii_revision` or the splitter's revision.
     pub revision: String,
@@ -39,6 +39,7 @@ pub struct Revised<T> {
 }
 
 /// The `Text` service of one engine process.
+#[derive(Debug)]
 pub struct TextService {
     backends: Backends,
     lanes: BTreeMap<Role, Arc<Lane>>,

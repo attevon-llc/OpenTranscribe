@@ -53,6 +53,7 @@ impl Gate {
 }
 
 /// Classifier: `toxic` = share of `!` among the code points; `clean` = 1 - toxic.
+#[derive(Debug)]
 pub struct FakeClassifier {
     model: ModelInfo,
     gate: Option<Arc<Gate>>,
@@ -101,6 +102,7 @@ impl Classifier for FakeClassifier {
 }
 
 /// Reranker: logit = how many whitespace words of the query the passage contains.
+#[derive(Debug)]
 pub struct FakeReranker(ModelInfo);
 
 impl FakeReranker {
@@ -133,6 +135,7 @@ impl Reranker for FakeReranker {
 }
 
 /// Embedder, 4 wide: `[code points, ASCII code points, other code points, 1]`; tokens = words.
+#[derive(Debug)]
 pub struct FakeEmbedder {
     model: ModelInfo,
     info: EmbedderInfo,
@@ -208,6 +211,7 @@ fn occurrences(text: &str, needle: &str) -> Vec<(u32, u32)> {
 }
 
 /// Span NER: every occurrence of a label's text is a span of that label, score 0.9.
+#[derive(Debug)]
 pub struct FakeNer(ModelInfo);
 
 impl FakeNer {
@@ -255,6 +259,7 @@ impl SpanNer for FakeNer {
 
 /// PII: each whitespace word containing `@` is an `EMAIL_ADDRESS` (score 1.0); with a span
 /// model, its spans for the label `person` are added as `PERSON`.
+#[derive(Debug)]
 pub struct FakePii;
 
 impl PiiDetector for FakePii {
@@ -304,6 +309,7 @@ impl PiiDetector for FakePii {
 }
 
 /// Sentences: split after each `. `; the last sentence runs to the end.
+#[derive(Debug)]
 pub struct FakeSentences;
 
 impl SentenceSplitter for FakeSentences {

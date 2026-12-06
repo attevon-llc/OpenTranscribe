@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score a speaker clustering against participant labels (plan row X-3; B-cubed, purity, ARI).
+r"""Score a speaker clustering against participant labels (plan row X-3; B-cubed, purity, ARI).
 
 CPU only, no model, no network. ``--labels`` are speaker-bank ``*.rows.jsonl`` files (or a
 directory of them) whose rows carry the gold ``participant_id`` and the ``speech_s`` weight;
@@ -47,6 +47,7 @@ def score(paired: cluster_io.Paired, system: str) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Score the hypothesis against the labels and write the score document."""
     ap = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     ap.add_argument('--labels', type=Path, nargs='+', required=True, help='bank rows.jsonl files')
     ap.add_argument('--hyp', type=Path, required=True, help='ot-parity-cluster-hyp/v1 file')

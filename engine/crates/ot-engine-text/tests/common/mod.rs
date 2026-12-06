@@ -22,12 +22,12 @@ use ot_engine_text::{
     Admit, LaneConfig, Role, RoleSelection, TextService, TextTokenizer, TokenizerOptions,
 };
 
-pub const BULK: Admit = Admit {
+pub(crate) const BULK: Admit = Admit {
     class: Class::Bulk,
     key: FairnessKey([0; 16]),
 };
 
-pub fn texts(v: &[&str]) -> Vec<String> {
+pub(crate) fn texts(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_owned()).collect()
 }
 
@@ -42,7 +42,7 @@ fn options(name: &str) -> ExportOptions {
 }
 
 /// What the model computes for `rows`, called directly on the FP32 host encoder.
-pub fn host_output(name: &str, rows: &[Vec<u32>], types: Option<Vec<Vec<u32>>>) -> Output {
+pub(crate) fn host_output(name: &str, rows: &[Vec<u32>], types: Option<Vec<Vec<u32>>>) -> Output {
     let exported: Exported = export_encoder(&tiny::source(name), &options(name)).unwrap();
     let model = HostEncoder::new(&exported).unwrap();
     let pad = model.manifest().dims.pad_token_id;
@@ -51,14 +51,14 @@ pub fn host_output(name: &str, rows: &[Vec<u32>], types: Option<Vec<Vec<u32>>>) 
 }
 
 /// The device footprint of a tiny set, as the pool computes it before loading.
-pub fn footprint(name: &str) -> Footprint {
+pub(crate) fn footprint(name: &str) -> Footprint {
     let manifest: Manifest = describe_encoder(&tiny::source(name), &options(name)).unwrap();
     ot_encoder::runner::footprint(&manifest).unwrap()
 }
 
 /// The rows (no padding) and token types the set's tokenizer gives `texts`, as pairs after
 /// `query` when given.
-pub fn encoded_rows(
+pub(crate) fn encoded_rows(
     dir: &std::path::Path,
     texts: &[String],
     query: Option<&str>,
@@ -87,7 +87,7 @@ pub fn encoded_rows(
 
 /// The host reference, counting what the pool asks of it (clones share the counts).
 #[derive(Debug, Default, Clone)]
-pub struct CountingPlacement {
+pub(crate) struct CountingPlacement {
     pub opens: Arc<AtomicUsize>,
     pub passes: Arc<AtomicUsize>,
     pub max_rows: Arc<AtomicUsize>,
@@ -155,7 +155,7 @@ impl Placement for CountingPlacement {
 }
 
 /// The tiny sets on a counting host placement over a fake 8 GiB card.
-pub struct World {
+pub(crate) struct World {
     pub root: tempfile::TempDir,
     pub governor: Arc<EvictingGovernor>,
     pub registry: ModelRegistry,
@@ -165,12 +165,12 @@ pub struct World {
 
 impl World {
     /// Batches wait up to `delay` and hold up to `max_batch` calls.
-    pub fn new(delay: Duration, max_batch: u32) -> Self {
+    pub(crate) fn new(delay: Duration, max_batch: u32) -> Self {
         Self::with_residency(delay, max_batch, Duration::from_secs(120))
     }
 
     /// [`Self::new`] whose models may be evicted `min_residency` after their last use.
-    pub fn with_residency(delay: Duration, max_batch: u32, min_residency: Duration) -> Self {
+    pub(crate) fn with_residency(delay: Duration, max_batch: u32, min_residency: Duration) -> Self {
         let placement = CountingPlacement::default();
         let (pool, governor, registry) = tiny::pool_with_residency(
             Arc::new(placement.clone()),
@@ -187,12 +187,12 @@ impl World {
     }
 
     /// The set directory of a tiny model.
-    pub fn dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn dir(&self, name: &str) -> PathBuf {
         tiny::set_dir(self.root.path(), name).unwrap()
     }
 
     /// A ready service of every role in `roles`.
-    pub fn service(&self, roles: &[(Role, &str)]) -> TextService {
+    pub(crate) fn service(&self, roles: &[(Role, &str)]) -> TextService {
         let sets = tiny::sets(self.root.path(), roles).unwrap();
         let (backends, skipped) = build(Some(&self.pool), &sets, &RoleSelection::All);
         assert!(skipped.is_empty(), "{skipped:?}");

@@ -583,6 +583,7 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
 
 
 def engine_secret_path() -> Path:
+    """Return the path of the bench stack's internal engine secret (``OT_ENGINE_SECRET_FILE`` overrides)."""
     return Path(
         os.environ.get('OT_ENGINE_SECRET_FILE', REPO / 'secrets' / 'ot_engine_internal_secret')
     )

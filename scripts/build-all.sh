@@ -30,11 +30,11 @@ VERSION=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        -i|--interactive)
+        -i | --interactive)
             INTERACTIVE_MODE=true
             shift
             ;;
-        -h|--help)
+        -h | --help)
             sed -n '3,18p' "$0" | sed 's/^# \?//'
             exit 0
             ;;
@@ -63,7 +63,7 @@ export DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
 export FAIL_ON_SECURITY_ISSUES="${FAIL_ON_SECURITY_ISSUES:-false}"
 export FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-false}"
 export SKIP_SECURITY_SCAN="${SKIP_SECURITY_SCAN:-false}"
-export NO_CACHE="${NO_CACHE:-true}"  # Default to clean builds (like CI/CD)
+export NO_CACHE="${NO_CACHE:-true}" # Default to clean builds (like CI/CD)
 
 #######################
 # HELPER FUNCTIONS
@@ -85,7 +85,7 @@ print_header() {
 # use), else a dev-<sha> tag, the only non-semver form docker-build-push.sh accepts.
 default_version() {
     if [ -f "${PROJECT_ROOT}/VERSION" ]; then
-        tr -d '[:space:]' < "${PROJECT_ROOT}/VERSION"
+        tr -d '[:space:]' <"${PROJECT_ROOT}/VERSION"
     else
         echo "dev-$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)"
     fi
@@ -129,7 +129,7 @@ preflight_checks() {
     print_success "All required commands available"
 
     # Check Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_error "Docker is not running. Please start Docker and try again."
         exit 1
     fi

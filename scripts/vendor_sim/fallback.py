@@ -56,7 +56,7 @@ def _annotation(turns: Sequence[Turn]) -> object:
 def region_components(
     reference: object, hypothesis: Sequence[Turn], region: Sequence[Span]
 ) -> dict[str, float]:
-    """pyannote's DER components of ``hypothesis`` against ``reference`` inside ``region``."""
+    """Pyannote's DER components of ``hypothesis`` against ``reference`` inside ``region``."""
     from pyannote.core import Segment
     from pyannote.core import Timeline as PyTimeline
     from pyannote.metrics.diarization import DiarizationErrorRate
@@ -68,6 +68,7 @@ def region_components(
 
 
 def der(parts: dict[str, float]) -> float | None:
+    """Return the diarization error rate from DER components, or ``None`` when the reference has no speech."""
     total = parts['total']
     return (
         (parts['confusion'] + parts['missed detection'] + parts['false alarm']) / total

@@ -58,18 +58,43 @@ usage() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --fresh)          FRESH_NAME="$2"; shift 2 ;;
-        --port-offset)    PORT_OFFSET="$2"; shift 2 ;;
-        --user)           USER_EMAIL="$2"; shift 2 ;;
-        --data-dir)       DATA_DIR="$2"; shift 2 ;;
-        --no-wait)        NO_WAIT=true; shift ;;
-        --skip-settle)    NO_WAIT=true; shift ;;
-        --settle-timeout) SETTLE_TIMEOUT="$2"; shift 2 ;;
-        --purge)          PURGE=true; PASSTHROUGH+=("$1"); shift ;;
-        --dry-run)        DRY_RUN=true; PASSTHROUGH+=("$1"); shift ;;
-        --dispatch)       DISPATCH_MODE="$2"; PASSTHROUGH+=("$1" "$2"); shift 2 ;;
-        -h|--help)        usage 0 ;;
-        *)                PASSTHROUGH+=("$1"); shift ;;
+        --fresh)
+            FRESH_NAME="$2"; shift 2
+            ;;
+        --port-offset)
+            PORT_OFFSET="$2"; shift 2
+            ;;
+        --user)
+            USER_EMAIL="$2"; shift 2
+            ;;
+        --data-dir)
+            DATA_DIR="$2"; shift 2
+            ;;
+        --no-wait)
+            NO_WAIT=true; shift
+            ;;
+        --skip-settle)
+            NO_WAIT=true; shift
+            ;;
+        --settle-timeout)
+            SETTLE_TIMEOUT="$2"; shift 2
+            ;;
+        --purge)
+            PURGE=true
+            PASSTHROUGH+=("$1"); shift
+            ;;
+        --dry-run)
+            DRY_RUN=true
+            PASSTHROUGH+=("$1"); shift
+            ;;
+        --dispatch)
+            DISPATCH_MODE="$2"
+            PASSTHROUGH+=("$1" "$2"); shift 2
+            ;;
+        -h | --help) usage 0 ;;
+        *)
+            PASSTHROUGH+=("$1"); shift
+            ;;
     esac
 done
 
@@ -78,7 +103,7 @@ done
 if [[ -n "$FRESH_NAME" && -z "$PORT_OFFSET" ]]; then
     OFFSET_FILE="${REPO_ROOT}/.fresh/${FRESH_NAME}.offset"
     if [[ -f "$OFFSET_FILE" ]]; then
-        PORT_OFFSET="$(tr -d '[:space:]' < "$OFFSET_FILE")"
+        PORT_OFFSET="$(tr -d '[:space:]' <"$OFFSET_FILE")"
     else
         echo "No offset recorded for fresh deployment '${FRESH_NAME}' (${OFFSET_FILE})." >&2
         echo "Pass --port-offset N explicitly, or check './opentr.sh fresh-list'." >&2

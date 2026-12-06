@@ -31,7 +31,6 @@ serde_json.workspace = true
 sha2 = { workspace = true, optional = true }
 speakrs = { workspace = true, optional = true }
 spike-common.workspace = true
-thiserror.workspace = true
 
 [[bin]]
 name = "spike-speakrs-diarize"

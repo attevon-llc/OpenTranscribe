@@ -77,7 +77,7 @@ create_client_cert() {
         -subj "/C=US/ST=Virginia/L=Arlington/O=${org}/OU=Users/CN=${cn}/emailAddress=${email}"
 
     # Create extensions file for SAN (Subject Alternative Name)
-    cat > "clients/${name}.ext" << EOF
+    cat >"clients/${name}.ext" <<EOF
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 keyUsage = digitalSignature, keyEncipherment

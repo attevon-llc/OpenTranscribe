@@ -91,7 +91,7 @@ mutation_verify_in_progress() {
         exec {fd}<&- 2>/dev/null || true
     done
     shopt -u nullglob
-    if (( ${#held[@]} > 0 )); then
+    if ((${#held[@]} > 0)); then
         echo -e "${RED}safe-precommit: refusing to start.${NC}" >&2
         echo -e "${RED}  A mutation --verify run holds: ${held[*]}${NC}" >&2
         echo -e "${YELLOW}  --verify transiently mutates live source in backend/app/; pre-commit's${NC}" >&2

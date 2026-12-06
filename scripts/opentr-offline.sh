@@ -107,7 +107,10 @@ ensure_engine_secret() {
     local file="${OT_ENGINE_SECRET_FILE:-$INSTALL_DIR/secrets/ot_engine_internal_secret}"
     [ -s "$file" ] && return 0
     mkdir -p "$(dirname "$file")"
-    ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$file" )
+    (
+        umask 077
+        head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$file"
+    )
     chmod 600 "$file"
 }
 
@@ -363,7 +366,7 @@ cmd_backup() {
     local backup_file
     backup_file="$backup_dir/opentranscribe_backup_$(date +%Y%m%d_%H%M%S).sql"
 
-    if dc exec -T postgres pg_dump -U postgres opentranscribe > "$backup_file"; then
+    if dc exec -T postgres pg_dump -U postgres opentranscribe >"$backup_file"; then
         print_success "Backup created: $backup_file"
         local size
         size=$(du -sh "$backup_file" | cut -f1)
@@ -420,7 +423,7 @@ main() {
         backup)
             cmd_backup
             ;;
-        help|--help|-h)
+        help | --help | -h)
             show_help
             ;;
         *)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cluster the bank's speaker or turn vectors by the app's own rules (plan rows X-1a, X-2, X-4).
+r"""Cluster the bank's speaker or turn vectors by the app's own rules (plan rows X-1a, X-2, X-4).
 
 Reads every recording of one ``speaker`` or ``turn`` key set and writes an
 ``ot-parity-cluster-hyp/v1`` clustering that ``scripts/score_cluster_parity.py`` scores against the
@@ -55,6 +55,7 @@ def load_vectors(
 
 
 def cluster(vectors: np.ndarray, rule: str, precision: str, threshold: float) -> np.ndarray:
+    """Cluster ``vectors`` with the chosen rule and precision at ``threshold``."""
     if rule == 'nearest-centroid':
         if precision != 'fp32':
             raise BankError('the nearest-centroid rule has one precision (fp32)')
@@ -64,6 +65,7 @@ def cluster(vectors: np.ndarray, rule: str, precision: str, threshold: float) ->
 
 
 def fp16_report(vectors: np.ndarray, threshold: float, labels: np.ndarray) -> dict[str, Any]:
+    """Report how fp16 similarities differ from fp32: flipped pairs, error and moved items."""
     wide = app_clustering.similarity_matrix(vectors, 'fp32')
     narrow = app_clustering.similarity_matrix(vectors, 'fp16')
     reference = app_clustering.complete_linkage_groups(wide, threshold)
@@ -76,6 +78,7 @@ def fp16_report(vectors: np.ndarray, threshold: float, labels: np.ndarray) -> di
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Cluster a key set's vectors and write the cluster hypothesis."""
     ap = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     ap.add_argument('--key', required=True, help='key_id of a speaker or turn key set')
     ap.add_argument('--rule', choices=('complete', 'nearest-centroid'), default='complete')

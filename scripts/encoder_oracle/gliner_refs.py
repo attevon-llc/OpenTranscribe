@@ -9,7 +9,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-gliner: GLiNER-PII's whole forward pass on the texts Presidio hands it, FP32 CPU (RF-E4).
+r"""O-gliner: GLiNER-PII's whole forward pass on the texts Presidio hands it, FP32 CPU (RF-E4).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
     HF_HOME=/mnt/nvm/repos/transcribe-app/models/huggingface \\
@@ -69,6 +69,7 @@ def app_labels() -> list[str]:
 
 
 def presidio_chunks(texts: list[str]) -> list[str]:
+    """Split texts into the 250-character, 50-overlap chunks Presidio hands to GLiNER."""
     from presidio_analyzer.chunkers import CharacterBasedTextChunker
 
     chunker = CharacterBasedTextChunker(chunk_size=250, chunk_overlap=50)
@@ -76,6 +77,7 @@ def presidio_chunks(texts: list[str]) -> list[str]:
 
 
 def cases() -> dict[str, list[str]]:
+    """Return the named lists of input texts the oracle runs GLiNER over."""
     import gliner_fake
     import oracle_pii_units as units
 
@@ -91,6 +93,7 @@ def cases() -> dict[str, list[str]]:
 
 
 def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
+    """Run the model over ``texts`` and return the recorded forward inputs and outputs."""
     import torch
 
     seen = []
@@ -134,6 +137,7 @@ def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
 
 
 def main() -> None:
+    """Parse arguments, run every case through the model and write the reference outputs."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

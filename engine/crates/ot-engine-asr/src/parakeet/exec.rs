@@ -54,6 +54,12 @@ pub struct LoadedParakeet {
     pub scheduler: Arc<dyn SliceScheduler>,
 }
 
+impl std::fmt::Debug for LoadedParakeet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoadedParakeet").finish_non_exhaustive()
+    }
+}
+
 impl LoadedModel for LoadedParakeet {
     fn as_any(&self) -> &dyn std::any::Any {
         self
@@ -65,6 +71,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// A counting semaphore over `std` primitives: the in-flight bound.
+#[derive(Debug)]
 pub struct Permits {
     free: Mutex<u32>,
     freed: Condvar,
@@ -106,6 +113,7 @@ impl Permits {
 }
 
 /// One in-flight slot; released on drop.
+#[derive(Debug)]
 pub struct Permit(Arc<Permits>);
 
 impl Drop for Permit {
@@ -126,6 +134,14 @@ pub struct Dispatched {
     started: Instant,
 }
 
+impl std::fmt::Debug for Dispatched {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Dispatched")
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Everything the runner thread's closure needs.
 pub struct Executor {
     /// The registry the model is loaded through.
@@ -138,6 +154,14 @@ pub struct Executor {
     pub permits: Arc<Permits>,
     /// To the waiter threads; bounded by the number of permits.
     pub waiters: SyncSender<Dispatched>,
+}
+
+impl std::fmt::Debug for Executor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Executor")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Executor {

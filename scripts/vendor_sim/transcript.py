@@ -24,6 +24,8 @@ SHARE_MIN = 0.7
 
 @dataclass(frozen=True, slots=True)
 class OurTurn:
+    """A turn of our own diarization with its start, end and speaker."""
+
     start: float
     end: float
     speaker: str

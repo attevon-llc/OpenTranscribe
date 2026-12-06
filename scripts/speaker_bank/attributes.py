@@ -181,6 +181,7 @@ def _summary(rows: list[dict[str, Any]]) -> str:
 
 
 def cmd_build(args: argparse.Namespace) -> int:
+    """Build and write the attribute rows for each requested dataset."""
     layout = store.Layout((args.root or store.default_root()).resolve())
     for dataset in args.dataset:
         xml = SOURCES[dataset].read_bytes()
@@ -194,6 +195,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
+    """Verify the stored attribute rows of each requested dataset against their sources."""
     layout = store.Layout((args.root or store.default_root()).resolve())
     problems = []
     for dataset in args.dataset:
@@ -206,6 +208,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse arguments and run the build or verify subcommand."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
         '--root', type=Path, help='bank root (default: <main checkout>/benchmark/speaker_bank)'

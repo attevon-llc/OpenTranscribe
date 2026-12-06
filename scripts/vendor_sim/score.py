@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Score the vendor-turn experiment (SX-4, plan section 5.5): rows E-1 to E-6 and E-9, the ROC, alignment.
+r"""Score the vendor-turn experiment (SX-4, plan section 5.5): rows E-1 to E-6 and E-9, the ROC, alignment.
 
-    backend/venv/bin/python scripts/vendor_sim/score.py curve --set xs8 --turn-key d9afb5fdf1d8df9b \\
+    backend/venv/bin/python scripts/vendor_sim/score.py curve --set xs8 --turn-key d9afb5fdf1d8df9b \
         --speaker-key 5d5e9edd98fa7e30 --out benchmark/results/v080/sx4/DATE/e9/
     backend/venv/bin/python scripts/vendor_sim/score.py check --set xs8 --vendor-key KEY=room:A+B ... --out DIR
     backend/venv/bin/python scripts/vendor_sim/score.py proxy --set xs8 --turn-key d9afb5fdf1d8df9b --out DIR
-    backend/venv/bin/python scripts/vendor_sim/score.py match --set xs8 --vendor-key KEY \\
+    backend/venv/bin/python scripts/vendor_sim/score.py match --set xs8 --vendor-key KEY \
         --baseline 7af9b7dc8fba0d96 --enrol-key 5d5e9edd98fa7e30 [--gender-head HEAD] --out DIR
     backend/venv/bin/python scripts/vendor_sim/score.py transcript --hyp HYP_DIR --ref REF_DIR --mode word --out DIR
     backend/venv/bin/python scripts/vendor_sim/score.py fallback --timelines DIR --hyp HYP_DIR --ref REF_DIR --out DIR
@@ -70,6 +70,7 @@ def _vendor_keys(args: argparse.Namespace) -> dict[str, str]:
 
 
 def cmd_curve(args: argparse.Namespace) -> int:
+    """Score the E-9 voiceprint curve over probe durations and draws."""
     layout, recs = _bank(args, [args.turn_key, args.speaker_key])
     agg, detail = rows_bank.row_e9(
         layout, args.turn_key, args.speaker_key, recs, args.durations, args.draws, args.seed
@@ -79,6 +80,7 @@ def cmd_curve(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
+    """Score the E-4 multi-voice check for the vendor keys."""
     keys = _vendor_keys(args)
     layout, recs = _bank(args, list(keys))
     agg, detail = rows_bank.row_e4(layout, keys, recs, args.fpr_cap)
@@ -87,6 +89,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_proxy(args: argparse.Namespace) -> int:
+    """Score the E-4 proxy check built from the turn key."""
     layout, recs = _bank(args, [args.turn_key])
     agg, detail = rows_bank.row_e4_proxy(layout, args.turn_key, recs, args.fpr_cap, args.probes)
     _write(args.out, 'e4proxy', score_document('voiceprint', 'sx4-e4-proxy', agg, {}, {}), detail)
@@ -94,6 +97,7 @@ def cmd_proxy(args: argparse.Namespace) -> int:
 
 
 def cmd_match(args: argparse.Namespace) -> int:
+    """Score the E-1 to E-3 voiceprint matching rows (E-3 with a gender head) for one vendor key."""
     (key,) = _vendor_keys(args)
     layout, recs = _bank(args, [key, args.baseline.partition(':')[0], args.enrol_key])
     agg: dict[str, Any] = {}
@@ -129,6 +133,7 @@ def _pairs(args: argparse.Namespace) -> Any:
 
 
 def cmd_transcript(args: argparse.Namespace) -> int:
+    """Score the E-6 transcript attribution rows in the chosen mode."""
     if args.mode == 'cue' and not args.cues:
         raise InputError('--mode cue needs --cues')
     pipeline = load_hypotheses(args.pipeline_hyp) if args.pipeline_hyp else None
@@ -150,6 +155,7 @@ def _timelines(directory: Path) -> dict[str, Any]:
 
 
 def cmd_fallback(args: argparse.Namespace) -> int:
+    """Score the E-5 fallback rows against the reference RTTMs."""
     timelines = _timelines(args.timelines)
     pairs = _pairs(
         argparse.Namespace(
@@ -169,6 +175,7 @@ def cmd_fallback(args: argparse.Namespace) -> int:
 
 
 def cmd_align(args: argparse.Namespace) -> int:
+    """Score the timeline alignment offsets of each vendor timeline."""
     timelines = _timelines(args.timelines)
     pairs = _pairs(
         argparse.Namespace(
@@ -189,6 +196,7 @@ def cmd_align(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command line parser with one subcommand per scoring row."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     add_bank_options(ap)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -251,6 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command line, mapping missing key data and bank errors to exit codes."""
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

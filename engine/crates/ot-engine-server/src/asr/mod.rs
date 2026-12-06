@@ -46,6 +46,14 @@ pub struct AsrWiring {
     pub sizes: PipelineSizes,
 }
 
+impl std::fmt::Debug for AsrWiring {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AsrWiring")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Adds a loaded recogniser to the job pipeline's parts and to `/healthz`.
 pub fn install(components: &mut Components, wiring: AsrWiring) {
     let AsrWiring {

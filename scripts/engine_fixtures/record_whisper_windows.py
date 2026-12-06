@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record faster-whisper's Whisper windows for the engine's window planner fixture.
+r"""Record faster-whisper's Whisper windows for the engine's window planner fixture.
 
 The native Whisper backend plans its windows as faster-whisper 1.2.1's batched pipeline does
 (``BatchedInferencePipeline.transcribe``): ``get_speech_timestamps`` with
@@ -64,9 +64,11 @@ class StreamModel:
     """Stands in for faster-whisper's ``SileroVADModel``: returns the recorded stream."""
 
     def __init__(self, probs: np.ndarray) -> None:
+        """Hold the recorded per-frame speech probabilities."""
         self.probs = probs
 
     def __call__(self, audio: np.ndarray) -> np.ndarray:
+        """Return the recorded probabilities for `audio`, which must cover exactly those frames."""
         if audio.shape[0] != self.probs.shape[0] * FRAME:
             raise SystemExit(
                 f'padded audio of {audio.shape[0]} samples for {self.probs.shape[0]} frames'
@@ -93,6 +95,7 @@ def windows(n_samples: int, chunks: list[dict]) -> list[list[list[int]]]:
 
 
 def main() -> int:
+    """Record the window fixture named on the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         'vad_fixture', type=Path, help='the engine VAD fixture (real probabilities)'

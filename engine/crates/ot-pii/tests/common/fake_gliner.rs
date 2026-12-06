@@ -8,7 +8,7 @@ use ot_pii::{Error, SpanModel, SpanOptions, SpanPrediction};
 
 /// Records every label it was asked for, as the Python fake does.
 #[derive(Default)]
-pub struct FakeGliner {
+pub(crate) struct FakeGliner {
     pub labels: Mutex<Vec<String>>,
 }
 
@@ -29,7 +29,7 @@ fn runs(chars: &[char], member: impl Fn(char) -> bool) -> Vec<(usize, usize)> {
     out
 }
 
-pub fn predict(text: &str, labels: &[String], threshold: f64) -> Vec<SpanPrediction> {
+pub(crate) fn predict(text: &str, labels: &[String], threshold: f64) -> Vec<SpanPrediction> {
     let wants = |l: &str| labels.iter().any(|x| x == l);
     let chars: Vec<char> = text.chars().collect();
     let mut found: Vec<(usize, usize, &str, f64)> = Vec::new();

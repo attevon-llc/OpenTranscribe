@@ -9,6 +9,7 @@ MS = 3  # label resolution: times are rounded to milliseconds, like the RTTM the
 
 
 def rnd(value: float) -> float:
+    """Round `value` to the label resolution, with no negative zero."""
     return round(value, MS) + 0.0  # + 0.0 turns -0.0 into 0.0
 
 
@@ -50,4 +51,5 @@ def clamp(spans: Iterable[Span], lo: float, hi: float) -> list[Span]:
 
 
 def length(spans: Iterable[Span]) -> float:
+    """Return the total seconds the merged spans cover."""
     return sum(b - a for a, b in merge(spans))

@@ -47,6 +47,7 @@ class Sample:
     quality: float | None = None
 
     def value(self, stat: str) -> float | None:
+        """Return the named statistic, reading ``quality`` from the sample itself."""
         if stat == 'quality':
             return self.quality
         return None if self.stats is None else self.stats[stat]
@@ -54,11 +55,14 @@ class Sample:
 
 @dataclass(frozen=True, slots=True)
 class Rule:
+    """A threshold rule on one statistic that flags a multi-voice device."""
+
     stat: str
     score_threshold: float  # on ``SIGN[stat] * value``
 
     @property
     def threshold(self) -> float:
+        """Return the threshold on the raw statistic value, undoing the score sign."""
         return SIGN[self.stat] * self.score_threshold
 
 

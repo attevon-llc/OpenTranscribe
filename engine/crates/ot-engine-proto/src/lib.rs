@@ -12,10 +12,14 @@ pub mod v1 {
     #![expect(
         clippy::allow_attributes,
         clippy::allow_attributes_without_reason,
+        clippy::derive_partial_eq_without_eq,
         clippy::missing_errors_doc,
         clippy::too_many_lines,
+        unused_qualifications,
         reason = "prost and tonic emit allow attributes, undocumented `Result`-returning client \
-                  methods and a long server dispatch `call` in generated code"
+                  methods, a long server dispatch `call`, fully qualified `std` paths and, for a \
+                  message that only repeats an `Eq` message, a `PartialEq` derive without `Eq` \
+                  (prost-build derives `Eq` for messages of `Copy` scalars only) in generated code"
     )]
     include!(concat!(env!("OUT_DIR"), "/ot_engine.v1.rs"));
 }

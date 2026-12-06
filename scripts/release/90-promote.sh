@@ -16,7 +16,10 @@ VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 # No USER_NS here any more: the repo namespace comes from security-scan.sh list-repos, which
 # reads DOCKERHUB_USERNAME itself, so the two cannot resolve to different namespaces.
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 : "${VERSION:?90-promote.sh needs a version}"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
@@ -55,7 +58,7 @@ source "$SCRIPT_DIR/published-repos.sh"
 # loop to iterate zero times and report success.
 list_rc=0
 repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
-if (( list_rc != 0 )); then
+if ((list_rc != 0)); then
     record published-repo-list-derived not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
         "./scripts/security-scan.sh list-repos"
@@ -112,11 +115,11 @@ fi
 
 fail=0
 repos_seen=0
-unpublished=()      # repos with no :$VERSION on the Hub at all
-copy_failed=()      # repos where imagetools create itself failed
-digest_mismatch=()  # repos where :latest and :$VERSION disagree afterwards
-sig_unverified=()   # repos whose :latest does not verify against the committed public key
-unsigned=()         # repos whose :$VERSION does not verify, so :latest was NOT moved onto it
+unpublished=()     # repos with no :$VERSION on the Hub at all
+copy_failed=()     # repos where imagetools create itself failed
+digest_mismatch=() # repos where :latest and :$VERSION disagree afterwards
+sig_unverified=()  # repos whose :latest does not verify against the committed public key
+unsigned=()        # repos whose :$VERSION does not verify, so :latest was NOT moved onto it
 sig_checked=0
 sig_ready=true
 imgsign_verify_ready || sig_ready=false
@@ -131,7 +134,9 @@ while IFS=$'\t' read -r component img; do
     # unpublished lite image could ride all the way through to `finish` unnoticed.
     docker manifest inspect "${img}:${VERSION}" >/dev/null 2>&1 || {
         echo -e "${RED}FAIL  ${component}: no ${img}:${VERSION} published — cannot promote${NC}" >&2
-        unpublished+=("$repo"); fail=1; continue; }
+        unpublished+=("$repo")
+        fail=1; continue
+    }
 
     # version-tag-published is still asserted on the backport path (we just proved the tag
     # exists, above) — only the :latest MOVE is skipped. This is the load-bearing guard: it
@@ -149,16 +154,20 @@ while IFS=$'\t' read -r component img; do
     src="$(digest_of "${img}:${VERSION}")"
     if [[ ! "$src" =~ ^sha256:[0-9a-f]{64}$ ]]; then
         echo -e "${RED}FAIL  ${repo}: cannot read the digest of ${img}:${VERSION} — not moving :latest${NC}" >&2
-        unsigned+=("$repo"); fail=1; continue
+        unsigned+=("$repo")
+        fail=1; continue
     fi
     if [[ "$sig_ready" != "true" ]] || ! imgsign_verify_ref "${img}@${src}"; then
         echo -e "${RED}FAIL  ${repo}: ${img}:${VERSION} (${src:0:19}) does not verify — not moving :latest${NC}" >&2
-        unsigned+=("$repo"); fail=1; continue
+        unsigned+=("$repo")
+        fail=1; continue
     fi
 
     echo -e "${YELLOW}promoting ${img}@${src:0:19} (${VERSION}) -> :latest${NC}" >&2
     docker buildx imagetools create -t "${img}:latest" "${img}@${src}" || {
-        copy_failed+=("$repo"); fail=1; continue; }
+        copy_failed+=("$repo")
+        fail=1; continue
+    }
 
     dst=$(digest_of "${img}:latest")
     if [[ -n "$src" && "$src" == "$dst" ]]; then
@@ -167,24 +176,28 @@ while IFS=$'\t' read -r component img; do
         # valid; verify through :latest to prove it rather than assume it.
         if [[ "$sig_ready" == "true" ]]; then
             sig_checked=$((sig_checked + 1))
-            if ! imgsign_verify_ref "${img}:latest"; then sig_unverified+=("$repo"); fail=1; fi
+            if ! imgsign_verify_ref "${img}:latest"; then
+                sig_unverified+=("$repo")
+                fail=1
+            fi
         fi
     else
         echo -e "${RED}FAIL  ${repo}: digests differ (${src:0:19} vs ${dst:0:19})${NC}" >&2
-        digest_mismatch+=("$repo"); fail=1
+        digest_mismatch+=("$repo")
+        fail=1
     fi
-done <<< "$repos_tsv"
+done <<<"$repos_tsv"
 
 # Zero repos iterated is COULD NOT CHECK, never "everything promoted" — the same rule the
 # scan stage applies to an empty leg list. `release_published_repos_or_die` already refuses an
 # empty list, so reaching here with 0 means the TSV was non-empty but every line was blank.
-if (( repos_seen == 0 )); then
+if ((repos_seen == 0)); then
     record version-tag-published not-measured "no repo lines to check"
     record latest-copied not-measured "no repo lines to copy"
     record latest-digest-matches-version not-measured "no digests to compare"
     fail=1
 else
-    if (( ${#unpublished[@]} )); then
+    if ((${#unpublished[@]})); then
         record version-tag-published fail "no :${VERSION} published for: ${unpublished[*]}" \
             "./scripts/release.sh publish $VERSION --yes"
     else
@@ -208,12 +221,12 @@ else
         record latest-copied not-measured \
             "${VERSION} is a backport older than :latest (${newest}) — imagetools create intentionally not run" \
             "" waived
-    elif (( ${#copy_failed[@]} )); then
+    elif ((${#copy_failed[@]})); then
         record latest-copied fail "imagetools create failed for: ${copy_failed[*]}"
-    elif (( ${#unsigned[@]} )); then
+    elif ((${#unsigned[@]})); then
         record latest-copied fail "not copied, :${VERSION} does not verify (or cosign is unavailable) for: ${unsigned[*]}" \
             "./scripts/release.sh publish ${VERSION} --yes   # sign, then promote"
-    elif (( ${#unpublished[@]} == repos_seen )); then
+    elif ((${#unpublished[@]} == repos_seen)); then
         record latest-copied not-measured "nothing was published, so no copy was attempted"
     else
         record latest-copied pass
@@ -223,10 +236,10 @@ else
         record latest-digest-matches-version not-measured \
             "${VERSION} is a backport — :latest was not touched, so there is nothing to compare" \
             "" waived
-    elif (( ${#digest_mismatch[@]} )); then
+    elif ((${#digest_mismatch[@]})); then
         record latest-digest-matches-version fail \
             ":latest and :${VERSION} disagree for: ${digest_mismatch[*]}"
-    elif (( ${#unpublished[@]} + ${#unsigned[@]} == repos_seen )); then
+    elif ((${#unpublished[@]} + ${#unsigned[@]} == repos_seen)); then
         record latest-digest-matches-version not-measured "no promotion reached the digest check"
     else
         record latest-digest-matches-version pass
@@ -242,10 +255,10 @@ if [[ "$IS_BACKPORT" == "true" ]]; then
 elif [[ "$sig_ready" != "true" ]]; then
     record latest-signature-verifies not-measured "cannot verify: ${IMGSIGN_PROBLEMS[*]}" \
         "scripts/install-cosign.sh; commit a public key in security/keys/"
-elif (( ${#unsigned[@]} + ${#sig_unverified[@]} )); then
+elif ((${#unsigned[@]} + ${#sig_unverified[@]})); then
     record latest-signature-verifies fail "does not verify against security/keys/*.pub: ${unsigned[*]} ${sig_unverified[*]}" \
         "re-run publish to (re)sign the index digest; never re-tag after signing"
-elif (( repos_seen == 0 || sig_checked == 0 )); then
+elif ((repos_seen == 0 || sig_checked == 0)); then
     record latest-signature-verifies not-measured "no :latest reached the signature check"
 else
     record latest-signature-verifies pass "${sig_checked} repo(s): :latest verifies"

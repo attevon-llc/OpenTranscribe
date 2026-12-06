@@ -59,17 +59,17 @@ fresh_stack_name() {
 fresh_stack_port_exports() {
     local offset="$1" repo="${REPO_ROOT:-.}" name base
     # Entries look like:  "POSTGRES_PORT=5176"          # postgres → :5432
-    sed -n '/^FRESH_PORT_VARS=(/,/^)/p' "$repo/opentr.sh" \
-        | sed -n 's/^[[:space:]]*"\([A-Z_]*\)=\([0-9]*\)".*/\1 \2/p' \
-        | while read -r name base; do
+    sed -n '/^FRESH_PORT_VARS=(/,/^)/p' "$repo/opentr.sh" |
+        sed -n 's/^[[:space:]]*"\([A-Z_]*\)=\([0-9]*\)".*/\1 \2/p' |
+        while read -r name base; do
             echo "${name}=$((base + offset))"
         done
     # The mock overlays are started LATER by run-dev-tests.sh, through opentr.sh, which treats an
     # exported <NAME>_PORT as the BASE it then offsets again (5598 became 5998). So the resolved
     # mock ports travel under a different name that opentr.sh does not read; the tests read it.
-    sed -n '/^FRESH_MOCK_\(LLM\|ASR\)_PORT_VARS=(/,/^)/p' "$repo/opentr.sh" \
-        | sed -n 's/^[[:space:]]*"\([A-Z_]*\)=\([0-9]*\)".*/\1 \2/p' \
-        | while read -r name base; do
+    sed -n '/^FRESH_MOCK_\(LLM\|ASR\)_PORT_VARS=(/,/^)/p' "$repo/opentr.sh" |
+        sed -n 's/^[[:space:]]*"\([A-Z_]*\)=\([0-9]*\)".*/\1 \2/p' |
+        while read -r name base; do
             echo "OT_RESOLVED_${name}=$((base + offset))"
         done
 }
@@ -164,8 +164,8 @@ fresh_stack_warm_frontend() {
     [[ -x "$py" ]] || py="python3"
     "$py" "$repo/scripts/release/warm_frontend.py" \
         --base "http://localhost:${FRONTEND_PORT:?unset: fresh_stack_up exports the offset ports; no guessing the live 5173}" \
-        --api "http://localhost:${BACKEND_PORT:?unset: fresh_stack_up exports the offset ports; no guessing the live 5174}" >&2 \
-        || echo "warning: frontend warm-up failed; the first browser tests may hit a cold dev server" >&2
+        --api "http://localhost:${BACKEND_PORT:?unset: fresh_stack_up exports the offset ports; no guessing the live 5174}" >&2 ||
+        echo "warning: frontend warm-up failed; the first browser tests may hit a cold dev server" >&2
 }
 
 # fresh_stack_complete_first_run: a brand-new admin gets the first-run setup wizard, a modal whose
@@ -177,8 +177,8 @@ fresh_stack_complete_first_run() {
     token="$(curl -fsS --max-time 30 -X POST "$base/api/auth/token" \
         -H 'Content-Type: application/x-www-form-urlencoded' \
         --data-urlencode "username=${SEED_EMAIL:-admin@example.com}" \
-        --data-urlencode "password=${SEED_PASSWORD:-password}" 2>/dev/null \
-        | sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        --data-urlencode "password=${SEED_PASSWORD:-password}" 2>/dev/null |
+        sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
     if [[ -z "$token" ]] || ! curl -fsS --max-time 30 -X POST "$base/api/admin/first-run-wizard/complete" \
         -H "Authorization: Bearer $token" >/dev/null 2>&1; then
         echo "warning: could not complete the first-run wizard; browser tests may be blocked by it" >&2
@@ -207,7 +207,7 @@ fresh_stack_check_no_competitors() {
         [[ "$pid" =~ ^[0-9]+$ ]] || continue
         parent[$pid]="$ppid"
         lines+=("$pid $args")
-    done <<< "$snapshot"
+    done <<<"$snapshot"
     for entry in "${lines[@]}"; do
         pid="${entry%% *}"
         args="${entry#* }"
@@ -228,17 +228,17 @@ fresh_stack_check_no_competitors() {
             # `release.sh build|scan|status|explain` may run beside `test`: test uses its own fresh
             # stack at offset ports and no built image. Any other release.sh subcommand (test,
             # rehearse, run, ...) is a rival for the host, and so is a direct gate script.
-            *release.sh\ build\ *|*release.sh\ build|*release.sh\ scan\ *|*release.sh\ scan|\
-            *release.sh\ status*|*release.sh\ explain*) ;;
-            *release.sh*|*run-dev-tests.sh*|*run-integration-tests.sh*|*60-test.sh*|*65-rehearse.sh*) busy+="${pid}(${args:0:90}) " ;;
+            *release.sh\ build\ * | *release.sh\ build | *release.sh\ scan\ * | *release.sh\ scan | \
+                *release.sh\ status* | *release.sh\ explain*) ;;
+            *release.sh* | *run-dev-tests.sh* | *run-integration-tests.sh* | *60-test.sh* | *65-rehearse.sh*) busy+="${pid}(${args:0:90}) " ;;
         esac
     done
     if [[ -n "$busy" ]]; then
         echo "another gate process is running: $busy" >&2
         return 1
     fi
-    other="$(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null \
-        | sort -u | grep "^otfresh-" | grep -vx "otfresh-${name}" | tr '\n' ' ' || true)"
+    other="$(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null |
+        sort -u | grep "^otfresh-" | grep -vx "otfresh-${name}" | tr '\n' ' ' || true)"
     if [[ -n "$other" ]]; then
         echo "another fresh stack is running: $other" >&2
         return 1
@@ -250,8 +250,8 @@ fresh_stack_check_opensearch() {
     local base="http://127.0.0.1:${OPENSEARCH_PORT:?OPENSEARCH_PORT not exported}"
     local max="${RELEASE_TEST_OS_MAX_SECONDS:-5}" idx="zz_preflight_$$" t0 t1 body
     t0=$(date +%s.%N)
-    if ! curl -sf --max-time 30 -XPUT "$base/$idx" >/dev/null \
-        || ! curl -sf --max-time 30 -XDELETE "$base/$idx" >/dev/null; then
+    if ! curl -sf --max-time 30 -XPUT "$base/$idx" >/dev/null ||
+        ! curl -sf --max-time 30 -XDELETE "$base/$idx" >/dev/null; then
         echo "OpenSearch could not create+delete a scratch index (blocked or unhealthy)" >&2
         return 1
     fi
@@ -342,9 +342,9 @@ fresh_stack_preflight_before() {
 
 # fresh_stack_preflight_after <name>: runs once the stack is healthy, before the long phases.
 fresh_stack_preflight_after() {
-    fresh_stack_check_no_competitors "$1" \
-        && fresh_stack_check_gpu_exclusive "$1" \
-        && fresh_stack_check_volumes "$1" \
-        && fresh_stack_check_opensearch \
-        && fresh_stack_check_load
+    fresh_stack_check_no_competitors "$1" &&
+        fresh_stack_check_gpu_exclusive "$1" &&
+        fresh_stack_check_volumes "$1" &&
+        fresh_stack_check_opensearch &&
+        fresh_stack_check_load
 }

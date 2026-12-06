@@ -216,6 +216,12 @@ pub struct EncoderPool {
     reaper: Mutex<Option<Arc<Reaper>>>,
 }
 
+impl std::fmt::Debug for EncoderPool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EncoderPool").finish_non_exhaustive()
+    }
+}
+
 impl EncoderPool {
     /// A pool registering with `registry` (whose governor is `governor`) and opening on
     /// `placement`.

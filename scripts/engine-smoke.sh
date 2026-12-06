@@ -28,13 +28,19 @@ source "$SCRIPT_DIR/lib/stack-target.sh"
 
 JSON=0
 TARGET_ARGS=()
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
         --json) JSON=1 ;;
-        --fresh|--project) TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift ;;
+        --fresh | --project)
+            TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift
+            ;;
         --stock) TARGET_ARGS=(--stock) ;;
-        -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-        *) echo "unknown option: $1" >&2; exit 2 ;;
+        -h | --help)
+            sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 0
+            ;;
+        *)
+            echo "unknown option: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
@@ -51,38 +57,39 @@ verdict() { # status reason [exit]
     exit "${3:-1}"
 }
 
-st_target --no-banner ${TARGET_ARGS[@]+"${TARGET_ARGS[@]}"} \
-    || verdict not_measured "cannot resolve the stack to check (see the stack-target line above)" 4
+st_target --no-banner ${TARGET_ARGS[@]+"${TARGET_ARGS[@]}"} ||
+    verdict not_measured "cannot resolve the stack to check (see the stack-target line above)" 4
 ENGINE="$(st_container ot-engine)" || ENGINE=""
 [[ -n "$ENGINE" ]] || verdict not_measured "no running ot-engine container in project $ST_PROJECT — start the stack first" 4
 
 restarts="$(docker inspect --format '{{.RestartCount}}' "$ENGINE" 2>/dev/null || echo unreadable)"
 [[ "$restarts" == 0 ]] || verdict fail "$ENGINE restart count is '$restarts' — the engine is restarting (fault latch or crash)"
 
-docker exec "$ENGINE" ot-engine healthcheck --ready >/dev/null 2>&1 \
-    || verdict fail "$ENGINE is not ready (ot-engine healthcheck --ready failed): models not verified or not loaded"
+docker exec "$ENGINE" ot-engine healthcheck --ready >/dev/null 2>&1 ||
+    verdict fail "$ENGINE is not ready (ot-engine healthcheck --ready failed): models not verified or not loaded"
 
 sets="$(docker exec "$ENGINE" ot-engine models list 2>/dev/null || true)"
 [[ -n "$sets" ]] || verdict fail "$ENGINE lists no model sets — nothing is provisioned"
 unverified=""
 for set_name in $sets; do
-    [[ "$(docker exec "$ENGINE" ot-engine models status --set "$set_name" 2>/dev/null)" == *verified* ]] \
-        || unverified="$unverified $set_name"
+    [[ "$(docker exec "$ENGINE" ot-engine models status --set "$set_name" 2>/dev/null)" == *verified* ]] ||
+        unverified="$unverified $set_name"
 done
 [[ -z "$unverified" ]] || verdict fail "$ENGINE model sets not verified:$unverified"
 
 profile="$(docker exec "$ENGINE" printenv OT_ENGINE__GPU__PROFILE 2>/dev/null || echo unreadable)"
 if [[ "$profile" != cpu ]]; then
-    command -v nvidia-smi >/dev/null 2>&1 \
-        || verdict not_measured "GPU profile '$profile' but nvidia-smi is unavailable — cannot prove device residency" 4
+    command -v nvidia-smi >/dev/null 2>&1 ||
+        verdict not_measured "GPU profile '$profile' but nvidia-smi is unavailable — cannot prove device residency" 4
     engine_pids="$(docker top "$ENGINE" -eo pid 2>/dev/null | tail -n +2 | tr -d ' ')"
     resident=0
     while IFS=, read -r pid used; do
-        pid="${pid// /}"; used="${used//[^0-9]/}"
+        pid="${pid// /}"
+        used="${used//[^0-9]/}"
         [[ -n "$pid" && -n "$used" ]] || continue
-        grep -qx "$pid" <<< "$engine_pids" && (( used > 0 )) && resident=1
+        grep -qx "$pid" <<<"$engine_pids" && ((used > 0)) && resident=1
     done < <(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null || true)
-    (( resident == 1 )) || verdict fail "GPU profile '$profile' but no ot-engine process holds device memory"
+    ((resident == 1)) || verdict fail "GPU profile '$profile' but no ot-engine process holds device memory"
 fi
 
 verdict pass "ot-engine ready in $ST_PROJECT: no restarts, every model set verified (profile: $profile)" 0

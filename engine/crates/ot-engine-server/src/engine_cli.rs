@@ -17,7 +17,7 @@ const EXIT_CONFIG: u8 = 2;
 
 /// Arguments shared by every command that loads the configuration.
 #[derive(Debug, Args)]
-pub struct ConfigArgs {
+pub(crate) struct ConfigArgs {
     /// Operator file layered over the profile (`<models volume>/engine/engine.toml`).
     #[arg(long)]
     operator_file: Option<PathBuf>,
@@ -25,14 +25,14 @@ pub struct ConfigArgs {
 
 /// Arguments of `serve`.
 #[derive(Debug, Args)]
-pub struct ServeArgs {
+pub(crate) struct ServeArgs {
     #[command(flatten)]
     config: ConfigArgs,
 }
 
 /// Arguments of `healthcheck`.
 #[derive(Debug, Args)]
-pub struct HealthcheckArgs {
+pub(crate) struct HealthcheckArgs {
     #[command(flatten)]
     config: ConfigArgs,
     /// Address to check instead of the configured `server.http_bind` (on loopback).
@@ -45,7 +45,7 @@ pub struct HealthcheckArgs {
 
 /// Arguments of `selftest`.
 #[derive(Debug, Args)]
-pub struct SelftestArgs {
+pub(crate) struct SelftestArgs {
     #[command(flatten)]
     config: ConfigArgs,
     /// List the cases instead of running them.
@@ -107,7 +107,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, ExitCode> {
 }
 
 /// `serve`: refuses a configuration with pending values, then serves until SIGTERM.
-pub fn serve(args: &ServeArgs) -> ExitCode {
+pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
     let (_loaded, settings) = match settings(&args.config, true, Card::Opened) {
         Ok(s) => s,
         Err(code) => return code,
@@ -159,7 +159,7 @@ fn cheap_then_card<T, E>(
 }
 
 /// `healthcheck`: 0 when the engine answers 200, 1 otherwise.
-pub fn healthcheck(args: &HealthcheckArgs) -> ExitCode {
+pub(crate) fn healthcheck(args: &HealthcheckArgs) -> ExitCode {
     let addr = match args.addr {
         Some(a) => a,
         None => match cheap_then_card(
@@ -192,7 +192,7 @@ pub fn healthcheck(args: &HealthcheckArgs) -> ExitCode {
 }
 
 /// `selftest`: 0 when every case passes.
-pub fn selftest(args: &SelftestArgs) -> ExitCode {
+pub(crate) fn selftest(args: &SelftestArgs) -> ExitCode {
     let mut out = std::io::stdout();
     if args.list {
         selftest::list(&mut out);

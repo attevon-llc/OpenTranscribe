@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baseline-3 through the Rust engine (LN-D): the app's own request, result mapping and finalize.
+r"""Baseline-3 through the Rust engine (LN-D): the app's own request, result mapping and finalize.
 
 ``run-baseline3-engine.sh`` starts an engine and calls this; it can also be run by hand against a
 running engine. Run it with the backend venv's interpreter (it imports the app's engine client).
@@ -83,11 +83,13 @@ class VramPeak(threading.Thread):
     """The largest ``used_memory`` of one process on one card, sampled until stopped."""
 
     def __init__(self, gpu: int, pid: int) -> None:
+        """Sample the engine process `pid` on card `gpu`."""
         super().__init__(daemon=True)
         self.gpu, self.pid, self.peak_mib = gpu, pid, 0
         self._done = threading.Event()
 
     def run(self) -> None:
+        """Poll nvidia-smi until stopped, keeping the process's peak device memory."""
         cmd = [
             'nvidia-smi',
             '-i',
@@ -103,6 +105,7 @@ class VramPeak(threading.Thread):
                     self.peak_mib = max(self.peak_mib, int(mib))
 
     def stop(self) -> int:
+        """Stop sampling and return the peak device memory seen, MiB."""
         self._done.set()
         self.join(timeout=15)
         return self.peak_mib
@@ -140,6 +143,7 @@ def _submit(client: Any, features: frozenset[str], path: str) -> tuple[Any, floa
 
 
 def cmd_run(a: argparse.Namespace) -> int:
+    """Run the solo and concurrent jobs against the engine and write the run record."""
     _app()
     from app.engine_client.client import EngineClient
 
@@ -215,8 +219,11 @@ def _doc(rid: str, result: Any, words: list, turns: list, meta: dict) -> dict:
 
 
 def _same(solo: Any, together: Any) -> dict[str, Any]:
-    """Whether a concurrent result equals its solo run: identical text, and how many words moved
-    and by how much (times are rounded to 10 ms)."""
+    """Compare a concurrent result with its solo run.
+
+    Reports whether the text is identical, and how many words moved and by how much (times are
+    rounded to 10 ms).
+    """
     a = [w for s in solo.segments for w in s.words]
     b = [w for s in together.segments for w in s.words]
     texts = [s.text for s in solo.segments] == [s.text for s in together.segments]
@@ -234,6 +241,7 @@ def _same(solo: Any, together: Any) -> dict[str, Any]:
 
 
 def cmd_hyp(a: argparse.Namespace) -> int:
+    """Write each recording's hypothesis in the scorer's format from a finished run."""
     _app()
     from export_hypotheses import _turns, _words
 
@@ -273,8 +281,11 @@ def _norm(w: str) -> str:
 
 
 def start_agreement(ours: list[dict], theirs: list[dict]) -> dict[str, float | int]:
-    """Words of equal text in a diff of the two word lists, and the shares of them whose starts
-    lie within 20 ms and within 100 ms of each other."""
+    """Measure how well two word lists agree on word starts.
+
+    Counts words of equal text in a diff of the two lists, and the shares of them whose starts lie
+    within 20 ms and within 100 ms of each other.
+    """
     a, b = [_norm(w['w']) for w in ours], [_norm(w['w']) for w in theirs]
     near = {0.02: 0, 0.1: 0}
     n = 0
@@ -300,6 +311,7 @@ def _score(path: Path, rid: str | None, key: str) -> float | None:
 
 
 def cmd_table(a: argparse.Namespace) -> int:
+    """Score the run against v0.7.0 and print the comparison table."""
     run = json.loads((a.out / 'run.json').read_text())
     ids = sorted(run['modes']['solo']['walls_s'])
     v070 = json.loads((a.v070 / 'README.json').read_text())
@@ -355,6 +367,7 @@ def _load_timing(out: Path, rid: str) -> dict[str, float]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the `run`, `hyp` and `table` commands."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

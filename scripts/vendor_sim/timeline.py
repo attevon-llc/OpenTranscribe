@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Simulate a meeting vendor's speaker timeline from reference turns, labels only (SX-4, step 0).
+r"""Simulate a meeting vendor's speaker timeline from reference turns, labels only (SX-4, step 0).
 
-    backend/venv/bin/python scripts/vendor_sim/timeline.py build --ref benchmark/parity_refs/ami/ES2004a.json \\
+    backend/venv/bin/python scripts/vendor_sim/timeline.py build --ref benchmark/parity_refs/ami/ES2004a.json \
         --recipe room:FEE013+MEE014 --recipe shift:+0.5 --seed 1 --out benchmark/results/v080/sx4/DATE/timelines/
     backend/venv/bin/python scripts/vendor_sim/timeline.py items --timeline DIR/room_FEE013+MEE014/ES2004a.timeline.json
     backend/venv/bin/python scripts/vendor_sim/timeline.py cues --ref benchmark/parity_refs/ami/ES2004a.json --out DIR/cues/
@@ -107,6 +107,7 @@ def _cmd_cues(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command line parser with its build, items and cues subcommands."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     build = sub.add_parser(
@@ -136,6 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command line, mapping input errors to their exit code."""
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

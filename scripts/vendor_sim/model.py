@@ -20,17 +20,22 @@ from vendor_sim.spans import Span
 
 @dataclass(frozen=True, slots=True)
 class Participant:
+    """One simulated vendor participant: the members behind it and the turns it speaks."""
+
     id: str  # global participant id of the first member, e.g. ``ami:FEE013``
     members: tuple[str, ...]
     turns: tuple[Span, ...]
 
     @property
     def speech_s(self) -> float:
+        """Return the total speech duration of the participant in seconds."""
         return sp.length(self.turns)
 
 
 @dataclass(frozen=True, slots=True)
 class Timeline:
+    """A simulated vendor timeline of one recording under one recipe."""
+
     recording_id: str
     dataset: str
     duration_s: float
@@ -41,6 +46,7 @@ class Timeline:
 
 
 def timeline_doc(timeline: Timeline) -> dict[str, Any]:
+    """Return the JSON document of a timeline."""
     return {
         'schema': VENDOR_TIMELINE_SCHEMA,
         'recording_id': timeline.recording_id,
@@ -93,6 +99,7 @@ def parse_timeline(doc: Any) -> Timeline:
 
 
 def load_timeline(path: Path) -> Timeline:
+    """Read and parse a timeline file, prefixing errors with its path."""
     try:
         return parse_timeline(json.loads(path.read_text(encoding='utf-8')))
     except (OSError, json.JSONDecodeError) as exc:

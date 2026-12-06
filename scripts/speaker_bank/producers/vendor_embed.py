@@ -32,9 +32,12 @@ PREFIX = 'vendor-sim:'
 
 
 class VendorSimEmbedProducer(RustEmbedProducer):
+    """Embed producer whose segments are the simulated vendor items of a plan rather than diarizer output."""
+
     def __init__(
         self, layout: Layout, *, items_dir: Path, embed: EmbedFn | None = None, **kwargs: Any
     ) -> None:
+        """Store the items directory and derive the recipe name from the segmentation string."""
         super().__init__(layout, embed=embed, **kwargs)
         self.items_dir = items_dir
         self.recipe = self.segmentation.removeprefix(PREFIX)
@@ -66,6 +69,7 @@ class VendorSimEmbedProducer(RustEmbedProducer):
     def produce(
         self, recording: Recording, _labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
+        """Embed every item window of the recording's vendor plan, one row per item."""
         if 'speaker' not in kinds:
             return {}
         plan, digest = self._plan(recording)
@@ -89,6 +93,7 @@ class VendorSimEmbedProducer(RustEmbedProducer):
 def build(
     layout: Layout, *, segmentation: str, items_dir: Path | None, **kwargs: Any
 ) -> VendorSimEmbedProducer:
+    """Build a ``VendorSimEmbedProducer``, requiring the vendor items directory."""
     if items_dir is None:
         raise BankError('vendor-sim segmentation needs --vendor-items-dir')
     return VendorSimEmbedProducer(layout, segmentation=segmentation, items_dir=items_dir, **kwargs)

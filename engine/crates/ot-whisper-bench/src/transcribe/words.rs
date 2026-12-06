@@ -29,7 +29,7 @@ const FRAMES_PER_SECOND: f64 = 100.0;
 
 /// A window's words could not be assembled.
 #[derive(Debug, thiserror::Error)]
-pub enum WordsError {
+pub(crate) enum WordsError {
     /// The prompt does not end with `<|notimestamps|>`, so it has no start sequence to align
     /// with.
     #[error("the prompt does not end with <|notimestamps|>")]
@@ -51,7 +51,7 @@ pub enum WordsError {
 /// # Errors
 ///
 /// [`WordsError::Prompt`] for a prompt that does not end with `no_timestamps`.
-pub fn align_requests(
+pub(crate) fn align_requests(
     prompt: &[u32],
     no_timestamps: u32,
     windows: &[Window],
@@ -83,7 +83,7 @@ fn mel_frames(duration: f64) -> usize {
 /// The language code of the prompt's language token (`<|en|>` gives `en`), for the word split;
 /// `en` when the prompt has none (an English-only model).
 #[must_use]
-pub fn language(tokenizer: &tokenizers::Tokenizer, prompt: &[u32]) -> String {
+pub(crate) fn language(tokenizer: &tokenizers::Tokenizer, prompt: &[u32]) -> String {
     prompt
         .get(1)
         .and_then(|id| tokenizer.id_to_token(*id))
@@ -97,7 +97,7 @@ pub fn language(tokenizer: &tokenizers::Tokenizer, prompt: &[u32]) -> String {
 }
 
 /// What the word assembly needs besides the windows.
-pub struct WordContext<'a> {
+pub(crate) struct WordContext<'a> {
     /// The model's tokenizer.
     pub tokenizer: &'a tokenizers::Tokenizer,
     /// `<|endoftext|>`.
@@ -116,7 +116,7 @@ pub struct WordContext<'a> {
     clippy::cast_possible_truncation,
     reason = "int(offset * 100) as faster-whisper takes the seek"
 )]
-pub fn file_words(
+pub(crate) fn file_words(
     cx: &WordContext<'_>,
     windows: &[Window],
     decoded: &[Decoded],

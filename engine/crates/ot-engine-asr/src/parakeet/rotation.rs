@@ -56,6 +56,15 @@ pub struct SliceJob {
     outstanding: AtomicU32,
 }
 
+impl std::fmt::Debug for SliceJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SliceJob")
+            .field("id", &self.id)
+            .field("class", &self.class)
+            .finish_non_exhaustive()
+    }
+}
+
 impl SliceJob {
     /// A job with no slices yet.
     #[must_use]

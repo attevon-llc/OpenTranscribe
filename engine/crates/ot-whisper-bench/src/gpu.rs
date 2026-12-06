@@ -5,7 +5,7 @@ use ot_whisper::kernels::WhisperRuntime;
 
 /// Why no runtime was opened.
 #[derive(Debug, thiserror::Error)]
-pub enum GpuError {
+pub(crate) enum GpuError {
     /// `CUDA_VISIBLE_DEVICES` is unset or names GPU 0.
     #[error("refused: set CUDA_VISIBLE_DEVICES to allowed cards only, never GPU 0 (got {0:?})")]
     Refused(String),
@@ -16,7 +16,7 @@ pub enum GpuError {
 
 /// Whether `visible` (a `CUDA_VISIBLE_DEVICES` value) names allowed cards only.
 #[must_use]
-pub fn allowed(visible: &str) -> bool {
+pub(crate) fn allowed(visible: &str) -> bool {
     !visible.trim().is_empty()
         && visible
             .split(',')
@@ -30,7 +30,7 @@ pub fn allowed(visible: &str) -> bool {
 ///
 /// [`GpuError::Refused`] before any driver call when the selection is not allowed; the driver's
 /// error when the runtime does not open.
-pub fn open_runtime() -> Result<WhisperRuntime, GpuError> {
+pub(crate) fn open_runtime() -> Result<WhisperRuntime, GpuError> {
     let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
     if !allowed(&visible) {
         return Err(GpuError::Refused(visible));

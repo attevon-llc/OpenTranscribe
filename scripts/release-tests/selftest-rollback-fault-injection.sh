@@ -34,8 +34,14 @@ source "$SCRIPT_DIR/lib/assertions.sh"
 
 PASS=0
 FAIL=0
-ok()  { echo -e "  \033[0;32mPASS\033[0m  $*"; PASS=$((PASS + 1)); }
-bad() { echo -e "  \033[0;31mFAIL\033[0m  $*"; FAIL=$((FAIL + 1)); }
+ok() {
+    echo -e "  \033[0;32mPASS\033[0m  $*"
+    PASS=$((PASS + 1))
+}
+bad() {
+    echo -e "  \033[0;31mFAIL\033[0m  $*"
+    FAIL=$((FAIL + 1))
+}
 
 cleanup() {
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -52,7 +58,7 @@ docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 # container simply never becoming ready rather than as an image problem.
 SELFTEST_PLATFORM="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)"
 platform_args=()
-[[ -n "$SELFTEST_PLATFORM" && "$SELFTEST_PLATFORM" != "/" ]] && \
+[[ -n "$SELFTEST_PLATFORM" && "$SELFTEST_PLATFORM" != "/" ]] &&
     platform_args=(--platform "$SELFTEST_PLATFORM")
 docker run -d --rm --name "$CONTAINER" --network none "${platform_args[@]}" \
     -e POSTGRES_PASSWORD=selftest -e POSTGRES_USER=postgres -e POSTGRES_DB=opentranscribe \
@@ -72,9 +78,9 @@ docker run -d --rm --name "$CONTAINER" --network none "${platform_args[@]}" \
 # The init marker is what actually separates the two instances, so wait for it FIRST.
 # `grep -c` (reads to EOF) rather than `grep -q` — see the SIGPIPE/pipefail rule in
 # scripts/CLAUDE.md; `docker logs` is exactly the daemon-RPC producer that inverts.
-deadline=$(( $(date +%s) + 90 ))
+deadline=$(($(date +%s) + 90))
 until [ "$(docker logs "$CONTAINER" 2>&1 | grep -c 'PostgreSQL init process complete')" -gt 0 ]; do
-    if (( $(date +%s) > deadline )); then
+    if (($(date +%s) > deadline)); then
         echo "postgres never finished initdb (no 'init process complete' marker)" >&2
         docker logs "$CONTAINER" 2>&1 | tail -20 >&2
         exit 1
@@ -87,11 +93,11 @@ done
 consecutive=0
 until [ "$consecutive" -ge 3 ]; do
     if docker exec "$CONTAINER" psql -U postgres -d opentranscribe -c 'SELECT 1;' >/dev/null 2>&1; then
-        consecutive=$(( consecutive + 1 ))
+        consecutive=$((consecutive + 1))
     else
         consecutive=0
     fi
-    if (( $(date +%s) > deadline )); then
+    if (($(date +%s) > deadline)); then
         echo "postgres never became ready" >&2
         docker logs "$CONTAINER" 2>&1 | tail -20 >&2
         exit 1
@@ -166,7 +172,7 @@ copy_line="$(grep -n '^COPY public\.media_file ' "$WORKDIR/full.sql" | head -1 |
 if [[ -z "$copy_line" ]]; then
     bad "could not find media_file's COPY line in the dump — fixture assumption broke"
 else
-    head -n "$(( copy_line + 1 ))" "$WORKDIR/full.sql" > "$WORKDIR/truncated.sql"
+    head -n "$((copy_line + 1))" "$WORKDIR/full.sql" >"$WORKDIR/truncated.sql"
     truncated_rows="$(dbs_verify_dump_restores "$CONTAINER" postgres "$WORKDIR/truncated.sql" ot_selftest_scratch 2>/dev/null || echo "<replay failed>")"
     if [[ "$truncated_rows" == "2" ]]; then
         bad "a dump truncated mid-COPY still restored all 2 rows — the corruption did not land where intended"
@@ -214,7 +220,7 @@ fi
 # must still crash (proving the hazard is real, not a story) and the
 # if/then/fi form actually used in test-upgrade.sh must survive it.
 echo "5. bare (unguarded) call to dbs_diff_fingerprints trips set -e on a mismatch — this IS issue #617's bug, reproduced as a control"
-cat > "$WORKDIR/bare-check.sh" <<EOF
+cat >"$WORKDIR/bare-check.sh" <<EOF
 #!/bin/bash
 set -euo pipefail
 source "$SCRIPT_DIR/lib/db-snapshot.sh"
@@ -230,7 +236,7 @@ else
 fi
 
 echo "6. if/then/fi-guarded call (the pattern now used at both test-upgrade.sh call sites) survives the same mismatch and lets the script continue"
-cat > "$WORKDIR/guarded-check.sh" <<EOF
+cat >"$WORKDIR/guarded-check.sh" <<EOF
 #!/bin/bash
 set -euo pipefail
 source "$SCRIPT_DIR/lib/db-snapshot.sh"

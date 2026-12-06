@@ -49,7 +49,8 @@ done < <(docker ps "${backend_filters[@]}" --format '{{.Names}} {{.Label "com.do
 
 container=""
 if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
-    container="${candidates[0]:-}"; container="${container%% *}"
+    container="${candidates[0]:-}"
+    container="${container%% *}"
 else
     dev_candidates=()
     for line in "${candidates[@]}"; do
@@ -62,7 +63,8 @@ else
         echo "      Set COMPOSE_PROJECT_NAME to the stack to compare against and re-run." >&2
         exit 2
     elif ((${#candidates[@]} == 1)); then
-        container="${candidates[0]:-}"; container="${container%% *}"
+        container="${candidates[0]:-}"
+        container="${container%% *}"
     fi
 fi
 if [[ -z "${container}" ]]; then
@@ -77,11 +79,11 @@ fi
 
 echo "Comparing backend/venv against container '${container}'..."
 # The image ships no pip, so read the installed distributions from the interpreter itself.
-docker exec "${container}" python -c 'import importlib.metadata as m; print("\n".join(d.metadata["Name"] + "==" + d.version for d in m.distributions()))' 2>/dev/null | sort > /tmp/ot-parity-image.txt
+docker exec "${container}" python -c 'import importlib.metadata as m; print("\n".join(d.metadata["Name"] + "==" + d.version for d in m.distributions()))' 2>/dev/null | sort >/tmp/ot-parity-image.txt
 # `pip list --format=freeze`, not `pip freeze --all`: freeze prints direct-URL installs
 # (the pyannote.audio fork, en_core_web_sm) as `name @ url`, which carries no `==` version
 # and was silently dropped here, reporting both as image-only when the venv had them.
-"${VENV_PIP}" list --format=freeze 2>/dev/null | sort > /tmp/ot-parity-venv.txt
+"${VENV_PIP}" list --format=freeze 2>/dev/null | sort >/tmp/ot-parity-venv.txt
 
 if [[ ! -s /tmp/ot-parity-image.txt ]]; then
     echo "FAIL: could not read installed packages from ${container}."

@@ -200,6 +200,15 @@ pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
     feed: Arc<Feed>,
 }
 
+impl<D: LaneDevice, L: LaneDevice, F: Featurize> std::fmt::Debug for Exec<D, L, F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Exec")
+            .field("in_flight", &self.in_flight.len())
+            .field("broken", &self.broken)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The longest a detection may take, in lane advances.
 const MAX_DETECT_ADVANCES: usize = 64;
 

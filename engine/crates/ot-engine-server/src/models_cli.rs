@@ -20,7 +20,7 @@ const DEFAULT_ROOT: &str = "/models/engine";
 
 /// The `models` subcommands.
 #[derive(Debug, Subcommand)]
-pub enum ModelsCommand {
+pub(crate) enum ModelsCommand {
     /// Download a set at its pinned revision into the models directory.
     Pull(SetArgs),
     /// Re-hash a set against the manifest and write the provisioning marker.
@@ -40,7 +40,7 @@ pub enum ModelsCommand {
 
 /// What every `models` subcommand needs.
 #[derive(Debug, Args)]
-pub struct SetArgs {
+pub(crate) struct SetArgs {
     /// The set, as named in the manifest.
     #[arg(long, default_value = "diar")]
     set: String,
@@ -55,7 +55,7 @@ pub struct SetArgs {
 /// Arguments of `models export-whisper`.
 #[cfg(feature = "native-whisper")]
 #[derive(Debug, Args)]
-pub struct ExportArgs {
+pub(crate) struct ExportArgs {
     /// The model's engine id.
     #[arg(long, default_value = "whisper-large-v3-turbo")]
     model: String,
@@ -69,7 +69,7 @@ pub struct ExportArgs {
 
 /// Arguments of `models list`.
 #[derive(Debug, Args)]
-pub struct ListArgs {
+pub(crate) struct ListArgs {
     /// Read this manifest instead of the one compiled into the binary.
     #[arg(long)]
     manifest: Option<PathBuf>,
@@ -77,7 +77,7 @@ pub struct ListArgs {
 
 /// Arguments of `models lock`.
 #[derive(Debug, Args)]
-pub struct LockArgs {
+pub(crate) struct LockArgs {
     #[command(flatten)]
     set: SetArgs,
     /// Rewrite the manifest file given by `--manifest` in place instead of printing it.
@@ -102,7 +102,7 @@ fn fail(err: &ModelsError) -> ExitCode {
 }
 
 /// Runs a `models` subcommand.
-pub fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
+pub(crate) fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
     let result = match command {
         ModelsCommand::Pull(a) => pull_set(a, out),
         ModelsCommand::Verify(a) => verify_set(a, out),

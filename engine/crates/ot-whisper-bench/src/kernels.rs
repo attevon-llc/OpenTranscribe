@@ -14,17 +14,17 @@ use serde::Serialize;
 use crate::gpu::{GpuError, open_runtime};
 
 /// The schema name of the report.
-pub const KERNEL_LEG_SCHEMA: &str = "ot-wn-kernel-leg/v1";
+pub(crate) const KERNEL_LEG_SCHEMA: &str = "ot-wn-kernel-leg/v1";
 
 /// The committed tolerance file, the default of `--tolerances`.
-pub const COMMITTED_TOLERANCES: &str = concat!(
+pub(crate) const COMMITTED_TOLERANCES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../ot-whisper/tests/kernel_tolerances.toml"
 );
 
 /// A kernel leg that produced no report.
 #[derive(Debug, thiserror::Error)]
-pub enum KernelsError {
+pub(crate) enum KernelsError {
     /// The card guard refused or the runtime did not open.
     #[error(transparent)]
     Gpu(#[from] GpuError),
@@ -38,7 +38,7 @@ pub enum KernelsError {
 
 /// One case of the report.
 #[derive(Debug, Serialize, PartialEq)]
-pub struct Row {
+pub(crate) struct Row {
     /// Entry point, the tolerance key.
     pub kernel: &'static str,
     /// What ran.
@@ -63,7 +63,7 @@ pub struct Row {
 
 /// The report.
 #[derive(Debug, Serialize, PartialEq)]
-pub struct Report {
+pub(crate) struct Report {
     /// [`KERNEL_LEG_SCHEMA`].
     pub schema: &'static str,
     /// Cases outside their tolerance.
@@ -74,7 +74,7 @@ pub struct Report {
 
 /// The report of `rows`.
 #[must_use]
-pub fn report(rows: &[LegRow]) -> Report {
+pub(crate) fn report(rows: &[LegRow]) -> Report {
     let finite = |v: f64| Some(v).filter(|v| v.is_finite());
     let rows: Vec<Row> = rows
         .iter()
@@ -104,7 +104,7 @@ pub fn report(rows: &[LegRow]) -> Report {
 ///
 /// [`KernelsError`]: a refused card, an invalid tolerance file, a case that could not run. A case
 /// outside its tolerance is not an error; the report counts it.
-pub fn run(tolerances: &Path) -> Result<Report, KernelsError> {
+pub(crate) fn run(tolerances: &Path) -> Result<Report, KernelsError> {
     let runtime = open_runtime()?;
     let tolerances = ToleranceFile::load(tolerances)?;
     let rows = leg::run(&runtime, &tolerances, &LegOracles::committed())?;

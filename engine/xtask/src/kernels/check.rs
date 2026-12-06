@@ -16,7 +16,11 @@ use super::{KernelsError, embeds, scope};
 /// # Errors
 ///
 /// [`KernelsError::Check`] listing every problem found, or the error that stopped the check.
-pub fn check(projects: &[&KernelProject], root: &Path, rebuild: bool) -> Result<(), KernelsError> {
+pub(crate) fn check(
+    projects: &[&KernelProject],
+    root: &Path,
+    rebuild: bool,
+) -> Result<(), KernelsError> {
     let manifest = Manifest::read(root)?;
     let mut problems = unknown_projects(&manifest);
     let packages = workspace_packages(root)?;

@@ -23,7 +23,7 @@
 
 _GC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/compose-labels.sh
-source "$_GC_LIB_DIR/compose-labels.sh"   # cl_compose_labels, cl_blank_label_args
+source "$_GC_LIB_DIR/compose-labels.sh" # cl_compose_labels, cl_blank_label_args
 GC_TEST_REPO="opentranscribe-backend-test"
 GC_INPUT_LABEL="org.opentranscribe.gate.inputs"
 # Files that decide the shipped ENVIRONMENT (not the code, which is bind-mounted). An image
@@ -43,7 +43,7 @@ gc_valid_gpu() {
     [[ "$1" =~ ^[0-9]+(,[0-9]+)*$ ]] || return 1
     IFS=, read -r -a ids <<<"$1"
     for d in "${ids[@]}"; do
-        (( 10#$d != 0 )) || return 1
+        ((10#$d != 0)) || return 1
     done
 }
 
@@ -52,10 +52,12 @@ gc_valid_gpu() {
 # either rebuilds the image.
 gc_inputs_hash() {
     local root=$1 base_id=$2 out
-    out="$({ printf '%s\n' "$base_id"
-             cat "$root/backend/Dockerfile.test" "$root/backend/requirements-test.txt" \
-                 "$root/backend/requirements-dev.txt" "$_GC_LIB_DIR/gate-container.sh" \
-                 "$_GC_LIB_DIR/compose-labels.sh"; } | sha256sum)" || return 1
+    out="$({
+        printf '%s\n' "$base_id"
+        cat "$root/backend/Dockerfile.test" "$root/backend/requirements-test.txt" \
+            "$root/backend/requirements-dev.txt" "$_GC_LIB_DIR/gate-container.sh" \
+            "$_GC_LIB_DIR/compose-labels.sh"
+    } | sha256sum)" || return 1
     printf '%s\n' "${out%% *}"
 }
 
@@ -72,9 +74,9 @@ gc_check_base() {
     out="$(docker run --rm --name "otgate-basecheck-$$" --network none "${blank[@]}" \
         --entrypoint sh "$base" -c \
         'id -u; cd /app && sha256sum "$@" 2>/dev/null; true' sh "${GC_ENV_FILES[@]}")" || {
-        echo "gate-container: cannot run $base to inspect it" >&2
-        return 1
-    }
+            echo "gate-container: cannot run $base to inspect it" >&2
+            return 1
+        }
     uid="${out%%$'\n'*}"
     if [[ "$uid" != "$(id -u)" ]]; then
         echo "gate-container: $base runs as uid $uid but you are uid $(id -u); files the tests" \
@@ -147,12 +149,16 @@ gc_setup() {
         echo "pytest runtime: host venv ($PYTEST_PY) — quick loop only; not the shipped environment"
         return 0
     fi
-    [[ "$runtime" == "container" ]] || { echo "gate-container: unknown runtime '$runtime'" >&2; return 2; }
+    [[ "$runtime" == "container" ]] || {
+        echo "gate-container: unknown runtime '$runtime'" >&2; return 2
+    }
     if ! gc_valid_gpu "$gpu"; then
         echo "gate-container: GATE_GPU_DEVICE='$gpu' refused (device ordinals, never GPU 0)" >&2
         return 2
     fi
-    [[ -n "$backend" ]] || { echo "gate-container: the stack has no backend container" >&2; return 1; }
+    [[ -n "$backend" ]] || {
+        echo "gate-container: the stack has no backend container" >&2; return 1
+    }
     base="$(docker inspect --format '{{.Config.Image}}' "$backend")" || return 1
     running="$(docker inspect --format '{{.Image}}' "$backend")" || return 1
     tag_id="$(docker image inspect --format '{{.Id}}' "$base" 2>/dev/null)" || tag_id=""

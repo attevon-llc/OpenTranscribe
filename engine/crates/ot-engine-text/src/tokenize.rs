@@ -76,6 +76,7 @@ impl From<Encoding> for Encoded {
 }
 
 /// A model's `tokenizer.json` with per-call truncation and batch padding.
+#[derive(Debug)]
 pub struct TextTokenizer {
     inner: Tokenizer,
 }
@@ -122,7 +123,7 @@ impl TextTokenizer {
         Ok(Self { inner })
     }
 
-    fn batch<'s>(&self, inputs: Vec<EncodeInput<'s>>) -> Result<Vec<Encoded>, TokenizeError> {
+    fn batch(&self, inputs: Vec<EncodeInput<'_>>) -> Result<Vec<Encoded>, TokenizeError> {
         self.inner
             .encode_batch_char_offsets(inputs, true)
             .map(|v| v.into_iter().map(Encoded::from).collect())

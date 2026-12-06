@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""SX-2 offline region study and the window files of its decode arms (plan section 3.7, steps 1-2).
+r"""SX-2 offline region study and the window files of its decode arms (plan section 3.7, steps 1-2).
 
-    backend/venv/bin/python scripts/vad_source/regions.py study --set b3 --key a0851d95e15795e9 \\
+    backend/venv/bin/python scripts/vad_source/regions.py study --set b3 --key a0851d95e15795e9 \
         --silero-windows RUN/fw/windows --refs benchmark/parity_refs --out OUT/regions.json
-    backend/venv/bin/python scripts/vad_source/regions.py windows --set b3 --key a0851d95e15795e9 \\
+    backend/venv/bin/python scripts/vad_source/regions.py windows --set b3 --key a0851d95e15795e9 \
         --silero-windows RUN/fw/windows --refs benchmark/parity_refs --arms A0,A1/fw --out OUT
 
 ``study`` computes, for every arm, the detection miss and false-alarm seconds against the reference
@@ -105,6 +105,7 @@ def write_arm(rec: inputs.RecordingInput, arm: str, out: Path) -> int:
 
 
 def cmd_study(args: argparse.Namespace) -> int:
+    """Run the region study and write its JSON document."""
     doc = study.run(_load(args), controls=not args.no_controls)
     doc['bank_key'] = args.key
     doc['set'] = args.set
@@ -114,6 +115,7 @@ def cmd_study(args: argparse.Namespace) -> int:
 
 
 def cmd_windows(args: argparse.Namespace) -> int:
+    """Write the window files of the requested decode arms."""
     known = study.arm_names()
     arms = [a for a in args.arms.split(',') if a]
     unknown = [a for a in arms if a not in known]
@@ -128,6 +130,7 @@ def cmd_windows(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
+    """Compare a decode run against a base run and write the result."""
     arm = compare.read_run(args.run, args.side, args.refs)
     base = compare.read_run(args.base, args.side, args.refs)
     doc = compare.compare(arm, base, args.run.name, args.base.name)
@@ -137,6 +140,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command line parser with its study, windows and compare subcommands."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
 
@@ -170,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command line, mapping bank errors to their exit code."""
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

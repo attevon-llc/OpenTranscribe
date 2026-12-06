@@ -63,7 +63,7 @@ def engine(monkeypatch):
 
 def _by_length(request, context):
     # Longer passage = more relevant, so the expected order is easy to read off.
-    return pb.RerankReply(model_revision="r1", logits=[float(len(p)) for p in request.passages])
+    return pb.RerankResponse(model_revision="r1", logits=[float(len(p)) for p in request.passages])
 
 
 def test_hits_are_reordered_by_the_engine_logits_and_carry_them_as_score(engine):

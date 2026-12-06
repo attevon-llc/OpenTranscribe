@@ -44,6 +44,7 @@ def _write(path: Path, doc: dict[str, Any]) -> None:
 
 
 def cmd_train(args: argparse.Namespace) -> int:
+    """Fit the split head on the train side, early-stopped on dev, and save it with its report."""
     corpus = pipeline.load_corpus(_bank(args))
     head, report = train.fit_split_head(
         corpus.turns.on_side('train'), corpus.turns.on_side('dev'), corpus.fingerprint
@@ -78,6 +79,7 @@ def _v070_labels(args: argparse.Namespace) -> dict[tuple[str, str], str]:
 
 
 def cmd_evaluate(args: argparse.Namespace) -> int:
+    """Score the saved head on the held-out sets and write the aggregate and detail documents."""
     bank = _bank(args)
     corpus = pipeline.load_corpus(bank)
     head = model.load_head(args.run / 'split_head.safetensors')
@@ -175,6 +177,7 @@ def _all_sex(bank: data.BankPaths) -> dict[str, str]:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
+    """Fit the final head on every side and export it as a packaged asset."""
     corpus = pipeline.load_corpus(_bank(args))
     run = json.loads((args.run / 'train.json').read_text(encoding='utf-8'))
     scores_path = args.run / 'scores.json'
@@ -211,6 +214,7 @@ def cmd_export(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser with one subcommand per stage."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
         '--root', type=Path, help='bank root (default: <main checkout>/benchmark/speaker_bank)'
@@ -242,6 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the chosen subcommand and map pending-leg and bank errors to exit codes."""
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

@@ -40,7 +40,7 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 SSL_DIR="$PROJECT_ROOT/nginx/ssl"
-CA_DAYS=3650    # the CA is installed on devices by hand, so it is long-lived
+CA_DAYS=3650 # the CA is installed on devices by hand, so it is long-lived
 # Apple (iOS/macOS) rejects TLS server certificates valid for more than 825 days.
 CERT_DAYS=825
 KEY_SIZE=2048
@@ -76,7 +76,7 @@ while [[ $# -gt 0 ]]; do
             AUTO_IP=true
             shift
             ;;
-        --help|-h)
+        --help | -h)
             print_usage
             exit 0
             ;;
@@ -123,10 +123,10 @@ if [ "$AUTO_IP" = true ]; then
     echo -e "${BLUE}Auto-detecting local IP addresses...${NC}"
 
     # Get all IPv4 addresses (excluding loopback)
-    if command -v ip &> /dev/null; then
+    if command -v ip &>/dev/null; then
         # Linux
         detected_ips=$(ip -4 addr show | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | grep -v '^127\.')
-    elif command -v ifconfig &> /dev/null; then
+    elif command -v ifconfig &>/dev/null; then
         # macOS/BSD
         detected_ips=$(ifconfig | grep -oE 'inet [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | awk '{print $2}' | grep -v '^127\.')
     else
@@ -209,7 +209,7 @@ chmod 644 "$CA_CRT"
 LEAF_CSR=$(mktemp)
 LEAF_EXT=$(mktemp)
 trap 'rm -f "$LEAF_CSR" "$LEAF_EXT"' EXIT
-cat > "$LEAF_EXT" << EOF
+cat >"$LEAF_EXT" <<EOF
 basicConstraints = critical, CA:FALSE
 keyUsage = critical, digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth

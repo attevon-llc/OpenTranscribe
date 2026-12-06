@@ -87,7 +87,7 @@ impl Region {
 }
 
 /// A linear layer's operands: `y[rows][outputs] = x[rows][inputs] · wᵀ + b`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gemm {
     /// The input; with `x_stride` its rows are `x_stride` apart (the first token of each row).
     pub x: Region,
@@ -279,7 +279,7 @@ pub struct HostTail {
 }
 
 /// What a pass leaves for the host to read.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Readback {
     /// A classifier or cross-encoder: `[class][labels]` logits and activated scores.
     Scores {

@@ -29,10 +29,28 @@ pub struct Worked {
     pub waveform: std::collections::BTreeMap<String, pb::WaveformResolution>,
 }
 
+impl std::fmt::Debug for Worked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Worked")
+            .field("transcript", &self.transcript.is_some())
+            .field("diarization", &self.diarization.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 /// Runs recognition beside diarization.
 pub struct WorkStage {
     recogniser: Option<Arc<Recogniser>>,
     diarizer: Option<DiarizationStage<()>>,
+}
+
+impl std::fmt::Debug for WorkStage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkStage")
+            .field("recogniser", &self.recogniser.is_some())
+            .field("diarizer", &self.diarizer.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl WorkStage {

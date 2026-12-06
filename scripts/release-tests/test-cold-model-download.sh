@@ -97,15 +97,19 @@ DO_PURGE=0
 GROUP_TIMEOUT_S="${OT_COLD_CACHE_GROUP_TIMEOUT_S:-1800}"
 PROBE_TIMEOUT_S="${OT_COLD_CACHE_PROBE_TIMEOUT_S:-300}"
 DEADLINE_S="${OT_COLD_CACHE_DEADLINE_S:-5400}"
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
-        --yes)          ;;   # accepted for symmetry with A-C; nothing here needs confirming
-        --cleanup)      DO_CLEANUP=1 ;;
-        --list-groups)  DO_LIST=1 ;;
-        --dry-run)      DO_DRY_RUN=1 ;;
-        --purge-cache)  DO_PURGE=1 ;;
-        --help|-h)      sed -n '2,60p' "$0"; exit 0 ;;
-        *)              echo "unknown argument: $1" >&2; exit 2 ;;
+        --yes) ;; # accepted for symmetry with A-C; nothing here needs confirming
+        --cleanup) DO_CLEANUP=1 ;;
+        --list-groups) DO_LIST=1 ;;
+        --dry-run) DO_DRY_RUN=1 ;;
+        --purge-cache) DO_PURGE=1 ;;
+        --help | -h)
+            sed -n '2,60p' "$0"; exit 0
+            ;;
+        *)
+            echo "unknown argument: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
@@ -121,14 +125,14 @@ groups_from_script() {
     python3 "$ORACLE" groups "$DOWNLOADER_PY"
 }
 
-if (( DO_LIST )); then
+if ((DO_LIST)); then
     groups_from_script
     exit $?
 fi
 
 assert_own_root() {
     case "$(gr_realpath "$1")" in
-        "$OT_TEST_RUNS_DIR"/"${TEST_PROJECT_NAME}"-*|/tmp/ot-reltest-*) ;;
+        "$OT_TEST_RUNS_DIR"/"${TEST_PROJECT_NAME}"-* | /tmp/ot-reltest-*) ;;
         *) gr_die "refusing to remove under '$1': not a ${TEST_PROJECT_NAME} test root" ;;
     esac
 }
@@ -153,7 +157,7 @@ purge_cache_dirs() {
         ${blank[@]+"${blank[@]}"} --entrypoint rm -v "$root:/r" "$image_id" -rf /r/cache /r/hardlink
 }
 
-if (( DO_CLEANUP )); then
+if ((DO_CLEANUP)); then
     last="$(gr_last_test_root || true)"
     if [[ -n "${last:-}" && -d "$last" ]]; then
         purge_cache_dirs "$last" || true
@@ -170,7 +174,9 @@ IMAGE_OVERRIDDEN=0
 [[ -n "${DOWNLOADER_IMAGE:-}" ]] && IMAGE_OVERRIDDEN=1
 DOWNLOADER_IMAGE="${DOWNLOADER_IMAGE:-davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}}"
 
-all_groups="$(groups_from_script)" || { echo "cannot read DOWNLOAD_GROUPS from $DOWNLOADER_PY" >&2; exit 3; }
+all_groups="$(groups_from_script)" || {
+    echo "cannot read DOWNLOAD_GROUPS from $DOWNLOADER_PY" >&2; exit 3
+}
 if [[ -n "${OT_COLD_CACHE_GROUPS:-}" ]]; then
     selected="${OT_COLD_CACHE_GROUPS//,/$'\n'}"
 else
@@ -178,13 +184,13 @@ else
 fi
 mapfile -t GROUPS_TO_RUN < <(printf '%s\n' "$selected" | sed '/^$/d')
 
-if (( DO_PURGE )); then
+if ((DO_PURGE)); then
     # Keeps REPORT.md and the TSVs: they are the stage's evidence; only the weights go.
     purge_cache_dirs "$TEST_ROOT" && gr_ok "removed the cold cache under $TEST_ROOT (evidence kept)"
     exit $?
 fi
 
-if (( DO_DRY_RUN )); then
+if ((DO_DRY_RUN)); then
     echo "image:          $DOWNLOADER_IMAGE"
     echo "downloader:     $DOWNLOADER_PY"
     echo "WHISPER_MODEL:  $WHISPER_MODEL"
@@ -202,7 +208,7 @@ if [[ -n "$(ls -A "$TEST_ROOT" 2>/dev/null)" ]]; then
     exit 3
 fi
 mkdir -p "$TEST_ROOT/groups" "$TEST_ROOT/cache"
-printf '%s\n' "$all_groups" > "$TEST_ROOT/groups-expected.txt"
+printf '%s\n' "$all_groups" >"$TEST_ROOT/groups-expected.txt"
 CACHE="$TEST_ROOT/cache"
 SUBDIRS=(huggingface torch nltk_data sentence-transformers diar-native)
 for sub in "${SUBDIRS[@]}"; do mkdir -p "$CACHE/$sub"; done
@@ -213,25 +219,25 @@ if ! docker image inspect "$DOWNLOADER_IMAGE" >/dev/null 2>&1; then
     exit 3
 fi
 
-if (( IMAGE_OVERRIDDEN || SCRIPT_OVERRIDDEN )) || [[ -n "${OT_RELEASE_TEST_ALLOW_STALE_IMAGE:-}" ]]; then
+if ((IMAGE_OVERRIDDEN || SCRIPT_OVERRIDDEN)) || [[ -n "${OT_RELEASE_TEST_ALLOW_STALE_IMAGE:-}" ]]; then
     # Both are how an operator deliberately examines an image that is NOT this release (the
     # stale-image escape makes gr_assert_image_is_the_code_under_test return 0). Evidence
     # about that image is still evidence of failure, never of this release passing.
     echo "UNVERIFIED (DOWNLOADER_IMAGE/DOWNLOADER_PY override or OT_RELEASE_TEST_ALLOW_STALE_IMAGE): $DOWNLOADER_IMAGE" \
-        > "$TEST_ROOT/provenance.txt"
+        >"$TEST_ROOT/provenance.txt"
     gr_warn "image provenance UNVERIFIED — this run can report a failure but never a pass"
 elif ! git -C "$REPO_ROOT" diff --quiet HEAD -- scripts/download-models.py scripts/model_download 2>/dev/null; then
     # The working-tree copy is what gets mounted, so an uncommitted edit would be rehearsed and
     # recorded as this commit's downloader.
     echo "UNVERIFIED (scripts/download-models.py differs from HEAD): $DOWNLOADER_IMAGE" \
-        > "$TEST_ROOT/provenance.txt"
+        >"$TEST_ROOT/provenance.txt"
     gr_warn "scripts/download-models.py has uncommitted changes — this run can fail but never pass"
-elif ( gr_assert_image_is_the_code_under_test "$DOWNLOADER_IMAGE" \
-        "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)" ); then
+elif (gr_assert_image_is_the_code_under_test "$DOWNLOADER_IMAGE" \
+    "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"); then
     printf 'verified %s\ndownloader-blob %s\ndownloader-package-tree %s\n' "$DOWNLOADER_IMAGE" \
         "$(git -C "$REPO_ROOT" hash-object "$DOWNLOADER_PY")" \
         "$(git -C "$REPO_ROOT" rev-parse "HEAD:scripts/model_download" 2>/dev/null || echo '?')" \
-        > "$TEST_ROOT/provenance.txt"
+        >"$TEST_ROOT/provenance.txt"
 else
     exit 3
 fi
@@ -280,7 +286,7 @@ run_in_image() {
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
         -e DOWNLOAD_REDACTION_MODELS=true \
         "$@" || rc=$?
-    if (( rc == 124 || rc == 137 )); then
+    if ((rc == 124 || rc == 137)); then
         echo "[cold-cache] $name exceeded ${limit}s — stopping its container" >&2
         docker stop -t 10 "$cname" >/dev/null 2>&1 || true
         rc=124
@@ -323,19 +329,19 @@ CACHE_MOUNTS=(
 # oracle reports as not-measured — never as a pass.
 run_group() {
     local group="$1" started=$SECONDS rc=0 errors
-    if (( SECONDS >= DEADLINE_S )); then
+    if ((SECONDS >= DEADLINE_S)); then
         gr_warn "group '$group' not started: the ${DEADLINE_S}s run deadline has passed (NOT MEASURED)"
         return 0
     fi
     run_in_image "$group" "$GROUP_TIMEOUT_S" "${CACHE_MOUNTS[@]}" "$DOWNLOADER_IMAGE" \
-        python /app/download-models.py --only "$group" > "$TEST_ROOT/groups/$group.log" 2>&1 || rc=$?
+        python /app/download-models.py --only "$group" >"$TEST_ROOT/groups/$group.log" 2>&1 || rc=$?
     # The downloader's own error lines. It exits 0 on a 'partial' group; the oracle counts
     # these so that is a failure, not a pass.
     errors="$(grep -c '^❌' "$TEST_ROOT/groups/$group.log" || true)"
-    printf '%s\t%s\t%s\t%s\n' "$group" "$rc" "$(( SECONDS - started ))" "${errors:-0}" \
-        > "$TEST_ROOT/groups/$group.row"
-    if (( rc == 0 )); then
-        gr_ok "group '$group' exited 0 ($(( SECONDS - started ))s)"
+    printf '%s\t%s\t%s\t%s\n' "$group" "$rc" "$((SECONDS - started))" "${errors:-0}" \
+        >"$TEST_ROOT/groups/$group.row"
+    if ((rc == 0)); then
+        gr_ok "group '$group' exited 0 ($((SECONDS - started))s)"
     else
         # Diagnostics first, while they exist: the log is the only record of why.
         gr_warn "group '$group' exited $rc — last lines of $TEST_ROOT/groups/$group.log:"
@@ -353,7 +359,7 @@ BACKGROUND_GROUPS=" diar-native "
 background_pids=()
 started_background=0
 start_background_groups() {
-    (( started_background )) && return 0
+    ((started_background)) && return 0
     started_background=1
     local g
     for g in "${GROUPS_TO_RUN[@]}"; do
@@ -371,10 +377,10 @@ for group in "${GROUPS_TO_RUN[@]}"; do
     [[ "$group" == "pyannote" ]] && start_background_groups
 done
 for pid in "${background_pids[@]}"; do wait "$pid" || true; done
-: > "$TEST_ROOT/groups.tsv"
+: >"$TEST_ROOT/groups.tsv"
 for group in "${GROUPS_TO_RUN[@]}"; do
     if [[ -f "$TEST_ROOT/groups/$group.row" ]]; then
-        cat "$TEST_ROOT/groups/$group.row" >> "$TEST_ROOT/groups.tsv"
+        cat "$TEST_ROOT/groups/$group.row" >>"$TEST_ROOT/groups.tsv"
     fi
 done
 
@@ -384,14 +390,17 @@ import os
 from app.core.local_asr_catalog import canonical_id, get
 entry = get(canonical_id(os.environ["WHISPER_MODEL"]) or "")
 print(entry.repo_id if entry else "")' 2>/dev/null | tail -1 || true)"
-selected_csv="$(IFS=,; echo "${GROUPS_TO_RUN[*]}")"
+selected_csv="$(
+    IFS=,
+    echo "${GROUPS_TO_RUN[*]}"
+)"
 verify_rc=0
 python3 "$ORACLE" verify --cache "$CACHE" --groups "$selected_csv" \
     --whisper-repo "$whisper_repo" \
-    > "$TEST_ROOT/artifacts.tsv" || verify_rc=$?
+    >"$TEST_ROOT/artifacts.tsv" || verify_rc=$?
 while IFS=$'\t' read -r g verdict detail; do
     if [[ "$verdict" == "pass" ]]; then gr_ok "artifacts: $g"; else gr_warn "artifacts: $g — $detail"; fi
-done < "$TEST_ROOT/artifacts.tsv"
+done <"$TEST_ROOT/artifacts.tsv"
 
 # ─── 3. nltk on a hardlink-seeded cache ─────────────────────────────────────
 hardlink_leg() {
@@ -404,8 +413,8 @@ hardlink_leg() {
     # Link a private COPY, never $src: hardlinking the cold cache itself raised st_nlink on the
     # tree Scenario A then seeds from, and a death between here and the rm below left it that
     # way. The EXIT trap removes $TEST_ROOT/hardlink on every path.
-    if ! cp -a "$src" "$TEST_ROOT/hardlink/orig" 2>/dev/null \
-        || ! cp -al "$TEST_ROOT/hardlink/orig" "$dst" 2>/dev/null; then
+    if ! cp -a "$src" "$TEST_ROOT/hardlink/orig" 2>/dev/null ||
+        ! cp -al "$TEST_ROOT/hardlink/orig" "$dst" 2>/dev/null; then
         printf 'not-measured\tcp -al could not hardlink %s (protected_hardlinks?)\n' "$src"
         return
     fi
@@ -413,36 +422,36 @@ hardlink_leg() {
     run_in_image nltk-hardlinked "$PROBE_TIMEOUT_S" -v "$dst:/home/appuser/.cache/nltk_data" \
         -v "$DOWNLOADER_PY:/app/download-models.py:ro" \
         -v "$(dirname "$DOWNLOADER_PY")/model_download:/app/model_download:ro" "$DOWNLOADER_IMAGE" \
-        python /app/download-models.py --only nltk > "$log" 2>&1 || rc=$?
+        python /app/download-models.py --only nltk >"$log" 2>&1 || rc=$?
     local linked=0
-    while IFS= read -r -d '' _; do linked=$(( linked + 1 )); done \
+    while IFS= read -r -d '' _; do linked=$((linked + 1)); done \
         < <(find "$dst" -type f -links +1 -print0 2>/dev/null)
-    if (( rc == 124 )); then
+    if ((rc == 124)); then
         printf 'fail\tthe nltk group hung on a hardlinked cache (%ss deadline)\n' "$PROBE_TIMEOUT_S"
-    elif (( rc != 0 )); then
+    elif ((rc != 0)); then
         # A loud failure counts only when EVERY package failure is nltk's pathsec refusal of a
         # multiply-linked file under nltk_data. Any other cause is a different bug.
         local failures refusals
         failures="$(grep -c 'Failed to download [a-z_]*:' "$log" || true)"
         refusals="$(grep -c 'Failed to download [a-z_]*: Security Violation \[pathsec\.open\]: refusing multiply-linked file .*nltk_data' "$log" || true)"
-        if (( failures > 0 && failures == refusals )); then
+        if ((failures > 0 && failures == refusals)); then
             printf 'pass\texited %s; all %s package failure(s) are the pathsec refusal (fails loudly)\n' "$rc" "$failures"
         else
             printf 'fail\texited %s; %s of %s package failure(s) are the pathsec refusal (%s)\n' \
                 "$rc" "$refusals" "$failures" "$log"
         fi
-    elif (( linked > 0 )); then
+    elif ((linked > 0)); then
         printf 'fail\texited 0 but left %s multiply-linked file(s): nltk >= 3.10 refuses them at runtime\n' "$linked"
     elif run_in_image nltk-load "$PROBE_TIMEOUT_S" -v "$dst:/home/appuser/.cache/nltk_data" "$DOWNLOADER_IMAGE" \
-            python -c 'import nltk; nltk.data.path.insert(0, "/home/appuser/.cache/nltk_data"); nltk.sent_tokenize("One. Two.")' \
-            >> "$log" 2>&1; then
+        python -c 'import nltk; nltk.data.path.insert(0, "/home/appuser/.cache/nltk_data"); nltk.sent_tokenize("One. Two.")' \
+        >>"$log" 2>&1; then
         printf 'pass\texited 0 and repaired the links; the corpus loads\n'
     else
         printf 'fail\texited 0 but the corpus does not load (%s)\n' "$log"
     fi
     rm -rf "$TEST_ROOT/hardlink"
 }
-hardlink_leg > "$TEST_ROOT/hardlink.tsv"
+hardlink_leg >"$TEST_ROOT/hardlink.tsv"
 hl_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion nltk-hardlink)"
 hl_verdict="${hl_v%%$'\t'*}"
 hl_detail="${hl_v#*$'\t'}"
@@ -466,12 +475,12 @@ weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
     echo
     echo "| group | rc | seconds |"
     echo "|---|---|---|"
-    while IFS=$'\t' read -r g rc secs; do echo "| $g | $rc | $secs |"; done < "$TEST_ROOT/groups.tsv"
-} > "$TEST_ROOT/REPORT.md"
+    while IFS=$'\t' read -r g rc secs; do echo "| $g | $rc | $secs |"; done <"$TEST_ROOT/groups.tsv"
+} >"$TEST_ROOT/REPORT.md"
 gr_log "report: $TEST_ROOT/REPORT.md"
 
-if [[ "${download_v%%$'\t'*}" == "pass" && "${weights_v%%$'\t'*}" == "pass" \
-      && "$hl_verdict" == "pass" && $verify_rc -eq 0 ]]; then
+if [[ "${download_v%%$'\t'*}" == "pass" && "${weights_v%%$'\t'*}" == "pass" &&
+    "$hl_verdict" == "pass" && $verify_rc -eq 0 ]]; then
     gr_ok "Scenario D passed"
     exit 0
 fi

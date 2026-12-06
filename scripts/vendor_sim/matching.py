@@ -22,6 +22,8 @@ Key = tuple[str, str]  # (recording id, participant id)
 
 @dataclass(frozen=True, slots=True)
 class Match:
+    """The participant a vector matched, with its cosine and confidence band."""
+
     participant: str
     cosine: float
     band: str

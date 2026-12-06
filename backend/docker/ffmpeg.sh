@@ -28,36 +28,36 @@ FFMPEG_PREFIX="/opt/ffmpeg"
 FFMPEG_URL="https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
 
 CONFIGURE_FLAGS=(
-  "--prefix=${FFMPEG_PREFIX}"
-  --enable-gpl
-  --enable-version3
-  --enable-shared
-  --disable-static
-  # Nothing is picked up just because a header happens to be installed: every external
-  # library below is named, so the build is the same on every base image.
-  --disable-autodetect
-  --toolchain=hardened
-  --disable-debug
-  --disable-doc
-  --disable-ffplay
-  --enable-openssl
-  --enable-libx264
-  --enable-libmp3lame
-  --enable-libdav1d
-  --enable-libwebp
-  --enable-zlib
-  --enable-bzlib
-  --enable-lzma
-  --enable-iconv
+    "--prefix=${FFMPEG_PREFIX}"
+    --enable-gpl
+    --enable-version3
+    --enable-shared
+    --disable-static
+    # Nothing is picked up just because a header happens to be installed: every external
+    # library below is named, so the build is the same on every base image.
+    --disable-autodetect
+    --toolchain=hardened
+    --disable-debug
+    --disable-doc
+    --disable-ffplay
+    --enable-openssl
+    --enable-libx264
+    --enable-libmp3lame
+    --enable-libdav1d
+    --enable-libwebp
+    --enable-zlib
+    --enable-bzlib
+    --enable-lzma
+    --enable-iconv
 )
 
 # Package names are identical on Debian trixie and Ubuntu 24.04 (the Blackwell base).
 BUILD_PACKAGES=(
-  build-essential ca-certificates curl nasm pkg-config xz-utils
-  libx264-dev libmp3lame-dev libdav1d-dev libwebp-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev
+    build-essential ca-certificates curl nasm pkg-config xz-utils
+    libx264-dev libmp3lame-dev libdav1d-dev libwebp-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev
 )
 RUNTIME_PACKAGES=(
-  libx264-164 libmp3lame0 libdav1d7 libwebp7 libwebpmux3 libssl3t64 zlib1g libbz2-1.0 liblzma5
+    libx264-164 libmp3lame0 libdav1d7 libwebp7 libwebpmux3 libssl3t64 zlib1g libbz2-1.0 liblzma5
 )
 
 # Encoders the application asks for by name. `verify` fails the image build if one is missing:
@@ -68,7 +68,7 @@ RUNTIME_PACKAGES=(
 REQUIRED_ENCODERS=(libwebp mjpeg png libx264 aac libmp3lame pcm_s16le)
 
 usage() {
-  cat <<EOF
+    cat <<EOF
 Usage: $(basename "$0") <command>
 
 Commands:
@@ -89,137 +89,137 @@ EOF
 }
 
 die() {
-  echo "ffmpeg.sh: $*" >&2
-  exit 1
+    echo "ffmpeg.sh: $*" >&2
+    exit 1
 }
 
 cmd_build() {
-  local work
-  work="$(mktemp -d)"
-  curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz" "$FFMPEG_URL"
-  echo "${FFMPEG_SHA256}  ${work}/ffmpeg.tar.xz" | sha256sum -c -
-  tar -C "$work" -xJf "${work}/ffmpeg.tar.xz"
-  (
-    cd "${work}/ffmpeg-${FFMPEG_VERSION}"
-    ./configure "${CONFIGURE_FLAGS[@]}"
-    make -j"$(nproc)"
-    make install
-    # The GPL travels with the binaries: the licence texts plus where the unmodified
-    # corresponding source is and how it was configured.
-    local doc="${FFMPEG_PREFIX}/share/doc/ffmpeg"
-    mkdir -p "$doc"
-    cp LICENSE.md COPYING.GPLv2 COPYING.GPLv3 COPYING.LGPLv2.1 COPYING.LGPLv3 "$doc/"
-    {
-      echo "FFmpeg ${FFMPEG_VERSION}, unmodified upstream release"
-      echo "source: ${FFMPEG_URL}"
-      echo "sha256: ${FFMPEG_SHA256}"
-      echo "signed by: ${FFMPEG_SIGNING_KEY_FPR}"
-      echo "configure: ${CONFIGURE_FLAGS[*]}"
-    } > "${doc}/SOURCE"
-  )
-  rm -rf "$work"
+    local work
+    work="$(mktemp -d)"
+    curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz" "$FFMPEG_URL"
+    echo "${FFMPEG_SHA256}  ${work}/ffmpeg.tar.xz" | sha256sum -c -
+    tar -C "$work" -xJf "${work}/ffmpeg.tar.xz"
+    (
+        cd "${work}/ffmpeg-${FFMPEG_VERSION}"
+        ./configure "${CONFIGURE_FLAGS[@]}"
+        make -j"$(nproc)"
+        make install
+        # The GPL travels with the binaries: the licence texts plus where the unmodified
+        # corresponding source is and how it was configured.
+        local doc="${FFMPEG_PREFIX}/share/doc/ffmpeg"
+        mkdir -p "$doc"
+        cp LICENSE.md COPYING.GPLv2 COPYING.GPLv3 COPYING.LGPLv2.1 COPYING.LGPLv3 "$doc/"
+        {
+            echo "FFmpeg ${FFMPEG_VERSION}, unmodified upstream release"
+            echo "source: ${FFMPEG_URL}"
+            echo "sha256: ${FFMPEG_SHA256}"
+            echo "signed by: ${FFMPEG_SIGNING_KEY_FPR}"
+            echo "configure: ${CONFIGURE_FLAGS[*]}"
+        } >"${doc}/SOURCE"
+    )
+    rm -rf "$work"
 }
 
 cmd_register() {
-  [[ -x "${FFMPEG_PREFIX}/bin/ffmpeg" ]] || die "${FFMPEG_PREFIX}/bin/ffmpeg is missing"
-  echo "${FFMPEG_PREFIX}/lib" > /etc/ld.so.conf.d/opentranscribe-ffmpeg.conf
-  ldconfig
-  ln -sf "${FFMPEG_PREFIX}/bin/ffmpeg" /usr/local/bin/ffmpeg
-  ln -sf "${FFMPEG_PREFIX}/bin/ffprobe" /usr/local/bin/ffprobe
+    [[ -x "${FFMPEG_PREFIX}/bin/ffmpeg" ]] || die "${FFMPEG_PREFIX}/bin/ffmpeg is missing"
+    echo "${FFMPEG_PREFIX}/lib" >/etc/ld.so.conf.d/opentranscribe-ffmpeg.conf
+    ldconfig
+    ln -sf "${FFMPEG_PREFIX}/bin/ffmpeg" /usr/local/bin/ffmpeg
+    ln -sf "${FFMPEG_PREFIX}/bin/ffprobe" /usr/local/bin/ffprobe
 }
 
 # Prints "<object>: <missing soname>" for every unresolved NEEDED entry under the given paths.
 unresolved_libs() {
-  local obj
-  for obj in "$@"; do
-    ldd "$obj" 2>/dev/null | awk -v o="$obj" '/not found/ {print o ": " $1}'
-  done
+    local obj
+    for obj in "$@"; do
+        ldd "$obj" 2>/dev/null | awk -v o="$obj" '/not found/ {print o ": " $1}'
+    done
 }
 
 # Every PyAV in the image must link this tree: no wheel-bundled av.libs/ copy, and every
 # extension module that links libavcodec resolves it under FFMPEG_PREFIX.
 verify_pyav() {
-  local avlibs av_ext linked exts=0 ours=0
-  avlibs="$(find / -xdev -type d -name av.libs -path '*-packages/*' 2>/dev/null || true)"
-  [[ -z "$avlibs" ]] || die "PyAV ships its own FFmpeg in:"$'\n'"${avlibs}"
-  while IFS= read -r av_ext; do
-    [[ -n "$av_ext" ]] || continue
-    exts=$((exts + 1))
-    linked="$(ldd "$av_ext" | awk '/libavcodec/ {print $3}')"
-    [[ -n "$linked" ]] || continue
-    [[ "$linked" == "${FFMPEG_PREFIX}/lib/"* ]] || die "${av_ext} links ${linked}, not ${FFMPEG_PREFIX}"
-    ours=$((ours + 1))
-  done < <(find / -xdev -path '*-packages/av/*.so' -type f 2>/dev/null || true)
-  if ((exts > 0 && ours == 0)); then
-    die "found ${exts} PyAV extension modules and none links libavcodec"
-  fi
-  echo "ffmpeg.sh: ${ours} of ${exts} PyAV extension modules link ${FFMPEG_PREFIX}"
+    local avlibs av_ext linked exts=0 ours=0
+    avlibs="$(find / -xdev -type d -name av.libs -path '*-packages/*' 2>/dev/null || true)"
+    [[ -z "$avlibs" ]] || die "PyAV ships its own FFmpeg in:"$'\n'"${avlibs}"
+    while IFS= read -r av_ext; do
+        [[ -n "$av_ext" ]] || continue
+        exts=$((exts + 1))
+        linked="$(ldd "$av_ext" | awk '/libavcodec/ {print $3}')"
+        [[ -n "$linked" ]] || continue
+        [[ "$linked" == "${FFMPEG_PREFIX}/lib/"* ]] || die "${av_ext} links ${linked}, not ${FFMPEG_PREFIX}"
+        ours=$((ours + 1))
+    done < <(find / -xdev -path '*-packages/av/*.so' -type f 2>/dev/null || true)
+    if ((exts > 0 && ours == 0)); then
+        die "found ${exts} PyAV extension modules and none links libavcodec"
+    fi
+    echo "ffmpeg.sh: ${ours} of ${exts} PyAV extension modules link ${FFMPEG_PREFIX}"
 }
 
 cmd_verify() {
-  local first missing distro
-  # Captured whole and cut in the shell: `| head -n 1` under pipefail can SIGPIPE ffmpeg.
-  first="$(ffmpeg -hide_banner -version)"
-  first="${first%%$'\n'*}"
-  [[ "$first" == "ffmpeg version ${FFMPEG_VERSION} "* ]] || die "ffmpeg on PATH reports: ${first}"
+    local first missing distro
+    # Captured whole and cut in the shell: `| head -n 1` under pipefail can SIGPIPE ffmpeg.
+    first="$(ffmpeg -hide_banner -version)"
+    first="${first%%$'\n'*}"
+    [[ "$first" == "ffmpeg version ${FFMPEG_VERSION} "* ]] || die "ffmpeg on PATH reports: ${first}"
 
-  missing="$(unresolved_libs "${FFMPEG_PREFIX}"/bin/* "${FFMPEG_PREFIX}"/lib/*.so.*)"
-  [[ -z "$missing" ]] || die "unresolved libraries:"$'\n'"${missing}"
+    missing="$(unresolved_libs "${FFMPEG_PREFIX}"/bin/* "${FFMPEG_PREFIX}"/lib/*.so.*)"
+    [[ -z "$missing" ]] || die "unresolved libraries:"$'\n'"${missing}"
 
-  local encoders enc
-  encoders="$(ffmpeg -hide_banner -encoders)"
-  for enc in "${REQUIRED_ENCODERS[@]}"; do
-    [[ "$encoders" == *" ${enc} "* ]] || die "required encoder ${enc} is not built in"
-  done
+    local encoders enc
+    encoders="$(ffmpeg -hide_banner -encoders)"
+    for enc in "${REQUIRED_ENCODERS[@]}"; do
+        [[ "$encoders" == *" ${enc} "* ]] || die "required encoder ${enc} is not built in"
+    done
 
-  distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"
-  [[ -z "$distro" ]] || die "distro FFmpeg packages are installed:"$'\n'"${distro}"
+    distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"
+    [[ -z "$distro" ]] || die "distro FFmpeg packages are installed:"$'\n'"${distro}"
 
-  verify_pyav
-  echo "ffmpeg.sh: verified FFmpeg ${FFMPEG_VERSION} at ${FFMPEG_PREFIX}"
+    verify_pyav
+    echo "ffmpeg.sh: verified FFmpeg ${FFMPEG_VERSION} at ${FFMPEG_PREFIX}"
 }
 
 # A subshell body, so the EXIT trap cleans up on every path without leaking into main.
 cmd_check_signature() (
-  local work signer actual
-  command -v gpg >/dev/null || die "gpg is required"
-  work="$(mktemp -d)"
-  trap 'rm -rf "$work"' EXIT
-  mkdir -m 700 "${work}/gnupg"
-  curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz" "$FFMPEG_URL"
-  curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz.asc" "${FFMPEG_URL}.asc"
-  curl -fsSL --retry 3 -o "${work}/ffmpeg-devel.asc" "https://ffmpeg.org/ffmpeg-devel.asc"
-  GNUPGHOME="${work}/gnupg" gpg --batch --quiet --import "${work}/ffmpeg-devel.asc"
-  signer="$(GNUPGHOME="${work}/gnupg" gpg --batch --status-fd 1 \
-    --verify "${work}/ffmpeg.tar.xz.asc" "${work}/ffmpeg.tar.xz" 2>/dev/null \
-    | awk '$2 == "VALIDSIG" {print $3}')"
-  [[ "$signer" == "${FFMPEG_SIGNING_KEY_FPR// /}" ]] \
-    || die "signature not valid for ${FFMPEG_SIGNING_KEY_FPR} (signer: ${signer:-none})"
-  actual="$(sha256sum "${work}/ffmpeg.tar.xz")"
-  actual="${actual%% *}"
-  echo "signature: valid, key ${signer}"
-  echo "sha256:    ${actual}"
-  [[ "$actual" == "$FFMPEG_SHA256" ]] || die "sha256 differs from the pin ${FFMPEG_SHA256}"
-  echo "pin:       matches"
+    local work signer actual
+    command -v gpg >/dev/null || die "gpg is required"
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    mkdir -m 700 "${work}/gnupg"
+    curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz" "$FFMPEG_URL"
+    curl -fsSL --retry 3 -o "${work}/ffmpeg.tar.xz.asc" "${FFMPEG_URL}.asc"
+    curl -fsSL --retry 3 -o "${work}/ffmpeg-devel.asc" "https://ffmpeg.org/ffmpeg-devel.asc"
+    GNUPGHOME="${work}/gnupg" gpg --batch --quiet --import "${work}/ffmpeg-devel.asc"
+    signer="$(GNUPGHOME="${work}/gnupg" gpg --batch --status-fd 1 \
+        --verify "${work}/ffmpeg.tar.xz.asc" "${work}/ffmpeg.tar.xz" 2>/dev/null |
+        awk '$2 == "VALIDSIG" {print $3}')"
+    [[ "$signer" == "${FFMPEG_SIGNING_KEY_FPR// /}" ]] ||
+        die "signature not valid for ${FFMPEG_SIGNING_KEY_FPR} (signer: ${signer:-none})"
+    actual="$(sha256sum "${work}/ffmpeg.tar.xz")"
+    actual="${actual%% *}"
+    echo "signature: valid, key ${signer}"
+    echo "sha256:    ${actual}"
+    [[ "$actual" == "$FFMPEG_SHA256" ]] || die "sha256 differs from the pin ${FFMPEG_SHA256}"
+    echo "pin:       matches"
 )
 
 main() {
-  case "${1:-}" in
-    build-packages) printf '%s\n' "${BUILD_PACKAGES[@]}" ;;
-    runtime-packages) printf '%s\n' "${RUNTIME_PACKAGES[@]}" ;;
-    install-build-packages) apt-get install -y --no-install-recommends "${BUILD_PACKAGES[@]}" ;;
-    install-runtime-packages) apt-get install -y --no-install-recommends "${RUNTIME_PACKAGES[@]}" ;;
-    build) cmd_build ;;
-    register) cmd_register ;;
-    verify) cmd_verify ;;
-    check-signature) cmd_check_signature ;;
-    version) echo "$FFMPEG_VERSION" ;;
-    -h | --help) usage ;;
-    *)
-      usage >&2
-      exit 2
-      ;;
-  esac
+    case "${1:-}" in
+        build-packages) printf '%s\n' "${BUILD_PACKAGES[@]}" ;;
+        runtime-packages) printf '%s\n' "${RUNTIME_PACKAGES[@]}" ;;
+        install-build-packages) apt-get install -y --no-install-recommends "${BUILD_PACKAGES[@]}" ;;
+        install-runtime-packages) apt-get install -y --no-install-recommends "${RUNTIME_PACKAGES[@]}" ;;
+        build) cmd_build ;;
+        register) cmd_register ;;
+        verify) cmd_verify ;;
+        check-signature) cmd_check_signature ;;
+        version) echo "$FFMPEG_VERSION" ;;
+        -h | --help) usage ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
 }
 
 main "$@"

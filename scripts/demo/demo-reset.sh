@@ -35,8 +35,12 @@ DRY_RUN=0
 case "${1:-}" in
     --dry-run) DRY_RUN=1 ;;
     "") ;;
-    -h | --help) sed -n '2,29p' "$0"; exit 0 ;;
-    *) echo "unknown argument: $1" >&2; exit 2 ;;
+    -h | --help)
+        sed -n '2,29p' "$0"; exit 0
+        ;;
+    *)
+        echo "unknown argument: $1" >&2; exit 2
+        ;;
 esac
 
 INSTALL_DIR="${DEMO_INSTALL_DIR:-$PWD}"
@@ -44,7 +48,9 @@ UP_TIMEOUT="${DEMO_UP_TIMEOUT:-900}"
 SEED_BUNDLE="${DEMO_SEED_BUNDLE:-}"
 
 cd "$INSTALL_DIR"
-[ -x ./opentranscribe.sh ] || { echo "not an install directory: $INSTALL_DIR" >&2; exit 2; }
+[ -x ./opentranscribe.sh ] || {
+    echo "not an install directory: $INSTALL_DIR" >&2; exit 2
+}
 if [ -z "$SEED_BUNDLE" ] || [ ! -f "$SEED_BUNDLE/manifest.json" ]; then
     echo "DEMO_SEED_BUNDLE must name a seed bundle directory (with manifest.json)" >&2
     exit 2
@@ -58,7 +64,9 @@ run() {
 # The upgrade script already holds the lock when it calls us; inherit it then.
 if [ -z "${DEMO_LOCK_HELD:-}" ]; then
     exec 9>"$INSTALL_DIR/.demo.lock"
-    flock -n 9 || { echo "another demo reset or upgrade is running" >&2; exit 3; }
+    flock -n 9 || {
+        echo "another demo reset or upgrade is running" >&2; exit 3
+    }
 fi
 
 # Before any docker mutation: `down -v` below deletes every volume of the project compose picks.
@@ -71,7 +79,9 @@ demo_assert_target || exit "$?"
 read -r -a FILES <<<"$(./opentranscribe.sh compose-files)"
 case " ${FILES[*]} " in
     *" docker-compose.demo.yml "*) ;;
-    *) echo "the demo overlay is not in the compose chain (is DEMO_MODE=true in .env?)" >&2; exit 2 ;;
+    *)
+        echo "the demo overlay is not in the compose chain (is DEMO_MODE=true in .env?)" >&2; exit 2
+        ;;
 esac
 
 # The seed creates the shared account from these; refuse before anything is stopped or

@@ -23,11 +23,11 @@ _ot_cred_raw() {
 ot_service_credential_problems() {
     local env_file="${1:-.env}" env_name flower storage kms optout key
     env_name=$(_ot_cred_raw ENVIRONMENT "$env_file" | tr '[:upper:]' '[:lower:]')
-    case "$env_name" in development|dev|testing|test|local) return 0 ;; esac
+    case "$env_name" in development | dev | testing | test | local) return 0 ;; esac
 
     flower=$(_ot_cred_raw FLOWER_PASSWORD "$env_file" | tr '[:upper:]' '[:lower:]')
     case "$flower" in
-        ""|flower|changeme|*change_me*) echo "FLOWER_PASSWORD is unset or a known default" ;;
+        "" | flower | changeme | *change_me*) echo "FLOWER_PASSWORD is unset or a known default" ;;
     esac
 
     storage=$(_ot_cred_raw STORAGE_BACKEND "$env_file" | tr '[:upper:]' '[:lower:]')
@@ -37,14 +37,18 @@ ot_service_credential_problems() {
     key=$(_ot_cred_raw MINIO_KMS_SECRET_KEY "$env_file" | tr '[:upper:]' '[:lower:]')
     if [ -z "$storage" ] || [ "$storage" = "minio" ]; then
         case "${kms:-on}" in
-            on|true|1)
-                case "$key" in ""|*change_me*)
-                    echo "MINIO_KMS_SECRET_KEY is unset or a placeholder while MINIO_KMS encryption is on (bundled MinIO cannot start)" ;;
-                esac ;;
+            on | true | 1)
+                case "$key" in "" | *change_me*)
+                    echo "MINIO_KMS_SECRET_KEY is unset or a placeholder while MINIO_KMS encryption is on (bundled MinIO cannot start)"
+                    ;;
+                esac
+                ;;
             *)
-                case "$optout" in true|1|yes|on) ;; *)
-                    echo "MINIO_KMS_AUTO_ENCRYPTION is not 'on' (bundled MinIO would store objects unencrypted)" ;;
-                esac ;;
+                case "$optout" in true | 1 | yes | on) ;; *)
+                    echo "MINIO_KMS_AUTO_ENCRYPTION is not 'on' (bundled MinIO would store objects unencrypted)"
+                    ;;
+                esac
+                ;;
         esac
     fi
 }
@@ -55,12 +59,13 @@ ot_require_service_credentials() {
     problems=$(ot_service_credential_problems "${1:-.env}")
     [ -z "$problems" ] && return 0
     echo "❌ Your .env does not satisfy the production startup checks:"
-    while IFS= read -r line; do echo "   • $line"; done <<< "$problems"
+    while IFS= read -r line; do echo "   • $line"; done <<<"$problems"
     echo "   Refusing to continue: the backend would refuse to start. Nothing was changed."
     echo ""
     case "$problems" in *FLOWER_PASSWORD*)
         echo "Add a strong Flower dashboard password to .env:"
-        echo "  FLOWER_PASSWORD=<output of: openssl rand -hex 16>" ;;
+        echo "  FLOWER_PASSWORD=<output of: openssl rand -hex 16>"
+        ;;
     esac
     case "$problems" in *MINIO_KMS*)
         echo "Turn on object-store encryption by adding to .env:"
@@ -70,7 +75,8 @@ ot_require_service_credentials() {
         echo "  become permanently unreadable. Objects already stored unencrypted stay readable."
         echo "Or, to knowingly store objects unencrypted, add both:"
         echo "  MINIO_KMS_AUTO_ENCRYPTION=off"
-        echo "  ALLOW_UNENCRYPTED_OBJECT_STORE=true" ;;
+        echo "  ALLOW_UNENCRYPTED_OBJECT_STORE=true"
+        ;;
     esac
     return 1
 }

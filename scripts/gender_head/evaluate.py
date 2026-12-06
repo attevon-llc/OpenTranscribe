@@ -25,6 +25,8 @@ ACCEPTANCE_SEX = {'karpathy:Andrej Karpathy': 'M', 'karpathy:Sarah Guo': 'F'}
 
 @dataclass(frozen=True, slots=True)
 class PairResult:
+    """The head's score for one reference speaker of one recording."""
+
     recording: str
     ref_speaker: str
     participant: str
@@ -35,10 +37,12 @@ class PairResult:
 
     @property
     def confidence(self) -> float:
+        """Return the probability of the predicted class."""
         return max(self.p_male, 1.0 - self.p_male)
 
     @property
     def argmax(self) -> str:
+        """Return the predicted sex, ``'M'`` or ``'F'``."""
         return 'M' if self.p_male >= 0.5 else 'F'
 
 

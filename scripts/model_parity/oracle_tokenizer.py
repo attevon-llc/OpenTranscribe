@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tokenizer goldens for ``ot-engine-text`` (RF-T1): ids, masks, types and code point offsets.
+r"""Tokenizer goldens for ``ot-engine-text`` (RF-T1): ids, masks, types and code point offsets.
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/model_parity/oracle_tokenizer.py \\

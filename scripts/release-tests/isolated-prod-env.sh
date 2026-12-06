@@ -52,21 +52,48 @@ source "$REPO_ROOT/scripts/lib/model-cache-dir.sh"
 # shellcheck source=scripts/release/fresh-stack-lib.sh
 source "$REPO_ROOT/scripts/release/fresh-stack-lib.sh"
 
-[[ $# -ge 2 ]] || { sed -n 3,38p "$0"; exit 2; }
-ACTION="$1"; MODE="$2"; shift 2
-[[ "$ACTION" == prepare || "$ACTION" == run ]] || { err "unknown action: $ACTION"; exit 2; }
-[[ "$MODE" == pki || "$MODE" == demo ]] || { err "mode must be pki or demo"; exit 2; }
+[[ $# -ge 2 ]] || {
+    sed -n 3,38p "$0"; exit 2
+}
+ACTION="$1"
+MODE="$2"; shift 2
+[[ "$ACTION" == prepare || "$ACTION" == run ]] || {
+    err "unknown action: $ACTION"; exit 2
+}
+[[ "$MODE" == pki || "$MODE" == demo ]] || {
+    err "mode must be pki or demo"; exit 2
+}
 
-NAME="prodenv-$MODE"; OFFSET=""; KEEP=false; BUNDLE=""; DIR=""; EXTRA=()
+NAME="prodenv-$MODE"
+OFFSET=""
+KEEP=false
+BUNDLE=""
+DIR=""
+EXTRA=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --name)        NAME="$2"; shift 2 ;;
-        --port-offset) OFFSET="$2"; shift 2 ;;
-        --keep-stack)  KEEP=true; shift ;;
-        --bundle)      BUNDLE="$2"; shift 2 ;;
-        --dir)         DIR="$2"; shift 2 ;;
-        --)            shift; EXTRA=("$@"); break ;;
-        *) err "unknown option: $1"; exit 2 ;;
+        --name)
+            NAME="$2"; shift 2
+            ;;
+        --port-offset)
+            OFFSET="$2"; shift 2
+            ;;
+        --keep-stack)
+            KEEP=true; shift
+            ;;
+        --bundle)
+            BUNDLE="$2"; shift 2
+            ;;
+        --dir)
+            DIR="$2"; shift 2
+            ;;
+        --)
+            shift
+            EXTRA=("$@"); break
+            ;;
+        *)
+            err "unknown option: $1"; exit 2
+            ;;
     esac
 done
 
@@ -85,7 +112,7 @@ for i, line in enumerate(lines):
 open(path, "w").write("\n".join(lines) + "\n")
 PY
     else
-        echo "${key}=${value}" >> "$file"
+        echo "${key}=${value}" >>"$file"
     fi
 }
 
@@ -122,20 +149,26 @@ prepare_tree() {
     # tree it builds, and stack_target's code=image check refuses 'unknown' (a copied tree has
     # no .git). --shared borrows the object store, so the clone is cheap. Tracked files only:
     # no .env, no gitignored operator state.
-    git clone -q --shared --no-checkout "$REPO_ROOT" "$tree" \
-        && git -C "$tree" checkout -q --detach "$SOURCE_SHA" \
-        || { err "could not clone $SOURCE_SHA into $tree"; return 1; }
+    git clone -q --shared --no-checkout "$REPO_ROOT" "$tree" &&
+        git -C "$tree" checkout -q --detach "$SOURCE_SHA" ||
+        {
+            err "could not clone $SOURCE_SHA into $tree"; return 1
+        }
     # frontend/static/fonts is gitignored, so the clone has none and stack_target's
     # asset:frontend-fonts (and the PKI e2e preflight) refuse. Same provisioning as
     # scripts/e2e/styling-ab.sh: copy the checkout's fonts; fall back to the project's own
     # `npm run setup-fonts`. Never operator state: fonts are public assets.
     if compgen -G "$REPO_ROOT/frontend/static/fonts/*.woff2" >/dev/null; then
-        mkdir -p "$tree/frontend/static" \
-            && cp -a "$REPO_ROOT/frontend/static/fonts" "$tree/frontend/static/fonts" \
-            || { err "could not copy frontend fonts"; return 1; }
+        mkdir -p "$tree/frontend/static" &&
+            cp -a "$REPO_ROOT/frontend/static/fonts" "$tree/frontend/static/fonts" ||
+            {
+                err "could not copy frontend fonts"; return 1
+            }
     else
-        (cd "$tree/frontend" && npm ci --ignore-scripts --silent >/dev/null 2>&1 && npm run --silent setup-fonts >/dev/null 2>&1) \
-            || { err "no fonts in $REPO_ROOT and npm run setup-fonts failed"; return 1; }
+        (cd "$tree/frontend" && npm ci --ignore-scripts --silent >/dev/null 2>&1 && npm run --silent setup-fonts >/dev/null 2>&1) ||
+            {
+                err "no fonts in $REPO_ROOT and npm run setup-fonts failed"; return 1
+            }
     fi
     local env="$tree/.env"
     cp "$tree/.env.example" "$env"
@@ -158,11 +191,15 @@ prepare_tree() {
     cache="$(resolve_model_cache_dir "$REPO_ROOT")"
     set_env "$env" MODEL_CACHE_DIR "$cache"
     [[ "$MODE" != demo ]] || demo_install_env "$env"
-    (cd "$tree" && ./scripts/generate-ssl-cert.sh localhost >/dev/null 2>&1) \
-        || { err "generate-ssl-cert.sh failed"; return 1; }
+    (cd "$tree" && ./scripts/generate-ssl-cert.sh localhost >/dev/null 2>&1) ||
+        {
+            err "generate-ssl-cert.sh failed"; return 1
+        }
     if [[ "$MODE" == pki ]]; then
-        (cd "$tree" && ./scripts/pki/setup-test-pki.sh >/dev/null 2>&1) \
-            || { err "setup-test-pki.sh failed"; return 1; }
+        (cd "$tree" && ./scripts/pki/setup-test-pki.sh >/dev/null 2>&1) ||
+            {
+                err "setup-test-pki.sh failed"; return 1
+            }
     fi
     echo "$tree"
 }
@@ -172,7 +209,9 @@ if [[ -n "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ]]; th
     err "$REPO_ROOT has uncommitted tracked changes: commit them first (the build is attributed to HEAD)"
     exit 3
 fi
-SOURCE_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)" || { err "$REPO_ROOT has no commit"; exit 3; }
+SOURCE_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)" || {
+    err "$REPO_ROOT has no commit"; exit 3
+}
 
 # Every run generates fresh secrets, but a project's named volumes keep the old ones: Postgres then
 # rejects the new password and migrate exits 4, minutes into the build. Refuse before any build.
@@ -189,7 +228,9 @@ if [[ "$ACTION" == run ]]; then
     fi
 fi
 TREE="$(prepare_tree)" || exit 1
-if [[ "$ACTION" == prepare ]]; then echo "$TREE"; exit 0; fi
+if [[ "$ACTION" == prepare ]]; then
+    echo "$TREE"; exit 0
+fi
 echo "isolated tree: $TREE (demo-reset.sh / demo-upgrade.sh run from here with DEMO_FRESH_NAME=$NAME)"
 
 cd "$TREE" || exit 3
@@ -207,8 +248,10 @@ if [[ "$MODE" == pki ]]; then
         err "no diar-native export at $DIAR_SRC to seed the isolated stack from (set RELEASE_TEST_DIAR_MODELS_SRC)"
         exit 3
     fi
-    REPO_ROOT="$TREE" RELEASE_TEST_DIAR_MODELS_SRC="$DIAR_SRC" fresh_stack_seed_models "$NAME" \
-        || { err "could not seed diar-native models from $DIAR_SRC"; exit 3; }
+    REPO_ROOT="$TREE" RELEASE_TEST_DIAR_MODELS_SRC="$DIAR_SRC" fresh_stack_seed_models "$NAME" ||
+        {
+            err "could not seed diar-native models from $DIAR_SRC"; exit 3
+        }
 fi
 
 START=(./opentr.sh start prod --build --fresh "$NAME")
@@ -234,9 +277,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 STARTED=true
-"${START[@]}" || { err "start failed: ${START[*]}"; exit 1; }
-st_target --fresh "$NAME" || { err "fresh target $NAME did not resolve"; exit 3; }
-st_require code=image healthy isolated || { err "the $NAME stack is not this tree's healthy build"; exit 3; }
+"${START[@]}" || {
+    err "start failed: ${START[*]}"; exit 1
+}
+st_target --fresh "$NAME" || {
+    err "fresh target $NAME did not resolve"; exit 3
+}
+st_require code=image healthy isolated || {
+    err "the $NAME stack is not this tree's healthy build"; exit 3
+}
 
 # A --with-pki start generates PKI_TRUSTED_PROXIES from the project's docker network
 # (scripts/pki/generate-test-env.sh), but on a fresh project that network only exists once `up`
@@ -246,20 +295,28 @@ st_require code=image healthy isolated || { err "the $NAME stack is not this tre
 settle_pki_trust() {
     local want have
     want="$(COMPOSE_PROJECT_NAME="otfresh-${SLUG}" ./scripts/pki/generate-test-env.sh \
-        --print-trusted-proxies 2>/dev/null)" || { err "could not derive PKI trusted proxies"; return 1; }
+        --print-trusted-proxies 2>/dev/null)" || {
+            err "could not derive PKI trusted proxies"; return 1
+        }
     have="$(sed -n 's/^PKI_TRUSTED_PROXIES=//p' scripts/pki/test-certs/pki-test.env 2>/dev/null | tail -1)" || have=""
-    [[ -n "$want" ]] || { err "empty derived PKI trusted proxies"; return 1; }
+    [[ -n "$want" ]] || {
+        err "empty derived PKI trusted proxies"; return 1
+    }
     [[ "$want" == "$have" ]] && return 0
     echo "PKI trusted proxies were '$have', the project network gives '$want': starting once more"
-    "${START[@]}" || { err "restart failed: ${START[*]}"; return 1; }
+    "${START[@]}" || {
+        err "restart failed: ${START[*]}"; return 1
+    }
 }
 
 if [[ "$MODE" == pki ]]; then
     settle_pki_trust || exit 1
-    PORT=$(( ${PKI_HTTPS_PORT:-5182} + ${OFFSET:-0} ))
-    deadline=$(( $(date +%s) + 600 ))
+    PORT=$((${PKI_HTTPS_PORT:-5182} + ${OFFSET:-0}))
+    deadline=$(($(date +%s) + 600))
     until curl -sk --max-time 5 "https://localhost:${PORT}/" >/dev/null 2>&1; do
-        [[ $(date +%s) -lt $deadline ]] || { err "mTLS listener :${PORT} never answered"; exit 1; }
+        [[ $(date +%s) -lt $deadline ]] || {
+            err "mTLS listener :${PORT} never answered"; exit 1
+        }
         sleep 5
     done
     PKI_HTTPS_PORT="$PORT" RUN_PKI_E2E=true "$REPO_ROOT/backend/venv/bin/python" -m pytest \

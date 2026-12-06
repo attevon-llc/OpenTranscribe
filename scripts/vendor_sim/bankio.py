@@ -23,6 +23,8 @@ from speaker_bank.store import Layout, parse_jsonl, read_tensors
 
 @dataclass(frozen=True, slots=True)
 class VendorVector:
+    """One vendor voiceprint or probe vector of a participant in a recording."""
+
     recording: str
     participant: str
     kind: str  # 'voiceprint' | 'probe'
@@ -66,6 +68,8 @@ def load_vendor_key(
 
 @dataclass(frozen=True, slots=True)
 class TurnVector:
+    """The embedding of one speaker turn with its start time and speech duration."""
+
     start_s: float
     speech_s: float
     vector: np.ndarray

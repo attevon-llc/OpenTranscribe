@@ -51,6 +51,8 @@ class Speaker:
 
 @dataclass(frozen=True, slots=True)
 class VoicePath:
+    """A named voiceprint path: one key set, pooling and producer, with its speakers."""
+
     name: str
     key_id: str
     pooling: str
@@ -61,6 +63,7 @@ class VoicePath:
 
     @property
     def recordings(self) -> list[str]:
+        """Return the sorted ids of the recordings the path covers."""
         return sorted({s.recording for s in self.speakers})
 
 
@@ -87,6 +90,7 @@ def _check_unit_norm(vectors: np.ndarray, where: str) -> None:
 
 
 def rttm_turns(rttm: bytes) -> list[tuple[float, float, str]]:
+    """Parse RTTM bytes into ``(start, end, speaker)`` turns."""
     out = []
     for line in rttm.decode().splitlines():
         parts = line.split()

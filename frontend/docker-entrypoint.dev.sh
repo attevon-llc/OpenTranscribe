@@ -11,20 +11,20 @@ set -eu
 uid=$(stat -c %u /app)
 gid=$(stat -c %g /app)
 if [ "$uid" = 0 ]; then
-  uid=$(id -u node)
-  gid=$(id -g node)
+    uid=$(id -u node)
+    gid=$(id -g node)
 fi
 
 if [ "$(id -u)" = 0 ]; then
-  for d in /app/node_modules /app/.svelte-kit; do
-    # Recurse only when the top-level owner is wrong, so later starts are a single stat.
-    if [ -d "$d" ] && [ "$(stat -c %u "$d")" != "$uid" ]; then
-      chown -R "$uid:$gid" "$d"
+    for d in /app/node_modules /app/.svelte-kit; do
+        # Recurse only when the top-level owner is wrong, so later starts are a single stat.
+        if [ -d "$d" ] && [ "$(stat -c %u "$d")" != "$uid" ]; then
+            chown -R "$uid:$gid" "$d"
+        fi
+    done
+    if [ "$uid" != "$(id -u node)" ]; then
+        export HOME=/tmp
     fi
-  done
-  if [ "$uid" != "$(id -u node)" ]; then
-    export HOME=/tmp
-  fi
-  exec su-exec "$uid:$gid" "$@"
+    exec su-exec "$uid:$gid" "$@"
 fi
 exec "$@"

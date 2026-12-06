@@ -1,4 +1,4 @@
-//! The `Text` service: contract v1's text RPCs over [`TextService`].
+//! The `TextService` service: contract v1's text RPCs over [`TextService`].
 //!
 //! Each RPC checks the request's `required_features` against the roles this process serves,
 //! reads its admission class and fairness key, and maps the reply field for field. Errors keep
@@ -21,7 +21,8 @@ use super::status::{status_with_reason, to_status};
 use crate::ingest::invalid;
 use crate::state::Features;
 
-/// The gRPC `Text` service.
+/// The gRPC `TextService` service.
+#[derive(Debug)]
 pub struct TextGrpc {
     service: Arc<TextService>,
     features: Features,
@@ -32,11 +33,11 @@ pub struct TextGrpc {
 pub fn service(
     service: Arc<TextService>,
     max_message_bytes: usize,
-) -> pb::text_server::TextServer<TextGrpc> {
+) -> pb::text_service_server::TextServiceServer<TextGrpc> {
     // The served roles' names are contract features (a test checks), so this cannot fail; an
     // empty set would refuse every request that lists a feature, the safe direction.
     let features = Features::new(service.features()).unwrap_or_default();
-    pb::text_server::TextServer::new(TextGrpc { service, features })
+    pb::text_service_server::TextServiceServer::new(TextGrpc { service, features })
         .max_decoding_message_size(max_message_bytes)
         .max_encoding_message_size(max_message_bytes)
 }
@@ -118,11 +119,11 @@ impl TextGrpc {
 }
 
 #[tonic::async_trait]
-impl pb::text_server::Text for TextGrpc {
+impl pb::text_service_server::TextService for TextGrpc {
     async fn classify(
         &self,
         request: Request<pb::ClassifyRequest>,
-    ) -> Result<Response<pb::ClassifyReply>, Status> {
+    ) -> Result<Response<pb::ClassifyResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let Revised { revision, items } = self
@@ -130,7 +131,7 @@ impl pb::text_server::Text for TextGrpc {
             .classify(a, &r.model_id, r.texts)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::ClassifyReply {
+        Ok(Response::new(pb::ClassifyResponse {
             model_revision: revision,
             items: items
                 .into_iter()
@@ -144,7 +145,7 @@ impl pb::text_server::Text for TextGrpc {
     async fn rerank(
         &self,
         request: Request<pb::RerankRequest>,
-    ) -> Result<Response<pb::RerankReply>, Status> {
+    ) -> Result<Response<pb::RerankResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let Revised { revision, items } = self
@@ -152,7 +153,7 @@ impl pb::text_server::Text for TextGrpc {
             .rerank(a, &r.model_id, r.query, r.passages)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::RerankReply {
+        Ok(Response::new(pb::RerankResponse {
             model_revision: revision,
             logits: items,
         }))
@@ -161,7 +162,7 @@ impl pb::text_server::Text for TextGrpc {
     async fn embed_text(
         &self,
         request: Request<pb::EmbedTextRequest>,
-    ) -> Result<Response<pb::EmbedTextReply>, Status> {
+    ) -> Result<Response<pb::EmbedTextResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let Revised { revision, items } = self
@@ -169,7 +170,7 @@ impl pb::text_server::Text for TextGrpc {
             .embed(a, &r.model_id, r.texts)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::EmbedTextReply {
+        Ok(Response::new(pb::EmbedTextResponse {
             model_revision: revision,
             vectors: items
                 .vectors
@@ -183,7 +184,7 @@ impl pb::text_server::Text for TextGrpc {
     async fn ner(
         &self,
         request: Request<pb::NerRequest>,
-    ) -> Result<Response<pb::NerReply>, Status> {
+    ) -> Result<Response<pb::NerResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let options = NerOptions {
@@ -197,7 +198,7 @@ impl pb::text_server::Text for TextGrpc {
             .ner(a, &r.model_id, r.texts, options)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::NerReply {
+        Ok(Response::new(pb::NerResponse {
             model_revision: revision,
             items: spans(items),
         }))
@@ -205,8 +206,8 @@ impl pb::text_server::Text for TextGrpc {
 
     async fn detect_pii(
         &self,
-        request: Request<pb::PiiRequest>,
-    ) -> Result<Response<pb::PiiReply>, Status> {
+        request: Request<pb::DetectPiiRequest>,
+    ) -> Result<Response<pb::DetectPiiResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let ner = r.use_ner.then_some(r.ner_model_id.as_str());
@@ -215,7 +216,7 @@ impl pb::text_server::Text for TextGrpc {
             .detect_pii(a, r.texts, r.language, ner)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::PiiReply {
+        Ok(Response::new(pb::DetectPiiResponse {
             pii_revision: revision,
             items: spans(items),
         }))
@@ -224,7 +225,7 @@ impl pb::text_server::Text for TextGrpc {
     async fn sentences(
         &self,
         request: Request<pb::SentencesRequest>,
-    ) -> Result<Response<pb::SentencesReply>, Status> {
+    ) -> Result<Response<pb::SentencesResponse>, Status> {
         let r = request.into_inner();
         let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
         let Revised { revision, items } = self
@@ -232,7 +233,7 @@ impl pb::text_server::Text for TextGrpc {
             .sentences(a, r.texts, r.language)
             .await
             .map_err(|e| self.fail(e))?;
-        Ok(Response::new(pb::SentencesReply {
+        Ok(Response::new(pb::SentencesResponse {
             splitter_revision: revision,
             items: sentences(items),
         }))

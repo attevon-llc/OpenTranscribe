@@ -51,7 +51,9 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --json) JSON=1 ;;
         --check-only) CHECK_ONLY=1 ;;
-        --fresh|--project) TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift ;;
+        --fresh | --project)
+            TARGET_ARGS=("$1" "${2:?$1 needs a value}"); shift
+            ;;
     esac
     shift
 done
@@ -233,8 +235,8 @@ BASE_URL="http://localhost:${BACKEND_PORT}/api"
 
 TOKEN="$(curl -fsS -X POST "$BASE_URL/auth/login" \
     --data-urlencode "username=admin@example.com" \
-    --data-urlencode "password=password" \
-    | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' 2>/dev/null || true)"
+    --data-urlencode "password=password" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' 2>/dev/null || true)"
 [[ -n "$TOKEN" ]] || fail "could not authenticate against $BASE_URL — is the dev stack up?" 4
 
 # NOT e2e/fixtures/sample_audio.wav — that fixture is a deliberately silent
@@ -260,10 +262,10 @@ cleanup_uploaded_files() {
         # A file still processing answers 409 to a plain DELETE, and a failed run exits while
         # files ARE still processing, so the plain delete alone left them (issue #1195). The
         # same fallback the e2e suite and cleanup-test-data.py use: /force.
-        curl -fsS -X DELETE "$BASE_URL/files/$uuid" -H "Authorization: Bearer $TOKEN" >/dev/null 2>&1 \
-            || curl -fsS -X DELETE "$BASE_URL/files/$uuid/force" -H "Authorization: Bearer $TOKEN" \
-                >/dev/null 2>&1 \
-            || echo "  could not delete $uuid; scripts/cleanup-test-data.py sweeps gpu-scale-smoke-*.wav" >&2
+        curl -fsS -X DELETE "$BASE_URL/files/$uuid" -H "Authorization: Bearer $TOKEN" >/dev/null 2>&1 ||
+            curl -fsS -X DELETE "$BASE_URL/files/$uuid/force" -H "Authorization: Bearer $TOKEN" \
+                >/dev/null 2>&1 ||
+            echo "  could not delete $uuid; scripts/cleanup-test-data.py sweeps gpu-scale-smoke-*.wav" >&2
     done
 }
 trap cleanup_uploaded_files EXIT
@@ -291,8 +293,8 @@ COMPLETED=0
 while [[ $SECONDS -lt $DEADLINE && $COMPLETED -lt ${#FILE_UUIDS[@]} ]]; do
     COMPLETED=0
     for uuid in "${FILE_UUIDS[@]}"; do
-        STATUS="$(curl -fsS "$BASE_URL/files/$uuid" -H "Authorization: Bearer $TOKEN" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
+        STATUS="$(curl -fsS "$BASE_URL/files/$uuid" -H "Authorization: Bearer $TOKEN" |
+            python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
         [[ "$STATUS" == "completed" ]] && COMPLETED=$((COMPLETED + 1))
     done
     [[ $COMPLETED -eq ${#FILE_UUIDS[@]} ]] || sleep 10

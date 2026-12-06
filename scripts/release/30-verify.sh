@@ -18,8 +18,14 @@ cd "$REPO_ROOT"
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
-PASS=0; FAIL=0; WARN=0; RESULTS=()
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+PASS=0
+FAIL=0
+WARN=0
+RESULTS=()
 
 # ── Criteria ───────────────────────────────────────────────────────────────
 # Severity comes from release-criteria.yaml; this script only decides whether
@@ -72,9 +78,11 @@ record() {
     # failure warns or blocks is the criteria file's decision, not the caller's,
     # and letting a caller say `warn` is how the two drifted apart before.
     case "$outcome" in
-        pass|fail|not-measured) ;;
-        *) echo -e "${RED}record: '$outcome' is not a valid outcome for '$id' (pass|fail|not-measured)${NC}" >&2
-           exit 2 ;;
+        pass | fail | not-measured) ;;
+        *)
+            echo -e "${RED}record: '$outcome' is not a valid outcome for '$id' (pass|fail|not-measured)${NC}" >&2
+            exit 2
+            ;;
     esac
 
     if [[ -z "$severity" ]]; then
@@ -87,24 +95,32 @@ record() {
     local status
     case "$outcome" in
         pass) status=pass ;;
-        *)    [[ "$severity" == "blocking" ]] && status=fail || status=warn ;;
+        *) [[ "$severity" == "blocking" ]] && status=fail || status=warn ;;
     esac
 
     case "$outcome:$status" in
         pass:*)
-            PASS=$((PASS+1)); echo -e "  ${GREEN}PASS${NC}  $id" >&2 ;;
+            PASS=$((PASS + 1))
+            echo -e "  ${GREEN}PASS${NC}  $id" >&2
+            ;;
         not-measured:warn)
-            WARN=$((WARN+1))
-            echo -e "  ${YELLOW}⊘ NOT MEASURED${NC}  $id  $detail (non-blocking)" >&2 ;;
+            WARN=$((WARN + 1))
+            echo -e "  ${YELLOW}⊘ NOT MEASURED${NC}  $id  $detail (non-blocking)" >&2
+            ;;
         not-measured:fail)
-            FAIL=$((FAIL+1))
+            FAIL=$((FAIL + 1))
             echo -e "  ${RED}⊘ NOT MEASURED${NC}  $id  $detail — proves nothing, not counted as a pass" >&2
-            [[ -n "$fix" ]] && echo -e "        fix: $fix" >&2 ;;
+            [[ -n "$fix" ]] && echo -e "        fix: $fix" >&2
+            ;;
         *:warn)
-            WARN=$((WARN+1)); echo -e "  ${YELLOW}WARN${NC}  $id  $detail" >&2 ;;
+            WARN=$((WARN + 1))
+            echo -e "  ${YELLOW}WARN${NC}  $id  $detail" >&2
+            ;;
         *)
-            FAIL=$((FAIL+1)); echo -e "  ${RED}FAIL${NC}  $id  $detail" >&2
-            [[ -n "$fix" ]] && echo -e "        fix: $fix" >&2 ;;
+            FAIL=$((FAIL + 1))
+            echo -e "  ${RED}FAIL${NC}  $id  $detail" >&2
+            [[ -n "$fix" ]] && echo -e "        fix: $fix" >&2
+            ;;
     esac
 
     RESULTS+=("$(printf '{"id":"%s","status":"%s","outcome":"%s","severity":"%s","detail":"%s","fix":"%s"}' \
@@ -133,10 +149,10 @@ fi
 if [[ -f release-manifest.txt ]]; then
     missing=()
     while IFS= read -r line; do
-        case "$line" in ''|'#'*) continue ;; esac
+        case "$line" in '' | '#'*) continue ;; esac
         path="$(printf '%s' "$line" | cut -f1 | tr -d '[:space:]')"
         [[ -n "$path" && ! -e "$path" ]] && missing+=("$path")
-    done < release-manifest.txt
+    done <release-manifest.txt
     if [[ ${#missing[@]} -eq 0 ]]; then
         record release-manifest pass
     else
@@ -157,15 +173,15 @@ fi
 
 # Structural gates that need no service
 if backend/venv/bin/pytest -o addopts="" -q \
-        backend/tests/unit/test_alembic_chain.py \
-        backend/tests/unit/test_model_registration.py \
-        backend/tests/unit/test_release_manifest.py \
-        backend/tests/unit/test_install_upgrade_scripts.py \
-        backend/tests/unit/test_upgrade_rollback.py \
-        backend/tests/unit/test_upgrade_backup_restore_arms.py \
-        backend/tests/unit/test_installer_download.py \
-        backend/tests/unit/test_release_signing_verify.py \
-        backend/tests/unit/test_env_example_coverage.py >/dev/null 2>&1; then
+    backend/tests/unit/test_alembic_chain.py \
+    backend/tests/unit/test_model_registration.py \
+    backend/tests/unit/test_release_manifest.py \
+    backend/tests/unit/test_install_upgrade_scripts.py \
+    backend/tests/unit/test_upgrade_rollback.py \
+    backend/tests/unit/test_upgrade_backup_restore_arms.py \
+    backend/tests/unit/test_installer_download.py \
+    backend/tests/unit/test_release_signing_verify.py \
+    backend/tests/unit/test_env_example_coverage.py >/dev/null 2>&1; then
     record structural-tests pass
 else
     record structural-tests fail "alembic chain / models / manifest / install+upgrade scripts / env coverage" \
@@ -252,7 +268,10 @@ if [[ ${#unchecked[@]} -gt 0 ]]; then
 fi
 
 if [[ "$JSON_OUT" == "true" ]]; then
-    joined=$(IFS=,; echo "${RESULTS[*]}")
+    joined=$(
+        IFS=,
+        echo "${RESULTS[*]}"
+    )
     next='["proceed to test/build"]'
     [[ $FAIL -gt 0 ]] && next='["fix the failing criteria, then re-run verify"]'
     printf '{"stage":"verify","version":"%s","status":"%s","criteria":[%s],"next":%s}\n' \

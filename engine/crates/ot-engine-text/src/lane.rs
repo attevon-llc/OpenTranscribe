@@ -78,6 +78,16 @@ pub struct Lane {
     backfill_running: AtomicUsize,
 }
 
+impl std::fmt::Debug for Lane {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Lane")
+            .field("role", &self.role)
+            .field("workers", &self.workers)
+            .field("backfill_running", &self.backfill_running)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Lane {
     /// A lane with `cfg.workers` workers spawned on the current runtime; they stop when `stop`
     /// is cancelled.

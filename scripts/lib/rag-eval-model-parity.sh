@@ -20,40 +20,40 @@
 MP_DATASETS=(civil-comments nemotron-pii textdetox)
 
 MLMETA+=(
-    [civil-comments.TIER]="A"
-    [civil-comments.NAME]="civil_comments test split (Jigsaw, 97,320 comments)"
-    [civil-comments.LICENSE]="CC0 1.0 (dataset card google/civil_comments)"
-    [civil-comments.LICENSE_URL]="https://huggingface.co/datasets/google/civil_comments"
-    [civil-comments.HOMEPAGE]="https://huggingface.co/datasets/google/civil_comments"
-    [civil-comments.SOURCE]="hf:google/civil_comments@f2970eb3a55777454c94069077cc8d9b5866312d"
-    [civil-comments.INCLUDE]="^data/test-"
-    [civil-comments.EXCLUDE]="^\$"
-    [civil-comments.SUBDIR]="model-parity/civil-comments"
-    [civil-comments.NOTE]="Source of the TOX-1k parity set: 1,000 seeded comments scored by toxic-bert
+    ["civil-comments.TIER"]="A"
+    ["civil-comments.NAME"]="civil_comments test split (Jigsaw, 97,320 comments)"
+    ["civil-comments.LICENSE"]="CC0 1.0 (dataset card google/civil_comments)"
+    ["civil-comments.LICENSE_URL"]="https://huggingface.co/datasets/google/civil_comments"
+    ["civil-comments.HOMEPAGE"]="https://huggingface.co/datasets/google/civil_comments"
+    ["civil-comments.SOURCE"]="hf:google/civil_comments@f2970eb3a55777454c94069077cc8d9b5866312d"
+    ["civil-comments.INCLUDE"]="^data/test-"
+    ["civil-comments.EXCLUDE"]="^\$"
+    ["civil-comments.SUBDIR"]="model-parity/civil-comments"
+    ["civil-comments.NOTE"]="Source of the TOX-1k parity set: 1,000 seeded comments scored by toxic-bert
               and its Rust port. Only the test split (21 MB) is fetched."
 
-    [nemotron-pii.TIER]="A"
-    [nemotron-pii.NAME]="NVIDIA Nemotron-PII test split (synthetic, 50,000 documents)"
-    [nemotron-pii.LICENSE]="CC BY 4.0 (stated on the dataset card; the artefact has no LICENSE file)"
-    [nemotron-pii.LICENSE_URL]="https://huggingface.co/datasets/nvidia/Nemotron-PII"
-    [nemotron-pii.HOMEPAGE]="https://huggingface.co/datasets/nvidia/Nemotron-PII"
-    [nemotron-pii.SOURCE]="hf:nvidia/Nemotron-PII@b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
-    [nemotron-pii.INCLUDE]="^data/test-"
-    [nemotron-pii.EXCLUDE]="^\$"
-    [nemotron-pii.SUBDIR]="model-parity/nemotron-pii"
-    [nemotron-pii.NOTE]="Source of the NEMO-500 parity set (500 seeded documents with gold spans) for
+    ["nemotron-pii.TIER"]="A"
+    ["nemotron-pii.NAME"]="NVIDIA Nemotron-PII test split (synthetic, 50,000 documents)"
+    ["nemotron-pii.LICENSE"]="CC BY 4.0 (stated on the dataset card; the artefact has no LICENSE file)"
+    ["nemotron-pii.LICENSE_URL"]="https://huggingface.co/datasets/nvidia/Nemotron-PII"
+    ["nemotron-pii.HOMEPAGE"]="https://huggingface.co/datasets/nvidia/Nemotron-PII"
+    ["nemotron-pii.SOURCE"]="hf:nvidia/Nemotron-PII@b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    ["nemotron-pii.INCLUDE"]="^data/test-"
+    ["nemotron-pii.EXCLUDE"]="^\$"
+    ["nemotron-pii.SUBDIR"]="model-parity/nemotron-pii"
+    ["nemotron-pii.NOTE"]="Source of the NEMO-500 parity set (500 seeded documents with gold spans) for
               the Presidio port. Attribution required (CC BY 4.0): NVIDIA, Nemotron-PII."
 
-    [textdetox.TIER]="B"
-    [textdetox.NAME]="TextDetox multilingual toxicity dataset (ru, es, it, fr files)"
-    [textdetox.LICENSE]="openrail++ (use-restricted) — LOCAL USE ONLY"
-    [textdetox.LICENSE_URL]="https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset"
-    [textdetox.HOMEPAGE]="https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset"
-    [textdetox.SOURCE]="hf:textdetox/multilingual_toxicity_dataset@01907546324b0330d2d8b7669648cc18823323e5"
-    [textdetox.INCLUDE]="^data/(ru|es|it|fr)-"
-    [textdetox.EXCLUDE]="^\$"
-    [textdetox.SUBDIR]="model-parity/textdetox"
-    [textdetox.NOTE]="Source of TOX-ML (200 seeded texts per language) for the multilingual toxicity
+    ["textdetox.TIER"]="B"
+    ["textdetox.NAME"]="TextDetox multilingual toxicity dataset (ru, es, it, fr files)"
+    ["textdetox.LICENSE"]="openrail++ (use-restricted) — LOCAL USE ONLY"
+    ["textdetox.LICENSE_URL"]="https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset"
+    ["textdetox.HOMEPAGE"]="https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset"
+    ["textdetox.SOURCE"]="hf:textdetox/multilingual_toxicity_dataset@01907546324b0330d2d8b7669648cc18823323e5"
+    ["textdetox.INCLUDE"]="^data/(ru|es|it|fr)-"
+    ["textdetox.EXCLUDE"]="^\$"
+    ["textdetox.SUBDIR"]="model-parity/textdetox"
+    ["textdetox.NOTE"]="Source of TOX-ML (200 seeded texts per language) for the multilingual toxicity
               port. Tier B: nothing derived from it is committed or published; pt and tr are
               covered by in-house fixtures instead (owner decision O-12)."
 )
@@ -88,6 +88,6 @@ mp_write_manifest() {
                 "$(mlfield "$key" HOMEPAGE)" \
                 "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         done
-    } > "$dir/MANIFEST.tsv"
+    } >"$dir/MANIFEST.tsv"
     echo -e "${BLUE}Model-parity manifest written:${NC} $dir/MANIFEST.tsv"
 }

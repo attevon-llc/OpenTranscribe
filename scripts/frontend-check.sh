@@ -60,7 +60,7 @@ while [[ $# -gt 0 ]]; do
             CLAUDE_FIX_ENABLED=false
             shift
             ;;
-        --check-only|--no-build)
+        --check-only | --no-build)
             BUILD_ENABLED=false
             shift
             ;;
@@ -72,7 +72,7 @@ while [[ $# -gt 0 ]]; do
             VERBOSE=true
             shift
             ;;
-        -h|--help)
+        -h | --help)
             sed -n '2,14p' "$0" | sed 's/^# \?//'
             exit 0
             ;;
@@ -83,9 +83,9 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-print_info()    { echo -e "${BLUE}[frontend-check]${NC} $1"; }
+print_info() { echo -e "${BLUE}[frontend-check]${NC} $1"; }
 print_success() { echo -e "${GREEN}[frontend-check]${NC} $1"; }
-print_error()   { echo -e "${RED}[frontend-check]${NC} $1"; }
+print_error() { echo -e "${RED}[frontend-check]${NC} $1"; }
 print_warning() { echo -e "${YELLOW}[frontend-check]${NC} $1"; }
 
 # `vite build` runs with emptyOutDir, so it rmdirs `dist` before writing anything. A directory
@@ -302,7 +302,7 @@ run_all_checks() {
             run_step "vitest related (${#staged[@]} staged files, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed" npx vitest related --run --passWithNoTests "--maxWorkers=${vitest_workers}" "${staged[@]}"
         fi
     else
-    run_step "vitest (with coverage floors, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed|Coverage for [a-z]+ .* does not meet" npm run test:coverage -- "--maxWorkers=${vitest_workers}"
+        run_step "vitest (with coverage floors, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed|Coverage for [a-z]+ .* does not meet" npm run test:coverage -- "--maxWorkers=${vitest_workers}"
     fi
     run_step "frontend test-auditor self-test" "" npm run test:audit:selftest
     run_step "frontend test-quality audit" "" npm run test:audit

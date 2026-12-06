@@ -157,7 +157,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         ("model_id", "texts", "labels", "threshold", "flat_ner", "multi_label"),
         "text.ner",
     ),
-    **_same("PiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
+    **_same("DetectPiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
     **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
     **{
         f"{_PKG}.{message}.{name}": None
@@ -166,7 +166,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
             "RerankRequest",
             "EmbedTextRequest",
             "NerRequest",
-            "PiiRequest",
+            "DetectPiiRequest",
             "SentencesRequest",
         )
         for name in ("priority", "fairness_key", "required_features")
@@ -181,7 +181,7 @@ EngineRequest = (
     | pb.RerankRequest
     | pb.EmbedTextRequest
     | pb.NerRequest
-    | pb.PiiRequest
+    | pb.DetectPiiRequest
     | pb.SentencesRequest
 )
 

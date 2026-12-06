@@ -24,7 +24,7 @@ use cudakit_build::{Area, Project};
 use super::KernelsError;
 
 /// A narrowed project and the staging copy its `kernel_crate` points at, removed on drop.
-pub struct Narrowed {
+pub(super) struct Narrowed {
     /// The project with only the kept areas.
     pub project: Project,
     _staging: Option<tempfile::TempDir>,
@@ -36,7 +36,11 @@ pub struct Narrowed {
 /// # Errors
 ///
 /// [`KernelsError::Io`] when the kernel crate cannot be copied.
-pub fn narrow(project: &Project, root: &Path, kept: &[&str]) -> Result<Narrowed, KernelsError> {
+pub(super) fn narrow(
+    project: &Project,
+    root: &Path,
+    kept: &[&str],
+) -> Result<Narrowed, KernelsError> {
     let areas: Vec<Area> = project
         .areas
         .iter()

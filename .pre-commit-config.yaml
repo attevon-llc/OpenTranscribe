@@ -450,6 +450,24 @@ repos:
         additional_dependencies: ['ruff==0.17.5']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
+      # pydocstyle (ruff `D`, Google convention) counted per file and rule; same pin and scope as
+      # the ratchet above. Held at the baseline so every new docstring-less public item fails.
+      - id: guard-docstrings
+        name: docstring (pydocstyle D) ratchet (baselined, ignores noqa)
+        entry: python scripts/guards/check_docstring_ratchet.py
+        language: python
+        additional_dependencies: ['ruff==0.17.5']
+        pass_filenames: false
+        files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
+      # markdownlint-cli2 (a pinned node tool pre-commit installs) over every tracked .md with the
+      # narrow rule set of .markdownlint-cli2.jsonc: rendering and navigation defects only.
+      - id: guard-markdown
+        name: Markdown defects ratchet (markdownlint, baselined)
+        entry: python3 scripts/guards/check_markdown_lint.py
+        language: node
+        additional_dependencies: ['markdownlint-cli2@0.24.2']
+        pass_filenames: false
+        files: ^(.*\.md|\.markdownlint-cli2\.jsonc|scripts/guards/(_baseline|check_markdown_lint)\.py|scripts/guards/baselines/markdown_lint\.txt)$
       # Runs vulture itself and refuses any version but the one pinned in
       # backend/requirements-dev.txt; language: python gives it its own env with that pin.
       - id: guard-vulture
@@ -500,7 +518,7 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_eslint_ratchet.py'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|eslint\.config\.js$|package\.json$)|scripts/guards/.*)
+        files: ^(frontend/(src/|scripts/|eslint\.config\.js$|package\.json$)|scripts/guards/.*)
         stages: [pre-push]
         verbose: true
       # typescript-eslint's no-unused-vars crashes on svelte-eslint-parser nodes (still true on
@@ -748,6 +766,15 @@ repos:
         language: system
         files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine-spikes-gate\.sh$
         pass_filenames: false
+      # cargo-shear (https://github.com/Boshen/cargo-shear): a dependency no source line uses, or
+      # one only tests use. `cargo install cargo-shear --locked --version <pin>`; the pin is
+      # CARGO_SHEAR_VERSION in .github/workflows/engine.yml. Reads manifests and sources only.
+      - id: engine-spikes-shear
+        name: engine spikes - cargo shear (unused dependencies)
+        entry: scripts/engine-spikes-gate.sh shear
+        language: system
+        files: ^tools/engine-spikes/.*(\.rs|Cargo\.(toml|lock))$|^scripts/engine-spikes-gate\.sh$
+        pass_filenames: false
 
   # The committed Python stubs of the ot-engine contract equal what engine/proto generates.
   # language: python gives the hook its own env with exactly the grpcio-tools pin of
@@ -769,6 +796,65 @@ repos:
     hooks:
       - id: shellcheck
         args: [--severity=warning]
+
+  # buf (https://buf.build/docs/): lint and breaking-change detection for engine/proto, the
+  # contract between the backend and ot-engine. Built from the pinned release by pre-commit with
+  # the Go toolchain the upstream hook definition names (bufbuild/buf .pre-commit-hooks.yaml);
+  # rules are in engine/proto/buf.yaml. Lint is a ratchet (scripts/guards/check_buf_lint.py,
+  # baseline scripts/guards/baselines/buf_lint.txt): the contract's pre-existing naming findings
+  # are frozen because fixing them renames wire-level services, new findings fail. Breaking
+  # detection compares with the merge base of HEAD and the PR base (scripts/buf-breaking.sh), so it
+  # needs history and runs at the push stage, which CI runs with fetch-depth 0.
+  - repo: local
+    hooks:
+      - id: buf-lint-ratchet
+        name: buf lint over engine/proto (ratchet, baselined)
+        entry: python3 scripts/guards/check_buf_lint.py
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        files: ^(engine/proto/|scripts/guards/(_baseline|check_buf_lint)\.py$|scripts/guards/baselines/buf_lint\.txt$)
+      - id: buf-format
+        name: buf format check of engine/proto (fix with `buf format -w engine/proto`)
+        entry: buf format -d --exit-code engine/proto
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        files: ^engine/proto/
+      - id: buf-breaking
+        name: buf breaking change check of engine/proto against the merge base
+        entry: scripts/buf-breaking.sh
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^(engine/proto/|scripts/buf-breaking\.sh$)
+
+  # shfmt (https://github.com/mvdan/sh, `shfmt --help`): one shell layout for every script, the
+  # way ruff-format does it for Python and rustfmt for Rust. 4-space indent and indented `case`
+  # arms are what most of the repo already used (159 of 224 scripts, measured), so formatting it
+  # was the smallest change. scop/pre-commit-shfmt ships the upstream prebuilt binary as a wheel,
+  # pinned by `rev` (the `-1` suffix is its own packaging revision of shfmt 3.15.0). Rewrites
+  # files, like ruff-format and prettier: re-stage after it runs.
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+    hooks:
+      - id: shfmt
+        args: [--write, --indent, '4', --case-indent]
+        # NOT formatted, on purpose (29 scripts; formatting them was tried and measured):
+        #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
+        #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
+        #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
+        #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
+        #   - 4 would grow past their scripts/guards/baselines/file_size.txt entry, which may
+        #     only shrink: docker-build-push.sh, run-mutation-tests.sh, update-visual-baselines.sh,
+        #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
+        # To bring one in: update the tests that parse it, split it under its size baseline, then
+        # delete it from this list.
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/common\.sh|scripts/docker\-build\-push\.sh|scripts/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
@@ -856,6 +942,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^tools/engine-spikes/whisper-native/
+      - id: whisper-native-shear
+        name: whisper-native cargo shear (unused dependencies)
+        entry: tools/engine-spikes/whisper-native/scripts/gate.sh shear
+        language: system
+        pass_filenames: false
+        files: ^tools/engine-spikes/whisper-native/
       - id: whisper-native-test
         name: whisper-native cargo test --locked
         entry: tools/engine-spikes/whisper-native/scripts/gate.sh test
@@ -892,6 +984,24 @@ repos:
         language: system
         files: ^engine/
         pass_filenames: false
+      # Unused or misplaced dependencies (cargo-shear, https://github.com/Boshen/cargo-shear).
+      # No compile: it reads manifests and sources, about two seconds.
+      - id: engine-shear
+        name: engine cargo shear (unused dependencies)
+        entry: scripts/engine-cargo-hook.sh shear
+        language: system
+        files: ^engine/
+        pass_filenames: false
+      # Counts of the rustc lints that still have findings (scripts/guards/check_rust_lint_ratchet.py,
+      # baseline scripts/guards/baselines/rust_lints.txt): they may only shrink. One more
+      # clippy build with the lints on, so push stage.
+      - id: engine-lint-ratchet
+        name: engine rustc lint ratchet (baselined)
+        entry: scripts/engine-cargo-hook.sh ratchet
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked
         entry: scripts/engine-cargo-hook.sh test

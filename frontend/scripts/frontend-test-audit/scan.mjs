@@ -60,7 +60,7 @@ function assertingHelpers(sourceFile) {
   return names;
 }
 
-function analyseTest({ body, helpers, sourceFile }) {
+function analyseTest({ body, helpers }) {
   const stop = nestedTestCallbacks(body);
   const assertions = [];
   const throwingQueries = [];
@@ -159,7 +159,6 @@ export function scanSource(text, rel) {
     const { assertions, throwingQueries, helperCalls, mockRefs } = analyseTest({
       body,
       helpers,
-      sourceFile,
     });
 
     for (const a of assertions) {

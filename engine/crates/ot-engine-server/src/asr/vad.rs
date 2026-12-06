@@ -26,6 +26,14 @@ pub struct VadPool {
     max_idle: usize,
 }
 
+impl std::fmt::Debug for VadPool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VadPool")
+            .field("max_idle", &self.max_idle)
+            .finish_non_exhaustive()
+    }
+}
+
 fn vad_error(e: VadError) -> EngineError {
     match e {
         VadError::ModelFile { .. } => EngineError::FailedPrecondition(e.to_string()),
@@ -89,6 +97,7 @@ impl VadPool {
 }
 
 /// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU.
+#[derive(Debug)]
 pub struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,

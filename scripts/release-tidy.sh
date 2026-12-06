@@ -34,11 +34,27 @@ BASE=master
 PROJECTS=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --yes) YES=true; shift ;;
-        --base) [ $# -ge 2 ] || { echo "--base needs a branch" >&2; exit 2; }; BASE="$2"; shift 2 ;;
-        --project) [ $# -ge 2 ] || { echo "--project needs a name" >&2; exit 2; }; PROJECTS+=("$2"); shift 2 ;;
-        -h | --help) sed -n '2,/^set -uo/p' "$0" | sed -e '/^set -uo/d' -e 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "unknown option: $1" >&2; exit 2 ;;
+        --yes)
+            YES=true; shift
+            ;;
+        --base)
+            [ $# -ge 2 ] || {
+                echo "--base needs a branch" >&2; exit 2
+            }
+            BASE="$2"; shift 2
+            ;;
+        --project)
+            [ $# -ge 2 ] || {
+                echo "--project needs a name" >&2; exit 2
+            }
+            PROJECTS+=("$2"); shift 2
+            ;;
+        -h | --help)
+            sed -n '2,/^set -uo/p' "$0" | sed -e '/^set -uo/d' -e 's/^# \{0,1\}//'; exit 0
+            ;;
+        *)
+            echo "unknown option: $1" >&2; exit 2
+            ;;
     esac
 done
 
@@ -75,7 +91,7 @@ while IFS= read -r name; do
     else
         echo "  would destroy fresh stack: $name"
     fi
-done <<< "$fresh_names"
+done <<<"$fresh_names"
 
 echo "== test-leftovers =="
 if [ ${#PROJECTS[@]} -eq 0 ]; then

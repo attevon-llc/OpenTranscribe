@@ -885,20 +885,20 @@ message CapacityReply {
 // repository id and is required where it exists; a model this engine does not serve is
 // FAILED_PRECONDITION with reason MODEL_NOT_SERVED. Admission is per role and class: a full
 // class queue is RESOURCE_EXHAUSTED with reason QUEUE_FULL and a retry delay.
-service Text {
+service TextService {
   // Sequence classification, e.g. toxicity (feature `text.classify`).
-  rpc Classify(ClassifyRequest) returns (ClassifyReply);
+  rpc Classify(ClassifyRequest) returns (ClassifyResponse);
   // Cross-encoder scores of (query, passage) pairs (feature `text.rerank`).
-  rpc Rerank(RerankRequest) returns (RerankReply);
+  rpc Rerank(RerankRequest) returns (RerankResponse);
   // Sentence embeddings (feature `text.embed`). The engine's HTTP listener also serves them as
   // OpenAI-compatible `POST /v1/embeddings`, with TEI's `GET /info`.
-  rpc EmbedText(EmbedTextRequest) returns (EmbedTextReply);
+  rpc EmbedText(EmbedTextRequest) returns (EmbedTextResponse);
   // Span NER, GLiNER's `predict_entities` (feature `text.ner`).
-  rpc Ner(NerRequest) returns (NerReply);
+  rpc Ner(NerRequest) returns (NerResponse);
   // Presidio-compatible PII analysis (feature `text.pii`).
-  rpc DetectPii(PiiRequest) returns (PiiReply);
+  rpc DetectPii(DetectPiiRequest) returns (DetectPiiResponse);
   // Sentence splitting for search chunking (feature `text.sentences`).
-  rpc Sentences(SentencesRequest) returns (SentencesReply);
+  rpc Sentences(SentencesRequest) returns (SentencesResponse);
 }
 
 // Classify texts.
@@ -916,7 +916,7 @@ message ClassifyRequest {
 }
 
 // Every label's score for each text, in request order.
-message ClassifyReply {
+message ClassifyResponse {
   // The model revision.
   string model_revision = 1;
   // One entry per text.
@@ -946,7 +946,7 @@ message RerankRequest {
 }
 
 // The raw logit of each (query, passage) pair, in passage order.
-message RerankReply {
+message RerankResponse {
   // The model revision.
   string model_revision = 1;
   // One logit per passage.
@@ -968,7 +968,7 @@ message EmbedTextRequest {
 }
 
 // One vector per text, in request order.
-message EmbedTextReply {
+message EmbedTextResponse {
   // The model revision.
   string model_revision = 1;
   // One vector per text.
@@ -1006,7 +1006,7 @@ message NerRequest {
 }
 
 // The spans of each text, in request order.
-message NerReply {
+message NerResponse {
   // The model revision.
   string model_revision = 1;
   // One entry per text.
@@ -1014,7 +1014,7 @@ message NerReply {
 }
 
 // Find PII.
-message PiiRequest {
+message DetectPiiRequest {
   // The texts.
   repeated string texts = 1;
   // The analysis language, e.g. `en`.
@@ -1034,7 +1034,7 @@ message PiiRequest {
 
 // Presidio's raw results for each text, in request order. Entities are Presidio's names
 // (`PERSON`, `EMAIL_ADDRESS`, ...); the mapping to the app's labels stays in Python.
-message PiiReply {
+message DetectPiiResponse {
   // The analyzer revision.
   string pii_revision = 1;
   // One entry per text.
@@ -1076,7 +1076,7 @@ message SentencesRequest {
 }
 
 // The sentences of each text, in request order.
-message SentencesReply {
+message SentencesResponse {
   // The splitter revision.
   string splitter_revision = 1;
   // One entry per text.

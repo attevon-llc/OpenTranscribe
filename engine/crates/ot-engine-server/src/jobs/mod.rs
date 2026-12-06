@@ -43,6 +43,14 @@ pub struct DiarPart {
     pub gender: Option<SpeakerGender>,
 }
 
+impl std::fmt::Debug for DiarPart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarPart")
+            .field("provenance", &self.provenance)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The recogniser's part.
 pub struct AsrPart {
     /// The loaded model, its language identification and VAD.
@@ -51,6 +59,15 @@ pub struct AsrPart {
     pub provider: String,
     /// `Provenance.asr_model`: the model id and its revision.
     pub model: String,
+}
+
+impl std::fmt::Debug for AsrPart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AsrPart")
+            .field("provider", &self.provider)
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What the registrations contribute to the job pipeline.
@@ -66,6 +83,16 @@ pub struct JobParts {
     pub sizes: Option<PipelineSizes>,
     /// `engine_version` and `kernel_tier`, stamped on every result.
     pub base: pb::Provenance,
+}
+
+impl std::fmt::Debug for JobParts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JobParts")
+            .field("diar", &self.diar.is_some())
+            .field("asr", &self.asr.is_some())
+            .field("base", &self.base)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Builds the job pipeline from `components.jobs` and advertises what it serves. Nothing is

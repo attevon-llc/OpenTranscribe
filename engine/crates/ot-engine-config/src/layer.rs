@@ -9,7 +9,7 @@ use crate::error::Issue;
 
 /// A named dictionary. Environment layers also rebuild the variable name for a key path.
 #[derive(Clone)]
-pub struct Layer {
+pub(crate) struct Layer {
     name: String,
     dict: Dict,
     env: bool,
@@ -17,7 +17,7 @@ pub struct Layer {
 
 impl Layer {
     /// Parse TOML text into a layer called `name`.
-    pub fn from_toml(name: String, text: &str) -> Result<Self, Issue> {
+    pub(crate) fn from_toml(name: String, text: &str) -> Result<Self, Issue> {
         let data = Toml::string(text).data().map_err(|e| Issue {
             key_path: String::new(),
             value: String::new(),
@@ -34,7 +34,7 @@ impl Layer {
 
     /// A layer built from the environment.
     #[must_use]
-    pub fn from_env(dict: Dict) -> Self {
+    pub(crate) fn from_env(dict: Dict) -> Self {
         Self {
             name: "environment".to_owned(),
             dict,
@@ -44,7 +44,7 @@ impl Layer {
 
     /// The layer's name, for the list of sources.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 }

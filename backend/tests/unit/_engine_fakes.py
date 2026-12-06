@@ -31,7 +31,7 @@ class FakeEngine(
     engine_pb2_grpc.JobsServicer,
     engine_pb2_grpc.AdminServicer,
     engine_pb2_grpc.EmbedServicer,
-    engine_pb2_grpc.TextServicer,
+    engine_pb2_grpc.TextServiceServicer,
 ):
     """Scriptable: ``script(request, context)`` yields the events of a Submit,
     ``embed_script(request, context)`` returns the reply of an ``Embed``, and
@@ -53,16 +53,16 @@ class FakeEngine(
         self.embed_metadata: list[dict[str, str]] = []
         self.features = list(FEATURES)
         self.loaded_models: list[str] = []
-        self.pii_script: Callable[..., pb.PiiReply] = lambda request, context: pb.PiiReply(
-            items=[pb.TextSpans() for _ in request.texts]
+        self.pii_script: Callable[..., pb.DetectPiiResponse] = lambda request, context: (
+            pb.DetectPiiResponse(items=[pb.TextSpans() for _ in request.texts])
         )
-        self.classify_script: Callable[..., pb.ClassifyReply] = lambda request, context: (
-            pb.ClassifyReply(items=[pb.LabelScores() for _ in request.texts])
+        self.classify_script: Callable[..., pb.ClassifyResponse] = lambda request, context: (
+            pb.ClassifyResponse(items=[pb.LabelScores() for _ in request.texts])
         )
-        self.rerank_script: Callable[..., pb.RerankReply] = lambda request, context: pb.RerankReply(
-            logits=[0.0 for _ in request.passages]
+        self.rerank_script: Callable[..., pb.RerankResponse] = lambda request, context: (
+            pb.RerankResponse(logits=[0.0 for _ in request.passages])
         )
-        self.text_requests: list[pb.PiiRequest | pb.ClassifyRequest | pb.RerankRequest] = []
+        self.text_requests: list[pb.DetectPiiRequest | pb.ClassifyRequest | pb.RerankRequest] = []
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
         self.capacity_calls += 1
@@ -111,7 +111,7 @@ def serve(engine: FakeEngine) -> tuple[grpc.Server, str]:
     engine_pb2_grpc.add_JobsServicer_to_server(engine, server)
     engine_pb2_grpc.add_AdminServicer_to_server(engine, server)
     engine_pb2_grpc.add_EmbedServicer_to_server(engine, server)
-    engine_pb2_grpc.add_TextServicer_to_server(engine, server)
+    engine_pb2_grpc.add_TextServiceServicer_to_server(engine, server)
     port = server.add_insecure_port("127.0.0.1:0")
     server.start()
     return server, f"127.0.0.1:{port}"

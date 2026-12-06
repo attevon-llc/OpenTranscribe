@@ -21,10 +21,10 @@ use ot_whisper::reference::search::{Arithmetic, WindowSearch};
 use ot_whisper::search::{DecodeError, DecodeOptions};
 
 /// The name reports give the host reference device.
-pub const HOST_DEVICE: &str = "host-fp32";
+pub(crate) const HOST_DEVICE: &str = "host-fp32";
 
 /// The name reports give the CUDA lane device: FP16 storage, FP32 accumulation (WN-2).
-pub const CUDA_DEVICE: &str = "cuda-fp16";
+pub(crate) const CUDA_DEVICE: &str = "cuda-fp16";
 
 /// faster-whisper's batched pipeline search at beam `width` (1 is greedy), through
 /// `ot_whisper::search::DecodeOptions::faster_whisper_batched`: patience 1, length penalty 1, no
@@ -36,7 +36,7 @@ pub const CUDA_DEVICE: &str = "cuda-fp16";
 /// # Errors
 ///
 /// The manifest's special token ids are not in Whisper's order, or the options do not validate.
-pub fn batched_search(
+pub(crate) fn batched_search(
     manifest: &Manifest,
     suppress: Vec<u32>,
     suppress_blank: bool,
@@ -58,7 +58,7 @@ pub fn batched_search(
 
 /// Why a search could not be built.
 #[derive(Debug, thiserror::Error)]
-pub enum SearchError {
+pub(crate) enum SearchError {
     /// The manifest's special tokens.
     #[error(transparent)]
     Manifest(#[from] ManifestError),
@@ -69,7 +69,7 @@ pub enum SearchError {
 
 /// One window's decode: its best tokens and, when it was aligned, its alignment matrix.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Decoded {
+pub(crate) struct Decoded {
     /// The best hypothesis's tokens.
     pub tokens: Vec<u32>,
     /// The alignment matrix of those tokens.
@@ -79,7 +79,7 @@ pub struct Decoded {
 /// Windows of one run: their inputs, the order they enter in, and the prompt and search they
 /// share.
 #[derive(Debug, Clone, Copy)]
-pub struct Windows<'a> {
+pub(crate) struct Windows<'a> {
     /// What every window is decoded from: host features or device PCM.
     pub inputs: &'a [WindowSource],
     /// Indices into `inputs`, in admission order.
@@ -98,7 +98,7 @@ pub struct Windows<'a> {
 /// # Errors
 ///
 /// The lane refused the shape or a window failed.
-pub fn decode<D: LaneDevice>(
+pub(crate) fn decode<D: LaneDevice>(
     device: D,
     windows: Windows<'_>,
     steps_per_check: usize,
@@ -153,7 +153,7 @@ pub fn decode<D: LaneDevice>(
 }
 
 /// One lane over the host model: its shape and the search every window shares.
-pub struct LaneRun<'a> {
+pub(crate) struct LaneRun<'a> {
     /// The model.
     pub model: &'a HostModel,
     /// Encoder outputs shared between runs over the same windows.
@@ -177,7 +177,7 @@ impl LaneRun<'_> {
     /// # Errors
     ///
     /// The lane refused the shape or a window failed.
-    pub fn decode(
+    pub(crate) fn decode(
         &self,
         features: &[Arc<[f32]>],
         order: &[usize],

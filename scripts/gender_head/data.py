@@ -29,6 +29,8 @@ REFERENCE_SPEAKER_KEY = '5d5e9edd98fa7e30'
 
 @dataclass(frozen=True, slots=True)
 class BankPaths:
+    """Where the bank's layout, manifest and key files live."""
+
     layout: store.Layout
     manifest: Path = store.DEFAULT_MANIFEST
     keys: Path = store.DEFAULT_KEYS

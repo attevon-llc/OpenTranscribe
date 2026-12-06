@@ -24,7 +24,6 @@ export default tseslint.config(
       'coverage/',
       'node_modules/',
       'static/',
-      'scripts/',
       // Generated build output, vendored third-party sources, and binary test fixtures
       // (issue #473) — not our code. test/fixtures/ specifically because ts_aac.ts is an
       // MPEG transport stream, not TypeScript — eslint's parser chokes on the extension clash.
@@ -130,6 +129,14 @@ export default tseslint.config(
       'max-depth': ['error', 4],
       'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
     },
+  },
+  {
+    // The build, audit and check tooling in scripts/ (Node ESM, linted since the lint-parity
+    // pass). Seven of its functions (in check-bundle-budget.mjs and frontend-test-audit/) predate
+    // the complexity gate; they stay warnings, counted per file by guard-eslint-ratchet
+    // (baselines/eslint.txt) so none can grow, and every other rule is an error as in src/.
+    files: ['scripts/**/*.{js,mjs}'],
+    rules: { complexity: ['warn', 15] },
   },
   {
     // Test files: allow test globals and looser typing.

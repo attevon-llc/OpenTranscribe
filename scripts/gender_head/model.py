@@ -47,13 +47,16 @@ class Fingerprint:
     normalisation: str = 'l2'
 
     def canonical(self) -> str:
+        """Return the fingerprint as a stable, key-sorted JSON string."""
         return json.dumps(self.as_dict(), sort_keys=True)
 
     def as_dict(self) -> dict[str, str | int]:
+        """Return the fingerprint fields as a plain dict."""
         return asdict(self)
 
 
 def sigmoid(x: np.ndarray | float) -> np.ndarray:
+    """Return the logistic function of ``x`` computed in float64."""
     return 1.0 / (1.0 + np.exp(-np.asarray(x, dtype=np.float64)))
 
 
@@ -89,6 +92,7 @@ class GenderHead:
         fingerprint: Fingerprint,
         abstain_below_s: float = 0.0,
     ) -> GenderHead:
+        """Build a head from fitted weights, calibration terms and the embedding-space fingerprint."""
         f32 = np.float32
         return cls(
             np.asarray(w, dtype=f32).reshape(DIM),
@@ -104,6 +108,7 @@ class GenderHead:
         return check_vectors(x) @ self.w.astype(np.float64) + float(self.b[0])
 
     def p_male_from_logit(self, z: np.ndarray) -> np.ndarray:
+        """Return the calibrated probability of male for raw logits ``z``."""
         return sigmoid(float(self.a[0]) * np.asarray(z, dtype=np.float64) + float(self.c[0]))
 
     def p_male(self, x: np.ndarray, fingerprint: Fingerprint) -> np.ndarray:
@@ -140,6 +145,7 @@ def save_head(head: GenderHead, path: Path) -> None:
 
 
 def load_head(path: Path) -> GenderHead:
+    """Load a head from a safetensors file, checking its schema and fingerprint metadata."""
     with safe_open(str(path), framework='np') as fh:
         meta = dict(fh.metadata() or {})
         names = fh.keys()

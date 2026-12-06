@@ -265,7 +265,6 @@ def preload_models(**kwargs):
     CPU-transcribe workers: Load lightweight Whisper model into RAM.
     Other CPU workers: No model preloading needed.
     """
-
     # GPU model preloading — ONLY on GPU workers (PRELOAD_GPU_MODELS=true).
     # Other workers (cpu-processor, search-indexer, etc.) must NOT load models,
     # even if CUDA is available, to avoid wasting 15+ GB of GPU memory.

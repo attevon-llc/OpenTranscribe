@@ -31,6 +31,12 @@ pub struct CardLedger {
     pub registry: ModelRegistry,
 }
 
+impl std::fmt::Debug for CardLedger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CardLedger").finish_non_exhaustive()
+    }
+}
+
 impl CardLedger {
     /// Opens the card and builds its governor from `[gpu]`; overruns and loads go to `metrics`.
     ///

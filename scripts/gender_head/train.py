@@ -23,6 +23,7 @@ class Labelled:
     rows: list[dict[str, Any]]
 
     def select(self, mask: np.ndarray) -> Labelled:
+        """Return the rows selected by the boolean ``mask``."""
         idx = np.flatnonzero(mask)
         return Labelled(
             self.x[idx],
@@ -34,13 +35,16 @@ class Labelled:
         )
 
     def on_side(self, *sides: str) -> Labelled:
+        """Return the rows whose split side is one of ``sides``."""
         return self.select(np.array([s in sides for s in self.side], dtype=bool))
 
     @property
     def is_male(self) -> np.ndarray:
+        """Return a boolean array that is true where the label is male."""
         return self.sex == 'M'
 
     def __len__(self) -> int:
+        """Return the number of rows."""
         return len(self.participant)
 
 

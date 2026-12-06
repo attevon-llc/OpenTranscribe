@@ -60,9 +60,9 @@ record_provenance() {
                         status="$row_status"
                         pct="$row_pct"
                     fi
-                done < "$WORKDIR/report.tsv"
+                done <"$WORKDIR/report.tsv"
             fi
-            cat > "$PROVENANCE_DIR/${name}.json" <<EOF
+            cat >"$PROVENANCE_DIR/${name}.json" <<EOF
 {
   "baseline": "__screenshots__/${name}.png",
   "captured_at": "${captured_at}",
@@ -105,13 +105,17 @@ corpus_json() {
     local line source="" name size entries="" count=0 corpus="" version="null" bundle=""
     while IFS= read -r line; do
         case "$line" in
-            "# source:"*) source="${line#"# source:"}"; source="${source# }"; source="${source##*/}" ;;
+            "# source:"*)
+                source="${line#"# source:"}"
+                source="${source# }"
+                source="${source##*/}"
+                ;;
             "# corpus: "*)
-                read -r corpus version <<< "${line#"# corpus: "}"
+                read -r corpus version <<<"${line#"# corpus: "}"
                 [[ "$version" =~ ^[0-9]+$ ]] || version="$(json_string "$version")"
                 ;;
             "# bundle_version: "*) bundle="${line#"# bundle_version: "}" ;;
-            "#"*|"") ;;
+            "#"* | "") ;;
             *)
                 name="${line%%$'\t'*}"
                 size="${line#*$'\t'}"
@@ -120,11 +124,11 @@ corpus_json() {
                 count=$((count + 1))
                 ;;
         esac
-    done <<< "$SEED_MANIFEST"
+    done <<<"$SEED_MANIFEST"
     printf '{"seed_source": %s, "corpus_id": %s, "corpus_version": %s, "bundle_version": %s, "files": [%s], "library_total": %d}' \
-        "$(json_string "$source")" "$( [[ -n "$corpus" ]] && json_string "$corpus" || echo null)" \
-        "$( [[ -n "$corpus" ]] && echo "$version" || echo null)" \
-        "$( [[ -n "$bundle" ]] && json_string "$bundle" || echo null)" "$entries" "$count"
+        "$(json_string "$source")" "$([[ -n "$corpus" ]] && json_string "$corpus" || echo null)" \
+        "$([[ -n "$corpus" ]] && echo "$version" || echo null)" \
+        "$([[ -n "$bundle" ]] && json_string "$bundle" || echo null)" "$entries" "$count"
 }
 
 # Minimal JSON string escaping for operator-supplied text (--reason).

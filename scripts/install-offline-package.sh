@@ -96,7 +96,7 @@ validate_system() {
     print_success "Docker installed: $docker_version"
 
     # Check if Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_error "Docker daemon is not running"
         print_info "Start Docker with: sudo systemctl start docker"
         exit 1
@@ -107,7 +107,7 @@ validate_system() {
     # Check for NVIDIA GPU
     if command_exists nvidia-smi; then
         print_info "Checking NVIDIA GPU..."
-        if nvidia-smi > /dev/null 2>&1; then
+        if nvidia-smi >/dev/null 2>&1; then
             # Captured whole, then trimmed to the first line — NOT `nvidia-smi ... | head -1`.
             # This script runs under `set -euo pipefail` and nvidia-smi prints ONE LINE PER
             # GPU, so on any multi-GPU host `head -1` exits after the first, nvidia-smi takes
@@ -172,7 +172,7 @@ validate_system() {
     print_success "Sufficient disk space available: ${available_space}GB"
 
     # Check Docker Compose
-    if docker compose version > /dev/null 2>&1; then
+    if docker compose version >/dev/null 2>&1; then
         local compose_version
         compose_version=$(docker compose version --short)
         print_success "Docker Compose installed: $compose_version"
@@ -226,7 +226,7 @@ verify_package() {
 
         exit 1
     fi
-    cd - > /dev/null
+    cd - >/dev/null
 }
 
 #######################
@@ -258,7 +258,7 @@ load_docker_images() {
 
         echo -ne "${BLUE}[INFO]${NC} [$current/$total] Loading: $image_name"
 
-        if docker load -i "$image_file" > /dev/null 2>&1; then
+        if docker load -i "$image_file" >/dev/null 2>&1; then
             echo -e "\r${GREEN}[SUCCESS]${NC} [$current/$total] Loaded: $image_name        "
         else
             echo -e "\r${RED}[ERROR]${NC} [$current/$total] Failed: $image_name        "
@@ -313,7 +313,10 @@ install_files() {
     # bytes as hex, mode 0600, created once, never printed. `docker compose up` fails without it.
     mkdir -p "$INSTALL_DIR/secrets"
     if [ ! -s "$INSTALL_DIR/secrets/ot_engine_internal_secret" ]; then
-        ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$INSTALL_DIR/secrets/ot_engine_internal_secret" )
+        (
+            umask 077
+            head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$INSTALL_DIR/secrets/ot_engine_internal_secret"
+        )
         chmod 600 "$INSTALL_DIR/secrets/ot_engine_internal_secret"
     fi
 
@@ -440,7 +443,7 @@ select_gpu_device() {
 
     # Prompt user for GPU selection
     while true; do
-        read -r -p "Enter GPU index to use [0-$((gpu_count-1))] (default: ${gpu_device_id}): " selected_gpu
+        read -r -p "Enter GPU index to use [0-$((gpu_count - 1))] (default: ${gpu_device_id}): " selected_gpu
 
         # Use default if empty
         if [ -z "$selected_gpu" ]; then
@@ -458,7 +461,7 @@ select_gpu_device() {
         if [ "$selected_gpu" -ge 0 ] && [ "$selected_gpu" -lt "$gpu_count" ]; then
             break
         else
-            print_error "Invalid GPU index. Please enter a number between 0 and $((gpu_count-1))."
+            print_error "Invalid GPU index. Please enter a number between 0 and $((gpu_count - 1))."
         fi
     done
 
@@ -485,7 +488,7 @@ create_env_file() {
     local compute_type="int8"
     local gpu_device_id="0"
 
-    if command_exists nvidia-smi && nvidia-smi > /dev/null 2>&1; then
+    if command_exists nvidia-smi && nvidia-smi >/dev/null 2>&1; then
         # Check if NVIDIA Container Toolkit is installed (package check, not container run)
         #
         # `grep -c ... -gt 0`, never `| grep -q` — see the same check in check_gpu_support()
@@ -495,8 +498,8 @@ create_env_file() {
         # and the whole offline install is silently configured `use_gpu=false` / `cpu` /
         # `int8` on a working GPU machine — reported to the operator as "GPU support enabled"
         # never appearing, with no error anywhere.
-        if [ "$(dpkg -l 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ] \
-           || [ "$(rpm -qa 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ]; then
+        if [ "$(dpkg -l 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ] ||
+            [ "$(rpm -qa 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ]; then
             use_gpu="true"
             torch_device="cuda"
             compute_type="float16"

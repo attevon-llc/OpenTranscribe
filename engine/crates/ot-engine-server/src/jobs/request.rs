@@ -30,12 +30,29 @@ pub struct DiarAsk {
     pub overlap_min_duration_s: f64,
 }
 
+impl std::fmt::Debug for DiarAsk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarAsk")
+            .field("detect_overlap", &self.detect_overlap)
+            .field("overlap_min_duration_s", &self.overlap_min_duration_s)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What recognition was asked for, routed to the model this engine serves.
 pub struct AsrAsk {
     /// The decode options.
     pub opts: AsrOptions,
     /// `Provenance.asr_routing_reason`.
     pub reason: String,
+}
+
+impl std::fmt::Debug for AsrAsk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AsrAsk")
+            .field("reason", &self.reason)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A decoded recording and the work the request asks of it.
@@ -52,6 +69,16 @@ pub struct Planned {
     pub file_id: String,
 }
 
+impl std::fmt::Debug for Planned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Planned")
+            .field("file_id", &self.file_id)
+            .field("asr", &self.asr)
+            .field("diar", &self.diar)
+            .finish_non_exhaustive()
+    }
+}
+
 fn unsupported(what: &str, feature: &str) -> EngineError {
     EngineError::FailedPrecondition(format!(
         "{what} needs the feature {feature}, which this engine does not serve"
@@ -63,6 +90,14 @@ pub struct RequestStage {
     ingest: Option<Arc<dyn Ingest>>,
     recogniser: Option<ModelDescriptor>,
     diarizer: bool,
+}
+
+impl std::fmt::Debug for RequestStage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RequestStage")
+            .field("diarizer", &self.diarizer)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RequestStage {

@@ -52,15 +52,18 @@ class CellSpec:
 
     @property
     def label(self) -> str:
+        """Return the short cell name, omitting the default rule and dtype."""
         if self.engine == 'rust':
             return 'rust'
         return self.engine if (self.rule, self.dtype) == ('scipy', 'f64') else str(self)
 
     def __str__(self) -> str:
+        """Return the ``engine:rule:dtype`` form that ``parse_cell`` accepts."""
         return f'{self.engine}:{self.rule}:{self.dtype}'
 
 
 def parse_cell(text: str) -> CellSpec:
+    """Parse ``engine[:rule[:dtype]]`` into a validated ``CellSpec``."""
     engine, *rest = text.split(':')
     if engine not in ('pyannote', 'rust') or len(rest) > 2:
         raise BankError(f'bad cell {text!r}: expected pyannote[:rule[:dtype]] or rust')
@@ -90,10 +93,12 @@ class Artifacts:
 
     @property
     def step_s(self) -> float:
+        """Return the median spacing between chunk starts in seconds, or 1.0 for a single chunk."""
         return float(np.median(np.diff(self.chunk_start_s))) if len(self.chunk_start_s) > 1 else 1.0
 
 
 def load_artifacts(layout: store.Layout, key_id: str, dataset: str, recording_id: str) -> Artifacts:
+    """Load the stored embeddings, segmentation and chunk times of one recording."""
     path = layout.recording_file(key_id, dataset, recording_id, 'safetensors')
     if not path.is_file():
         raise BankError(f'{path} is missing: key {key_id} has no {dataset}/{recording_id}')
@@ -109,6 +114,8 @@ def load_artifacts(layout: store.Layout, key_id: str, dataset: str, recording_id
 
 @dataclass(slots=True)
 class CellOutput:
+    """The clustering a cell produced: hard cluster ids and, where available, the AHC labels."""
+
     hard_clusters: np.ndarray
     ahc: np.ndarray | None = None
 
@@ -207,6 +214,7 @@ def rust_cell(art: Artifacts, command: str, work_dir: Path) -> CellOutput:
 def run_cell(
     art: Artifacts, spec: CellSpec, plda_dir: Path, rust_command: str, work_dir: Path
 ) -> CellOutput:
+    """Run the cell ``spec`` over ``art`` with the Rust engine or the PyAnnote path."""
     if spec.engine == 'rust':
         return rust_cell(art, rust_command, work_dir)
     return python_cell(art, spec, plda_dir)

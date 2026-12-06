@@ -126,6 +126,7 @@ def purity_coverage(
 
 
 def adjusted_rand(gold: Sequence[Any], pred: Sequence[Any]) -> float:
+    """Return the adjusted Rand index between the gold and predicted labelings."""
     from sklearn.metrics import adjusted_rand_score
 
     return float(adjusted_rand_score(_codes(gold), _codes(pred)))

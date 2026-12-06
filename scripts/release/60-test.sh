@@ -16,7 +16,9 @@ cd "$REPO_ROOT" || exit 2
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
-RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
 # criteria-lib.sh. Exported because the consumer lives across a file boundary.
@@ -55,8 +57,8 @@ teardown_fresh() {
 }
 trap teardown_fresh EXIT
 
-PREFLIGHT_WHY="$(fresh_stack_preflight_before "$FRESH_NAME" 2>&1)" \
-    || fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
+PREFLIGHT_WHY="$(fresh_stack_preflight_before "$FRESH_NAME" 2>&1)" ||
+    fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
 
 # The first-run wizard e2e consumes the wizard's one-time state, so the stack is brought up with
 # the wizard still pending and it is completed right after that test (issue #1366).
@@ -69,8 +71,8 @@ echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PO
 OVERLAY_FLAGS=()
 for _phases in "--backend-only --e2e-smoke --export-capability" "--e2e-release"; do
     # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
-    _flags="$(./scripts/run-dev-tests.sh $_phases --print-overlay-flags)" \
-        || fail_precondition "could not resolve the overlay set for: $_phases" \
+    _flags="$(./scripts/run-dev-tests.sh $_phases --print-overlay-flags)" ||
+        fail_precondition "could not resolve the overlay set for: $_phases" \
             "./scripts/run-dev-tests.sh $_phases --print-overlay-flags"
     for _f in $_flags; do
         case " ${OVERLAY_FLAGS[*]:-} " in *" $_f "*) ;; *) OVERLAY_FLAGS+=("$_f") ;; esac
@@ -93,30 +95,33 @@ st_target --fresh "$FRESH_NAME" || fail_precondition "cannot resolve the fresh s
 st_require schema-head code=bind healthy || fail_precondition \
     "stack-target refused the fresh stack '${FRESH_NAME}' (see the FAIL line above)" \
     "fix the cause named above, then re-run the test stage"
-PREFLIGHT_WHY="$(fresh_stack_preflight_after "$FRESH_NAME" 2>&1)" \
-    || fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
+PREFLIGHT_WHY="$(fresh_stack_preflight_after "$FRESH_NAME" 2>&1)" ||
+    fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
 record dev-stack-up pass
 
 # TR-P: record WHICH images this gate tests and fingerprint the Python bytes, so `tag` can prove the
 # backend that ships has the same pip set and /app files (image_parity.py is the one implementation).
 # Resolved by compose labels, never by container name.
-PARITY_DIR=".release/${VERSION}"; mkdir -p "$PARITY_DIR"
+PARITY_DIR=".release/${VERSION}"
+mkdir -p "$PARITY_DIR"
 parity_services="$(mktemp -t ot-tested-services.XXXXXX)"
 parity_fail=""
 while IFS=$'\t' read -r _cid _svc; do
     [[ -n "$_cid" ]] || continue
-    _img="$(docker inspect --format '{{.Image}}' "$_cid" 2>/dev/null)" || { parity_fail="docker inspect $_svc"; break; }
+    _img="$(docker inspect --format '{{.Image}}' "$_cid" 2>/dev/null)" || {
+        parity_fail="docker inspect $_svc"; break
+    }
     _sha="$(docker exec "$_cid" printenv GIT_SHA 2>/dev/null || true)"
-    printf '%s\t%s\t%s\n' "$_svc" "$_img" "${_sha:-none}" >> "$parity_services"
+    printf '%s\t%s\t%s\n' "$_svc" "$_img" "${_sha:-none}" >>"$parity_services"
 done < <(docker ps --filter "label=com.docker.compose.project=${ST_PROJECT}" \
-            --format '{{.ID}}\t{{.Label "com.docker.compose.service"}}')
+    --format '{{.ID}}\t{{.Label "com.docker.compose.service"}}')
 backend_cid="$(st_container backend 2>/dev/null)" || backend_cid=""
 backend_image=""
 [[ -n "$backend_cid" ]] && backend_image="$(docker inspect --format '{{.Image}}' "$backend_cid" 2>/dev/null)"
 if [[ -z "$parity_fail" && -n "$backend_image" ]] && python3 "$SCRIPT_DIR/image_parity.py" record-tested \
-        --services "$parity_services" --backend-image "$backend_image" \
-        --tsv "$PARITY_DIR/tested-images.tsv" --fingerprint "$PARITY_DIR/tested-fingerprint.txt" >&2; then
-    record tested-images-recorded pass "$(wc -l < "$PARITY_DIR/tested-images.tsv") service image(s) in $PARITY_DIR/tested-images.tsv"
+    --services "$parity_services" --backend-image "$backend_image" \
+    --tsv "$PARITY_DIR/tested-images.tsv" --fingerprint "$PARITY_DIR/tested-fingerprint.txt" >&2; then
+    record tested-images-recorded pass "$(wc -l <"$PARITY_DIR/tested-images.tsv") service image(s) in $PARITY_DIR/tested-images.tsv"
 else
     record tested-images-recorded fail "could not save the tested-image list or fingerprint (${parity_fail:-backend image unresolved or fingerprint failed})" \
         "docker ps --filter label=com.docker.compose.project=${ST_PROJECT}; python3 scripts/release/image_parity.py record-tested --help"
@@ -129,7 +134,7 @@ rm -f "$parity_services"
 wizard_rc=0
 ./scripts/e2e/run-e2e-first-run.sh || wizard_rc=$?
 fresh_stack_complete_first_run
-if (( wizard_rc == 0 )); then
+if ((wizard_rc == 0)); then
     record first-run-wizard-e2e pass
 else
     record first-run-wizard-e2e fail "run-e2e-first-run.sh exited $wizard_rc" \
@@ -165,13 +170,13 @@ rc=0
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate
 # it, or an honest "a phase verified nothing" would be recorded as a plain failure.
-if (( rc == 5 )); then
+if ((rc == 5)); then
     rc=4
 fi
 
-if (( rc == 0 )); then
+if ((rc == 0)); then
     record integration-gate pass
-elif (( rc == 4 )); then
+elif ((rc == 4)); then
     # Exit 4 = at least one phase declined to be counted (a mass-skipped phase, or a check
     # with no evidence). It is neither a pass nor a failure, and recording it as either has
     # already misled a release: the 2026-09-06 run recorded `integration-gate pass` on a gate
@@ -194,18 +199,18 @@ fi
 journeys_rc=0
 ./scripts/run-dev-tests.sh --e2e-release || journeys_rc=$?
 # 5 = NOT MEASURED (see above): the journeys verified nothing, so this blocking criterion fails.
-if (( journeys_rc == 0 )); then
+if ((journeys_rc == 0)); then
     record release-e2e-journeys pass
 else
     record release-e2e-journeys fail "run-dev-tests.sh --e2e-release exited $journeys_rc" \
         "read the failing journey above; re-run ./scripts/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
-    (( rc == 0 )) && rc=1
+    ((rc == 0)) && rc=1
 fi
 
 # Both halves of the contract. Reachable on both outcomes — the gate above always records
 # one — so this cannot convert a test failure (1) into a wiring-misuse exit (2).
-(( wizard_rc != 0 && rc == 0 )) && rc=1
-(( ${parity_rc:-0} != 0 && rc == 0 )) && rc=1
+((wizard_rc != 0 && rc == 0)) && rc=1
+((${parity_rc:-0} != 0 && rc == 0)) && rc=1
 criteria_assert_all_checked
 
 if [[ "$JSON_OUT" == "true" ]]; then

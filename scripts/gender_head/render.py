@@ -13,6 +13,7 @@ from gender_head.evaluate import PairResult
 
 
 def pair_row(result: PairResult) -> dict[str, Any]:
+    """Return the JSON-ready row for one scored speaker."""
     return {
         'recording': result.recording,
         'ref_speaker': result.ref_speaker,
@@ -25,12 +26,14 @@ def pair_row(result: PairResult) -> dict[str, Any]:
 
 
 def reliability_rows(results: list[PairResult]) -> list[dict[str, Any]]:
+    """Return reliability-table rows of confidence against correctness for ``results``."""
     conf = np.array([r.confidence for r in results])
     right = np.array([r.argmax == r.sex for r in results])
     return metrics.reliability(conf, right)
 
 
 def markdown(doc: dict[str, Any], date: str) -> str:
+    """Render the aggregate results document as a Markdown report dated ``date``."""
     lines = [
         f'# SX-1 gender head, {date}',
         '',

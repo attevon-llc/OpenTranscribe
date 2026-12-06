@@ -118,6 +118,7 @@ def convert_set(
 
 
 def main() -> int:
+    """Convert (or, with ``--check``, verify) the engine model set named on the command line."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0], epilog=__doc__)
     parser.add_argument('--set', required=True, dest='set_name', help='the model set name')
     parser.add_argument('--root', required=True, type=Path, help='the engine models root')

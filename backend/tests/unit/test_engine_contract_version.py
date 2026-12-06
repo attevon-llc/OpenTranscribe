@@ -32,7 +32,7 @@ _REQUESTS = (
     pb.RerankRequest.DESCRIPTOR,
     pb.EmbedTextRequest.DESCRIPTOR,
     pb.NerRequest.DESCRIPTOR,
-    pb.PiiRequest.DESCRIPTOR,
+    pb.DetectPiiRequest.DESCRIPTOR,
     pb.SentencesRequest.DESCRIPTOR,
 )
 
@@ -119,7 +119,10 @@ def test_embed_request_needs_embed_windows() -> None:
         (pb.RerankRequest(model_id="m", query="q", passages=["p"]), "text.rerank"),
         (pb.EmbedTextRequest(model_id="m", texts=["a"], fairness_key=b"k" * 16), "text.embed"),
         (pb.NerRequest(model_id="m", texts=["a"], labels=["person"], threshold=0.5), "text.ner"),
-        (pb.PiiRequest(texts=["a"], language="en", use_ner=True, ner_model_id="m"), "text.pii"),
+        (
+            pb.DetectPiiRequest(texts=["a"], language="en", use_ner=True, ner_model_id="m"),
+            "text.pii",
+        ),
         (pb.SentencesRequest(texts=["a"], language="en"), "text.sentences"),
     ],
 )

@@ -197,6 +197,19 @@ pub struct Backends {
     pub sentences: Option<Arc<dyn SentenceSplitter>>,
 }
 
+impl std::fmt::Debug for Backends {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Backends")
+            .field("classifiers", &self.classifiers.len())
+            .field("rerankers", &self.rerankers.len())
+            .field("embedders", &self.embedders.len())
+            .field("ners", &self.ners.len())
+            .field("pii", &self.pii.is_some())
+            .field("sentences", &self.sentences.is_some())
+            .finish()
+    }
+}
+
 impl Backends {
     /// The roles these backends can serve.
     #[must_use]

@@ -24,11 +24,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::{Parser, ValueEnum};
-use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx, word_per_second};
+use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx_for, word_per_second};
 use ot_engine_asr::{
     AsrBackend, AsrError, AsrOptions, PcmRead, Segment, Submission, Task, WindowPlanner,
     WindowResult, WindowSpec, validate_words, window_channel,
 };
+use ot_engine_core::{Class, FairnessKey};
 use ot_engine_vad::silero::{SileroOptions, SileroV6};
 use ot_engine_vad::testing::EnergyVad;
 use ot_engine_vad::{DEFAULT_BLOCK_FRAMES, SAMPLE_RATE, VadModel, VadScan};
@@ -48,7 +49,7 @@ enum Vad {
 }
 
 /// Run one ASR backend over one file and write an `ot-parity-hyp/v1` hypothesis.
-#[derive(Debug, Parser)]
+#[derive(Debug, Clone, Parser)]
 struct Args {
     /// `fake`, or a model's engine_id (see engine/config/models.gen.json).
     #[arg(long)]
@@ -72,7 +73,8 @@ struct Args {
     #[arg(long)]
     recording_id: Option<String>,
     /// Request options as key=value: language, task, beam, vad, vad_threshold,
-    /// vad_min_silence_ms, vad_min_speech_ms, vad_speech_pad_ms.
+    /// vad_min_silence_ms, vad_min_speech_ms, vad_speech_pad_ms; for Parakeet also max_batch,
+    /// decoder_rows, cache_budget_mb and max_slices_in_flight.
     #[arg(long = "family-opts", value_name = "KEY=VALUE")]
     family_opts: Vec<String>,
     /// Seconds of audio made readable per step, as a decoder would.
@@ -87,6 +89,14 @@ struct Args {
     /// Parakeet: the VRAM governor's budget, MB.
     #[arg(long, default_value_t = 10_000)]
     vram_budget_mb: u64,
+    /// More recordings decoded at the same time as `--audio`, by the same backend, each as its
+    /// own job (hypotheses go to `<out>.<n>.json`): the shared-model and fairness check.
+    #[arg(long)]
+    also_audio: Vec<PathBuf>,
+    /// Milliseconds the `--also-audio` jobs wait before they start (the first job is then
+    /// already holding the device).
+    #[arg(long, default_value_t = 0)]
+    also_delay_ms: u64,
     /// Parakeet: the timing offset to calibrate with, ms; default the descriptor's.
     #[arg(long)]
     timing_offset_ms: Option<i32>,
@@ -113,6 +123,8 @@ fn options(pairs: &[String]) -> Result<AsrOptions, BoxError> {
             "vad_min_silence_ms" => opts.vad.min_silence_ms = value.parse()?,
             "vad_min_speech_ms" => opts.vad.min_speech_ms = value.parse()?,
             "vad_speech_pad_ms" => opts.vad.speech_pad_ms = value.parse()?,
+            // The Parakeet backend's own tuning (read when it is built).
+            "max_batch" | "decoder_rows" | "cache_budget_mb" | "max_slices_in_flight" => {}
             _ => return Err(format!("unknown --family-opts key {key:?}").into()),
         }
     }
@@ -342,10 +354,10 @@ fn hypothesis(
     }))
 }
 
-fn main() -> Result<(), BoxError> {
-    let args = Args::parse();
+/// One job: the recording is scanned, planned, submitted and collected, and its hypothesis
+/// written. `job` makes the job id distinct, so jobs sharing a backend are different jobs.
+fn run_job(args: &Args, backend: &dyn AsrBackend, job: u128) -> Result<(), BoxError> {
     let opts = options(&args.family_opts)?;
-    let backend = backend_for(&args.backend, &args)?;
     let samples = read_wav(&args.audio)?;
     let total = samples.len();
     #[expect(
@@ -354,7 +366,12 @@ fn main() -> Result<(), BoxError> {
     )]
     let audio_len_s = total as f64 / f64::from(SAMPLE_RATE);
     let pcm = Arc::new(FakePcm::growing(samples));
-    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let (ctx, _permit) = job_ctx_for(
+        job,
+        Class::Bulk,
+        FairnessKey::default(),
+        CancellationToken::new(),
+    )?;
     let (sink, stream) = window_channel(64);
     let mut run = Run {
         ctx,
@@ -370,7 +387,7 @@ fn main() -> Result<(), BoxError> {
     let began = std::time::Instant::now();
     let mut scan_time = Duration::ZERO;
     let mut planner: Box<dyn WindowPlanner> = backend.planner(&run.opts);
-    let mut scan = VadScan::new(vad_model(&args)?, DEFAULT_BLOCK_FRAMES);
+    let mut scan = VadScan::new(vad_model(args)?, DEFAULT_BLOCK_FRAMES);
     let step = usize::try_from(args.step_s.max(1) * SAMPLE_RATE)?;
     while !scan.is_finished() {
         pcm.advance(step);
@@ -378,10 +395,10 @@ fn main() -> Result<(), BoxError> {
         scan.advance(pcm.as_ref())?;
         scan_time += scanning.elapsed();
         let windows = planner.push(scan.frames(), pcm.watermark());
-        submit_all(backend.as_ref(), &mut run, windows)?;
+        submit_all(backend, &mut run, windows)?;
     }
     let tail = planner.finish(pcm.watermark());
-    submit_all(backend.as_ref(), &mut run, tail)?;
+    submit_all(backend, &mut run, tail)?;
     while run.received < run.submitted {
         run.receive_one()?;
     }
@@ -392,7 +409,7 @@ fn main() -> Result<(), BoxError> {
     });
     println!(
         "{}",
-        json!({"wall_s": wall.as_secs_f64(), "vad_scan_s": scan_time.as_secs_f64(),
+        json!({"audio": args.audio.display().to_string(), "wall_s": wall.as_secs_f64(), "vad_scan_s": scan_time.as_secs_f64(),
                "audio_s": audio_len_s, "rtf": audio_len_s / wall.as_secs_f64(),
                "rtf_without_vad_scan": audio_len_s / (wall - scan_time).as_secs_f64(),
                "windows": run.results.len(), "sum_queue_s": queue_s, "sum_compute_s": compute_s,
@@ -406,7 +423,7 @@ fn main() -> Result<(), BoxError> {
         .flat_map(|r| r.segments.into_vec())
         .collect();
     validate_words(&segments, audio_len_s)?;
-    let doc = hypothesis(&args, backend.as_ref(), &segments, audio_len_s)?;
+    let doc = hypothesis(args, backend, &segments, audio_len_s)?;
     std::fs::write(&args.out, serde_json::to_string_pretty(&doc)? + "\n")?;
     println!(
         "{}: {} windows, {} words",
@@ -415,4 +432,30 @@ fn main() -> Result<(), BoxError> {
         doc["words"].as_array().map_or(0, Vec::len)
     );
     Ok(())
+}
+
+fn main() -> Result<(), BoxError> {
+    let args = Args::parse();
+    let backend: Arc<dyn AsrBackend> = Arc::from(backend_for(&args.backend, &args)?);
+    std::thread::scope(|s| {
+        let mut jobs =
+            vec![s.spawn(|| run_job(&args, backend.as_ref(), 1).map_err(|e| e.to_string()))];
+        for (i, audio) in args.also_audio.iter().enumerate() {
+            let mut also = args.clone();
+            also.audio = audio.clone();
+            also.recording_id = None;
+            also.out = PathBuf::from(format!("{}.{}.json", args.out.display(), i + 1));
+            let backend = Arc::clone(&backend);
+            let delay = Duration::from_millis(args.also_delay_ms);
+            jobs.push(s.spawn(move || {
+                std::thread::sleep(delay);
+                run_job(&also, backend.as_ref(), 2 + i as u128).map_err(|e| e.to_string())
+            }));
+        }
+        for job in jobs {
+            job.join()
+                .map_err(|_| "a job thread panicked".to_owned())??;
+        }
+        Ok(())
+    })
 }

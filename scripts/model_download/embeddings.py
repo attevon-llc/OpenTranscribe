@@ -1,4 +1,4 @@
-"""Sentence-transformers, chat reranker and speaker-attribute model download groups."""
+"""Sentence-transformers and chat reranker model download groups."""
 
 import logging
 from pathlib import Path
@@ -93,45 +93,3 @@ def download_chat_reranker():
         logger.exception('chat reranker download failed')
         print_error(f'Failed to download chat reranker: {e}')
         return {'chat_reranker': {'status': 'failed', 'error': str(e)}}
-
-
-def download_speaker_attribute_models():
-    """Download wav2vec2 gender classifier for speaker attribute detection.
-
-    Uses prithivMLmods/Common-Voice-Gender-Detection (~380MB, Apache 2.0) which
-    is fine-tuned from wav2vec2-base-960h for gender classification (98.46% accuracy).
-    Must be pre-downloaded for offline/air-gapped deployments.
-    """
-    print_header('Downloading Speaker Attribute Model (gender)')
-
-    try:
-        from transformers import (
-            Wav2Vec2FeatureExtractor,
-            Wav2Vec2ForSequenceClassification,
-        )
-
-        model_name = 'prithivMLmods/Common-Voice-Gender-Detection'
-        print_info(f'Model: {model_name}')
-        print_info('Loading gender classifier model (this will download if needed)...')
-
-        feature_extractor = Wav2Vec2FeatureExtractor.from_pretrained(model_name)
-        model = Wav2Vec2ForSequenceClassification.from_pretrained(model_name)
-
-        print_success(f"Gender model '{model_name}' downloaded successfully")
-
-        # Clean up
-        del feature_extractor, model
-
-        return {
-            'speaker_attributes': {
-                'model': model_name,
-                'status': 'downloaded',
-            }
-        }
-
-    except Exception as e:  # group boundary: recorded as status=failed, download-models.py exits 1
-        logger.exception('speaker attribute model download failed')
-        print_error(f'Failed to download speaker attribute model: {e}')
-        print_info('Speaker gender detection will not work offline.')
-        print_info('This is non-critical - transcription will still function normally.')
-        return {'speaker_attributes': {'status': 'failed', 'error': str(e)}}

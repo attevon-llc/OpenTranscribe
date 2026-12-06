@@ -4,14 +4,11 @@ Celery task for speaker attribute detection.
 Runs on the CPU queue (concurrency=8) after transcription completes.
 Non-critical: failure does not affect transcription status.
 
-Uses presigned URL + ffmpeg segment seeking instead of downloading
-entire files from MinIO. Segments are fetched in parallel via a thread
-pool for better throughput.
-
-Memory (issue #1066): each clip is capped to ``SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS`` around
-its midpoint, at most ``SPEAKER_ATTRIBUTE_MAX_CONCURRENCY`` detections run at once per worker
-host (an over-limit task re-queues itself), and a CPU worker drops the model once the
-detection finishes.
+The gender model runs in ot-engine: one ``Embed`` call per file with ``request_gender``
+(``services/speaker_gender.py``), which reads the recording from object storage itself, so this
+task holds no model, no audio and no ffmpeg. A busy engine (``EngineBusyError``) re-queues the
+task. The privacy gates are checked here, before the call: gender is never requested when one
+is off.
 """
 
 from __future__ import annotations
@@ -30,22 +27,17 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.config import settings
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client.embed import Priority
+from app.engine_client.errors import EngineBusyError
 from app.services import post_processing_status
-from app.services.audio_segment_utils import center_window
-from app.services.audio_segment_utils import merge_adjacent_segments
-from app.services.audio_segment_utils import select_top_segments
 from app.services.speaker_attribute_settings import SpeakerAttributeFlags
-from app.tasks.speaker_attribute_inference import _MODEL_LOAD_TIMEOUT_SECONDS
-from app.tasks.speaker_attribute_inference import _load_models_with_timeout
-from app.tasks.speaker_attribute_inference import _max_concurrency
-from app.tasks.speaker_attribute_inference import _model_in_use
-from app.tasks.speaker_attribute_inference import _run_gender_inference_parallel
-from app.utils.host_slots import host_slot
+from app.services.speaker_gender import GenderVerdict
+from app.services.speaker_gender import classify_speakers
+from app.services.speaker_gender import store_verdicts
 from app.utils.websocket_notify import send_ws_event_for_file
 
 if TYPE_CHECKING:
@@ -55,15 +47,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_INFERENCE_SLOT_NAME = "speaker-attribute-inference"
-# A busy host re-queues the task instead of blocking a worker slot while it waits. 90
+# A busy engine re-queues the task instead of blocking a worker slot while it waits. 90
 # deferrals at 15-45 s each ride out a backlog of well over an hour.
-_SLOT_WAIT_MAX_RETRIES = 90
-_SLOT_WAIT_COUNTDOWN_RANGE = (15.0, 45.0)
-
-
-class _InferenceSlotBusyError(Exception):
-    """Every inference slot on this host is taken; defer and try again."""
+_ENGINE_BUSY_MAX_RETRIES = 90
+_ENGINE_BUSY_COUNTDOWN_RANGE = (15.0, 45.0)
 
 
 def _is_speaker_attribute_detection_enabled(user_id: int) -> bool:
@@ -264,40 +251,12 @@ def _dispatch_llm_speaker_identification(
         )
 
 
-def _store_gender_results(
-    speakers: Sequence[Speaker],
-    speaker_probs: dict[int, dict[str, float]],
-    speaker_clip_counts: dict[int, int],
-) -> int:
-    """Store gender inference results on speaker objects and mark unattempted speakers.
+def _store_gender_results(speakers: Sequence[Speaker], verdicts: dict[int, GenderVerdict]) -> int:
+    """Store the engine's verdicts on speaker objects and mark unattempted speakers.
 
     Returns the number of speakers updated with gender predictions.
     """
-    now = datetime.datetime.now(datetime.UTC)
-    updated_count = 0
-    speaker_by_id = {int(s.id): s for s in speakers}
-
-    for sid, probs in speaker_probs.items():
-        speaker_obj = speaker_by_id.get(sid)
-        if not speaker_obj:
-            continue
-        clips = speaker_clip_counts[sid]
-        final_gender = max(probs, key=lambda k: probs[k])
-        final_conf = probs[final_gender] / clips
-
-        speaker_obj.predicted_gender = final_gender
-        speaker_obj.predicted_age_range = None
-        speaker_obj.attribute_confidence = {"gender": round(final_conf, 3)}
-        speaker_obj.attributes_predicted_at = now
-        updated_count += 1
-
-    # Mark remaining speakers as attempted (no valid segments)
-    # to prevent perpetual re-processing by migration tasks
-    for speaker_obj in speaker_by_id.values():
-        if speaker_obj.attributes_predicted_at is None:
-            speaker_obj.attributes_predicted_at = now
-
-    return updated_count
+    return store_verdicts(speakers, verdicts, now=datetime.datetime.now(datetime.UTC))
 
 
 @celery_app.task(
@@ -306,7 +265,7 @@ def _store_gender_results(
     priority=CPUPriority.USER_TRIGGERED,
     soft_time_limit=600,
     time_limit=660,
-    max_retries=_SLOT_WAIT_MAX_RETRIES,
+    max_retries=_ENGINE_BUSY_MAX_RETRIES,
 )
 @post_processing_status.tracks_post_processing(
     PostProcessingTask.SPEAKER_ATTRIBUTES, file_param="file_uuid"
@@ -376,14 +335,15 @@ def detect_speaker_attributes_task(self: Any, file_uuid: str, user_id: int) -> d
 
     try:
         return _detect_speaker_attributes(file_uuid, user_id, task_id)
-    except _InferenceSlotBusyError:
+    except EngineBusyError as busy:
         if self.request.retries >= self.max_retries:
-            logger.warning("No speaker-attribute inference slot for %s; giving up", file_uuid)
-            _update_attr_task(task_id, "failed", error_message="no_inference_slot")
+            logger.warning("Engine stayed busy for %s; giving up on gender detection", file_uuid)
+            _update_attr_task(task_id, "failed", error_message="engine_busy")
             _dispatch_llm_speaker_identification(file_uuid)
-            return {"status": "error", "reason": "no_inference_slot"}
+            return {"status": "error", "reason": "engine_busy"}
         _update_attr_task(task_id, "pending", progress=0.1)
-        raise self.retry(countdown=random.uniform(*_SLOT_WAIT_COUNTDOWN_RANGE)) from None  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+        countdown = busy.retry_after_s or random.uniform(*_ENGINE_BUSY_COUNTDOWN_RANGE)  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+        raise self.retry(countdown=countdown) from None
     finally:
         if _guard is not None:
             with contextlib.suppress(Exception):  # lock expires via TTL anyway
@@ -531,9 +491,8 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
 
     Runs in three phases, and the split is load-bearing: the DB session is open
     only for the two short DB-only phases (read the work list, write the
-    results) and is **closed** across the slow middle phase — model load, ffmpeg
-    segment fetches over a presigned URL, and wav2vec2 inference. That middle
-    phase is minutes on a long file and unbounded if a fetch stalls.
+    results) and is **closed** across the slow middle phase — the engine call, which
+    is seconds to minutes on a long file.
 
     Wrapping all of it in one ``session_scope`` left a Postgres backend "idle in
     transaction" for the whole run (observed: a task that hung for 3 h until
@@ -544,9 +503,6 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
     product, and it consumes a pool connection for as long as it lives.
     """
     from app.models.speaker import Speaker
-    from app.services.minio_service import minio_client
-    from app.services.speaker_attribute_service import get_cached_attribute_service
-    from app.services.speaker_attribute_service import max_clip_seconds
     from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
 
     try:
@@ -586,42 +542,19 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
 
         _update_attr_task(task_id, "in_progress", progress=0.3)
 
-        # Phase 2 — audio + inference. NO DB session is held here.
-        audio_source = minio_client.presigned_get_object(
-            bucket_name=settings.MEDIA_BUCKET_NAME,
-            object_name=inputs["storage_path"],
-            expires=datetime.timedelta(hours=1),
+        # Phase 2 — the engine reads the recording and classifies. NO DB session is held here.
+        verdicts = classify_speakers(
+            bucket=settings.MEDIA_BUCKET_NAME,
+            key=inputs["storage_path"],
+            audio_stream_index=inputs.get("audio_stream_index"),
+            segments=[
+                (speaker_id, seg["start"], seg["end"])
+                for speaker_id, segs in inputs["speaker_segments"].items()
+                for seg in segs
+            ],
+            priority=Priority.INTERACTIVE,
+            job_id=f"gender:{task_id}",
         )
-
-        work_items = []
-        for speaker_id in inputs["speaker_ids"]:
-            segs = inputs["speaker_segments"].get(speaker_id, [])
-            if not segs:
-                continue
-            merged = merge_adjacent_segments(segs)
-            selected = select_top_segments(
-                merged, min_duration=SPEAKER_SHORT_SEGMENT_MIN_DURATION, max_segments=5
-            )
-            for seg in selected:
-                # Fetch only the window the model will see (issue #1066).
-                work_items.append((speaker_id, center_window(seg, max_clip_seconds())))
-
-        with host_slot(_INFERENCE_SLOT_NAME, _max_concurrency()) as have_slot:
-            if not have_slot:
-                raise _InferenceSlotBusyError()
-            with _model_in_use():
-                service = get_cached_attribute_service()
-                # Passed explicitly (not relying on the parameter default) so tests can
-                # monkeypatch `_MODEL_LOAD_TIMEOUT_SECONDS` and exercise the timeout
-                # path in well under a second instead of the real 60s.
-                _load_models_with_timeout(service, timeout=_MODEL_LOAD_TIMEOUT_SECONDS)
-
-                speaker_probs, speaker_clip_counts = _run_gender_inference_parallel(
-                    audio_source,
-                    work_items,
-                    service,
-                    audio_stream_index=inputs.get("audio_stream_index"),
-                )
 
         _update_attr_task(task_id, "in_progress", progress=0.8)
 
@@ -636,7 +569,7 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
             late = resolve_speaker_attribute_flags_for_file(db, file_id, user_id=user_id)
             if late.gender_detection_enabled:
                 speakers = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
-                updated_count = _store_gender_results(speakers, speaker_probs, speaker_clip_counts)
+                updated_count = _store_gender_results(speakers, verdicts)
                 total_speakers = len(speakers)
         if not late.gender_detection_enabled:
             return _skip_gender(task_id, file_uuid, user_id, late.gender_locked_by)
@@ -668,7 +601,7 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
             "total_speakers": total_speakers,
         }
 
-    except _InferenceSlotBusyError:
+    except EngineBusyError:
         raise
     except Exception as e:
         logger.error(f"Speaker attribute detection failed for {file_uuid}: {e}")

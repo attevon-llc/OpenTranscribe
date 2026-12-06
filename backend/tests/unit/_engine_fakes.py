@@ -14,6 +14,7 @@ from app.engine_client._gen import engine_pb2_grpc
 
 FEATURES = [
     "admin.capacity",
+    "embed.gender",
     "embed.windows",
     "jobs.asr",
     "jobs.assembly",

@@ -4,7 +4,6 @@ from model_download.diar_native import download_diar_native_models
 from model_download.embeddings import (
     download_chat_reranker,
     download_sentence_transformers,
-    download_speaker_attribute_models,
 )
 from model_download.nltk import download_nltk_data
 from model_download.opensearch import download_opensearch_neural_models
@@ -25,7 +24,6 @@ DOWNLOAD_GROUPS = {
     'nltk': download_nltk_data,
     'sentence-transformers': download_sentence_transformers,
     'reranker': download_chat_reranker,
-    'speaker-attributes': download_speaker_attribute_models,
     'opensearch': download_opensearch_neural_models,
     'redaction': download_redaction_models,
     'diar-native': download_diar_native_models,

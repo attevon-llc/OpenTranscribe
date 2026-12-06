@@ -22,9 +22,7 @@ Two independent defenses, because neither alone is sufficient:
    the dev default ships ``HF_HUB_OFFLINE=0`` (``.env.example``), so a stall is
    the norm to defend against, not the exception.
 
-Pattern lifted from ``app/tasks/speaker_attribute_task.py``'s
-``_load_models_with_timeout``, which predates this module and is now a thin
-wrapper around it.
+Pattern lifted from the gender task's model-load timeout, which predates this module.
 """
 
 from __future__ import annotations

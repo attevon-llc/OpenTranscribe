@@ -15,6 +15,7 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_task as sat
 
 
@@ -91,23 +92,12 @@ def make_file_with_speech(db_session, user, *, speakers: int = 1, seg_seconds: f
     return media_file, created
 
 
-class _FakeMinio:
-    def presigned_get_object(self, **kwargs):
-        return "http://minio.invalid/attrs.mp4"
-
-
-class _FakeAttributeService:
-    """Stands in for the real wav2vec2 service — no model, no ffmpeg."""
-
-    def load_models(self):
-        pass
-
-
-def _fake_inference_success(audio_source, work_items, service, audio_stream_index=None):
-    if not work_items:
-        return {}, {}
-    speaker_id = work_items[0][0]
-    return ({speaker_id: {"male": 0.9, "female": 0.1}}, {speaker_id: 1})
+def fake_verdicts(**kwargs):
+    """The engine's answer for the first speaker with a segment: a confident male verdict."""
+    segments = list(kwargs["segments"])
+    if not segments:
+        return {}
+    return {segments[0][0]: GenderVerdict("male", 0.9)}
 
 
 @pytest.fixture
@@ -126,12 +116,7 @@ def tracking_env(db_session, monkeypatch):
         "app.services.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
-    monkeypatch.setattr("app.services.minio_service.minio_client", _FakeMinio())
-    monkeypatch.setattr(
-        "app.services.speaker_attribute_service.get_cached_attribute_service",
-        lambda: _FakeAttributeService(),
-    )
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", _fake_inference_success)
+    monkeypatch.setattr(sat, "classify_speakers", fake_verdicts)
     return None
 
 

@@ -411,12 +411,11 @@ diarization at all; see [Lite deployments](#lite-deployments)).
 - **If the sidecar is not running**, diarization falls back to the in-process PyAnnote engine
   and everything keeps working — slower, and slightly worse on AMI, but correct. That fallback
   is a supported configuration, not a degraded one; see issue #572 for why PyAnnote stays.
-- **Inline gender classification**: while the sidecar already holds the decoded audio for
-  diarization, it can also classify each speaker's gender in the same pass
-  (`DIAR_NATIVE_GENDER`, on by default). When active, this skips the separate ~87–90s CPU
-  wav2vec2 gender-classification task described below entirely, rather than running both —
-  verified to produce the same labels as the CPU path at higher confidence (e.g. male
-  0.999/female 0.989 vs. 0.999/0.593).
+- **Gender classification**: the engine classifies each speaker's gender (wav2vec2, FP32 or
+  FP16 on the engine's device) in the same diarization pass, and for files that were never
+  classified (an opt-in after the fact, the bulk attribute migration, a re-run) through its
+  `Embed` call with `request_gender`. Python holds no gender model; it checks the privacy gates
+  first and stores the engine's verdict (label and confidence) on the speaker.
 
 ### Speaker Verification Status
 

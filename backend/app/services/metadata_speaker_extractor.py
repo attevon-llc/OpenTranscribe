@@ -445,7 +445,7 @@ def cross_reference_attributes(
     Args:
         hints: Speaker hints extracted from metadata.
         speaker_attributes: Dict mapping speaker_label to predicted attributes
-            (from SpeakerAttributeService).
+            (from the engine's gender verdict).
         speaker_segments: Transcript segments with speaker info for matching.
 
     Returns:

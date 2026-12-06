@@ -29,13 +29,13 @@ from __future__ import annotations
 import uuid as uuid_pkg
 from collections.abc import Callable
 from contextlib import contextmanager
-from unittest.mock import MagicMock
 
 import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.speaker_gender import GenderVerdict
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -149,18 +149,9 @@ class TestSpeakerAttributeTaskWiring:
         monkeypatch.setattr(sat, "session_scope", lambda: _yield_session(db))
         monkeypatch.setattr(sat, "_is_speaker_attribute_detection_enabled", lambda user_id: True)
         monkeypatch.setattr(
-            "app.services.minio_service.minio_client",
-            MagicMock(presigned_get_object=lambda **k: "http://minio.invalid/x.mp4"),
-        )
-        monkeypatch.setattr(
-            "app.services.speaker_attribute_service.get_cached_attribute_service",
-            lambda: MagicMock(load_models=lambda: None),
-        )
-        monkeypatch.setattr(sat, "_load_models_with_timeout", lambda *a, **k: None)
-        monkeypatch.setattr(
             sat,
-            "_run_gender_inference_parallel",
-            lambda *a, **k: ({speaker.id: {"male": 0.9, "female": 0.1}}, {speaker.id: 1}),
+            "classify_speakers",
+            lambda **k: {speaker.id: GenderVerdict("male", 0.9)},
         )
         monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda file_uuid: None)
 

@@ -7,7 +7,6 @@ This script downloads:
 - PyAnnote speaker diarization models
 - NLTK data files (punkt_tab tokenizer)
 - Sentence-Transformers models (all-MiniLM-L6-v2)
-- wav2vec2 gender classifier (speaker attribute detection)
 
 Models are cached to standard locations and a manifest is created. The per-group
 downloaders live in the sibling ``model_download`` package; this file keeps ``main()``.

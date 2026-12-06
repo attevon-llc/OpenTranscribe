@@ -4,8 +4,9 @@ Celery tasks for bulk speaker attribute detection migration.
 Orchestrator dispatches batched tasks to process existing files that
 have not yet been analyzed for speaker attributes (gender, age).
 
-Uses the unified migration_pipeline for I/O pipelining and GPU workers,
-and speaker_analysis_models.GenderModelAdapter for model abstraction.
+Each file is one engine call (``services/speaker_gender.classify_speakers``): the engine reads
+the recording from object storage and runs the gender model, so there is no audio fetch and
+no model in this process.
 """
 
 from __future__ import annotations
@@ -19,16 +20,17 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.constants import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE
 from app.core.constants import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.pipeline_constants import FILES_PER_BATCH_TASK
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client.embed import Priority
 from app.services.migration_admin_notify import notify_migration_admin
 from app.services.migration_progress_service import MigrationProgressService
 from app.services.progress_tracker import ProgressTracker
 from app.services.progress_tracker import emit_progress_notification
-from app.services.speaker_analysis_models import SegmentResult
+from app.services.speaker_gender import classify_speakers
+from app.services.speaker_gender import store_verdicts
 from app.tasks.migration_pipeline import PreparedFile
 from app.utils.task_lock import task_lock_manager
 
@@ -171,26 +173,23 @@ def _gender_allowed_for_uuid(file_uuid: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _gender_result_writer(
-    prepared: PreparedFile,
-    results_by_model: dict[str, list[SegmentResult]],
-) -> int:
-    """Write gender detection results to PostgreSQL.
+def write_prepared_gender(prepared: PreparedFile) -> int:
+    """Classify one prepared file's speakers through the engine and store the verdicts.
 
     Marks ALL speakers as attempted (attributes_predicted_at = now), even
     those with no valid segments, so they don't perpetually show as pending.
 
-    Writes nothing, and stamps nothing, when gender inference is not permitted for the
-    file's owner and organization (issue #1280); returns 0.
+    Calls the engine and writes nothing, and stamps nothing, when gender inference is not
+    permitted for the file's owner and organization (issue #1280); returns 0. That check is the
+    final authority, read here before the call: a run planned before a layer was switched off
+    must leave the speakers untouched, and that includes NOT stamping attributes_predicted_at so
+    a later opt-in still finds them pending.
     """
     from datetime import datetime
 
+    from app.core.config import settings
     from app.models.speaker import Speaker
     from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
-
-    # The final authority, read at the write: a run planned before a layer was switched off
-    # (or an inference that outlived the switch) must leave the speakers untouched, and that
-    # includes NOT stamping attributes_predicted_at so a later opt-in still finds them pending.
     from app.tasks.hold_skip import file_is_frozen
 
     # A held file's speakers keep the attributes they had when held (legal-hold freeze).
@@ -207,57 +206,24 @@ def _gender_result_writer(
         )
         return 0
 
-    gender_results = results_by_model.get("gender", [])
-
-    # Gather per-speaker results
-    speaker_probs: dict[int, dict[str, float]] = {}
-    speaker_clip_counts: dict[int, int] = {}
-
-    for sr in gender_results:
-        gender, confidence = sr.value  # tuple[str, float]
-        if gender not in ("male", "female"):
-            logger.warning(
-                "Unexpected gender label %r from gender model for speaker_id=%s file=%s "
-                "— skipping this result, other valid results for the speaker still count",
-                gender,
-                sr.speaker_id,
-                prepared.file_uuid,
-            )
-            continue
-        if sr.speaker_id not in speaker_probs:
-            speaker_probs[sr.speaker_id] = {"male": 0.0, "female": 0.0}
-            speaker_clip_counts[sr.speaker_id] = 0
-        speaker_probs[sr.speaker_id][gender] += confidence
-        speaker_clip_counts[sr.speaker_id] += 1
-
-    # Write to DB — mark ALL speakers as attempted
-    now = datetime.now(UTC)
-    predicted_count = 0
+    verdicts = classify_speakers(
+        bucket=settings.MEDIA_BUCKET_NAME,
+        key=prepared.storage_path,
+        audio_stream_index=prepared.audio_stream_index,
+        segments=[
+            (speaker_id, seg["start"], seg["end"])
+            for speaker_id, segs in prepared.speaker_segments.items()
+            for seg in segs
+        ],
+        priority=Priority.BACKFILL,
+        job_id=f"gender-migration:{prepared.file_uuid}",
+    )
 
     with session_scope() as db:
         speakers = db.query(Speaker).filter(Speaker.media_file_id == prepared.media_file_id).all()
-        speaker_by_id = {int(s.id): s for s in speakers}
-
-        for sid, speaker_obj in speaker_by_id.items():
-            probs = speaker_probs.get(sid)
-            if probs:
-                clips = speaker_clip_counts[sid]
-                final_gender = max(probs, key=lambda k: probs[k])
-                final_conf = probs[final_gender] / clips
-
-                speaker_obj.predicted_gender = final_gender
-                speaker_obj.predicted_age_range = None
-                speaker_obj.attribute_confidence = {
-                    "gender": round(final_conf, 3),
-                }
-                predicted_count += 1
-            else:
-                speaker_obj.predicted_gender = None
-                speaker_obj.predicted_age_range = None
-                speaker_obj.attribute_confidence = {"gender": 0.0}
-
-            speaker_obj.attributes_predicted_at = now
-
+        predicted_count = store_verdicts(
+            speakers, verdicts, now=datetime.now(UTC), clear_unclassified=True
+        )
         db.commit()
 
     return predicted_count
@@ -451,14 +417,8 @@ def detect_speaker_attributes_batch_task(
     total_files: int = 0,
     user_id: int | None = None,
 ) -> dict[str, Any]:
-    """Process a batch of files for speaker attribute detection.
-
-    Uses the unified migration_pipeline with GenderModelAdapter.
-    """
-    from app.services.speaker_analysis_models import GenderModelAdapter
-    from app.services.speaker_analysis_models import MultiModelRunner
+    """Process a batch of files for speaker attribute detection (one engine call per file)."""
     from app.tasks.migration_pipeline import prepare_file
-    from app.tasks.migration_pipeline import process_batch_pipelined
 
     logger.info(
         "Attribute batch %d/%d: processing %d files",
@@ -520,29 +480,21 @@ def detect_speaker_attributes_batch_task(
             "skipped_by_policy": skipped_by_policy,
         }
 
-    # Phase 2: Pipelined I/O + GPU inference (model cached per process)
-    from app.services.speaker_attribute_service import get_cached_attribute_service
-
-    service = get_cached_attribute_service()
-    runner = MultiModelRunner([GenderModelAdapter(service)])
-
-    def on_success(fuuid: str) -> None:
-        attribute_migration_progress.increment_processed(success=True)
-        _emit_attr_progress(tracker, target_user, total_files)
-
-    def on_failure(fuuid: str, exc: Exception | None) -> None:
-        attribute_migration_progress.increment_processed(success=False, file_uuid=fuuid)
-        _emit_attr_progress(tracker, target_user, total_files, failed_item=fuuid)
-
-    process_batch_pipelined(
-        prepared_files=prepared_files,
-        runner=runner,
-        result_writer=_gender_result_writer,
-        is_running_check=attribute_migration_progress.is_running,
-        on_file_success=on_success,
-        on_file_failure=on_failure,
-        min_duration=SPEAKER_SHORT_SEGMENT_MIN_DURATION,
-    )
+    # Phase 2: one engine call per file, sequentially; a failed file never stops the batch.
+    for fuuid, prepared in prepared_files:
+        if not attribute_migration_progress.is_running():
+            logger.warning("Migration stopped, aborting batch")
+            break
+        try:
+            write_prepared_gender(prepared)
+        except Exception:
+            # Per-file isolation: the file is counted failed and the batch carries on.
+            logger.exception("Gender detection failed for %s", fuuid)
+            attribute_migration_progress.increment_processed(success=False, file_uuid=fuuid)
+            _emit_attr_progress(tracker, target_user, total_files, failed_item=fuuid)
+        else:
+            attribute_migration_progress.increment_processed(success=True)
+            _emit_attr_progress(tracker, target_user, total_files)
 
     # Send final batch progress
     _emit_attr_progress(tracker, target_user, total_files)
@@ -567,11 +519,6 @@ def detect_speaker_attributes_batch_task(
                 "success_count": total - len(failed_files),
             },
         )
-
-    # Free intermediate CUDA tensors for follow-on tasks
-    from app.tasks.migration_pipeline import cleanup_gpu_memory
-
-    cleanup_gpu_memory()
 
     return {
         "status": "success",

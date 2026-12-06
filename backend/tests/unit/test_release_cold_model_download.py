@@ -235,8 +235,8 @@ def _hardlink_nltk(cache: Path) -> None:
     os.link(src, cache / "nltk_data/corpora/stopwords/linked.txt")
 
 
-def _empty_speaker_weights(cache: Path) -> None:
-    repo = cache / "huggingface/hub/models--prithivMLmods--Common-Voice-Gender-Detection"
+def _empty_reranker_weights(cache: Path) -> None:
+    repo = cache / "sentence-transformers/models--cross-encoder--ms-marco-MiniLM-L-6-v2"
     for blob in (repo / "blobs").iterdir():
         blob.write_bytes(b"")
 
@@ -257,7 +257,7 @@ DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
         lambda c: shutil.rmtree(c / "nltk_data/tokenizers/punkt_tab"),
         "punkt_tab missing",
     ),
-    "zero-byte-weights": ("speaker-attributes", _empty_speaker_weights, "non-empty weight"),
+    "zero-byte-weights": ("reranker", _empty_reranker_weights, "non-empty weight"),
     "sentence-transformers-empty": (
         "sentence-transformers",
         lambda c: shutil.rmtree(

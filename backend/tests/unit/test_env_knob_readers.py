@@ -6,9 +6,6 @@ import pytest
 
 from app.services.backup_recovery import collect_key_material
 from app.services.redaction import pii_pool
-from app.services.speaker_attribute_service import DEFAULT_MAX_CLIP_SECONDS
-from app.services.speaker_attribute_service import max_clip_seconds
-from app.tasks.speaker_attribute_inference import _max_concurrency
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
@@ -16,25 +13,6 @@ def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
         monkeypatch.delenv(name, raising=False)
     else:
         monkeypatch.setenv(name, value)
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    ("value", "expected"), [(None, 2), ("5", 5), ("0", 0), ("junk", 2), ("-3", 0)]
-)
-def test_speaker_attribute_concurrency(monkeypatch, value, expected):
-    _set(monkeypatch, "SPEAKER_ATTRIBUTE_MAX_CONCURRENCY", value)
-    assert _max_concurrency() == expected
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [(None, DEFAULT_MAX_CLIP_SECONDS), ("30", 30.0), ("1", DEFAULT_MAX_CLIP_SECONDS), ("x", 20.0)],
-)
-def test_speaker_attribute_clip_seconds(monkeypatch, value, expected):
-    _set(monkeypatch, "SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS", value)
-    assert max_clip_seconds() == expected
 
 
 @pytest.mark.unit

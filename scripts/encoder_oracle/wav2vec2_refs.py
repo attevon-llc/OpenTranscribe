@@ -18,7 +18,8 @@
         --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/MANIFEST.sha256
 
-Both run the call the backend makes (``SpeakerAttributeService._run_inference``):
+Both run the call the Python backend made before v0.8.0
+(``SpeakerAttributeService._run_inference``):
 ``Wav2Vec2FeatureExtractor(clip, sampling_rate=16000, return_tensors="pt", padding=True)``
 (``do_normalize``: zero mean, unit variance per clip) and ``Wav2Vec2ForSequenceClassification``,
 then ``softmax`` over the logits. Every clip is its own call, unpadded, as in production.

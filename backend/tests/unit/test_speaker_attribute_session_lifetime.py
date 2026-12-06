@@ -23,6 +23,7 @@ import pytest
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_task as sat
 from tests.fixtures.speaker_attribute_tracking import add_file_with_speakers
 
@@ -73,29 +74,10 @@ def tracked(db_session, monkeypatch):
         lambda *a, **kw: False,
     )
 
-    class _FakeMinio:
-        def presigned_get_object(self, **kwargs):
-            tracker.observe("presigned_get_object")
-            return "http://minio.invalid/attrs.mp4"
-
-    monkeypatch.setattr("app.services.minio_service.minio_client", _FakeMinio())
-
-    class _FakeService:
-        def load_models(self):
-            # Real implementation loads a wav2vec2 checkpoint (seconds to
-            # minutes, network on a cold cache).
-            tracker.observe("load_models")
-
-    monkeypatch.setattr(
-        "app.services.speaker_attribute_service.get_cached_attribute_service",
-        lambda: _FakeService(),
-    )
     return tracker
 
 
-def test_no_db_scope_open_during_model_load_and_inference(
-    db_session, normal_user, tracked, monkeypatch
-):
+def test_no_db_scope_open_during_the_engine_call(db_session, normal_user, tracked, monkeypatch):
     """The leak regression: the slow phase must run with zero scopes open."""
     media_file, speakers = add_file_with_speakers(
         db_session, normal_user, speakers=2, seg_seconds=4.0
@@ -109,27 +91,23 @@ def test_no_db_scope_open_during_model_load_and_inference(
     # `predicted_gender == None`: the fixture's other speaker had been scored instead.
     scored: dict[str, int] = {}
 
-    def fake_inference(audio_source, work_items, service, audio_stream_index=None):
+    def fake_inference(**kwargs):
         tracked.observe("gender_inference")
-        assert work_items, "fixture produced no work items — the test would prove nothing"
-        scored["speaker_id"] = work_items[0][0]
-        return (
-            {work_items[0][0]: {"male": 0.9, "female": 0.1}},
-            {work_items[0][0]: 1},
-        )
+        segments = list(kwargs["segments"])
+        assert segments, "fixture produced no segments — the test would prove nothing"
+        scored["speaker_id"] = segments[0][0]
+        return {segments[0][0]: GenderVerdict("male", 0.9)}
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", fake_inference)
+    monkeypatch.setattr(sat, "classify_speakers", fake_inference)
 
     result = sat._detect_speaker_attributes(str(media_file.uuid), normal_user.id, "test-task-id")
 
     assert result["status"] == "success", result
 
     observed = dict(tracked.depth_during_slow_phase)
-    assert observed == {
-        "presigned_get_object": 0,
-        "load_models": 0,
-        "gender_inference": 0,
-    }, f"a DB transaction was held across the slow phase: {tracked.depth_during_slow_phase}"
+    assert observed == {"gender_inference": 0}, (
+        f"a DB transaction was held across the slow phase: {tracked.depth_during_slow_phase}"
+    )
 
     # The read phase must actually have opened a session — otherwise "0 open
     # during inference" would be true of a task that never touched the DB.
@@ -155,11 +133,11 @@ def test_scope_is_released_when_inference_fails(db_session, normal_user, tracked
     """A failure in the slow phase must not leave a scope open either."""
     media_file, _ = add_file_with_speakers(db_session, normal_user, speakers=2, seg_seconds=4.0)
 
-    def boom(audio_source, work_items, service, audio_stream_index=None):
+    def boom(**kwargs):
         tracked.observe("gender_inference")
-        raise RuntimeError("ffmpeg segment fetch failed")
+        raise RuntimeError("engine call failed")
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", boom)
+    monkeypatch.setattr(sat, "classify_speakers", boom)
 
     result = sat._detect_speaker_attributes(str(media_file.uuid), normal_user.id, "test-task-id")
 

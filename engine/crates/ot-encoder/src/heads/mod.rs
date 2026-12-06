@@ -30,7 +30,8 @@ pub enum HeadWeights {
         /// `head.cls.w`, `head.cls.b`.
         cls: Linear,
     },
-    /// No head weights: a backbone's hidden states ([`Head::Tokens`]).
+    /// No head weights here: a backbone's hidden states ([`Head::Tokens`], and the encoder
+    /// output of [`Head::Span`], whose weights [`crate::span`] reads).
     None,
     /// sentence-transformers `Dense` layers: weight and optional bias.
     Embed {
@@ -48,7 +49,7 @@ impl HeadWeights {
     pub fn new(src: &dyn TensorSource, head: &Head) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         Ok(match head {
-            Head::Tokens => Self::None,
+            Head::Tokens | Head::Span { .. } => Self::None,
             Head::Classify { .. } | Head::MeanClassify { .. } => Self::Classify {
                 pool: (get(layout::HEAD_POOL_W)?, get(layout::HEAD_POOL_B)?),
                 cls: (get(layout::HEAD_CLS_W)?, get(layout::HEAD_CLS_B)?),
@@ -118,7 +119,7 @@ pub fn apply(
                 values: x,
             }
         }
-        (Head::Tokens, HeadWeights::None) => Output::Tokens {
+        (Head::Tokens | Head::Span { .. }, HeadWeights::None) => Output::Tokens {
             dim: d,
             values: crate::runner::valid_tokens(hidden, batch.seq(), batch.lengths(), d),
         },

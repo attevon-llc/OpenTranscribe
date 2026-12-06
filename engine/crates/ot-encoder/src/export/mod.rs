@@ -1,5 +1,5 @@
 //! Export a Hugging Face BERT-family, MPNet, DeBERTa-v2 or wav2vec2 snapshot (or a GLiNER
-//! snapshot's backbone) to the runtime's layout and manifest.
+//! span model: its DeBERTa backbone and span head) to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
 //! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
@@ -13,6 +13,7 @@
 //! (`ot_whisper::export::snapshot`) and the hash helper are `ot-whisper`'s.
 
 mod convert;
+mod gliner;
 mod hf;
 mod wav2vec2;
 
@@ -200,7 +201,7 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
         model_type: String,
     }
     if !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file() {
-        return export_gliner_backbone(model_dir, options);
+        return export_gliner(model_dir, options);
     }
     let kind: ModelType = read_json(&model_dir.join("config.json"))?;
     if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
@@ -253,21 +254,18 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     )
 }
 
-/// A GLiNER snapshot's encoder (`gliner_config.json` and no `config.json`): the backbone's
-/// configuration from `encoder_config`, its weights under [`hf::GLINER_BACKBONE`], and the
-/// last hidden state as the output ([`Head::Tokens`]). GLiNER's own head is RF-E4's.
-fn export_gliner_backbone(
-    model_dir: &Path,
-    options: &ExportOptions,
-) -> Result<Exported, ExportError> {
+/// A GLiNER snapshot (`gliner_config.json` and no `config.json`): the backbone's configuration
+/// from `encoder_config`, its weights under [`gliner::GLINER_BACKBONE`], and the span head
+/// ([`Head::Span`], [`gliner`]).
+fn export_gliner(model_dir: &Path, options: &ExportOptions) -> Result<Exported, ExportError> {
     let gliner: hf::GlinerConfig = read_json(&model_dir.join("gliner_config.json"))?;
-    let config = gliner.encoder_config;
+    let config = &gliner.encoder_config;
     let family = config.family()?;
     let dims = config.dims(family)?;
     let relative = config.relative(family)?;
-    let head = Head::Tokens;
+    let head = gliner::head(&gliner, dims.hidden_size)?;
     let source = provenance(model_dir, options)?;
-    let weights = hf::open_weights(model_dir, &[hf::GLINER_BACKBONE])?;
+    let weights = hf::open_weights(model_dir, &[gliner::GLINER_BACKBONE])?;
     let converted = convert::convert((family, &dims, &head, relative.as_ref()), &weights, &[])?;
     finish(
         Identity {

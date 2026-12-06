@@ -29,13 +29,16 @@ head's ``embedding`` or ``hidden``), as ``tiny_bert.py`` does for the BERT famil
 | dir | architecture | head | real model it mirrors |
 |---|---|---|---|
 | mpnet-st | MPNetModel (32 relative buckets) in a SentenceTransformer | mean + Normalize | all-mpnet-base-v2 |
-| deberta-gliner | DebertaV2Model (shared keys, p2c/c2p, log buckets, ``norm_rel_ebd``), saved in GLiNER's layout | last hidden state | gliner-pii-base-v1.0's backbone |
+| deberta-gliner | DebertaV2Model (shared keys, p2c/c2p, log buckets, ``norm_rel_ebd``) inside gliner's ``UniEncoderSpanModel``, saved in GLiNER's layout | last hidden state; span logits | gliner-pii-base-v1.0 |
 
 The MPNet rows reach 40 tokens, so the relative bias crosses into its logarithmic buckets; the
 DeBERTa model has 8 position buckets, so its rows of 14 do too. The DeBERTa snapshot is written as
 GLiNER stores it (``gliner_config.json`` with the backbone's ``encoder_config``, weights under
-``token_rep_layer.bert_layer.model.``) with one unrelated head tensor beside them, so the tests run
-the exporter path the real checkpoint takes.
+``token_rep_layer.bert_layer.model.``) with gliner's own span head beside them (BiLSTM,
+``SpanMarkerV0``, prompt projection; seeded apart, so the backbone is unchanged), so the tests run
+the exporter path the real checkpoint takes. ``oracle/span.json`` and ``oracle/span.safetensors``
+are ``UniEncoderSpanModel.forward``'s logits on prompt-and-words rows, one row per call as
+``predict_entities`` makes them, with words of one, several and no sub-tokens.
 
 ``real`` runs the production calls on CPU and writes outside git (plan section 7.0 rule 4); the
 sha256 lines of what it writes go to ``--manifest``, the committed file:
@@ -179,15 +182,14 @@ def deberta_tiny(out: Path) -> None:
     tb.randomise(model, SEED + 10)
     target = out / 'deberta-gliner'
     target.mkdir(parents=True)
-    tensors = {GLINER_PREFIX + k: v.detach().contiguous() for k, v in model.state_dict().items()}
-    # A GLiNER head tensor the backbone export must leave alone.
-    tensors['rnn.lstm.weight_ih_l0'] = torch.zeros(4 * D, D)
+    span = span_model(config, model)
+    tensors = {k: v.detach().contiguous() for k, v in span.state_dict().items()}
     save_file(tensors, str(target / 'model.safetensors'), metadata={'format': 'pt'})
     gliner = {
         'model_type': 'gliner',
         'model_name': 'tiny-deberta-v2',
-        'span_mode': 'markerV0',
         'encoder_config': config.to_dict(),
+        **SPAN_CONFIG,
     }
     (target / 'gliner_config.json').write_text(json.dumps(gliner, indent=2, sort_keys=True) + '\n')
     g = torch.Generator().manual_seed(SEED + 11)
@@ -203,6 +205,99 @@ def deberta_tiny(out: Path) -> None:
         stages, _ = tb.forward_base(model, doc)
     stages['hidden'] = stages[f'layer{LAYERS - 1}'].clone()
     tb.finish(target, doc, stages)
+    span_oracle(span, target / 'oracle')
+
+
+# The span head of the tiny GLiNER (gliner 0.2.30 ``UniEncoderSpanConfig``): GLiNER-PII's
+# variant at the tiny width, ``<<ENT>>`` as id 5 and ``<<SEP>>`` as id 6.
+SPAN_CONFIG = {
+    'span_mode': 'markerV0',
+    'max_width': 4,
+    'class_token_index': 5,
+    'hidden_size': D,
+    'subtoken_pooling': 'first',
+    'embed_ent_token': True,
+    'num_rnn_layers': 1,
+    'fuse_layers': False,
+    'post_fusion_schema': None,
+    'labels_encoder': None,
+    'labels_decoder': None,
+    'dropout': 0.0,
+}
+# Rows of ``[CLS] (<<ENT>> label)* <<SEP>> words [SEP]``: label count, word sub-token counts (0:
+# a word the tokenizer dropped).
+SPAN_ROWS = [
+    (2, [1, 2, 1, 1, 3, 1]),
+    (3, [1, 1, 0, 2, 1]),
+    (1, [2]),
+    (3, [1, 1, 1, 1, 1, 1, 1, 2, 1]),
+]
+
+
+def span_model(config, backbone):
+    """gliner's own ``UniEncoderSpanModel`` around ``backbone``, its head seeded."""
+    import torch
+    from gliner.config import UniEncoderSpanConfig
+    from gliner.modeling.base import UniEncoderSpanModel
+
+    cfg = UniEncoderSpanConfig(
+        model_name='tiny-deberta-v2', encoder_config=config.to_dict(), fine_tune=True,
+        **SPAN_CONFIG,
+    )  # fmt: skip
+    model = UniEncoderSpanModel(cfg, from_pretrained=False).eval()
+    model.token_rep_layer.bert_layer.model.load_state_dict(backbone.state_dict())
+    g = torch.Generator().manual_seed(SEED + 12)
+    with torch.no_grad():
+        for name, p in sorted(model.named_parameters()):
+            if 'bert_layer' not in name:
+                p.copy_((0.1 if p.dim() == 1 else 0.3) * torch.randn(p.shape, generator=g))
+    return model
+
+
+def span_oracle(model, oracle: Path) -> None:
+    """``UniEncoderSpanModel.forward`` on ``SPAN_ROWS``, one row per call as
+    ``predict_entities`` runs: ``span.json`` (ids, word starts) and ``span.safetensors``
+    (every row's ``[words][max_width][labels]`` logits, concatenated)."""
+    import torch
+    from gliner.data_processing.utils import prepare_span_idx
+    from safetensors.torch import save_file
+
+    ent, sep, k = SPAN_CONFIG['class_token_index'], 6, SPAN_CONFIG['max_width']
+    g = torch.Generator().manual_seed(SEED + 13)
+
+    def word() -> int:
+        return int(torch.randint(7, DEBERTA_VOCAB, (1,), generator=g))
+
+    rows, logits = [], []
+    for labels, subtokens in SPAN_ROWS:
+        ids, mask, starts = [1], [0], []
+        for _ in range(labels):
+            ids += [ent, word()]
+            mask += [0, 0]
+        ids.append(sep)
+        mask.append(0)
+        for w, n in enumerate(subtokens):
+            starts.append(len(ids) if n else None)
+            ids += [word() for _ in range(n)]
+            mask += [w + 1] + [0] * (n - 1) if n else []
+        ids.append(2)
+        mask.append(0)
+        n_words = len(subtokens)
+        span_idx = prepare_span_idx(n_words, k).unsqueeze(0)
+        span_mask = span_idx[..., 1] < n_words
+        with torch.no_grad():
+            out = model(
+                input_ids=torch.tensor([ids]),
+                attention_mask=torch.ones(1, len(ids), dtype=torch.long),
+                words_mask=torch.tensor([mask]),
+                text_lengths=torch.tensor([[n_words]]),
+                span_idx=span_idx,
+                span_mask=span_mask,
+            )
+        logits.append(out.logits[0].reshape(-1))
+        rows.append({'ids': ids, 'words': starts})
+    (oracle / 'span.json').write_text(json.dumps({'rows': rows, 'max_width': k}) + '\n')
+    save_file({'logits': torch.cat(logits).contiguous()}, str(oracle / 'span.safetensors'))
 
 
 def tiny(args) -> None:

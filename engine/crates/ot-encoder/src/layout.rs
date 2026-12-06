@@ -78,6 +78,67 @@ pub const REL_LN_W: &str = "rel.ln.w";
 /// Its bias.
 pub const REL_LN_B: &str = "rel.ln.b";
 
+/// Names of GLiNER's span head ([`Head::Span`]), each `Linear` as `<stage>.<k>.{w,b}` with `k`
+/// the index of the layer in `create_projection_layer`'s two (`0` before the ReLU, `1` after).
+pub mod span {
+    /// The BiLSTM's tensors of one direction, PyTorch's layout: `w_ih` `[4H, d]`, `w_hh`
+    /// `[4H, H]`, `b_ih` and `b_hh` `[4H]`, gates `i, f, g, o`.
+    #[must_use]
+    pub fn lstm(reverse: bool, part: &str) -> String {
+        let dir = if reverse { "rev" } else { "fwd" };
+        format!("span.lstm.{dir}.{part}")
+    }
+    /// The parts of one LSTM direction.
+    pub const LSTM_PARTS: [&str; 4] = ["w_ih", "w_hh", "b_ih", "b_hh"];
+    /// `span_rep_layer.project_start`: `d -> 4d -> d`.
+    pub const START: &str = "span.start";
+    /// `span_rep_layer.project_end`: `d -> 4d -> d`.
+    pub const END: &str = "span.end";
+    /// `span_rep_layer.out_project`: `2d -> 4d -> d`, over `relu([start ‖ end])`.
+    pub const OUT: &str = "span.out";
+    /// `prompt_rep_layer`: `d -> 4d -> d`.
+    pub const PROMPT: &str = "span.prompt";
+    /// The four projections, in export order.
+    pub const PROJECTIONS: [&str; 4] = [START, END, OUT, PROMPT];
+
+    /// The weight of layer `k` of projection `stage`, `[out, in]`.
+    #[must_use]
+    pub fn w(stage: &str, k: usize) -> String {
+        format!("{stage}.{k}.w")
+    }
+
+    /// The bias of layer `k` of projection `stage`, `[out]`.
+    #[must_use]
+    pub fn b(stage: &str, k: usize) -> String {
+        format!("{stage}.{k}.b")
+    }
+}
+
+/// The span head's tensors and shapes at model width `d` (hidden width `d / 2` per LSTM
+/// direction, projections `4d` wide inside).
+#[must_use]
+pub fn span_shapes(d: usize) -> Vec<(String, Vec<usize>)> {
+    let h = d / 2;
+    let mut out = Vec::new();
+    for reverse in [false, true] {
+        for (part, shape) in
+            span::LSTM_PARTS
+                .iter()
+                .zip([vec![4 * h, d], vec![4 * h, h], vec![4 * h], vec![4 * h]])
+        {
+            out.push((span::lstm(reverse, part), shape));
+        }
+    }
+    for stage in span::PROJECTIONS {
+        let input = if stage == span::OUT { 2 * d } else { d };
+        out.push((span::w(stage, 0), vec![4 * d, input]));
+        out.push((span::b(stage, 0), vec![4 * d]));
+        out.push((span::w(stage, 1), vec![d, 4 * d]));
+        out.push((span::b(stage, 1), vec![d]));
+    }
+    out
+}
+
 /// The name of a per-layer tensor.
 #[must_use]
 pub fn layer(index: usize, part: &str) -> String {
@@ -145,8 +206,9 @@ pub fn tensor_shapes(
         None => {}
     }
     match head {
-        // A backbone's head is someone else's (GLiNER, RF-E4): no tensors here.
+        // A backbone's head is someone else's: no tensors here.
         Head::Tokens => {}
+        Head::Span { .. } => out.extend(span_shapes(d)),
         Head::Classify { labels, .. } => {
             out.push((HEAD_POOL_W.into(), vec![d, d]));
             out.push((HEAD_POOL_B.into(), vec![d]));

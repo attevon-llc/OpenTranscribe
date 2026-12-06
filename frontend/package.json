@@ -20,6 +20,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "setup-fonts": "node scripts/download-fonts.js",
+    "setup-ffmpeg": "node scripts/build-ffmpeg.js",
+    "check:ffmpeg": "node scripts/build-ffmpeg.js --check",
     "pretest": "svelte-kit sync",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest",

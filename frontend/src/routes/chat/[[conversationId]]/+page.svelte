@@ -848,7 +848,7 @@
 
     .sidebar-pane {
       position: fixed;
-      top: var(--navbar-height);
+      top: var(--content-top);
       bottom: 0;
       left: 0;
       width: min(17rem, 82vw);

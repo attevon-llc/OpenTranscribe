@@ -1875,7 +1875,7 @@
   "uploader.audioExtractedSuccess": "Audio succesvol geëxtraheerd! {{ratio}}% bandbreedte bespaard",
   "uploader.extractingAudioFrom_one": "Audio extraheren uit {{count}} groot(e) videobestand...",
   "uploader.extractingAudioFrom_other": "Audio extraheren uit {{count}} groot(e) videobestanden...",
-  "uploader.failedToExtractAudio": "Audio extraheren uit {{filename}} mislukt",
+  "uploader.failedToExtractAudio": "Audio extraheren uit {{filename}} mislukt; het originele bestand wordt in plaats daarvan geüpload",
   "uploader.enterMediaUrl": "Voer een media-URL in",
   "uploader.invalidMediaUrl": "Voer een geldige URL in (moet beginnen met http:// of https://)",
   "uploader.playlistProcessingStarted": "Verwerking van afspeellijst gestart. Video's verschijnen zodra ze zijn geëxtraheerd.",

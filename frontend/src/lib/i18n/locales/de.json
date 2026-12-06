@@ -2454,7 +2454,7 @@
   "uploader.extractingAudioFrom_other": "Audio wird aus {{count}} großer Videodateien extrahiert...",
   "uploader.failedToAddFileToQueue": "Datei konnte nicht zur Upload-Warteschlange hinzugefügt werden",
   "uploader.failedToAddToQueue": "Aufnahme konnte nicht zur Upload-Warteschlange hinzugefügt werden",
-  "uploader.failedToExtractAudio": "Audio konnte nicht aus {{filename}} extrahiert werden",
+  "uploader.failedToExtractAudio": "Audio konnte nicht aus {{filename}} extrahiert werden; die Originaldatei wird stattdessen hochgeladen",
   "uploader.failedToProcessUrl": "URL konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.",
   "uploader.fileAddedToQueue": "Datei zur Upload-Warteschlange hinzugefügt",
   "uploader.fileTooLarge": "Datei zu groß ({{size}}GB). Diese Datei überschreitet die maximale Upload-Größe. Bitte versuchen Sie eine kleinere Datei oder kontaktieren Sie Ihren Administrator.",

@@ -25,8 +25,10 @@ async function loadAudioExtractionService() {
 }
 
 /**
- * Extract audio from one video in the background and queue the result. Never rejects: a
- * failure is toasted and reported as `false`.
+ * Extract audio from one video in the background and queue the result. Never rejects: when
+ * extraction fails (too large, a container the wasm core cannot read, out of memory) the
+ * original video is queued instead, so the file is never dropped. Returns whether the
+ * extracted audio was queued.
  */
 export async function extractAndQueue(
   videoFile: File,
@@ -50,7 +52,8 @@ export async function extractAndQueue(
     );
     return true;
   } catch {
-    toastStore.error(get(t)('uploader.failedToExtractAudio', { filename: videoFile.name }));
+    toastStore.warning(get(t)('uploader.failedToExtractAudio', { filename: videoFile.name }));
+    uploadsStore.addFile(videoFile, transcriptionParams, organize.collectionIds, organize.tagNames);
     return false;
   }
 }

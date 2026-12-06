@@ -1875,7 +1875,7 @@
   "uploader.audioExtractedSuccess": "Audio extracted successfully! Saved {{ratio}}% bandwidth",
   "uploader.extractingAudioFrom_one": "Extracting audio from {{count}} large video file...",
   "uploader.extractingAudioFrom_other": "Extracting audio from {{count}} large video files...",
-  "uploader.failedToExtractAudio": "Failed to extract audio from {{filename}}",
+  "uploader.failedToExtractAudio": "Could not extract audio from {{filename}}; uploading the original file instead",
   "uploader.enterMediaUrl": "Please enter a media URL",
   "uploader.invalidMediaUrl": "Please enter a valid URL (must start with http:// or https://)",
   "uploader.playlistProcessingStarted": "Playlist processing started. Videos will appear as they are extracted.",

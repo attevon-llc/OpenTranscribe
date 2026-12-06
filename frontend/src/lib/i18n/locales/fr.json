@@ -2497,7 +2497,7 @@
   "uploader.extractingAudioFrom_other": "Extraction audio de {{count}} fichiers vidéo volumineux...",
   "uploader.failedToAddFileToQueue": "Échec de l'ajout du fichier à la file d'attente",
   "uploader.failedToAddToQueue": "Échec de l'ajout à la file d'attente",
-  "uploader.failedToExtractAudio": "Échec de l'extraction audio de {{filename}}",
+  "uploader.failedToExtractAudio": "Échec de l'extraction audio de {{filename}} ; le fichier d'origine est envoyé à la place",
   "uploader.failedToProcessUrl": "Échec du traitement de l'URL",
   "uploader.fileAddedToQueue": "Fichier ajouté à la file d'attente",
   "uploader.fileTooLarge": "Fichier trop volumineux ({{size}}Go). Ce fichier dépasse la taille maximale de téléversement. Veuillez essayer un fichier plus petit ou contacter votre administrateur.",

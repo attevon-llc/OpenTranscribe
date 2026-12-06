@@ -1857,7 +1857,7 @@
   "uploader.extractingAudioFrom_one": "Extraindo áudio de {{count}} arquivo de vídeo grande...",
   "uploader.extractingAudioFrom_many": "Extraindo áudio de {{count}} arquivos de vídeo grandes...",
   "uploader.extractingAudioFrom_other": "Extraindo áudio de {{count}} arquivos de vídeo grandes...",
-  "uploader.failedToExtractAudio": "Falha ao extrair áudio de {{filename}}",
+  "uploader.failedToExtractAudio": "Falha ao extrair áudio de {{filename}}; o arquivo original será enviado",
   "uploader.enterMediaUrl": "Por favor, insira uma URL de vídeo",
   "uploader.invalidMediaUrl": "Por favor, insira uma URL válida (deve começar com http:// ou https://)",
   "uploader.playlistProcessingStarted": "Processamento de playlist iniciado. Os vídeos aparecerão conforme forem extraídos.",

@@ -1919,7 +1919,7 @@
   "uploader.extractingAudioFrom_few": "جارٍ استخراج الصوت من {{count}} ملفات فيديو كبيرة...",
   "uploader.extractingAudioFrom_many": "جارٍ استخراج الصوت من {{count}} ملفًا فيديو كبيرة...",
   "uploader.extractingAudioFrom_other": "جارٍ استخراج الصوت من {{count}} ملف فيديو كبيرة...",
-  "uploader.failedToExtractAudio": "فشل استخراج الصوت من {{filename}}",
+  "uploader.failedToExtractAudio": "تعذر استخراج الصوت من {{filename}}؛ سيتم رفع الملف الأصلي بدلاً من ذلك",
   "uploader.enterMediaUrl": "يُرجى إدخال رابط وسائط",
   "uploader.invalidMediaUrl": "يُرجى إدخال رابط صالح (يجب أن يبدأ بـ http:// أو https://)",
   "uploader.playlistProcessingStarted": "بدأت معالجة قائمة التشغيل. ستظهر الفيديوهات فور استخراجها.",

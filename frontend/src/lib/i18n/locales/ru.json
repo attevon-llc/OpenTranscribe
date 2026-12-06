@@ -1897,7 +1897,7 @@
   "uploader.extractingAudioFrom_few": "Извлечение звука из больших видеофайлов: {{count}}...",
   "uploader.extractingAudioFrom_many": "Извлечение звука из больших видеофайлов: {{count}}...",
   "uploader.extractingAudioFrom_other": "Извлечение звука из больших видеофайлов: {{count}}...",
-  "uploader.failedToExtractAudio": "Не удалось извлечь звук из {{filename}}",
+  "uploader.failedToExtractAudio": "Не удалось извлечь звук из {{filename}}; вместо этого загружается исходный файл",
   "uploader.enterMediaUrl": "Введите URL медиафайла",
   "uploader.invalidMediaUrl": "Введите корректный URL (он должен начинаться с http:// или https://)",
   "uploader.playlistProcessingStarted": "Обработка плейлиста запущена. Видео добавляются по мере их извлечения.",

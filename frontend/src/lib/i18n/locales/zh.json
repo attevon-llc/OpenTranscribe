@@ -1835,7 +1835,7 @@
   "uploader.failedToAddFileToQueue": "添加文件到队列失败",
   "uploader.audioExtractedSuccess": "音频提取成功！节省了 {{ratio}}% 的带宽",
   "uploader.extractingAudioFrom_other": "正在从 {{count}} 个大型视频文件中提取音频...",
-  "uploader.failedToExtractAudio": "从 {{filename}} 提取音频失败",
+  "uploader.failedToExtractAudio": "无法从 {{filename}} 提取音频；将改为上传原始文件",
   "uploader.enterMediaUrl": "请输入视频URL",
   "uploader.invalidMediaUrl": "请输入有效的URL（必须以 http:// 或 https:// 开头）",
   "uploader.playlistProcessingStarted": "播放列表处理已开始",

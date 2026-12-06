@@ -1864,7 +1864,7 @@
   "uploader.failedToAddFileToQueue": "파일을 업로드 대기열에 추가하지 못했습니다",
   "uploader.audioExtractedSuccess": "오디오 추출에 성공했습니다! 대역폭 {{ratio}}%를 절약했습니다",
   "uploader.extractingAudioFrom_other": "대용량 비디오 파일 {{count}}개에서 오디오를 추출하는 중...",
-  "uploader.failedToExtractAudio": "{{filename}}에서 오디오를 추출하지 못했습니다",
+  "uploader.failedToExtractAudio": "{{filename}}에서 오디오를 추출하지 못해 원본 파일을 업로드합니다",
   "uploader.enterMediaUrl": "미디어 URL을 입력하세요",
   "uploader.invalidMediaUrl": "유효한 URL을 입력하세요 (http:// 또는 https://로 시작해야 함)",
   "uploader.playlistProcessingStarted": "재생목록 처리가 시작되었습니다. 추출되는 대로 비디오가 표시됩니다.",

@@ -2497,7 +2497,7 @@
   "uploader.extractingAudioFrom_other": "Extrayendo audio de {{count}} archivos de video grandes...",
   "uploader.failedToAddFileToQueue": "Error al agregar archivo a la cola de carga",
   "uploader.failedToAddToQueue": "Error al agregar grabación a la cola de carga",
-  "uploader.failedToExtractAudio": "Error al extraer audio de {{filename}}",
+  "uploader.failedToExtractAudio": "No se pudo extraer el audio de {{filename}}; se subirá el archivo original",
   "uploader.failedToProcessUrl": "Error al procesar la URL. Por favor inténtalo de nuevo.",
   "uploader.fileAddedToQueue": "Archivo agregado a la cola de carga",
   "uploader.fileTooLarge": "Archivo demasiado grande ({{size}}GB). Este archivo excede el tamaño máximo de carga. Por favor, intenta con un archivo más pequeño o contacta a tu administrador.",

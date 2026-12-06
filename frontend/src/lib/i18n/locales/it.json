@@ -1886,7 +1886,7 @@
   "uploader.extractingAudioFrom_one": "Estrazione audio da {{count}} file video di grandi dimensioni in corso...",
   "uploader.extractingAudioFrom_many": "Estrazione audio da {{count}} file video di grandi dimensioni in corso...",
   "uploader.extractingAudioFrom_other": "Estrazione audio da {{count}} file video di grandi dimensioni in corso...",
-  "uploader.failedToExtractAudio": "Impossibile estrarre l'audio da {{filename}}",
+  "uploader.failedToExtractAudio": "Impossibile estrarre l'audio da {{filename}}; viene caricato il file originale",
   "uploader.enterMediaUrl": "Inserisci un URL media",
   "uploader.invalidMediaUrl": "Inserisci un URL valido (deve iniziare con http:// o https://)",
   "uploader.playlistProcessingStarted": "Elaborazione della playlist avviata. I video appariranno man mano che vengono estratti.",

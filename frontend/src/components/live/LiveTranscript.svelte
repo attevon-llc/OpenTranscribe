@@ -2,7 +2,7 @@
   LiveTranscript.svelte — the live transcript log (plan 3.3).
 
   `role="log"` with `aria-live="off"`: the log role is implicitly polite, so the override is
-  deliberate; it stops every block being read out.
+  deliberate; it stops every block being read out. Opt-in reading goes through the announcer.
   The view follows the live edge until the user scrolls away; "Jump to live" brings it back.
   Blocks are keyed, so a settled block's DOM is never rebuilt.
 -->

@@ -8,6 +8,9 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
+vi.mock('$lib/i18n', () => ({
+  translateSpeakerLabel: (name: string) => name.replace('SPEAKER_', 'Speaker '),
+}));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 const startLive = vi.fn();
 const stopLive = vi.fn(async () => undefined);
@@ -29,7 +32,17 @@ vi.mock('$lib/api/live', async (orig) => ({
     recoverSession: vi.fn(),
   },
 }));
-vi.mock('$lib/api/speakerClusters', () => ({ listProfiles: vi.fn(async () => []) }));
+const announce = vi.fn();
+vi.mock('$lib/transcriptCore/announcer', () => ({
+  createAnnouncer: () => ({
+    announce: (...a: unknown[]) => announce(...a),
+    alert: vi.fn(),
+    destroy: vi.fn(),
+  }),
+}));
+vi.mock('$lib/api/speakerClusters', () => ({
+  listProfiles: vi.fn(async () => [{ uuid: 'p-1', name: 'Ada Lovelace' }]),
+}));
 vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
 
 import LiveSessionView from '$components/live/LiveSessionView.svelte';
@@ -73,7 +86,9 @@ function toLive() {
 
 beforeEach(() => {
   liveSession.set(idleLiveSession());
+  Element.prototype.scrollTo = vi.fn();
   startLive.mockClear();
+  announce.mockClear();
 });
 
 describe('LiveSessionView', () => {
@@ -164,5 +179,84 @@ describe('LiveSessionView', () => {
     dispatchLive({ type: 'socket_closed', code: 1006, expected: false });
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(/safe in this browser/i);
     expect(screen.getByTestId('live-recover-upload')).toBeEnabled();
+  });
+});
+
+describe('LiveSessionView announcements (one quiet voice)', () => {
+  const frames = (...list: Record<string, unknown>[]) =>
+    list.forEach((frame, i) =>
+      dispatchLive({ type: 'frame', frame: { seq: 2 + i, t: 1 + i, ...frame } as never })
+    );
+  const settledLine = [
+    { type: 'turn', start: 0, end: 5, speaker: 1, provisional: false },
+    {
+      type: 'final',
+      utt: 1,
+      idx: 0,
+      words: [
+        { w: 'Hello', start: 0, end: 0.4, conf: 1 },
+        { w: 'there', start: 0.4, end: 0.8, conf: 1 },
+      ],
+      speaker: null,
+      eou: true,
+    },
+  ];
+
+  it('never reads transcript lines unless the user opts in', async () => {
+    render(LiveSessionView);
+    toLive();
+    frames(...settledLine);
+    await screen.findByText(/Hello there/);
+    expect(announce.mock.calls.filter(([category]) => category === 'lines')).toEqual([]);
+  });
+
+  it('reads the new committed text once Read new lines aloud is on', async () => {
+    render(LiveSessionView);
+    toLive();
+    await fireEvent.click(await screen.findByLabelText(/read new lines aloud/i));
+    frames(...settledLine);
+    await vi.waitFor(() => expect(announce).toHaveBeenCalledWith('lines', 'Hello there'));
+  });
+
+  it('announces a possible match once per speaker, and a relabel', async () => {
+    render(LiveSessionView);
+    toLive();
+    const suggestion = (seq: number, confidence: number) => ({
+      type: 'speaker_suggestion',
+      speaker: 2,
+      profile_uuid: 'p-1',
+      confidence,
+      band: 'medium',
+      margin: 0.1,
+      evidence_s: 5,
+      seq,
+      t: seq,
+    });
+    dispatchLive({
+      type: 'frame',
+      frame: { type: 'speaker', seq: 2, t: 2, speaker: 2, first_heard: 0 } as never,
+    });
+    dispatchLive({ type: 'frame', frame: suggestion(3, 0.8) as never });
+    dispatchLive({ type: 'frame', frame: suggestion(4, 0.85) as never });
+    await vi.waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(
+        'status',
+        expect.stringMatching(/possible match for speaker 2/i)
+      )
+    );
+    expect(
+      announce.mock.calls.filter(([, text]) => /possible match/i.test(String(text)))
+    ).toHaveLength(1);
+
+    dispatchLive({
+      type: 'frame',
+      frame: { type: 'speaker_relabel', seq: 5, t: 5, from: 2, to: 1, reason: 'merge' } as never,
+    });
+    await vi.waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(
+        'status',
+        expect.stringMatching(/speaker 2 is now speaker 1/i)
+      )
+    );
   });
 });

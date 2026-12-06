@@ -7,7 +7,7 @@
   session is recording. All session work is in `$lib/live/sessionController`.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { t } from '$stores/locale';
@@ -35,6 +35,7 @@
   import { describeSpeaker, speakingNow, talkTimes, type SpeakerDisplay } from '$lib/live/speakerDisplay';
   import { failureCopy } from '$lib/live/failureCopy';
   import { buildTurnBlocks, type TurnBlock } from '$lib/live/turnBlocks';
+  import { createAnnouncer, type Announcer } from '$lib/transcriptCore/announcer';
   import type { FollowScroll } from '$lib/transcriptCore/followScroll';
   import { dispatchLive, liveSession } from '$stores/liveSession';
 
@@ -44,6 +45,12 @@
   let follow: FollowScroll | null = null;
   let following = true;
   let lastRequest: StartLiveRequest | null = null;
+  let announcer: Announcer | null = null;
+  let readAloud = false;
+  let announcedMinutes = false;
+  let announcedRelabels = 0;
+  let spoken = { key: '', length: 0 };
+  const announcedSuggestions = new Set<number>();
   let blocks: TurnBlock[] = [];
   let frameHandle = 0;
   let names = new Map<string, string>();
@@ -72,15 +79,52 @@
 
   const generic = (speaker: number) => translateSpeakerLabel(`SPEAKER_${speaker}`);
 
+  // One quiet voice (principle P4): partials are never announced, committed lines only on opt-in,
+  // status messages are throttled by the announcer. Error and busy banners carry their own live role.
+  function announceTimeLeft(left: number) {
+    if (!announcer || announcedMinutes || left > 300 || latestT() <= 0) return;
+    announcedMinutes = true;
+    announcer.announce('status', $t('live.status.minutesLeft'));
+  }
+
+  function announceRelabels(relabels: readonly { from: number; to: number }[]) {
+    if (!announcer) return;
+    for (const { from, to } of relabels.slice(announcedRelabels)) {
+      announcer.announce('status', $t('live.speaker.relabeled', { from: generic(from), to: generic(to) }));
+    }
+    announcedRelabels = relabels.length;
+  }
+
+  function announceSuggestions(list: typeof chips, known: ReadonlyMap<string, string>) {
+    if (!announcer) return;
+    for (const chip of list) {
+      const profile = chip.suggestion?.profileUuid;
+      if (!profile || !known.has(profile) || announcedSuggestions.has(chip.speaker)) continue;
+      announcedSuggestions.add(chip.speaker);
+      announcer.announce('status', $t('live.identity.announceSuggestion', { speaker: generic(chip.speaker) }));
+    }
+  }
+
+  function speakNewLines(list: readonly TurnBlock[]) {
+    const last = list.filter((b) => b.settled).at(-1);
+    if (!announcer || !readAloud || !last) return;
+    const from = spoken.key === last.key ? spoken.length : 0;
+    const fresh = last.committed.slice(from).trim();
+    spoken = { key: last.key, length: last.committed.length };
+    if (fresh) announcer.announce('lines', fresh);
+  }
+
   function latestT(): number {
     return state.transcript.utterances.at(-1)?.committed.at(-1)?.end ?? 0;
   }
 
-  function scheduleBlocks(current: typeof state) {
+  // The frame reads the NEWEST state, not the one that scheduled it: events that arrive before
+  // the frame fires are folded into the same rebuild.
+  function scheduleBlocks(_trigger: typeof state) {
     if (frameHandle || typeof requestAnimationFrame === 'undefined') return;
     frameHandle = requestAnimationFrame(() => {
       frameHandle = 0;
-      blocks = buildTurnBlocks(current.transcript, blocks, latestT(), joiner);
+      blocks = buildTurnBlocks(state.transcript, blocks, latestT(), joiner);
     });
   }
 
@@ -97,6 +141,9 @@
     lastRequest = event.detail;
     blocks = [];
     namesRequested = false;
+    announcedMinutes = false;
+    announcedRelabels = 0;
+    announcedSuggestions.clear();
     void startLive(event.detail);
   }
 
@@ -161,6 +208,11 @@
     if (running) event.preventDefault();
   }
 
+  $: if (running && state.session) announceTimeLeft(state.session.max_duration_s - latestT());
+  $: announceRelabels(state.transcript.relabels);
+  $: announceSuggestions(chips, names);
+  $: if (readAloud) speakNewLines(blocks);
+
   // After Stop the batch pass refines the transcript; mark it done when the file completes.
   $: if (phase === 'refining' && state.ended && refineTimer === null) {
     const uuid = state.ended.fileUuid;
@@ -176,7 +228,12 @@
     refineTimer = null;
   }
 
+  onMount(() => {
+    announcer = createAnnouncer({ minGapMs: 2000, categoryGapMs: { status: 5000 } });
+  });
+
   onDestroy(() => {
+    announcer?.destroy();
     if (frameHandle) cancelAnimationFrame(frameHandle);
     if (refineTimer !== null) clearInterval(refineTimer);
     void resetLive();
@@ -203,8 +260,13 @@
         level={state.level}
         maxSeconds={state.session?.max_duration_s ?? 0}
         {following}
+        {readAloud}
         on:stop={() => void stopLive()}
         on:togglefollow={toggleFollow}
+        on:togglereadaloud={() => {
+          readAloud = !readAloud;
+          spoken = { key: blocks.filter((b) => b.settled).at(-1)?.key ?? '', length: blocks.filter((b) => b.settled).at(-1)?.committed.length ?? 0 };
+        }}
       />
     {/if}
 

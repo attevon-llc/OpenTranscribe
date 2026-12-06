@@ -2,7 +2,7 @@
   LiveStatusBar.svelte — the sticky session bar (plan 3.2).
 
   Recording dot, elapsed time, level meter, connection pill and the controls: pause scrolling
-  (WCAG 2.2.2) and Stop. The bar shows state and emits
+  (WCAG 2.2.2), read new lines aloud (opt in) and Stop. The bar shows state and emits
   intents; it starts nothing itself.
 -->
 <script lang="ts">
@@ -25,10 +25,12 @@
   export let maxSeconds = 0;
   /** False while the user has scrolled away or pressed Pause scrolling. */
   export let following = true;
+  export let readAloud = false;
 
   const dispatch = createEventDispatcher<{
     stop: void;
     togglefollow: void;
+    togglereadaloud: void;
   }>();
 
   let startedAt = 0;
@@ -86,6 +88,10 @@
     <Button size="sm" variant="ghost" on:click={() => dispatch('togglefollow')} data-testid="live-follow-toggle">
       {following ? $t('live.status.pause') : $t('live.status.resume')}
     </Button>
+    <label class="aloud">
+      <input type="checkbox" checked={readAloud} on:change={() => dispatch('togglereadaloud')} />
+      {$t('live.status.readAloud')}
+    </label>
     <Button
       size="sm"
       variant="danger"
@@ -152,6 +158,13 @@
     align-items: center;
     gap: var(--space-2);
     margin-inline-start: auto;
+  }
+  .aloud {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
   }
   @keyframes pulse {
     50% {

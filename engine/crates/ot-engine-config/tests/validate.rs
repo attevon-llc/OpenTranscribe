@@ -321,3 +321,21 @@ fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
         .to_string();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
 }
+
+#[test]
+fn playback_waits_past_the_players_first_byte_limit_are_rejected() {
+    // hls.js gives up on a request with no first byte in 10 s; the engine must answer 503 first.
+    let f = operator("[playback]\nsegment_wait_s = 12\nsession_ttl_s = 10\n");
+    let err = check_file(f.path()).unwrap_err().to_string();
+    assert!(err.contains("playback.segment_wait_s"), "{err}");
+    assert!(
+        err.contains("playback.session_ttl_s"),
+        "a TTL under the idle time: {err}"
+    );
+}
+
+#[test]
+fn the_default_playback_bounds_pass() {
+    let f = operator("[playback]\nmax_sessions = 4\n");
+    assert!(check_file(f.path()).is_ok());
+}

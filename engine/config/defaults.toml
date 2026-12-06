@@ -341,3 +341,43 @@ max_queue_delay_us = 2000
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on.
 cpu_threads = 4
+
+[playback]
+# On-demand HLS playback (docs/design/v080_media_playback_plan.md sections 3 and 4). The cache
+# root, on the read-write `playback_cache` volume; everything under it is deleted at start.
+cache_dir = "/scratch/playback"
+# Largest total size of the cache, GiB; the sweeper evicts least recently used files above 90 %.
+cache_max_gib = 20
+# A file with no playback request for this long is evicted (s).
+cache_idle_ttl_s = 3600
+# Largest source spooled for playback, MiB; a larger one is refused (playback_too_large).
+source_max_mib = 8192
+# Length of one HLS segment (s).
+segment_s = 6
+# Transcode jobs (media children) at once, across every user; one more is playback_busy.
+max_sessions = 2
+# A request this many segments past the running job's position restarts it there (Jellyfin:
+# 24 s / segment length).
+restart_gap_segments = 4
+# A job stops reading its child this many segments ahead of the last request (60 s, above
+# hls.js's default maxBufferLength of 30 s).
+ahead_segments = 10
+# A session with no request for this long has its job ended (s).
+session_idle_s = 60
+# A session with no request for this long is forgotten (s).
+session_ttl_s = 3600
+# Longest a playlist or segment request waits before answering 503 with Retry-After (s): under
+# hls.js's default time-to-first-byte limit of 10 s, so the player retries instead of failing.
+manifest_wait_s = 8
+# The same for a segment that is not cached yet (s).
+segment_wait_s = 8
+# Largest MP4 box accepted from the child, MiB.
+max_box_mib = 64
+# Largest segment, MiB.
+max_segment_mib = 64
+# Encoder threads of one job.
+threads_per_session = 2
+# RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).
+cpu_rt_factor = 3.0
+# Address-space limit of a playback child, MiB.
+address_space_mib = 3072

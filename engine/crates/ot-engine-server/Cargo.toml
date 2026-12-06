@@ -25,6 +25,8 @@ ot-engine-asr.workspace = true
 ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true
 ot-cluster.workspace = true
+ot-engine-playback.workspace = true
+mime.workspace = true
 base64.workspace = true
 candle-core.workspace = true
 clap.workspace = true
@@ -48,8 +50,9 @@ tokio-util = { workspace = true, features = ["rt"] }
 tonic = { workspace = true, features = ["server", "router", "codegen", "channel"] }
 tonic-health.workspace = true
 tonic-types.workspace = true
-tower = { workspace = true, features = ["limit"] }
-tower-http = { workspace = true, features = ["timeout"] }
+tower = { workspace = true, features = ["limit", "util"] }
+# `fs`: ServeFile for playback segments (Range, conditional requests).
+tower-http = { workspace = true, features = ["timeout", "fs"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json", "env-filter", "std", "ansi"] }
 uuid = { workspace = true, features = ["v4"] }
@@ -78,6 +81,8 @@ native-whisper = ["dep:ot-whisper", "ot-engine-asr/native-kernels"]
 gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]
+# The fake media child of the playback route tests (tests/playback_routes.rs).
+async-trait.workspace = true
 cargo_metadata.workspace = true
 # The pinned model repository and file lists the manifest must equal (tests/models_cli.rs).
 speakrs = { workspace = true, features = ["cpu"] }

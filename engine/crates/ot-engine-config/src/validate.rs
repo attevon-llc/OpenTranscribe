@@ -144,6 +144,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     model_ranges(k, c);
     registry(k, c);
     text(k, c);
+    playback(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -302,6 +303,60 @@ fn batching(k: &mut Checker<'_>, p: &str, b: &BatchingConfig) {
             );
         }
     }
+}
+
+/// `[playback]` bounds: every count at least one, waits under hls.js's 10 s time to first byte,
+/// a session's idle time within its TTL, and a segment cap above one segment of 1080p video.
+fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
+    let p = &c.playback;
+    if p.cache_dir.trim().is_empty() {
+        k.fail("playback.cache_dir", &p.cache_dir, "must name a directory");
+    }
+    k.range("playback.cache_max_gib", p.cache_max_gib, 1, 1 << 20);
+    k.at_least_one("playback.cache_idle_ttl_s", p.cache_idle_ttl_s);
+    k.range(
+        "playback.source_max_mib",
+        p.source_max_mib,
+        1,
+        p.cache_max_gib.saturating_mul(1024).max(1),
+    );
+    k.range("playback.segment_s", p.segment_s.into(), 1, 30);
+    k.range("playback.max_sessions", p.max_sessions.into(), 1, 64);
+    k.at_least_one(
+        "playback.restart_gap_segments",
+        p.restart_gap_segments.into(),
+    );
+    k.at_least_one("playback.ahead_segments", p.ahead_segments.into());
+    k.at_least_one("playback.session_idle_s", p.session_idle_s);
+    k.range(
+        "playback.session_ttl_s",
+        p.session_ttl_s,
+        p.session_idle_s.max(1),
+        1 << 32,
+    );
+    k.range("playback.manifest_wait_s", p.manifest_wait_s, 1, 9);
+    k.range("playback.segment_wait_s", p.segment_wait_s, 1, 9);
+    k.range("playback.max_box_mib", p.max_box_mib, 1, 1024);
+    k.range("playback.max_segment_mib", p.max_segment_mib, 8, 1024);
+    k.range(
+        "playback.threads_per_session",
+        p.threads_per_session.into(),
+        1,
+        64,
+    );
+    if !(p.cpu_rt_factor.is_finite() && (0.5..=100.0).contains(&p.cpu_rt_factor)) {
+        k.fail(
+            "playback.cpu_rt_factor",
+            p.cpu_rt_factor,
+            "must be between 0.5 and 100",
+        );
+    }
+    k.range(
+        "playback.address_space_mib",
+        p.address_space_mib,
+        256,
+        1 << 20,
+    );
 }
 
 /// `text.roles` names each role once and `all` alone; the lane sizes are bounded.

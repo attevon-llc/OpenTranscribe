@@ -40,4 +40,10 @@ pub const FEATURES: &[&str] = &[
     "media.redact",
     "result.chunked",
     "result.waveform",
+    "text.classify",
+    "text.embed",
+    "text.ner",
+    "text.pii",
+    "text.rerank",
+    "text.sentences",
 ];

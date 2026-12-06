@@ -24,7 +24,17 @@ pytestmark = pytest.mark.unit
 _PROTO_CRATE_LIB = (
     Path(__file__).resolve().parents[3] / "engine" / "crates" / "ot-engine-proto" / "src" / "lib.rs"
 )
-_REQUESTS = (pb.JobRequest.DESCRIPTOR, pb.EmbedRequest.DESCRIPTOR, pb.RedactRequest.DESCRIPTOR)
+_REQUESTS = (
+    pb.JobRequest.DESCRIPTOR,
+    pb.EmbedRequest.DESCRIPTOR,
+    pb.RedactRequest.DESCRIPTOR,
+    pb.ClassifyRequest.DESCRIPTOR,
+    pb.RerankRequest.DESCRIPTOR,
+    pb.EmbedTextRequest.DESCRIPTOR,
+    pb.NerRequest.DESCRIPTOR,
+    pb.PiiRequest.DESCRIPTOR,
+    pb.SentencesRequest.DESCRIPTOR,
+)
 
 
 def _capacity(major: int, minor: int = 0, features: tuple[str, ...] = ()) -> pb.CapacityReply:
@@ -100,6 +110,32 @@ def test_embed_request_needs_embed_windows() -> None:
     request.items.add(item_id="a").windows.add(start_s=0.0, end_s=1.0)
 
     assert contract.required_features(request) == ["embed.windows"]
+
+
+@pytest.mark.parametrize(
+    ("request_", "feature"),
+    [
+        (pb.ClassifyRequest(model_id="m", texts=["a"], priority=pb.PRIORITY_BULK), "text.classify"),
+        (pb.RerankRequest(model_id="m", query="q", passages=["p"]), "text.rerank"),
+        (pb.EmbedTextRequest(model_id="m", texts=["a"], fairness_key=b"k" * 16), "text.embed"),
+        (pb.NerRequest(model_id="m", texts=["a"], labels=["person"], threshold=0.5), "text.ner"),
+        (pb.PiiRequest(texts=["a"], language="en", use_ner=True, ner_model_id="m"), "text.pii"),
+        (pb.SentencesRequest(texts=["a"], language="en"), "text.sentences"),
+    ],
+)
+def test_each_text_request_needs_only_its_role(
+    request_: contract.EngineRequest, feature: str
+) -> None:
+    assert contract.required_features(request_) == [feature]
+
+
+def test_text_role_gate_blocks_an_engine_that_serves_another_role() -> None:
+    request = pb.ClassifyRequest(model_id="m", texts=["a"], priority=pb.PRIORITY_INTERACTIVE)
+
+    with pytest.raises(contract.FeatureNotAdvertisedError) as caught:
+        contract.stamp_required_features(request, frozenset({"text.embed"}))
+
+    assert caught.value.missing == frozenset({"text.classify"})
 
 
 def test_unmapped_field_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -32,6 +32,47 @@ pub struct EngineConfig {
     pub registry: RegistryConfig,
     /// Per-model placement and batching.
     pub models: ModelsConfig,
+    /// The `Text` service: roles and admission.
+    pub text: TextConfig,
+}
+
+/// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextConfig {
+    /// The capabilities this process serves: `["all"]` (every one the build has a backend for,
+    /// the single-host shape) or role names (a separately scaled service); empty serves none.
+    pub roles: Vec<TextRole>,
+    /// Calls each admission class may queue per role before `RESOURCE_EXHAUSTED`.
+    pub queue_size: u32,
+    /// Calls each role runs at once.
+    pub workers: u32,
+}
+
+/// A `Text` role, named by its contract feature, or `all`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum TextRole {
+    /// Every role the build has a backend for.
+    #[serde(rename = "all")]
+    All,
+    /// `Text.Classify`.
+    #[serde(rename = "text.classify")]
+    Classify,
+    /// `Text.Rerank`.
+    #[serde(rename = "text.rerank")]
+    Rerank,
+    /// `Text.EmbedText` and `POST /v1/embeddings`.
+    #[serde(rename = "text.embed")]
+    Embed,
+    /// `Text.Ner`.
+    #[serde(rename = "text.ner")]
+    Ner,
+    /// `Text.DetectPii`.
+    #[serde(rename = "text.pii")]
+    Pii,
+    /// `Text.Sentences`.
+    #[serde(rename = "text.sentences")]
+    Sentences,
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).

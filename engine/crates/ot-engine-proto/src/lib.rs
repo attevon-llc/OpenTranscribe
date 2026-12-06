@@ -21,7 +21,7 @@ pub mod v1 {
 }
 
 /// The contract version this build speaks, `(major, minor)`. Clients refuse another major.
-pub const CONTRACT_VERSION: (u32, u32) = (1, 0);
+pub const CONTRACT_VERSION: (u32, u32) = (1, 1);
 
 /// Every feature name contract v1 defines. An engine advertises the subset it serves in
 /// `CapacityReply.features`; a request lists the ones its populated fields need in
@@ -41,4 +41,10 @@ pub const FEATURES: &[&str] = &[
     "media.redact",
     "result.chunked",
     "result.waveform",
+    "text.classify",
+    "text.embed",
+    "text.ner",
+    "text.pii",
+    "text.rerank",
+    "text.sentences",
 ];

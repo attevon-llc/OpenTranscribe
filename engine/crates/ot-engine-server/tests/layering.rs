@@ -96,6 +96,22 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RF-S1 / RF-S3: the CPU spaCy port (package, tokenizer, attribute ruler, lemmatizer,
         // the whole pipeline) on the model components of ot-spacy-nn. Both stay CUDA-banned.
         ("ot-spacy", Some(&["ot-spacy-nn"][..])),
+        // RF-T1 (full-pipeline plan section 3.3): the Text service glue. It reaches the model
+        // runtimes (ot-encoder, ot-spacy, ot-pii) when RF-T2 wires them, and the governor's
+        // leases through ot-engine-gpu; it is not CUDA-banned, the device encoders run under it.
+        (
+            "ot-engine-text",
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-config",
+                    "ot-engine-gpu",
+                    "ot-encoder",
+                    "ot-spacy",
+                    "ot-pii",
+                ][..],
+            ),
+        ),
         ("xtask", Some(&[][..])),
     ])
 }

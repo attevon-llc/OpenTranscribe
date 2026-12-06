@@ -2309,6 +2309,7 @@ dependencies = [
  "ot-engine-diar",
  "ot-engine-gpu",
  "ot-engine-proto",
+ "ot-engine-text",
  "ot-engine-vad",
  "prometheus-client",
  "prost",
@@ -2332,6 +2333,24 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "ot-engine-text"
+version = "0.8.0"
+dependencies = [
+ "ot-engine-config",
+ "ot-engine-core",
+ "ot-engine-text",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokenizers",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

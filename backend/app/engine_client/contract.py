@@ -147,9 +147,43 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         "media.redact",
     ),
     f"{_PKG}.RedactRequest.required_features": None,
+    # Text: each request is one role; its payload needs the role's feature, the admission
+    # fields do not (as EmbedRequest).
+    **_same("ClassifyRequest", ("model_id", "texts"), "text.classify"),
+    **_same("RerankRequest", ("model_id", "query", "passages"), "text.rerank"),
+    **_same("EmbedTextRequest", ("model_id", "texts"), "text.embed"),
+    **_same(
+        "NerRequest",
+        ("model_id", "texts", "labels", "threshold", "flat_ner", "multi_label"),
+        "text.ner",
+    ),
+    **_same("PiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
+    **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
+    **{
+        f"{_PKG}.{message}.{name}": None
+        for message in (
+            "ClassifyRequest",
+            "RerankRequest",
+            "EmbedTextRequest",
+            "NerRequest",
+            "PiiRequest",
+            "SentencesRequest",
+        )
+        for name in ("priority", "fairness_key", "required_features")
+    },
 }
 
-EngineRequest = pb.JobRequest | pb.EmbedRequest | pb.RedactRequest
+EngineRequest = (
+    pb.JobRequest
+    | pb.EmbedRequest
+    | pb.RedactRequest
+    | pb.ClassifyRequest
+    | pb.RerankRequest
+    | pb.EmbedTextRequest
+    | pb.NerRequest
+    | pb.PiiRequest
+    | pb.SentencesRequest
+)
 
 
 class ContractMismatchError(RuntimeError):
@@ -198,7 +232,7 @@ def required_features(request: EngineRequest) -> list[str]:
     """Features the populated fields of ``request`` need, sorted.
 
     Args:
-        request: A ``JobRequest``, ``EmbedRequest`` or ``RedactRequest``.
+        request: Any engine request message (``EngineRequest``).
 
     Returns:
         The sorted feature names.

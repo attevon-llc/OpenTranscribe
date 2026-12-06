@@ -1,0 +1,4 @@
+{
+  "input": ["The pricing update ships next week.", "Zoë met 東京 investors."],
+  "model": "fake/embed"
+}

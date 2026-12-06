@@ -466,3 +466,351 @@ class Admin:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class TextStub:
+    """---------------------------------------------------------------------------------------------
+    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    ---------------------------------------------------------------------------------------------
+
+    Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
+
+    Each RPC is one role, advertised by its feature. An engine serves every role its build has a
+    model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
+    with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
+    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
+
+    Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
+    beyond that INVALID_ARGUMENT, never a cut. Every offset is a Unicode code point offset (a
+    Python `str` index), never a UTF-8 byte offset. `model_id` is the model's Hugging Face
+    repository id and is required where it exists; a model this engine does not serve is
+    FAILED_PRECONDITION with reason MODEL_NOT_SERVED. Admission is per role and class: a full
+    class queue is RESOURCE_EXHAUSTED with reason QUEUE_FULL and a retry delay.
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Classify = channel.unary_unary(
+                '/ot_engine.v1.Text/Classify',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.FromString,
+                _registered_method=True)
+        self.Rerank = channel.unary_unary(
+                '/ot_engine.v1.Text/Rerank',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.FromString,
+                _registered_method=True)
+        self.EmbedText = channel.unary_unary(
+                '/ot_engine.v1.Text/EmbedText',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.FromString,
+                _registered_method=True)
+        self.Ner = channel.unary_unary(
+                '/ot_engine.v1.Text/Ner',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.FromString,
+                _registered_method=True)
+        self.DetectPii = channel.unary_unary(
+                '/ot_engine.v1.Text/DetectPii',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.FromString,
+                _registered_method=True)
+        self.Sentences = channel.unary_unary(
+                '/ot_engine.v1.Text/Sentences',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.FromString,
+                _registered_method=True)
+
+
+class TextServicer:
+    """---------------------------------------------------------------------------------------------
+    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    ---------------------------------------------------------------------------------------------
+
+    Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
+
+    Each RPC is one role, advertised by its feature. An engine serves every role its build has a
+    model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
+    with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
+    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
+
+    Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
+    beyond that INVALID_ARGUMENT, never a cut. Every offset is a Unicode code point offset (a
+    Python `str` index), never a UTF-8 byte offset. `model_id` is the model's Hugging Face
+    repository id and is required where it exists; a model this engine does not serve is
+    FAILED_PRECONDITION with reason MODEL_NOT_SERVED. Admission is per role and class: a full
+    class queue is RESOURCE_EXHAUSTED with reason QUEUE_FULL and a retry delay.
+    """
+
+    def Classify(self, request, context):
+        """Sequence classification, e.g. toxicity (feature `text.classify`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Rerank(self, request, context):
+        """Cross-encoder scores of (query, passage) pairs (feature `text.rerank`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def EmbedText(self, request, context):
+        """Sentence embeddings (feature `text.embed`). The engine's HTTP listener also serves them as
+        OpenAI-compatible `POST /v1/embeddings`, with TEI's `GET /info`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Ner(self, request, context):
+        """Span NER, GLiNER's `predict_entities` (feature `text.ner`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DetectPii(self, request, context):
+        """Presidio-compatible PII analysis (feature `text.pii`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Sentences(self, request, context):
+        """Sentence splitting for search chunking (feature `text.sentences`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_TextServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Classify': grpc.unary_unary_rpc_method_handler(
+                    servicer.Classify,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.SerializeToString,
+            ),
+            'Rerank': grpc.unary_unary_rpc_method_handler(
+                    servicer.Rerank,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.SerializeToString,
+            ),
+            'EmbedText': grpc.unary_unary_rpc_method_handler(
+                    servicer.EmbedText,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.SerializeToString,
+            ),
+            'Ner': grpc.unary_unary_rpc_method_handler(
+                    servicer.Ner,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.SerializeToString,
+            ),
+            'DetectPii': grpc.unary_unary_rpc_method_handler(
+                    servicer.DetectPii,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.SerializeToString,
+            ),
+            'Sentences': grpc.unary_unary_rpc_method_handler(
+                    servicer.Sentences,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'ot_engine.v1.Text', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('ot_engine.v1.Text', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class Text:
+    """---------------------------------------------------------------------------------------------
+    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    ---------------------------------------------------------------------------------------------
+
+    Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
+
+    Each RPC is one role, advertised by its feature. An engine serves every role its build has a
+    model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
+    with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
+    an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+    not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
+
+    Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
+    beyond that INVALID_ARGUMENT, never a cut. Every offset is a Unicode code point offset (a
+    Python `str` index), never a UTF-8 byte offset. `model_id` is the model's Hugging Face
+    repository id and is required where it exists; a model this engine does not serve is
+    FAILED_PRECONDITION with reason MODEL_NOT_SERVED. Admission is per role and class: a full
+    class queue is RESOURCE_EXHAUSTED with reason QUEUE_FULL and a retry delay.
+    """
+
+    @staticmethod
+    def Classify(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/Classify',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ClassifyReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Rerank(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/Rerank',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RerankRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RerankReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def EmbedText(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/EmbedText',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.EmbedTextReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Ner(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/Ner',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.NerRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.NerReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DetectPii(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/DetectPii',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.PiiRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.PiiReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Sentences(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Text/Sentences',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

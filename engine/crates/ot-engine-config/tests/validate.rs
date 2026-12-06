@@ -201,3 +201,23 @@ fn batching_tables_follow_the_batcher_rules() {
     assert!(err.contains("strictly ascending"), "{err}");
     assert!(err.contains(&format!("{p}.live_open_max_batch")), "{err}");
 }
+
+#[test]
+fn text_roles_name_each_role_once_and_all_alone() {
+    let ok = operator("[text]\nroles = [\"text.embed\", \"text.rerank\"]\n");
+    assert!(check_file(ok.path()).is_ok());
+    let none = operator("[text]\nroles = []\n");
+    assert!(check_file(none.path()).is_ok());
+    let twice = operator("[text]\nroles = [\"text.pii\", \"text.pii\"]\n");
+    let err = check_file(twice.path()).unwrap_err().to_string();
+    assert!(
+        err.contains("text.roles") && err.contains("listed twice"),
+        "{err}"
+    );
+    let mixed = operator("[text]\nroles = [\"all\", \"text.pii\"]\n");
+    let err = check_file(mixed.path()).unwrap_err().to_string();
+    assert!(err.contains("must be listed alone"), "{err}");
+    let zero = operator("[text]\nworkers = 0\n");
+    let err = check_file(zero.path()).unwrap_err().to_string();
+    assert!(err.contains("text.workers"), "{err}");
+}

@@ -134,3 +134,29 @@ pub(crate) const fn nlstm() -> AreaPtx {
             ),
         )
 }
+
+/// The embedded variants of the `nspan` area (built).
+pub(crate) const fn nspan() -> AreaPtx {
+    AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/nspan.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
+}
+
+/// The embedded variants of the `nf32` area (built).
+pub(crate) const fn nf32() -> AreaPtx {
+    AreaPtx::EMPTY
+        .with(
+            PtxTier::Sm75,
+            tier_ptx!(
+                ["kernels-sm75", "kernels-sm80"],
+                "ptx/nf32.sm75",
+                [75, 80, 86, 89, 90, 120]
+            ),
+        )
+}

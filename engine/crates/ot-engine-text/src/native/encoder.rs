@@ -41,7 +41,7 @@ use super::placement::Placement;
 use crate::backend::ModelInfo;
 
 /// How long a batch waiting for its model to load sleeps between asks, at most.
-const LOAD_POLL: Duration = Duration::from_millis(250);
+pub(super) const LOAD_POLL: Duration = Duration::from_millis(250);
 
 /// Why a text model could not be registered.
 #[derive(Debug, thiserror::Error)]
@@ -105,7 +105,7 @@ pub struct PoolSettings {
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
 /// The thread that unloads idle models; it stops when the last model holding it is dropped.
-struct Reaper {
+pub(super) struct Reaper {
     stop: Mutex<Option<mpsc::Sender<()>>>,
 }
 
@@ -182,7 +182,7 @@ impl ModelLoader for EncoderLoader {
     }
 }
 
-fn is_oom(message: &str) -> bool {
+pub(super) fn is_oom(message: &str) -> bool {
     let m = message.to_ascii_lowercase();
     m.contains("out_of_memory") || m.contains("out of memory")
 }
@@ -198,21 +198,21 @@ struct Job {
 
 /// What every runner of a pool shares.
 #[derive(Clone)]
-struct ExecCtx {
-    id: ModelId,
-    registry: ModelRegistry,
-    placement: Arc<dyn Placement>,
-    metrics: ModelMetrics,
+pub(super) struct ExecCtx {
+    pub(super) id: ModelId,
+    pub(super) registry: ModelRegistry,
+    pub(super) placement: Arc<dyn Placement>,
+    pub(super) metrics: ModelMetrics,
 }
 
 /// The encoders of one card: the registry they load through, the placement they open on.
 pub struct EncoderPool {
-    registry: ModelRegistry,
-    governor: Arc<EvictingGovernor>,
-    placement: Arc<dyn Placement>,
-    clock: Arc<dyn Clock>,
-    batching: PoolSettings,
-    metrics: Arc<EngineMetrics>,
+    pub(super) registry: ModelRegistry,
+    pub(super) governor: Arc<EvictingGovernor>,
+    pub(super) placement: Arc<dyn Placement>,
+    pub(super) clock: Arc<dyn Clock>,
+    pub(super) batching: PoolSettings,
+    pub(super) metrics: Arc<EngineMetrics>,
     reaper: Mutex<Option<Arc<Reaper>>>,
 }
 
@@ -239,7 +239,7 @@ impl EncoderPool {
     }
 
     /// The idle reaper every model of the pool holds, started with the first model.
-    fn reaper(&self) -> Result<Option<Arc<Reaper>>, std::io::Error> {
+    pub(super) fn reaper(&self) -> Result<Option<Arc<Reaper>>, std::io::Error> {
         let Some(idle) = self.batching.idle_evict else {
             return Ok(None);
         };
@@ -262,6 +262,18 @@ impl EncoderPool {
     #[must_use]
     pub fn registry(&self) -> &ModelRegistry {
         &self.registry
+    }
+
+    /// The dynamic batcher every model of the pool runs (`[text]`'s settings).
+    pub(super) fn batcher_config(&self) -> BatcherConfig {
+        BatcherConfig {
+            preferred_batch_sizes: Vec::new(),
+            max_batch: self.batching.max_batch,
+            max_queue_delay: self.batching.max_queue_delay,
+            max_queue_size: self.batching.queue_size,
+            live_open_max_batch: self.batching.max_batch,
+            backfill_min_share: self.batching.backfill_min_share,
+        }
     }
 
     /// Registers `spec` (lazy: nothing loads until the first call) and starts its runner.
@@ -300,15 +312,7 @@ impl EncoderPool {
             },
             spec.class,
         )?;
-        let cfg = BatcherConfig {
-            preferred_batch_sizes: Vec::new(),
-            max_batch: self.batching.max_batch,
-            max_queue_delay: self.batching.max_queue_delay,
-            max_queue_size: self.batching.queue_size,
-            live_open_max_batch: self.batching.max_batch,
-            backfill_min_share: self.batching.backfill_min_share,
-        };
-        let core = BatcherCore::new(cfg, self.governor.class_cap(&id));
+        let core = BatcherCore::new(self.batcher_config(), self.governor.class_cap(&id));
         let ctx = ExecCtx {
             id: id.clone(),
             registry: self.registry.clone(),
@@ -342,7 +346,7 @@ impl EncoderPool {
 }
 
 /// The metrics label of a set, if the core names it.
-fn label(set: &str) -> Option<ModelLabel> {
+pub(super) fn label(set: &str) -> Option<ModelLabel> {
     ModelLabel::ALL.iter().copied().find(|l| l.as_str() == set)
 }
 
@@ -452,7 +456,7 @@ impl EncoderModel {
 
 /// The model, loading it if needed; a load that must wait for room sleeps and asks again until
 /// the registry's `admission.load_wait_s` turns the wait into `RESOURCE_EXHAUSTED`.
-fn acquire(ctx: &ExecCtx, since: Instant) -> Result<ModelHandle, EngineError> {
+pub(super) fn acquire(ctx: &ExecCtx, since: Instant) -> Result<ModelHandle, EngineError> {
     loop {
         match ctx.registry.acquire(&ctx.id, since) {
             Ok(handle) => return Ok(handle),
@@ -464,7 +468,7 @@ fn acquire(ctx: &ExecCtx, since: Instant) -> Result<ModelHandle, EngineError> {
     }
 }
 
-fn unit_error(e: EncoderError) -> UnitError<String> {
+pub(super) fn unit_error(e: EncoderError) -> UnitError<String> {
     match e {
         EncoderError::Device(m) if is_oom(&m) => UnitError::OutOfMemory,
         other => UnitError::Failed(other.to_string()),

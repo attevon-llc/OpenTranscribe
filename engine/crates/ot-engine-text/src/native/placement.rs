@@ -1,4 +1,5 @@
-//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels).
+//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels;
+//! GLiNER's span model in the FP32 mode by default, [`GLINER_PRECISION`]).
 //!
 //! A [`Placement`] opens a model's exported weights into an [`EncoderBackend`]. The CUDA one
 //! holds the card's one [`EncoderDevice`] (kernels, product plans and the shared activation
@@ -11,16 +12,23 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ot_encoder::device::{CudaEncoder, EncoderDevice, Launch};
+use ot_encoder::device::{CudaEncoder, CudaSpan, EncoderDevice, Launch};
 use ot_encoder::export::Exported;
-use ot_encoder::manifest::WeightDtype;
-use ot_encoder::program::ArenaSizes;
+use ot_encoder::manifest::{Manifest, WeightDtype};
+use ot_encoder::program::{ArenaSizes, Precision};
 use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::reference::gliner::HostSpan;
+use ot_encoder::span::SpanBackend;
 use ot_encoder::{EncoderBackend, EncoderError};
 use ot_engine_gpu::{Governor, Lease, ModelId};
 
 /// The governor's name for the shared encoder arena's lease.
 pub const ARENA_MODEL: &str = "encoder-arena";
+
+/// The precision GLiNER's DeBERTa backbone runs in on a card: FP32, which keeps every span
+/// probability of the five parity sets within the plan's 2e-3 of gliner's FP32 model (lane
+/// RF-E4); at FP16 a few spans in ten thousand miss it.
+pub const GLINER_PRECISION: Precision = Precision::Fp32;
 
 /// Where a model's forward pass runs.
 pub trait Placement: Send + Sync + 'static {
@@ -37,6 +45,24 @@ pub trait Placement: Send + Sync + 'static {
     /// [`EncoderError`] when the model does not fit the backend, the arena lease is refused
     /// (`Device` with "out of memory") or the device fails.
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError>;
+
+    /// The precision a span model's backbone runs in here (what its leases are sized for).
+    fn span_precision(&self) -> Precision {
+        Precision::Fp32
+    }
+
+    /// Opens the span model `src` (exported in FP32; a backend that runs FP16 rounds at upload).
+    ///
+    /// # Errors
+    ///
+    /// As [`Placement::open`].
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError>;
+
+    /// Device bytes a span model's head may hold beside the shared arena for its largest pass
+    /// (0 on the host, where it is RAM).
+    fn span_workspace(&self, _manifest: &Manifest) -> u64 {
+        0
+    }
 
     /// Called after every forward pass: the CUDA placement writes the product algorithms the
     /// pass planned, if any are new (persisted tuning per device).
@@ -57,6 +83,10 @@ impl Placement for HostPlacement {
 
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
         Ok(Box::new(HostEncoder::new(src)?))
+    }
+
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        Ok(Box::new(HostSpan::new(src)?))
     }
 }
 
@@ -150,6 +180,24 @@ impl Placement for CudaPlacement {
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
         let device = self.device()?;
         Ok(Box::new(CudaEncoder::new(device, src, Launch::Graphs)?))
+    }
+
+    fn span_precision(&self) -> Precision {
+        GLINER_PRECISION
+    }
+
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        let device = self.device()?;
+        Ok(Box::new(CudaSpan::with_precision(
+            device,
+            src,
+            Launch::Graphs,
+            GLINER_PRECISION,
+        )?))
+    }
+
+    fn span_workspace(&self, manifest: &Manifest) -> u64 {
+        CudaSpan::scratch_bound(manifest) as u64
     }
 
     fn after_pass(&self) {

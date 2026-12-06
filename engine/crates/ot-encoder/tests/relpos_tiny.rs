@@ -6,10 +6,16 @@
 //!   tokens, so the relative bias reaches its logarithmic buckets.
 //! - `deberta-gliner`: a DeBERTa-v2 with GLiNER-PII's attention settings (shared keys, p2c and
 //!   c2p, 8 log buckets, `norm_rel_ebd`, no absolute positions), stored in GLiNER's snapshot
-//!   layout, so the backbone exporter is exercised too.
+//!   layout, so the GLiNER exporter is exercised too (its span head: `tests/relpos_tiny.rs`).
 //!
 //! Every stage must agree to a relative L2 of [`REL_L2`] (plan section 11.3), as the BERT
 //! family's (`tests/reference_tiny.rs`).
+//!
+//! GLiNER's span model on the host ([`HostSpan`]) is checked against gliner 0.2.30's own
+//! `UniEncoderSpanModel.forward` FP32 on the same tiny GLiNER (`deberta-gliner/oracle/span.*`):
+//! prompt-and-words rows with words of one, several and no sub-tokens, one to three labels,
+//! spans up to `max_width` 4. Every valid span's probability must agree to [`SPAN_MAX_ABS`];
+//! the logits PyTorch computes for spans past the text are the decoder's to drop.
 
 mod common;
 
@@ -20,10 +26,13 @@ use ot_encoder::head::Head;
 use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
 use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::reference::gliner::HostSpan;
 use ot_encoder::runner::valid_tokens;
+use ot_encoder::span::{SpanBackend, SpanBatch};
 use ot_encoder::weights::TensorSource;
 use ot_whisper::parity::compare_f32;
 use ot_whisper::st::MappedSafetensors;
+use serde::Deserialize;
 
 /// The brief's bound (plan section 11.3).
 const REL_L2: f64 = 1e-6;
@@ -88,7 +97,13 @@ fn the_gliner_backbone_matches_deberta_v2_at_every_layer() -> TestResult {
     let exported = export_tiny("deberta-gliner")?;
     let m = exported.manifest();
     assert_eq!(m.family, Family::DebertaV2);
-    assert_eq!(m.head, Head::Tokens);
+    assert_eq!(
+        m.head,
+        Head::Span {
+            max_width: 4,
+            class_token: 5,
+        }
+    );
     assert_eq!(
         m.relative,
         Some(Relative::Disentangled {
@@ -96,9 +111,12 @@ fn the_gliner_backbone_matches_deberta_v2_at_every_layer() -> TestResult {
             max_relative_positions: 64,
         })
     );
-    // No absolute position table, and GLiNER's own tensors stay out of the backbone.
+    // No absolute position table; GLiNER's own tensors are the span head's (`tests/relpos_tiny.rs`).
     assert!(!m.tensors.contains_key("emb.pos"));
-    assert!(m.tensors.keys().all(|k| !k.contains("lstm")));
+    // Rows past the backbone's 64 positions are accepted, up to gliner's own limit.
+    assert_eq!(m.token_limit(), ot_encoder::export::GLINER_MAX_TOKENS);
+    let long = ot_encoder::TokenBatch::from_rows(&[vec![5; 100]], None, m.dims.pad_token_id)?;
+    long.check(m)?;
     check_model("deberta-gliner")
 }
 
@@ -128,5 +146,98 @@ fn relpos_fixtures_match_their_manifest() -> TestResult {
             "{name} is also a tiny BERT-family model"
         );
     }
+    Ok(())
+}
+
+/// Twice the largest difference measured (6.1e-6: `f64` sums here, `f32` in PyTorch).
+const SPAN_MAX_ABS: f32 = 1.2e-5;
+
+#[derive(Deserialize)]
+struct SpanRow {
+    ids: Vec<u32>,
+    words: Vec<Option<usize>>,
+}
+
+#[derive(Deserialize)]
+struct SpanOracle {
+    rows: Vec<SpanRow>,
+    max_width: usize,
+}
+
+fn sigmoid(x: f32) -> f32 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+#[test]
+fn the_span_model_matches_gliner_on_the_tiny_model() -> TestResult {
+    let dir = tiny_dir("deberta-gliner").join("oracle");
+    let oracle: SpanOracle =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("span.json"))?)?;
+    let logits = MappedSafetensors::open(&dir.join("span.safetensors"))?
+        .f32("logits")?
+        .1;
+    let exported = export_tiny("deberta-gliner")?;
+    let host = HostSpan::new(&exported)?;
+    let rows = oracle
+        .rows
+        .iter()
+        .map(|r| (r.ids.clone(), r.words.clone()))
+        .collect();
+    // All rows in one padded batch: each row must still get what it got alone.
+    let got = host.scores(&SpanBatch::new(rows, 0)?)?;
+    let mut at = 0;
+    let mut worst = 0.0f32;
+    for (r, (scores, row)) in got.iter().zip(&oracle.rows).enumerate() {
+        let (n, k, c) = (row.words.len(), oracle.max_width, scores.classes);
+        assert_eq!((scores.words, scores.max_width), (n, k), "row {r}");
+        let want = logits.get(at..at + n * k * c).ok_or("oracle too short")?;
+        at += n * k * c;
+        for s in 0..n {
+            for w in 0..k.min(n - s) {
+                for class in 0..c {
+                    let i = (s * k + w) * c + class;
+                    let d = (scores.probs[i] - sigmoid(want[i])).abs();
+                    worst = worst.max(d);
+                    assert!(
+                        d <= SPAN_MAX_ABS,
+                        "row {r} span ({s}, {w}) class {class}: |Δ| {d:e}"
+                    );
+                }
+            }
+        }
+    }
+    assert_eq!(at, logits.len(), "every oracle logit belongs to a row");
+    eprintln!(
+        "span probabilities: max |Δ| {worst:.3e} over {} rows",
+        got.len()
+    );
+    Ok(())
+}
+
+/// What the engine leases before a GLiNER set loads comes from `describe_encoder`, which reads
+/// `gliner_config.json` alone: it must describe the model the export then builds, and its FP32
+/// footprint must be every exported tensor at four bytes.
+#[test]
+fn describing_a_gliner_snapshot_gives_the_exports_model_and_footprint() -> TestResult {
+    let name = "deberta-gliner";
+    let exported = export_tiny(name)?;
+    let described = ot_encoder::export::describe_encoder(
+        &tiny_dir(name),
+        &common::options(name, ot_encoder::manifest::WeightDtype::F32),
+    )?;
+    let full = exported.manifest();
+    assert_eq!(
+        (described.family, &described.dims, &described.head),
+        (full.family, &full.dims, &full.head)
+    );
+    assert_eq!(described.max_seq_length, full.max_seq_length);
+    assert_eq!(described.relative, full.relative);
+    let fp = ot_encoder::runner::footprint_at(&described, ot_encoder::program::Precision::Fp32)?;
+    let stored: u64 = full
+        .tensors
+        .values()
+        .map(|t| 4 * t.shape.iter().product::<usize>() as u64)
+        .sum();
+    assert_eq!(fp.weights_bytes, stored);
     Ok(())
 }

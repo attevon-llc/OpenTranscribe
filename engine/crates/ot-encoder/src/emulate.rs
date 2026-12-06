@@ -39,14 +39,9 @@ use crate::reference::relative;
 use crate::runner::{self, Programs};
 use crate::weights::{TensorSource, WeightsError};
 
-/// Where the emulation rounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Precision {
-    /// FP16 storage, as the device.
-    Fp16,
-    /// No rounding: the FP32 oracle mode.
-    Fp32,
-}
+/// Where the emulation rounds: [`Precision::Fp16`] as the device's default, nothing in
+/// [`Precision::Fp32`] (the oracle mode, and the device's FP32 mode).
+pub use crate::program::Precision;
 
 impl Precision {
     fn round(self, x: f32) -> f32 {

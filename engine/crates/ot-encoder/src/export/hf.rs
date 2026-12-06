@@ -63,14 +63,23 @@ pub(super) struct HfConfig {
     attention_head_size: Option<usize>,
 }
 
-/// `gliner_config.json`: the backbone's configuration is `encoder_config`.
+/// `gliner_config.json`: the backbone's configuration is `encoder_config`; the rest describes
+/// the span head (gliner 0.2.30 `config.py`, `GLiNERConfig`; absent keys take its defaults).
 #[derive(Debug, Deserialize)]
 pub(super) struct GlinerConfig {
     pub(super) encoder_config: HfConfig,
+    pub(super) span_mode: Option<String>,
+    pub(super) max_width: Option<usize>,
+    pub(super) class_token_index: Option<u32>,
+    pub(super) hidden_size: Option<usize>,
+    pub(super) subtoken_pooling: Option<String>,
+    pub(super) embed_ent_token: Option<bool>,
+    pub(super) num_rnn_layers: Option<usize>,
+    pub(super) fuse_layers: Option<bool>,
+    pub(super) post_fusion_schema: Option<serde_json::Value>,
+    pub(super) labels_encoder: Option<serde_json::Value>,
+    pub(super) labels_decoder: Option<serde_json::Value>,
 }
-
-/// Where GLiNER keeps its backbone's weights (`model.token_rep_layer.bert_layer.model`).
-pub(super) const GLINER_BACKBONE: &str = "token_rep_layer.bert_layer.model.";
 
 fn need(value: Option<usize>, name: &str) -> Result<usize, ExportError> {
     value.ok_or_else(|| ExportError::Invalid(format!("config.json has no `{name}`")))
@@ -485,7 +494,7 @@ pub(super) fn base_prefix(family: Family) -> &'static str {
 
 /// Opens the snapshot's weights through `ot_whisper`'s shared reader, the encoder's tensors
 /// under the first of `prefixes` that has them (a task checkpoint's base prefix, `""` for a
-/// bare model save, GLiNER's [`GLINER_BACKBONE`]). A folder with pickle weights only is refused
+/// bare model save, GLiNER's `export::gliner::GLINER_BACKBONE`). A folder with pickle weights only is refused
 /// here, before anything is mapped.
 pub(super) fn open_weights(dir: &Path, prefixes: &[&str]) -> Result<HfWeights, ExportError> {
     if !dir.join("model.safetensors").is_file()

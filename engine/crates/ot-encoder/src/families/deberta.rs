@@ -25,25 +25,30 @@ use crate::config::Family;
 use crate::graph::PassKey;
 use crate::heads::device as head;
 use crate::manifest::Manifest;
-use crate::program::{Op, Region};
+use crate::program::{Op, Precision, Region};
 use crate::reference::relative::positions;
 
 /// The disentangled scratch budget of one chunk, in bytes (scores and c2p/p2c in FP32,
-/// probabilities in FP16): 128 MiB, three rows of 512 tokens at 12 heads and 512 relative rows
+/// probabilities in FP16, or FP32 in [`Precision::Fp32`]): 128 MiB, three rows of 512 tokens at 12 heads and 512 relative rows
 /// (deberta-v3-small), 17 of 128.
 pub const SCRATCH_BYTES: usize = 128 << 20;
 
-/// Rows per attention chunk at `key`: as many as [`SCRATCH_BYTES`] holds, at least one, at most
-/// the pass's.
+/// Rows per attention chunk at `key` in `precision`: as many as [`SCRATCH_BYTES`] holds, at
+/// least one, at most the pass's.
 #[must_use]
-pub fn chunk_items(manifest: &Manifest, key: PassKey, rel: RelPositions) -> usize {
-    chunk_items_within(manifest, key, rel, SCRATCH_BYTES)
+pub fn chunk_items(
+    manifest: &Manifest,
+    key: PassKey,
+    rel: RelPositions,
+    precision: Precision,
+) -> usize {
+    chunk_items_within(manifest, key, (rel, precision), SCRATCH_BYTES)
 }
 
 fn chunk_items_within(
     manifest: &Manifest,
     key: PassKey,
-    rel: RelPositions,
+    (rel, precision): (RelPositions, Precision),
     budget: usize,
 ) -> usize {
     let one = DebertaScratch::needs(DebertaAttention {
@@ -53,7 +58,11 @@ fn chunk_items_within(
         head_dim: manifest.dims.head_dim(),
         positions: rel,
     });
-    let bytes = 6 * one[0] + 8 * one[1];
+    let probs = match precision {
+        Precision::Fp16 => 2,
+        Precision::Fp32 => 4,
+    };
+    let bytes = (4 + probs) * one[0] + 8 * one[1];
     (budget / bytes.max(1)).clamp(1, key.class)
 }
 
@@ -95,22 +104,27 @@ fn rel_positions(manifest: &Manifest) -> Result<RelPositions, String> {
         .ok_or_else(|| format!("{:?} has no disentangled attention", manifest.family))
 }
 
-/// The encoder operations of `manifest` at `key`.
+/// The encoder operations of `manifest` at `key` in `precision`.
 ///
 /// # Errors
 ///
 /// A model that is not a DeBERTa-v2 with disentangled attention.
-pub fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
-    encoder_within(manifest, key, SCRATCH_BYTES)
+pub fn encoder(manifest: &Manifest, key: PassKey, precision: Precision) -> Result<Vec<Op>, String> {
+    encoder_within(manifest, key, precision, SCRATCH_BYTES)
 }
 
-fn encoder_within(manifest: &Manifest, key: PassKey, budget: usize) -> Result<Vec<Op>, String> {
+fn encoder_within(
+    manifest: &Manifest,
+    key: PassKey,
+    precision: Precision,
+    budget: usize,
+) -> Result<Vec<Op>, String> {
     if manifest.family != Family::DebertaV2 {
         return Err(format!("{:?} is not a DeBERTa-v2", manifest.family));
     }
     let rel = rel_positions(manifest)?;
     let (d, head_dim) = (manifest.dims.hidden_size, manifest.dims.head_dim());
-    let step = chunk_items_within(manifest, key, rel, budget);
+    let step = chunk_items_within(manifest, key, (rel, precision), budget);
     let attention = |layer: usize, qkv: Region, out: Region| {
         (0..key.class)
             .step_by(step)
@@ -162,7 +176,7 @@ mod tests {
     /// The last hidden state of a pass whose attention runs in chunks under `budget`.
     fn hidden(src: &crate::export::Exported, key: PassKey, budget: usize) -> (Vec<f32>, usize) {
         let m = src.manifest();
-        let mut ops = encoder_within(m, key, budget).unwrap();
+        let mut ops = encoder_within(m, key, Precision::Fp32, budget).unwrap();
         let readback = head::ops(m, key, &mut ops).unwrap();
         let chunks = ops
             .iter()
@@ -201,7 +215,7 @@ mod tests {
             head_dim: 8,
             positions: rel,
         });
-        let row = 6 * scores + 8 * terms;
+        let row = 8 * scores + 8 * terms;
         let (whole, n_whole) = hidden(&src, key, SCRATCH_BYTES);
         // Room for one row and a half: chunks of one row.
         let (chunked, n_chunked) = hidden(&src, key, row + row / 2);
@@ -216,9 +230,13 @@ mod tests {
         let mut m = gliner_tiny().manifest().clone();
         m.dims.hidden_size = 768;
         m.dims.num_heads = 12;
-        let at = |class, bucket| chunk_items(&m, PassKey { class, bucket }, rel);
+        let at = |class, bucket| chunk_items(&m, PassKey { class, bucket }, rel, Precision::Fp16);
         assert_eq!(at(16, 512), 3);
         assert_eq!(at(64, 128), 17);
         assert_eq!(at(1, 512), 1);
+        // FP32 probabilities: a third more bytes a row.
+        let at32 = |class, bucket| chunk_items(&m, PassKey { class, bucket }, rel, Precision::Fp32);
+        assert_eq!(at32(16, 512), 2);
+        assert_eq!(at32(1, 512), 1);
     }
 }

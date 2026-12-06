@@ -14,8 +14,9 @@
 //!   its `tanh`, any later layer and `Normalize` ([`HostTail`]) with [`super::pool`]'s functions,
 //!   because no kernel computes an FP32 `tanh`.
 //!
-//! - **Backbone hidden states** ([`Head::Tokens`], GLiNER's DeBERTa): no operation; the host
-//!   reads the last layer's FP16 `X` back and keeps the valid tokens.
+//! - **Backbone hidden states** ([`Head::Tokens`], and the encoder of [`Head::Span`]): no
+//!   operation; the host reads the last layer's FP16 `X` back and keeps the valid tokens. The
+//!   span model (`crate::device::span`) instead runs its head on `X` where it lies.
 //!
 //! [`finish`] turns the values read back into the backend's [`Output`], rows in batch order.
 
@@ -54,7 +55,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
         Head::Embed { pooling, .. } if *pooling == Pooling::Max => Err(format!(
             "{pooling:?} pooling on the device (no kernel; no app model uses it)"
         )),
-        Head::Embed { .. } | Head::Tokens => Ok(()),
+        Head::Embed { .. } | Head::Tokens | Head::Span { .. } => Ok(()),
         Head::MeanClassify { .. } => Err(MEAN_CLASSIFY.into()),
     }
 }
@@ -78,7 +79,8 @@ pub fn ops(manifest: &Manifest, key: PassKey, ops: &mut Vec<Op>) -> Result<Readb
             dense,
             normalize,
         } => embed(ops, key, d, (*pooling, dense, *normalize)),
-        Head::Tokens => Readback::Tokens {
+        // The span head reads the backbone's X in place (`device::span`).
+        Head::Tokens | Head::Span { .. } => Readback::Tokens {
             x: Region::new(Buf::X, key.tokens() * d),
             d,
         },

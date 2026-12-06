@@ -110,8 +110,8 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
 }
 
 /// The class a role's model serves, which orders its eviction (full-pipeline plan section 6):
-/// toxicity scans are backfill and go first; the reranker and the search embedder serve a
-/// person waiting and go last.
+/// toxicity scans and GLiNER (post-transcript PII redaction) are backfill and go first; the
+/// reranker and the search embedder serve a person waiting and go last.
 const fn eviction_class(role: Role) -> Class {
     match role {
         Role::Rerank | Role::Embed => Class::Interactive,
@@ -176,6 +176,18 @@ fn sets(t: &TextConfig, skipped: &mut Vec<String>) -> NativeSets {
                 )),
                 Err(reason) => skipped.push(reason),
             }
+        }
+    }
+    for name in &t.ner {
+        match verified_set(&manifest, root, name) {
+            Ok((dir, info, license)) => out.ners.push(EncoderSpec {
+                set: name.clone(),
+                info,
+                dir,
+                license,
+                class: eviction_class(Role::Ner),
+            }),
+            Err(reason) => skipped.push(reason),
         }
     }
     if !t.spacy.is_empty() {
@@ -283,7 +295,9 @@ pub fn native_backends(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Bac
     let selection = RoleSelection::from_config(&t.roles);
     let mut skipped = Vec::new();
     let sets = sets(t, &mut skipped);
-    let needs_pool = sets.encoders.iter().any(|(role, _)| selection.wants(*role));
+    let wants_ner = selection.wants(Role::Ner) || selection.wants(Role::Pii);
+    let needs_pool = sets.encoders.iter().any(|(role, _)| selection.wants(*role))
+        || (wants_ner && !sets.ners.is_empty());
     let pool = if needs_pool {
         pool(ctx, card)
             .map_err(|reason| skipped.push(format!("the text encoders: {reason}")))

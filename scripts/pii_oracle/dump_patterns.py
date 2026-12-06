@@ -26,6 +26,13 @@ The ``gliner`` set runs ``_build_analyzer(use_gliner=True)`` with ``gliner_fake.
 place of the model (lane RF-E4 ports the model), over in-house texts long enough for GLiNER's
 chunker; its rows also carry ``labels``, every label the fake was asked for.
 
+With ``--gliner real`` the sets run through ``_build_analyzer(use_gliner=True)`` with the real
+``knowledgator/gliner-pii-base-v1.0`` (``gliner_real.py``: pinned revision, CPU, FP32, the
+supported entities sorted so the prompt is the one ot-pii builds). Each set goes to
+``<work>/gliner-real/<set>.json``, whatever its tier, with ``calls``: every ``predict_entities``
+call of the chunk (text, then ``[start, end, label, score, score bits]`` per span); the sha256
+lines go to ``engine/crates/ot-engine-text/tests/fixtures/gliner_real.sha256``.
+
 ``summary.json`` times the app's own call, ``analyzer.analyze(text, language="en")`` (spaCy and
 every recognizer), per set: the Python side of the throughput comparison.
 
@@ -71,6 +78,7 @@ PORTED = (
     'GLiNERRecognizer',
 )
 IN_HOUSE = ('pii300', 'adv', 'gliner')
+REVISION_PIN = '61726e0ad791dcab3e29339bbec3ad42ded65641'
 V070_HYP = Path('benchmark') / 'results' / 'v080' / 'baseline3' / 'v070-app' / 'hyp'
 
 
@@ -169,16 +177,21 @@ def _chunk_row(
     kept_entities: set[str],
     chunk: dict[str, Any],
     extra: Callable[[], dict[str, Any]] = dict,
+    entities: list[str] | None = None,
 ) -> dict[str, Any]:
     """One chunk's record: the full analyzer's kept rows, checked against the ported-only
     analyzer on the same NLP artifacts (the scope proof); ``extra()`` adds fields read after
-    the analysis, before ``results``."""
+    the analysis, before ``results``. ``entities`` is what the ported analyzer is asked for: the
+    real GLiNER's prompt lists every entity the analyzer supports, so the scope proof must ask
+    the ported analyzer for the full analyzer's entities, or GLiNER would see another prompt."""
     artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
     got = [
         _row(r) for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
     ]
     got = [r for r in got if r[0] in kept_entities]
-    alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+    alone = ported.analyze(
+        text=chunk['text'], language='en', nlp_artifacts=artifacts, entities=entities
+    )
     if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
         raise SystemExit(f'scope proof failed on {chunk["id"]}')
     return {
@@ -256,6 +269,45 @@ def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return rows, timing
 
 
+def analyse_real(names: list[str]) -> dict[str, Any]:
+    """Every set in ``names`` through the app's analyzer with the real GLiNER (module docs)."""
+    import gliner_real
+
+    from app.services.redaction.detectors import pii_presidio
+
+    model = gliner_real.load()
+    out: dict[str, Any] = {'sets': {}, 'timing': {}}
+    with gliner_real.sorted_entities():
+        full = gliner_real.analyzer(model)
+        ported, kept_entities = _ported(lambda: gliner_real.analyzer(model))
+        supported = full.get_supported_entities('en')
+        for name in names:
+            rows = []
+            app_seconds = 0.0
+            for chunk in chunks(set_units(name), pii_presidio._MAX_CHARS):
+                first = len(model.calls)
+                started = time.perf_counter()
+                full.analyze(text=chunk['text'], language='en')
+                app_seconds += time.perf_counter() - started
+                calls = model.calls[first:]
+
+                def recorded(calls: list[list[Any]] = calls) -> dict[str, Any]:
+                    return {'calls': calls}
+
+                rows.append(_chunk_row(full, ported, kept_entities, chunk, recorded, supported))
+            out['sets'][name] = rows
+            out['timing'][name] = {
+                'chunks': len(rows),
+                'chars': sum(len(r['text']) for r in rows),
+                'model_calls': sum(len(r['calls']) for r in rows),
+                'seconds_app_analyze': round(app_seconds, 4),
+            }
+    if model.options != gliner_real.APP_OPTIONS:
+        raise SystemExit(f'GLiNER was called with {model.options}, not {gliner_real.APP_OPTIONS}')
+    out['labels'] = model.labels
+    return out
+
+
 def validators() -> dict[str, Any]:
     from presidio_analyzer.predefined_recognizers import (
         CreditCardRecognizer,
@@ -323,6 +375,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     parser.add_argument('--sets', default='pii300,adv,gliner,b3,b3v070,e21,nemo500')
     parser.add_argument('--work', type=Path, default=None, help='third-party output directory')
+    parser.add_argument(
+        '--gliner',
+        choices=('fake', 'real'),
+        default='fake',
+        help='real: every set through the analyzer with the real GLiNER model (module docs)',
+    )
+    parser.add_argument('--threads', type=int, default=4, help='torch CPU threads (shared host)')
     args = parser.parse_args()
     os.environ.setdefault('CUDA_VISIBLE_DEVICES', '')
     _bootstrap()
@@ -330,6 +389,8 @@ def main() -> int:
 
     work = args.work or (oc.work_dir() / 'pii-patterns')
     names = [s for s in args.sets.split(',') if s]
+    if args.gliner == 'real':
+        return main_real(names, oc.work_dir() / 'gliner-real', args.threads)
     result = analyse(names)
     summary = {'scope': result['scope'], 'timing': result['timing'], 'versions': oc.versions()}
     manifest = []
@@ -343,6 +404,27 @@ def main() -> int:
         (FIXTURES / 'third_party.sha256').write_text('\n'.join(sorted(manifest)) + '\n')
     _write(FIXTURES / 'validators.json', validators())
     _write(FIXTURES / 'phone.json', phones())
+    _write(work / 'summary.json', summary)
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
+def main_real(names: list[str], work: Path, threads: int) -> int:
+    """``--gliner real``: the sets, their manifest and the timing summary."""
+    import oracle_common as oc
+
+    oc.set_threads(threads)
+    result = analyse_real([n for n in names if n != 'gliner'])
+    lines = [f'{_write(work / f"{n}.json", rows)}  {n}.json' for n, rows in result['sets'].items()]
+    manifest = REPO / 'engine/crates/ot-engine-text/tests/fixtures/gliner_real.sha256'
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text('\n'.join(sorted(lines)) + '\n')
+    summary = {
+        'labels': result['labels'],
+        'timing': result['timing'],
+        'model': {'repo': 'knowledgator/gliner-pii-base-v1.0', 'revision': REVISION_PIN},
+        'versions': oc.versions(),
+    }
     _write(work / 'summary.json', summary)
     print(json.dumps(summary, indent=1))
     return 0

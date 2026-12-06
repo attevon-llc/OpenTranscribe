@@ -1,5 +1,6 @@
 //! Pass shapes and the graph cache keyed by them (plan section 7.3, RF-E2: "graphs per (batch
-//! class, length bucket 64/128/256/512)").
+//! class, length bucket 64/128/256/512)", and 1024 for GLiNER's rows past 512 tokens, lane
+//! RF-E4).
 //!
 //! A device pass runs `class` rows of `bucket` tokens. Rows are padded up to the bucket and the
 //! batch up to the class, so a model needs at most one CUDA graph per [`PassKey`], captured on
@@ -8,7 +9,9 @@
 //! with a second axis, the row length, because text rows are not all 30 s windows.
 //!
 //! [`MAX_PASS_TOKENS`] bounds `class · bucket`, so the activation arena (`crate::arena`) has one
-//! size per model whatever the mix: 16 rows of 512, 32 of 256 or 64 of 128 or 64.
+//! size per model whatever the mix: 8 rows of 1024, 16 of 512, 32 of 256 or 64 of 128 or 64.
+//! Only a model whose `max_seq_length` passes 512 gets the 1024 bucket (GLiNER, whose DeBERTa-v3
+//! has no position table; every BERT-family model here stops at its table's 512).
 //!
 //! [`GraphSlots`] is the cache, generic over what is cached so its bookkeeping is tested on the
 //! CPU: an entry belongs to one arena generation, and a grown arena (new buffer addresses)
@@ -17,7 +20,7 @@
 use std::ops::Range;
 
 /// Padded row lengths a pass runs at.
-pub const LENGTH_BUCKETS: [usize; 4] = [64, 128, 256, 512];
+pub const LENGTH_BUCKETS: [usize; 5] = [64, 128, 256, 512, 1024];
 
 /// Rows a pass runs at.
 pub const BATCH_CLASSES: [usize; 7] = [1, 2, 4, 8, 16, 32, 64];
@@ -164,8 +167,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_length_from_1_to_512_has_the_smallest_bucket_that_holds_it() {
-        for len in 1..=512 {
+    fn every_length_from_1_to_1024_has_the_smallest_bucket_that_holds_it() {
+        for len in 1..=1024 {
             let bucket = length_bucket(len).unwrap_or(0);
             assert!(bucket >= len, "{len} in {bucket}");
             let smaller = LENGTH_BUCKETS.iter().filter(|&&b| b < bucket).max();
@@ -177,11 +180,14 @@ mod tests {
         assert_eq!(length_bucket(64), Some(64));
         assert_eq!(length_bucket(65), Some(128));
         assert_eq!(length_bucket(512), Some(512));
-        assert_eq!(length_bucket(513), None);
+        assert_eq!(length_bucket(513), Some(1024));
+        assert_eq!(length_bucket(1024), Some(1024));
+        assert_eq!(length_bucket(1025), None);
     }
 
     #[test]
     fn classes_stay_inside_the_token_budget() {
+        assert_eq!(max_class(1024), 8);
         assert_eq!(max_class(512), 16);
         assert_eq!(max_class(256), 32);
         assert_eq!(max_class(128), 64);
@@ -194,6 +200,11 @@ mod tests {
         // A model limited to 256 tokens never gets a 512 graph.
         assert!(keys(256).iter().all(|k| k.bucket <= 256));
         assert_eq!(keys(512).len(), 7 + 7 + 6 + 5);
+        // A model past 512 (GLiNER) gets 1024 graphs of at most 8 rows.
+        assert_eq!(keys(1024).len(), 7 + 7 + 6 + 5 + 4);
+        for key in keys(1024) {
+            assert!(key.tokens() <= MAX_PASS_TOKENS, "{key:?}");
+        }
     }
 
     #[test]
@@ -208,7 +219,20 @@ mod tests {
             passes.iter().map(|p| p.key.class).collect::<Vec<_>>(),
             vec![16, 16, 8]
         );
-        assert!(super::passes(&[513]).is_none());
+        assert!(super::passes(&[1025]).is_none());
+        let long = super::passes(&[700, 3, 9]).unwrap_or_default();
+        assert_eq!(
+            long.iter()
+                .map(|p| (p.key, p.rows.clone()))
+                .collect::<Vec<_>>(),
+            vec![(
+                PassKey {
+                    class: 4,
+                    bucket: 1024
+                },
+                0..3
+            )]
+        );
         assert!(super::passes(&[]).is_none());
     }
 

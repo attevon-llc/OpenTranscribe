@@ -72,7 +72,7 @@ pub fn relbias_rows(
 }
 
 /// `rows` rows of `width` values, each padded to `ld` with zeros.
-fn padded(values: &[f32], width: usize, ld: usize) -> Vec<f32> {
+pub(super) fn padded(values: &[f32], width: usize, ld: usize) -> Vec<f32> {
     values
         .chunks_exact(width)
         .flat_map(|row| {
@@ -84,7 +84,7 @@ fn padded(values: &[f32], width: usize, ld: usize) -> Vec<f32> {
 }
 
 /// The first `width` values of each `ld`-wide row.
-fn unpadded(values: &[u16], width: usize, ld: usize) -> Vec<u16> {
+pub(super) fn unpadded<T: Copy>(values: &[T], width: usize, ld: usize) -> Vec<T> {
     values
         .chunks_exact(ld)
         .flat_map(|row| row[..width].iter().copied())
@@ -205,7 +205,7 @@ pub fn deberta_unfused_rows(
     Ok(vec![judge_f16(
         "nattn_deberta_unfused",
         format!(
-            "{} x [{}, {}], heads of 64, 512 relative rows, lengths {lens:?}, cuBLASLt GEMMs",
+            "{} x [{}, {}], heads of 64, 512 relative rows, lengths {lens:?}, strided-batched cuBLAS GEMMs",
             shape.batch, shape.seq, shape.d
         ),
         (&stream.clone_dtoh(&out)?, &want),

@@ -148,10 +148,10 @@ impl TokenBatch {
                 max: manifest.max_seq_length,
             });
         }
-        if self.seq > dims.max_tokens(manifest.family) {
+        if self.seq > manifest.token_limit() {
             return Err(EncoderError::TooLong {
                 len: self.seq,
-                max: dims.max_tokens(manifest.family),
+                max: manifest.token_limit(),
             });
         }
         for r in 0..self.rows() {

@@ -40,6 +40,12 @@ nhead = []
 # The persistent recurrence of one LSTM direction, hidden width a launch parameter (GLiNER's
 # BiLSTM); needs sm_70 relaxed global loads and stores only, so the sm75 baseline runs it.
 nlstm = []
+# GLiNER's span glue: the first-sub-token and label row gathers and SpanMarkerV0's per-span
+# sum of the two halves of out_project's first layer; plain loads and stores, so sm75.
+nspan = []
+# The FP32 mode's layer glue: residual add + layer norm and the exact GELU over FP32 rows (the
+# FP16 pass takes wenc_add_layernorm and wgelu_erf); plain loads and stores, so sm75.
+nf32 = []
 # The sm_80 PTX tier, above the sm_75 baseline.
 tier-sm80 = []
 

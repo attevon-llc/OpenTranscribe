@@ -3,10 +3,13 @@
 //!
 //! - [`EncoderDevice`]: one GPU's runtime, the loaded kernels, the product plans and the shared
 //!   activation arena ([`crate::arena`]), behind an `Arc` that every model on that GPU holds.
-//! - [`weights`]: a model's tensors on the device, FP16 except the few the heads keep in FP32.
+//! - [`weights`]: a model's tensors on the device, FP16 except the few the heads keep in FP32
+//!   (every tensor in the FP32 mode, [`crate::program::Precision::Fp32`]).
 //! - [`exec`]: the [`Executor`](crate::program::Executor) that launches a program's operations
-//!   and records each pass shape as one CUDA graph.
+//!   and records each pass shape as one CUDA graph; `exec32` holds its FP32-mode operations.
 //! - [`backend`]: [`CudaEncoder`], the backend `ot-engine-text` holds per loaded model.
+//! - [`span`]: [`CudaSpan`], GLiNER's span model: a [`CudaEncoder`] backbone and the span head
+//!   on its last hidden state.
 //!
 //! The layout follows `ot-whisper`'s `cuda/` (`DeviceModel`, `DeviceEncoder`, the lane's graph
 //! capture), with the model's pass written once as a [`Program`](crate::program::Program).
@@ -17,6 +20,8 @@ pub mod backend;
     reason = "the pass graphs' capture; its SAFETY note states the buffer contract"
 )]
 pub mod exec;
+mod exec32;
+pub mod span;
 pub mod weights;
 
 use std::path::Path;
@@ -28,6 +33,7 @@ use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::attn::LenFlashAttention;
 use ot_nn::kernels::deberta::DebertaUnfused;
 use ot_nn::kernels::embed::EmbedNorm;
+use ot_nn::kernels::fp32::Fp32Glue;
 use ot_nn::kernels::head::HeadKernels;
 use ot_nn::kernels::pool::PoolKernels;
 use ot_whisper::cuda::tune::TunedPlans;
@@ -36,6 +42,7 @@ use ot_whisper::tune::{TuneKey, TuneTable};
 
 pub use backend::CudaEncoder;
 pub use exec::Launch;
+pub use span::CudaSpan;
 
 use crate::arena::DeviceArena;
 use crate::error::EncoderError;
@@ -95,6 +102,8 @@ pub struct Kernels {
     pub(crate) head: HeadKernels,
     /// DeBERTa-v2's unfused disentangled attention (its own GEMM plans and `nattn_deberta_rel`).
     pub(crate) deberta: DebertaUnfused,
+    /// The FP32 mode's residual + layer norm and GELU (`nf32`).
+    pub(crate) fp32: Fp32Glue,
 }
 
 /// One GPU for the encoders: its runtime, kernels, product plans and the shared arena.
@@ -150,6 +159,7 @@ impl EncoderDevice {
             pool: PoolKernels::load(&runtime).map_err(device_error)?,
             head: HeadKernels::load(&runtime).map_err(device_error)?,
             deberta: DebertaUnfused::load(&runtime).map_err(device_error)?,
+            fp32: Fp32Glue::load(&runtime).map_err(device_error)?,
         };
         let arena =
             DeviceArena::new(runtime.stream(), ArenaSizes::default()).map_err(device_error)?;

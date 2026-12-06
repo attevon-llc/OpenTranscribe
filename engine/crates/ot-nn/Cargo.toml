@@ -49,5 +49,7 @@ name = "kernels_gpu"
 required-features = ["kernels"]
 
 [dev-dependencies]
+# kernel_numerics: libdevice's `erff` stands in as libm's single-precision erf.
+libm.workspace = true
 safetensors.workspace = true
 toml.workspace = true

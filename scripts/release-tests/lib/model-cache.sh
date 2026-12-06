@@ -17,8 +17,7 @@
 # ``rsync -a --link-dest=<src> <src> <dst>``. Passing the SAME directory as
 # both source and link-dest makes rsync hardlink every file rather than copy
 # it — which is exactly the point (a ~5 GB cache costs no disk) and is
-# perfectly safe for the HuggingFace, torch, sentence-transformers and
-# pyannote trees. Applied to ``nltk_data`` it raises every file to
+# perfectly safe for the HuggingFace tree. Applied to ``nltk_data`` it raises every file to
 # ``st_nlink >= 2`` on the first run, and nltk then refuses to tokenize.
 #
 # The observed symptom was NOT an nltk error. It was every transcription in
@@ -55,43 +54,15 @@ mc_is_pathsec_subdir() {
 # hardlink would let that rewrite reach back through the shared cache to a
 # live source it must never touch.
 #
-# diar-native (issue #670): backend/app/transcription/native_provision.py
-# runs `diar-server provision-models` from the FastAPI lifespan on every
-# backend boot. It is idempotent — it short-circuits on a VALID
-# diar-provision.json marker and only re-exports when the marker is judged
-# stale — but "valid" is judged by whichever diar-server BINARY is running,
-# and test-upgrade.sh deliberately runs an OLDER release's binary against
-# these exact files (its FROM stage, phase 03/04). If that older binary's
-# own exporter_version/model_set expectations disagree with the marker on
-# disk, it re-exports, OVERWRITING the named .onnx/.npy files IN PLACE.
-# Unlike HuggingFace's content-addressed blob store (a changed model gets a
-# NEW blob under a new hash, so an old hardlinked blob is never touched),
-# diar-native's files are the same path every time — a rewrite is a rewrite
-# of whatever the path is linked to.
-#
-# This is not hypothetical for THIS harness specifically:
-# test-upgrade.sh's shared cache (lib.model-cache.sh callers, phase 03) is
-# mounted directly as MODEL_CACHE_DIR for the stacks under test — there is
-# no per-run copy, unlike test-fresh-install.sh — and that shared cache is
-# itself seeded by HARDLINK from this host's own live, currently-in-use
-# model cache. A hardlinked diar-native subtree means a re-export during a
-# rehearsal corrupts the live host's diarizer weights.
-#
-# Checked before assuming this belongs here, the same way nltk's inclusion
-# was checked: unlike nltk, nothing in diar-server / native_provision.py /
-# the `ort` crate refuses to open a multiply-linked file (no st_nlink /
-# CWE-59-style guard found anywhere in the export or serving path) — so this
-# is NOT a pathsec-shaped crash, it is a silent-corruption risk, and a real
-# copy is the same fix for a different reason. Deliberately NOT merged into
-# MC_PATHSEC_SUBDIRS: that list's own name, and every message
-# mc_assert_no_hardlinks/mc_break_hardlinks print, specifically claim "nltk
-# pathsec refuses" — folding a corruption concern in there would make those
-# messages lie about a directory that never refuses anything.
-#
-# engine (v0.8.0): `ot-engine` writes under `${MODEL_CACHE_DIR}/engine` in place (the
-# `models verify` marker engine-provision.json, the speakrs tune file, the CUDA kernel cache),
-# so it has the same rewrite-reaches-the-source hazard and gets a real copy too.
-MC_NO_HARDLINK_SUBDIRS=("diar-native" "engine")
+# engine: `ot-engine` writes under `${MODEL_CACHE_DIR}/engine` in place (the `models verify`
+# marker engine-provision.json, the speakrs tune file, the CUDA kernel cache). Unlike
+# HuggingFace's content-addressed blob store, those files are the same path every time, so a
+# rewrite is a rewrite of whatever the path is linked to — and test-upgrade.sh's shared cache is
+# mounted directly as MODEL_CACHE_DIR for the stacks under test and seeded by HARDLINK from this
+# host's own live cache. A hardlinked engine subtree would let a rehearsal corrupt the live
+# host's engine weights. This is a silent-corruption risk, not a pathsec-shaped crash, so it is
+# deliberately NOT merged into MC_PATHSEC_SUBDIRS, whose messages claim "nltk pathsec refuses".
+MC_NO_HARDLINK_SUBDIRS=("engine")
 
 mc_is_no_hardlink_subdir() {
     local candidate="$1" sub
@@ -189,11 +160,10 @@ mc_seed_subdir() {
     # ⚠️ A MISSING SOURCE IS ANNOUNCED, NOT SWALLOWED.
     #
     # This was a bare `[[ -d "$src" ]] || return 0`, and that silence is how the shared
-    # rehearsal cache went four weeks with NO `diar-native` subdirectory while every caller
-    # asked for one and every caller reported "model cache seeded". The visible consequence
-    # was a full ONNX export at first backend boot in Scenarios A and C — several minutes,
-    # over the network, on a path the harness believes it pre-seeded specifically so it would
-    # not depend on HuggingFace mid-rehearsal.
+    # rehearsal cache went four weeks with a subdirectory missing while every caller
+    # asked for it and every caller reported "model cache seeded". The visible consequence
+    # was a cold download at first start, on a path the harness believes it pre-seeded
+    # specifically so it would not depend on the network mid-rehearsal.
     #
     # `gr_warn`, not `gr_die`: a subdir a particular source genuinely does not have
     # (`onnx` only exists on newer releases) must not
@@ -207,7 +177,7 @@ mc_seed_subdir() {
 
     if mc_is_pathsec_subdir "$sub" || mc_is_no_hardlink_subdir "$sub"; then
         # Real copy — see the header (nltk pathsec refusal, or a consumer
-        # that can rewrite in place, e.g. diar-native). --no-links so a
+        # that can rewrite in place, e.g. engine). --no-links so a
         # symlink in the source cannot smuggle a link into the copy either.
         if command -v rsync >/dev/null 2>&1; then
             rsync -a --copy-links "$src/" "$dst/" 2>/dev/null ||
@@ -242,7 +212,7 @@ mc_seed_cache() {
     local subs=("$@")
 
     if [[ ${#subs[@]} -eq 0 ]]; then
-        subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native engine)
+        subs=(huggingface nltk_data engine)
     fi
 
     local sub
@@ -291,7 +261,7 @@ mc_topup_from_live() {
     local live_root="$1" shared_root="$2"
     shift 2
     local subs=("$@")
-    ((${#subs[@]})) || subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native engine)
+    ((${#subs[@]})) || subs=(huggingface nltk_data engine)
 
     [[ -d "$live_root" ]] || {
         gr_warn "model cache: no live cache at $live_root — cannot top up the shared cache"

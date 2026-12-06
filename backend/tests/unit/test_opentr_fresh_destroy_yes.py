@@ -65,7 +65,6 @@ def run_destroy(
         fresh_sanitize_name() {{ echo "$1"; }}
         fresh_project_name() {{ echo "otfresh-$1"; }}
         fresh_compose_chain() {{ echo ""; }}
-        fresh_diar_native_models_dir() {{ echo "$OVERLAY_DIR/none"; }}
         ot_drain_gpu_workers() {{ :; }}
         FRESH_OVERLAY_DIR="$OVERLAY_DIR"
         {_function_source()}

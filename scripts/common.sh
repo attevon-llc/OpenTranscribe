@@ -290,20 +290,17 @@ fix_model_cache_permissions() {
   # Check if model cache directory exists
   if [ ! -d "$MODEL_CACHE_DIR" ]; then
     echo "📁 Creating model cache directory: $MODEL_CACHE_DIR"
-    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers"
+    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data"
   fi
 
   # Ensure all required subdirectories exist.
   #
-  # ⚠️ diar-native MUST be created here, before `compose up`, even though nothing has
-  # written to it yet. It is a bind-mount source: if it does not exist when the container
-  # starts, dockerd creates it **root-owned**, and the backend — which runs as appuser and
-  # is the process that exports the model set into it — then fails with
-  # `provision-models` exit 7 (NOT_WRITABLE) on every fresh install. Reproduced live: a
-  # fresh-install rehearsal left a root:root empty models/diar-native and the sidecar
-  # silently served nothing. The ownership loop below only repairs directories that
-  # exist, so creating it is what lets the repair reach it.
-  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+  # ⚠️ These MUST be created here, before `compose up`, even though nothing has written to
+  # them yet. Each is a bind-mount source: if it does not exist when the container starts,
+  # dockerd creates it **root-owned**, and the container user (appuser) then cannot write it.
+  # The ownership loop below only repairs directories that exist, so creating them is what
+  # lets the repair reach them.
+  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
 
   # Check ownership of parent AND all subdirectories (subdirs may be root-owned
   # even if the parent is correctly owned by UID 1000)
@@ -359,8 +356,8 @@ fix_model_cache_permissions() {
 # `cp -al` / `rsync --link-dest`, arrives fully hardlinked; every punkt read then raises
 # and `split_sentences_nltk` fails for every transcription on the box.
 #
-# ⚠️ Scoped to nltk_data ON PURPOSE. The huggingface/torch/sentence-transformers caches
-# are also commonly hardlinked, but nothing reads them through pathsec, and those caches
+# ⚠️ Scoped to nltk_data ON PURPOSE. The huggingface cache
+# is also commonly hardlinked, but nothing reads them through pathsec, and those caches
 # dedupe deliberately — breaking their links can double tens of GB on disk. nltk_data is
 # ~45 MB, so rewriting it is free.
 #

@@ -210,9 +210,7 @@ setup_directories() {
     print_info "Creating directory structure..."
     mkdir -p "${PACKAGE_DIR}/docker-images"
     mkdir -p "${PACKAGE_DIR}/models/huggingface"
-    mkdir -p "${PACKAGE_DIR}/models/torch"
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
-    mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"

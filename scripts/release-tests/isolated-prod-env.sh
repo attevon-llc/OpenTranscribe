@@ -19,8 +19,7 @@
 # otfresh-NAME project, own volumes; the live data is unreachable), is asserted with
 # scripts/lib/stack_target.py via stack-target.sh, and is stopped with ./opentr.sh stop.
 # MODEL_CACHE_DIR points at the host's shared cache, resolved by scripts/lib/model-cache-dir.sh
-# (no download; the engine reads its sets from <cache>/engine), and the isolated diar-native models
-# dir the backend mounts at /models is seeded from that cache's export.
+# (no download; the engine reads its sets from <cache>/engine).
 # The operator's .env is never read.
 #
 # Usage:
@@ -119,9 +118,8 @@ PY
 # The demo tree is the install demo-reset.sh and demo-upgrade.sh act on, so its .env says what the
 # demo host's says (docs-site/docs/operations/public-demo.md, "Set up the host"): lite, demo mode,
 # and nginx with a certificate, which is the reset's fence and loads docker-compose.demo-cloudflare.yml.
-# Host ports and the diar-native dir live in .env too, where an install keeps them, so a plain
-# `docker compose` in this tree reaches the isolated stack, never the default ports or the shared
-# model cache. opentr.sh offsets a port .env already sets from that value, so `run demo` passes it
+# Host ports live in .env too, where an install keeps them, so a plain
+# `docker compose` in this tree reaches the isolated stack, never the default ports. opentr.sh offsets a port .env already sets from that value, so `run demo` passes it
 # no --port-offset.
 demo_install_env() {
     local env="$1" kv
@@ -130,7 +128,6 @@ demo_install_env() {
     set_env "$env" DEMO_USER_EMAIL demo@example.com
     set_env "$env" DEMO_USER_PASSWORD "$(et_rand_hex 12)"
     set_env "$env" NGINX_SERVER_NAME localhost
-    set_env "$env" DIAR_NATIVE_MODELS_DIR "./.fresh/${SLUG}/diar-native-models"
     [[ -n "$OFFSET" ]] || return 0
     # shellcheck source=scripts/lib/fresh-prod.sh
     source "$REPO_ROOT/scripts/lib/fresh-prod.sh" # FRESH_NGINX_PORT_VARS
@@ -236,23 +233,6 @@ echo "isolated tree: $TREE (demo-reset.sh / demo-upgrade.sh run from here with D
 cd "$TREE" || exit 3
 # shellcheck source=scripts/lib/stack-target.sh
 source "$TREE/scripts/lib/stack-target.sh"
-
-# The isolated stack's own diar-native models dir (.fresh/NAME/diar-native-models), the backend's
-# /models mount, starts empty and the generated .env has no HUGGINGFACE_TOKEN to provision it. Seed it from the host's verified export, the same copy the release
-# `test` stage makes (fresh-stack-lib.sh); never DIAR_ALLOW_UNVERIFIED_MODELS. RELEASE_TEST_DIAR_MODELS_SRC
-# overrides the source. Not for the demo: the demo host has neither an export nor a token (it never
-# diarizes), and an empty dir keeps it out of this stack's chain too.
-if [[ "$MODE" == pki ]]; then
-    DIAR_SRC="${RELEASE_TEST_DIAR_MODELS_SRC:-$(resolve_model_cache_dir "$REPO_ROOT")/diar-native}"
-    if [[ -z "$(ls "$DIAR_SRC" 2>/dev/null)" ]]; then
-        err "no diar-native export at $DIAR_SRC to seed the isolated stack from (set RELEASE_TEST_DIAR_MODELS_SRC)"
-        exit 3
-    fi
-    REPO_ROOT="$TREE" RELEASE_TEST_DIAR_MODELS_SRC="$DIAR_SRC" fresh_stack_seed_models "$NAME" ||
-        {
-            err "could not seed diar-native models from $DIAR_SRC"; exit 3
-        }
-fi
 
 START=(./opentr.sh start prod --build --fresh "$NAME")
 if [[ "$MODE" == pki ]]; then

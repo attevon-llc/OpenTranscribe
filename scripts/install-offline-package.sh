@@ -354,11 +354,7 @@ install_models() {
 
     # Create model cache directories with proper structure
     mkdir -p "$INSTALL_DIR/models/huggingface"
-    mkdir -p "$INSTALL_DIR/models/torch"
     mkdir -p "$INSTALL_DIR/models/nltk_data"
-    mkdir -p "$INSTALL_DIR/models/sentence-transformers"
-    # diar-native holds the ONNX/PLDA export, which an air-gapped host cannot produce for itself.
-    mkdir -p "$INSTALL_DIR/models/diar-native"
     mkdir -p "$INSTALL_DIR/models/password-blocklist"
     mkdir -p "$INSTALL_DIR/models/engine"
 
@@ -368,24 +364,9 @@ install_models() {
         cp -r "$model_dir/huggingface" "$INSTALL_DIR/models/"
     fi
 
-    if [ -d "$model_dir/torch" ]; then
-        print_info "Copying PyTorch models..."
-        cp -r "$model_dir/torch" "$INSTALL_DIR/models/"
-    fi
-
     if [ -d "$model_dir/nltk_data" ]; then
         print_info "Copying NLTK data..."
         cp -r "$model_dir/nltk_data" "$INSTALL_DIR/models/"
-    fi
-
-    if [ -d "$model_dir/sentence-transformers" ]; then
-        print_info "Copying sentence-transformers models..."
-        cp -r "$model_dir/sentence-transformers" "$INSTALL_DIR/models/"
-    fi
-
-    if [ -d "$model_dir/diar-native" ]; then
-        print_info "Copying native diarizer (diar-server) export..."
-        cp -r "$model_dir/diar-native" "$INSTALL_DIR/models/"
     fi
 
     # The engine's verified model sets. An air-gapped engine without them never becomes ready.

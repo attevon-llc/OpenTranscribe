@@ -2022,7 +2022,7 @@ prepare_model_cache_dirs() {
     # Create main directory and subdirectories. The compose files bind-mount every one of them,
     # so each source must exist and be owned correctly before `docker compose up` (dockerd would
     # create it root-owned).
-    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist models/engine
+    mkdir -p models/huggingface models/nltk_data models/opensearch-synonyms models/password-blocklist models/engine
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible
@@ -2048,7 +2048,7 @@ prepare_model_cache_dirs() {
     fi
 
     # Verify directories are writable
-    if [ -w models/huggingface ] && [ -w models/torch ] && [ -w models/nltk_data ] && [ -w models/sentence-transformers ] && [ -w models/opensearch-synonyms ] && [ -w models/diar-native ] && [ -w models/password-blocklist ] && [ -w models/engine ]; then
+    if [ -w models/huggingface ] && [ -w models/nltk_data ] && [ -w models/opensearch-synonyms ] && [ -w models/password-blocklist ] && [ -w models/engine ]; then
         echo "✓ Model cache directories created with proper permissions"
     else
         print_warning "Model directories exist but may not be writable"

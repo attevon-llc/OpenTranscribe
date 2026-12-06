@@ -80,7 +80,8 @@ def test_checkout_tmp_and_caches_mount_where_the_code_expects(tmp_path: Path) ->
     assert f"type=bind,src={_REPO}/backend,dst=/app" in mounts
     assert "type=bind,src=/tmp,dst=/tmp" in mounts
     assert f"type=bind,src={cache}/huggingface,dst=/home/appuser/.cache/huggingface" in mounts
-    assert f"type=bind,src={cache}/torch,dst=/home/appuser/.cache/torch" in mounts
+    # A leftover torch cache from an older install exists on disk but no service reads it.
+    assert not any("/torch" in m for m in mounts)
     # An absent cache subdir is NOT mounted: --mount would fail, -v would create a root stub.
     assert not any("nltk_data" in m for m in mounts)
     assert "-v" not in words

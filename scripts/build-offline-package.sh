@@ -173,17 +173,10 @@ setup_directories() {
     print_info "Creating directory structure..."
     mkdir -p "${PACKAGE_DIR}/docker-images"
     mkdir -p "${PACKAGE_DIR}/models/huggingface"
-    mkdir -p "${PACKAGE_DIR}/models/torch"
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
-    mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
-    # Native diarizer (diar-server) ONNX/PLDA export. An air-gapped install cannot
-    # provision this itself (no network to HuggingFace), so the tarball must carry it —
-    # same reasoning as every other model group here, just mounted at /models rather
-    # than under a ~/.cache/* subdirectory.
-    mkdir -p "${PACKAGE_DIR}/models/diar-native"
     # The engine's verified model sets (`ot-engine models pull/verify`, scripts/download-models.sh
     # download_engine_models). Copied in download_models() from the build machine's cache.
     mkdir -p "${PACKAGE_DIR}/models/engine"

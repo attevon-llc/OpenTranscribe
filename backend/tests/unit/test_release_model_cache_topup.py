@@ -7,16 +7,15 @@ subdirectory the source did not have got silence and a `gr_ok "model cache seede
 
 MEASURED 2026-09-07, on this host's real shared rehearsal cache
 (`/mnt/nvm/opentranscribe-test-runs/.shared-model-cache`): `.seeded-from-live` dated
-2026-08-10, **no `diar-native` directory at all**, while the live cache held 462 MB of
-exported ONNX/PLDA weights. `test-fresh-install.sh` and `test-lite-mode.sh` both list
-`diar-native` in their `mc_seed_cache` call, so both silently started with nothing and paid a
-full HuggingFace-backed ONNX export at first backend boot — over the network, mid-rehearsal,
-on the exact path the pre-seeding exists to remove.
+2026-08-10, **a model subdirectory missing entirely**, while the live cache held its weights.
+`test-fresh-install.sh` and `test-lite-mode.sh` both listed it in their `mc_seed_cache` call,
+so both silently started with nothing and paid a cold download at first start — over the
+network, mid-rehearsal, on the exact path the pre-seeding exists to remove.
 
 Two causes, and fixing either alone leaves the other:
 
 * the silence (`mc_seed_subdir` now warns);
-* the repair was PRIVATE to `test-upgrade.sh`, hand-rolled for `diar-native` alone, inside its
+* the repair was PRIVATE to `test-upgrade.sh`, hand-rolled for one subdir alone, inside its
   own reuse branch — so the two scenarios that consume the shared cache could never fix it,
   and the next subdir added would have repeated the story verbatim. It is now
   `mc_topup_from_live`, generalised over a subdir list and called from all three phase-03s.
@@ -72,30 +71,30 @@ def test_a_missing_source_subdir_is_warned_about_not_swallowed(tmp_path: Path) -
     """The silence is the bug: every caller reported a successful seed."""
     live = tmp_path / "live"
     shared = tmp_path / "shared"
-    _populate(live, "torch")
+    _populate(live, "huggingface")
     shared.mkdir()
 
-    proc = _run_lib(f'mc_seed_subdir "{live}" "{shared}" "diar-native"')
+    proc = _run_lib(f'mc_seed_subdir "{live}" "{shared}" "engine"')
 
     assert proc.returncode == 0, proc.stderr
     assert "WARN:" in proc.stderr, (
         f"a subdir the source does not have must be announced — it changes the run's "
         f"duration and its network dependence:\n{proc.stderr}"
     )
-    assert "diar-native" in proc.stderr, proc.stderr
+    assert "engine" in proc.stderr, proc.stderr
 
 
 @pytest.mark.unit
 def test_topup_fills_an_absent_subdir(tmp_path: Path) -> None:
     live = tmp_path / "live"
     shared = tmp_path / "shared"
-    _populate(live, "diar-native")
-    _populate(shared, "torch")
+    _populate(live, "engine")
+    _populate(shared, "huggingface")
 
-    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" torch diar-native')
+    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" huggingface engine')
 
     assert proc.returncode == 0, proc.stderr
-    copied = sorted(p.name for p in (shared / "diar-native").iterdir())
+    copied = sorted(p.name for p in (shared / "engine").iterdir())
     assert copied == ["weight0.onnx", "weight1.onnx"], f"{copied}\n{proc.stderr}"
 
 
@@ -109,13 +108,13 @@ def test_topup_treats_an_empty_subdir_as_missing(tmp_path: Path) -> None:
     """
     live = tmp_path / "live"
     shared = tmp_path / "shared"
-    _populate(live, "diar-native")
-    (shared / "diar-native").mkdir(parents=True)
+    _populate(live, "engine")
+    (shared / "engine").mkdir(parents=True)
 
-    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" diar-native')
+    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" engine')
 
     assert proc.returncode == 0, proc.stderr
-    assert (shared / "diar-native" / "weight0.onnx").is_file(), (
+    assert (shared / "engine" / "weight0.onnx").is_file(), (
         f"an empty directory is a missing subdir, not a seeded one:\n{proc.stderr}"
     )
 
@@ -142,36 +141,36 @@ def test_topup_never_writes_to_the_live_cache(tmp_path: Path) -> None:
     """The live cache is this host's WORKING model directory. It is a read-only source."""
     live = tmp_path / "live"
     shared = tmp_path / "shared"
-    _populate(live, "diar-native")
+    _populate(live, "engine")
     shared.mkdir()
-    before = {p.name: p.read_text(encoding="utf-8") for p in (live / "diar-native").iterdir()}
+    before = {p.name: p.read_text(encoding="utf-8") for p in (live / "engine").iterdir()}
 
-    _run_lib(f'mc_topup_from_live "{live}" "{shared}" diar-native pyannote')
+    _run_lib(f'mc_topup_from_live "{live}" "{shared}" engine pyannote')
 
-    after = {p.name: p.read_text(encoding="utf-8") for p in (live / "diar-native").iterdir()}
+    after = {p.name: p.read_text(encoding="utf-8") for p in (live / "engine").iterdir()}
     assert after == before, "the live cache must not be modified by a top-up"
 
 
 @pytest.mark.unit
-def test_topped_up_diar_native_is_a_real_copy_not_a_hardlink(tmp_path: Path) -> None:
-    """MC_NO_HARDLINK_SUBDIRS must still hold on the top-up path (issue #670).
+def test_topped_up_engine_is_a_real_copy_not_a_hardlink(tmp_path: Path) -> None:
+    """MC_NO_HARDLINK_SUBDIRS must still hold on the top-up path.
 
-    `diar-native`'s files are rewritten IN PLACE by `diar-server provision-models`, and
-    test-upgrade.sh deliberately runs an OLDER release's binary against them — a hardlink
-    would let that rewrite reach back into this host's live diarizer weights. The repair path
-    is a new way into the same copy, so it needs the same guarantee.
+    `engine`'s files are rewritten IN PLACE by `ot-engine` (the verify marker, the tune file,
+    the CUDA kernel cache) — a hardlink would let that rewrite reach back into this host's
+    live engine weights. The repair path is a new way into the same copy, so it needs the
+    same guarantee.
     """
     live = tmp_path / "live"
     shared = tmp_path / "shared"
-    _populate(live, "diar-native")
+    _populate(live, "engine")
     shared.mkdir()
 
-    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" diar-native')
+    proc = _run_lib(f'mc_topup_from_live "{live}" "{shared}" engine')
 
     assert proc.returncode == 0, proc.stderr
-    links = [p.stat().st_nlink for p in (shared / "diar-native").iterdir()]
+    links = [p.stat().st_nlink for p in (shared / "engine").iterdir()]
     assert links and all(n == 1 for n in links), (
-        f"topped-up diar-native files are multiply linked to the LIVE cache: {links}"
+        f"topped-up engine files are multiply linked to the LIVE cache: {links}"
     )
 
 
@@ -181,7 +180,7 @@ def test_a_live_cache_that_does_not_exist_warns_and_does_not_abort(tmp_path: Pat
     shared = tmp_path / "shared"
     shared.mkdir()
 
-    proc = _run_lib(f'mc_topup_from_live "{tmp_path}/nope" "{shared}" diar-native')
+    proc = _run_lib(f'mc_topup_from_live "{tmp_path}/nope" "{shared}" engine')
 
     assert proc.returncode == 0, proc.stderr
     assert "WARN:" in proc.stderr, proc.stderr
@@ -203,4 +202,4 @@ def test_every_scenario_repairs_the_shared_cache(name: str) -> None:
     assert "mc_topup_from_live " in text, (
         f"{name} seeds from the shared model cache but can never repair it"
     )
-    assert "diar-native" in text, f"{name} must top up diar-native — see issue #670"
+    assert "engine" in text, f"{name} must top up the engine's model sets"

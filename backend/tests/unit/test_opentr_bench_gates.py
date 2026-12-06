@@ -264,8 +264,8 @@ def test_bench_exports_the_engine_card_and_secret_and_no_sidecar_vars():
     assert re.search(r"^\s*engine_ensure_secret ", block, re.MULTILINE)
     for var in ("DIAR_NATIVE_IMAGE", "DIAR_NATIVE_GPU"):
         assert var not in block, f"bench block still exports the retired sidecar var {var}"
-    # The models dir is exported by the shared resolver, not re-implemented here.
-    assert re.search(r"^\s*resolve_diar_native_models_dir$", block, re.MULTILINE)
+    # No backend diar-native models dir: the engine reads its sets from its own models directory.
+    assert "resolve_diar_native_models_dir" not in block
     # The redaction worker reserves no card since v0.8.0 (its models run in the engine).
     assert "REDACTION_GPU_DEVICE_ID" not in block
     assert re.search(r"^\s*export GPU_DEVICE_ID=", block, re.MULTILINE)

@@ -22,7 +22,8 @@
 # each producer, pin the new files (`bank.py verify --write-manifest`, new lines only), verify again.
 # Commit speaker_bank.sha256 + speaker_bank_keys.json alone. CUDA_DEVICE_ORDER=PCI_BUS_ID: --gpu is
 # nvidia-smi's index, not CUDA's default order.
-# Environment: CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0), OT_SPEAKER_BANK_ROOT.
+# Environment: CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0), OT_SPEAKER_BANK_ROOT, HF_HOME (the
+# Hugging Face cache mounted read-only into the v0.7.0 container; default ~/.cache/huggingface).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,6 +94,7 @@ for p in "${plist[@]}"; do
             # scripts/ and the corpus manifests are bind-mounted over a /bank tree; the bank root is rw.
             leg_step "$step_timeout" docker run --rm --gpus "device=$gpu" --network host \
                 -e OT_SPEAKER_BANK_ROOT=/bank/root -e OT_BANK_CODE_COMMIT="$commit" -e HF_HUB_OFFLINE=1 \
+                -e HF_HOME=/bank/hf -v "${HF_HOME:-$HOME/.cache/huggingface}:/bank/hf:ro" \
                 -e CUDA_DEVICE_ORDER=PCI_BUS_ID -e OT_BANK_NATIVE_MODELS_DIR=/bank/native-models \
                 -v "$LEG_REPO/scripts:/bank/scripts:ro" -v "$LEG_REPO/docs:/bank/docs:ro" \
                 -v "$OT_SPEAKER_BANK_ROOT:/bank/root" -v /mnt/nas/datasets/speech:/mnt/nas/datasets/speech:ro \

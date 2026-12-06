@@ -152,6 +152,41 @@ fn the_manifest_pins_both_parakeet_sets_locked_to_the_catalog_repository() {
     }
 }
 
+/// The Silero VAD the engine runs before Whisper is provisioned like every other model: the
+/// set `vad` fetches the file faster-whisper 1.2.1 ships, pinned to the hash the VAD checks at
+/// load, into the directory `vad.model` names.
+#[test]
+fn the_vad_set_pins_the_file_the_vad_checks_where_the_config_reads_it() {
+    let m = Manifest::embedded().unwrap();
+    let set = m.set("vad").unwrap();
+    assert_eq!(set.repository, "SYSTRAN/faster-whisper");
+    assert_eq!(set.license, "MIT");
+    assert!(!set.gated);
+    let [file] = set.files.as_slice() else {
+        panic!("the vad set holds one file");
+    };
+    assert_eq!(file.name, "silero_vad_v6.onnx");
+    assert_eq!(file.sha256, ot_engine_vad::silero::SILERO_V6_SHA256);
+    assert!(file.size > 0);
+    assert!(
+        file.url
+            .as_deref()
+            .is_some_and(|u| u.contains(&set.revision) && u.ends_with("/silero_vad_v6.onnx")),
+        "{:?}",
+        file.url
+    );
+    let defaults = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/defaults.toml"),
+    )
+    .unwrap();
+    let table: toml::Table = defaults.parse().unwrap();
+    let model = table["vad"]["model"].as_str().unwrap();
+    assert_eq!(
+        model,
+        format!("/models/engine/{}/{}/{}", set.dir, set.revision, file.name)
+    );
+}
+
 #[test]
 fn a_wrong_revision_in_the_manifest_is_caught_by_the_comparison() {
     let text = EMBEDDED.replacen(speakrs::models::MODEL_REVISION, &"0".repeat(40), 1);

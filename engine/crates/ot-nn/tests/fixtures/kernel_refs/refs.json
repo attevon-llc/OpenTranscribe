@@ -21,6 +21,40 @@
       ],
       "seq": 70
     },
+    "deberta_buckets_tiny": {
+      "first": -2047,
+      "max_relative_positions": 64,
+      "position_buckets": 16
+    },
+    "deberta_buckets_v3": {
+      "first": -2047,
+      "max_relative_positions": 512,
+      "position_buckets": 256
+    },
+    "deberta_l0": {
+      "batch": 2,
+      "d": 128,
+      "head_dim": 64,
+      "lens": [
+        72,
+        40
+      ],
+      "max_relative_positions": 64,
+      "position_buckets": 16,
+      "seq": 72
+    },
+    "deberta_l1": {
+      "batch": 2,
+      "d": 128,
+      "head_dim": 64,
+      "lens": [
+        72,
+        40
+      ],
+      "max_relative_positions": 64,
+      "position_buckets": 16,
+      "seq": 72
+    },
     "embed_bert": {
       "batch": 3,
       "d": 64,
@@ -100,6 +134,31 @@
     "l2norm": {
       "d": 48,
       "rows": 5
+    },
+    "mpnet_buckets": {
+      "buckets": 32,
+      "first": -600,
+      "max_distance": 128
+    },
+    "mpnet_l0": {
+      "batch": 2,
+      "d": 128,
+      "head_dim": 64,
+      "lens": [
+        72,
+        33
+      ],
+      "seq": 72
+    },
+    "mpnet_l1": {
+      "batch": 2,
+      "d": 128,
+      "head_dim": 64,
+      "lens": [
+        72,
+        33
+      ],
+      "seq": 72
     },
     "pool_mean": {
       "batch": 3,

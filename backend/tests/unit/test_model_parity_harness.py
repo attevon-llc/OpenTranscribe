@@ -23,6 +23,7 @@ if str(_DIR) not in sys.path:
 import build_sets
 import compare
 import compare_targets
+import convert_for_mirror
 import e21
 import fetch_models
 import oracle_common
@@ -783,3 +784,136 @@ def test_runner_exits_three_when_the_rust_tool_is_not_built(tmp_path: Path) -> N
 def test_runner_oracle_only_side_needs_no_rust_tool(tmp_path: Path) -> None:
     result = _run_parity(_runner_env(tmp_path, None), "--side", "oracle")
     assert result.returncode == 0 and "oracle only" in result.stdout
+
+
+# --- the mirror conversion ---------------------------------------------------------------------
+
+
+def _fake_snapshot(root: Path, *, pickle: bool = True, tokenizer_json: bool = False) -> Path:
+    torch = pytest.importorskip("torch")
+    snap = root / "snap"
+    snap.mkdir()
+    (snap / "config.json").write_text('{"model_type": "bert"}')
+    (snap / "vocab.txt").write_text(
+        "\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "hello", "world"])
+    )
+    (snap / "tokenizer_config.json").write_text('{"tokenizer_class": "BertTokenizer"}')
+    if pickle:
+        shared = torch.arange(6, dtype=torch.float32)
+        torch.save(
+            {"embed.weight": shared.view(2, 3), "head.weight": shared, "ids": torch.arange(3)},
+            snap / "pytorch_model.bin",
+        )
+    if tokenizer_json:
+        (snap / "tokenizer.json").write_text("{}")
+    return snap
+
+
+def _entry(hosting: str = "hf-mirror") -> dict:
+    return {
+        "id": "toy", "repo": "org/toy", "revision": "0" * 40, "licence": "Apache-2.0",
+        "licence_source": "https://example.test/card", "notice": "state the changes",
+        "redistribution": "permitted" if hosting == "hf-mirror" else "not-clearly-permitted",
+        "hosting": hosting,
+    }  # fmt: skip
+
+
+def test_the_models_without_safetensors_or_tokenizer_json_are_the_ones_the_report_names() -> None:
+    models = {m["id"]: m for m in _doc()["models"]}
+    no_safetensors = {
+        i for i, m in models.items() if not m["safetensors"] and i != "spacy-en-core-web-sm"
+    }
+    assert no_safetensors == {"toxicity-multi", "gliner-pii", "deberta-v3-small"}
+    text_models = [
+        i
+        for i in models
+        if i not in ("gender", "silero-vad-v6", "deberta-v3-small", "spacy-en-core-web-sm")
+    ]
+    no_tokenizer_json = {i for i in text_models if not models[i]["tokenizer_json"]}
+    assert no_tokenizer_json == {"toxicity-en", "toxicity-multi"}
+
+
+def test_pickle_to_safetensors_keeps_every_tensor_including_aliased_ones(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    safetensors_torch = pytest.importorskip("safetensors.torch")
+    snap = _fake_snapshot(tmp_path)
+    report = convert_for_mirror.pickle_to_safetensors(
+        snap / "pytorch_model.bin", tmp_path / "m.safetensors"
+    )
+    back = safetensors_torch.load_file(str(tmp_path / "m.safetensors"))
+    assert report["tensors"] == 3 and set(back) == {"embed.weight", "head.weight", "ids"}
+    assert torch.equal(back["embed.weight"].flatten(), torch.arange(6, dtype=torch.float32))
+
+
+def test_a_pickle_that_runs_code_is_refused_and_leaves_no_output(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+
+    class Evil:
+        def __reduce__(self):
+            return (eval, ("1 + 1",))
+
+    source = tmp_path / "pytorch_model.bin"
+    torch.save({"w": Evil()}, source)
+    with pytest.raises(Exception, match="(?i)weights_only|unsupported|Unpickl"):
+        convert_for_mirror.pickle_to_safetensors(source, tmp_path / "out.safetensors")
+    assert not (tmp_path / "out.safetensors").exists()
+
+
+def test_a_nested_checkpoint_is_refused(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    source = tmp_path / "pytorch_model.bin"
+    torch.save({"state": {"w": torch.zeros(2)}}, source)
+    with pytest.raises(ValueError, match="flat state dict"):
+        convert_for_mirror.pickle_to_safetensors(source, tmp_path / "o.safetensors")
+
+
+def test_the_tokenizer_json_encodes_like_the_fast_tokenizer_it_came_from(tmp_path: Path) -> None:
+    pytest.importorskip("transformers")
+    tokenizers = pytest.importorskip("tokenizers")
+    snap = _fake_snapshot(tmp_path, pickle=False)
+    report = convert_for_mirror.write_tokenizer_json(snap, tmp_path / "tokenizer.json")
+    loaded = tokenizers.Tokenizer.from_file(str(tmp_path / "tokenizer.json"))
+    assert report["class"].startswith("Bert")
+    assert loaded.encode("hello world").ids == [2, 5, 6, 3]  # [CLS] hello world [SEP]
+
+
+def test_convert_is_deterministic_verifiable_and_writes_a_notice_only_when_hosted(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("transformers")
+    snap = _fake_snapshot(tmp_path)
+    first = convert_for_mirror.convert(_entry(), snap, tmp_path / "a")
+    second = convert_for_mirror.convert(_entry(), snap, tmp_path / "b")
+    assert first["sha256"] == second["sha256"]
+    assert first["files"].keys() >= {"model.safetensors", "tokenizer.json", "NOTICE", "config.json"}
+    assert convert_for_mirror.verify(tmp_path / "a") == []
+    (tmp_path / "a" / "config.json").write_text("{}")
+    assert convert_for_mirror.verify(tmp_path / "a") == ["config.json: sha256 differs"]
+    installed = convert_for_mirror.convert(_entry("install-time-conversion"), snap, tmp_path / "c")
+    assert "NOTICE" not in installed["files"]
+    assert installed["files"]["model.safetensors"] == first["files"]["model.safetensors"]
+
+
+def test_convert_copies_existing_safetensors_and_tokenizer_json_unchanged(tmp_path: Path) -> None:
+    snap = _fake_snapshot(tmp_path, pickle=False, tokenizer_json=True)
+    (snap / "model.safetensors").write_bytes(b"weights")
+    doc = convert_for_mirror.convert(_entry(), snap, tmp_path / "out")
+    assert (tmp_path / "out" / "model.safetensors").read_bytes() == b"weights"
+    assert (tmp_path / "out" / "tokenizer.json").read_text() == "{}"
+    assert doc["steps"]["weights"].startswith("copied")
+
+
+def test_the_inventory_names_the_conversion_steps_each_snapshot_needs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MODEL_PARITY_WORK", str(tmp_path))
+    entry = {**_entry(), "id": "toy"}
+    snapshot = convert_for_mirror.snapshot_dir(entry)
+    snapshot.mkdir(parents=True)
+    (snapshot / "config.json").write_text("{}")
+    (snapshot / "pytorch_model.bin").write_bytes(b"x")
+    (row,) = convert_for_mirror.inventory_rows([entry])
+    assert row["steps"] == ["pickle-to-safetensors", "write-tokenizer-json"]
+    assert (
+        convert_for_mirror.inventory_rows([{**entry, "revision": "1" * 40}])[0]["snapshot"] is False
+    )

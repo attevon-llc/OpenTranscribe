@@ -301,3 +301,48 @@ def test_query_fixtures_have_the_planned_sizes() -> None:
         "pt": {0, 1},
         "tr": {0, 1},
     }
+
+
+# --- the dataset fetcher group -----------------------------------------------------------------
+
+_FETCH = _REPO / "scripts" / "fetch-rag-eval-data.sh"
+_MP_KEYS = ("civil-comments", "nemotron-pii", "textdetox")
+
+
+def _licences(only: str | None = None) -> str:
+    argv = ["bash", str(_FETCH), "--licenses"] + (["--only", only] if only else [])
+    result = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=60)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_licences_lists_the_model_parity_group_with_its_tiers() -> None:
+    # The fetcher prints the tier on its own line; the notes also say "Tier B", so match the line.
+    assert "Tier A — publishable" in _licences("civil-comments")
+    assert "CC0" in _licences("civil-comments")
+    assert "CC BY 4.0" in _licences("nemotron-pii")
+    assert "Tier B — LOCAL USE ONLY, never publish" in _licences("textdetox")
+
+
+def test_the_beir_arms_still_resolve_after_their_metadata_moved() -> None:
+    assert "beir-scifact" in _licences("beir-scifact")
+
+
+def test_pinned_manifests_exist_for_every_model_parity_arm() -> None:
+    for key in _MP_KEYS:
+        rows = (_REPO / "scripts" / "rag-eval-manifests" / f"{key}.tsv").read_text().splitlines()
+        assert rows, key
+        for row in rows:
+            digest, rel, url = row.split("\t")
+            assert len(digest) == 64 and rel.startswith("data/") and "/resolve/" in url, key
+
+
+def test_the_fetcher_refuses_an_unknown_key_and_names_the_new_group() -> None:
+    result = subprocess.run(
+        ["bash", str(_FETCH), "--licenses", "--only", "nope"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 2 and "textdetox" in result.stdout

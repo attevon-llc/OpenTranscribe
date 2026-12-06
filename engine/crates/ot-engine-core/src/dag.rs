@@ -156,6 +156,7 @@ async fn worker<S: Stage, R: Send + 'static>(
     metrics: Arc<EngineMetrics>,
 ) {
     let name = stage.name();
+    let timed = stage.timed();
     let labels = StageLabels { stage: name };
     let inflight = metrics.stage_inflight.get_or_create(&labels).clone();
     let seconds = metrics.stage_seconds.get_or_create(&labels).clone();
@@ -184,7 +185,9 @@ async fn worker<S: Stage, R: Send + 'static>(
         let secs = start.elapsed().as_secs_f64();
         inflight.dec();
         seconds.observe(secs);
-        ctx.meter.add_stage(name, secs);
+        if timed {
+            ctx.meter.add_stage(name, secs);
+        }
         match result {
             Ok(out) => {
                 tx.send(Envelope {

@@ -232,6 +232,55 @@ async fn a_failing_stage_ends_the_job_with_its_error_and_records_timings() {
     pipeline.shutdown().await;
 }
 
+/// A stage running two engine stages at once, which records each part itself.
+struct BothAtOnce;
+
+impl Stage for BothAtOnce {
+    type In = u32;
+    type Out = u32;
+
+    fn name(&self) -> StageName {
+        StageName::Asr
+    }
+
+    fn timed(&self) -> bool {
+        false
+    }
+
+    async fn run(&self, ctx: &JobCtx, input: u32) -> Result<u32, StageError> {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        ctx.meter.add_stage(StageName::Asr, 0.5);
+        ctx.meter.add_stage(StageName::Diarization, 0.25);
+        Ok(input)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stage_that_times_itself_records_only_its_parts() {
+    let env = env();
+    let pipeline = Pipeline::<u32, u32>::builder(Arc::clone(&env.metrics), BothAtOnce, 1, 1)
+        .then(Probe::new(StageName::Assemble), 1, 1)
+        .finish(1);
+    let (ctx, _permit, _) = ctx(&env).unwrap();
+    let meter = Arc::clone(&ctx.meter);
+    pipeline
+        .submit(ctx, 1)
+        .await
+        .unwrap()
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        meter.snapshot().seconds,
+        vec![
+            (StageName::Asr, 0.5),
+            (StageName::Diarization, 0.25),
+            (StageName::Assemble, 0.0)
+        ]
+    );
+    pipeline.shutdown().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_cancelled_job_stops_at_the_running_stage() {
     let env = env();

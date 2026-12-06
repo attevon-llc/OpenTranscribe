@@ -82,7 +82,7 @@ fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads()
     assert_eq!(have, want);
 }
 
-/// The Text model sets (RF-T1), named by their id in the parity manifest.
+/// The Text model sets (RF-T1; locked by RF-T2), named by their id in the parity manifest.
 const TEXT_SETS: [&str; 6] = [
     "toxicity-en",
     "toxicity-multi",
@@ -108,11 +108,8 @@ fn the_text_sets_pin_the_repository_revision_and_licence_the_parity_manifest_rec
         assert_eq!(set.license, model["licence"].as_str().unwrap(), "{id}");
         assert_eq!(set.dir, id);
         assert!(!set.gated, "{id}");
-        // Unlocked until the coordinator pulls and locks the set (RF-T2).
-        assert!(
-            set.files.iter().all(|f| f.size == 0 && f.sha256.is_empty()),
-            "{id}"
-        );
+        // Locked from a pull of the pinned revision (RF-T2): `pull` checks what it downloads.
+        assert!(set.is_locked(), "{id}");
     }
 }
 

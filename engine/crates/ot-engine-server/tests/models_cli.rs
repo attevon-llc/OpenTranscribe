@@ -212,8 +212,15 @@ fn an_unlocked_set_fails_closed_and_names_the_lock_command() {
     );
 }
 
+/// Every shipped set is pinned by size and sha256, so `pull` checks what it downloads and
+/// `verify` can pass; an empty models root reads as missing files, not as an unlocked set.
 #[test]
-fn the_shipped_manifest_fails_verify_until_the_coordinator_locks_it() {
+fn every_shipped_set_is_locked_and_verify_names_the_missing_files() {
+    let shipped = Manifest::parse(EMBEDDED).unwrap();
+    for (name, set) in &shipped.sets {
+        assert!(set.is_locked(), "set `{name}` is not locked");
+        assert!(set.files.iter().all(|f| f.size > 0 && f.sha256.len() == 64));
+    }
     let root = tempfile::tempdir().unwrap();
     let out = engine(
         &[
@@ -225,11 +232,8 @@ fn the_shipped_manifest_fails_verify_until_the_coordinator_locks_it() {
         &[],
     );
     assert_eq!(out.status.code(), Some(1));
-    assert!(
-        text(&out.stderr).contains("models lock --set diar"),
-        "{}",
-        text(&out.stderr)
-    );
+    let stderr = text(&out.stderr);
+    assert!(!stderr.contains("models lock"), "{stderr}");
 }
 
 // ---- lock ---------------------------------------------------------------------------------

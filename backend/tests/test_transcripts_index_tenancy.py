@@ -51,11 +51,17 @@ def _repoint_speaker_indices(monkeypatch) -> list[str]:
     from app.core.embedding_models import get_speaker_index_v3
     from app.core.embedding_models import get_speaker_index_v3_backup
     from app.core.embedding_models import get_speaker_index_v4
+    from app.core.embedding_models import get_speaker_index_v5
 
     monkeypatch.setattr(
         settings, "OPENSEARCH_SPEAKER_INDEX", f"test_tenancy_speakers_{uuid_pkg.uuid4().hex[:10]}"
     )
-    return [get_speaker_index_v3(), get_speaker_index_v4(), get_speaker_index_v3_backup()]
+    return [
+        get_speaker_index_v3(),
+        get_speaker_index_v4(),
+        get_speaker_index_v5(),
+        get_speaker_index_v3_backup(),
+    ]
 
 
 class _RecordingClient:

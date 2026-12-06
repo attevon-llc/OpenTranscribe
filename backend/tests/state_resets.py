@@ -53,21 +53,6 @@ def reset_readiness_state() -> None:
     probe_engine._schema_ok_at = None
 
 
-def reset_reranker_state() -> None:
-    """Clear every cached reranker, cooldown and the scoring pool."""
-    from app.services.chat import reranker
-    from app.services.chat import reranker_threads
-
-    with reranker._lock:
-        reranker._rerankers.clear()
-        reranker._retry_after.clear()
-    with reranker_threads._pool_lock:
-        pool, reranker_threads._pool = reranker_threads._pool, None
-        reranker_threads._pool_unavailable = False
-    if pool is not None:
-        pool.shutdown(wait=True)
-
-
 def reset_sentence_splitter_state() -> None:
     """Clear the latched splitter decision and the tokenizer cache."""
     from app.services.search import sentence_splitter as ss

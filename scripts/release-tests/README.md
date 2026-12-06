@@ -95,7 +95,6 @@ part of the existing rehearse outcome. Resumable like every phase (`.phase/<n>.d
 | `fc_check_schema_and_head` | DB at the alembic head derived from the graph (floor v449) and the five v449 `speaker` columns | yes | yes | yes |
 | `fc_check_upgrade_backfill` | `system_settings` `privacy.identity_source_backfill` recorded; pre-upgrade speakers kept `display_name` | no | yes | no |
 | `fc_check_privacy_api` | `GET/PUT /admin/privacy-policy` round trip (and 422s), `GET /privacy/effective` shape | yes | yes | yes |
-| `fc_check_system_stats` | `/system/stats` carries the reranker row AND its `setting` equals `CHAT_RERANKER_TORCH_THREADS` read from the backend container's env, with a positive integer cap (or `null` only under `torch_env`) | yes | yes | yes |
 | `fc_check_org_endpoints_404` | organization routes answer 404 on a community install | yes | yes | yes |
 | `fc_check_aws_bucket_message` | AWS ASR test with no bucket fails naming `AWS_TRANSCRIBE_BUCKET` | yes | yes | yes |
 | `fc_check_post_processing` | two labels: every notification stage is terminal and not failed; Gender row `skipped` when attributes pre-exist | yes | yes | yes |
@@ -115,8 +114,7 @@ readback and the "attributes pre-exist" branch SKIP where the deployment cannot 
 lite scenario skips the mutating checks, the GPU check and the populated-upgrade check. Also not proven:
 the chunk-index relabel is driven through the instance voiceprint switch only (the user and
 organization switches share the code but are not flipped here); the purge check removes documents it
-seeds itself, never a real embedding it did not write; the reranker cap is compared with the live
-setting, not timed (latency is `app/scripts/benchmark_reranker_threads.py`); the GPU check does not
+seeds itself, never a real embedding it did not write; the GPU check does not
 compare transcript text with a reference (quality is `benchmark_rag`/the DER gates); the v448 index
 build is exercised on a corpus of a few rows, so its lock time on a large `task` table is unmeasured.
 Decisions live in `lib/feature-checks.py` (a good and a bad

@@ -279,7 +279,15 @@ class EngineClient:
         reply: pb.PiiReply = self._unary(stub.DetectPii, request, timeout_s)
         return reply
 
-    def _stamped(self, request: pb.ClassifyRequest | pb.PiiRequest) -> grpc.Channel:
+    def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankReply:
+        """One ``Text.Rerank`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextStub(self._stamped(request))
+        reply: pb.RerankReply = self._unary(stub.Rerank, request, timeout_s)
+        return reply
+
+    def _stamped(
+        self, request: pb.ClassifyRequest | pb.PiiRequest | pb.RerankRequest
+    ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:
             stamp_required_features(request, self.capacity())

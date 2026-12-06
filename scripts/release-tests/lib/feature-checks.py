@@ -386,39 +386,6 @@ V448_TASK_EXPECTED = {
 COUNT_TABLES = ('media_file', 'transcript_segment', 'speaker', 'task')
 
 
-def reranker_cap(raw: str, env_setting: str = '') -> Verdict:
-    """The reranker row reports a cap that matches the deployment setting the process runs with.
-
-    ``env_setting`` is ``CHAT_RERANKER_TORCH_THREADS`` read from the backend container (empty =
-    unset = ``auto``). Presence of the row is not enough: it must be the SETTING that reached the
-    process, and the number must be a positive integer unless the operator's torch env governs.
-    """
-    body = _load(raw)
-    system = body.get('system') if isinstance(body, dict) else None
-    row = system.get('chat_reranker_threads') if isinstance(system, dict) else None
-    if not isinstance(row, dict) or not all(k in row for k in ('threads', 'source', 'setting')):
-        return FAIL, 'system.chat_reranker_threads is absent or incomplete'
-    want = (env_setting or 'auto').strip().lower()
-    if str(row['setting']).strip().lower() != want:
-        return (
-            FAIL,
-            f'process reports setting {row["setting"]!r} but the container env says {want!r}',
-        )
-    threads, source = row['threads'], row['source']
-    if source == 'torch_env':
-        if threads is not None:
-            return FAIL, 'source torch_env must report threads=null (no cap applied here)'
-        return PASS, 'OMP/TORCH_NUM_THREADS governs; no cap applied by the reranker'
-    if not isinstance(threads, int) or isinstance(threads, bool) or threads < 1:
-        return FAIL, f'threads={threads!r} is not a positive integer (source={source!r})'
-    if want.isdigit():
-        if source != 'configured' or threads != int(want):
-            return FAIL, f'setting {want} resolved to threads={threads} source={source}'
-    elif want == 'auto' and (source != 'auto' or threads > 8):
-        return FAIL, f'auto resolved to threads={threads} source={source} (ceiling is 8)'
-    return PASS, f'cap applied: threads={threads} source={source}'
-
-
 def os_labels(raw: str, name: str, mode: str) -> Verdict:
     """The chunk index holds (``present``) or no longer holds (``absent``) a speaker label."""
     body = _load(raw)
@@ -726,7 +693,6 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
     'pp-settled': pp_settled,
     'policy-still-enabled': policy_still_enabled,
     'aws-bucket': aws_bucket,
-    'reranker-cap': reranker_cap,
     'os-labels': os_labels,
     'thumbnail': thumbnail,
     'embeddings': embeddings,
@@ -746,7 +712,7 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
 STDIN_FIRST = {
     "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
     "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
-    "reranker-cap", "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
+    "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
     "v448-tasks", "v448-guard", "gpu-probe", "pipeline-evidence", "worker-log-clean",
 }  # fmt: skip
 

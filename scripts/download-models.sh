@@ -300,7 +300,6 @@ download_models_docker() {
     print_info "  • wav2vec2 gender classifier"
     print_info "  • NLTK tokenizers"
     print_info "  • Sentence-transformers embeddings"
-    print_info "  • Chat reranker (cross-encoder, RAG chat)"
     print_info "  • OpenSearch neural search models"
     print_info "  • Content-redaction models (PII / toxicity)"
     print_info "  • Native diarizer (diar-server) ONNX/PLDA export"

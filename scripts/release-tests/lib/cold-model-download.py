@@ -44,9 +44,9 @@ from pathlib import Path
 #: presence is that repo's completeness signal. Every id here also appears in download-models.py
 #: AND in the backend code that loads it; the unit test enforces both.
 #:
-#: Roots are scoped per repo, never "any root": only CrossEncoder (the chat reranker) and
-#: SentenceTransformer write under the image's sentence-transformers cache home, and the backend
-#: reads them from there (measured on the v0.6.0 image: the reranker exists ONLY there).
+#: Roots are scoped per repo, never "any root": SentenceTransformer writes under the image's
+#: sentence-transformers cache home, and the backend reads it from there (measured on the v0.6.0
+#: image, where the since-removed CrossEncoder reranker existed ONLY there).
 #:
 #: Required files are the files the loader opens, measured from a real cold cache (2026-11-01).
 #: A partial snapshot (pyannote's pipeline config without its segmentation/embedding/plda
@@ -70,7 +70,6 @@ HF_REPOS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
             ),
         ),
     ),
-    'reranker': (('cross-encoder/ms-marco-MiniLM-L-6-v2', ST, ('config.json', ANY_WEIGHT)),),
     'redaction': (
         ('knowledgator/gliner-pii-base-v1.0', HUB, ('gliner_config.json', 'pytorch_model.bin')),
         ('unitary/toxic-bert', HUB, ('config.json', ANY_WEIGHT)),

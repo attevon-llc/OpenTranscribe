@@ -17,32 +17,15 @@ DEFAULT_CHAT_RAG_CANDIDATE_POOL = 48  # chat.rag.candidate_pool
 DEFAULT_CHAT_RAG_FINAL_CHUNKS = 40  # chat.rag.final_chunks
 DEFAULT_CHAT_RAG_MAX_CHUNKS_PER_FILE = 12  # chat.rag.max_chunks_per_file
 
-# Cross-encoder reranking (CPU-only, lazily loaded in the backend container).
+# Cross-encoder reranking, scored by the engine's Text.Rerank (RF-R2).
 # Off by default: the retrieval evaluation (docs-site/docs/developer-guide/rag-evaluation.md)
 # found more candidates to promote made nDCG@10 steadily worse, answer quality was never
-# shown to improve, and a rerank costs 3-16 s of CPU per answer. Stored values are kept.
+# shown to improve, and a rerank cost 3-16 s of CPU per answer in-process (v0.7.0). Stored values are kept.
 DEFAULT_CHAT_RAG_RERANK_ENABLED = False  # chat.rag.rerank_enabled
 DEFAULT_CHAT_RAG_RERANK_MAX_PAIRS = 50  # chat.rag.rerank_max_pairs
-CHAT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-# Issue #1269: load CHAT_RERANKER_MODEL on a background thread at API startup so the
-# first chat does not pay the ~10-15 s cold load. Read once per process at startup
-# (SystemSettings row `chat.rag.rerank_warmup_enabled`, not an admin-panel flag); also
-# skipped whenever chat.rag.rerank_enabled is off. See chat/reranker_warmup.py.
-DEFAULT_CHAT_RAG_RERANK_WARMUP_ENABLED = True
-
-# Issue #1270: the cross-encoder scores 50 pairs per turn, and torch's default intra-op
-# thread count (physical cores: 24 on the 48-thread dev host) oversubscribes a busy box,
-# so a warm rerank measured 7-16 s at the default against 3.4-5.5 s at 4-8 threads.
-# `chat/reranker_threads.py` applies a cap to the scoring call only. The cap is a
-# DEPLOYMENT setting (env `CHAT_RERANKER_TORCH_THREADS`, `auto` or a positive integer),
-# not a SystemSettings row: torch latches the count once per thread, so a live admin
-# value would not take effect until a restart. `auto` is
-# min(CHAT_RERANKER_TORCH_THREADS_AUTO_MAX, max(1, effective_cpu_count() // 2)).
-DEFAULT_CHAT_RERANKER_TORCH_THREADS = "auto"
-CHAT_RERANKER_TORCH_THREADS_AUTO_MAX = 8  # value from scripts benchmark, see chat/CLAUDE.md
-# Threads in the dedicated scoring pool: at most this many reranks run at once, each at the
-# cap, instead of N concurrent turns each running at torch's default.
-CHAT_RERANKER_SCORING_WORKERS = 2
+# The engine's model id: the repository of its `rerank-en` set (engine/models/manifest.toml),
+# which Hugging Face now publishes as `ms-marco-MiniLM-L6-v2` (the old `L-6` name redirects).
+CHAT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
 # Multilingual reranker arm (issue #453/ML1) — a SELECTABLE second model, default OFF.
 # `chat/reranker.py` skips reranking outright when the candidate pool is predominantly

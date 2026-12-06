@@ -1,6 +1,6 @@
 """Startup hooks the API lifespan runs inline or as background tasks.
 
-Neural-search bootstrap fast path, usage-hook registration, PII / reranker warm-ups,
+Neural-search bootstrap fast path, usage-hook registration, PII warm-up, the reranker probe,
 native diarizer provisioning, the database role check and the boot-time status log lines. Split out of
 ``app/main.py``; the lifespan imports each name and invokes it.
 """
@@ -124,19 +124,18 @@ def _start_pii_warmup() -> None:
         logger.warning(f"PII analyzer warm-up could not start (non-fatal): {e}", exc_info=True)
 
 
-def _start_reranker_warmup() -> None:
-    """Load the chat reranker on a daemon thread (issue #1269).
+def _start_reranker_probe() -> None:
+    """Ask the engine, on a daemon thread, whether it serves the chat reranker (RF-R2).
 
-    The first chat in a fresh API process paid a ~10-15 s cold load of the CPU
-    cross-encoder. The settings gate and the load both run on the thread, so the
-    lifespan pays only ``Thread.start()``. Never a startup dependency.
+    The model runs in the engine; an ERROR at startup names a reranker the engine cannot
+    serve while reranking is on. The lifespan pays only ``Thread.start()``.
     """
     try:
-        from app.services.chat.reranker_warmup import start_reranker_warmup
+        from app.services.chat.reranker_probe import start_reranker_probe
 
-        start_reranker_warmup()
-    except Exception as e:  # an optimisation never blocks startup
-        logger.warning(f"Chat reranker warm-up could not start (non-fatal): {e}", exc_info=True)
+        start_reranker_probe()
+    except Exception as e:  # an operator signal never blocks startup
+        logger.warning(f"Chat reranker probe could not start (non-fatal): {e}", exc_info=True)
 
 
 def _provision_native_diarizer() -> None:

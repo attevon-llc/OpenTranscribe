@@ -51,7 +51,6 @@ FC_DRIFT_NAME="Rehearsal Drift Name"
 FC_CHECKS_COMMON=(
     fc_check_schema_and_head
     fc_check_privacy_api
-    fc_check_system_stats
     fc_check_org_endpoints_404
     fc_check_aws_bucket_message
     fc_check_post_processing
@@ -128,8 +127,6 @@ fc_probe() {
     docker exec -i -w /app "$container" python - "$@" < "$FC_PROBE_PY" 2>/dev/null \
         || echo '{"error": "probe could not run in the container"}'
 }
-# fc_container_env CONTAINER VAR -- the value the container was started with (empty when unset).
-fc_container_env() { docker exec "$1" printenv "$2" 2>/dev/null || true; }
 # fc_container_logs CONTAINER -- the recent log (stdout and stderr).
 fc_container_logs() { docker logs --tail 50000 "$1" 2>&1 || true; }
 # fc_sql_err QUERY -- the statement's output INCLUDING its error text (the caller judges it).
@@ -655,17 +652,6 @@ fc_check_neural_index() {
     fi
     fc_poll_probe "neural search: every chunk of the file is embedded in the real chunk index" \
         "$FC_EMBED_TIMEOUT_S" "$f" embeddings embeddings
-}
-
-# ─── (8) system statistics ──────────────────────────────────────────────────────────────────
-fc_check_system_stats() {
-    local env_setting
-    fc_call GET /system/stats
-    if fc_need "stats: GET /system/stats answers 200" 200; then
-        env_setting="$(fc_container_env "$FC_BACKEND_CONTAINER" CHAT_RERANKER_TORCH_THREADS)"
-        fc_judge "stats: the reranker thread cap in the live process matches the container's setting" \
-            reranker-cap "$env_setting"
-    fi
 }
 
 # ─── (9) community install has no organizations ─────────────────────────────────────────────

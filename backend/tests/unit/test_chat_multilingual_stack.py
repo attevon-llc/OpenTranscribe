@@ -8,7 +8,7 @@ software when it is really a fact about **this deployment's configuration**.
    therefore genuinely serving Spanish — still got "Spanish is unsupported" on every
    single turn. A constant cannot know what was configured.
 
-2. The cross-encoder reranker is ``ms-marco-MiniLM-L-6-v2``, English MS MARCO, and it
+2. The cross-encoder reranker is ``ms-marco-MiniLM-L6-v2``, English MS MARCO, and it
    ran over every pool regardless of language. That is not a missed optimisation:
    ``rerank`` **overwrites** ``hit.score`` with the cross-encoder's output, so a
    correct retrieval order over Spanish chunks is replaced by the ordering of a model
@@ -150,6 +150,21 @@ def _hit(language: str, score: float = 1.0):
     return SimpleNamespace(language=language, content="algo sobre el presupuesto", score=score)
 
 
+def _engine(monkeypatch, logits, *, calls=None, models=None):
+    """Stand in for the engine's ``Text.Rerank``: record what was asked, answer ``logits``."""
+    from app.engine_client.text import RerankResult
+    from app.services.chat import reranker
+
+    def fake(model_id, query, passages, *, priority, timeout_s):
+        if calls is not None:
+            calls.append(len(passages))
+        if models is not None:
+            models.append(model_id)
+        return RerankResult("r", list(logits))
+
+    monkeypatch.setattr(reranker.engine_text, "rerank", fake)
+
+
 def test_a_non_english_pool_keeps_its_retrieval_order(monkeypatch: pytest.MonkeyPatch) -> None:
     """The defect: an English cross-encoder overwrote scores it could not compute.
 
@@ -159,8 +174,8 @@ def test_a_non_english_pool_keeps_its_retrieval_order(monkeypatch: pytest.Monkey
     from app.services.chat import reranker
 
     monkeypatch.setattr(
-        reranker,
-        "get_reranker",
+        reranker.engine_text,
+        "rerank",
         lambda *_a, **_kw: pytest.fail("the English reranker was invoked"),
     )
     hits = [_hit("es"), _hit("es"), _hit("en")]
@@ -173,13 +188,7 @@ def test_an_english_pool_is_still_reranked(monkeypatch: pytest.MonkeyPatch) -> N
     from app.services.chat import reranker
 
     called: list[int] = []
-
-    class _Model:
-        def predict(self, pairs):
-            called.append(len(pairs))
-            return [0.1, 0.9]
-
-    monkeypatch.setattr(reranker, "get_reranker", lambda *_a, **_kw: _Model())
+    _engine(monkeypatch, [0.1, 0.9], calls=called)
     hits = [_hit("en"), _hit("en")]
 
     result = reranker.rerank("budget", hits)
@@ -193,13 +202,7 @@ def test_an_all_unknown_pool_is_still_reranked(monkeypatch: pytest.MonkeyPatch) 
     from app.services.chat import reranker
 
     called: list[int] = []
-
-    class _Model:
-        def predict(self, pairs):
-            called.append(len(pairs))
-            return [0.5, 0.4]
-
-    monkeypatch.setattr(reranker, "get_reranker", lambda *_a, **_kw: _Model())
+    _engine(monkeypatch, [0.5, 0.4], calls=called)
 
     reranker.rerank("budget", [_hit(""), _hit("")])
 
@@ -218,8 +221,8 @@ def test_the_share_is_measured_over_voting_hits_only(monkeypatch: pytest.MonkeyP
     from app.services.chat import reranker
 
     monkeypatch.setattr(
-        reranker,
-        "get_reranker",
+        reranker.engine_text,
+        "rerank",
         lambda *_a, **_kw: pytest.fail("the English reranker was invoked"),
     )
     hits = [_hit("es"), _hit("es"), _hit("en"), _hit(""), _hit(""), _hit("")]
@@ -256,8 +259,8 @@ def test_a_cached_non_english_pool_still_skips_the_english_reranker(
     from app.services.chat import reranker
 
     monkeypatch.setattr(
-        reranker,
-        "get_reranker",
+        reranker.engine_text,
+        "rerank",
         lambda *_a, **_kw: pytest.fail("the English reranker was invoked"),
     )
     hits = [_chunk_hit("es"), _chunk_hit("es"), _chunk_hit("es")]
@@ -321,8 +324,8 @@ def test_multilingual_enabled_false_by_default_keeps_the_skip(
     from app.services.chat import reranker
 
     monkeypatch.setattr(
-        reranker,
-        "get_reranker",
+        reranker.engine_text,
+        "rerank",
         lambda *_a, **_kw: pytest.fail("no reranker should run on a Spanish pool by default"),
     )
     hits = [_hit("es"), _hit("es"), _hit("en")]
@@ -339,16 +342,7 @@ def test_multilingual_enabled_true_reranks_a_non_english_pool_with_the_multiling
     from app.services.chat import reranker
 
     requested_models: list[str] = []
-
-    class _Model:
-        def predict(self, pairs):
-            return [0.9, 0.1]
-
-    def _get_reranker(model_name):
-        requested_models.append(model_name)
-        return _Model()
-
-    monkeypatch.setattr(reranker, "get_reranker", _get_reranker)
+    _engine(monkeypatch, [0.9, 0.1], models=requested_models)
     hits = [_hit("es"), _hit("es")]
 
     result = reranker.rerank("presupuesto", hits, multilingual_enabled=True)
@@ -367,16 +361,7 @@ def test_multilingual_enabled_true_still_uses_the_english_model_on_an_english_po
     from app.services.chat import reranker
 
     requested_models: list[str] = []
-
-    class _Model:
-        def predict(self, pairs):
-            return [0.1, 0.9]
-
-    def _get_reranker(model_name):
-        requested_models.append(model_name)
-        return _Model()
-
-    monkeypatch.setattr(reranker, "get_reranker", _get_reranker)
+    _engine(monkeypatch, [0.1, 0.9], models=requested_models)
     hits = [_hit("en"), _hit("en")]
 
     reranker.rerank("budget", hits, multilingual_enabled=True)

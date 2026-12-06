@@ -76,7 +76,7 @@ Rules of thumb:
 ## 4. Workers, replicas and memory
 
 - **Workers** (`UVICORN_WORKERS`) multiply the CPU ceiling of one API process for the cost of
-  RAM: each worker loads the embedding model, the redaction models and the reranker, measured at
+  RAM: each worker loads the embedding model and the redaction models, measured at
   about 1 to 1.8 GB per process. Two workers roughly double the ceiling; four roughly quadruple
   it for about 3 to 5.4 GB extra.
 - **Replicas** (more API containers behind a proxy) scale the same way and add failure isolation,

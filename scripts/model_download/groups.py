@@ -1,10 +1,7 @@
 """The ``--only`` selector registry: group name -> downloader."""
 
 from model_download.diar_native import download_diar_native_models
-from model_download.embeddings import (
-    download_chat_reranker,
-    download_sentence_transformers,
-)
+from model_download.embeddings import download_sentence_transformers
 from model_download.nltk import download_nltk_data
 from model_download.opensearch import download_opensearch_neural_models
 from model_download.pyannote import download_pyannote_models
@@ -23,7 +20,6 @@ DOWNLOAD_GROUPS = {
     'pyannote': download_pyannote_models,
     'nltk': download_nltk_data,
     'sentence-transformers': download_sentence_transformers,
-    'reranker': download_chat_reranker,
     'opensearch': download_opensearch_neural_models,
     'redaction': download_redaction_models,
     'diar-native': download_diar_native_models,

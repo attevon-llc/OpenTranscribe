@@ -309,7 +309,6 @@ Plus, downloaded by `scripts/download-models.sh`:
 - WhisperX transcription models — the largest single item, and the one that
   varies most with `WHISPER_MODEL`
 - NLTK tokenizers and sentence-transformers embeddings
-- Chat reranker (cross-encoder, used by RAG chat)
 - OpenSearch neural-search models
 - Content-redaction models (PII / toxicity)
 

@@ -247,7 +247,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Auto-Refresh Systems**: Background data updates without manual page refreshing
 - **Theme Support**: Seamless dark/light mode switching
 - **Keyboard Shortcuts**: Efficient navigation and control via hotkeys
-- **System Statistics**: CPU, memory, disk, and GPU usage visible to all users, plus the thread count the chat reranker uses (`CHAT_RERANKER_TORCH_THREADS`, automatic by default)
+- **System Statistics**: CPU, memory, disk, and GPU usage visible to all users
 - **Searchable, Regrouped Settings**: Settings is a searchable set of sections (Account, Transcription & Speakers, AI & Chat, Media & Output, Administration, System) that load on demand; entries a user's role cannot open are shown disabled rather than hidden
 - **About Dialog**: Shows the app build next to the server version (and tells you to reload when a stale tab no longer matches the server), plus the AGPL-3.0 licence, a source-code link and the third-party NOTICE
 - **Server-Driven Capabilities**: `GET /api/system/capabilities` reports the edition and which feature surfaces exist; the UI renders only those, and deployment-locked controls (for example model choice or URL import) are enforced on the server

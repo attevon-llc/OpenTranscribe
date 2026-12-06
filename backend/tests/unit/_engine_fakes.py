@@ -35,7 +35,8 @@ class FakeEngine(
 ):
     """Scriptable: ``script(request, context)`` yields the events of a Submit,
     ``embed_script(request, context)`` returns the reply of an ``Embed``, and
-    ``pii_script`` / ``classify_script`` the replies of ``Text.DetectPii`` / ``Text.Classify``."""
+    ``pii_script`` / ``classify_script`` / ``rerank_script`` the replies of ``Text.DetectPii`` /
+    ``Text.Classify`` / ``Text.Rerank``."""
 
     def __init__(self, script: Callable[..., Iterator[pb.JobEvent]] | None = None, major: int = 1):
         self.script = script or (lambda request, context: iter(()))
@@ -58,7 +59,10 @@ class FakeEngine(
         self.classify_script: Callable[..., pb.ClassifyReply] = lambda request, context: (
             pb.ClassifyReply(items=[pb.LabelScores() for _ in request.texts])
         )
-        self.text_requests: list[pb.PiiRequest | pb.ClassifyRequest] = []
+        self.rerank_script: Callable[..., pb.RerankReply] = lambda request, context: pb.RerankReply(
+            logits=[0.0 for _ in request.passages]
+        )
+        self.text_requests: list[pb.PiiRequest | pb.ClassifyRequest | pb.RerankRequest] = []
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
         self.capacity_calls += 1
@@ -71,6 +75,10 @@ class FakeEngine(
     def DetectPii(self, request, context):  # noqa: N802 - generated servicer name
         self.text_requests.append(request)
         return self.pii_script(request, context)
+
+    def Rerank(self, request, context):  # noqa: N802 - generated servicer name
+        self.text_requests.append(request)
+        return self.rerank_script(request, context)
 
     def Classify(self, request, context):  # noqa: N802 - generated servicer name
         self.text_requests.append(request)

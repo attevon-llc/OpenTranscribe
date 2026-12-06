@@ -122,7 +122,7 @@ def test_every_model_the_oracle_names_is_named_by_the_downloader_and_its_consume
     downloader = downloader_source()
     app_text = "\n".join(p.read_text() for p in (REPO_ROOT / "backend" / "app").rglob("*.py"))
     names = [repo_id for repos in oracle.HF_REPOS.values() for repo_id, _, _ in repos]
-    assert len(names) >= 6
+    assert len(names) >= 5  # the v0.7.0 set less the chat reranker, which the engine serves
     not_downloaded = [n for n in names if n not in downloader]
     not_consumed = [n for n in names if n not in app_text]
     assert not not_downloaded, (
@@ -210,9 +210,12 @@ def _pyannote_config_only(cache: Path) -> None:
         shutil.rmtree(cache / PYANNOTE / sub)
 
 
-def _reranker_in_the_wrong_root(cache: Path) -> None:
-    # The app reads the reranker from the sentence-transformers home, nowhere else.
-    st = cache / "sentence-transformers/models--cross-encoder--ms-marco-MiniLM-L-6-v2"
+ST_EMBEDDER = "sentence-transformers/models--sentence-transformers--all-MiniLM-L6-v2"
+
+
+def _embedder_in_the_wrong_root(cache: Path) -> None:
+    # The app reads the embedder from the sentence-transformers home, nowhere else.
+    st = cache / ST_EMBEDDER
     shutil.move(st, cache / "huggingface/hub" / st.name)
 
 
@@ -235,8 +238,8 @@ def _hardlink_nltk(cache: Path) -> None:
     os.link(src, cache / "nltk_data/corpora/stopwords/linked.txt")
 
 
-def _empty_reranker_weights(cache: Path) -> None:
-    repo = cache / "sentence-transformers/models--cross-encoder--ms-marco-MiniLM-L-6-v2"
+def _empty_embedder_weights(cache: Path) -> None:
+    repo = cache / ST_EMBEDDER
     for blob in (repo / "blobs").iterdir():
         blob.write_bytes(b"")
 
@@ -244,9 +247,9 @@ def _empty_reranker_weights(cache: Path) -> None:
 DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
     "dangling-hub-symlink": ("pyannote", _drop_pyannote_blob, "incomplete snapshot"),
     "pyannote-config-only": ("pyannote", _pyannote_config_only, "segmentation/pytorch_model.bin"),
-    "reranker-wrong-root": (
-        "reranker",
-        _reranker_in_the_wrong_root,
+    "embedder-wrong-root": (
+        "sentence-transformers",
+        _embedder_in_the_wrong_root,
         "not in sentence-transformers",
     ),
     "missing-shard": ("redaction", _missing_shard, "model-00002-of-00002.safetensors"),
@@ -257,7 +260,7 @@ DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
         lambda c: shutil.rmtree(c / "nltk_data/tokenizers/punkt_tab"),
         "punkt_tab missing",
     ),
-    "zero-byte-weights": ("reranker", _empty_reranker_weights, "non-empty weight"),
+    "zero-byte-weights": ("sentence-transformers", _empty_embedder_weights, "non-empty weight"),
     "sentence-transformers-empty": (
         "sentence-transformers",
         lambda c: shutil.rmtree(

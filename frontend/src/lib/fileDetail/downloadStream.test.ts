@@ -88,4 +88,27 @@ describe('createDownloadStreamManager', () => {
 
     clickSpy.mockRestore();
   });
+
+  it('cleanup() releases a download whose SSE stream was still open, so it can be retried', async () => {
+    class FakeEventSource {
+      close = vi.fn();
+      addEventListener = vi.fn();
+    }
+    vi.stubGlobal('EventSource', FakeEventSource);
+    try {
+      vi.mocked(axiosInstance.post).mockResolvedValue({ data: { status: 'processing' } } as never);
+
+      const manager = createDownloadStreamManager();
+      await manager.downloadMedia({ uuid: 'file-5', filename: 'f.mp4' }, 'audio_mp3');
+      expect(downloadStore.isDownloading('file-5')).toBe(true);
+
+      manager.cleanup();
+
+      // Left as 'processing', startDownload() refuses every retry until a page reload.
+      expect(downloadStore.isDownloading('file-5')).toBe(false);
+      expect(get(downloadStore)['file-5']).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

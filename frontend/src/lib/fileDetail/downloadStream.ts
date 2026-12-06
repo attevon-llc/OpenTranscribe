@@ -183,8 +183,12 @@ export function createDownloadStreamManager(): DownloadStreamManager {
   }
 
   function cleanup(): void {
+    // A stream torn down mid-flight can never report completion, so its store entry would
+    // stay 'processing' and block every retry until a page reload.
+    const abandoned = [...downloadStreams.keys()];
     downloadStreams.forEach((es) => es.close());
     downloadStreams.clear();
+    abandoned.forEach((fileId) => downloadStore.removeDownload(fileId));
     downloadTimeouts.forEach((timeout) => clearTimeout(timeout));
     downloadTimeouts.clear();
   }

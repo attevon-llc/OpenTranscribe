@@ -94,21 +94,84 @@ impl Golden {
     }
 }
 
-/// Every golden document, sorted by id.
-pub fn goldens() -> TestResult<Vec<Golden>> {
-    let dir = fixtures().join("goldens");
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .collect();
-    paths.sort();
-    if paths.len() != 13 {
-        return Err(format!("expected 13 golden documents, found {}", paths.len()).into());
-    }
-    paths
+/// A set of goldens.
+#[derive(Clone, Copy, Debug)]
+pub enum Set {
+    /// The committed in-house strings (`tests/fixtures/goldens`); runs everywhere.
+    InHouse,
+    /// Earnings-21 speaker turns (CC BY-SA 4.0 text, not committed): read from
+    /// `OT_SPACY_E21_GOLDENS` or [`E21_GOLDENS`], checked against the committed
+    /// `tests/fixtures/e21-goldens.sha256`.
+    Earnings21,
+}
+
+/// Where `dump_nn.py --earnings21 DIR --goldens 17` output lives in the main checkout
+/// (git-ignored `benchmark/`).
+pub const E21_GOLDENS: &str =
+    "/mnt/nvm/repos/transcribe-app/benchmark/model_parity/spacy-nn/goldens";
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
         .iter()
-        .map(|p| Ok(serde_json::from_slice(&std::fs::read(p)?)?))
+        .map(|b| format!("{b:02x}"))
         .collect()
+}
+
+/// Every golden of a set, sorted by file name, after checking each file against the set's
+/// sha256 manifest (and that the directory holds no other golden).
+pub fn goldens(set: Set) -> TestResult<Vec<Golden>> {
+    let (dir, manifest) = match set {
+        Set::InHouse => {
+            let dir = fixtures().join("goldens");
+            let manifest = dir.join("MANIFEST.sha256");
+            (dir, manifest)
+        }
+        Set::Earnings21 => (
+            std::env::var_os("OT_SPACY_E21_GOLDENS")
+                .map_or_else(|| PathBuf::from(E21_GOLDENS), PathBuf::from),
+            fixtures().join("e21-goldens.sha256"),
+        ),
+    };
+    if !dir.is_dir() {
+        return Err(format!(
+            "{} is missing: run scripts/spacy_oracle/dump_nn.py --earnings21 <dir> --goldens 17 \
+             --out {} or set OT_SPACY_E21_GOLDENS",
+            dir.display(),
+            dir.display()
+        )
+        .into());
+    }
+    let mut want: Vec<(String, String)> = std::fs::read_to_string(&manifest)?
+        .lines()
+        .filter_map(|l| l.split_once("  "))
+        .map(|(hash, name)| (name.to_owned(), hash.to_owned()))
+        .collect();
+    want.sort();
+    let mut names: Vec<String> = std::fs::read_dir(&dir)?
+        .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+        .filter(|n| n.ends_with(".json") && n != "params.sha256.json")
+        .collect();
+    names.sort();
+    let listed: Vec<&String> = want.iter().map(|(n, _)| n).collect();
+    if names.iter().collect::<Vec<_>>() != listed || names.is_empty() {
+        return Err(format!(
+            "{}: files {names:?} do not match the manifest",
+            dir.display()
+        )
+        .into());
+    }
+    let mut out = Vec::with_capacity(want.len());
+    for (name, hash) in &want {
+        let bytes = std::fs::read(dir.join(name))?;
+        if sha256_hex(&bytes) != *hash {
+            return Err(
+                format!("{}/{name}: sha256 differs from the manifest", dir.display()).into(),
+            );
+        }
+        out.push(serde_json::from_slice(&bytes)?);
+    }
+    Ok(out)
 }
 
 /// A base64 little-endian float32 array.

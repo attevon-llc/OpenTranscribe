@@ -12,7 +12,7 @@ use ot_spacy_nn::greedy::TransitionSystem;
 use ot_spacy_nn::parser_model::{ParserModel, Precomputed};
 use ot_spacy_nn::state::{State, StateToken};
 
-use crate::common::{GoldenStep, TestResult, agreement, floats, goldens, matrix, package_dir};
+use crate::common::{GoldenStep, Set, TestResult, agreement, floats, goldens, matrix, package_dir};
 
 const BAR: f64 = 1e-6;
 
@@ -83,15 +83,13 @@ impl<T: TransitionSystem> Steps<'_, T> {
     }
 }
 
-#[test]
-#[ignore = "needs OT_SPACY_PACKAGE_DIR (the model weights are not committed)"]
-fn every_layer_matches_thinc() -> TestResult {
+fn every_layer(set: Set) -> TestResult {
     let pipeline = NnPipeline::load_dir(&package_dir()?)?;
     let (parser, parser_moves) = pipeline.parser();
     let (ner, ner_moves) = pipeline.ner();
     let ner_t2v = ner.tok2vec().ok_or("the NER has no tok2vec")?;
     let mut table = Table::default();
-    for doc in goldens()? {
+    for doc in goldens(set)? {
         let features = doc.features();
         for (prefix, t2v, oracle) in [
             ("tok2vec", pipeline.tok2vec(), &doc.tok2vec),
@@ -142,4 +140,16 @@ fn every_layer_matches_thinc() -> TestResult {
     }
     table.print_and_check();
     Ok(())
+}
+
+#[test]
+#[ignore = "needs OT_SPACY_PACKAGE_DIR (the model weights are not committed)"]
+fn every_layer_matches_thinc() -> TestResult {
+    every_layer(Set::InHouse)
+}
+
+#[test]
+#[ignore = "needs OT_SPACY_PACKAGE_DIR and the Earnings-21 goldens outside git"]
+fn every_layer_matches_thinc_on_earnings21() -> TestResult {
+    every_layer(Set::Earnings21)
 }

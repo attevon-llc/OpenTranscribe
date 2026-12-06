@@ -8,7 +8,7 @@ use ot_spacy_nn::ner::Biluo;
 use ot_spacy_nn::nonproj::Tree;
 use ot_spacy_nn::state::{State, StateToken};
 
-use crate::common::{GoldenStep, TestResult, fixtures, goldens};
+use crate::common::{GoldenStep, Set, TestResult, fixtures, goldens};
 
 fn moves(component: &str) -> TestResult<Vec<u8>> {
     Ok(std::fs::read(
@@ -45,11 +45,10 @@ fn replay<T: TransitionSystem>(
     Ok(())
 }
 
-#[test]
-fn parser_replay_matches_spacy() -> TestResult {
+fn parser_replay(set: Set) -> TestResult {
     let system = ArcEager::from_moves(&moves("parser")?)?;
     assert_eq!(system.moves().len(), 106);
-    for doc in goldens()? {
+    for doc in goldens(set)? {
         let mut tokens: Vec<StateToken> = doc
             .is_space()
             .into_iter()
@@ -82,8 +81,19 @@ fn parser_replay_matches_spacy() -> TestResult {
 }
 
 #[test]
-fn the_goldens_exercise_deprojectivize_and_whitespace() -> TestResult {
-    let docs = goldens()?;
+fn parser_replay_matches_spacy() -> TestResult {
+    parser_replay(Set::InHouse)
+}
+
+#[test]
+#[ignore = "reads the Earnings-21 goldens outside git (OT_SPACY_E21_GOLDENS)"]
+fn parser_replay_matches_spacy_on_earnings21() -> TestResult {
+    parser_replay(Set::Earnings21)
+}
+
+#[test]
+fn the_in_house_goldens_exercise_deprojectivize_whitespace_and_sentences() -> TestResult {
+    let docs = goldens(Set::InHouse)?;
     let lifted = docs
         .iter()
         .filter(|d| d.parse_projective.deps.iter().any(|l| l.contains("||")))
@@ -91,14 +101,21 @@ fn the_goldens_exercise_deprojectivize_and_whitespace() -> TestResult {
     let spaces = docs.iter().filter(|d| d.is_space().contains(&true)).count();
     assert!(lifted >= 5, "only {lifted} goldens need deprojectivize");
     assert!(spaces >= 3, "only {spaces} goldens hold whitespace tokens");
+    let multi = docs
+        .iter()
+        .filter(|d| d.sent_starts.iter().filter(|&&s| s == 1).count() > 1)
+        .count();
+    assert!(
+        multi >= 3,
+        "only {multi} goldens hold more than one sentence"
+    );
     Ok(())
 }
 
-#[test]
-fn ner_replay_matches_spacy() -> TestResult {
+fn ner_replay(set: Set) -> TestResult {
     let system = Biluo::from_moves(&moves("ner")?)?;
     assert_eq!(system.moves().len(), 74);
-    for doc in goldens()? {
+    for doc in goldens(set)? {
         let tokens: Vec<StateToken> = doc
             .is_space()
             .into_iter()
@@ -119,4 +136,15 @@ fn ner_replay_matches_spacy() -> TestResult {
         assert_eq!(ents, doc.ents, "{}: entities", doc.id);
     }
     Ok(())
+}
+
+#[test]
+fn ner_replay_matches_spacy() -> TestResult {
+    ner_replay(Set::InHouse)
+}
+
+#[test]
+#[ignore = "reads the Earnings-21 goldens outside git (OT_SPACY_E21_GOLDENS)"]
+fn ner_replay_matches_spacy_on_earnings21() -> TestResult {
+    ner_replay(Set::Earnings21)
 }

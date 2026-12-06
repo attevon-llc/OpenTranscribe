@@ -5,14 +5,12 @@
 use ot_spacy_nn::NnPipeline;
 use ot_spacy_nn::pipeline::Trace;
 
-use crate::common::{TestResult, goldens, package_dir};
+use crate::common::{Set, TestResult, goldens, package_dir};
 
-#[test]
-#[ignore = "needs OT_SPACY_PACKAGE_DIR (the model weights are not committed)"]
-fn annotations_and_moves_match_spacy() -> TestResult {
+fn annotations_and_moves(set: Set) -> TestResult {
     let pipeline = NnPipeline::load_dir(&package_dir()?)?;
     let mut smallest: Option<(f32, String)> = None;
-    for doc in goldens()? {
+    for doc in goldens(set)? {
         let mut trace = Trace::default();
         let out = pipeline.run_traced(&doc.features(), Some(&mut trace));
         let id = &doc.id;
@@ -46,4 +44,16 @@ fn annotations_and_moves_match_spacy() -> TestResult {
         println!("smallest decision margin {margin:.6e} at {at}");
     }
     Ok(())
+}
+
+#[test]
+#[ignore = "needs OT_SPACY_PACKAGE_DIR (the model weights are not committed)"]
+fn annotations_and_moves_match_spacy() -> TestResult {
+    annotations_and_moves(Set::InHouse)
+}
+
+#[test]
+#[ignore = "needs OT_SPACY_PACKAGE_DIR and the Earnings-21 goldens outside git"]
+fn annotations_and_moves_match_spacy_on_earnings21() -> TestResult {
+    annotations_and_moves(Set::Earnings21)
 }

@@ -76,7 +76,6 @@ EXEMPT_TASKS: dict[str, str] = {
     "detect_speaker_attributes_batch": "maintenance migration over stored voiceprints",
     "extract_v4_embeddings": "embedding-format migration (maintenance re-embed)",
     "extract_v4_embeddings_batch": "embedding-format migration (maintenance re-embed)",
-    "speaker.recluster_all": "maintenance re-cluster of stored voiceprints",
     "speaker_embedding_consistency_repair_batch": "maintenance repair of stored voiceprints",
     "update_speaker_embedding_on_reassignment": (
         "recomputes a centroid after a human edit; no new content is processed"

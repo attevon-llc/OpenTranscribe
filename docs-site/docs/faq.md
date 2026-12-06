@@ -261,7 +261,7 @@ Re-diarizing uses your **current** speaker-detection choice: pyannote.ai if you 
 
 ### How does cross-video speaker matching work?
 
-OpenTranscribe uses **GPU-accelerated speaker pre-clustering** to group similar voices across all your transcriptions. Voice embeddings (voiceprints) are computed on your server after speakers are detected, whoever detected them, and then clustered so the system can suggest matches when the same speaker appears in different recordings. This powers the cross-video speaker identification workflow.
+OpenTranscribe uses **speaker pre-clustering** (computed by the engine) to group similar voices across all your transcriptions. Voice embeddings (voiceprints) are computed on your server after speakers are detected, whoever detected them, and then clustered so the system can suggest matches when the same speaker appears in different recordings. This powers the cross-video speaker identification workflow.
 
 ### Can OpenTranscribe automatically tag my transcriptions?
 

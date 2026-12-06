@@ -7,6 +7,9 @@
 //! same step graphs as the other groups' decoding; at the check that finds its row done, the
 //! device post-processes the capture and the window leaves with its matrix.
 
+use std::sync::Arc;
+use std::time::Instant;
+
 use super::LaneError;
 use super::admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow, check_fit};
 use super::check::{group_result, soonest_finish, step_bound};
@@ -19,6 +22,7 @@ use super::state::{LaneShape, flag, gstate};
 use crate::align::AlignMatrix;
 use crate::encoder::BATCH_CLASSES;
 use crate::input::WindowSource;
+use crate::observe::{ModelObserver, ModelOp, NoObserver};
 use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
@@ -127,6 +131,7 @@ pub struct WhisperLane<D, T> {
     encoding: Option<Encoding>,
     mirror: LaneMirror,
     readback: GroupReadback,
+    observer: Arc<dyn ModelObserver>,
 }
 
 impl<D: LaneDevice, T> WhisperLane<D, T> {
@@ -151,10 +156,18 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             encoding: None,
             mirror: LaneMirror::new(&shape),
             readback: GroupReadback::default(),
+            observer: Arc::new(NoObserver),
             device,
             config,
             shape,
         })
+    }
+
+    /// The lane, reporting each encode, decode round and alignment to `observer`.
+    #[must_use]
+    pub fn with_observer(mut self, observer: Arc<dyn ModelObserver>) -> Self {
+        self.observer = observer;
+        self
     }
 
     /// The device.
@@ -252,6 +265,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         };
         let (span, steps) = (self.shape.span_of(last), self.config.steps_per_check);
         let launch = Launch::Step { span, steps };
+        let started = Instant::now();
         for _ in 0..soonest.div_ceil(steps).max(1) {
             if !gate.may_launch(launch, self.device.estimate_ms(launch)) {
                 out.gated = true;
@@ -262,6 +276,13 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         }
         if out.launches > 0 {
             self.device.read_state(&mut self.mirror)?;
+            let active = self
+                .groups
+                .iter()
+                .filter(|g| matches!(g, Group::Running(_) | Group::Replaying(_)))
+                .count();
+            let seconds = started.elapsed().as_secs_f64();
+            self.observer.exec(ModelOp::Decode, active, seconds);
             self.retire(out.launches * steps, &mut out)?;
         }
         Ok(out)
@@ -291,6 +312,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             let inputs: Vec<&WindowSource> = batch.iter().map(|w| &w.window.input).collect();
             let slots: Vec<usize> = batch.iter().map(|w| w.slot).collect();
             let mut enc = enc;
+            let started = Instant::now();
             while enc.next < enc.segments {
                 let launch = Launch::Encode {
                     windows: enc.windows,
@@ -305,6 +327,8 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                 enc.next += 1;
                 out.encodes += 1;
             }
+            let seconds = started.elapsed().as_secs_f64();
+            self.observer.exec(ModelOp::Encode, enc.windows, seconds);
             let started: Vec<Waiting<T>> = self.waiting.drain(..enc.windows).collect();
             let writes: Vec<GroupWrite> = started
                 .iter()
@@ -442,7 +466,10 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         }
         let (result, alignment) = if done {
             let mut matrix = AlignMatrix::default();
+            let started = Instant::now();
             self.device.read_alignment(g, replay.item, &mut matrix)?;
+            let seconds = started.elapsed().as_secs_f64();
+            self.observer.exec(ModelOp::Align, 1, seconds);
             (Ok(replay.result), Some(matrix))
         } else {
             check.writes.push(GroupWrite::Clear(g));

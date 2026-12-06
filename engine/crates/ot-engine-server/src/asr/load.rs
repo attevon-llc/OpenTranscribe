@@ -47,6 +47,7 @@ mod real {
     use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice};
     use ot_engine_core::metrics::ModelLabel;
     use ot_engine_gpu::batcher::BatcherConfig;
+    use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
     use ot_engine_gpu::{Governor, ModelId};
 
@@ -82,6 +83,12 @@ mod real {
             model: PathBuf::from(&cfg.vad.model),
         };
         VadPool::new(Box::new(source), VAD_IDLE).map_err(|e| format!("vad.model: {e}"))
+    }
+
+    /// The DevicePcm arena of the CUDA lane: `gpu.pcm_arena_mb` of 30 s PCM pages, or none (the
+    /// host lane, or 0 MB) and every window is featurised on the host.
+    pub(super) fn pcm_arena(mb: u64, device: NativeDevice) -> Option<Arc<PcmArena>> {
+        (mb > 0 && matches!(device, NativeDevice::Cuda { .. })).then(|| PcmArena::new(mb << 20))
     }
 
     /// Loads the recogniser and names its model (`<engine id>@<revision>`); on CUDA it leases
@@ -128,6 +135,7 @@ mod real {
                 let governor: Arc<dyn Governor> = c.governor.clone();
                 (governor, ModelId::new(ENGINE_ID), residency(m.residency))
             }),
+            pcm_arena: pcm_arena(cfg.gpu.pcm_arena_mb, device),
         };
         let latch = ctx.readiness.fault_latch();
         let whisper = NativeWhisper::start(
@@ -152,5 +160,21 @@ mod real {
             model,
             card,
         ))
+    }
+}
+
+#[cfg(all(test, feature = "native-whisper"))]
+mod tests {
+    use ot_engine_asr::whisper::native::NativeDevice;
+
+    use super::real::pcm_arena;
+
+    #[test]
+    fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none() {
+        let cuda = NativeDevice::Cuda { graphs: true };
+        let arena = pcm_arena(512, cuda);
+        assert_eq!(arena.map(|a| a.capacity_pages()), Some(559));
+        assert!(pcm_arena(0, cuda).is_none());
+        assert!(pcm_arena(512, NativeDevice::Host).is_none());
     }
 }

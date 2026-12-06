@@ -18,7 +18,9 @@ vram_budget_mb = { pending = "L0-G item 3a" }
 headroom_mb = { pending = "L0-G item 3a" }
 # What another process (the Python GPU worker in Waves 1-2) holds on this card.
 reserved_external_mb = { pending = "L0-G item 3a" }
-# DevicePcm arena; 0 until the lane that adds it merges.
+# DevicePcm arena, MB of 30 s s16 pages on the card (960,000 B each): native Whisper reads a
+# job's windows from them and uploads no features. 0 = no arena, every window is featurised on
+# the host. A window whose pages do not fit is featurised on the host too.
 pcm_arena_mb = 0
 # Cubin tier: sm75, sm80, sm86, sm89, sm120 or none.
 kernel_tier = "sm86"

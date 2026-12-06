@@ -82,6 +82,42 @@ fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads()
     assert_eq!(have, want);
 }
 
+/// The Parakeet sets (L2-A): the repository and revision scriptrs 0.5.1 pins for its native
+/// weights (`src/models/hub.rs`, NATIVE_V2_SOURCE / NATIVE_V3_SOURCE), the files it loads, and the
+/// Hub's own sha256 of each (the LFS object id for the weights).
+#[test]
+fn the_manifest_pins_both_parakeet_sets_locked_to_the_catalog_repository() {
+    let m = Manifest::embedded().unwrap();
+    let docs = ot_engine_asr::Descriptors::embedded().unwrap();
+    for (engine_id, revision, files) in [
+        (
+            "parakeet-tdt-0_6b-v3",
+            "01ffcdb65d1e0087f4f12bbe87f5413f9b429626",
+            ["model.safetensors", "parakeet_vocab.json"],
+        ),
+        (
+            "parakeet-tdt-0_6b-v2",
+            "ff259a9006fcd3fe19077ec5b76165c7703a7245",
+            ["model.safetensors", "vocab.txt"],
+        ),
+    ] {
+        let set = m.set(engine_id).unwrap();
+        assert_eq!(
+            set.repository,
+            docs.by_engine_id(engine_id).unwrap().repo_id
+        );
+        assert_eq!(set.revision, revision);
+        assert_eq!(set.license, "CC-BY-4.0");
+        assert!(!set.gated);
+        let names: Vec<&str> = set.files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, files);
+        for f in &set.files {
+            assert_eq!(f.sha256.len(), 64, "{engine_id}/{} is not locked", f.name);
+            assert!(f.size > 0, "{engine_id}/{} has no size", f.name);
+        }
+    }
+}
+
 #[test]
 fn a_wrong_revision_in_the_manifest_is_caught_by_the_comparison() {
     let text = EMBEDDED.replacen(speakrs::models::MODEL_REVISION, &"0".repeat(40), 1);

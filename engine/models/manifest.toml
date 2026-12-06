@@ -68,3 +68,46 @@ sha256 = ""
 name = "wespeaker-multimask-tail.safetensors"
 size = 0
 sha256 = ""
+
+# Parakeet TDT 0.6B for scriptrs' native CUDA kernels (L2-A, Wave 2 plan section 10.3): the
+# weights scriptrs documents (README, "CUDA"), the same repository and revision it pins in
+# src/models/hub.rs (NATIVE_V3_SOURCE / NATIVE_V2_SOURCE). They are NVIDIA's CC-BY-4.0 checkpoints
+# re-exported to safetensors by scriptrs' dev-tools/nemo/export_native.py, so nothing is converted
+# here. model.safetensors' sha256 is the Hub's own LFS object id (checked against the local file
+# of the 2026-12-05 download); the vocabulary's is of the file itself. The model directory
+# <models root>/parakeet-tdt-0_6b-v3/<revision>/ is what `models.parakeet-tdt-0_6b-v3.scriptrs.dir`
+# names. The Silero VAD files scriptrs can also download are not pinned: the engine's own VAD
+# decides what is sent.
+[sets.parakeet-tdt-0_6b-v3]
+repository = "avencera/parakeet-tdt-0.6b-v3-cuda"
+revision = "01ffcdb65d1e0087f4f12bbe87f5413f9b429626"
+dir = "parakeet-tdt-0_6b-v3"
+license = "CC-BY-4.0"
+gated = false
+
+[[sets.parakeet-tdt-0_6b-v3.files]]
+name = "model.safetensors"
+size = 2508444512
+sha256 = "fc79fd91aca14a2b02ba591d066d4e3cd088ef7321f6966dfd0b9c85038fbd47"
+
+[[sets.parakeet-tdt-0_6b-v3.files]]
+name = "parakeet_vocab.json"
+size = 151122
+sha256 = "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"
+
+[sets.parakeet-tdt-0_6b-v2]
+repository = "avencera/parakeet-tdt-0.6b-v2-cuda"
+revision = "ff259a9006fcd3fe19077ec5b76165c7703a7245"
+dir = "parakeet-tdt-0_6b-v2"
+license = "CC-BY-4.0"
+gated = false
+
+[[sets.parakeet-tdt-0_6b-v2.files]]
+name = "model.safetensors"
+size = 2471715672
+sha256 = "ad48c4903e9bec8ad0004959d85ab9a92ad520294f0298c7822e45dcfd0dec42"
+
+[[sets.parakeet-tdt-0_6b-v2.files]]
+name = "vocab.txt"
+size = 9384
+sha256 = "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
